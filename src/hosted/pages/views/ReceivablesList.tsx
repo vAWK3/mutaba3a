@@ -175,7 +175,7 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
   const effective = fixedCustomerId ? { ...filters, customerId: fixedCustomerId } : filters;
   const list = useReceivables(profile.id, effective);
   const customers = useCustomerDirectory(profile.id);
-  const projects = useProjectDirectory(profile.id);
+  const projects = useProjectDirectory(profile.id, undefined, 'all');
 
   const walkInLabel = t('hosted.common.walkInCustomer');
   const rows = useMemo(

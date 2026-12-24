@@ -127,7 +127,7 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
   // MUT-1957 (option B): once saved, the drawer becomes the result card when the server's `next` has something to say.
   const [nextOutcome, setNextOutcome] = useState<NextStepOutcome | null>(null);
   const customers = useCustomerDirectory(profile.id);
-  const projects = useProjectDirectory(profile.id);
+  const projects = useProjectDirectory(profile.id, undefined, 'all');
   const today = todayInZone(profile.timezone);
   const formRef = useRef<HTMLFormElement>(null);
 

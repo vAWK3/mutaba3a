@@ -69,7 +69,10 @@ export function useCustomerDirectory(profileId: string) {
   });
 }
 
-/** Every matter of the profile (or of one client), by id. */
+/**
+ * Every matter of the profile (or of one client), by id. To show an entry's project, ask for `'all'`: the default leaves out
+ * projects with no customer or no currency, and their names would read as a dash. With projects off the server ignores it.
+ */
 export function useProjectDirectory(profileId: string, customerId?: string, kind?: 'all') {
   return useQuery({
     queryKey: profileKey(profileId, 'directory', 'projects', customerId ?? 'all', kind ?? 'matters'),
