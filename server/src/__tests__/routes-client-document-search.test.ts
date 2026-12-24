@@ -8,6 +8,11 @@ import type { AppDependencies } from '../app.js';
  * MUT-1837: GET /v1/clients/documents, an accountant's search over their client books' issued documents. Leaks first:
  * another accountant, an ended grant, a plan-locked book, unassigned office staff, a profile that has no documents page.
  */
+const capped = vi.hoisted(() => ({ clients: null as number | null }));
+vi.mock('../billing/accountant-plan.js', async (original) => {
+  const real = await original<typeof import('../billing/accountant-plan.js')>();
+  return { ...real, clientCapOf: (...args: Parameters<typeof real.clientCapOf>) => capped.clients ?? real.clientCapOf(...args) };
+});
 type H = AccountantHarness;
 const harness = (over: Partial<AppDependencies> = {}) => accountantHarness({ accountantOffice: true, invoicingForAll: true, ...over });
 let key = 0;
@@ -89,16 +94,15 @@ describe('GET /v1/clients/documents: who sees what (MUT-1837)', () => {
   it('an owner closing their account takes the client out', async () => {
     const h = harness();
     const { owner, accountant } = await client(h);
-    const original = h.store.users.getById.bind(h.store.users);
-    vi.spyOn(h.store.users, 'getById').mockImplementation(async (id) => {
-      const user = await original(id);
-      return user && id === owner.userId ? { ...user, deleteAfter: new Date('2026-12-30T00:00:00Z'), closedAt: h.now() } as Loose : user;
-    });
+    expect(await ids(h, accountant, 'Acme')).toHaveLength(1);
+    expect((await h.app.request('/v1/me/closure', json({ password: owner.password }, owner.auth))).status).toBe(200);
     expect(await ids(h, accountant, 'Acme')).toEqual([]);
   });
 
   it('a book past the accountant’s plan is left out', async () => {
-    const h = harness({ accountantPlan: { on: true, freeClients: 1 } as Loose });
+    // MUT-1724 retired the cap (nothing is past it today); `needsPlan` stays in the desk's rows, so a cap is forced here.
+    capped.clients = 1;
+    const h = harness({ accountantPlan: { on: true, freeClients: 1, maxClients: 100 } });
     const first = await client(h);
     h.setNow(new Date(h.now().getTime() + 60_000));
     await client(h, first.accountant);
@@ -106,6 +110,8 @@ describe('GET /v1/clients/documents: who sees what (MUT-1837)', () => {
     const readable = rows.filter((r) => !r.needsPlan).map((r) => r.profileId);
     expect(readable).toHaveLength(1);
     expect((await found(h, first.accountant, 'Acme')).items.map((i: Loose) => i.profileId)).toEqual(readable);
+    capped.clients = null;
+    expect(await ids(h, first.accountant, 'Acme')).toHaveLength(2);
   });
 
   it('office staff see only the clients they manage, all with "all clients"; a Submitter and someone who left see none', async () => {
