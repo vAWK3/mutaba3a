@@ -1,3 +1,7 @@
+## 2026-12-24 - The signed-out portal follows the release's switches (MUT-2532)
+- `deploy.sh` reads all 8 `PORTAL_BUILD_FLAGS` from the tfvars it applies, so Projects, business details, required tax details, payment lines and cheques match signed in. The values are part of the image's portal hash: a changed switch builds a new portal.
+- A test compares the list in `deploy.sh` with `PORTAL_BUILD_FLAGS`.
+
 ## 2026-12-24 - Portal: the desk search also finds documents (MUT-1838)
 - Added: from 3 characters or 2 digits, Client books' search box drops Clients (at most 3) then Documents (at most 8) from `GET /v1/clients/documents`; at phone width the groups sit in the page. A document opens on the client's Invoices part. Sends `desk_search_result_opened`.
 - Note: the box's text is kept in the query cache for Back, never in the address. `documentSearchReady` mirrors the server's minimums, held by a test against `parseDocumentSearch`.
