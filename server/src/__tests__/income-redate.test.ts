@@ -304,15 +304,16 @@ describe('future dates on an Owed entry (MUT-392)', () => {
     expect((org.currencies as Loose[]).find((b) => b.currency === 'ILS')).toMatchObject({ outstanding: '200.00' });
   });
 
-  it('a future Owed can be settled before its day, and from that payment it counts (D2); it never reads PENDING', async () => {
+  it('a future Owed can be settled before its day, and from that payment it counts (D2); until then it reads PENDING (MUT-409)', async () => {
     const s = await setup();
     const headers = s.u.as(s.u.personal);
     const owed = await income(s, { kind: 'owed', customerId: s.customer.id, occurredOn: '2026-11-11' });
-    expect(await read(await s.h.app.request(`/v1/receivables/${owed.id}`, { headers }))).not.toMatchObject({ status: 'PENDING' });
+    expect(await read(await s.h.app.request(`/v1/receivables/${owed.id}`, { headers }))).toMatchObject({ status: 'PENDING' });
     const before = await read(await s.h.app.request('/v1/summaries/organization', { headers }));
     expect((before.currencies as Loose[]).find((b) => b.currency === 'ILS')?.outstanding ?? '0.00').toBe('0.00');
     const early = await s.h.app.request(`/v1/receivables/${owed.id}/settle`, json({ amount: '100.00' }, { ...headers, ...idem() }));
     expect(early.status).toBe(201);
+    expect(await read(await s.h.app.request(`/v1/receivables/${owed.id}`, { headers }))).toMatchObject({ status: 'PARTIALLY_PAID' });
     const after = await read(await s.h.app.request('/v1/summaries/organization', { headers }));
     expect((after.currencies as Loose[]).find((b) => b.currency === 'ILS')).toMatchObject({ outstanding: '200.00' });
   });

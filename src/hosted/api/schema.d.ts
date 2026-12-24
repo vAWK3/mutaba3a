@@ -56727,7 +56727,7 @@ export interface paths {
         put?: never;
         /**
          * Approve a To-review receipt: record its expense and file the receipt on it, in one transaction
-         * @description The body is an expense, checked exactly as POST /v1/expenses checks one. 409 CONFLICT RECEIPT_ALREADY_FILED, with details.expenseId, when the receipt is already filed (a replay with the same Idempotency-Key answers the first 201 instead); 422 ATTACHMENT_NOT_READY before the upload completes — a 4xx answer is stored under its Idempotency-Key, so retry that one with a new key.
+         * @description The body is an expense, checked exactly as POST /v1/expenses checks one; its `cheque` and `paymentAccountId` are recorded with it, and a refused cheque saves nothing (since 1.576.0-mut2410). 409 CONFLICT RECEIPT_ALREADY_FILED, with details.expenseId, when the receipt is already filed (a replay with the same Idempotency-Key answers the first 201 instead); 422 ATTACHMENT_NOT_READY before the upload completes — a 4xx answer is stored under its Idempotency-Key, so retry that one with a new key.
          */
         post: {
             parameters: {
@@ -59725,7 +59725,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -60386,7 +60386,7 @@ export interface paths {
                 header?: never;
                 path: {
                     key: string;
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                     profileId: string;
                 };
@@ -60465,7 +60465,7 @@ export interface paths {
                 header?: never;
                 path: {
                     key: string;
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                     profileId: string;
                 };
@@ -60764,7 +60764,7 @@ export interface paths {
                 };
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -60840,7 +60840,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                     /** @description The MTB3A profile the app maps its tenant to. */
                     profileId: string;
@@ -60913,7 +60913,7 @@ export interface paths {
                     "if-match": string;
                 };
                 path: {
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                     /** @description The MTB3A profile the app maps its tenant to. */
                     profileId: string;
@@ -61000,7 +61000,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                     /** @description The MTB3A profile the app maps its tenant to. */
                     profileId: string;
@@ -61083,7 +61083,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                     /** @description The MTB3A profile the app maps its tenant to. */
                     profileId: string;
@@ -61180,7 +61180,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                     /** @description The MTB3A profile the app maps its tenant to. */
                     profileId: string;
@@ -61269,7 +61269,7 @@ export interface paths {
                 };
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -61356,7 +61356,7 @@ export interface paths {
                     "idempotency-key": string;
                 };
                 path: {
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                     /** @description The MTB3A profile the app maps its tenant to. */
                     profileId: string;
@@ -61465,7 +61465,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                     /** @description The MTB3A profile the app maps its tenant to. */
                     profileId: string;
@@ -61546,7 +61546,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                     /** @description The MTB3A profile the app maps its tenant to. */
                     profileId: string;
@@ -61644,7 +61644,7 @@ export interface paths {
                 };
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                     /** @description The MTB3A profile the app maps its tenant to. */
                     profileId: string;
@@ -61745,7 +61745,7 @@ export interface paths {
                 };
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                     /** @description The MTB3A profile the app maps its tenant to. */
                     profileId: string;
@@ -63273,7 +63273,7 @@ export interface paths {
                 header?: never;
                 path: {
                     organizationId: string;
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -63350,7 +63350,70 @@ export interface paths {
             };
         };
         post?: never;
-        delete?: never;
+        /**
+         * Disconnect a profile from an app that cannot do it itself (MUT-1843)
+         * @description Only for DOCS (Makhzan): the other apps end their own connections. Its next entitlements read answers 404. What the profile was granted stays, so connecting it again brings it back. Idempotent. Audited. Since 1.578.0-mut1843.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizationId: string;
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Disconnected, or already */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorDisconnectPartnerResponse"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator (or, on a decision, no review for this user) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT with details.reason DISCONNECTED_BY_APP */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -63375,7 +63438,7 @@ export interface paths {
                 header?: never;
                 path: {
                     organizationId: string;
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -77752,7 +77815,7 @@ export interface paths {
                     "x-tenant-id": string;
                 };
                 path: {
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -77801,7 +77864,7 @@ export interface paths {
                     "x-tenant-id": string;
                 };
                 path: {
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -77882,7 +77945,7 @@ export interface paths {
                 };
                 path: {
                     employeeId: string;
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -77945,7 +78008,7 @@ export interface paths {
                 };
                 path: {
                     employeeId: string;
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -78037,7 +78100,7 @@ export interface paths {
                     "x-tenant-id": string;
                 };
                 path: {
-                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -78561,6 +78624,78 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the issued documents of your client books (MUT-1837)
+         * @description For an accountant: every client book GET /v1/clients lists as active and readable (staff: the clients they manage), except profiles with no issued documents. Matches the exact document number (as stored or as shown, PR-0007), the exact total in any currency, or the customer’s name (at least 3 characters, or 2 digits for a number; less answers an empty list). Newest first, at most `limit`; `more` says others were left out: there is no cursor and no total. Empty for a person with no client books. Since 1.577.0-mut1837.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description A document number, a total or a customer’s name */
+                    q: string;
+                    limit?: number;
+                    /** @description `true`: only the clients you manage in your office (the desk’s My clients); no effect without an office */
+                    mine?: "true" | "false";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The matches */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientDocumentSearch"];
+                    };
+                };
+                /** @description Accountant access is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `q` empty or past 80 characters, or `limit` past 20 */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: more than 120 searches a minute */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -90214,10 +90349,10 @@ export interface components {
             disconnectedAt: string | null;
         } | null;
         /**
-         * @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off).
+         * @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843).
          * @enum {string}
          */
-        IntegrationProvider: "MALAFAT" | "MTHOOL" | "SONDOK";
+        IntegrationProvider: "MALAFAT" | "MTHOOL" | "SONDOK" | "DOCS";
         SyncMembersResponse: {
             added: number;
             changed: number;
@@ -90309,7 +90444,7 @@ export interface components {
             rows: components["schemas"]["ImportRow"][];
         };
         /** @enum {string} */
-        Provider: "MALAFAT" | "MTHOOL" | "SONDOK";
+        Provider: "MALAFAT" | "MTHOOL" | "SONDOK" | "DOCS";
         ImportRow: {
             /** @enum {string} */
             entityType: "CUSTOMER";
@@ -90518,7 +90653,10 @@ export interface components {
             /** @enum {string} */
             kind: "FIXED" | "CONTINGENCY";
         };
-        /** @enum {string} */
+        /**
+         * @description PENDING: not owed yet. On a receivable: an Owed recorded by hand with a future `postingDate`, until that date or its first payment or credit, whichever comes first; the summaries leave it out for as long (since 1.579.0-mut409).
+         * @enum {string}
+         */
         ItemStatus: "PENDING" | "DUE" | "OVERDUE" | "PARTIALLY_PAID" | "PAID" | "VOID";
         AgreementPreviewResponse: {
             /** @enum {string} */
@@ -103294,7 +103432,7 @@ export interface components {
         };
         EntitlementItem: {
             /**
-             * @description `mtb3a.*` this product’s own, `legal.*` Malafat’s, `hr.*` Mthool’s, `pos.*` Sondok’s.
+             * @description `mtb3a.*` this product’s own, `legal.*` Malafat’s, `hr.*` Mthool’s, `pos.*` Sondok’s, `docs.*` Makhzan’s (only Makhzan and the operator see these).
              * @example hr.work_hours
              */
             key: string;
@@ -103935,6 +104073,11 @@ export interface components {
             /** @description The partner app’s own tenant id. Stable; never a hostname. */
             externalTenantId: string;
             displayName: string;
+        };
+        OperatorDisconnectPartnerResponse: {
+            integration: components["schemas"]["Integration"];
+            /** @description False when it was already disconnected (idempotent). */
+            changed: boolean;
         };
         OperatorUsageOverview: {
             month: string;
@@ -104743,6 +104886,7 @@ export interface components {
                 MALAFAT?: number;
                 MTHOOL?: number;
                 SONDOK?: number;
+                DOCS?: number;
             };
         };
         TeamReconcile: {
@@ -107481,6 +107625,41 @@ export interface components {
                 /** @enum {string} */
                 headingScale: "COMPACT" | "STANDARD" | "FORMAL";
             } | null;
+        };
+        ClientDocumentSearch: {
+            items: components["schemas"]["ClientDocumentMatch"][];
+            /** @description Other documents match too; type more to narrow */
+            more: boolean;
+        };
+        ClientDocumentMatch: {
+            /** Format: uuid */
+            profileId: string;
+            /** @description The client as GET /v1/clients names it */
+            clientName: string;
+            /** Format: uuid */
+            documentId: string;
+            docType: components["schemas"]["IssuedDocType"];
+            number: number;
+            /** @description The number as shown: PR-0007 for a payment request */
+            displayNumber: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            documentDate: string;
+            customerName: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            total: string;
+            currency: components["schemas"]["Currency"];
+            /**
+             * @description `settlement` of GET /v1/issued-documents
+             * @enum {string|null}
+             */
+            state: "OPEN" | "PARTLY_PAID" | "PAID" | "CANCELLED" | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            dueDate: string | null;
+            /**
+             * @description What the search matched: the first of these three that did
+             * @enum {string}
+             */
+            matched: "number" | "total" | "customer";
         };
         ClientNumbering: {
             ranges: components["schemas"]["NumberingRanges"];

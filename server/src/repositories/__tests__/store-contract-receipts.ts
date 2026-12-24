@@ -137,6 +137,20 @@ export function describeLedgerStoreReceiptsContract(name: string, makeStore: () 
       expect((await store.expenseReceipts.setSuggested(w.a.id, r.id, r.version + 2, suggestion)).kind).toBe('filed');
     });
 
+    it('MUT-2410: files the receipt, its expense and the cheque in one write; a cheque that fails leaves it To review', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const r = await w.ready();
+      const cheque = { number: '000123', bankCode: '12', branch: '600', account: '987654321', maturityOn: '2026-12-15', drawerName: null, payeeName: null, imageFileId: null, readId: null, handedOn: '2026-12-08', recordedOn: '2026-12-08', bundleId: null };
+      const file = (number: string) => store.expenseReceipts.fileAsExpense({ organizationId: w.a.id, receiptId: r.id, userId: w.user.id, expense: w.expense({ paidWith: 'CHEQUE' }), approved: w.approved(), cheque: { ...cheque, number } }, at(9));
+      await expect(file('12ab')).rejects.toThrow();
+      expect(await store.expenseReceipts.getById(w.a.id, r.id)).toMatchObject({ filingStatus: 'TO_REVIEW', expenseId: null, version: r.version });
+      expect((await store.expenses.list(w.a.id, {}, { limit: 10, cursor: null })).items).toEqual([]);
+      const done = await file('000123');
+      if (done.kind !== 'filed') throw new Error(done.kind);
+      expect((await store.cheques.forExpenses(w.a.id, [done.expense.id])).get(done.expense.id)).toMatchObject({ direction: 'ISSUED', number: '000123', amountMinor: done.expense.amountMinor, currency: done.expense.currency });
+    });
+
     it('approves a READY To-review receipt into exactly one expense, FILED with what was approved; a second approval files nothing', async () => {
       const store = await makeStore();
       const w = await world(store);

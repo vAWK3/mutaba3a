@@ -47,6 +47,7 @@ import { documentTypeSettings, isTypeOn, type DocumentTypeSetting } from '../iss
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { customerSkipAllowed } from '../issuing/next-step.js';
 import { documentsWithState, issuedListItems } from './issued-list-items.js';
+import { readsIssuedDocuments } from '../issuing-profile.js';
 import { MAX_ISSUED_PAPERS, serializePaper } from '../linked/issued-papers.js';
 import { resolveIssuedFilter } from '../issuing/selection.js';
 import { classifyBatch, inPool, SEND_BATCH_CONCURRENCY, SEND_BATCH_MAX, type BatchSkip } from '../issuing/send-batch.js';
@@ -75,7 +76,7 @@ import { ISSUING_CORE_VERSION } from '../issuing/version.js';
 import { decodeSortedCursor, encodeSortedCursor } from '../pagination.js';
 import { authorityMessageOf, holdIsFor } from '../issuing/allocation-hold.js';
 import { OPEN_ALLOCATION_HOLD_STATUSES, type AllocationHoldEntry } from '../repositories/ports.js';
-import { canIssueOn, isBusinessProfile, isMalafatFirm, notOwner, ownsProfile, profileOwnerOf, profileTypeOf } from '../personal-profile.js';
+import { canIssueOn, isBusinessProfile, isMalafatFirm, notOwner, ownsProfile } from '../personal-profile.js';
 import { customerTaxIdRequiredToIssue, issuingFactsOf, taxIdentityGaps, type TaxIdentityField } from '../tax-identity/required.js';
 import { issuerCopyOf } from '../business-identity/compose.js';
 import { identityBlockOf as sharedIdentityBlockOf } from '../business-identity/read.js';
@@ -503,10 +504,9 @@ export async function issuingProfileOf(store: LedgerStore, c: Context<AppEnv>, a
   // MUT-725 (ADR-513 d1): a firm Malafat syncs (or writes) issues only with MALAFAT_FIRM_ISSUING on. MUT-1738: so does
   // Malafat acting as the person (a delegated token reaches only its tenant's firm; its writes carry a step-up).
   const malafat = writerOfRecord === 'MALAFAT' || isMalafatFirm(organization);
-  if ((via && !c.get('malafatFirmIssuing')) || (malafat && !c.get('malafatFirmIssuing'))) throw off();
-  if (via && !malafat) throw off();
-  if (!malafat && (!profileOwnerOf(organization) || profileTypeOf(organization) === 'PERSONAL')) throw off();
-  if (!(await invoicingOn(store, organization, c.get('invoicingForAll'), c.get('malafatFirmIssuing')))) throw off();
+  if (via && (!c.get('malafatFirmIssuing') || !malafat)) throw off();
+  // MUT-1837: shared with the accountant's search across client books, so it lists only what this answers.
+  if (!(await readsIssuedDocuments(store, organization, { malafatWrites: writerOfRecord === 'MALAFAT', invoicingForAll: c.get('invoicingForAll'), malafatFirmIssuing: c.get('malafatFirmIssuing') }))) throw off();
   if (malafat) {
     // MUT-725 (ADR-513 d2): on a Malafat firm one row decides who issues (FIRM_ROLE_MATRIX `issuing`: OWNER, BOOKKEEPER),
     // reads included; a Submitter sees no documents. Setup stays the Partner's (`ownsProfile`). An accountant the firm

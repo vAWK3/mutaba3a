@@ -6,6 +6,7 @@ import type { Logger } from '../logger.js';
 import { isLocalHttpUrl } from '../oauth/client-assertion.js';
 import { canonicalResource, mcpResourceUrl, v1ResourceUrl } from '../oauth/protocol.js';
 import type { LedgerStore, OAuthClientRecord } from '../repositories/ports.js';
+import { readsEntitlementsOnly } from '../platform/partner-apps.js';
 import { ErrorEnvelopeSchema, IntegrationProviderSchema } from '../schemas.js';
 
 /**
@@ -90,6 +91,8 @@ export function adminOAuthClientRoutes(options: { store: LedgerStore; logger: Lo
     }),
     async (c) => {
       const body = c.req.valid('json');
+      // MUT-1843: no person's token is made for an app that only reads what a business has.
+      if (readsEntitlementsOnly(body.provider)) throw new ApiError('VALIDATION_FAILED', 'This app takes no delegated access', { field: 'provider', reason: 'NO_DELEGATION' });
       if (!options.localHttp && [...body.redirectUris, body.jwksUri].some((u) => !u.startsWith('https://'))) {
         throw new ApiError('VALIDATION_FAILED', 'Redirect URIs and the JWKS URL must be https', { field: 'jwksUri' });
       }

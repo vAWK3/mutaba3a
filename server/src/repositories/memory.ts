@@ -474,6 +474,8 @@ import { clearanceOf } from '../issuing/clearance.js';
 import { DOC_TYPE_RANK, isNoMoneyDocType, SIGN_IMAGE_SLOT, type DealerType } from '../issuing/types.js';
 import { withSwitches, type DocumentTypeSwitches } from '../issuing/document-switches.js';
 import { pickOffice } from '../accountants/office.js';
+import { documentMatch, searchedDocument } from '../accountants/document-search.js';
+import { readsEntitlementsOnly } from '../platform/partner-apps.js';
 
 /**
  * Bumped whenever a field below changes shape; the portal's local-mode migrations (Phase B) key off it.
@@ -2965,6 +2967,13 @@ export class MemoryLedgerStore implements LedgerStore {
       const owedOfPayment = this.liveOwedOfPayment(organizationId);
       return new Map(documents.map((d) => [d.id, paidByOf(d, candidates, owedOfPayment)]));
     },
+    searchAcross: async (organizationIds, search, limit) => {
+      const ids = new Set(organizationIds);
+      const rows = [...this.issuedDocMap.values()]
+        .filter((d) => ids.has(d.organizationId) && documentMatch(search, searchedDocument(d)) !== null)
+        .sort((a, b) => compareIssued('date_desc', a, b));
+      return { items: rows.slice(0, limit).map(cloneIssued), more: rows.length > limit };
+    },
     list: async (organizationId, filter, page) => {
       const { status } = filter;
       const sort = filter.sort ?? DEFAULT_ISSUED_SORT;
@@ -5208,7 +5217,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!i) return null;
       i.status = 'DISCONNECTED';
       i.disconnectedAt = at;
-      this.revokeOAuthGrantsWhere((g) => g.tenantId === i.externalTenantId, 'integration_disconnected', at);
+      // MUT-1843: no grant is ever made for such an app, and its tenant id is the profile's own: never end another app's.
+      if (!readsEntitlementsOnly(i.provider)) this.revokeOAuthGrantsWhere((g) => g.tenantId === i.externalTenantId, 'integration_disconnected', at);
       return { ...i };
     },
     setDelegation: async ({ id, enabled, by, at, audit }) => {
@@ -8893,8 +8903,8 @@ export class MemoryLedgerStore implements LedgerStore {
       const r = this.expReceipts.get(params.receiptId);
       const refused = toReviewRefusal(r, params.organizationId);
       if (refused || !r) return refused ?? { kind: 'not_found' };
-      // A failed insert (e.g. a category deleted since the route checked) throws before the receipt is touched.
-      const expense = await this.expenses.create(params.expense, at);
+      // A failed insert (e.g. a category deleted since the route checked, or the cheque's) throws before the receipt is touched.
+      const expense = await this.expenses.create(params.expense, at, { cheque: params.cheque });
       r.expenseId = expense.id;
       r.filingStatus = 'FILED';
       r.approved = params.approved;

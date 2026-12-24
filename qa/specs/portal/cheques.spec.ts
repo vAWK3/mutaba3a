@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
-import { FakeApi, attachment, category, customerSummary, daysAfter, expense, payment, receivable, todayInJerusalem } from '../../support/portalApi';
+import { FakeApi, attachment, category, customerSummary, daysAfter, expense, libraryReceipt, payment, receivable, todayInJerusalem } from '../../support/portalApi';
 import { stubBill } from '../../support/billsApi';
 import type { StubCheque, StubChequeRead } from '../../support/chequesStub';
 
@@ -540,7 +540,8 @@ test('three cheques for one bill: + Next cheque carries the account, the number 
 });
 
 test('an expense paid by cheque: Type it under the answer, saved with its cheque, listed under To clear', { tag: '@portal.cheques.expense-by-cheque' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [FIRM], categories: [supplies], cheques: {} });
+  const toReview = libraryReceipt(1, { filename: 'paper.jpg', mimeType: 'image/jpeg' });
+  const api = new FakeApi({ profiles: [FIRM], categories: [supplies], cheques: {}, receipts: [toReview] });
 
   await step('Open Log expense, type an amount and a category', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`);
@@ -576,6 +577,28 @@ test('an expense paid by cheque: Type it under the answer, saved with its cheque
   await step('Open Expenses › To clear', async () => {
     await page.goto(`/p/${OFFICE_A}/expenses?view=clear`);
     await expect(page.getByTestId('to-clear')).toContainText('Al-Quds Office Supplies');
+  });
+
+  await step('Open a receipt waiting To review, choose Cheque and Type it, then Approve and file', async () => {
+    await page.goto(`/p/${OFFICE_A}/expenses/receipts/${toReview.id}`);
+    await page.getByLabel('Amount').fill('90');
+    await page.getByLabel('Category').selectOption(supplies.id);
+    await page.getByRole('group', { name: 'How was it paid?' }).getByRole('button', { name: 'Cheque' }).click();
+    await page.getByTestId('cheque-type-it').click();
+    const line = page.getByTestId('cheque-line-0');
+    await line.getByLabel(/Cheque no\./).fill('4821');
+    await line.getByLabel(/^Bank/).fill('10');
+    await line.getByLabel(/^Branch/).fill('912');
+    await line.getByLabel(/^Account/).fill('165521');
+    await line.getByLabel(/^Due date/).fill(daysAfter(TODAY, 25));
+    await page.getByRole('button', { name: 'Approve and file' }).click();
+    await expect.poll(() => api.calls('POST', /\/approve$/).length, { timeout: 15_000 }).toBe(1);
+    expect(api.last('POST', /\/approve$/)?.body).toMatchObject({ paidWith: 'CHEQUE', cheque: { number: '4821' } });
+  });
+
+  await step('Open Expenses › To clear: the receipt’s cheque is listed too', async () => {
+    await page.goto(`/p/${OFFICE_A}/expenses?view=clear`);
+    await expect(page.getByTestId('to-clear')).toContainText('4821');
   });
 });
 

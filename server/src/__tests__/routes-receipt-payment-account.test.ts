@@ -58,8 +58,28 @@ async function setup() {
     return receipt;
   };
   const get = async (id: string) => read(await app.request(`/v1/receipts/${id}`, { headers: as }));
-  return { addAccount, archive, toReview, get };
+  const approve = async (id: string, body: Loose) => app.request(`/v1/receipts/${id}/approve`, json({ occurredOn: '2026-12-10', amount: '15.00', currency: 'ILS', vendor: 'Cafe', ...body }, { ...as, ...idem() }));
+  return { addAccount, archive, toReview, get, approve };
 }
+
+describe('the account an approved receipt was paid from (MUT-2410)', () => {
+  it('a sent account is on the expense; absent, the kind’s default; null, none; an unknown one is refused unfiled', async () => {
+    const s = await setup();
+    const first = await s.addAccount({ kind: 'CARD', tail: '4132', label: 'Business Visa', isDefault: true });
+    const second = await s.addAccount({ kind: 'CARD', tail: '9999' });
+    const approved = async (body: Loose) => {
+      const res = await s.approve((await s.toReview({ readerVersion: 'test' })).id, { paidWith: 'CARD', ...body });
+      expect(res.status).toBe(201);
+      return (await read(res)).expense.paymentAccount?.id ?? null;
+    };
+    expect(await approved({ paymentAccountId: second.id })).toBe(second.id);
+    expect(await approved({})).toBe(first.id);
+    expect(await approved({ paymentAccountId: null })).toBeNull();
+    const receipt = await s.toReview({ readerVersion: 'test' });
+    expect((await s.approve(receipt.id, { paidWith: 'CARD', paymentAccountId: '00000000-0000-4000-8000-000000000001' })).status).toBeGreaterThanOrEqual(400);
+    expect((await s.get(receipt.id)).filingStatus).toBe('TO_REVIEW');
+  });
+});
 
 describe('the saved card a receipt names (MUT-1792 AC2)', () => {
   it('a saved card with that tail is suggested, and nothing is written into what was read', async () => {

@@ -1,3 +1,26 @@
+## 2026-12-24 - A future Owed reads "Not yet due" (MUT-409)
+- Why: the summaries leave out an Owed dated ahead until its date or its first payment (MUT-392), but the list called it due and By customer added it to the client's total.
+- Changed: `receivableStatus` answers `PENDING` for it, by the summaries' own `countsOn`; the portal shows the existing "Not yet due" label (also on a phone-width row) and By customer leaves it out. Installments, retainer charges, issued documents and written-off entries keep their status. No amount changes. API 1.579.0-mut409, no migration.
+- Files: server/src/{serializers,schemas}.ts, src/hosted/data/owedGroups.ts, src/hosted/pages/views/ReceivablesList.tsx, tests, qa portal.income.add-owed-future.
+## 2026-12-24 - Server: MTB3A knows Makhzan and can turn it on for a business (MUT-1843, ADR-755)
+- Why: Makhzan refuses every business until MTB3A says which ones have document requests.
+- Added: provider `DOCS`, catalog keys `docs.requests` and `docs.signatures`, `DOCS_SERVICE_TOKEN` (Terraform `docs_service_token_secret`), `DELETE /v1/operator/organizations/{id}/integrations/{provider}` for DOCS, `partner:connect -- --provider DOCS` and `--disconnect`. Dark behind `PARTNER_APPS` and `ENTITLEMENTS_API`. API 1.578.0-mut1843.
+- Migration: `20261224160000_mut1843_docs_provider` adds the enum value `DOCS`. No table or row changes; it can't be rolled back.
+- Unchanged: Malafat's, Mthool's and Sondok's answers, held by `partner-apps-golden.test.ts`.
+- Files: server/src/platform/{partner-apps,entitlements/*}.ts, server/src/operator/actions/partnerConnection.ts, server/src/routes/{operator,partner-provisioning,admin-oauth-clients}.ts, server/src/scripts/partner-connect.ts, server/src/repositories/*partner-events.ts, server/prisma, server/infrastructure/terraform.
+
+## 2026-12-24 - Server: search issued documents across an accountant's client books (MUT-1837, ADR-754)
+- Why: an accountant who needs one invoice had to open the client first, then search. The desk's box (portal MUT-1838, phone MUT-1839) will find it directly.
+- Added: `GET /v1/clients/documents?q=&limit=&mine=` (session only, 120 a minute, never cached). Exact number (as stored or PR-0007), exact total in any currency, or the customer's name folded; at least 3 characters or 2 digits. Rows only from books the desk shows as readable, less profiles with no documents page. API 1.577.0-mut1837, no migration. Analytics contract 2.260.0 registers `desk_search_result_opened`.
+- Changed: the search fold moved to server/src/text/search-fold.ts; src/lib/text/searchFold.ts re-exports it. `readsIssuedDocuments` (server/src/issuing-profile.ts) is the one test for "this profile has documents to read", used by the issuing routes and the search.
+- Tests: leaks (another accountant, ended grant, closing owner, plan-locked book, unassigned or departed staff, Submitter, Personal, invoicing off, Malafat firm), matching, minimums, cap; the store contract on memory and Postgres with the shared fold vectors; the date index.
+- Files: server/src/{accountants/document-search*,routes/client-document-search,issuing-profile,text/search-fold}.ts, server/src/repositories/{ports,memory,prisma}.ts, server/src/{app,schemas}.ts, server/src/auth/store-guard.ts, docs/analytics/events.json.
+
+## 2026-12-24 - Approving a receipt records its cheque and payment account (MUT-2410)
+- Why: `POST /v1/receipts/{id}/approve` took `cheque` and `paymentAccountId` and dropped both, while the portal's review counted the cheque as saved.
+- Changed: the cheque is checked before any write and saved in the filing's transaction, alone or with `fileWith`; a refused one leaves the receipt To review. `paymentAccountId` is resolved as `POST /v1/expenses` does. The answer carries `expense.cheque`. API 1.576.0-mut2410, no migration.
+- Files: server/src/receipts/approve-core.ts, server/src/routes/receipts.ts, server/src/repositories/{ports,prisma,memory}.ts and tests.
+
 ## 2026-12-24 - Analytics contract 2.261.0: the phone's Statements row (MUT-1497)
 - `expenses_place_opened.place` gains `statements`. Surface parity: delete and open file are now on both surfaces.
 - Files: docs/analytics/events.json, docs/surface-parity.md, scripts/__tests__/analytics-taxonomy.test.ts.

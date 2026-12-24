@@ -191,6 +191,7 @@ read('issuing.getUniformFileTransmission', ({ s, org, w }) => s.issuing.getUnifo
 write('issuing.updateUniformFileTransmission', ({ s, org, w }) => s.issuing.updateUniformFileTransmission(org, w.papers.uniform.id, { iniStatus: 'x', bkmStatus: null, description: null, updatedAt: at(20) }));
 write('issuing.addLogo', ({ s, org }) => s.issuing.addLogo(org, image('9'), at(20)));
 read('issuing.getLogo', ({ s, org, w }) => s.issuing.getLogo(org, w.papers.logoId));
+read('issuing.searchAcross', ({ s, org }) => s.issuing.searchAcross([org], { number: 1, labels: [], customer: null, totalTwo: null, totalThree: null }, 20));
 read('issuing.logoOrganizationIds', ({ s, org }) => s.issuing.logoOrganizationIds([org]));
 write('issuing.clearLogo', ({ s, org }) => s.issuing.clearLogo(org, at(21)));
 write('issuing.addSignImage', ({ s, org }) => s.issuing.addSignImage(org, 'stamp', image('8'), at(20)));

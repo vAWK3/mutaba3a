@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import pino from 'pino';
 import { createApp } from '../app.js';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
@@ -41,6 +41,7 @@ function harness(opts: { booksCheck?: boolean; verifier?: boolean } = {}) {
     attachmentUrlTtlSeconds: 600,
     receiptUploadLimiter: new SlidingWindowRateLimiter(1_000),
     receiptsLibrary: true,
+    cheques: true,
     ...(opts.booksCheck === false ? {} : { booksCheck: { fx: null } }),
     // MUT-1061: the job's OIDC check, standing in for Google's (the token is the word "google").
     ...(opts.verifier ? { receiptReadVerifier: { verify: async (header: string | undefined) => header === 'Bearer google' } } : {}),
@@ -523,6 +524,28 @@ describe('MUT-1219 the report and receipt checks carry what the views draw', () 
     expect(await read(await post(h, p.as(), `/v1/books-check/findings/${pair.id}/undo`))).toEqual({ undone: true });
     expect(await read_(h, p, `/v1/receipts/${receipt}`)).toMatchObject({ filingStatus: 'TO_REVIEW', expenseId: null });
     expect(await read_(h, p, `/v1/receipts/${invoice}`)).toMatchObject({ filingStatus: 'FILED', expenseId: body.expense.id });
+  });
+
+  it('MUT-2410: a pair paid by cheque records one cheque; a refused cheque or a stale finding records nothing', async () => {
+    const h = harness();
+    const p = await personOn(h, 'SOLO');
+    const { invoice, receipt } = await seedPair(h, p);
+    const cheque = { number: '000123', bankCode: '12', branch: '600', account: '987654321' };
+    const approve = (over: object) => h.app.request(`/v1/receipts/${invoice}/approve`, json(approveBody({ fileWith: [receipt], paidWith: 'CHEQUE', ...over }), p.as(idem())));
+    const on = approveBody({}).occurredOn as string;
+    const cheques = async () => (await h.store.cheques.list(p.profileId, {}, { limit: 10, cursor: null })).items;
+    const before = (await h.store.expenses.list(p.profileId, {}, { limit: 50, cursor: null })).items.length;
+    expect((await approve({ cheque: { ...cheque, maturityOn: '2039-01-01' } })).status).toBe(422);
+    vi.spyOn(h.store.expenseReceipts, 'fileAsExpenseWithPair').mockResolvedValueOnce({ kind: 'finding_stale' });
+    // The refusal marks the finding stale; kept open here, so the same pair can be approved below.
+    vi.spyOn(h.store.booksCheck, 'setFindingStatus').mockResolvedValueOnce(true);
+    expect((await approve({ cheque: { ...cheque, maturityOn: on } })).status).toBe(409);
+    expect(await cheques()).toEqual([]);
+    expect((await h.store.expenses.list(p.profileId, {}, { limit: 50, cursor: null })).items).toHaveLength(before);
+    const done = await approve({ cheque: { ...cheque, maturityOn: on } });
+    expect(done.status).toBe(201);
+    const { expense } = await read(done);
+    expect(await cheques()).toEqual([expect.objectContaining({ expenseId: expense.id, direction: 'ISSUED' })]);
   });
 
   it('AC10: receipts no open pair names together are 422 NOT_IN_PAIR; a record changed since the check is 409 STALE; neither writes', async () => {

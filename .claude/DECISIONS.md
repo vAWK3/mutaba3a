@@ -535,9 +535,11 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-748 | The budget as built: one plan of lines in their own currencies, read against the books each time; a transfer is one line both budgets read (MUT-1513; builds ADR-743), 2026-12-23 | Accepted; built on the server and the portal, dark behind `BUDGET` / `VITE_BUDGET`, with the per-person operator grant `budget`. | 2026-12-23 |
 | ADR-749 | Events are expense groups, beside projects (MUT-2470, epic MUT-1462; overrides ADR-475 d7 and the 410 of d8; ADR-094 and ADR-095 back in force), 2026-12-24 | Accepted (Basel, 2026-12-24). Server and local store built (MUT-2470); the portal (MUT-2472) and the phone (MUT-2473) wait for the layout pick. | 2026-12-24 |
 | ADR-750 | On the phone Personal is You, the person, and profiles are only businesses; goals lead personal finance, and all of it is free (MUT-2445, MUT-2446, MUT-2447; amends ADR-638, ADR-722, ADR-726, ADR-743 and ADR-748), 2026-12-24 | Accepted (Basel, 2026-12-24). Layout picked from three wireframes ("A with B's road"). Not built. Number re-checked at merge. | 2026-12-24 |
-| ADR-751 | The sign-in lockout is counted in Upstash, so it holds across instances; an outage falls back to each instance's own count (MUT-1898, epic MUT-804; replaces ADR-697 "not built" point 1, builds on ADR-550), 2026-12-24 | Accepted (technical, MUT-1898). The number is re-checked at merge. | 2026-12-24 |
-| ADR-752 | Before a production migration: a backup, a dry run on a throwaway clone, and a named release for destructive SQL (MUT-543; web release standard WM-1, WM-3, WM-4), 2026-12-24 |  | 2026-12-24 |
-| ADR-753 | On-demand database backups are deleted at 13 days by a daily job with its own identity (MUT-2476, epic MUT-804; amends ADR-752 point 6), 2026-12-24 |  | 2026-12-24 |
+| ADR-751 | The Sign-in Lockout Is Counted in Upstash, So It Holds Across Instances; an Outage Falls Back to Each Instance's Own Count (MUT-1898; replaces ADR-697 point 1, builds on ADR-550) | Accepted | 2026-12-24 |
+| ADR-752 | Before a Production Migration: a Backup, a Dry Run on a Throwaway Clone, and a Named Release for Destructive SQL (MUT-543; WM-1, WM-3, WM-4) | Accepted | 2026-12-24 |
+| ADR-753 | On-demand Database Backups Are Deleted at 13 Days by a Daily Job With Its Own Identity (MUT-2476; amends ADR-752 point 6) | Accepted (Basel, 2026-12-24) | 2026-12-24 |
+| ADR-754 | An Accountant's Document Search Reuses the Desk's Access Rule, Matches Numbers Exactly and Folds Names in SQL (MUT-1837) | Accepted | 2026-12-24 |
+| ADR-755 | Makhzan Is a Connected App That May Only Ask What a Business Has (MUT-1843; builds on ADR-518 and ADR-519) | Accepted | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -13101,3 +13103,35 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 4. **A failed run and a run that did not start both mail** `alert_email`.
 
 **Consequences.** Nobody can keep an on-demand backup on the instance longer than 13 days; one needed for longer is exported on purpose. After a rollback to an image from before this change the job fails and mails every day until the next release.
+
+## ADR-754: An accountant's document search reuses the desk's access rule, matches numbers exactly and folds names in SQL (MUT-1837, epic MUT-1540), 2026-12-24
+
+**Status:** Accepted (technical, MUT-1837). The number is re-checked at merge.
+
+**Context.** The desk's search box finds clients only. Finding one invoice across many client books needs a search over several organizations at once, where a wrong rule would show one client's documents to another accountant.
+
+**Decision.**
+1. **No second access rule.** `GET /v1/clients/documents` takes its rows from `clientBooksOf`, as `GET /v1/clients` does, on every request with nothing cached, and keeps the active ones inside the plan. It leaves out profiles where `GET /v1/issued-documents` answers 404, through one shared test (`readsIssuedDocuments`).
+2. **The store knows no person.** `issuing.searchAcross` requires the organization ids and filters on them in SQL; an empty list reads nothing.
+3. **A number and a total match exactly**, never as a prefix, and a total is compared in its currency's own decimals. A customer's name matches anywhere. Below 3 characters or 2 digits nothing is read.
+4. **Names are folded in SQL on read** (`foldSql`), from the same tables as `foldText`. `issued_documents` refuses UPDATE, so a folded column could not be filled for the documents there are. The shared vectors run through both.
+5. **Each profile is read on its date index and stops at the cap,** then the pages merge. No cursor and no total.
+
+**Consequences.** A search with few matches folds every name in the accountant's own books. A trigram index waits for its trigger (MUT-2475): p95 above 300 ms, or an accountant with 100,000 documents.
+
+## ADR-755: Makhzan is a connected app that may only ask what a business has (MUT-1843, epic MUT-1840; builds on ADR-518 and ADR-519), 2026-12-24
+
+**Status:** Accepted (technical, MUT-1843). The number is re-checked at merge.
+
+**Context.** Makhzan (document requests) refuses every business until MTB3A tells it which ones have the feature. The registry of connected apps, the catalog and the operator's grants exist; `DOCS` was not in them.
+
+**Decision.**
+1. **`DOCS` is a provider with one scope,** `entitlements:read`, on its service token. No key, device or person's token is made for it. More is MUT-2399.
+2. **One door.** `GET /partner/v1/DOCS/entitlements`. A gate in front of `/partner/v1/{provider}/*` refuses it everywhere else, whatever a route checks itself.
+3. **`docs.requests` and `docs.signatures` are sold by MTB3A only,** so Makhzan cannot switch itself on. The operator does, per business.
+4. **The tenant id is the profile id.** Makhzan knows a business by it.
+5. **The operator disconnects it,** since it has no door to do so. Grants stay, so connecting again brings them back.
+6. **No events are kept for it.** It reads none.
+7. **Only Makhzan and the operator see a `docs.*` key.** To Malafat, Mthool, Sondok and a member's own session it is unknown, as it was. A snapshot written by the code before this change holds their answers.
+
+**Consequences.** Makhzan is told yes only with both `PARTNER_APPS` and `ENTITLEMENTS_API` on. With the second off the route answers `granted: false` for everything and the operator's grant route is 404. Turning it on also changes what Mthool and Malafat are sent, so it is Basel's release decision.

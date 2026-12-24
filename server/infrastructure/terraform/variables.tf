@@ -1426,6 +1426,12 @@ variable "sondok_service_token_secret" {
   default     = ""
 }
 
+variable "docs_service_token_secret" {
+  description = "MUT-1843 (ADR-755): the id of the EXISTING Secret Manager secret holding Makhzan's service token (production: docs-service-token, created by hand, not by Terraform). Set, it reaches Cloud Run as DOCS_SERVICE_TOKEN, opening GET /partner/v1/DOCS/entitlements once partner_apps is on. Empty (default) = no token mounted, that door answers 503 PARTNER_SERVICE_NOT_CONFIGURED."
+  type        = string
+  default     = ""
+}
+
 variable "passkey_service_url" {
   description = "BAR-77 (ADR-720, ADR-721): the passkey service's base URL (barmajiyat-platform/services/passkey on Cloud Run). With passkey_service_secret it sets PASSKEY_SERVICE_URL: /v1/me says `identity.passkeys` so the passkey offer never shows to an account that has one, and the sign-in doors read the service's kill switch. Empty (default) = neither: the offer is hidden for linked accounts and the door stays on. Needs identity_project_id to matter."
   type        = string

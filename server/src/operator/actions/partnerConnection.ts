@@ -1,6 +1,7 @@
 import { ApiError } from '../../errors.js';
 import { canConnectToMalafat } from '../../personal-profile.js';
 import { UniqueViolation } from '../../repositories/memory.js';
+import { readsEntitlementsOnly } from '../../platform/partner-apps.js';
 import type { IntegrationProvider, IntegrationRecord, LedgerStore } from '../../repositories/ports.js';
 import { auditActorIdOf, type ActionContext } from '../actor.js';
 
@@ -22,6 +23,8 @@ export function partnerConnectionActions({ store }: { store: LedgerStore }) {
   ): Promise<{ outcome: 'connect' | 'reconnect' | 'unchanged'; integration: IntegrationRecord | null }> {
     const organization = await store.organizations.getById(organizationId);
     if (!organization) throw new ApiError('NOT_FOUND', 'No such organization');
+    // MUT-1843 (ADR-755): Makhzan has no tenant ids of its own; it knows a business by its MTB3A profile id.
+    if (readsEntitlementsOnly(provider) && input.externalTenantId !== organizationId) throw new ApiError('VALIDATION_FAILED', 'This app’s tenant id is the profile id', { field: 'externalTenantId', reason: 'TENANT_NOT_PROFILE' });
     const existing = await store.integrations.findByOrganizationAndProvider(organizationId, provider);
     if (existing?.status === 'CONNECTED') {
       if (existing.externalTenantId !== input.externalTenantId) {
@@ -65,5 +68,35 @@ export function partnerConnectionActions({ store }: { store: LedgerStore }) {
     return { integration, created: !existing };
   }
 
-  return { connect, inspect };
+  /** What `disconnect` would do, with its refusals and no write (the CLI's dry run). */
+  async function inspectDisconnect(organizationId: string, provider: IntegrationProvider): Promise<{ outcome: 'disconnect' | 'unchanged'; integration: IntegrationRecord }> {
+    if (!readsEntitlementsOnly(provider)) throw new ApiError('CONFLICT', 'This app ends its own connection', { reason: 'DISCONNECTED_BY_APP' });
+    if (!(await store.organizations.getById(organizationId))) throw new ApiError('NOT_FOUND', 'No such organization');
+    const integration = await store.integrations.findByOrganizationAndProvider(organizationId, provider);
+    if (!integration) throw new ApiError('NOT_FOUND', 'This profile was never connected to this app');
+    return { outcome: integration.status === 'CONNECTED' ? 'disconnect' : 'unchanged', integration };
+  }
+
+  /**
+   * MUT-1843: ends the connection of an app that has no door to end it itself. What the profile was granted stays, so
+   * connecting again brings it back. Idempotent; audited once.
+   */
+  async function disconnect(organizationId: string, provider: IntegrationProvider, ctx: ActionContext): Promise<{ integration: IntegrationRecord; changed: boolean }> {
+    const { outcome, integration } = await inspectDisconnect(organizationId, provider);
+    if (outcome === 'unchanged') return { integration, changed: false };
+    const ended = await store.integrations.disconnect(integration.id, ctx.at);
+    await store.audit.append({
+      organizationId,
+      actorType: 'ADMIN',
+      actorId: auditActorIdOf(ctx.actor),
+      action: 'organization.partner_disconnected',
+      entityType: 'integration',
+      entityId: integration.id,
+      metadata: { provider },
+      requestId: ctx.requestId,
+    });
+    return { integration: ended ?? integration, changed: true };
+  }
+
+  return { connect, inspect, disconnect, inspectDisconnect };
 }

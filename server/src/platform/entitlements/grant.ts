@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError } from '../../errors.js';
 import type { AuditActorType, IntegrationProvider, LedgerStore } from '../../repositories/ports.js';
-import { catalogItem, type CatalogItem } from './catalog.js';
+import { catalogItem, visibleTo, type CatalogItem } from './catalog.js';
 import type { ItemLimits, ProfileEntitlementRecord } from './resolve.js';
 
 /**
@@ -34,7 +34,7 @@ const sourceOf = (by: Granter) => (by === 'OPERATOR' ? ({ source: 'OPERATOR', so
 
 /** The item, if this granter may touch it: 404 for a key that is not in the catalog, 403 for one it does not sell. */
 function sellable(key: string, by: Granter): CatalogItem {
-  const item = catalogItem(key);
+  const item = by === 'OPERATOR' || visibleTo(by.app, key) ? catalogItem(key) : null;
   if (!item) throw new ApiError('UNKNOWN_CATALOG_ITEM', 'There is no such item in the catalog', { key });
   // MTB3A's own items follow the plan and the owner's grants; a row for one could only say something else.
   if (item.sellers.length === 0) throw new ApiError('NOT_A_SELLER', 'This item comes with the plan and is not sold', { key });

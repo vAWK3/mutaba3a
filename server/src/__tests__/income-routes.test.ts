@@ -621,6 +621,28 @@ describe('read-surface agreement (AC 3): captured income shows up where its mone
     expect(customerAfter.currencies.find((x: Loose) => x.currency === 'ILS')).toMatchObject({ overdue: '500.00', outstanding: '500.00', status: 'OVERDUE' });
   });
 
+  it('MUT-409: a future Owed is PENDING while the client summary leaves it out; its date or its first payment turns both at once', async () => {
+    const { h, p, u, create } = await setup();
+    const c = await customer(h, u, p.id);
+    const owe = async () => (await read(await create({ ...BASE_OWED, customerId: c.id, occurredOn: '2026-11-11' }))).id as string;
+    const status = async (id: string) => {
+      const row = (await read(await h.app.request('/v1/receivables', { headers: u.as(p.id) }))).items.find((x: Loose) => x.id === id);
+      expect((await read(await h.app.request(`/v1/receivables/${id}`, { headers: u.as(p.id) }))).status).toBe(row.status);
+      return row.status;
+    };
+    const outstanding = async () => (await read(await h.app.request(`/v1/summaries/customers/${c.id}`, { headers: u.as(p.id) }))).currencies.find((x: Loose) => x.currency === 'ILS')?.outstanding ?? '0.00';
+
+    const paidEarly = await owe();
+    expect([await status(paidEarly), await outstanding()]).toEqual(['PENDING', '0.00']);
+    expect((await h.app.request(`/v1/receivables/${paidEarly}/settle`, json({ amount: '100.00' }, { ...u.as(p.id), ...idem() }))).status).toBeLessThan(300);
+    expect([await status(paidEarly), await outstanding()]).toEqual(['PARTIALLY_PAID', '400.00']);
+
+    const untouched = await owe();
+    expect([await status(untouched), await outstanding()]).toEqual(['PENDING', '400.00']);
+    h.clock.now = new Date('2026-11-11T09:00:00Z');
+    expect([await status(untouched), await outstanding()]).toEqual(['DUE', '900.00']);
+  });
+
   it('a matterless Owed in a currency of its own still gives the client summary a block for that currency', async () => {
     const { h, p, u, create } = await setup();
     const c = await customer(h, u, p.id);

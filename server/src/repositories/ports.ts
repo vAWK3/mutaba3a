@@ -1,3 +1,4 @@
+import type { DocumentSearch } from '../accountants/document-search.js';
 import type { GoalEntryKind } from '../savings-goals/plan.js';
 import type { CollectionPushLogRepository } from '../collections/push.js';
 import type { InquiryLabel, InquiryReason } from '../support/records.js';
@@ -188,7 +189,7 @@ export interface CreateApiKeyInput {
 }
 
 /** MUT-1881: the partner apps this core hosts (ADR-514, ADR-543). */
-export type IntegrationProvider = 'MALAFAT' | 'MTHOOL' | 'SONDOK';
+export type IntegrationProvider = 'MALAFAT' | 'MTHOOL' | 'SONDOK' | 'DOCS';
 export type IntegrationStatus = 'CONNECTED' | 'DISCONNECTED';
 
 export interface IntegrationRecord {
@@ -8362,13 +8363,13 @@ export interface ExpenseReceiptRepository {
    * one, filling only the stored one's absent fields: MUT-441 R7). If that last update matches no row the transaction throws, so no expense is left behind. MUT-307's
    * approval and MUT-312's closed-month check plug in between the lock and the insert.
    */
-  fileAsExpense(params: { organizationId: string; receiptId: string; userId: string; expense: CreateExpenseInput; approved: ApprovedReceiptFields; suggested?: ReceiptSuggestion }, at: Date): Promise<FileReceiptResult>;
+  fileAsExpense(params: { organizationId: string; receiptId: string; userId: string; expense: CreateExpenseInput; approved: ApprovedReceiptFields; suggested?: ReceiptSuggestion; cheque?: NewCheque }, at: Date): Promise<FileReceiptResult>;
   /**
    * MUT-1219 (AC10): the same, plus `fileWith`'s receipts filed onto the new expense and its finding APPLIED (inverse:
    * unfile each of them), all in one transaction. Every receipt is locked in id order before anything is written; any
    * refusal, or a finding no longer OPEN, writes nothing.
    */
-  fileAsExpenseWithPair(params: { organizationId: string; receiptId: string; userId: string; expense: CreateExpenseInput; approved: ApprovedReceiptFields; suggested?: ReceiptSuggestion; fileWith: FileWithPair }, at: Date): Promise<FileWithPairResult>;
+  fileAsExpenseWithPair(params: { organizationId: string; receiptId: string; userId: string; expense: CreateExpenseInput; approved: ApprovedReceiptFields; suggested?: ReceiptSuggestion; cheque?: NewCheque; fileWith: FileWithPair }, at: Date): Promise<FileWithPairResult>;
   /**
    * MUT-389, one transaction: the same receipt lock and refusals as `fileAsExpense`; then lock the expense (live, on
    * this profile) and refuse it once it holds `maxReceipts` READY receipts; then move the receipt to FILED on it. No
@@ -9779,6 +9780,12 @@ export interface IssuingRepository {
    * referring to it and those whose money pays its Owed (`paidByOf`), oldest first, in a fixed number of reads. Every
    * listed id is in the answer; anything but a bill has [].
    */
+  /**
+   * MUT-1837: the documents of these profiles a search matches (`documentMatch`), newest first across all of them, at most
+   * `limit`; `more` when others were left out. `organizationIds` is the access decision, made by the caller on this
+   * request (accountants/document-search-access.ts): the store filters on it and knows no person. Empty: nothing.
+   */
+  searchAcross(organizationIds: readonly string[], search: DocumentSearch, limit: number): Promise<{ items: IssuedDocumentRecord[]; more: boolean }>;
   paidByOf(organizationId: string, documents: ReadonlyArray<Pick<IssuedDocumentRecord, 'id' | 'docType' | 'receivableId'>>): Promise<Map<string, PaidByRef[]>>;
   /** MUT-569: every document dated `from`…`to` (both inclusive), with its lines, by type code then number (the uniform file). */
   inRange(organizationId: string, from: IsoDate, to: IsoDate): Promise<IssuedDocumentRecord[]>;

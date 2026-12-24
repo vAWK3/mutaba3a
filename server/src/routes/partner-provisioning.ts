@@ -3,7 +3,7 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { MiddlewareHandler } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
-import { partnerAppOpen, partnerScopeSet } from '../platform/partner-apps.js';
+import { partnerAppOpen, partnerScopeSet, readsEntitlementsOnly } from '../platform/partner-apps.js';
 import { UniqueViolation } from '../repositories/memory.js';
 import type { IntegrationProvider, LedgerStore } from '../repositories/ports.js';
 import { ProvisionPartnerProfileRequestSchema, ProvisionPartnerProfileResponseSchema } from '../business-identity/schemas.js';
@@ -44,6 +44,15 @@ export function partnerAppGate(partnerApps: boolean): MiddlewareHandler<AppEnv> 
     await next();
   };
 }
+
+/** MUT-1843 (ADR-755): an app that only reads entitlements has that one door; every other route under its path refuses it. */
+export const partnerReadOnlyDoor: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const provider = IntegrationProviderSchema.safeParse(c.req.param('provider'));
+  if (provider.success && readsEntitlementsOnly(provider.data) && !(c.req.method === 'GET' && c.req.path === `/partner/v1/${provider.data}/entitlements`)) {
+    throw new ApiError('INSUFFICIENT_SCOPE', 'This app may only read what a business has', { allowed: 'entitlements:read' });
+  }
+  await next();
+};
 
 /** Constant-time compare on digests, so the length of the token never shows. */
 export function partnerServiceAuth(tokens: PartnerServiceTokens): MiddlewareHandler<AppEnv> {

@@ -3105,6 +3105,8 @@ export class FakeApi {
       stampAllocationNumber(made);
       made.vendorId = this.linkVendor(made.vendor, made.categoryId, { currency: made.currency, vat: vatIn });
       this.expenses.unshift(made);
+      // MUT-2410: a receipt paid by cheque records its cheque with the expense.
+      if (b.cheque) this.chequesFake?.recordIssued(b.cheque as Json, { amount: made.amount, currency: made.currency, vendor: made.vendor ?? null, expenseId: made.id });
       Object.assign(found, { filingStatus: 'FILED', expenseId: made.id, approvedAt: STAMP, version: found.version + 1, approved: { occurredOn: made.occurredOn, amountMinor: '0', currency: made.currency, vendor: made.vendor, categoryId: made.categoryId } });
       // MUT-1142: true once per account, on the first approved receipt that came by email.
       const firstEmailApproval = found.source === 'email' && !this.emailApproved;
@@ -4705,7 +4707,7 @@ export class FakeApi {
     if (b.kind === 'owed') {
       // As the server: a matter names its client when none was sent (MUT-318)
       const customerId = b.customerId ?? this.projects.find((p) => p.id === b.projectId)?.customerId ?? '';
-      const made = receivable(n, { customerId, projectId: b.projectId ?? null, gross: b.amount, currency: b.currency, dueDate: b.dueDate, postingDate: b.occurredOn, title: b.title ?? null });
+      const made = receivable(n, { customerId, projectId: b.projectId ?? null, gross: b.amount, currency: b.currency, dueDate: b.dueDate, postingDate: b.occurredOn, title: b.title ?? null, status: b.occurredOn > todayInJerusalem() ? 'PENDING' : 'DUE' });
       this.receivables.unshift(made);
       return json({ id: made.id, kind: 'owed', amount: b.amount, currency: b.currency, occurredOn: b.occurredOn, customerId, projectId: b.projectId ?? null, title: b.title ?? null, notes: b.notes ?? null, dueDate: made.dueDate, status: 'open' }, 201);
     }

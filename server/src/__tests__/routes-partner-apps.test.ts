@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MALAFAT_OPTIONAL_SCOPES, MALAFAT_REQUIRED_SCOPES } from '../auth/scopes.js';
 import { profileWriterOf } from '../auth/writability.js';
-import { INTEGRATION_PROVIDERS, PARTNER_APPS, hasCapability, partnerAppOpen } from '../platform/partner-apps.js';
+import { EVENT_PROVIDERS, INTEGRATION_PROVIDERS, PARTNER_APPS, hasCapability, partnerAppOpen } from '../platform/partner-apps.js';
 import type { IntegrationProvider } from '../repositories/ports.js';
 import { ADMIN, harness, json, operator, read, withSession, type Harness } from './helpers/operator-harness.js';
 
@@ -32,8 +32,8 @@ describe('the partner registry', () => {
     expect(PARTNER_APPS.MALAFAT.scopes).toEqual({ required: MALAFAT_REQUIRED_SCOPES, optional: MALAFAT_OPTIONAL_SCOPES });
   });
 
-  it('holds only Sondok behind PARTNER_APPS', () => {
-    expect(INTEGRATION_PROVIDERS.filter((p) => !partnerAppOpen(p, false))).toEqual(['SONDOK']);
+  it('holds only Sondok and Makhzan behind PARTNER_APPS', () => {
+    expect(INTEGRATION_PROVIDERS.filter((p) => !partnerAppOpen(p, false))).toEqual(['SONDOK', 'DOCS']);
     expect(INTEGRATION_PROVIDERS.every((p) => partnerAppOpen(p, true))).toBe(true);
   });
 });
@@ -86,8 +86,11 @@ describe('several apps on one profile', () => {
     const h = harness({ partnerApps: true });
     const org = await business(h);
     const keys = { MALAFAT: await keyOf(h, org), MTHOOL: await keyOf(h, org, 'MTHOOL'), SONDOK: await keyOf(h, org, 'SONDOK') };
-    for (const p of INTEGRATION_PROVIDERS) expect((await bind(h, keys[p].secret, p, `tenant-${p}`)).status).toBe(201);
-    for (const p of INTEGRATION_PROVIDERS) {
+    // MUT-1843: Makhzan holds no key, so it binds nothing (routes-partner-docs.test.ts).
+    const binding = ['MALAFAT', 'MTHOOL', 'SONDOK'] as const;
+    expect([...EVENT_PROVIDERS]).toEqual([...binding]);
+    for (const p of binding) expect((await bind(h, keys[p].secret, p, `tenant-${p}`)).status).toBe(201);
+    for (const p of binding) {
       const status = await read(await h.app.request('/v1/integration', { headers: bearer(keys[p].secret) }));
       expect(status.integration).toMatchObject({ provider: p, externalTenantId: `tenant-${p}` });
       expect(status.requiredScopes).toEqual([...PARTNER_APPS[p].scopes.required]);
