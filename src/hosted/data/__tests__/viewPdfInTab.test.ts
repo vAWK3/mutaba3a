@@ -6,7 +6,7 @@ const OPTIONS = { title: 'Tax invoice 1', loadingLabel: 'Loading...', dir: 'ltr'
 
 function fakeTab() {
   const doc = document.implementation.createHTMLDocument('');
-  return { document: doc, closed: false, close: vi.fn() };
+  return { document: doc, closed: false, close: vi.fn(), location: { replace: vi.fn() } };
 }
 
 describe('viewPdfInTab', () => {
@@ -37,23 +37,20 @@ describe('viewPdfInTab', () => {
     await pending;
   });
 
-  it('fills the tab with the PDF full screen and downloads nothing', async () => {
+  it('takes the tab to the PDF itself, never a frame, and downloads nothing', async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click');
     await viewPdfInTab(async () => new Blob(['%PDF'], { type: 'application/pdf' }), OPTIONS);
-    const frame = tab.document.querySelector('iframe')!;
-    expect(frame.getAttribute('src')).toBe('blob:pdf');
-    expect(tab.document.body.textContent).toBe('');
+    expect(tab.location.replace).toHaveBeenCalledWith('blob:pdf');
+    expect(tab.document.querySelector('iframe')).toBeNull();
     expect(click).not.toHaveBeenCalled();
   });
 
-  it('revokes the blob URL after the tab has loaded it, not before', async () => {
+  it('revokes the blob URL once the tab is closed, not before', async () => {
     await viewPdfInTab(async () => new Blob(['%PDF']), OPTIONS);
     vi.advanceTimersByTime(PDF_VIEW_REVOKE_MS * 2);
     expect(URL.revokeObjectURL).not.toHaveBeenCalled();
-    tab.document.querySelector('iframe')!.dispatchEvent(new Event('load'));
-    vi.advanceTimersByTime(PDF_VIEW_REVOKE_MS - 1);
-    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
+    tab.closed = true;
+    vi.advanceTimersByTime(PDF_VIEW_REVOKE_MS);
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:pdf');
   });
 
