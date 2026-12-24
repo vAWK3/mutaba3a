@@ -53,8 +53,12 @@ export interface FlowDocument {
    * posted) and that no tax invoice documents yet: its gross. Absent (or null) otherwise and on other types.
    */
   withoutTaxDocumentMinor?: bigint | null;
-  /** MUT-2168: false on a tax invoice that bills a request's share (no Owed of its own): no credit note step. */
-  ownsOwed?: boolean;
+  /**
+   * MUT-2194: on a tax invoice with no Owed of its own (for a receipt, or for a transaction invoice's open amount), what a
+   * credit note may credit now (`creditableMinorOf`), whatever its money state: a receipt's reads paid from the start.
+   * Absent (or null) on every other document: its credit note step is for what is still open.
+   */
+  creditableMinor?: bigint | null;
 }
 
 export interface NextStepsInput {
@@ -111,20 +115,18 @@ function openMinorOf(doc: FlowDocument, receivedElsewhereMinor: bigint): bigint 
 
 /**
  * MUT-2168 (ADR-642): rows the issue would refuse now. A 300's tax invoice waits while a payment on it still waits for
- * its own document (that comes first); a credit note credits only a tax invoice with an Owed of its own.
+ * its own document (that comes first).
  */
 function withheld(doc: FlowDocument, to: string, receivedElsewhereMinor: bigint): boolean {
-  if (doc.docType === 'PAYMENT_REQUEST' && to === 'TAX_INVOICE') return receivedElsewhereMinor > 0n;
-  if (doc.docType === 'TAX_INVOICE' && to === 'CREDIT_NOTE') return doc.ownsOwed === false;
-  return false;
+  return doc.docType === 'PAYMENT_REQUEST' && to === 'TAX_INVOICE' && receivedElsewhereMinor > 0n;
 }
 
 /** The flow map's rows for this document, main first by the rule (or the preference), the rest in the map's order. */
 function packStepsOf(input: NextStepsInput, openMinor: bigint, receivedElsewhereMinor = 0n): NextSteps {
   const { doc, rule } = input;
-  if (openMinor <= 0n) return NO_NEXT_STEPS;
+  const amountOf = (to: IssuedDocType) => (to === 'CREDIT_NOTE' ? (doc.creditableMinor ?? openMinor) : openMinor);
   const when = doc.docType === 'RECEIPT' ? 'WITHOUT_TAX_DOCUMENT' : 'OPEN';
-  const rows = rule!.nextSteps.filter((r) => r.from === doc.docType && r.when === when && rule!.issues.includes(r.to) && (input.quotesOn || r.action !== 'ISSUE_FROM_QUOTE') && !withheld(doc, r.to, receivedElsewhereMinor));
+  const rows = rule!.nextSteps.filter((r) => r.from === doc.docType && r.when === when && rule!.issues.includes(r.to) && amountOf(r.to) > 0n && (input.quotesOn || r.action !== 'ISSUE_FROM_QUOTE') && !withheld(doc, r.to, receivedElsewhereMinor));
   const preferred = preferredOf(input.preference, rows.filter((r) => r.main === 'BY_PREFERENCE').map((r) => r.to));
   // MUT-1975 D-B4: an expired quote may still be issued from, but nothing is pressed on the person: no main step.
   const expired = doc.docType === 'QUOTE' && doc.quote?.status === 'EXPIRED';
@@ -136,7 +138,7 @@ function packStepsOf(input: NextStepsInput, openMinor: bigint, receivedElsewhere
       appliesToDocumentId: r.action === 'ISSUE_FROM_QUOTE' ? null : doc.id,
       quoteId: r.action === 'ISSUE_FROM_QUOTE' ? doc.id : null,
       fromEntry: null,
-      amountMinor: openMinor,
+      amountMinor: amountOf(r.to),
       currency: doc.currency,
     } satisfies FlowStep,
   }));

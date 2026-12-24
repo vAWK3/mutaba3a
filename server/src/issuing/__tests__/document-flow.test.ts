@@ -94,8 +94,15 @@ describe('next steps: a registered business (licensed dealer, company, nonprofit
     expect([waiting.main, ...waiting.others].some((s) => s?.docType === 'TAX_INVOICE')).toBe(false);
   });
 
-  it('MUT-2168: a tax invoice billing a request\'s share offers Record payment, no credit note', () => {
-    expect(kinds(nextStepsOf(input(doc({ ownsOwed: false }))))).toEqual({ main: 'RECORD_PAYMENT RECEIPT', others: [] });
+  it('MUT-2194: a tax invoice with no Owed of its own offers a credit note for what may be credited, whatever its money state', () => {
+    const share = nextStepsOf(input(doc({ creditableMinor: 10_000n })));
+    expect(kinds(share)).toEqual({ main: 'RECORD_PAYMENT RECEIPT', others: ['ISSUE CREDIT_NOTE'] });
+    // Part paid: nothing may be credited, so only the payment.
+    expect(kinds(nextStepsOf(input(doc({ settlement: 'PARTLY_PAID', outstandingMinor: 4_000n, creditableMinor: 0n }))))).toEqual({ main: 'RECORD_PAYMENT RECEIPT', others: [] });
+    const receipts = nextStepsOf(input(doc({ settlement: 'PAID', outstandingMinor: 0n, creditableMinor: 59_000n })));
+    expect(kinds(receipts)).toEqual({ main: null, others: ['ISSUE CREDIT_NOTE'] });
+    expect(receipts.others[0]).toMatchObject({ appliesToDocumentId: DOC, amountMinor: 59_000n });
+    expect(nextStepsOf(input(doc({ settlement: 'CANCELLED', outstandingMinor: 0n, creditableMinor: 0n })))).toEqual({ main: null, others: [] });
   });
 
   it('MUT-2167: a receipt a tax invoice documents, or that pays an invoice (no `withoutTaxDocumentMinor`), has no step', () => {

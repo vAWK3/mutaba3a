@@ -86,6 +86,10 @@ function suite(name: string, makeStore: () => LedgerStore & { disconnect?: () =>
       const credit = filePages.flatMap((p) => p.documents.map((d) => ({ d, p }))).find(({ d }) => d.docType === 'CREDIT_NOTE')!;
       expect(credit.p.originals.get(credit.d.originalId!)).toMatchObject({ docType: 'TAX_INVOICE' });
 
+      // MUT-1926: so does the history's, for the opening balances.
+      const historyNotes = (await pagesOf(source.history())).flatMap((p) => p.documents.filter((d) => d.docType === 'CREDIT_NOTE').map((d) => p.originals.get(d.originalId!)?.docType));
+      expect(historyNotes.every((docType) => docType === 'TAX_INVOICE')).toBe(true);
+
       // The route (pages of 500) holds the same file as the in-memory builder over the same documents.
       for (const asked of [range, { from: day(0), to: day(30) }, { from: day(20), to: day(30) }]) {
         const res = await h.app.request(`/v1/issuing/uniform-file?from=${asked.from}&to=${asked.to}&lang=he`, { headers: on });

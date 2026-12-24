@@ -1513,6 +1513,9 @@ model Project {
   startOn        String?       @db.VarChar(10)
   endOn          String?       @db.VarChar(10)
   notes          String?
+  /// MUT-1780: the client book an accountant office keeps this fee matter for; null on every other project. The list
+  /// leaves these out. Not on ProjectRecord: an office's download and a device's store don't carry it.
+  officeClientId String?       @db.Uuid
   version        Int           @default(1)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @default(now())
@@ -1522,6 +1525,7 @@ model Project {
   /// MUT-65: "Received" captured with a matter.
   payments   Payment[]
 
+  @@unique([organizationId, officeClientId, customerId, currency])
   @@index([organizationId, customerId])
   @@index([organizationId, createdAt, id])
   /// MUT-1456: the partial unique index projects_no_customer_name_key (active no-customer names, case-insensitive) and

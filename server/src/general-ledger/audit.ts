@@ -37,7 +37,7 @@ const OPEN: Partial<Record<SourceType, (snapshot: never, add: Add) => void>> = {
     const allocated = allocations.reduce((sum, a) => sum + a.amountMinor, 0n);
     add('customers', payment.currency, -(isOwnIncome(snapshot) ? allocated : payment.amountMinor));
   },
-  receipt_invoice: ({ document, payment, everAllocated }: ReceiptInvoiceSnapshot, add) => void (!everAllocated && !isOwnIncome({ payment, everAllocated }) && add('customers', document.currency, document.vatMinor)),
+  receipt_invoice: ({ document, credits, payment, everAllocated }: ReceiptInvoiceSnapshot, add) => void (!everAllocated && !isOwnIncome({ payment, everAllocated }) && add('customers', document.currency, credits ? -document.vatMinor : document.vatMinor)),
   refund: ({ refund }: RefundSnapshot, add) => add('customers', refund.currency, refund.sources.reduce((sum, s) => sum + s.amountMinor, 0n)),
   bill: (bill: BillRecord, add) => add('suppliers', bill.currency, bill.grossMinor),
   bill_payment: ({ payment, allocations }: BillPaymentSnapshot, add) => void (payment.status === 'POSTED' && add('suppliers', payment.currency, -allocations.reduce((sum, a) => sum + a.amountMinor, 0n))),

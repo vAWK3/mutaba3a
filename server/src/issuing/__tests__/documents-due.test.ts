@@ -143,6 +143,28 @@ describe('documentsDue: receivables (Owed)', () => {
   });
 });
 
+describe('documentsDue: a written-off Owed (MUT-2390, ADR-537)', () => {
+  const lost = (over: Partial<DueReceivableInput> = {}) => owed({ writtenOffMinor: ils(3400), ...over });
+
+  it.each([['TAX_INVOICE_FIRST', 'rami'], ['PAYMENT_REQUEST_FIRST', 'quds']])('is due no document of its own (%s)', (_preference, customerId) => {
+    expect(kinds(input({ receivables: [owed({ customerId })] }))).toHaveLength(1);
+    expect(kinds(input({ receivables: [lost({ customerId })] }))).toEqual([]);
+  });
+
+  it('what was paid on it before is due its own invoice-receipt: no tax invoice is coming that it could wait for', () => {
+    const r = lost({ paidMinor: ils(1000), writtenOffMinor: ils(2400) });
+    const p = paid({ allocations: [{ receivableId: 'r1', amountMinor: ils(1000) }] });
+    expect(kinds(input({ receivables: [r], payments: [p] }))).toEqual(['payment:p1:TAX_INVOICE_RECEIPT:100000']);
+  });
+
+  it('a tax-invoiced one is not open: new money is not a receipt for it, what paid it still is', () => {
+    const r = lost({ documented: true, taxInvoiceId: 'inv1', paidMinor: ils(400), writtenOffMinor: ils(3000) });
+    expect(kinds(input({ receivables: [r], payments: [paid()] }))).toEqual(['payment:p1:TAX_INVOICE_RECEIPT:100000']);
+    const [item] = documentsDue(input({ receivables: [r], payments: [paid({ amountMinor: ils(400), allocations: [{ receivableId: 'r1', amountMinor: ils(400) }] })] }), IL_PACK);
+    expect(item).toMatchObject({ kind: 'RECEIPT', appliesToDocumentId: 'inv1' });
+  });
+});
+
 describe('documentsDue: payments (Received)', () => {
   it('AC2: after the tax invoice, a payment of 1,000 is due a receipt for 1,000 on it, and a second payment its own receipt', () => {
     const r = owed({ documented: true, taxInvoiceId: 'd305', paidMinor: ils(1500) });

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { bill, expense, snapshot } from '../__fixtures__/build.js';
 import { countsOf, runBooksCheck } from '../engine.js';
+import { expenseBackingOf, isProofKind } from '../../expenses/backing.js';
+import { RECEIPT_DOCUMENT_KINDS } from '../../repositories/ports.js';
 import { snapshotFromRows } from '../snapshot.js';
 import { r10Findings } from '../rules/r10-paid-with.js';
 import { r11Findings } from '../rules/r11-bill-past-due.js';
@@ -78,16 +80,14 @@ describe('R12 paid bill with no קבלה', () => {
     expect(r12Findings([paid()], false, '2026-12-03')).toEqual([]);
   });
 
-  it('counts a receipt, a tax-invoice receipt and a card slip as proof, never the bill\'s own document (rows)', () => {
+  // MUT-2040: one definition of proof of payment (expenses/backing.ts). Books check must agree with it for every kind.
+  it.each([...RECEIPT_DOCUMENT_KINDS, null])('a paid bill with a %s document on it has proof exactly when isProofKind says so, never a second list (rows)', (kind) => {
     const org = { id: 'o', profileType: 'BUSINESS', personalOwnerUserId: null } as never;
     const row = { id: 'b-1', vendor: 'V', currency: 'ILS', grossMinor: 100n, dueDate: '2026-11-01', status: 'SETTLED', lastPaidOn: '2026-11-02' } as const;
-    const withKind = (kind: string | null) => snapshotFromRows(org, { receipts: [{ id: 'r', billId: 'b-1', documentKind: kind, filingStatus: 'FILED', version: 1, createdAt: new Date(), receivedOn: '2026-11-02', status: 'READY' } as never], expenses: [], conversions: [], vendors: [], bills: [row], writtenOff: [] }, '2026-12-03', []).bills[0]!.hasProof;
-    expect(withKind('RECEIPT')).toBe(true);
-    expect(withKind('TAX_INVOICE_RECEIPT')).toBe(true);
-    expect(withKind('CARD_SLIP')).toBe(true);
-    expect(withKind(null)).toBe(true);
-    expect(withKind('BILL')).toBe(false);
-    expect(withKind('TAX_INVOICE')).toBe(false);
+    const receipt = { id: 'r', billId: 'b-1', documentKind: kind, filingStatus: 'FILED', version: 1, createdAt: new Date(), receivedOn: '2026-11-02', status: 'READY' } as never;
+    const hasProof = snapshotFromRows(org, { receipts: [receipt], expenses: [], conversions: [], vendors: [], bills: [row], writtenOff: [] }, '2026-12-03', []).bills[0]!.hasProof;
+    expect(hasProof).toBe(isProofKind(kind));
+    expect(hasProof).toBe(expenseBackingOf({}, [{ id: 'r', kind }]).proof);
   });
 });
 

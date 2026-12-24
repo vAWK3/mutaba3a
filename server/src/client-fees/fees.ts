@@ -10,6 +10,7 @@ import { formatMoney, type Currency } from '../money.js';
 import type { AgreementRecord, LedgerStore, Organization, ReceivableRecord } from '../repositories/ports.js';
 import { composeRetainerPreview, createRetainerFromPreview, type RetainerBody } from '../retainers/create.js';
 import { chargeDate } from '../retainers/schedule.js';
+import { latestTerms, termsFor, termsTimeline, type RetainerTerms } from '../retainers/terms.js';
 import { computeVat } from '../vat.js';
 
 /**
@@ -18,9 +19,10 @@ import { computeVat } from '../vat.js';
  * every month, every two months or once a year to the client's linked customer (MUT-1726); a one-off service is an
  * owed income on the same customer. Both post owed income only: never a document, which the office issues itself.
  *
- * A fee is never edited in place: a new fee (other amount, cadence, start, billing day or basis) stops the old one at
- * its last charged month and starts on the month asked for, which must be after what the old fee already covered.
- * Charges are unique per (agreement, service month), so posting twice never charges twice.
+ * A charge already posted is never edited. A new amount, billing day or pricing basis appends a version to the same
+ * agreement from the next uncharged period (MUT-1785). Another cadence, start month or currency (or another linked
+ * customer) stops the fee at its last charged month and starts a new one on the month asked for, which must be after what
+ * the old fee already covered. Charges are unique per (agreement, service month), so posting twice never charges twice.
  */
 export type FeeCadence = 'MONTHLY' | 'BIMONTHLY' | 'YEARLY';
 export type PricingBasis = 'VAT_EXCLUSIVE' | 'VAT_INCLUSIVE';
@@ -96,6 +98,12 @@ interface OfficeClient {
   customerId: string;
 }
 
+/** The office's matter for this client in this currency (MUT-1780: found by column, hidden from its projects). */
+async function matterFor(store: LedgerStore, client: OfficeClient, currency: Currency, now: Date): Promise<string> {
+  const matter = await store.projects.officeMatter({ organizationId: client.office.id, officeClientId: client.profileId, customerId: client.customerId, currency, name: FEE_MATTER_NAME }, now);
+  return matter.id;
+}
+
 /** The office client the person opens, with its linked customer: 404 when not theirs to open, 422 CLIENT_NOT_LINKED when unlinked. */
 export async function officeClientOf(store: LedgerStore, userId: string, profileId: string): Promise<OfficeClient> {
   const grant = await officeClientGrant(store, userId, profileId);
@@ -124,34 +132,46 @@ async function billDue(fees: ClientFees, office: Organization, fee: AgreementRec
   return posted;
 }
 
+/**
+ * MUT-1779: posts what these clients' fees have due, before the desk reads what they owe, as GET billing does. One read
+ * of the office's fees, then `billDue` (two reads) for each of these clients' running ones; writes only when due.
+ */
+export async function billClientsDue(fees: ClientFees, officeId: string, profileIds: ReadonlySet<string>, userId: string, now: Date, requestId: string | null): Promise<void> {
+  const office = await fees.store.organizations.getById(officeId);
+  if (!office) return;
+  const today = todayFor(office, now);
+  for (const fee of await fees.store.agreements.listRetainers(officeId)) {
+    if (fee.status !== 'ACTIVE' || !fee.officeClientId || !profileIds.has(fee.officeClientId)) continue;
+    await billDue(fees, office, fee, today, now, actorOf(userId, requestId));
+  }
+}
+
 async function lastChargedMonth(store: LedgerStore, fee: AgreementRecord): Promise<IsoMonth | null> {
   const charges = await store.agreements.listCharges(fee.organizationId, fee.id);
   return charges.map((c) => c.serviceMonth).sort().at(-1) ?? null;
 }
 
+async function timelineOf(store: LedgerStore, fee: AgreementRecord): Promise<RetainerTerms[]> {
+  return termsTimeline(fee, await store.agreements.listVersions(fee.organizationId, fee.id));
+}
+
+/** The fee as it is set now: the latest terms, which the next uncharged period takes. */
 export async function feeViewOf(store: LedgerStore, fee: AgreementRecord): Promise<FeeView> {
+  const timeline = await timelineOf(store, fee);
+  const terms = latestTerms(timeline);
   const last = await lastChargedMonth(store, fee);
   const next = last ? addMonths(last, fee.intervalMonths) : fee.startMonth!;
   const ended = (fee.endMonth !== null && next > fee.endMonth) || fee.status !== 'ACTIVE';
   return {
     agreementId: fee.id,
-    amount: formatMoney({ minor: fee.amountMinor, currency: fee.currency as Currency }),
+    amount: formatMoney({ minor: terms.monthlyAmountMinor, currency: fee.currency as Currency }),
     currency: fee.currency as Currency,
     cadence: cadenceOf(fee.intervalMonths),
     startMonth: fee.startMonth!,
-    billingDay: fee.billingDay!,
-    pricingBasis: fee.pricingBasis,
-    nextBillingDate: ended ? null : chargeDate(next, fee.billingDay!),
+    billingDay: terms.billingDay,
+    pricingBasis: terms.pricingBasis,
+    nextBillingDate: ended ? null : chargeDate(next, termsFor(timeline, next).billingDay),
   };
-}
-
-/** The office's matter for this client in this currency, made on first use. */
-async function matterFor(store: LedgerStore, office: Organization, customerId: string, currency: Currency, now: Date): Promise<string> {
-  const page = await store.projects.list(office.id, { customerId, currency, kind: 'all' }, PAGE);
-  const found = page.items.find((p) => p.name === FEE_MATTER_NAME && p.status === 'ACTIVE');
-  if (found) return found.id;
-  const created = await store.projects.create({ organizationId: office.id, customerId, name: FEE_MATTER_NAME, currency }, now);
-  return created.id;
 }
 
 /** GET: the client's fee, with due charges posted first. */
@@ -181,7 +201,7 @@ export async function setFee(fees: ClientFees, userId: string, profileId: string
   }
   const currency = input.currency ?? (office.defaultCurrency as Currency);
   const body: RetainerBody = {
-    projectId: await matterFor(store, office, client.customerId, currency, now),
+    projectId: await matterFor(store, client, currency, now),
     monthlyAmount: input.amount,
     currency,
     pricingBasis: input.pricingBasis ?? 'VAT_EXCLUSIVE',
@@ -192,7 +212,16 @@ export async function setFee(fees: ClientFees, userId: string, profileId: string
     officeClientId: profileId,
   };
   const preview = await composeRetainerPreview(store, office, body, today);
-  if (existing && sameTerms(existing, body, preview.amountMinor)) return feeViewOf(store, existing);
+  if (existing && sameSchedule(existing, body)) {
+    const latest = latestTerms(await timelineOf(store, existing));
+    if (latest.monthlyAmountMinor === preview.amountMinor && latest.billingDay === body.billingDay && latest.pricingBasis === body.pricingBasis) return feeViewOf(store, existing);
+    if (existing.customerId === client.customerId) {
+      const changed = await repriceFee(fees, office, existing, latest, { amountMinor: preview.amountMinor, billingDay: body.billingDay, pricingBasis: body.pricingBasis }, userId, requestId, now);
+      fees.events.feeSet({ cadence: eventCadence(input.cadence) });
+      await billDue(fees, office, changed, today, now, actor);
+      return feeViewOf(store, changed);
+    }
+  }
   if (existing) {
     const last = await lastChargedMonth(store, existing);
     const from = last ? addMonths(last, existing.intervalMonths) : null;
@@ -206,15 +235,47 @@ export async function setFee(fees: ClientFees, userId: string, profileId: string
   return feeViewOf(store, created);
 }
 
-function sameTerms(fee: AgreementRecord, body: RetainerBody, amountMinor: bigint): boolean {
-  return (
-    fee.amountMinor === amountMinor &&
-    fee.currency === body.currency &&
-    fee.intervalMonths === body.intervalMonths &&
-    fee.startMonth === body.startMonth &&
-    fee.billingDay === body.billingDay &&
-    fee.pricingBasis === body.pricingBasis
+/** What the agreement row itself holds: a change here needs another agreement. */
+function sameSchedule(fee: AgreementRecord, body: RetainerBody): boolean {
+  return fee.currency === body.currency && fee.intervalMonths === body.intervalMonths && fee.startMonth === body.startMonth;
+}
+
+/**
+ * MUT-1785: a new version of the same fee from the next uncharged period (the start month when nothing is charged yet),
+ * at the VAT rate in force on that month's first day, as a retainer change is priced. The caller has posted what is due.
+ */
+async function repriceFee(fees: ClientFees, office: Organization, fee: AgreementRecord, latest: RetainerTerms, next: { amountMinor: bigint; billingDay: number; pricingBasis: PricingBasis }, userId: string, requestId: string | null, now: Date): Promise<AgreementRecord> {
+  const { store } = fees;
+  const last = await lastChargedMonth(store, fee);
+  const effectiveMonth = last ? addMonths(last, fee.intervalMonths) : fee.startMonth!;
+  const context = await loadAgreementContext(store, office, { projectId: fee.projectId, currency: fee.currency, vatTreatment: latest.vatTreatment, agreementDate: `${effectiveMonth}-01` });
+  const vat = computeVat({ amountMinor: next.amountMinor, pricingBasis: next.pricingBasis, treatment: latest.vatTreatment, rateBasisPoints: context.rateBasisPoints });
+  const version = latest.version + 1;
+  const result = await store.agreements.appendVersion(
+    {
+      organizationId: office.id,
+      agreementId: fee.id,
+      version,
+      effectiveMonth,
+      monthlyAmountMinor: next.amountMinor,
+      netMinor: vat.netMinor,
+      vatMinor: vat.vatMinor,
+      grossMinor: vat.grossMinor,
+      pricingBasis: next.pricingBasis,
+      vatTreatment: latest.vatTreatment,
+      rateBasisPoints: vat.rateBasisPoints,
+      billingDay: next.billingDay,
+      paymentTerms: latest.paymentTerms,
+      endMonth: latest.endMonth,
+      reason: '',
+      requestId,
+      expectedAgreementVersion: fee.version,
+    },
+    now,
   );
+  if (result.kind !== 'updated') throw new ApiError('CONFLICT', 'The fee changed meanwhile; try again');
+  await store.audit.append({ organizationId: office.id, actorType: 'USER', actorId: userId, action: 'retainer.changed', entityType: 'agreement', entityId: fee.id, metadata: { version, effectiveMonth, monthlyGross: formatMoney({ minor: vat.grossMinor, currency: fee.currency as Currency }), via: 'client_fee', clientProfileId: fee.officeClientId }, requestId });
+  return result.record.agreement;
 }
 
 /** Stops a fee after its last charged month (before its start when nothing was charged); every charge already posted stays. */
@@ -234,7 +295,7 @@ export async function addCharge(fees: ClientFees, userId: string, profileId: str
   assertIsoDate(date, 'date');
   const fee = await currentFee(store, office.id, profileId);
   const currency = input.currency ?? (fee?.currency as Currency | undefined) ?? (office.defaultCurrency as Currency);
-  const projectId = await matterFor(store, office, client.customerId, currency, now);
+  const projectId = await matterFor(store, client, currency, now);
   const context = await loadAgreementContext(store, office, { projectId, currency, agreementDate: date });
   const amountMinor = parseAmount(input.amount, context.currency, 'amount');
   if (amountMinor <= 0n) throw validationError('AMOUNT_INVALID', 'amount must be positive', { field: 'amount' });

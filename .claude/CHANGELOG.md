@@ -1,9 +1,9 @@
-## 2026-12-24 - A due date on money already received is refused (MUT-821, API 1.569.0-mut821)
+## 2026-12-24 - A due date on money already received is refused (MUT-821, API 1.574.0-mut821)
 - Why: `POST /v1/income` and filing an inbox entry accepted `dueDate` with `kind: received` and dropped it silently.
 - Changed: 422 VALIDATION_FAILED on `dueDate`. No client sends the pair. Removed two exports only tests used (`sessionScopes`, `sessionAccess`).
 - Files: server/src/{schemas,app}.ts, auth/writability.ts and tests.
 
-## 2026-12-24 - An entry's drawer lists every payment on it (MUT-883, API 1.568.0-mut883)
+## 2026-12-24 - An entry's drawer lists every payment on it (MUT-883, API 1.573.0-mut883)
 - Why: the portal read the client's first 50 payments, oldest first, and filtered them in the browser, so past 50 the newest went missing.
 - Added: `receivableId` on `GET /v1/payments` (live allocations only). The drawer pages through it.
 - Removed: "See this client's payments" and `hosted.redate.seePayments` (en, ar, he).
@@ -16,6 +16,67 @@
 - Why: statements are live for everyone and the landing did not say so.
 - Added: one chapter after receipts, ar/en/he, no art (none delivered). Claims only upload, row by row reading, a business per row and Confirm.
 - Files: src/pages/landing/{LandingPage.tsx,__tests__/LandingPage.test.tsx}, src/lib/i18n/translations/*/landing.json.
+## 2026-12-24 - Server (MUT-2307): the records file carries a payment's withheld tax
+- Why: the download from an account left out `withheldMinor` and `withholdingRateBp`, so a restored payment lost what was withheld and the withholding report missed it.
+- Changed: both columns are in the export. They are optional in the file, as `privateSale` is: absent reads none, so older files restore and the format version stays 47.
+- Files: server/src/repositories/prisma-records-export.ts; tests: store-records-export-parity (both stores), src/hosted/local/__tests__/withholding.test.ts.
+
+## 2026-12-24 - Server (MUT-1926): opening balances no longer reverse income that was never posted
+- Fixed: in the uniform file, a credit note dated before the range on an unsettled tax invoice posts nothing to the opening balances of income, VAT and the customer. Its original was known only when a credit note in the range named the same invoice.
+- Changed on purpose: the golden comparison gives the frozen reference builder the history's originals too (the builder itself is untouched). The committed sample files start on the sample business's first day, so they hold no history.
+- Files: server/src/jurisdictions/il/uniform-file/stream.ts; tests: stream.golden, golden-range, helpers/uniform-reference, uniform-file-source.
+
+## 2026-12-24 - Server and portal (MUT-2194): a credit note on a tax invoice with no Owed of its own
+- Why: a 305 issued for a receipt or for a transaction invoice's open amount could not be corrected (404).
+- Changed, both stores: a credit note on either is issued and posts nothing to the ledger. A receipt's 305 may be credited in parts; in full, the receipt offers its tax invoice again. A 300's 305 is credited whole, only while unpaid, and the 300 is open again. Its VAT comes off on the credit note's date. ADR-642 point 7.
+- Changed: the next steps offer the credit note on both; the portal opens it at the server's amount. The stored books get a mirror entry for a receipt's 305.
+- Fixed on the way: the memory store's list status read a 300's 305 as open whatever was paid on it; the uniform file's credit note read such an original as always settled.
+- No migration, no wire change.
+- Files: server/src/issuing/{receipt-invoice,document-flow,document-flow-load,uniform-file-source}.ts, server/src/summaries/{output-vat,vat-load}.ts, server/src/repositories/{memory,prisma,ports,prisma-gl-posting}.ts, server/src/general-ledger/{sources,audit}.ts, server/src/general-ledger/rules/income.ts, server/src/routes/issuing.ts, src/hosted/pages/views/IssuedDocuments.tsx, .claude/DECISIONS.md.
+- Tests: routes-receipt-tax-invoice, store-contract-issuing, store-contract-issued-states (view parity), store-contract-gl-posting, document-flow, DocumentFlow.
+
+## 2026-12-24 - Server (MUT-2195): after 300 then 305, a payment is due a receipt for the 305
+- Why: To issue and the next steps still offered a tax invoice/receipt against the transaction invoice, which the issue refuses (REQUEST_SETTLED).
+- Fixed: `dueInputs` (both stores) reads a live tax invoice that bills a request's open amount as the Owed's tax invoice, so a payment on it is due a receipt (400) applying to that tax invoice. It issues and adds no VAT.
+- Files: server/src/repositories/{memory,prisma}.ts, server/src/issuing/documents-due.ts (comment), .claude/DECISIONS.md (ADR-642 point 6).
+- Tests: store-contract-issuing (memory and Postgres), routes-receipt-tax-invoice.
+
+## 2026-12-24 - Server (MUT-2390): To issue no longer asks for documents that aren't due
+- Fixed: on Postgres, the payment that replaces a document's later payment line (MUT-1481) counts as documented, as in memory. It is reachable after a bounced cheque on such a line.
+- Fixed, both stores: a written-off Owed (ADR-537) is due no document. What was paid on it before the write-off is due its own invoice-receipt, since no tax invoice is coming. New money is no longer offered as a receipt for a tax invoice whose rest was written off (issuing it was refused).
+- Decided: in `GET /v1/income/amounts`, the part a receipt paid on an unbilled Owed beside a billed one keeps no row of its own (ADR-730, accepted).
+- Files: server/src/issuing/documents-due.ts, server/src/repositories/prisma.ts, .claude/DECISIONS.md.
+- Tests: documents-due, store-contract-issuing (memory and Postgres), undocumented-amounts.
+
+## 2026-12-24 - Server (MUT-2479): a paper can be saved as a delivery note or an order
+- Why: MUT-2177 added both kinds in code and no migration added them to the database check, so Postgres refused them (23514). The memory store accepts them, so no test saw it. No such error in production in 30 days.
+- Changed: migration 20261224141000_mut2479_paper_kinds; the store contract saves every kind on both stores.
+
+## 2026-12-24 - Server (MUT-1780): an office's fee matter is hidden and found by column (ADR-512)
+- Why: «خدمات محاسبة» showed in the office's projects and was found by name, so a rename made a second one.
+- Changed: `projects.officeClientId` (migration 20261224140000_mut1780_office_matter, backfilled from fee agreements and client-charge audit events), unique per office, client book, customer and currency; store method `projects.officeMatter`; `projects.list` leaves these out in both stores. An archived matter is brought back on the next fee or charge. No wire shape change.
+- Not done: the local snapshot format bump and records-file mark (ticket AC3).
+- Files: server/prisma/{schema.prisma,migrations/20261224140000_mut1780_office_matter}, server/src/repositories/{ports,memory,prisma}.ts, server/src/auth/store-guard.ts, server/src/client-fees/fees.ts.
+- Tests: store-contract-projects-v2, routes-client-fees, migration-mut1780, tenant-isolation-probes.
+
+## 2026-12-24 - Server (MUT-1785): a client fee's price change is a new version of the same fee (ADR-512)
+- Why: MUT-1727 asked for one fee with its price history; every change made another agreement.
+- Changed: `PUT /v1/clients/{id}/fee` with another amount, billing day or pricing basis (same cadence, start month and currency) appends a version from the next uncharged period. It was 422 START_MONTH_COVERED unless the start month moved. Cadence or start changes still stop and replace. 409 when the fee changed meanwhile. API 1.572.0-mut1785.
+- Files: server/src/client-fees/fees.ts, server/src/routes/client-fees.ts, server/src/app.ts, server/openapi.yaml, src/hosted/api/schema.d.ts, .claude/DECISIONS.md.
+- Tests: routes-client-fees (monthly, every two months, yearly, before the first charge, pricing basis, new cadence, relinked customer).
+
+## 2026-12-24 - Server (MUT-1779): the desk row and the Fees tab show the same owed figure
+- Why: `GET /v1/clients` read `officeOwed` without posting the fees that had come due, so it read lower than the Fees tab.
+- Changed: with CLIENT_FEES on, the desk posts them first, as `GET /v1/clients/billing` does (same `billDue`, `client_fee_billed` once per charge). Cost per desk read: one read of the office's fees, two per client with a running fee.
+- Files: server/src/client-fees/fees.ts, server/src/accountants/grants.ts, server/src/routes/accountants.ts, server/src/app.ts.
+- Tests: routes-client-fees. Owed: the recorded live-API run of the two portal flows (ticket, part 2).
+
+## 2026-12-24 - Server (MUT-2040): Books check reads the one proof-of-payment rule
+- Why: two lists said what proves a payment (ADR-620). Since MUT-2177 they accepted the same kinds; nothing kept it so.
+- Changed: R12 reads `isProofKind` (expenses/backing.ts); `PROOF_KINDS` is gone. No behaviour change.
+- Files: server/src/books-check/{snapshot,rules/r12-bill-no-receipt}.ts, server/src/expenses/backing.ts, .claude/DECISIONS.md.
+- Tests: every document kind and an unread one, for R12 and for Needs receipt on both stores. On Postgres the two kinds its check constraint refuses (DELIVERY_NOTE, ORDER) are left out.
+
 ## 2026-12-24 - A refused cheque saves nothing (MUT-2409)
 - Why: `POST /v1/expenses` saved the expense, then checked its cheque. A refusal answered 422 with the expense already in the books, and the corrected request recorded it twice. `PATCH` saved the edit the same way.
 - Changed: the cheque is checked before the vendor and the expense, and written in the expense's own transaction (`expenses.create(…, { cheque })`, both stores). `PATCH` checks it against the method and date the edit leaves, and refuses a second cheque (409 `CHEQUE_EXISTS`), before writing. Codes and answers are unchanged. API 1.567.0-mut2409, no migration.

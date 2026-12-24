@@ -168,5 +168,35 @@ export function describeLedgerStoreProjectsV2Contract(name: string, makeStore: (
       expect(await store.expenses.totalsByCurrency(w.a.id, { group: groupFilter(event), ...COUNTED })).toEqual([expect.objectContaining({ currency: 'JOD', totalMinor: 2_000n })]);
       expect(await store.expenses.totalsByCurrency(w.a.id, { projectId: trip.id, ...COUNTED })).toEqual([expect.objectContaining({ currency: 'JOD', totalMinor: 2_000n })]);
     });
+  
+    it('MUT-1780: an office keeps one matter per client, customer and currency, outside the projects list', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const client = w.b.id;
+      const matter = (over: Partial<{ customerId: string; currency: string }> = {}, ms = 3) =>
+        store.projects.officeMatter({ organizationId: w.a.id, officeClientId: client, customerId: w.customer.id, currency: 'ILS', name: 'Fees', ...over }, at(ms));
+      // Two first uses at once make one matter.
+      const [one, two] = await Promise.all([matter(), matter()]);
+      expect(two.id).toBe(one.id);
+      expect(one).toMatchObject({ organizationId: w.a.id, customerId: w.customer.id, currency: 'ILS', name: 'Fees', status: 'ACTIVE' });
+      // Found by its column: renaming changes nothing.
+      await store.projects.update(w.a.id, one.id, one.version, { name: 'Renamed' }, at(4));
+      expect((await matter()).id).toBe(one.id);
+      // Another currency, and another customer (the client relinked), are matters of their own.
+      const usd = await matter({ currency: 'USD' });
+      const relinked = await matter({ customerId: w.other.id });
+      expect(new Set([one.id, usd.id, relinked.id]).size).toBe(3);
+      // Archived, it is brought back rather than made again.
+      await store.projects.archive(w.a.id, one.id, at(5));
+      expect(await matter({}, 6)).toMatchObject({ id: one.id, status: 'ACTIVE', archivedAt: null });
+      // Never in the list; still read by id, so its charges keep their project.
+      const own = await w.project({ customerId: w.customer.id, name: 'Menu', currency: 'ILS' });
+      for (const filter of [{}, { kind: 'all' as const }, { customerId: w.customer.id }, { currency: 'ILS' }]) {
+        expect((await store.projects.list(w.a.id, filter, { limit: 50, cursor: null })).items.map((p) => p.id)).toEqual([own.id]);
+      }
+      expect(await store.projects.getById(w.a.id, one.id)).toMatchObject({ id: one.id });
+      // Another organization's customer is refused.
+      await expect(store.projects.officeMatter({ organizationId: w.b.id, officeClientId: client, customerId: w.customer.id, currency: 'ILS', name: 'Fees' }, at(7))).rejects.toThrow();
+    });
   });
 }
