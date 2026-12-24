@@ -26,3 +26,6 @@ export function isOverdue(document: { state?: string | null; dueDate?: string | 
 /** `desk_search_result_opened.matched_field` for a document. */
 export const documentMatchedField = (matched: 'number' | 'total' | 'customer') => (matched === 'number' ? 'document_number' : matched);
 
+
+/** The DOM id of the results' option at `index`, for `aria-activedescendant`. */
+export const optionId = (listId: string, index: number) => `${listId}-${index}`;

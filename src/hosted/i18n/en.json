@@ -7185,7 +7185,10 @@
       "documents": {
         "title": "Documents",
         "empty": "No documents",
-        "search": "Client, document number, customer or amount"
+        "search": "Client, document number, customer or amount",
+        "searching": "Searching…",
+        "failed": "Couldn’t search documents",
+        "offline": "Searching documents needs a connection."
       },
       "marketingAgreed": "Client agreed to marketing emails",
       "add": "Add client",

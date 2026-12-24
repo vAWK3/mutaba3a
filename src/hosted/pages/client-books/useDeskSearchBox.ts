@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { optionId, type DeskResult } from './DeskSearchResults';
+import type { DeskResult } from './DeskSearchResults';
+import { optionId } from './deskDocumentSearchRules';
 
 /**
  * MUT-1838: the desk's search box as a combobox. The dropdown opens on typing or focus, the arrows move through every
@@ -10,11 +11,13 @@ export function useDeskSearchBox({ typed, ready, inline, options, onPick }: { ty
   const id = useId();
   const container = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(-1);
+  // The highlighted option belongs to the text it was chosen under: typing drops it.
+  const [chosen, setChosen] = useState({ typed, at: -1 });
+  const active = chosen.typed === typed ? chosen.at : -1;
+  const setActive = (at: number) => setChosen({ typed, at });
   const shown = ready && (inline || open);
   const index = shown && active < options.length ? active : -1;
 
-  useEffect(() => setActive(-1), [typed]);
   useEffect(() => {
     if (!open || inline) return undefined;
     const outside = (event: PointerEvent) => {
@@ -47,9 +50,8 @@ export function useDeskSearchBox({ typed, ready, inline, options, onPick }: { ty
     }
   };
 
-  return {
+  const box = {
     id,
-    container,
     shown,
     active: index,
     typing: () => setOpen(true),
@@ -69,4 +71,6 @@ export function useDeskSearchBox({ typed, ready, inline, options, onPick }: { ty
       onClick: () => setOpen(true),
     },
   };
+  // The ref apart from the values a render reads.
+  return [box, container] as const;
 }

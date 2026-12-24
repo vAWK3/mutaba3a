@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Skeleton, Unreachable } from '../../components/QueryView';
 import { Badge } from '../../../components/ui/Badge';
+import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { Schemas } from '../../api/client';
 import { DecimalAmount } from '../../format/DecimalAmount';
@@ -9,7 +9,7 @@ import { DocTypeIcon } from '../views/docTypeIcons';
 import { moneyDay } from './clientBooksRules';
 import type { MatchField } from './clientSearch';
 import { Lit } from './DeskCells';
-import { isOverdue } from './deskDocumentSearchRules';
+import { isOverdue, optionId } from './deskDocumentSearchRules';
 
 export type DocumentResult = Schemas['ClientDocumentMatch'];
 export interface ClientResult {
@@ -20,8 +20,6 @@ export interface ClientResult {
   matched: MatchField;
 }
 export type DeskResult = { kind: 'client'; client: ClientResult } | { kind: 'document'; document: DocumentResult };
-
-export const optionId = (listId: string, index: number) => `${listId}-${index}`;
 
 interface Props {
   id: string;
@@ -124,12 +122,19 @@ export function DeskSearchResults({ id, label, inline, clients, documents, activ
         </div>
       </div>
       {documents.state === 'loading' ? (
-        <Skeleton rows={2} />
+        <p className="hp-muted hp-desk-results-note" role="status">
+          {t('hosted.desk.documents.searching')}
+        </p>
       ) : documents.state === 'error' ? (
-        <Unreachable onRetry={documents.retry} />
+        <div className="hp-desk-results-note" role="alert">
+          <p>{t('hosted.desk.documents.failed')}</p>
+          <Button type="button" variant="secondary" size="sm" onClick={documents.retry}>
+            {t('hosted.states.unreachable.retry')}
+          </Button>
+        </div>
       ) : documents.state === 'offline' ? (
         <p className="hp-muted hp-desk-results-note" role="status">
-          {t('hosted.taxIdentity.offline')}
+          {t('hosted.desk.documents.offline')}
         </p>
       ) : documents.items.length === 0 ? (
         <p className="hp-muted hp-desk-results-note" role="status">

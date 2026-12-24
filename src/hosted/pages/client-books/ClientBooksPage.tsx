@@ -197,7 +197,7 @@ export function ClientBooksPage() {
     trackDeskResultOpened('document', documentMatchedField(result.document.matched));
     void navigate({ to: '/client-books/$profileId', params: { profileId: result.document.profileId }, search: { view: 'invoices', invoice: result.document.documentId } as never });
   };
-  const searchBox = useDeskSearchBox({ typed, ready: documents.ready, inline: isPhone, options: results, onPick: openResult });
+  const [searchBox, searchContainer] = useDeskSearchBox({ typed, ready: documents.ready, inline: isPhone, options: results, onPick: openResult });
   const searchLabel = t('hosted.desk.documents.search');
   const searchResults = searchBox.shown ? (
     <DeskSearchResults id={searchBox.id} label={searchLabel} inline={isPhone} clients={clientResults} documents={{ ...documents, items: documents.items.slice(0, DOCUMENT_RESULTS) }} active={searchBox.active} onPick={openResult} />
@@ -307,7 +307,7 @@ export function ClientBooksPage() {
     <div className="hp-desk">
       <PageHeader help="client-books" title={t('hosted.clientBooks.title')}>
         {!partnerView && rows.length > 0 && (
-          <div className="hp-search hp-desk-search" ref={searchBox.container} onBlur={searchBox.onBlur}>
+          <div className="hp-search hp-desk-search" ref={searchContainer} onBlur={searchBox.onBlur}>
             <SearchInput
               value={query}
               onChange={setQuery}

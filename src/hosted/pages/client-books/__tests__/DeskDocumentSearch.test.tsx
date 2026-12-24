@@ -128,11 +128,12 @@ describe('the desk search results', () => {
     await failing.user.clear(await box());
     await failing.user.type(await box(), 'Haddad');
     expect(await within(await results()).findByRole('button', { name: /try again/i })).toBeInTheDocument();
+    expect(screen.getByText('Couldn’t search documents')).toBeInTheDocument();
     expect(within(screen.getByTestId('desk-search-results')).getAllByRole('option')).toHaveLength(1);
 
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     act(() => { window.dispatchEvent(new Event('offline')); });
-    expect(await within(screen.getByTestId('desk-search-results')).findByText('Offline')).toBeInTheDocument();
+    expect(await within(screen.getByTestId('desk-search-results')).findByText('Searching documents needs a connection.')).toBeInTheDocument();
     // The query client hears the event too: leave it online for the next test.
     vi.restoreAllMocks();
     act(() => { window.dispatchEvent(new Event('online')); });
