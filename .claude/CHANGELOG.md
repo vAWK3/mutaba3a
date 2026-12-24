@@ -1,3 +1,8 @@
+## 2026-12-24 - Mail buttons open what they name (MUT-2552)
+- Why: four receipts-by-email mails linked to `/plans` and `/expenses/receipts`, which never existed, so everyone landed on Home. The quote-accepted mail opened the files list, a security alert's "Set a new password" sent a signed-in person Home, and "Log an expense" opened a list with no form.
+- Fixed in the portal's routes, so mails already sent work too: `/plans` opens Billing, `/expenses/receipts` opens Receipts by email, `/capture` opens the new-expense drawer, `/recover` opens Change password for someone signed in, and `/p/:id/documents?open=` opens the document. The quote mail now links to the document's own page.
+- Guard: `src/hosted/__tests__/mailLinks.test.ts` reads the server's sources and fails when a mail or a bell row links to an address the portal doesn't have.
+
 ## 2026-12-24 - Hebrew promotional mail has a Terraform switch (MUT-2533)
 - `product_news_hebrew` sets `PRODUCT_NEWS_HEBREW`: product news and the weekly guide go to Hebrew readers in Hebrew. Default off; Basel: on with the weekly guide.
 
