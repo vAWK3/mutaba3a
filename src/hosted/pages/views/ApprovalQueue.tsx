@@ -9,6 +9,7 @@ import { ErrorIcon } from '../../../components/icons/generated';
 import { ClosedMonthNotice } from '../../components/ClosedMonthNotice';
 import { closedMonthOf } from '../../data/closeRules';
 import { Empty, QueryView } from '../../components/QueryView';
+import { ExpenseDrawer } from '../../components/ExpenseDrawer';
 import { useDecideExpense, usePendingExpenses } from '../../data/approvalQueries';
 import { useMembers } from '../../data/memberQueries';
 import { mayApproveExpenses } from '../../data/roleAccess';
@@ -30,7 +31,11 @@ export function ApprovalQueuePage() {
   return <ApprovalQueue profile={profile} />;
 }
 
-function ApprovalQueue({ profile }: { profile: HostedProfile }) {
+/**
+ * MUT-2542: under Waiting for you's Approve (`embedded`): the same queue without a page header, and a row's name opens
+ * the expense with its receipt, where it is approved or sent back too.
+ */
+export function ApprovalQueue({ profile, embedded = false, open, setOpen }: { profile: HostedProfile; embedded?: boolean; open?: string | undefined; setOpen?: (expenseId: string | undefined) => void }) {
   const { t } = useLanguage();
   const tp = useTp();
   const { writable } = useWriteGate();
@@ -47,6 +52,7 @@ function ApprovalQueue({ profile }: { profile: HostedProfile }) {
 
   const names = useMemo(() => new Map((members.data?.items ?? []).flatMap((m) => (m.userId ? [[m.userId, m.name] as const] : []))), [members.data]);
   const rows = queue.data ?? [];
+  const looking = open ? rows.find((row) => row.id === open) : undefined;
 
   /** DR8: after a decision, the next row's Approve takes focus (or the heading once the queue is empty). */
   function focusAfter(id: string) {
@@ -63,6 +69,7 @@ function ApprovalQueue({ profile }: { profile: HostedProfile }) {
       const left = rows.length - 1;
       setAnnounce(tp(decision === 'APPROVED' ? 'hosted.approval.approvedLeft' : 'hosted.approval.rejectedLeft', left));
       setRejecting(null);
+      if (open === expense.id) setOpen?.(undefined);
       focusAfter(expense.id);
     } catch (error) {
       // Someone changed or decided it meanwhile: the queue reads the server again and says so.
@@ -75,8 +82,12 @@ function ApprovalQueue({ profile }: { profile: HostedProfile }) {
 
   return (
     <>
-      <PageHeader help="expenses" title={t('hosted.destinations.expenses')} headingRef={heading} />
-      <ExpensesNav active={null} />
+      {!embedded && (
+        <>
+          <PageHeader help="expenses" title={t('hosted.destinations.expenses')} headingRef={heading} />
+          <ExpensesNav active={null} />
+        </>
+      )}
       <p className="sr-only" role="status" aria-live="polite">
         {announce}
       </p>
@@ -98,6 +109,7 @@ function ApprovalQueue({ profile }: { profile: HostedProfile }) {
                 busy={decide.isPending && decide.variables?.expense.id === expense.id}
                 writable={writable}
                 rejecting={rejecting === expense.id}
+                {...(setOpen ? { onOpen: () => setOpen(expense.id) } : {})}
                 approveRef={(el) => {
                   if (el) approveButtons.current.set(expense.id, el);
                   else approveButtons.current.delete(expense.id);
@@ -111,6 +123,35 @@ function ApprovalQueue({ profile }: { profile: HostedProfile }) {
           </ul>
         )}
       </QueryView>
+      {looking && (
+        <ExpenseDrawer
+          key={looking.id}
+          profileId={profile.id}
+          timezone={profile.timezone}
+          mode="edit"
+          expenseId={looking.id}
+          onClose={() => setOpen?.(undefined)}
+          firm={profile.business}
+          readOnly={!writable}
+          decision={
+            <div className="drawer-footer-right">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setOpen?.(undefined);
+                  setRejecting(looking.id);
+                }}
+                disabled={decide.isPending}
+              >
+                {t('hosted.approval.reject')}
+              </Button>
+              <Button onClick={() => void onDecide(looking, 'APPROVED')} disabled={decide.isPending}>
+                {t('hosted.approval.approve')}
+              </Button>
+            </div>
+          }
+        />
+      )}
     </>
   );
 }
@@ -121,6 +162,8 @@ interface ApprovalRowProps {
   busy: boolean;
   writable: boolean;
   rejecting: boolean;
+  /** Opens the expense and its receipt; without it the row is text only. */
+  onOpen?: () => void;
   approveRef: (el: HTMLButtonElement | null) => void;
   onApprove: () => void;
   onReject: () => void;
@@ -128,7 +171,7 @@ interface ApprovalRowProps {
   onSaveRejection: (reason: string) => void;
 }
 
-function ApprovalRow({ expense, who, busy, writable, rejecting, approveRef, onApprove, onReject, onCancelReject, onSaveRejection }: ApprovalRowProps) {
+function ApprovalRow({ expense, who, busy, writable, rejecting, onOpen, approveRef, onApprove, onReject, onCancelReject, onSaveRejection }: ApprovalRowProps) {
   const { t, language } = useLanguage();
   const [reason, setReason] = useState('');
   const [missing, setMissing] = useState(false);
@@ -146,9 +189,15 @@ function ApprovalRow({ expense, who, busy, writable, rejecting, approveRef, onAp
   return (
     <li className="hp-passkey-row hp-approval-row" data-testid="approval-row">
       <div className="hp-passkey-text">
-        <span className="hp-passkey-name" dir="auto">
-          {what}
-        </span>
+        {onOpen ? (
+          <button type="button" className="hp-passkey-name hp-review-title-btn" dir="auto" onClick={onOpen}>
+            {what}
+          </button>
+        ) : (
+          <span className="hp-passkey-name" dir="auto">
+            {what}
+          </span>
+        )}
         <span className="hp-option-sub">
           {who && (
             <>

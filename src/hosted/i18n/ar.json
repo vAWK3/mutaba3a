@@ -1450,6 +1450,43 @@
         "title": "لا شيء مستحق على هذا الملف الآن"
       }
     },
+    "suppliers": {
+      "title": "الموردون",
+      "add": "إضافة مورّد",
+      "search": "بحث عن مورّد",
+      "toPay": "للدفع",
+      "empty": "لا موردين بعد.",
+      "errors": {
+        "name": "أدخل الاسم",
+        "email": "البريد الإلكتروني غير صحيح"
+      }
+    },
+    "chequesPage": {
+      "title": "الشيكات",
+      "add": "إضافة شيك",
+      "fromCustomers": "من الزبائن",
+      "toSuppliers": "للموردين",
+      "search": "بحث في الشيكات",
+      "state": {
+        "in-hand": "في اليد",
+        "deposited": "مودَع",
+        "cleared": "صُرف",
+        "returned": "مرتجع"
+      },
+      "inHandTotal": "في اليد",
+      "dueThisWeek": "تاريخها هذا الأسبوع",
+      "from": "من",
+      "to": "إلى",
+      "markDeposited": "تسجيل الإيداع",
+      "markCleared": "تسجيل الصرف",
+      "returned": "مرتجع",
+      "opens": {
+        "BILL": "فاتورة مورّد",
+        "EXPENSE": "مصروف",
+        "PAYMENT": "دخل"
+      },
+      "empty": "لا شيكات بعد."
+    },
     "cheques": {
       "toConfirm": {
         "title": "للتأكيد",
@@ -1885,6 +1922,45 @@
         "scan": "امسحه بالهاتف",
         "email": "أرسله بالبريد",
         "label": "طرق تسجيل مصروف"
+      }
+    },
+    "conversionsPlace": {
+      "search": "بحث في صرف العملات",
+      "add": "إضافة صرف عملات",
+      "gave": "دُفع",
+      "got": "استُلم",
+      "rate": "سعر الصرف",
+      "empty": "لا صرف عملات بعد.",
+      "deleted": "حُذف",
+      "undo": "تراجع",
+      "deleteFailed": "تعذّر الحذف. حاول مجددًا."
+    },
+    "statementsPlace": {
+      "add": "إضافة كشف حساب",
+      "search": "بحث في كشوف الحساب",
+      "toMatch": "للمطابقة",
+      "matched": "مطابَق",
+      "bankOrCard": "بنك أو بطاقة",
+      "bank": "بنك",
+      "card": "بطاقة ائتمان",
+      "month": "الشهر",
+      "empty": "لا كشوف حساب بعد.",
+      "openOriginal": "فتح الأصل",
+      "rowsToMatch": {
+        "zero": "{count} أسطر للمطابقة",
+        "one": "سطر واحد للمطابقة",
+        "two": "سطران للمطابقة",
+        "few": "{count} أسطر للمطابقة",
+        "many": "{count} سطرًا للمطابقة",
+        "other": "{count} سطر للمطابقة"
+      },
+      "countToMatch": {
+        "zero": "{count} للمطابقة",
+        "one": "{count} للمطابقة",
+        "two": "{count} للمطابقة",
+        "few": "{count} للمطابقة",
+        "many": "{count} للمطابقة",
+        "other": "{count} للمطابقة"
       }
     },
     "conversions": {
@@ -10822,6 +10898,124 @@
         "bill-payment": "الفاتورة",
         "settings": "الإعدادات"
       }
+    },
+    "nav": {
+      "places": {
+        "home": "الرئيسية",
+        "waiting": "بانتظارك",
+        "unassigned": "غير مصنّفة",
+        "income": "الدخل",
+        "quotes": "عروض الأسعار",
+        "cheques": "الشيكات",
+        "expenses": "المصاريف",
+        "statements": "كشوف الحساب",
+        "exchange": "صرف العملات",
+        "customers": "الزبائن",
+        "suppliers": "الموردون",
+        "goals": "الأهداف",
+        "year": "سنتك",
+        "reports": "التقارير",
+        "budget": "الموازنة",
+        "projects": "المشاريع",
+        "events": "المناسبات",
+        "business": "المصلحة",
+        "clients": "العملاء",
+        "fees": "الأتعاب"
+      },
+      "groups": {
+        "money": "المال",
+        "people": "الأشخاص",
+        "plan": "التخطيط",
+        "office": "المكتب"
+      },
+      "switch": "تبديل",
+      "all": "كل الصفحات",
+      "allShort": "الكل",
+      "office": "مكتب محاسبة",
+      "new": "جديد",
+      "business": {
+        "people": "الأشخاص",
+        "business": "المصلحة",
+        "issuing": "الإصدار"
+      },
+      "allBusinesses": "كل مصالحي",
+      "create": {
+        "issue_document": "فاتورة أو إيصال",
+        "quote": "عرض سعر",
+        "delivery_note": "سند تسليم",
+        "invoice": "من برنامج آخر",
+        "income": "الدخل",
+        "expense": "مصروف",
+        "bill": "فاتورة مورّد",
+        "cheque_in": "شيك وارد",
+        "cheque_out": "شيك صادر",
+        "conversion": "صرف العملات",
+        "statement": "كشف حساب بنكي",
+        "receipt": "رفع ملفات",
+        "receiptOnly": "رفع إيصال",
+        "customer": "الزبون",
+        "supplier": "المورّد",
+        "employee": "موظف",
+        "project": "المشروع",
+        "event": "مناسبة",
+        "allocation_check": "رقم التخصيص",
+        "groups": {
+          "documents": "المستندات",
+          "money": "المال",
+          "people": "الأشخاص",
+          "plan": "التخطيط",
+          "check": "تحقق"
+        }
+      }
+    },
+    "waiting": {
+      "filter": {
+        "all": "الكل",
+        "check": "تحقق",
+        "approve": "اعتماد",
+        "documents": "المستندات",
+        "pay": "ادفع",
+        "messages": "الرسائل",
+        "news": "المستجدات",
+        "vat": "ضريبة القيمة المضافة",
+        "clients": "العملاء"
+      },
+      "action": {
+        "CHECK": "تحقق",
+        "FIX": "تصحيح",
+        "APPROVE": "اعتماد",
+        "OPEN": "فتح",
+        "INVOICE": "فاتورة",
+        "ATTACH": "إرفاق",
+        "PAY": "ادفع",
+        "DEPOSIT": "إيداع",
+        "ANSWER": "رد",
+        "ASK": "طلب",
+        "DECIDE": "قرار",
+        "RESEND": "إعادة إرسال الرابط"
+      },
+      "source": {
+        "sent_back": "أُعيدت إليك",
+        "cheque_intake": "شيكات للتأكيد",
+        "accountant_request": "طلبات ربط",
+        "vat_period": "فترة التقرير",
+        "quote_accepted": "عروض أسعار مقبولة",
+        "cheque_out": "شيكات للموردين",
+        "cheque_in": "شيكات من الزبائن",
+        "inquiry": "أسئلة",
+        "vat_ready": "كل شيء مكتمل",
+        "vat_missing": "إيصالات ناقصة",
+        "client_invite": "لم يدخل بعد"
+      },
+      "nothing": "لا شيء بانتظارك.",
+      "allDone": "لا شيء هنا. اكتمل كل شيء.",
+      "done": "تم.",
+      "next": "التالي",
+      "offline": "لا اتصال. البيانات حتى {time}.",
+      "missing": "الناقص: {count}",
+      "edit": "تعديل",
+      "deleted": "حُذف.",
+      "undo": "تراجع"
     }
   }
 }

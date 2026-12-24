@@ -72,9 +72,9 @@ export function markRepeatsName(name: string, markLabel: string): boolean {
 /** The page's own search (TanStack carries every raw key, so the page parses again): `back`, the sections' drawer keys, `entry`. */
 export function parseProfilePageSearch(raw: Record<string, unknown>): ProfilePageSearchShape {
   const back = backOf(raw.back);
-  const entry = raw.entry === 'chip' || raw.entry === 'gear' ? raw.entry : undefined;
+  const entry = raw.entry === 'chip' || raw.entry === 'gear' || raw.entry === 'business' ? raw.entry : undefined;
   // MUT-2252: the open account's page in the Payment accounts section.
   const account = typeof raw.account === 'string' && /^[0-9a-f-]{36}$/i.test(raw.account) ? raw.account.toLowerCase() : undefined;
   return { ...parseSharingSearch(raw), ...parseEmployeesSearch(raw), ...parseSetupStepSearch(raw), ...parseBrandTabSearch(raw), ...(back ? { back } : {}), ...(entry ? { entry } : {}), ...(account ? { account } : {}) };
 }
-export type ProfilePageSearchShape = ReturnType<typeof parseSharingSearch> & ReturnType<typeof parseEmployeesSearch> & ReturnType<typeof parseSetupStepSearch> & ReturnType<typeof parseBrandTabSearch> & { back?: string; entry?: 'chip' | 'gear'; account?: string };
+export type ProfilePageSearchShape = ReturnType<typeof parseSharingSearch> & ReturnType<typeof parseEmployeesSearch> & ReturnType<typeof parseSetupStepSearch> & ReturnType<typeof parseBrandTabSearch> & { back?: string; entry?: 'chip' | 'gear' | 'business'; account?: string };

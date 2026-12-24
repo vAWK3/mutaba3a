@@ -1,0 +1,22 @@
+app: portal
+area: suppliers
+title: Suppliers, the list, Add supplier and the supplier's page
+tier: secondary
+# MUT-2551 (epic MUT-2445): behind portal_nav.
+paths:
+  - src/hosted/pages/suppliers/**
+  - src/hosted/data/supplierQueries.ts
+  - src/hosted/pages/expenses/VendorPage.tsx
+features:
+  - id: list
+    title: Suppliers are listed with what is to pay and this year's spend; one is added, opened, and back returns to the list
+    tier: secondary
+    tickets: [MUT-2551]
+    steps:
+      - Open Suppliers with the new navigation on
+      - Choose Add supplier, type a name and Save
+      - Press Suppliers at the top of the supplier's page
+    expect:
+      - Each supplier shows To pay and This year per currency
+      - The new supplier's page opens
+      - The list is back

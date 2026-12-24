@@ -1,7 +1,7 @@
 import { QuestionLabel } from '../inquiries/QuestionLabel';
 import { Navigate } from '@tanstack/react-router';
 import { useT } from '../../lib/i18n/core';
-import { omitShellOverlay } from '../data/filters';
+import { clearOverlay } from '../data/filters';
 import { Drawer } from '../components/Drawer';
 import { QueryView, Skeleton } from '../components/QueryView';
 import { useWhenText } from '../support/useWhenText';
@@ -21,7 +21,7 @@ export function ConversationListDrawer({ profileId, onClose }: { profileId: stri
   const startable = list.data?.startable ?? [];
   const only = list.data?.threads.length === 1 && startable.length === 0 && !list.data.threads[0]?.inquiry ? list.data.threads[0] : undefined;
   // One accountant: no list, straight into the conversation.
-  if (only) return <Navigate to="." search={((prev: Record<string, unknown>) => ({ ...omitShellOverlay(prev), thread: only.id })) as never} replace />;
+  if (only) return <Navigate to="." search={((prev: Record<string, unknown>) => ({ ...clearOverlay(prev), thread: only.id })) as never} replace />;
   return (
     <Drawer title={t('hosted.msg.client.title')} onClose={onClose} closeLabel={t('common.close')}>
       <QueryView queries={[list]} data={list.data} loading={<Skeleton rows={3} />} isEmpty={(data) => data.threads.length + data.startable.length === 0} empty={<p className="hp-muted">{t('hosted.msg.client.empty')}</p>}>

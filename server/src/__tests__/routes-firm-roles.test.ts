@@ -277,3 +277,13 @@ describe('bills and payables by role (MUT-801)', () => {
     expect(await accessOf(lina)).toMatchObject({ bills: 'read-write' });
   });
 });
+
+describe('MUT-2551: the Suppliers list and Add supplier by role', () => {
+  it('refuses a SUBMITTER both, and gives a BOOKKEEPER both', async () => {
+    const { h, lina, omar } = await setup();
+    await expectRole(await h.app.request('/v1/suppliers/overview', { headers: omar.on() }), { action: 'suppliers.overview', role: 'SUBMITTER' });
+    await expectRole(await h.app.request('/v1/vendors', json({ name: 'Paz' }, omar.on(idem()))), { action: 'suppliers.create', role: 'SUBMITTER' });
+    expect((await h.app.request('/v1/vendors', json({ name: 'Paz' }, lina.on(idem())))).status).toBe(201);
+    expect((await h.app.request('/v1/suppliers/overview', { headers: lina.on() })).status).toBe(200);
+  });
+});

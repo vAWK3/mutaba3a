@@ -57,6 +57,7 @@ import {
 } from '../../data/reports';
 import { moneyDateFloor, todayInZone } from '../../format/dates';
 import { formatAxis, formatBucket, formatMinor, formatMonth, formatPeriod, formatWhole } from '../../format/reportFormat';
+import { usePortalNav } from '../../session/features';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { PageHeader } from './shared';
 import { useWriteOffOn } from '../../data/writeOffQueries';
@@ -126,6 +127,7 @@ export function ReportsPage({ search, setSearch }: ReportsPageProps) {
   const me = useMe();
   const profile = useProfile();
   const { t, language } = useLanguage();
+  const nav = usePortalNav();
   const writeOffOn = useWriteOffOn();
   const reducedMotion = usePrefersReducedMotion();
   const { writable } = useWriteGate();
@@ -169,7 +171,16 @@ export function ReportsPage({ search, setSearch }: ReportsPageProps) {
   const insights = useInsights(lately, stage, unit, today, inView.map((p) => p.id).sort().join(','), names.settled);
 
   const set = (next: Partial<ReportsSearch>) => setSearch({ ...search, ...next });
-  const header = <PageHeader help="reports" title={t(`${K}.title`)} />;
+  const header = (
+    <PageHeader help="reports" title={t(`${K}.title`)}>
+      {/* MUT-2540: the account-level page was a row of ✦; with the sidebar on it opens from here */}
+      {nav && (
+        <Link to="/reports" search={{ back: `/p/${profile.id}/reports` } as never} className="hp-link">
+          {t('hosted.nav.allBusinesses')}
+        </Link>
+      )}
+    </PageHeader>
+  );
 
   // This profile can't be read: a plain explainer (DR12). In All profiles it is named and left out instead (D4).
   const mine = view[0]!;

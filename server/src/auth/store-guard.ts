@@ -592,6 +592,7 @@ export const STORE_ACCESS: StoreAccess = {
     countsByCategory: { read: 'expenses' },
     // MUT-1990: the Suppliers list, narrowed like the totals (a submitter's own rows, an accountant's receipted ones).
     supplierSummaries: { read: 'expenses' },
+    spentByVendor: { read: 'expenses' },
     // MUT-1390: the person's own vendor filings per profile (profile suggestion); ids and keys, no amounts.
     vendorFilingsBy: { read: 'expenses' },
     // MUT-589: to another of the person's profiles (the route checks they may write it).
@@ -722,6 +723,7 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1029: the ranking's history and the ranked vendors.
     history: { read: 'expenses' },
     listByIds: { read: 'expenses' },
+    listWithNames: { read: 'expenses' },
     // MUT-441: the read job fills a receipt's vendor by registration no. (it runs unguarded; a session may read it too).
     findByRegistration: { read: 'expenses' }, findByName: { read: 'expenses' },
     // MUT-589 TD-308: a failed move takes back the vendor it just made.
@@ -905,6 +907,8 @@ export const STORE_ACCESS: StoreAccess = {
     saveAllocationHold: { write: 'issuing' },
     allocationHold: { read: 'issuing' },
     allocationHolds: { read: 'issuing' },
+    // MUT-2542: the desk's Waiting for you, over the client books of the accountant's own session, like searchAcross.
+    allocationHoldsAcross: 'sessionOnly',
     openHoldsForEntries: { read: 'issuing' },
     decideAllocationHold: { write: 'issuing' },
     // MUT-709: whether a receipt stands on a payment; asked by every route that may reverse one, whoever calls it.
@@ -1320,6 +1324,8 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1903's review (the owner's and the accountant's doors check payroll access first).
     decide: 'sessionOnly',
     listQueue: 'sessionOnly',
+    // MUT-2542: the desk's Waiting for you, over the client books of the accountant's own session.
+    listQueueAcross: 'sessionOnly',
     // MUT-1903: the Books check's MISSING_FORM_101 reads which years are covered, under whatever guard runs the check.
     acceptedYears: 'read',
     putAttachment: 'operator',
@@ -1670,6 +1676,8 @@ export const STORE_ACCESS: StoreAccess = {
     choices: { read: 'expenses' },
     saveChoices: { write: 'expenses' },
     priorRowKeys: { read: 'expenses' },
+    // MUT-2550: a confirmed statement opened again: what each row became.
+    rowEntries: { read: 'expenses' },
     recordRowKeys: { write: 'expenses' },
     accountTails: { read: 'expenses' },
     // MUT-1472: which card or bank account the statement is from.
@@ -1778,6 +1786,7 @@ export function accountantExpenseView(repo: string, method: string, args: readon
     case 'expenses.totalsByCurrency':
     case 'expenses.countsByCategory':
     case 'expenses.supplierSummaries':
+    case 'expenses.spentByVendor':
       return withArg(1, { withReceipt: true });
     case 'expenses.getById':
       return [args[0], args[1], { ...(args[2] as object | undefined), withReceipt: true }];

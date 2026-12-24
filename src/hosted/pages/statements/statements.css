@@ -84,3 +84,4 @@
   @keyframes hp-vat-open { from { opacity: 0; } to { opacity: 1; } }
   @keyframes hp-vat-close { from { opacity: 1; } to { opacity: 0; } }
 }
+.hp-stmt-sum { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-label); }

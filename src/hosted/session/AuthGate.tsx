@@ -10,6 +10,9 @@ import { TermsUpdateDialog, TermsUpdatePage } from '../pages/auth/TermsUpdatePag
 import { AccountClosingPage } from '../pages/auth/AccountClosingPage';
 import { HostedShell } from '../shell/HostedShell';
 import { isProfilePagePath, isYouPath } from '../shell/youRoutes';
+import { placeOf } from '../shell/places';
+import { CreateHost } from '../shell/create/CreateHost';
+import { usePortalNav } from './features';
 import { useProfileDrawers } from '../shell/ProfileDrawers';
 import { MeProvider, ProfileProvider, meQuery, useMe } from './me';
 import { BusinessTermsOverlay } from '../i18n/BusinessTerms';
@@ -215,8 +218,9 @@ function NoProfiles() {
  */
 export function ProfileLayout({ profileId }: { profileId: string }) {
   const me = useMe();
+  const nav = usePortalNav();
   // A boolean select: ProfileLayout re-renders when the person enters or leaves the You page, not on every search change
-  const onYouPage = useLocation({ select: (location) => isYouPath(location.pathname) || isProfilePagePath(location.pathname) });
+  const onYouPage = useLocation({ select: (location) => isYouPath(location.pathname) || isProfilePagePath(location.pathname) || (placeOf(location.pathname) === 'business' && location.pathname.endsWith('/business')) });
   const { profiles } = me;
   const profile = profiles.find((candidate) => candidate.id === profileId);
   // MUT-305 (DR2): a firm submitter opens on Expenses, and a page their role doesn't have sends them there. A boolean
@@ -266,6 +270,7 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
                 <LapseBanner profile={profile} />
                 <Outlet />
                 <WhereLoggingStartsDialog profile={profile} />
+                {nav && <CreateHost profile={profile} />}
               </IssueOfferProvider>
             )}
           </Fragment>

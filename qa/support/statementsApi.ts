@@ -1,5 +1,5 @@
 import type { Page, Request, Route } from '@playwright/test';
-import { OFFICE_A, OFFICE_B, openSignedInPortal, type StubProfile } from './portal';
+import { OFFICE_A, OFFICE_B, openSignedInPortal, type StubProfile, meBody } from './portal';
 
 /**
  * MUT-793/794 (epic MUT-790): an in-memory API for bank statements over MUT-791/792/1135's routes: the list, one read
@@ -56,9 +56,16 @@ export interface StatementsOptions {
   ai?: boolean;
   /** MUT-1831: PAPER SHOP also matches a To-review receipt (listed after the expense); Confirm counts it when chosen. */
   receipt?: boolean;
+  /** MUT-2550: the new navigation (`portal_nav`), and the confirmed statement's rows with their records. */
+  nav?: boolean;
   /** MUT-2558: money in: a deposit already recorded, one that two payments fit, a refund, and a row another statement probably brought. */
   payments?: boolean;
 }
+
+const CONFIRMED_ROWS = [
+  { rowKey: 'r1', date: '2026-10-03', description: 'SUPER-PHARM', amountMinor: '-4200', currency: 'ILS', outcome: 'expense', record: { kind: 'expense', id: 'e0000000-0000-4000-8000-000000000001', profileId: PROFILE, date: '2026-10-03', name: 'Super-Pharm', amountMinor: '4200', currency: 'ILS' } },
+  { rowKey: 'r2', date: '2026-10-05', description: 'CARD FEE', amountMinor: '-1400', currency: 'ILS', outcome: 'skip', record: null },
+];
 
 export class StatementsApi {
   readonly log: Logged[] = [];
@@ -82,7 +89,33 @@ export class StatementsApi {
   async open(page: Page, path: string, language: 'en' | 'ar' = 'en') {
     const profiles: StubProfile[] = [{ id: PROFILE, name: 'Nour Studio', type: 'BUSINESS', owned: !this.options.shared, writerOfRecord: null }];
     if (this.options.split) profiles.push({ id: OTHER_PROFILE, name: 'Nour Home', type: 'PERSONAL', owned: true, writerOfRecord: null });
-    return openSignedInPortal(page, { profiles, language, path, handle: (route, request, url) => this.handle(route, request, url) });
+    return openSignedInPortal(page, {
+      profiles,
+      language,
+      path,
+      handle: async (route, request, url) => {
+        if (this.options.nav && url.pathname === '/v1/me') {
+          const me = meBody(profiles, language);
+          me.user.features = ['portal_nav'];
+          await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(me) });
+          return true;
+        }
+        const rows = url.pathname === `/v1/bank-statements/reads/${ARCHIVED_ID}/rows`;
+        if (this.options.nav && rows) {
+          await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows: CONFIRMED_ROWS }) });
+          return true;
+        }
+        if (this.options.nav && request.method() === 'GET' && url.pathname === `/v1/bank-statements/reads/${ARCHIVED_ID}`) {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ id: ARCHIVED_ID, status: 'CONFIRMED', failReason: null, pagesTotal: 2, pagesDone: 2, expiresAt: null, createdAt: STAMP, version: 4, source: 'upload', hasFile: true, paymentAccountId: null, paymentAccount: null, accountSuggestion: null, targets: [], reading: { kind: 'bank', accountTail: '0377', statementDate: '2026-10-31', currency: 'ILS', transactions: [], undecided: [], unreadable: [], checks: [] } }),
+          });
+          return true;
+        }
+        return this.handle(route, request, url);
+      },
+    });
   }
 
   private async handle(route: Route, request: Request, url: URL): Promise<boolean> {

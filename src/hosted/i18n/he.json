@@ -1381,6 +1381,43 @@
         "title": "אין כרגע סכומים לגבייה בפרופיל הזה"
       }
     },
+    "suppliers": {
+      "title": "ספקים",
+      "add": "הוספת ספק",
+      "search": "חיפוש ספקים",
+      "toPay": "לתשלום",
+      "empty": "אין ספקים עדיין.",
+      "errors": {
+        "name": "יש להזין שם",
+        "email": "כתובת המייל אינה תקינה"
+      }
+    },
+    "chequesPage": {
+      "title": "שיקים",
+      "add": "הוספת שיק",
+      "fromCustomers": "מלקוחות",
+      "toSuppliers": "לספקים",
+      "search": "חיפוש שיקים",
+      "state": {
+        "in-hand": "בידיים",
+        "deposited": "הופקד",
+        "cleared": "נפרע",
+        "returned": "חזר"
+      },
+      "inHandTotal": "בידיים",
+      "dueThisWeek": "לפירעון השבוע",
+      "from": "מאת",
+      "to": "אל",
+      "markDeposited": "סימון כהופקד",
+      "markCleared": "סימון כנפרע",
+      "returned": "חזר",
+      "opens": {
+        "BILL": "חשבונית ספק",
+        "EXPENSE": "הוצאה",
+        "PAYMENT": "הכנסה"
+      },
+      "empty": "אין שיקים עדיין."
+    },
     "cheques": {
       "toConfirm": {
         "title": "לאישור",
@@ -1804,6 +1841,39 @@
         "scan": "סריקה בטלפון",
         "email": "שליחה במייל",
         "label": "דרכים לרשום הוצאה"
+      }
+    },
+    "conversionsPlace": {
+      "search": "חיפוש המרות",
+      "add": "הוספת החלפת מטבע",
+      "gave": "נמסר",
+      "got": "התקבל",
+      "rate": "שער",
+      "empty": "אין החלפות מטבע עדיין.",
+      "deleted": "נמחק",
+      "undo": "ביטול",
+      "deleteFailed": "לא ניתן למחוק. נסו שוב."
+    },
+    "statementsPlace": {
+      "add": "הוספת דף חשבון",
+      "search": "חיפוש דפי חשבון",
+      "toMatch": "להתאמה",
+      "matched": "הותאם",
+      "bankOrCard": "בנק או כרטיס",
+      "bank": "בנק",
+      "card": "כרטיס אשראי",
+      "month": "חודש",
+      "empty": "אין דפי חשבון עדיין.",
+      "openOriginal": "פתיחת המקור",
+      "rowsToMatch": {
+        "one": "שורה {count} להתאמה",
+        "two": "{count} שורות להתאמה",
+        "other": "{count} שורות להתאמה"
+      },
+      "countToMatch": {
+        "one": "{count} להתאמה",
+        "two": "{count} להתאמה",
+        "other": "{count} להתאמה"
       }
     },
     "conversions": {
@@ -10275,6 +10345,124 @@
         "bill-payment": "חשבונית ספק",
         "settings": "הגדרות"
       }
+    },
+    "nav": {
+      "places": {
+        "home": "ראשי",
+        "waiting": "לטיפולך",
+        "unassigned": "לא משויכים",
+        "income": "הכנסות",
+        "quotes": "הצעות מחיר",
+        "cheques": "שיקים",
+        "expenses": "הוצאות",
+        "statements": "דפי חשבון",
+        "exchange": "החלפת מטבע",
+        "customers": "לקוחות",
+        "suppliers": "ספקים",
+        "goals": "יעדים",
+        "year": "השנה שלך",
+        "reports": "דוחות",
+        "budget": "תקציב",
+        "projects": "פרויקטים",
+        "events": "אירועים",
+        "business": "העסק",
+        "clients": "לקוחות",
+        "fees": "שכר טרחה"
+      },
+      "groups": {
+        "money": "כספים",
+        "people": "אנשים",
+        "plan": "תכנון",
+        "office": "משרד"
+      },
+      "switch": "החלפה",
+      "all": "כל העמודים",
+      "allShort": "הכול",
+      "office": "משרד רואי חשבון",
+      "new": "חדש",
+      "business": {
+        "people": "אנשים",
+        "business": "העסק",
+        "issuing": "הפקה"
+      },
+      "allBusinesses": "כל העסקים שלי",
+      "create": {
+        "issue_document": "חשבונית או קבלה",
+        "quote": "הצעת מחיר",
+        "delivery_note": "תעודת משלוח",
+        "invoice": "מתוכנה אחרת",
+        "income": "הכנסות",
+        "expense": "הוצאה",
+        "bill": "חשבונית ספק",
+        "cheque_in": "שיק נכנס",
+        "cheque_out": "שיק יוצא",
+        "conversion": "החלפת מטבע",
+        "statement": "דף חשבון בנק",
+        "receipt": "העלאת קבצים",
+        "receiptOnly": "העלאת קבלה",
+        "customer": "לקוח",
+        "supplier": "ספק",
+        "employee": "עובד",
+        "project": "פרויקט",
+        "event": "אירוע",
+        "allocation_check": "מספר הקצאה",
+        "groups": {
+          "documents": "מסמכים",
+          "money": "כספים",
+          "people": "אנשים",
+          "plan": "תכנון",
+          "check": "בדיקה"
+        }
+      }
+    },
+    "waiting": {
+      "filter": {
+        "all": "הכול",
+        "check": "בדיקה",
+        "approve": "אישור",
+        "documents": "מסמכים",
+        "pay": "תשלום",
+        "messages": "הודעות",
+        "news": "עדכונים",
+        "vat": "מע״מ",
+        "clients": "לקוחות"
+      },
+      "action": {
+        "CHECK": "בדיקה",
+        "FIX": "תיקון",
+        "APPROVE": "אישור",
+        "OPEN": "פתיחה",
+        "INVOICE": "חשבונית",
+        "ATTACH": "צירוף",
+        "PAY": "תשלום",
+        "DEPOSIT": "הפקדה",
+        "ANSWER": "מענה",
+        "ASK": "בקשה",
+        "DECIDE": "החלטה",
+        "RESEND": "שליחת הקישור מחדש"
+      },
+      "source": {
+        "sent_back": "הוחזרו אליך",
+        "cheque_intake": "שיקים לאישור",
+        "accountant_request": "בקשות חיבור",
+        "vat_period": "תקופת מע״מ",
+        "quote_accepted": "הצעות מחיר שאושרו",
+        "cheque_out": "שיקים לספקים",
+        "cheque_in": "שיקים מלקוחות",
+        "inquiry": "שאלות",
+        "vat_ready": "הכול התקבל",
+        "vat_missing": "קבלות חסרות",
+        "client_invite": "טרם התחבר"
+      },
+      "nothing": "אין דבר לטיפולך.",
+      "allDone": "אין כאן כלום. הכול בוצע.",
+      "done": "בוצע.",
+      "next": "הבא",
+      "offline": "אין חיבור. נכון ל-{time}.",
+      "missing": "חסר: {count}",
+      "edit": "עריכה",
+      "deleted": "נמחק.",
+      "undo": "ביטול"
     }
   }
 }

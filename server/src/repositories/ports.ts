@@ -6872,6 +6872,8 @@ export interface ContactImportRepository {
 }
 
 export interface VendorRepository {
+  /** MUT-2551: every vendor of the profile with the keys of its names (the Suppliers list searches and totals them). */
+  listWithNames(organizationId: string): Promise<Array<VendorRecord & { nameKeys: string[] }>>;
   /**
    * Find the vendor a typed name means, or create it — exactly (decision V1), in one transaction retried whole once
    * on a unique violation (a concurrent create of the same name): registration number first, then the normalised
@@ -7090,6 +7092,8 @@ export interface ExpenseRepository {
   totalsByCurrency(organizationId: string, filter: ExpenseFilter): Promise<ExpenseCurrencyTotal[]>;
   /** MUT-964: live expenses matching `filter` per category id (categories with none are absent; uncategorized expenses are not counted). */
   countsByCategory(organizationId: string, filter: ExpenseFilter): Promise<Record<string, number>>;
+  /** MUT-2551: live APPROVED vendor-linked expenses of the filter, summed per vendor and currency. */
+  spentByVendor(organizationId: string, filter: ExpenseFilter): Promise<Array<{ vendorId: string; currency: string; totalMinor: bigint; count: number }>>;
   /**
    * MUT-1990: the profile's suppliers (vendors with at least one live expense), each with its expense count and last
    * expense date, newest last date first (ties by vendor id), keyset-paged. `filter` carries only the role narrowing
@@ -9708,6 +9712,8 @@ export interface IssuingRepository {
   allocationHold(organizationId: string, requestKey: string): Promise<AllocationHoldRecord | null>;
   /** MUT-1952: a profile's holds in these statuses, newest first (at most `limit`). */
   allocationHolds(organizationId: string, statuses: readonly AllocationHoldStatus[], limit: number): Promise<AllocationHoldRecord[]>;
+  /** MUT-2542: the same over several profiles (an accountant's client books), newest first; an empty list answers none. */
+  allocationHoldsAcross(organizationIds: readonly string[], statuses: readonly AllocationHoldStatus[], limit: number): Promise<AllocationHoldRecord[]>;
   /** MUT-2004: the open holds (OPEN_ALLOCATION_HOLD_STATUSES) of these entries (by entry id, any kind or share), newest first. */
   openHoldsForEntries(organizationId: string, entryIds: readonly string[]): Promise<AllocationHoldRecord[]>;
   /**
@@ -11262,6 +11268,8 @@ export interface BankStatementReadRepository {
   confirmedRows(organizationId: string, range: { from: string; to: string }, exceptReadId: string): Promise<ConfirmedStatementRow[]>;
   /** MUT-792: which of these rows (SHA-256 of the row key) the profile already took from a statement. */
   priorRowKeys(organizationId: string, rowKeySha256s: readonly string[]): Promise<StatementRowKeyRecord[]>;
+  /** MUT-2550: the same rows with the entry each became (null for a skipped row), for a confirmed statement opened again. */
+  rowEntries(organizationId: string, rowKeySha256s: readonly string[]): Promise<Array<{ rowKeySha256: string; entryKind: StatementRowKeyRecord['entryKind']; entryId: string | null }>>;
   /** MUT-792: records rows as taken from a statement (MUT-1135's Confirm writes them; an existing key is replaced). */
   recordRowKeys(organizationId: string, rows: readonly (StatementRowKeyRecord & { entryId: string | null })[], at: Date): Promise<void>;
   /** MUT-792: the account tails of the profile's other reads that are still stored (the accounts it has uploaded). */

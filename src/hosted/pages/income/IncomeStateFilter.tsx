@@ -1,6 +1,7 @@
 import { MoreActionsMenu, type MoreAction } from '../../components/MoreActionsMenu';
 import { useLanguage } from '../../../lib/i18n/core';
 import { trackIncomeBucketOpened } from '../../analytics/moneyLists';
+import { useWaitingOn } from '../../data/waitingQueries';
 import type { IncomePageSearch } from '../../data/filters';
 import { incomeStatesFor, useIncomeViewFacts, type IncomeStateValue } from '../views/incomeViews';
 
@@ -12,7 +13,9 @@ import { incomeStatesFor, useIncomeViewFacts, type IncomeStateValue } from '../v
 export function IncomeStateFilter({ active, setSearch, children }: { active: IncomeStateValue; setSearch: (next: IncomePageSearch) => void; /** MUT-2387: what stands beside the control. */ children?: React.ReactNode }) {
   const { t } = useLanguage();
   const facts = useIncomeViewFacts();
-  const options = incomeStatesFor(facts);
+  // MUT-2542: with Waiting for you, what waits is there and To review leaves this filter
+  const waitingOn = useWaitingOn();
+  const options = incomeStatesFor({ ...facts, review: facts.review && !waitingOn });
   const labelOf = (option: ReturnType<typeof incomeStatesFor>[number]) =>
     option.key === 'all'
       ? t('hosted.incomeDocuments.filter.all')

@@ -108,6 +108,8 @@ export interface ApiShellDependencies {
   savedItems?: boolean;
   /** MUT-1515 (BUDGET, ADR-743): a profile's budgets. */
   budget?: boolean;
+  /** MUT-2540 (epic MUT-2445): the portal's new navigation, the sidebar and its places (PORTAL_NAV). */
+  portalNav?: boolean;
   /** MUT-2006 (CUSTOMER_REMINDERS): `customer_reminders` in /v1/me and its routes. Absent = off. */
   customerReminders?: boolean;
   /** MUT-2012 (BUSINESS_PAPERS): standard business papers with expiry reminders and share links (the business paper routes, the daily sweep). Absent = off. */
@@ -266,6 +268,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('categorySetup', deps.categorySetup ?? false);
     c.set('savedItems', deps.savedItems ?? false);
     c.set('budget', deps.budget ?? false);
+    c.set('portalNav', deps.portalNav ?? false);
     c.set('customerReminders', deps.customerReminders ?? false);
     c.set('businessPapers', deps.businessPapers ?? false);
     c.set('quoteAccept', (deps.quoteAccept ?? false) && (deps.quotes ?? false));

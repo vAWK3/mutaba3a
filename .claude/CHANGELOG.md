@@ -1,9 +1,35 @@
+## 2026-12-24 - Portal: Waiting for you, on a business and on the accountant's desk (MUT-2542, ADR-758), behind `portal_nav`, off
+- Why: what waited on a person sat in some fifteen lists, each with its own count, and an accountant had to open each client.
+- Added: `server/src/waiting/` (one registry of sources), `GET /v1/waiting`, `GET /v1/clients/waiting` (API 1.591.0, no migration), `/p/:id/waiting` and `/client-books/waiting`, the next item after one is finished.
+- Changed, with the switch on only: `/review` and `/expenses/approve` open the page on their filter; To review leaves Income's State filter; Home's cards open the right filter; a bell row opens its item; a clean receipt has Edit and Delete (with Undo) before Confirm; an approver opens the expense and its receipt before deciding.
+- `GET /v1/review/counts` is unchanged. Analytics contract 2.268.0: `waiting_opened`, `waiting_item_opened`, `waiting_next_taken`. The phone's fixture needs the same bytes.
+- Left out: delivery notes not invoiced, late customers, customers without a tax ID (why: `.claude/designs/portal-navigation/waiting-sources.md`).
+- QA `portal.waiting.*` written, not run.
+
 ## 2026-12-24 - A statement never adds the same income twice (MUT-2558)
 - Why: money in was suggested as new income even when the payment was already recorded. Money back on a card, and rows from overlapping statements, were added as income or twice.
 - Money in is linked to the recorded payment when one clearly fits; when several do, the person chooses. Confirm writes no income for it and counts it as linked, and the confirmed statement shows each deposit's payment.
 - A card's money in is a refund, with the expense it is for when one fits. A row another confirmed statement probably brought is skipped and asked about.
 - API 1.590.0-mut2558. Migration `20261224170000_mut2558_payment_statement_link`: one nullable column and a partial index on `payments`. ADR-760.
 - Files: server/src/bank-statements/{suggest,context,confirm,confirmed-rows}.ts, routes/bank-statements.ts, repositories, src/hosted/pages/statements/StatementPage.tsx, data/statementReview.ts, qa portal.statements.payment-link (written, not run).
+
+## 2026-12-24 - Portal: Statements and Currency exchange get their own places (MUT-2550)
+- Behind `portal_nav`. `/p/:id/statements`: tabs All / To match / Matched, search, bank or card, account and month filters, Add statement in a drawer; a matched statement opens again with every row and the record it became, and the original file. `/expenses/statements[/:id]` open it. Matching is the existing review (row choices, one Confirm); money in is never matched to income already recorded.
+- `/p/:id/conversions`: Gave, Got, Rate, Date, search, currency and date filters; delete is held until the Undo goes (MUT-2206).
+- API 1.582.0: GET /v1/bank-statements/reads/{readId}/rows, from the row keys Confirm stores. No migration. Analytics contract 2.267.0 (the phone's fixture needs the same bytes).
+
+## 2026-12-24 - Portal: the sidebar, Business, and + (MUT-2540, MUT-2541, ADR-757), behind `portal_nav`, off
+- Why: four places were in the pill, everything else sat in ✦ beside buttons that create, and a business's settings opened only from its name.
+- Added: `shell/places.ts` (places, groups, roles, what each page lights), `shell/nav/` (top bar, sidebar, bottom bar, All places, where Back goes, where a switch lands), `/p/:id/business` (one card per settings page, the team, the price list), `shell/create/` (+ and `?create=`, each form over the open page), `InvoicingSetupDrawer` (the setup over the issue form).
+- Changed, with the switch on only: the switcher only switches and has the accountant's desk; Settings has Back, Sign out in one press, and Personal's own settings; Reports links to all businesses; Help, two-step sign-in and Upgrade opened inside a + form leave it as it was; + works on the Reports of every business.
+- Not built, so left out (`PAGE_BUILT`): Waiting for you (To review stands in), Unassigned, Quotes, Goals, Your year.
+- Analytics contract 2.266.0: `nav_place_opened`, `create_menu_opened`; `more_item_opened` and `quick_entry_completed` gain the + entries. The phone's fixture needs the same bytes.
+- QA `portal.navigation.*` written, not run.
+
+## 2026-12-24 - Portal: Cheques and Suppliers pages, Customers most owed first (MUT-2549, MUT-2551)
+- Behind `portal_nav`. `/p/:id/cheques`: from customers and to suppliers, every state, search and filters, a record with its steps; the old To clear addresses open it and the two To clear tabs leave Income and Expenses. `/p/:id/suppliers`: to pay and spent this year, most spent first, Add supplier; the supplier's page gains Bills and Cheques and opens records over itself. Customers order by what they owe, with a total per currency.
+- API 1.581.0: GET /v1/suppliers/overview, POST /v1/vendors. No migration. Analytics contract 2.265.0 (the phone's fixture needs the same bytes).
+- Personal profiles and submitters keep today's To clear lists.
 
 ## 2026-12-24 - The portal needs an account: local mode is gone, Sign out goes to the website, every link asks to sign in and returns (MUT-2544, MUT-2548, ADR-756)
 - Why: Basel, 2026-12-24. A mail's link opened a portal with no records in it when nobody was signed in, and a sign-out turned the page into another app.

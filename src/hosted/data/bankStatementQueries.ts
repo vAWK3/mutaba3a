@@ -29,8 +29,9 @@ export const needsReceiptKey = (profileId: string) => profileKey(profileId, 'nee
 
 const isOffError = (error: unknown) => error instanceof ApiError && (error.status === 404 || error.status === 403 || error.status === 503);
 
-export function useStatementList(profileId: string) {
+export function useStatementList(profileId: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: statementsKey(profileId, 'list'),
     queryFn: () => api.statements(profileId),
     select: (data) => data.items,
@@ -47,8 +48,8 @@ export function toReviewOf(items: readonly StatementListItem[]): StatementListIt
   return items.filter((item) => (item.status === 'DONE' || item.status === 'REVIEW') && (item.rows ?? 0) > 0);
 }
 
-export function useStatementsAvailability(profileId: string): { availability: StatementsAvailability; toReview: StatementListItem[] } {
-  const list = useStatementList(profileId);
+export function useStatementsAvailability(profileId: string, enabled = true): { availability: StatementsAvailability; toReview: StatementListItem[] } {
+  const list = useStatementList(profileId, enabled);
   if (list.isError && isOffError(list.error)) return { availability: 'off', toReview: [] };
   if (list.data) return { availability: 'on', toReview: toReviewOf(list.data) };
   if (list.isError) return { availability: 'on', toReview: [] };
@@ -63,6 +64,16 @@ export function useStatement(profileId: string, readId: string) {
     refetchOnWindowFocus: false,
     retry: (failures, error) => !(error instanceof ApiError && error.status === 404) && failures < 2,
     refetchInterval: (query) => (query.state.data?.status === 'PENDING' && query.state.status !== 'error' ? STATEMENT_POLL_MS : false),
+  });
+}
+
+/** MUT-2550: a confirmed statement's rows, each with the record it became. */
+export function useStatementRows(profileId: string, readId: string) {
+  return useQuery({
+    queryKey: statementsKey(profileId, 'rows', readId),
+    queryFn: () => api.statementRows(profileId, readId),
+    select: (data) => data.rows,
+    staleTime: 0,
   });
 }
 

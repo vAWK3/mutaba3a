@@ -30,7 +30,7 @@ const DAY_MS = 86_400_000;
 const month = (year: number, m: number) => `${year}-${String(m).padStart(2, '0')}`;
 
 /** "Jan – Feb 2026", "Oct 2026", or the year for a yearly period. */
-export function vatPeriodWords(period: Pick<VatPeriodView, 'kind' | 'year' | 'firstMonth' | 'lastMonth'>, language: Language): string {
+export function vatPeriodWords(period: Pick<VatPeriodView, 'year' | 'firstMonth' | 'lastMonth'> & { kind: string }, language: Language): string {
   if (period.kind === 'YEARLY') return String(period.year);
   return periodLabel(month(period.year, period.firstMonth), month(period.year, period.lastMonth), language);
 }

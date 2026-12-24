@@ -2657,6 +2657,10 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     allocationHolds: async (organizationId, statuses, limit) =>
       (await this.prisma.allocationHold.findMany({ where: { organizationId, status: { in: [...statuses] } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(toAllocationHold),
+    allocationHoldsAcross: async (organizationIds, statuses, limit) =>
+      organizationIds.length === 0
+        ? []
+        : (await this.prisma.allocationHold.findMany({ where: { organizationId: { in: [...organizationIds] }, status: { in: [...statuses] } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(toAllocationHold),
     openHoldsForEntries: async (organizationId, entryIds) =>
       entryIds.length === 0 ? [] : (await this.prisma.allocationHold.findMany({ where: { organizationId, entryId: { in: [...entryIds] }, status: { in: [...OPEN_ALLOCATION_HOLD_STATUSES] } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] })).map(toAllocationHold),
     decideAllocationHold: async ({ organizationId, requestKey, from, to, decision, at }) => {
@@ -6269,6 +6273,15 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return rows.map((r) => ({ currency: r.currency, totalMinor: r._sum.amountMinor ?? 0n, count: r._count._all }));
     },
+    spentByVendor: async (organizationId, filter) => {
+      const rows = await this.prisma.expense.groupBy({
+        by: ['vendorId', 'currency'],
+        where: { organizationId, deletedAt: null, ...expenseWhere({ ...filter, approval: 'APPROVED' }), vendorId: { not: null } },
+        _sum: { amountMinor: true },
+        _count: { _all: true },
+      });
+      return rows.flatMap((r) => (r.vendorId === null ? [] : [{ vendorId: r.vendorId, currency: r.currency, totalMinor: r._sum.amountMinor ?? 0n, count: r._count._all }]));
+    },
     supplierSummaries: async (organizationId, filter, page) => {
       const c = page.cursor;
       // Live expenses grouped by vendor, from the [organizationId, vendorId] index; the keyset is on the grouped pair.
@@ -7254,6 +7267,10 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return rows.map((r) => ({ vendorId: r.vendorId!, occurredOn: r.occurredOn, occurredTime: r.occurredTime, createdAt: r.createdAt, amountMinor: r.amountMinor, currency: r.currency, categoryId: r.categoryId }));
     },
+    listWithNames: async (organizationId) => {
+      const rows = await this.prisma.vendor.findMany({ where: { organizationId }, include: { names: { select: { nameKey: true } } } });
+      return rows.map((r) => ({ ...toVendor(r), nameKeys: r.names.map((n) => n.nameKey) }));
+    },
     listByIds: async (organizationId, ids) => {
       if (ids.length === 0) return [];
       const rows = await this.prisma.vendor.findMany({ where: { organizationId, id: { in: [...ids] } } });
@@ -8058,6 +8075,11 @@ export class PrismaLedgerStore implements LedgerStore {
       if (hashes.length === 0) return [];
       const rows = await this.prisma.bankStatementRowKey.findMany({ where: { organizationId, rowKeySha256: { in: [...hashes] } } });
       return rows.map((r) => ({ rowKeySha256: r.rowKeySha256, statementMonth: r.statementMonth, entryKind: r.entryKind as StatementRowKeyRecord['entryKind'] }));
+    },
+    rowEntries: async (organizationId, hashes) => {
+      if (hashes.length === 0) return [];
+      const rows = await this.prisma.bankStatementRowKey.findMany({ where: { organizationId, rowKeySha256: { in: [...hashes] } } });
+      return rows.map((r) => ({ rowKeySha256: r.rowKeySha256, entryKind: r.entryKind as StatementRowKeyRecord['entryKind'], entryId: r.entryId }));
     },
     recordRowKeys: async (organizationId, rows, at) => {
       for (const row of rows) {

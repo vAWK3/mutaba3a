@@ -231,6 +231,20 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
         expect(await store.issuing.allocationHolds(w.b.id, ['HELD'], 10)).toEqual([]);
       });
 
+      it('MUT-2542: the holds of several named profiles, newest first and bounded; one not named, or decided, is never read', async () => {
+        const store = await makeStore();
+        const [w, stranger] = [await world(store), await world(store)];
+        const [one, two, other, decided] = [0, 1, 2, 3].map(() => `key-${unique()}`) as [string, string, string, string];
+        await store.issuing.saveAllocationHold(hold(w, one), at(1));
+        await store.issuing.saveAllocationHold({ ...hold(w, two), organizationId: w.b.id }, at(2));
+        await store.issuing.saveAllocationHold(hold(stranger, other), at(3));
+        await store.issuing.saveAllocationHold(hold(w, decided), at(4));
+        await store.issuing.decideAllocationHold({ organizationId: w.a.id, requestKey: decided, from: ['HELD'], to: 'CANCELLED', decision: { byUserId: w.user.id, via: 'ACCOUNTANT' }, at: at(5) });
+        expect((await store.issuing.allocationHoldsAcross([w.a.id, w.b.id], ['HELD'], 10)).map((h) => h.requestKey)).toEqual([two, one]);
+        expect((await store.issuing.allocationHoldsAcross([w.a.id, w.b.id], ['HELD'], 1)).map((h) => h.requestKey)).toEqual([two]);
+        expect(await store.issuing.allocationHoldsAcross([], ['HELD'], 10)).toEqual([]);
+      });
+
       it('a decision moves a hold only from the statuses it starts from, once, and names who decided', async () => {
         const store = await makeStore();
         const w = await world(store);

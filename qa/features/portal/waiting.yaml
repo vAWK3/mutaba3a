@@ -1,0 +1,63 @@
+app: portal
+area: waiting
+title: Waiting for you — everything that waits on a person, in one place (portal_nav on)
+tier: secondary
+# MUT-2542 (epic MUT-2445, ADR-758). Off, To review stays the page and the review area's flows are what shows.
+paths:
+  - src/hosted/pages/waiting/**
+  - src/hosted/data/waitingQueries.ts
+  - src/hosted/analytics/waitingAnalytics.ts
+features:
+  - id: filters
+    title: "The page counts each kind, All shows the first three, and a filter with nothing is left out (MUT-2542)"
+    tier: secondary
+    tickets: [MUT-2542]
+    steps:
+      - Open the portal at Home and choose Waiting for you in the sidebar
+      - Press Show all under Bills due
+      - Open the page when nothing waits
+    expect:
+      - The sidebar's count is the page's total, and only the filters that hold something show
+      - Show all opens the Pay filter with every bill, and the address carries it
+      - Nothing is waiting for you.
+  - id: check-next
+    title: "A clean receipt can be corrected or deleted before Confirm, and finishing one shows the next (MUT-2542)"
+    tier: secondary
+    tickets: [MUT-2542]
+    paths:
+      - src/hosted/pages/review/ReviewPage.tsx
+      - src/hosted/pages/review/ReviewDrawer.tsx
+    steps:
+      - Open a receipt from Waiting for you
+      - Press Delete, then Undo
+      - Open it again and press Confirm
+    expect:
+      - The drawer offers Edit and Delete beside Confirm
+      - Undo brings the receipt back and nothing was deleted
+      - The next receipt shows, and the counts drop by one
+  - id: old-addresses
+    title: "The To review and To approve addresses open the page on the right filter (MUT-2542)"
+    tier: secondary
+    tickets: [MUT-2542]
+    paths:
+      - src/hosted/router.tsx
+    steps:
+      - Open /review?view=income
+      - Open /expenses/approve
+    expect:
+      - The Check filter opens on Income
+      - The Approve filter opens
+  - id: desk
+    title: "The accountant has the same page for their clients' work, on the desk (MUT-2542)"
+    tier: secondary
+    tickets: [MUT-2542]
+    paths:
+      - src/hosted/pages/client-books/ClientBooksPage.tsx
+    steps:
+      - As an accountant open Client books and choose Waiting for you
+      - Choose VAT
+      - Open the client's period, then go back
+    expect:
+      - Rows name the client, with one next action each
+      - The period opens over Client books
+      - Back returns to the page with VAT still chosen

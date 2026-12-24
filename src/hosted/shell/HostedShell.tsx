@@ -1,3 +1,4 @@
+import { useWaitingOn } from '../data/waitingQueries';
 import { useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { useT } from '../../lib/i18n/core';
@@ -35,6 +36,9 @@ import { useTp } from '../../lib/i18n/plural';
 import { YouIsland } from './YouIsland';
 import { NotificationBell } from './NotificationBell';
 import { isProfilePagePath, isYouPath } from './youRoutes';
+import { usePortalNav } from '../session/features';
+import { PortalNav } from './nav/PortalNav';
+import { PlusMenu } from './create/PlusMenu';
 
 /**
  * `HostedShell` (hosted-portal.md §7.1, MUT-426): no sidebar and no header bar. Three glass objects float over the
@@ -60,15 +64,53 @@ export function HostedShell(props: { profile: HostedProfile | null; children: Re
   // MUT-1226: the moments arbiter's client wraps the whole shell, so the asks inside it (and the pages' own) can ask it.
   return (
     <MomentsProvider hasProfile={props.profile !== null}>
-      <ShellFrame {...props} />
+      <Frame {...props} />
     </MomentsProvider>
+  );
+}
+
+/** MUT-2540: the sidebar with `portal_nav` on, the pill and its corners otherwise. */
+function Frame(props: { profile: HostedProfile | null; children: ReactNode; pill?: ReactNode }) {
+  return usePortalNav() ? <NavFrame profile={props.profile}>{props.children}</NavFrame> : <ShellFrame {...props} />;
+}
+
+/** What every frame starts: the person's usage choice and the crash reports' user. Returns whether to ask about usage. */
+function useShellStart(): boolean {
+  const me = useMe();
+  const userId = me.user.id;
+  // MUT-155: another account's choice is reset; a stored "on" starts counting this visit.
+  // MUT-1115: the server's copy of the person's answer decides, and whether to ask; one read of `/v1/me`, nothing extra.
+  const usageConsent = me.consents?.find((consent) => consent.id === USAGE_CONSENT_ID) ?? null;
+  useEffect(() => {
+    void syncPortalUsage(userId, usageConsent);
+  }, [userId, usageConsent]);
+  // MUT-149: crash reports carry the internal user id, nothing else about the person (AC3, eng D5)
+  useEffect(() => {
+    setReporterUser(userId);
+  }, [userId]);
+  return useUsageAskShown();
+}
+
+function NavFrame({ profile, children }: { profile: HostedProfile | null; children: ReactNode }) {
+  const t = useT();
+  const me = useMe();
+  const askUsage = useShellStart();
+  const open = profile !== null && billingGateOf(me, profile) === 'open';
+  const onGlance = useLocation({ select: (location) => location.pathname === GLANCE_PATH });
+  return (
+    <div className={askUsage ? 'hp-shell hp-shell--nav hp-shell-consent' : 'hp-shell hp-shell--nav'}>
+      <div className="hp-chrome" role="navigation" aria-label={t('hosted.brand')}>
+        <PortalNav profile={profile} add={open ? <PlusMenu profile={profile} /> : undefined} />
+      </div>
+      <main className="hp-page">{children}</main>
+      <ShellLayers profile={profile} askUsage={askUsage} sheet={<ProfileSheet active={onGlance ? null : profile} />} />
+    </div>
   );
 }
 
 function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null; children: ReactNode; pill?: ReactNode }) {
   const t = useT();
   const me = useMe();
-  const userId = me.user.id;
   const pathname = useLocation({ select: (location) => location.pathname });
   const onGlance = pathname === GLANCE_PATH;
   // MUT-1389: the profile chip is on a profile's pages and the Glance; never on the You pages (the person's) or the operator console.
@@ -78,7 +120,9 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   const lit = destinationOf(pathname);
   // MUT-1630: a dot on the Home pill while To review has items, on every page but Home and To review itself
   const tp = useTp();
-  const waiting = useReviewWaiting(profile?.id, lit === 'home' || pathname.endsWith('/review'));
+  // MUT-2542: the sidebar carries its own count, so the dot is not read there
+  const waitingOn = useWaitingOn();
+  const waiting = useReviewWaiting(profile?.id, waitingOn || lit === 'home' || pathname.endsWith('/review'));
   // MUT-361: a LOCKED profile has one page (ProfileLayout's LockedScreen), so no sections to move between.
   const sections = profile !== null && billingGateOf(me, profile) !== 'locked';
   // MUT-1430, MUT-1661: the ✦ More corner (Reports is its first row, so it always shows on a profile that is not locked)
@@ -87,17 +131,7 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   const onDesk = pathname === CLIENT_BOOKS_PATH || pathname.startsWith(`${CLIENT_BOOKS_PATH}/`);
   // The corner is the accountant role's, with or without a client yet (the phone's tab does the same); a grant alone does not open the desk.
   const clientBooks = isAccountantRole(me) || officeOf(me) !== null;
-  // MUT-155: another account's choice is reset; a stored "on" starts counting this visit.
-  // MUT-1115: the server's copy of the person's answer decides, and whether to ask; one read of `/v1/me`, nothing extra.
-  const usageConsent = me.consents?.find((consent) => consent.id === USAGE_CONSENT_ID) ?? null;
-  useEffect(() => {
-    void syncPortalUsage(userId, usageConsent);
-  }, [userId, usageConsent]);
-  const askUsage = useUsageAskShown();
-  // MUT-149: crash reports carry the internal user id, nothing else about the person (AC3, eng D5)
-  useEffect(() => {
-    setReporterUser(userId);
-  }, [userId]);
+  const askUsage = useShellStart();
 
   return (
     <div className={askUsage ? 'hp-shell hp-shell-consent' : 'hp-shell'}>
@@ -163,6 +197,15 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
       <main className="hp-page">
         {children}
       </main>
+      <ShellLayers profile={profile} askUsage={askUsage} sheet={chip && <ProfileSheet active={onGlance ? null : profile} />} />
+    </div>
+  );
+}
+
+/** Everything over the page, the same in both frames: the asks and moments, then the drawers opened by URL. */
+function ShellLayers({ profile, askUsage, sheet }: { profile: HostedProfile | null; askUsage: boolean; sheet: ReactNode }) {
+  return (
+    <>
       {/* MUT-1115: the usage ask (MUT-155's banner, replaced), a drawer on Home until answered. MUT-1226: the moments arbiter
           chooses when (consent.usage_analytics); with it off, the ask shows as it always did. */}
       {askUsage && <UsageAskMoment />}
@@ -172,7 +215,7 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
       {/* MUT-183: New profile / Manage profiles, opened by URL from the chip's sheet or the empty state. */}
       <ProfileDrawers active={profile} />
       {/* MUT-1389: the profile chip's sheet (`?profiles=1`). */}
-      {chip && <ProfileSheet active={onGlance ? null : profile} />}
+      {sheet}
       {/* MUT-237: Change password and the other account drawers, opened by URL from You › Account. */}
       <AccountDrawers />
       {/* MUT-418: the first-run trial step for a first sign-in that didn't come through /setup. */}
@@ -190,6 +233,6 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
       <SaveMomentHost />
       {/* MUT-1248: the tip card after a save (after main, so landmark navigation reaches it); nothing unless the arbiter chose a tip for after_save. */}
       <TipSaveCardHost />
-    </div>
+    </>
   );
 }

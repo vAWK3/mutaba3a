@@ -1358,6 +1358,43 @@
         "title": "Nothing is owed on this profile right now"
       }
     },
+    "suppliers": {
+      "title": "Suppliers",
+      "add": "Add supplier",
+      "search": "Search suppliers",
+      "toPay": "To pay",
+      "empty": "No suppliers yet.",
+      "errors": {
+        "name": "Enter the name",
+        "email": "The email is not valid"
+      }
+    },
+    "chequesPage": {
+      "title": "Cheques",
+      "add": "Add cheque",
+      "fromCustomers": "From customers",
+      "toSuppliers": "To suppliers",
+      "search": "Search cheques",
+      "state": {
+        "in-hand": "In hand",
+        "deposited": "Deposited",
+        "cleared": "Cleared",
+        "returned": "Returned"
+      },
+      "inHandTotal": "in hand",
+      "dueThisWeek": "due this week",
+      "from": "From",
+      "to": "To",
+      "markDeposited": "Mark deposited",
+      "markCleared": "Mark cleared",
+      "returned": "Returned",
+      "opens": {
+        "BILL": "Bill",
+        "EXPENSE": "Expense",
+        "PAYMENT": "Income"
+      },
+      "empty": "No cheques yet."
+    },
     "cheques": {
       "toConfirm": {
         "title": "To confirm",
@@ -1777,6 +1814,37 @@
         "scan": "Scan with the phone",
         "email": "Send by email",
         "label": "Ways to log an expense"
+      }
+    },
+    "conversionsPlace": {
+      "search": "Search exchanges",
+      "add": "Add exchange",
+      "gave": "Gave",
+      "got": "Got",
+      "rate": "Rate",
+      "empty": "No exchanges yet.",
+      "deleted": "Deleted",
+      "undo": "Undo",
+      "deleteFailed": "Couldn't delete. Try again."
+    },
+    "statementsPlace": {
+      "add": "Add statement",
+      "search": "Search statements",
+      "toMatch": "To match",
+      "matched": "Matched",
+      "bankOrCard": "Bank or card",
+      "bank": "Bank",
+      "card": "Credit card",
+      "month": "Month",
+      "empty": "No statements yet.",
+      "openOriginal": "Open the original",
+      "rowsToMatch": {
+        "one": "{count} row to match",
+        "other": "{count} rows to match"
+      },
+      "countToMatch": {
+        "one": "{count} to match",
+        "other": "{count} to match"
       }
     },
     "conversions": {
@@ -10094,6 +10162,124 @@
         "bill-payment": "Bill",
         "settings": "Settings"
       }
+    },
+    "nav": {
+      "places": {
+        "home": "Home",
+        "waiting": "Waiting for you",
+        "unassigned": "Unassigned",
+        "income": "Income",
+        "quotes": "Quotes",
+        "cheques": "Cheques",
+        "expenses": "Expenses",
+        "statements": "Statements",
+        "exchange": "Currency exchange",
+        "customers": "Customers",
+        "suppliers": "Suppliers",
+        "goals": "Goals",
+        "year": "Your year",
+        "reports": "Reports",
+        "budget": "Budget",
+        "projects": "Projects",
+        "events": "Events",
+        "business": "Business",
+        "clients": "Clients",
+        "fees": "Fees"
+      },
+      "groups": {
+        "money": "Money",
+        "people": "People",
+        "plan": "Plan",
+        "office": "Office"
+      },
+      "switch": "Switch",
+      "all": "All places",
+      "allShort": "All",
+      "office": "Accounting office",
+      "new": "New",
+      "business": {
+        "people": "People",
+        "business": "The business",
+        "issuing": "Issuing"
+      },
+      "allBusinesses": "All my businesses",
+      "create": {
+        "issue_document": "Invoice or receipt",
+        "quote": "Quote",
+        "delivery_note": "Delivery note",
+        "invoice": "From another program",
+        "income": "Income",
+        "expense": "Expense",
+        "bill": "Bill",
+        "cheque_in": "Cheque in",
+        "cheque_out": "Cheque out",
+        "conversion": "Currency exchange",
+        "statement": "Bank statement",
+        "receipt": "Upload files",
+        "receiptOnly": "Upload a receipt",
+        "customer": "Customer",
+        "supplier": "Supplier",
+        "employee": "Employee",
+        "project": "Project",
+        "event": "Event",
+        "allocation_check": "Allocation number",
+        "groups": {
+          "documents": "Documents",
+          "money": "Money",
+          "people": "People",
+          "plan": "Plan",
+          "check": "Check"
+        }
+      }
+    },
+    "waiting": {
+      "filter": {
+        "all": "All",
+        "check": "Check",
+        "approve": "Approve",
+        "documents": "Documents",
+        "pay": "Pay",
+        "messages": "Messages",
+        "news": "News",
+        "vat": "VAT",
+        "clients": "Clients"
+      },
+      "action": {
+        "CHECK": "Check",
+        "FIX": "Fix",
+        "APPROVE": "Approve",
+        "OPEN": "Open it",
+        "INVOICE": "Invoice",
+        "ATTACH": "Attach",
+        "PAY": "Pay",
+        "DEPOSIT": "Deposit",
+        "ANSWER": "Answer",
+        "ASK": "Ask",
+        "DECIDE": "Decide",
+        "RESEND": "Resend link"
+      },
+      "source": {
+        "sent_back": "Sent back",
+        "cheque_intake": "Cheques to confirm",
+        "accountant_request": "Connection requests",
+        "vat_period": "VAT period",
+        "quote_accepted": "Accepted quotes",
+        "cheque_out": "Cheques to suppliers",
+        "cheque_in": "Cheques from customers",
+        "inquiry": "Questions",
+        "vat_ready": "Everything is in",
+        "vat_missing": "Missing receipts",
+        "client_invite": "Has not signed in yet"
+      },
+      "nothing": "Nothing is waiting for you.",
+      "allDone": "Nothing here. All done.",
+      "done": "Done.",
+      "next": "Next one",
+      "offline": "No connection. Shown as of {time}.",
+      "missing": "Missing: {count}",
+      "edit": "Edit",
+      "deleted": "Deleted.",
+      "undo": "Undo"
     }
   }
 }

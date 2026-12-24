@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { Navigate, useNavigate } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import { Skeleton } from '../../components/QueryView';
@@ -14,6 +14,7 @@ import { serverStateOf } from '../views/incomeDocumentRows';
 import { useIssueFirstLead } from '../../data/useIssueFirstLead';
 import { INCOME_DOC_STATES, splitIncomeDrawer, type DocumentFilters, type DocumentsListSearch, type IncomePageSearch, type IncomeView, type PaymentFilters, type ReceivableFilters } from '../../data/filters';
 import { incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
+import { useWaitingOn } from '../../data/waitingQueries';
 import { useCanIssue } from '../../data/issuingAccess';
 import { useBusinessTerms } from '../../i18n/BusinessTerms';
 import { useIncomeViewOpened } from '../../analytics/incomeViewOpened';
@@ -76,7 +77,9 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
   useIncomeViewOpened(view);
   // MUT-2227: the State filter's To review, in place: the inbox's list (or To review's income view) under the same button.
   const toReview = layoutC && view === 'documents' && search.state === 'to-review';
-  useIncomeListViewed('to-review', toReview);
+  // MUT-2542: an old To review address of this filter opens Waiting for you
+  const waitsElsewhere = useWaitingOn() && toReview && facts.review;
+  useIncomeListViewed('to-review', toReview && !waitsElsewhere);
   // MUT-2387: only on the document-first list, signed in, never for a submitter.
   const documentsShown = layoutC && view === 'documents' && !toReview;
   const undocumented = useShowUndocumented('income', profile.id, documentsShown && !isSubmitter(profile));
@@ -98,6 +101,7 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
 
   // Layout C turns on once the setup read says issuing is here, so a business profile waits for it before drawing Owed or Received.
   const waitsForSetup = (requested === 'to-issue' || (businessTerms && (search.view === undefined || requested === 'owed' || requested === 'received'))) && !facts.ready;
+  if (waitsElsewhere) return <Navigate to={`/p/${profile.id}/waiting`} search={{ filter: 'check', view: 'income', ...(search.item ? { item: search.item } : {}) } as never} replace />;
   return (
     <>
       <PageHeader help={view === 'owed' ? 'owed' : 'income'} title={t('hosted.destinations.income')}>

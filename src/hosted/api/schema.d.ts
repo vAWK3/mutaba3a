@@ -24943,7 +24943,79 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Add a supplier
+         * @description MUT-2551: a supplier added by hand. Matched as a typed vendor is on an expense: its registration number, then its name. An existing one is returned (200) with only its missing details filled; a new one is 201. A submitter is refused (403). 422 VENDOR_NAME_EMPTY when the name is only punctuation. Since 1.581.0-mut2551.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateVendorRequest"];
+                };
+            };
+            responses: {
+                /** @description It was already there */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VendorDetail"];
+                    };
+                };
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VendorDetail"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -25070,6 +25142,91 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["SupplierPage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suppliers/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every supplier with what is to pay and what was spent this year, most spent first
+         * @description MUT-2551: every supplier of the profile, one without expenses included. Money is per currency, never summed across; the order compares the profile’s currency first. `toPay` is what is left on open bills (business profiles). A submitter is refused (403); an accountant gets the suppliers with a receipted expense or an open bill. Since 1.581.0-mut2551.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Search the supplier's names, aliases and tax number, matched as in GET /v1/suppliers. */
+                    q?: string;
+                    /** @description Only suppliers with an open bill left to pay. */
+                    filter?: "to-pay";
+                    /** @description Only suppliers whose last expense was in this category. */
+                    categoryId?: string;
+                    limit?: number;
+                    /** @description Opaque `nextCursor` from the previous page. */
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplierOverviewPage"];
                     };
                 };
                 /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
@@ -51267,6 +51424,92 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/v1/bank-statements/reads/{readId}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A confirmed statement’s rows and the record each became (MUT-2550)
+         * @description Every row, oldest first: `outcome` is what Confirm did (null when nothing is stored for it) and `record` the expense or income it became or was linked to, null for a skipped row, a record since deleted, an income when the caller may not read payments, and a profile the caller no longer writes expenses in (the upload’s is always read). 409 STATEMENT_NOT_CONFIRMED before Confirm. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    readId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The rows */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementRows"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/bank-statements/reads/{readId}/choices": {
@@ -78631,6 +78874,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything waiting for you on this profile (MUT-2542)
+         * @description One group per list with something in it, in the page’s order: its count and its first 50 rows, from one read. Only what your role can open; a submitter gets their own expenses that came back. A source that fails or runs late is in `failed` and the rest are answered. 403 for an accountant (GET /v1/clients/waiting is theirs). `Cache-Control: private, no-store`. Since 1.591.0-mut2542.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What waits */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Waiting"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything waiting for you across your client books (MUT-2542)
+         * @description For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its `client`. Empty for a person with neither. 404 while accountant access is off. `Cache-Control: private, no-store`. Since 1.591.0-mut2542.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What waits */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Waiting"];
+                    };
+                };
+                /** @description Accountant access is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/documents": {
         parameters: {
             query?: never;
@@ -95259,6 +95616,13 @@ export interface components {
             lastCategoryId: string | null;
             version: number;
         };
+        CreateVendorRequest: {
+            name: string;
+            registrationNo?: string;
+            phone?: string;
+            /** Format: email */
+            email?: string;
+        };
         SupplierPage: {
             items: components["schemas"]["Supplier"][];
             nextCursor: string | null;
@@ -95272,6 +95636,32 @@ export interface components {
             expenseCount: number;
             /** @description The date of its newest such expense. */
             lastOccurredOn: string;
+        };
+        SupplierOverviewPage: {
+            items: components["schemas"]["SupplierOverviewItem"][];
+            nextCursor: string | null;
+            /** @description Every supplier of the profile, whatever the search and filters. */
+            total: number;
+        };
+        SupplierOverviewItem: {
+            /** Format: uuid */
+            vendorId: string;
+            name: string;
+            /** Format: uuid */
+            categoryId: string | null;
+            /** @description Approved expenses dated this year (the profile's timezone). */
+            expenseCount: number;
+            spentThisYear: {
+                currency: components["schemas"]["Currency"];
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+            }[];
+            /** @description What is left on its open bills; empty on a personal profile. */
+            toPay: {
+                currency: components["schemas"]["Currency"];
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+            }[];
         };
         PaymentAccountList: {
             items: components["schemas"]["PaymentAccount"][];
@@ -101429,6 +101819,32 @@ export interface components {
             /** @description The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.379.0-mut1495 (its file went at Confirm). */
             hasFile: boolean;
         };
+        StatementRows: {
+            rows: {
+                rowKey: string;
+                date: string;
+                description: string;
+                amountMinor: string;
+                /** @enum {string} */
+                currency: "ILS" | "USD" | "EUR" | "JOD";
+                /** @enum {string|null} */
+                outcome: "expense" | "income" | "link" | "skip" | null;
+                record: components["schemas"]["StatementRowRecord"];
+            }[];
+        };
+        StatementRowRecord: {
+            /** @enum {string} */
+            kind: "expense" | "income";
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            profileId: string;
+            date: string;
+            name: string | null;
+            amountMinor: string;
+            /** @enum {string} */
+            currency: "ILS" | "USD" | "EUR" | "JOD";
+        } | null;
         UpdateStatementReadRequest: {
             /**
              * Format: uuid
@@ -107660,6 +108076,77 @@ export interface components {
                 lineHeight: number;
                 /** @enum {string} */
                 headingScale: "COMPACT" | "STANDARD" | "FORMAL";
+            } | null;
+        };
+        Waiting: {
+            /** @enum {string} */
+            status: "ok" | "partial";
+            /** @description The sources that could not be read this time: say so, never "nothing waits". */
+            failed: {
+                /** @enum {string} */
+                source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+                /** @enum {string} */
+                filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
+            }[];
+            /** @description Every group’s count together: the number beside Waiting for you. */
+            total: number;
+            groups: components["schemas"]["WaitingGroup"][];
+            /** Format: date-time */
+            generatedAt: string;
+        };
+        WaitingGroup: {
+            /** @enum {string} */
+            source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+            /** @enum {string} */
+            filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
+            count: number;
+            items: components["schemas"]["WaitingItem"][];
+        };
+        WaitingItem: {
+            /** @description `<source>:<id>`: stable across reads, unique in the answer. */
+            id: string;
+            /**
+             * @description The one thing to do about it. A client that does not know the value offers Open.
+             * @enum {string}
+             */
+            action: "CHECK" | "FIX" | "APPROVE" | "OPEN" | "INVOICE" | "ATTACH" | "PAY" | "DEPOSIT" | "ANSWER" | "ASK" | "DECIDE" | "RESEND";
+            /** @description The record to open, with the screen the client already has for it. */
+            opens: {
+                /** @enum {string} */
+                kind: "REVIEW_ITEM" | "EXPENSE" | "CHEQUE_INTAKE" | "FORM_101" | "BOOKS_CHECK" | "HANDOVER" | "ACCOUNTANT_REQUEST" | "BUDGET" | "VAT_PERIOD" | "DUE_ENTRY" | "DOCUMENT" | "ALLOCATION_HOLD" | "INCOME" | "MONTH" | "BILL" | "CHEQUE" | "THREAD" | "CUSTOMER";
+                id: string;
+                params?: {
+                    [key: string]: string;
+                };
+            };
+            party: string | null;
+            number: string | null;
+            /** @description Minor units of `currency` (ADR-004). Never add two currencies. */
+            amountMinor: string | null;
+            currency: components["schemas"]["Currency"] & unknown;
+            /** Format: date */
+            dueOn: string | null;
+            /**
+             * Format: date-time
+             * @description When it started to wait.
+             */
+            at: string | null;
+            /** @description Someone’s own words: why an expense was sent back, what the accountant asked for. */
+            note: string | null;
+            /** @description How many, where one row stands for several. */
+            count: number | null;
+            period: {
+                key: string;
+                /** @enum {string} */
+                kind: "MONTHLY" | "BIMONTHLY" | "YEARLY" | "NONE";
+                year: number;
+                firstMonth: number;
+                lastMonth: number;
+            } | null;
+            /** @description On the desk: whose it is. Null on a profile. */
+            client: {
+                profileId: string;
+                name: string;
             } | null;
         };
         ClientDocumentSearch: {

@@ -10,6 +10,7 @@ import { mayManageMembers, maySeeTeamPage } from '../../data/roleAccess';
 import { useChangeRole, useMembers, useRemoveMember, useResendInvite, useRevokeInvite, useSeatCap } from '../../data/memberQueries';
 import { useWriteGate } from '../../session/me';
 import { destinationPath } from '../../shell/destinations';
+import { useBusinessBack } from '../../shell/nav/useBusinessBack';
 import { PageHeader } from '../views/shared';
 import { InviteDrawer } from './InviteDrawer';
 import { useOfficeCounts } from '../../data/clientManagerQueries';
@@ -38,6 +39,7 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
   const showToast = useToast();
   const { writable } = useWriteGate();
   const firmTabs = useFirmTabs(profile);
+  const back = useBusinessBack(undefined);
   const members = useMembers(profile.id);
   const cap = useSeatCap(mayManageMembers(profile));
   const changeRole = useChangeRole(profile.id);
@@ -113,7 +115,7 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
 
   return (
     <>
-      <PageHeader title={t('hosted.profilePage.sections.firm')}>
+      <PageHeader title={t('hosted.profilePage.sections.firm')} back={back}>
         {editable && (
           <div className="hp-member-head">
             {cap !== null && <span className="hp-option-sub" data-testid="seat-count">{t('hosted.members.seats', { n: String(used), max: String(cap) })}</span>}

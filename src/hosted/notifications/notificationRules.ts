@@ -20,9 +20,18 @@ export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export const isReminderKind = (value: string | null): value is ReminderKind => REMINDER_KINDS.includes(value as ReminderKind);
 
-export function destinationOf(item: NotificationItem): NotificationDestination {
+/**
+ * MUT-2542: with Waiting for you (`waiting`), a row opens the thing itself: the conversation, the question's record, the
+ * receipts to check, the period asked about. Without it every row goes where it went.
+ */
+export function destinationOf(item: NotificationItem, waiting = false): NotificationDestination {
   const { target } = item;
   const profileId = target.profileId ?? item.profileId;
+  if (waiting && profileId) {
+    if (target.type === 'thread' && target.threadId) return { kind: 'page', to: `/p/${profileId}`, search: item.kind === 'inquiry' ? { inquiry: target.threadId } : { thread: target.threadId } };
+    if (target.type === 'receipts') return { kind: 'page', to: `/p/${profileId}/waiting`, search: { filter: item.reminderKind === 'receipts_asked' ? 'documents' : 'check' } };
+    if (target.type === 'period') return item.reminderKind === 'period_ready' ? { kind: 'page', to: '/client-books', search: { vat: profileId } } : { kind: 'page', to: `/p/${profileId}/waiting`, search: { filter: 'documents' } };
+  }
   switch (target.type) {
     case 'request':
       return target.requestId ? { kind: 'request', requestId: target.requestId } : null;
@@ -49,6 +58,10 @@ export function destinationOf(item: NotificationItem): NotificationDestination {
       return profileId ? { kind: 'page', to: profilePagePath(profileId, profileId, 'papers') } : null;
   }
 }
+
+/** MUT-2542: News holds what needs no answer; the rest of the bell's rows are waiting items under their own filter. */
+const NEWS_KINDS: ReadonlySet<string> = new Set(['accountant_accepted', 'business_paper_expiring']);
+export const isNews = (item: NotificationItem, profileId: string): boolean => item.kind === 'reminder' && NEWS_KINDS.has(item.reminderKind ?? '') && (item.target.profileId ?? item.profileId) === profileId;
 
 /** The `kind` the contract's `bell_item_opened` carries (the row's own kind, never its text). */
 export const eventKindOf = (item: NotificationItem): NotificationKind => item.kind;

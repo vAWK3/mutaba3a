@@ -35,6 +35,8 @@ export type ChequeReturnReasons = Schemas['ChequeReturnReasons'];
 /** MUT-2057 (MUT-2216): what a bounce records of the return; the whole body is optional. */
 export type BounceChequeRequest = Schemas['BounceChequeRequest'];
 /** MUT-2009 (MUT-2222): customers and suppliers imported from a CSV or Excel file. */
+/** MUT-2551. */
+export type SupplierOverviewItem = Schemas['SupplierOverviewItem'];
 export type ContactImportKind = Schemas['ContactImportKind'];
 export type ContactImportField = NonNullable<Schemas['ContactImportField']>;
 export type ContactImportMapping = Partial<Record<ContactImportField, number>>;
@@ -460,6 +462,8 @@ export type ReceiptDisposition = 'attachment' | 'inline';
 export type ReceiptVariant = 'original' | 'thumbnail';
 /** MUT-793 (epic MUT-790): a bank or card statement read into rows, reviewed here, confirmed once. */
 export type StatementRead = Schemas['StatementRead'];
+/** MUT-2550: a confirmed statement's row and the record it became. */
+export type StatementRow = Schemas['StatementRows']['rows'][number];
 export type StatementList = Schemas['StatementList'];
 export type StatementScheduleItem = Schemas['StatementScheduleItem'];
 export type StatementSchedule = Schemas['StatementSchedule'];
@@ -1677,6 +1681,11 @@ export const api = {
   updatePaymentAccount: (profileId: string, accountId: string, body: UpdatePaymentAccountRequest, version: number) =>
     request<PaymentAccount>('PATCH', `/v1/payment-accounts/${encodeURIComponent(accountId)}`, { profileId, body, ifMatchVersion: String(version) }),
   /** MUT-2251: the vendor page's details. */
+  /** MUT-2551: every supplier with what is to pay and what was spent this year, most spent first. */
+  supplierOverview: (profileId: string, query: Query<'/v1/suppliers/overview'> = {}, signal?: AbortSignal) =>
+    request<Get<'/v1/suppliers/overview'>>('GET', '/v1/suppliers/overview', { profileId, query, signal }),
+  /** MUT-2551: add a supplier by hand; the same one again is returned, not doubled. */
+  createVendor: (profileId: string, body: Schemas['CreateVendorRequest']) => request<Schemas['VendorDetail']>('POST', '/v1/vendors', { profileId, body }),
   vendor: (profileId: string, vendorId: string) => request<Schemas['VendorDetail']>('GET', `/v1/vendors/${encodeURIComponent(vendorId)}`, { profileId }),
   vendorLastPayment: (profileId: string, vendorId: string) => request<VendorLastPayment>('GET', `/v1/vendors/${encodeURIComponent(vendorId)}/last-payment`, { profileId }),
   /** MUT-1468: an expense that was not paid yet becomes a bill, atomically (the expense is deleted, its receipts move). */
@@ -1853,6 +1862,7 @@ export const api = {
   statements: (profileId: string) => request<StatementList>('GET', '/v1/bank-statements/reads', { profileId }),
   statement: (profileId: string, readId: string) => request<StatementRead>('GET', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId }),
   /** MUT-1472: link the statement's card or bank account, or add it from the suggestion and link it. */
+  statementRows: (profileId: string, readId: string) => request<Schemas['StatementRows']>('GET', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/rows`, { profileId }),
   updateStatementRead: (profileId: string, readId: string, body: UpdateStatementReadRequest) =>
     request<StatementRead>('PATCH', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId, body }),
   /** MUT-2180: `paymentAccountId` is the card or bank account the person pressed Add on; the server uses it only when the statement prints no digits. */
@@ -1878,6 +1888,10 @@ export const api = {
   /** MUT-2145 (MUT-2163): the business Home's read. The route names the profile, so no profile header. */
   profileHome: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/profiles/{profileId}/home'>>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/home`, { signal }),
   reviewCounts: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/review/counts'>>('GET', '/v1/review/counts', { profileId, signal }),
+  /** MUT-2542: everything that waits on the person on this profile, by filter and source; each group's first rows. */
+  waiting: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/waiting'>>('GET', '/v1/waiting', { profileId, signal }),
+  /** MUT-2542: the same across the accountant's clients (no profile header). 404 while accountant access is off. */
+  clientsWaiting: (signal?: AbortSignal) => request<Get<'/v1/clients/waiting'>>('GET', '/v1/clients/waiting', { signal }),
   reviewRoute: (profileId: string, itemId: string, version: number, body: Schemas['ReviewRouteRequest'], idempotencyKey: string) =>
     request<Schemas['ReviewItem']>('POST', `/v1/review/${encodeURIComponent(itemId)}/route`, { profileId, body, idempotencyKey, ifMatchVersion: String(version) }),
   reviewConfirm: (profileId: string, items: Array<{ id: string; version: number }>, idempotencyKey: string) =>

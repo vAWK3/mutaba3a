@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { NotForInvoiceAction } from '../../components/NotForInvoiceAction';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
 import { Button } from '../../../components/ui/Button';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, Navigate } from '@tanstack/react-router';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { Allocation, ChequeRow, Currency, Customer, Payment, Project } from '../../api/client';
@@ -26,6 +26,7 @@ import { writerOf, type OfficeWriterOf } from '../client-books/clientBookWriteRu
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { issueStartForDue } from './issueStartForDue';
 import { incomeChipTarget, nextStepForReceived } from './incomeViews';
+import { useChequesPlace } from '../cheques/chequesPlace';
 import { ToClearList } from '../../components/cheques/ToClearList';
 import { useChequesOn, useToClear, useToConfirm } from '../../data/chequeQueries';
 import { NoMatch, ShowMore, StatusBadge } from './shared';
@@ -228,7 +229,9 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
   const patch = (change: Partial<PaymentFilters>) => setFilters({ ...filters, ...change });
 
   // MUT-1415: Received › To clear, the cheques still to clear (a chip beside All; the list takes the table's place).
-  const chequesOn = useChequesOn() && !fixedCustomerId;
+  // MUT-2549: with the Cheques page the To clear chip is gone from here, and its old address opens that page.
+  const chequesPlace = useChequesPlace(profile);
+  const chequesOn = useChequesOn() && !fixedCustomerId && !chequesPlace;
   const toClear = useToClear(profile.id, 'RECEIVED', chequesOn);
   const clearing = chequesOn && filters.toClear === true;
   const toConfirm = useToConfirm(profile.id, chequesOn && writable);
@@ -244,6 +247,7 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
       onChange={(next) => setFilters(next === 'toClear' ? { toClear: true } : {})}
     />
   ) : null;
+  if (chequesPlace && !fixedCustomerId && filters.toClear === true) return <Navigate to={`/p/${profile.id}/cheques` as never} replace />;
   if (clearing) {
     return (
       <>

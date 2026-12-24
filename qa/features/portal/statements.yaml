@@ -15,7 +15,22 @@ paths:
   - src/hosted/data/statementReview.ts
   - src/hosted/data/useStatementUpload.ts
   - src/hosted/data/useOnline.ts
+  - src/hosted/pages/statements/StatementsPlacePage.tsx
+  - src/hosted/pages/statements/StatementDrop.tsx
+  - src/hosted/pages/statements/StatementRows.tsx
+  - src/hosted/pages/statements/statementsPlace.ts
+  - src/hosted/pages/statements/statements.css
 features:
+  - id: place
+    title: With the new navigation, Statements is a place with tabs and filters; a matched statement opens again with each row and its record (MUT-2550)
+    tier: secondary
+    tickets: [MUT-2550]
+    steps:
+      - Open Statements with the new navigation on
+      - Choose Matched and open the matched statement
+    expect:
+      - A statement waiting says how many rows are to match; a confirmed one says Matched
+      - Every row shows the expense or income it became, or Skip, and Open the original is offered
   - id: review-confirm
     title: Review a statement's rows in one table, decide the unsure row, Confirm once, see the counts, Undo, Confirm again (MUT-793)
     tier: secondary

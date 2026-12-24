@@ -80,6 +80,22 @@ describe('the reported problem', () => {
     expect(await posted(h, profileId)).toHaveLength(1);
   });
 
+  it('the confirmed statement opened again shows the payment the deposit was linked to, and its replacement once corrected', async () => {
+    const { h, profileId, on, upload } = await start();
+    await received(h, on);
+    const id = await upload(bankText([['04/11/2026', 'Transfer in', 1200]]));
+    expect((await confirm(h, on, id)).status).toBe(200);
+    const row = async () => (await read(await h.app.request(`/v1/bank-statements/reads/${id}/rows`, { headers: on }))).rows[0];
+    const [first] = await posted(h, profileId);
+    expect(await row()).toMatchObject({ outcome: 'link', record: { kind: 'income', id: first!.id, amountMinor: '120000' } });
+
+    const replacement = { organizationId: profileId, customerId: null, amountMinor: 115_000n, currency: 'ILS', receivedOn: first!.receivedOn, method: null, allocations: [] };
+    await h.store.payments.correct(profileId, first!.id, { expectedVersion: first!.version, reason: 'amount', reasonCode: 'WRONG_AMOUNT', replacement: replacement as never }, new Date());
+    const [second] = await posted(h, profileId);
+    expect(second!.id).not.toBe(first!.id);
+    expect((await row()).record).toMatchObject({ kind: 'income', id: second!.id });
+  });
+
   it('money in on a card statement is money back, not income, though the purchase was recorded under another name', async () => {
     const { h, profileId, on, upload } = await start();
     const bought = await h.app.request('/v1/expenses', json({ amount: '89.90', currency: 'ILS', occurredOn: '2026-11-03', title: 'Desk lamp', vendor: 'Lamps & More' }, { ...on, ...idem() }));

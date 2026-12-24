@@ -15,13 +15,13 @@ export const PROFILE_SHEET_ID = 'hp-profile-sheet';
  * Glance, which spans profiles, it reads All profiles. One tap opens the sheet (`?profiles=1`); a second, or Escape,
  * or a tap outside, closes it and focus returns here. A button, never a link: it opens a dialog.
  */
-export function ProfileChip({ profile, glance }: { profile: HostedProfile; glance: boolean }) {
+export function ProfileChip({ profile, glance, name: shownName }: { profile: HostedProfile | null; glance: boolean; /** MUT-2540: the accountant's desk names itself. */ name?: string }) {
   const t = useT();
   const drawers = useProfileDrawers();
   const open = drawers.state.profiles === true;
   const unread = useUnreadByProfile();
-  const dot = useDotPhase(!glance && (unread.get(profile.id) ?? 0) > 0);
-  const name = glance ? t('hosted.shell.chip.allProfiles') : profile.name;
+  const dot = useDotPhase(!glance && profile !== null && (unread.get(profile.id) ?? 0) > 0);
+  const name = shownName ?? (glance || !profile ? t('hosted.shell.chip.allProfiles') : profile.name);
   return (
     <button
       type="button"
@@ -33,7 +33,7 @@ export function ProfileChip({ profile, glance }: { profile: HostedProfile; glanc
       aria-label={t('hosted.shell.chip.label', { name })}
       onClick={() => (open ? drawers.close() : drawers.openProfiles())}
     >
-      <span className="hp-profile-chip-dot" style={glance ? undefined : { background: ringColorOf(profile.id) }} aria-hidden="true" />
+      <span className="hp-profile-chip-dot" style={glance || !profile ? undefined : { background: ringColorOf(profile.id) }} aria-hidden="true" />
       <span className="hp-profile-chip-name" dir="auto">
         {name}
       </span>

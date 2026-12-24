@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseHome, parseReports, parseGroupDetail, parseGroupsPage, parseConversionsPage, parseDeskSearch, parseGlance, parseExpenseDrawer, parseIncomeDrawer, parsePaymentsPage, parseProfileDrawer, parseReceivablesPage, pickShellOverlay, splitIncomeDrawer } from '../filters';
+import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseHome, parseReports, parseGroupDetail, parseGroupsPage, parseConversionsPage, parseDeskSearch, parseGlance, parseExpenseDrawer, parseIncomeDrawer, parsePaymentsPage, parseProfileDrawer, parseReceivablesPage, pickShellOverlay, splitIncomeDrawer, clearOverlay } from '../filters';
 
 const R = 'b1111111-1111-4111-8111-111111111111';
 
@@ -280,5 +280,18 @@ describe('MUT-2002: the invites and request keys', () => {
     expect(pickShellOverlay({ request: id, currency: 'ILS' })).toEqual({ request: id });
     expect(omitShellOverlay({ request: id, currency: 'ILS' })).toEqual({ currency: 'ILS' });
     expect(parseProfileDrawer({ request: 'x' })).toEqual({});
+  });
+});
+
+/** MUT-2541: Help, two-step sign-in and Upgrade opened inside a + form leave it, and what was typed, where it was. */
+describe('clearOverlay', () => {
+  it('clears every shell drawer but the + form under it', () => {
+    expect(clearOverlay({ create: 'issue_document', twoFactor: true, billing: true, step: 'subscribe', help: 'expenses', view: 'received' })).toEqual({ create: 'issue_document', view: 'received' });
+  });
+  it('is omitShellOverlay without one', () => {
+    expect(clearOverlay({ billing: true, view: 'received' })).toEqual({ view: 'received' });
+  });
+  it('never hands the form to a page', () => {
+    expect(omitShellOverlay({ create: 'expense', view: 'received' })).toEqual({ view: 'received' });
   });
 });

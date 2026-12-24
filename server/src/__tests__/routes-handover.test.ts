@@ -68,6 +68,10 @@ describe('POST /v1/profiles/{id}/handover (Q2 = B)', () => {
     expect((await profileIn(h, owner, profileId)).ownerInvites).toEqual([expect.objectContaining({ id: body.id, kind: 'HANDOVER' })]);
     expect((await me(h, partner)).handoverOffers).toEqual([{ inviteId: body.id, profileId, profileName: 'Sader Studio', fromName: 'Basel Sader', fromEmail: owner.email, expiresAt: body.expiresAt }]);
     expect((await me(h, owner)).handoverOffers).toBeUndefined();
+    // MUT-2542: it waits on the person asked, under Approve, and on no one else.
+    const waiting = async (who: Person) => (await read(await h.app.request('/v1/waiting', { headers: who.on(profileId) }))).groups.filter((g: Loose) => g.source === 'handover');
+    expect(await waiting(partner)).toMatchObject([{ filter: 'APPROVE', count: 1, items: [{ action: 'OPEN', party: 'Basel Sader', opens: { kind: 'HANDOVER', id: body.id } }] }]);
+    expect(await waiting(owner)).toEqual([]);
     // Basel keeps every right until Lina answers: he is still the main owner.
     expect((await profileIn(h, owner, profileId)).owners.find((o: Loose) => o.creator).userId).toBe(owner.userId);
   });

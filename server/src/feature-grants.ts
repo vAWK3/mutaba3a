@@ -32,6 +32,8 @@ export const GRANTABLE_FLAGS = {
   review_desk: 'reviewDesk',
   // MUT-1515 (epic MUT-1513): budgets (BUDGET).
   budget: 'budget',
+  // MUT-2540 (epic MUT-2445): the portal's sidebar (PORTAL_NAV). Named in /v1/me; no route is behind it.
+  portal_nav: 'portalNav',
 } as const satisfies Partial<Record<Feature, keyof AppEnv['Variables']>>;
 
 export type GrantableFeature = keyof typeof GRANTABLE_FLAGS;

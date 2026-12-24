@@ -36,7 +36,7 @@ import { afterTaxAuthority, DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, stepTitleK
  * inbox, the page is that switch alone; with neither, back to Profiles.
  */
 /** MUT-1657: `embedded` is the Invoicing section of the profile's settings page (it names the profile and leads back itself). */
-export function InvoicingSetupPage({ profile, initialStep, embedded = false }: { profile: HostedProfile; /** MUT-722: the step to open on. */ initialStep?: SetupStep; embedded?: boolean }) {
+export function InvoicingSetupPage({ profile, initialStep, embedded = false, onFinished }: { profile: HostedProfile; /** MUT-722: the step to open on. */ initialStep?: SetupStep; embedded?: boolean; /** MUT-2541: over a form, the last step closes the setup instead of going Home. */ onFinished?: () => void }) {
   const t = useT();
   const me = useMeOrNull();
   const setup = useIssuingSetup(profile.id);
@@ -102,7 +102,7 @@ export function InvoicingSetupPage({ profile, initialStep, embedded = false }: {
         <Intro profileId={profile.id} />
       ) : (
         <>
-          <Workspace profile={profile} setup={setup.data} issuer={issuer.data ?? null} owner={owner} initialStep={initialStep} />
+          <Workspace profile={profile} setup={setup.data} issuer={issuer.data ?? null} owner={owner} initialStep={initialStep} onFinished={onFinished} />
           {/* MUT-569: the uniform file, once the business details it carries exist. */}
           {issuer.data && <UniformFileExport profile={profile} />}
         </>
@@ -160,7 +160,7 @@ function paperOf(issuer: IssuerDetails | null, logoUrl: string | null, nextNumbe
   };
 }
 
-function Workspace({ profile, setup, issuer, owner, initialStep }: { profile: HostedProfile; setup: IssuingSetup; issuer: IssuerDetails | null; owner: boolean; initialStep?: SetupStep }) {
+function Workspace({ profile, setup, issuer, owner, initialStep, onFinished }: { profile: HostedProfile; setup: IssuingSetup; issuer: IssuerDetails | null; owner: boolean; initialStep?: SetupStep; onFinished?: () => void }) {
   const t = useT();
   const navigate = useNavigate();
   const writable = useWritableFor(profile) && owner;
@@ -230,6 +230,7 @@ function Workspace({ profile, setup, issuer, owner, initialStep }: { profile: Ho
           <TaxAuthorityStep profileId={profile.id} onDone={() => {
             const next = afterTaxAuthority(setup.steps);
             if (next) go(next);
+            else if (onFinished) onFinished();
             else void navigate({ to: `/p/${profile.id}` });
           }}
           />
