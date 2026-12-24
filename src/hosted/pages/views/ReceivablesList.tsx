@@ -8,6 +8,7 @@ import { Button } from '../../../components/ui/Button';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { Badge } from '../../../components/ui/Badge';
 import { useLanguage } from '../../../lib/i18n/core';
+import { isolateAmount } from '../../../lib/utils';
 import type { Currency, Customer, HostedProfile, Project, Receivable } from '../../api/client';
 import { ClientFilter, CurrencyFilter, DateFilter, FilterBar, MatterFilter } from '../../components/FilterControls';
 import { HostedTable, type Column } from '../../components/HostedTable';
@@ -17,7 +18,7 @@ import { Empty, QueryView } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import { useExternalInvoiceColumn } from '../../components/ExternalInvoiceColumn';
 import { DEFAULT_RECEIVABLE_STATUS, isNarrowed, type ReceivableFilters, type ReceivableStatusFilter } from '../../data/filters';
-import { canOpenOwed, isCancelledOwed, isSettleable } from '../../data/incomeAffordances';
+import { canOpenOwed, cancelledRest, isCancelledOwed, isSettleable } from '../../data/incomeAffordances';
 import { SETTLE_BUTTON_ATTR } from '../../components/IncomeDrawerHost';
 import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
 import { useSetupHint } from '../../components/setupHint';
@@ -49,6 +50,7 @@ import type { Language } from '../../../lib/i18n/types';
  */
 
 interface ReceivableRow {
+  restCancelled: string | null;
   id: string;
   /** MUT-1452: dated in a closed month. */
   closed: boolean;
@@ -103,6 +105,7 @@ function shape(items: Receivable[], customers: Map<string, Customer>, projects: 
     outstanding: r.outstanding,
     // MUT-453: credited in full with nothing paid reads Cancelled, not Paid.
     status: r.writtenOff ? 'WRITTEN_OFF' : isCancelledOwed(r) ? 'CANCELLED' : r.status,
+    restCancelled: cancelledRest(r),
     settleable: isSettleable(r),
     // MUT-453: opens to change its date, to correct it, or to show its payments and credits.
     redatable: canOpenOwed(profile, r, userId, writable),
@@ -304,7 +307,21 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
       { key: 'gross', phone: (r) => (amountIsGross(r) ? 'amount' : 'hide'), header: t('hosted.receivables.columns.gross'), numeric: true, cell: (r) => <DecimalAmount value={r.gross} currency={r.currency} /> },
       { key: 'paid', header: t('hosted.receivables.columns.paid'), numeric: true, cell: (r) => <DecimalAmount value={r.paid} currency={r.currency} /> },
       { key: 'outstanding', phone: (r) => (amountIsGross(r) ? 'hide' : 'amount'), header: t('hosted.receivables.columns.outstanding'), numeric: true, cell: (r) => <DecimalAmount value={r.outstanding} currency={r.currency} /> },
-      { key: 'status', phone: (r) => (['PENDING', 'DUE', 'OVERDUE', 'VOID', 'CANCELLED', 'WRITTEN_OFF'].includes(r.status) ? 'detail' : 'hide'), header: t('hosted.receivables.columns.status'), cell: (r) => <StatusBadge family="item" status={r.status} /> },
+      {
+        key: 'status',
+        phone: (r) => (r.restCancelled || ['PENDING', 'DUE', 'OVERDUE', 'VOID', 'CANCELLED', 'WRITTEN_OFF'].includes(r.status) ? 'detail' : 'hide'),
+        header: t('hosted.receivables.columns.status'),
+        cell: (r) => (
+          <>
+            <StatusBadge family="item" status={r.status} />
+            {r.restCancelled && (
+              <span className="hp-option-sub" data-testid="owed-rest-cancelled">
+                {t('hosted.correct.restCancelled', { amount: isolateAmount(formatDecimal(r.restCancelled, r.currency, language)) })}
+              </span>
+            )}
+          </>
+        ),
+      },
       ...(external.column ? [external.column] : []),
       ...(onRecordPayment || remindable
         ? [

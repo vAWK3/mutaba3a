@@ -228,6 +228,15 @@ describe('Receivables', () => {
     expect(within(rowsOf(table)[1]).getByText('Partly received')).toBeInTheDocument();
   });
 
+  it('keeps Paid and notes the cancelled rest under it (MUT-455)', async () => {
+    const paidInPart = { ...RECEIVABLES[0], status: 'PAID', gross: '1170.00', paid: '870.00', credited: '300.00', outstanding: '0.00' };
+    portal(`/p/${ORG_A}/owed`, { 'GET /v1/receivables': () => ok(page([paidInPart])) });
+    const table = await screen.findByRole('table', { name: 'Owed' });
+    const row = within(rowsOf(table)[0]);
+    expect(row.getByText('Settled')).toBeInTheDocument();
+    expect(row.getByTestId('owed-rest-cancelled').textContent?.replace(/[\u2066-\u2069]/g, '')).toBe('₪300.00 cancelled');
+  });
+
   it('explains the read-only reason and offers no edit affordance', async () => {
     portal(`/p/${ORG_A}/owed`, { 'GET /v1/receivables': () => ok(page(RECEIVABLES)) });
     await screen.findByRole('table', { name: 'Owed' });

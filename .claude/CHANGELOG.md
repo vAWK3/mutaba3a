@@ -3,6 +3,9 @@
 - Note: the box's text is kept in the query cache for Back, never in the address. `documentSearchReady` mirrors the server's minimums, held by a test against `parseDocumentSearch`.
 - Files: src/hosted/pages/client-books/{ClientBooksPage,DeskSearchResults}.tsx, useDeskSearchBox.ts, useRememberedDeskQuery.ts, deskDocumentSearchRules.ts, src/hosted/data/deskDocumentSearchQueries.ts, src/components/filters/SearchInput.tsx, i18n, qa portal.client-books.document-search (written, not run).
 
+## 2026-12-24 - An Owed paid in part, rest cancelled, says so (MUT-455)
+- The Owed row and its drawer keep "Paid" and add "{amount} cancelled" in the entry's currency (ar, en, he).
+
 ## 2026-12-24 - Support desk events reach PostHog (MUT-1396)
 - The desk's events go through the server's own sink (`supportServerEvents`), so a production API sends them to PostHog; elsewhere they stay log lines. Codes and counts only. `support_call_picked` stays the apps' event. Contract 2.263.0.
 

@@ -4031,7 +4031,8 @@
       "owedTitle": "לגבייה",
       "paymentTitle": "תשלום",
       "actions": "תיקון הרישום הזה",
-      "cancelledPart": "בוטל {amount}; נותר לגבייה {left}."
+      "cancelledPart": "בוטל {amount}; נותר לגבייה {left}.",
+      "restCancelled": "בוטל {amount}"
     },
     "operator": {
       "reviews": {

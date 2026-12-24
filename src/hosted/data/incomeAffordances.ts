@@ -149,6 +149,12 @@ export function isCancelledOwed(receivable: Receivable): boolean {
   return minorOf(receivable.paid, receivable) === 0 && credited > 0 && credited === minorOf(receivable.gross, receivable);
 }
 
+/** MUT-455: what was cancelled off an entry that was paid in part and has nothing left, or null. It still reads Paid. */
+export function cancelledRest(receivable: Receivable): string | null {
+  if (receivable.writtenOff || minorOf(receivable.paid, receivable) === 0 || minorOf(receivable.outstanding, receivable) !== 0) return null;
+  return hasCredits(receivable) ? receivable.credited : null;
+}
+
 /** MUT-453: whether anything was credited off an entry (its drawer then lists the credits). */
 export function hasCredits(receivable: Receivable): boolean {
   return minorOf(receivable.credited, receivable) > 0;

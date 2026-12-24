@@ -450,6 +450,12 @@ describe('RedateDrawer — corrections (MUT-453)', () => {
     expect(posts(calls)[0]!.url.pathname).toBe(`/v1/receivables/${R}/credits`);
   });
 
+  it('notes the cancelled rest of an entry paid in part (MUT-455)', async () => {
+    stub({ getOwed: () => json(owed({ status: 'PAID', paid: '200.00', credited: '300.00', outstanding: '0.00' })) });
+    renderDrawer('owed');
+    expect((await screen.findByTestId('owed-rest-cancelled')).textContent?.replace(/[\u2066-\u2069]/g, '')).toBe('₪300.00 cancelled');
+  });
+
   it('Cancel credits everything left', async () => {
     const { calls } = stub({ post: () => json({ receivable: owed({ outstanding: '0.00', credited: '500.00', status: 'PAID' }), credit: {} }, 201) });
     const { user, onClose } = renderDrawer('owed');

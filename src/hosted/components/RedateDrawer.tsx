@@ -6,7 +6,7 @@ import { BrandLoader } from '../../components/brand/BrandLoader';
 import { useLanguage } from '../../lib/i18n/core';
 import { isolate, isolateAmount } from '../../lib/utils';
 import { ApiError, type HostedProfile, type Payment, type Receivable } from '../api/client';
-import { canCreditOwed, canOpenOwed, canOpenPayment, canRedateOwed, canRedatePayment, canReversePayment, hasCredits, isSettleable } from '../data/incomeAffordances';
+import { canCreditOwed, canOpenOwed, canOpenPayment, canRedateOwed, canRedatePayment, canReversePayment, cancelledRest, hasCredits, isSettleable } from '../data/incomeAffordances';
 import { StatusBadge } from '../pages/views/shared';
 import { isZeroDecimal } from '../format/DecimalAmount';
 import { usePayment, usePaymentsForEntry, useReceivable, useReceivableCredits, useRedateOwed, useRedatePayment } from '../data/incomeQueries';
@@ -313,6 +313,11 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
           </p>
         )}
         {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
+        {receivable && cancelledRest(receivable) && (
+          <p className="hp-settle-note" data-testid="owed-rest-cancelled">
+            {t('hosted.correct.restCancelled', { amount: isolateAmount(formatDecimal(receivable.credited, receivable.currency, language)) })}
+          </p>
+        )}
         <div className="form-group" hidden={!dateEditable}>
           <label className="form-label" htmlFor="hosted-redate-date">
             {t(kind === 'owed' ? 'hosted.redate.date' : 'hosted.redate.receivedOn')}
