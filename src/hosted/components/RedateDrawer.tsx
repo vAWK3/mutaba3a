@@ -58,7 +58,6 @@ export interface RedateDrawerProps {
   /** A settled entry's payment line opens that payment's drawer (eng review R4). */
   onOpenPayment: (paymentId: string) => void;
   /** When the client's payments didn't fit one page, the drawer links to them instead (R4). */
-  onSeePayments: (customerId: string) => void;
   /** MUT-1777: the office reading its own work in a client's book: the writer line says "Added" whoever made the row. */
   officeView?: boolean;
   /** MUT-1662 (wireframe option B): the owed item's footer, Record payment (solid) and Won't be paid (secondary); absent where the profile can't settle. */
@@ -73,7 +72,7 @@ const FORM_ID = 'hosted-redate-form';
 /** Statuses with money applied: only then does the drawer look up the entry's payment lines (R4). */
 const PAID_STATUSES: ReadonlySet<string> = new Set(['PAID', 'PARTIALLY_PAID']);
 
-export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment, onSeePayments, officeView = false, onRecordPayment, onWriteOff, documentAction }: RedateDrawerProps) {
+export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment, officeView = false, onRecordPayment, onWriteOff, documentAction }: RedateDrawerProps) {
   const { t } = useLanguage();
   // Both are called every render (rules of hooks); `enabled` runs only the one this kind needs.
   const owed = useReceivable(profile.id, id, kind === 'owed');
@@ -122,7 +121,7 @@ export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment
       onReread={() => void loaded.refetch()}
       onClose={onClose}
       onOpenPayment={onOpenPayment}
-      onSeePayments={onSeePayments}
+     
       officeView={officeView}
       meUserId={userId}
       documentAction={documentAction}
@@ -147,7 +146,7 @@ function dateOf(kind: RedateKind, record: Receivable | Payment): string {
   return kind === 'owed' ? (record as Receivable).postingDate : (record as Payment).receivedOn;
 }
 
-function RedateForm({ kind, profile, record, title, dateEditable, corrections, onReread, onClose, onOpenPayment, onSeePayments, officeView = false, meUserId, onRecordPayment, onWriteOff, documentAction }: RedateFormProps) {
+function RedateForm({ kind, profile, record, title, dateEditable, corrections, onReread, onClose, onOpenPayment, officeView = false, meUserId, onRecordPayment, onWriteOff, documentAction }: RedateFormProps) {
   const { t, language } = useLanguage();
   const showToast = useToast();
   const refusalText = useRefusalText();
@@ -334,7 +333,7 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
         </div>
         {receivable && dateEditable && <DueNote dueDate={receivable.dueDate} date={date} />}
         {receivable && PAID_STATUSES.has(receivable.status) && (
-          <EntryPayments profile={profile} receivable={receivable} onOpenPayment={onOpenPayment} onSeePayments={onSeePayments} />
+          <EntryPayments profile={profile} receivable={receivable} onOpenPayment={onOpenPayment} />
         )}
         {receivable && hasCredits(receivable) && <EntryCredits profile={profile} receivable={receivable} />}
         {documentAction}
@@ -369,17 +368,16 @@ function EntryPayments({
   profile,
   receivable,
   onOpenPayment,
-  onSeePayments,
+ 
 }: {
   profile: HostedProfile;
   receivable: Receivable;
   onOpenPayment: (paymentId: string) => void;
-  onSeePayments: (customerId: string) => void;
 }) {
   const { t, language } = useLanguage();
-  const entryPayments = usePaymentsForEntry(profile.id, receivable.customerId, receivable.id, true);
+  const entryPayments = usePaymentsForEntry(profile.id, receivable.id, true);
   if (!entryPayments.data) return null;
-  const { payments, complete } = entryPayments.data;
+  const payments = entryPayments.data;
   return (
     <section className="hp-redate-payments" aria-labelledby="hosted-redate-payments">
       <h3 id="hosted-redate-payments" className="form-label">
@@ -394,11 +392,6 @@ function EntryPayments({
           </li>
         ))}
       </ul>
-      {!complete && (
-        <Button type="button" variant="ghost" size="sm" onClick={() => onSeePayments(receivable.customerId)}>
-          {t('hosted.redate.seePayments')}
-        </Button>
-      )}
     </section>
   );
 }

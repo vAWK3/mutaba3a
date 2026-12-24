@@ -5624,6 +5624,8 @@ export const ListPaymentsQuerySchema = z.object({
   customerId: uuid.optional(),
   /** Payments with at least one allocation on the project, or captured against it and not allocated yet (MUT-61). */
   projectId: uuid.optional().openapi({ param: { description: 'Payments with an allocation on this project, or captured against it while they have no allocations at all (a captured matter is a hint until Malafat allocates).' } }),
+  /** MUT-883. */
+  receivableId: uuid.optional().openapi({ param: { description: 'Payments with a live allocation on this receivable (an Owed entry). Another profile’s id, or an unknown one, gives an empty page.' } }),
   status: PaymentStatusSchema.optional(),
   receivedBefore: IsoDateSchema.optional(),
   receivedAfter: IsoDateSchema.optional(),

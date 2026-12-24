@@ -1,3 +1,9 @@
+## 2026-12-24 - An entry's drawer lists every payment on it (MUT-883, API 1.564.0-mut883)
+- Why: the portal read the client's first 50 payments, oldest first, and filtered them in the browser, so past 50 the newest went missing.
+- Added: `receivableId` on `GET /v1/payments` (live allocations only). The drawer pages through it.
+- Removed: "See this client's payments" and `hosted.redate.seePayments` (en, ar, he).
+- Files: server/src/{schemas,app}.ts, routes/payments.ts, repositories/{ports,memory,prisma}.ts, src/hosted/{data/incomeQueries.ts,components/{RedateDrawer,IncomeDrawerHost}.tsx,pages/*,i18n/*.json}.
+
 ## 2026-12-24 - On-demand database backups are deleted within 14 days (MUT-2476, ADR-753)
 - Why: every production release now takes one (MUT-543), Google never expires them, and the terms promise 14 days.
 - Added: a daily Cloud Run job that deletes them at 13 days, under its own list-and-delete identity; alerts when it fails or does not start. Automatic backups are never touched.
