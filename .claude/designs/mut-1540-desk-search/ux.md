@@ -1,6 +1,6 @@
 # Search in client books (MUT-1837, MUT-1838, MUT-1839)
 
-Page: https://claude.ai/artifact/V7eXzrdobChgZ3W1w4yf2A (`wireframes.html`). Plans are on the tickets. Pick pending.
+Page: https://claude.ai/artifact/V7eXzrdobChgZ3W1w4yf2A (`wireframes.html`). Plans are on the tickets. Basel picked A, 2026-12-24.
 
 - **Place:** the search box already on Client books, on every surface. No new screen or shortcut.
 - **Finds:** clients as today, and issued documents by number, customer or total. 3 characters or 2 digits.
