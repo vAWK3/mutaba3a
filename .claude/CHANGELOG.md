@@ -1,3 +1,10 @@
+## 2026-12-24 - The inviter hears that a co-owner or firm member joined (MUT-2528, epic MUT-2509, ADR-771), server and portal
+- Why: a co-owner's accept sent only a mail, and a firm member's told nobody.
+- Added: push and bell kind `member_joined` (the business's name only) and the mail for a firm member too; bell target `people` (the portal opens the business's settings); moments `push.member_joined` and `notice.joined_business` (the phone's welcome, built later).
+- A phone gets the bell row only with `X-Mutaba3a-Notices: joined`. `/firm-invite*` is in the iOS association file only with `PHONE_NAV` on.
+- API 1.606.0-mut2528, additive; analytics contract 2.283.0; moments catalog 1.19.0. No migration, no new flag. Texts in ar, en, he are drafts.
+- QA `portal.notifications.joined` written, not run.
+
 ## 2026-12-24 - Approval notices: approvers are told what waits, the sender the decision (MUT-2525, epic MUT-2509, ADR-767), off
 - Why: with approval on, nobody was told that an expense waited or what was decided.
 - Added: push and bell kinds `approvals_waiting` (owners, co-owners, bookkeepers; one per 15 minutes) and `expense_decided` (the sender; a batch of approvals is one, a sent-back one its own); `GET /v1/firm/approvers` (names, any member); switch `teamNotices` in mail-prefs and You > Notifications. Never an amount, supplier, name or reason.

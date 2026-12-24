@@ -13,14 +13,20 @@ export interface NotificationContext {
   accountantRequests: boolean;
   /** MUT-2525: whether this client can word and open the approval rows (`knowsApprovalNotices`). */
   approvalNotices: boolean;
+  /** MUT-2528: whether this client can word and open the `member_joined` row. */
+  joinNotices: boolean;
 }
 
+export type ClientNotices = Pick<NotificationContext, 'approvalNotices' | 'joinNotices'>;
+
 /**
- * MUT-2525 (ADR-767): a phone (X-App-Platform) from before MUT-2526 can't open the approval rows and would light its dot for
- * nothing, so it gets them only once it says so with `X-Mutaba3a-Notices: approvals`. The portal always does.
+ * MUT-2525 (ADR-767), MUT-2528: a phone (X-App-Platform) from before it can word a bell row would light its dot for nothing,
+ * so it gets the row only once it names it in `X-Mutaba3a-Notices` (`approvals`, `joined`). The portal always does.
  */
-export function knowsApprovalNotices(header: (name: string) => string | undefined): boolean {
-  return !header('x-app-platform') || (header('x-mutaba3a-notices') ?? '').split(',').some((v) => v.trim() === 'approvals');
+export function clientNotices(header: (name: string) => string | undefined): ClientNotices {
+  const portal = !header('x-app-platform');
+  const named = new Set((header('x-mutaba3a-notices') ?? '').split(',').map((v) => v.trim()));
+  return { approvalNotices: portal || named.has('approvals'), joinNotices: portal || named.has('joined') };
 }
 
 export const windowStart = (now: Date): Date => new Date(now.getTime() - NOTIFICATION_WINDOW_DAYS * 86_400_000);

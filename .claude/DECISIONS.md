@@ -13409,3 +13409,16 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 1. **A table of its own**, `delivery_note_marks` (the note, who, when). Taking the mark off deletes the row; the audit log keeps both acts.
 2. **One lock.** Marking and making the invoice both lock the note's row. A mark is refused on a cancelled or invoiced note; issuing the invoice deletes it in the same transaction.
 3. **A marked note is not waiting.** It leaves To issue and All, as an invoiced one does, and is still listed by its type, saying Not for invoice. A later full credit of its invoice brings it back to To issue: the mark went with the invoice.
+
+## ADR-771: Whoever invited a co-owner or a firm member hears that they joined; the lock screen names the business (MUT-2528, epic MUT-2509; amends ADR-352), 2026-12-24
+
+**Status:** Accepted (planner's plan on MUT-2528). The push and bell line is a draft for Basel.
+
+**Decision.**
+1. On accepting a co-owner invite (accept or sign-up, not a handover) or a firm invitation, the inviter gets a `member_joined` push and bell row, and a mail. The mail is the co-owner's (`owner-invite-accepted`) for both. An accountant's invite keeps `accountant_accepted`.
+2. It is news: counted in the one-a-day push limit (ADR-531), stopped by quiet hours and the `teamNotices` switch. Nothing goes to the phone of an inviter who has left the business; the mail still does.
+3. Not behind `PHONE_NAV` (the ticket: with the flag off, only this changes).
+4. A phone gets the bell row only with `X-Mutaba3a-Notices: joined` (as ADR-767 d4). The portal always does.
+5. `/firm-invite*` joins the iOS association file only with `PHONE_NAV` on: an installed app without the route would swallow the link.
+
+**Override log.** **ADR-352** (no names on the lock screen): this push names the business, never the person. *Why:* "Someone joined" alone does not say where, for someone with two businesses.

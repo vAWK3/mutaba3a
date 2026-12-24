@@ -19,13 +19,15 @@ export interface AppAssociationConfig {
 // MUT-1098: a co-owner invite (/owner-invite#token) opens in the app (MUT-1100). Apple's CDN caches this ~1 day: deploy
 // the API before the phone release that relies on it. MUT-2052: a campaign mail's /go/<token> link opens in the app (MUT-2385).
 export const ALLOWED_APPLINKS_PATHS = ['/p/*/expenses*', '/p/*/payments*', '/capture*', '/accountant-invite*', '/join/*', '/owner-invite*', '/go/*'];
+// MUT-2528: a firm member's invite opens in the app only with PHONE_NAV on: a phone without the route would swallow the link.
+export const PHONE_NAV_APPLINKS_PATHS = ['/firm-invite*'];
 
 /**
  * iOS/Android app-association files (MUT-111, hosted-portal.md §9-adjacent):
  * unauthenticated, no redirect, registered ahead of the portal's SPA fallback
  * in app.ts. Outside /v1/*, so outside the ADR-037 route-security matrix.
  */
-export function wellKnownRoutes(config: AppAssociationConfig): OpenAPIHono<AppEnv> {
+export function wellKnownRoutes(config: AppAssociationConfig, flags: { phoneNav?: boolean } = {}): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   const appId = `${config.appleTeamId}.${config.appleBundleId}`;
   const fingerprints = config.androidSha256Fingerprints.map((fp) => fp.trim()).filter((fp) => fp.length > 0);
@@ -43,7 +45,7 @@ export function wellKnownRoutes(config: AppAssociationConfig): OpenAPIHono<AppEn
     (c) =>
       c.json(
         {
-          applinks: { details: [{ appID: appId, paths: ALLOWED_APPLINKS_PATHS }] },
+          applinks: { details: [{ appID: appId, paths: flags.phoneNav ? [...ALLOWED_APPLINKS_PATHS, ...PHONE_NAV_APPLINKS_PATHS] : ALLOWED_APPLINKS_PATHS }] },
           webcredentials: { apps: [appId] },
         },
         200,

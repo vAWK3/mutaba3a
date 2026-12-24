@@ -9658,7 +9658,8 @@
           "one": "Expense approved",
           "other": "{count} expenses approved"
         },
-        "expense_returned": "Expense sent back"
+        "expense_returned": "Expense sent back",
+        "member_joined": "Someone joined {client}"
       }
     },
     "budget": {

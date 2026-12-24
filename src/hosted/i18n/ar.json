@@ -10354,7 +10354,8 @@
           "many": "اعتُمد {count} مصروفًا",
           "other": "اعتُمد {count} مصروف"
         },
-        "expense_returned": "أُعيد المصروف للتصحيح"
+        "expense_returned": "أُعيد المصروف للتصحيح",
+        "member_joined": "انضم أحدهم إلى «{client}»"
       }
     },
     "budget": {

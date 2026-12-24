@@ -54,9 +54,10 @@ export const CLIENT_DETECTORS = [
   // MUT-1696 (epic MUT-1101): the pilot-end sheets. The recap at 7 days and "now on Starter" once the grace is over; both dark behind PILOT_END.
   'pilot_recap_due',
   'pilot_starter_due',
+  'joined_business',
 ] as const;
 /** Detectors the server implements (`eligibility.ts` for in-app ones; the sweep itself for pushes). */
-export const SERVER_DETECTORS = ['accountant_message', 'accountant_message_push', 'daily_checkin_sweep', 'receipts_ready_push', 'accountant_accepted_push', 'accountant_request_push', 'accountant_request_accepted_push', 'receipts_asked_push', 'period_ready_push', 'form101_sent_push', 'quote_accepted_push', 'quote_changes_asked_push', 'business_paper_expiring_push', 'claude_review_push', 'approvals_waiting_push', 'expense_decided_push'] as const;
+export const SERVER_DETECTORS = ['accountant_message', 'accountant_message_push', 'daily_checkin_sweep', 'receipts_ready_push', 'accountant_accepted_push', 'accountant_request_push', 'accountant_request_accepted_push', 'receipts_asked_push', 'period_ready_push', 'form101_sent_push', 'quote_accepted_push', 'quote_changes_asked_push', 'business_paper_expiring_push', 'claude_review_push', 'approvals_waiting_push', 'expense_decided_push', 'member_joined_push'] as const;
 
 const ID = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
 

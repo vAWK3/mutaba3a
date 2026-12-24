@@ -24,6 +24,9 @@ const targetOf = (kind: Exclude<NonNullable<NotificationItem['reminderKind']>, '
     // MUT-1515: the Budget page (the subject is who prepared it).
     case 'budget_ready':
       return { type: 'budget', ...profile };
+    // MUT-2528: the business's people.
+    case 'member_joined':
+      return { type: 'people', ...profile };
     case 'quote_accepted':
     case 'quote_changes_asked': {
       const documentId = quoteIdOf(eventKey);
@@ -98,7 +101,7 @@ async function approvalRow(ctx: NotificationContext, r: NotificationEventRecord,
  */
 export async function reminderItems(ctx: NotificationContext): Promise<NotificationItem[]> {
   const all = await ctx.store.notifications.recentOf(ctx.userId, windowStart(ctx.now), NOTIFICATION_LIMIT);
-  const rows = ctx.approvalNotices ? all : all.filter((r) => r.kind !== 'approvals_waiting' && r.kind !== 'expense_decided');
+  const rows = all.filter((r) => (ctx.approvalNotices || (r.kind !== 'approvals_waiting' && r.kind !== 'expense_decided')) && (ctx.joinNotices || r.kind !== 'member_joined'));
   const names = new Map<string, Promise<string | null>>();
   const nameOf = (id: string) => (names.has(id) ? names.get(id)! : (names.set(id, profileNameFor(ctx, id)), names.get(id)!));
   const items = await Promise.all(

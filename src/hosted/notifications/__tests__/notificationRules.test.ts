@@ -51,6 +51,15 @@ describe('approval notices (MUT-2525)', () => {
   });
 });
 
+describe('someone joined (MUT-2528)', () => {
+  it('is news, and opens the business’s settings', () => {
+    const joined = item({ reminderKind: 'member_joined', target: { type: 'people', profileId: P } });
+    expect(isReminderKind('member_joined')).toBe(true);
+    expect(isNews(joined, P)).toBe(true);
+    expect(destinationOf(joined)).toEqual({ kind: 'page', to: `/p/${P}/profiles/${P}` });
+  });
+});
+
 describe('with Waiting for you (MUT-2542)', () => {
   const to = (over: Partial<NotificationItem>) => destinationOf(item(over), true);
   it('opens the item itself: the conversation, the question, the receipts, the period', () => {
