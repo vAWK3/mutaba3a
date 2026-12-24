@@ -11,7 +11,6 @@ import { typePromptDue } from '../data/taxIdentityRules';
 import { trialWelcomeDue } from '../data/trialPrompt';
 import { passkeySupport } from '../passkeys/webauthn';
 import { useMe, useMeOrNull } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { trialWelcomeOfferPending } from '../session/trialWelcomeOffer';
 import { destinationOf } from '../shell/destinations';
 import { usePilotMilestones } from '../data/pilotMilestoneQueue';
@@ -74,7 +73,6 @@ function useSettled<T>(value: T, ms: number): T | null {
 /** What each moment's own component says now, read once per render for the engine. */
 function useRenderFacts(hasProfile: boolean): RenderFacts {
   const me = useMe();
-  const local = useIsLocalMode();
   const pathname = useLocation({ select: (location) => location.pathname });
   const search = useSearch({ strict: false }) as Record<string, unknown>;
   const profileId = (useParams({ strict: false }) as { profileId?: string }).profileId ?? null;
@@ -82,7 +80,7 @@ function useRenderFacts(hasProfile: boolean): RenderFacts {
   const urlOverlay = Object.keys(pickShellOverlay(search)).length > 0;
   const domOverlay = useSyncExternalStore(subscribeDrawers, domDrawerOpen, () => false);
   const usageAsk = usePortalUsage((state) => state.ask && state.owner !== null && state.choice !== 'unavailable');
-  const checkin = useDailyCheckin(onHome && !local);
+  const checkin = useDailyCheckin(onHome);
   const { billing } = usePilot();
   const starter = usePilotStarter(true, true);
   const pilotQueued = usePilotMilestones((state) => state.queue.length > 0);
@@ -90,20 +88,20 @@ function useRenderFacts(hasProfile: boolean): RenderFacts {
   const now = new Date();
   return {
     onHome,
-    profileId: local ? null : profileId,
+    profileId,
     homeView: search.view === 'in-out' ? 'in-out' : 'todo',
     drawerOpen: urlOverlay || domOverlay,
-    usageAsk: !local && usageAsk && onHome,
-    passkeyDue: passkeySuggestionShows(me, { supported: passkeySupport(), local, now }),
-    businessTypeDue: !local && typePromptDue(me, me.profiles.find((p) => p.id === profileId)),
-    checkinOfferDue: !local && checkin.data?.enabled !== false && checkin.data?.offerDue === true,
-    trialWelcomeDue: hasProfile && !local && trialWelcomeOfferPending() && trialWelcomeDue(me, now),
-    pilotRecapDue: !local && pilotRecapSheetOf(billing, me, now) !== null,
-    pilotStarterDue: !local && starter.sheet !== null,
+    usageAsk: usageAsk && onHome,
+    passkeyDue: passkeySuggestionShows(me, { supported: passkeySupport(), now }),
+    businessTypeDue: typePromptDue(me, me.profiles.find((p) => p.id === profileId)),
+    checkinOfferDue: checkin.data?.enabled !== false && checkin.data?.offerDue === true,
+    trialWelcomeDue: hasProfile && trialWelcomeOfferPending() && trialWelcomeDue(me, now),
+    pilotRecapDue: pilotRecapSheetOf(billing, me, now) !== null,
+    pilotStarterDue: starter.sheet !== null,
     pilotQueued,
     saving,
-    receiptAiStart: !local && receiptAiAskIs(me, 'start'),
-    receiptAiHome: !local && receiptAiAskIs(me, 'home'),
+    receiptAiStart: receiptAiAskIs(me, 'start'),
+    receiptAiHome: receiptAiAskIs(me, 'home'),
   };
 }
 
@@ -233,11 +231,10 @@ function Engine({ hasProfile }: { hasProfile: boolean }) {
   return null;
 }
 
-/** Wraps the shell: runs the arbiter's client when the person has `features.moments`, never in the signed-out local portal. */
+/** Wraps the shell: runs the arbiter's client when the person has `features.moments`. */
 export function MomentsProvider({ hasProfile, children }: { hasProfile: boolean; children: ReactNode }) {
   const me = useMeOrNull();
-  const local = useIsLocalMode();
-  const on = !local && me !== null && me.user.features.includes('moments');
+  const on = me !== null && me.user.features.includes('moments');
   return (
     <MomentsOnContext.Provider value={on}>
       {on && <Engine hasProfile={hasProfile} />}

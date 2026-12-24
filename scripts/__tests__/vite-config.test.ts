@@ -13,13 +13,11 @@ import configFn, {
   netlifyFormsHtml,
   netlifyRedirects,
   APPLE_APP_SITE_ASSOCIATION_PATH,
-  carryOverBuild,
   LEGACY_LANDING_PATHS,
   portalUrl,
   posthogKey,
   turnstileSiteKey,
   TURNSTILE_TEST_SITE_KEY,
-  scopeServerBufferShim,
   sentryDsn,
   sentryEnvironment,
   sentryRelease,
@@ -113,60 +111,6 @@ describe('vite.config', () => {
       expect(pluginNames(resolve(mode).plugins).filter((name) => /preload/.test(name))).toEqual([]);
     });
 
-  });
-
-  describe('the carry-over origins (MUT-291 §3.2)', () => {
-    const LEGACY = { landing: 'https://old.netlify.example', portal: 'https://old-portal.run.example' };
-    const hosts = (env: Record<string, unknown>) =>
-      resolveHosts(parseHostsConfig({ production: { domain: null, portalSubdomain: 'app', stage: 'legacy', legacy: LEGACY, ...env } }));
-
-    it('is off until the domain is live, so no build accepts a carry-over too early', () => {
-      expect(carryOverBuild(hosts({}), undefined)).toEqual({ sources: {}, portalOrigin: null });
-      expect(carryOverBuild(hosts({ domain: 'placeholder.example', stage: 'proxy' }), undefined)).toEqual({ sources: {}, portalOrigin: null });
-    });
-
-    it.each(['live', 'redirect'])('at stage %s, accepts the old run.app portal and sends to the new portal', (stage) => {
-      expect(carryOverBuild(hosts({ domain: 'placeholder.example', stage }), undefined)).toEqual({
-        sources: { portal: 'https://old-portal.run.example' },
-        portalOrigin: 'https://app.placeholder.example',
-      });
-    });
-
-    it('never accepts the old landing host: the free web app it served is retired (MUT-445, TD-262)', () => {
-      expect(carryOverBuild(hosts({ domain: 'placeholder.example', stage: 'live' }), undefined).sources).not.toHaveProperty('web');
-      const override = JSON.stringify({ web: 'http://127.0.0.1:5173', portalOrigin: 'http://127.0.0.1:5178' });
-      expect(carryOverBuild(hosts({}), override).sources).toEqual({});
-    });
-
-    it('is off in the dev server unless MUTABA3A_CARRY_OVER turns it on, and off whenever it says so', () => {
-      const live = hosts({ domain: 'placeholder.example', stage: 'live' });
-      expect(carryOverBuild(live, undefined, { offByDefault: true })).toEqual({ sources: {}, portalOrigin: null });
-      expect(carryOverBuild(live, 'off')).toEqual({ sources: {}, portalOrigin: null });
-      expect(carryOverBuild(live, JSON.stringify({ portalOrigin: 'http://127.0.0.1:5178' }), { offByDefault: true }).portalOrigin).toBe('http://127.0.0.1:5178');
-    });
-
-    it('takes QA\'s loopback origins from MUTABA3A_CARRY_OVER', () => {
-      const override = JSON.stringify({ portal: 'http://127.0.0.1:5177', portalOrigin: 'http://127.0.0.1:5178' });
-      expect(carryOverBuild(hosts({}), override)).toEqual({ sources: { portal: 'http://127.0.0.1:5177' }, portalOrigin: 'http://127.0.0.1:5178' });
-    });
-
-    it.each([
-      ['plain http off the loopback', { portal: 'http://evil.example', portalOrigin: 'http://127.0.0.1:5178' }],
-      ['a path', { portal: 'https://old.example/app', portalOrigin: 'https://app.example' }],
-      ['no portal origin', { portal: 'https://old.example' }],
-      ['credentials before the host', { portal: 'https://x@old.example', portalOrigin: 'https://app.example' }],
-      ['a query', { portal: 'https://old.example?', portalOrigin: 'https://app.example' }],
-      ['an upper-case host', { portal: 'https://Old.example', portalOrigin: 'https://app.example' }],
-      ['the default port spelled out', { portal: 'https://old.example:443', portalOrigin: 'https://app.example' }],
-    ])('refuses an override with %s', (_label, value) => {
-      expect(() => carryOverBuild(hosts({}), JSON.stringify(value))).toThrow(/MUTABA3A_CARRY_OVER/);
-    });
-
-    it('a release build never trusts the loopback, even when the variable leaks into it', () => {
-      const override = JSON.stringify({ portal: 'http://127.0.0.1:5183', portalOrigin: 'http://127.0.0.1:5188' });
-      expect(() => carryOverBuild(hosts({}), override, { release: true })).toThrow(/MUTABA3A_CARRY_OVER/);
-      expect(carryOverBuild(hosts({}), JSON.stringify({ portal: 'https://old.example', portalOrigin: 'https://app.example' }), { release: true }).portalOrigin).toBe('https://app.example');
-    });
   });
 
   describe('website CSP (MUT-545, WX-4)', () => {
@@ -963,37 +907,5 @@ describe('vite.config', () => {
       expect(proxy['/v1'].target).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
       expect(config.server?.port).not.toBe(5173);
     });
-  });
-
-  describe('server modules get their Buffer per module in the hosted build (MUT-287)', () => {
-    type Transform = (code: string, id: string) => { code: string; map: null } | null;
-    const transform = scopeServerBufferShim().transform as unknown as Transform;
-
-    it('binds Buffer in a server module that uses it, at the end so nothing else moves', () => {
-      const code = "export const encode = (s) => Buffer.from(s, 'utf8').toString('base64url');";
-      const out = transform(code, '/repo/server/src/expenses/cursor.ts');
-      expect(out?.code.startsWith(code)).toBe(true);
-      expect(out?.code).toMatch(/\nimport \{ bufferShim as Buffer \} from ".*src\/hosted\/local\/platform\/buffer-shim\.ts";\n$/);
-      expect(out?.map).toBeNull();
-    });
-
-    it('leaves dependencies, non-server modules and code without Buffer alone', () => {
-      expect(transform('Buffer.from(x)', '/repo/node_modules/hono/server/src/a.js')).toBeNull();
-      expect(transform('Buffer.from(x)', '/repo/src/hosted/api/client.ts')).toBeNull();
-      expect(transform('export const view = new Uint8Array(new ArrayBuffer(4));', '/repo/server/src/a.ts')).toBeNull();
-    });
-
-    it('is in the hosted build and in no other', () => {
-      expect(pluginNames(resolve('hosted').plugins)).toContain('mut-scope-server-buffer-shim');
-      expect(pluginNames(resolve('web').plugins)).not.toContain('mut-scope-server-buffer-shim');
-    });
-  });
-});
-
-describe('the portal build never needs argon2 (MUT-368)', () => {
-  it('resolves @node-rs/argon2 to the throwing browser stub in the hosted build only', () => {
-    const alias = resolve('hosted').resolve?.alias as Record<string, string>;
-    expect(alias['@node-rs/argon2']).toMatch(/src\/hosted\/local\/platform\/argon2\.ts$/);
-    expect((resolve('web').resolve?.alias as Record<string, string> | undefined)?.['@node-rs/argon2']).toBeUndefined();
   });
 });

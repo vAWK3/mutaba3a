@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
 import { interceptPosthog, type AnalyticsSpy } from './posthog';
 import { interceptSentry, type CrashReportSpy } from './sentry';
+import { answerLanding } from './landing';
 import { answerSignupDoor, type SignupDoor } from './signupDoor';
 import { answerPartnerTermsStatus, type PartnerTermsStatusStub } from './partnerTermsStatus';
 import { CURRENT_PARTNER_TERMS } from '../../server/src/partners/terms';
@@ -188,7 +189,7 @@ function clientIpFor(testId: string, retry: number): string {
   return `10.${(h >>> 16) & 255}.${(h >>> 8) & 255}.${(h & 253) + 1}`;
 }
 
-export const test = base.extend<{ persona: string | null; step: Step; analytics: AnalyticsSpy; crashReports: CrashReportSpy; signupDoor: SignupDoor | null; partnerTermsStatus: PartnerTermsStatusStub | null }>({
+export const test = base.extend<{ persona: string | null; step: Step; analytics: AnalyticsSpy; crashReports: CrashReportSpy; signupDoor: SignupDoor | null; partnerTermsStatus: PartnerTermsStatusStub | null; landing: void }>({
   persona: [null, { option: true }],
 
   // Every spec: PostHog is answered locally, so no QA run ever sends to it (ADR-090, MUT-154)
@@ -222,6 +223,15 @@ export const test = base.extend<{ persona: string | null; step: Step; analytics:
     async ({ context }, use, testInfo) => {
       if (appOfProject(testInfo.project.name) !== 'web') return use(null);
       await use(await answerPartnerTermsStatus(context, qa.baseURL('web'), CURRENT_PARTNER_TERMS.version));
+    },
+    { auto: true },
+  ],
+
+  // Portal specs: the website a sign-out goes to is a stand-in page, so no QA run opens the live one (MUT-2548).
+  landing: [
+    async ({ context }, use, testInfo) => {
+      if (appOfProject(testInfo.project.name).startsWith('portal')) await answerLanding(context);
+      await use();
     },
     { auto: true },
   ],

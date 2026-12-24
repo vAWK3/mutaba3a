@@ -28,22 +28,19 @@ describe('progressOf', () => {
 describe('cardVisible', () => {
   const steps = [step('invoicing', true), step('scan')];
   it('shows for a signed-in person with open steps who has not dismissed', () => {
-    expect(cardVisible({ steps, dismissed: false, local: false })).toBe(true);
+    expect(cardVisible({ steps, dismissed: false })).toBe(true);
   });
   it('is gone once dismissed', () => {
-    expect(cardVisible({ steps, dismissed: true, local: false })).toBe(false);
+    expect(cardVisible({ steps, dismissed: true })).toBe(false);
   });
   it('is gone when there are no steps (an accountant with a grant)', () => {
-    expect(cardVisible({ steps: [], dismissed: false, local: false })).toBe(false);
+    expect(cardVisible({ steps: [], dismissed: false })).toBe(false);
   });
   it('is gone when every step is done', () => {
-    expect(cardVisible({ steps: [step('invoicing', true), step('scan', true)], dismissed: false, local: false })).toBe(false);
-  });
-  it('is gone on this device signed out', () => {
-    expect(cardVisible({ steps, dismissed: false, local: true })).toBe(false);
+    expect(cardVisible({ steps: [step('invoicing', true), step('scan', true)], dismissed: false })).toBe(false);
   });
   it('is gone before the state is known', () => {
-    expect(cardVisible({ steps: undefined, dismissed: undefined, local: false })).toBe(false);
+    expect(cardVisible({ steps: undefined, dismissed: undefined })).toBe(false);
   });
 });
 

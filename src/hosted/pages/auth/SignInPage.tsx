@@ -8,8 +8,7 @@ import { api, ApiError, retryMinutes } from '../../api/client';
 import { ME_KEY, meQuery } from '../../session/me';
 import { useAdoptAccountLocale } from '../../i18n/HostedLanguageProvider';
 import { safeNext } from '../../session/safeNext';
-import { setMode, useMode } from '../../session/mode';
-import { useContinueOnThisDevice } from '../../session/continueOnThisDevice';
+import { hostedOfferHref } from '../../session/landingUrl';
 import { termsHref } from '../../terms';
 import { useSelfServiceDoors } from '../../session/selfServiceDoors';
 import { AuthLayout } from './AuthLayout';
@@ -44,10 +43,6 @@ import type { Me, TwoFactorChallenge } from '../../api/client';
  * MUT-2319 (epic MUT-2316, ADR-724): with the `emailFirstSignIn` door open the card is `EmailFirstSignIn` (option C): the
  * email, then three ways in. The state, ceremonies and refusals below are the same ones either way.
  *
- * Since MUT-286 the page is also the session-expired choice (brief §2.6):
- * sign in again, or continue on this device without an account. Never a
- * silent switch.
- *
  * MUT-710: an account with two-step sign-in on answers the first step (password, passkey or emailed code) with
  * TWO_FACTOR_REQUIRED; the second step then shows in the form's place, and only it signs in.
  */
@@ -62,15 +57,6 @@ interface SignInPageProps {
 type FieldError = 'emailRequired' | 'emailInvalid' | 'passwordRequired';
 type Banner = { kind: 'invalid' } | { kind: 'passkeyInvalid' } | { kind: 'rateLimited'; minutes: number } | { kind: 'unreachable' };
 
-/**
- * The landing's public /hosted page, the one outward link on this page
- * (MUT-188). A build-time value read at render time through a typeof guard
- * (ADR-076): the test runner defines none, so the line renders only where a
- * build set it, and a test can stub the global before rendering.
- */
-function hostedOfferHref(): string {
-  return typeof __HOSTED_OFFER_URL__ !== 'undefined' ? __HOSTED_OFFER_URL__ : '';
-}
 function bannerFor(error: unknown, via: 'password' | 'passkey' = 'password'): Banner | 'underReview' {
   // MUT-367: only the right password on a pending account gets this, so it reveals nothing to anyone else.
   if (error instanceof ApiError && error.code === 'ACCOUNT_UNDER_REVIEW') return 'underReview';
@@ -82,13 +68,10 @@ function bannerFor(error: unknown, via: 'password' | 'passkey' = 'password'): Ba
 }
 
 export function SignInPage({ next, reason }: SignInPageProps) {
-  // "Already signed in?" is a question for the server only: signed out, /v1/me is the local person (MUT-286).
-  const remote = useMode() === 'remote';
   // A check that already failed (a 401 sent us here) isn't asked again on mount: that would put a second loader before the form.
-  const session = useQuery({ ...meQuery, enabled: remote, retryOnMount: false });
+  const session = useQuery({ ...meQuery, retryOnMount: false });
   // After a sign-out the next person on this machine starts at `/`, not where the last one was.
   const target = reason === 'signed_out' ? undefined : next;
-  if (!remote) return <SignInForm next={target} reason={reason} />;
   if (session.isPending) return <CheckingSession />;
   if (session.data) return <Navigate to={safeNext(target)} replace />;
   return <SignInForm next={target} reason={reason} />;
@@ -126,13 +109,11 @@ function SignInForm({ next, reason }: SignInPageProps) {
   const showToast = useToast();
   const doors = useSelfServiceDoors();
   const emailFirst = doors.emailFirstSignIn === true;
-  const continueOnThisDevice = useContinueOnThisDevice();
 
-  /** One success path for the password and the passkey (MUT-115 §11.11): remote mode, the account's language, `next`. */
+  /** One success path for the password and the passkey (MUT-115 §11.11): the account's language, `next`. */
   function onSignedIn(me: Me) {
     keptSignIn.drop();
-    setMode('remote');
-    // Nothing cached on this device (the local person, their figures) belongs to the account.
+    // Nothing cached before the sign-in (the refused session check, a public page's answers) belongs to the account.
     queryClient.removeQueries();
     queryClient.setQueryData(ME_KEY, me);
     // The account's language before the first signed-in frame (MUT-209)
@@ -601,12 +582,6 @@ function SignInForm({ next, reason }: SignInPageProps) {
           </a>
         </p>
       )}
-      <p className="hp-help">
-        {t('hosted.local.continueLead')}{' '}
-        <button type="button" className="hp-link-button press" onClick={() => continueOnThisDevice()}>
-          {t('hosted.local.continue')}
-        </button>
-      </p>
       {/* MUT-1384 (AC16): Ask for help signed out, where the server takes signed-out questions */}
       <SignInAskDoor />
     </AuthLayout>

@@ -529,6 +529,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.262.0': '75ca5be3edddd6f8c9a1b13d757afe377e2768ac0d2c14c16bdc12195732aaf2',
   // MUT-1396: `serverEvents` documents the support desk's seven events, which the API now sends itself.
   '2.263.0': '5f651d501d757ace2d252fddd7e7aecc2de4b962ed89f7d412d178a3e7888b3d',
+  // MUT-2548: portal_welcome_choice and local_marker_clicked are retired (no welcome, no signed-out portal); a description only. The phone's fixture must carry the same bytes.
+  '2.264.0': 'eebce27a9ba505d44ad28dd31fdb42d51172b9f4094b3bb7b2a092a00c080d24',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

@@ -9,7 +9,6 @@ import { profileMarkOf } from '../data/profileRules';
 import { useMe } from '../session/me';
 import { isVisibleProfile } from '../data/visibleProfiles';
 import { usePersonalVisibility } from '../session/personalVisibility';
-import { useIsLocalMode } from '../session/mode';
 import { PROFILE_CHIP_ID, PROFILE_SHEET_ID } from './ProfileChip';
 import { useProfileDrawers } from './ProfileDrawers';
 import { keepTabInside } from './focusLoop';
@@ -55,7 +54,6 @@ export function ProfileSheet({ active }: { active: HostedProfile | null }) {
 function OpenSheet({ active }: { active: HostedProfile | null }) {
   const t = useT();
   const me = useMe();
-  const local = useIsLocalMode();
   const drawers = useProfileDrawers();
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -152,7 +150,7 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
                 }
                 label={
                   <span className="hp-option-line">
-                    {!local && <ProfileLogo profile={profile} />}
+                    <ProfileLogo profile={profile} />
                     <span dir="auto">{profile.name}</span>
                   </span>
                 }
@@ -178,38 +176,36 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
             );
           })}
           {/* MUT-1130 (MUT-306): a firm that invited this person; the row reopens "Join {firm}?" */}
-          {!local &&
-            (me.invitations ?? []).map((invitation) => (
-              <RowButton
-                key={invitation.id}
-                lead={<span className="hp-check" aria-hidden="true" />}
-                label={
-                  <span className="hp-option-line">
-                    <span dir="auto">{invitation.firmName}</span>
-                  </span>
-                }
-                tail={<span className="hp-profile-mark">{t('hosted.members.invited')}</span>}
-                onClick={() => void navigate({ to: '/firm-invite', search: { id: invitation.id } })}
-              />
-            ))}
+          {(me.invitations ?? []).map((invitation) => (
+            <RowButton
+              key={invitation.id}
+              lead={<span className="hp-check" aria-hidden="true" />}
+              label={
+                <span className="hp-option-line">
+                  <span dir="auto">{invitation.firmName}</span>
+                </span>
+              }
+              tail={<span className="hp-profile-mark">{t('hosted.members.invited')}</span>}
+              onClick={() => void navigate({ to: '/firm-invite', search: { id: invitation.id } })}
+            />
+          ))}
           {/* BAR-69 (ux.md §3.2): a business whose team the person is on with no MTB3A role stays in view, greyed, never opened. */}
-          {!local &&
-            (me.teamNoAccess ?? []).map((row) => (
-              <RowButton
-                key={`team-${row.id}`}
-                inert
-                className="hp-profile-no-access"
-                lead={<span className="hp-check" aria-hidden="true" />}
-                label={
-                  <span className="hp-option-line">
-                    <span dir="auto">{row.name ?? t('hosted.shell.chip.unnamed')}</span>
-                  </span>
-                }
-                tail={<span className="hp-profile-mark">{t('hosted.shell.chip.noAccess')}</span>}
-                onClick={() => undefined}
-              />
-            ))}
-          {!local && personalVisibility.hidden && (
+          {(me.teamNoAccess ?? []).map((row) => (
+            <RowButton
+              key={`team-${row.id}`}
+              inert
+              className="hp-profile-no-access"
+              lead={<span className="hp-check" aria-hidden="true" />}
+              label={
+                <span className="hp-option-line">
+                  <span dir="auto">{row.name ?? t('hosted.shell.chip.unnamed')}</span>
+                </span>
+              }
+              tail={<span className="hp-profile-mark">{t('hosted.shell.chip.noAccess')}</span>}
+              onClick={() => undefined}
+            />
+          ))}
+          {personalVisibility.hidden && (
             <RowButton tone="action" label={t('hosted.personalVisibility.show')} inert={personalVisibility.show.isPending} onClick={() => personalVisibility.show.mutate()} />
           )}
         </RowGroup>

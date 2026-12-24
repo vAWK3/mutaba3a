@@ -1,14 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-const { trackPortal, local } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}), local: { on: false } }));
+const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
 vi.mock('../portalAnalytics', () => ({ trackPortal }));
-vi.mock('../../session/mode', () => ({ isLocalMode: () => local.on }));
 
 import { modeOfRanking, payeeSourceOf, trackSuggestionAccepted, trackSuggestionShown } from '../vendorSuggestions';
 
 beforeEach(() => {
   trackPortal.mockClear();
-  local.on = false;
 });
 
 describe('vendor suggestion events (MUT-1031)', () => {
@@ -17,13 +15,6 @@ describe('vendor suggestion events (MUT-1031)', () => {
     trackSuggestionAccepted(2, 'vendor');
     expect(trackPortal).toHaveBeenNthCalledWith(1, 'suggestion_shown', { place: 'expense_drawer', count: 3, mode: 'ranked' });
     expect(trackPortal).toHaveBeenNthCalledWith(2, 'suggestion_accepted', { place: 'expense_drawer', rank: 2, field: 'vendor' });
-  });
-
-  it('sends nothing signed out (ADR-024)', () => {
-    local.on = true;
-    trackSuggestionShown(3, 'recent');
-    trackSuggestionAccepted(1, 'category');
-    expect(trackPortal).not.toHaveBeenCalled();
   });
 
   it('maps the ranking to the contract mode', () => {

@@ -2331,21 +2331,14 @@ MUT-722: `detail?: string` adds a quieter second line under the message (`.hp-to
 
 ## Local mode (portal) — MUT-286
 
-### useMode / useIsLocalMode / setMode — `src/hosted/session/mode.ts`
-**Purpose**: the portal's mode hint (`mut-mode`: `local` | `remote`, ADR-100). `currentMode()` is the hint or the unhinted fallback (`probe` in production, `remote` pinned by `src/test/setup.ts`); `useIsLocalMode()` gates account-only UI. Tests: `session/__tests__/mode.test.ts`.
+### landingUrl / leaveFor — `src/hosted/session/landingUrl.ts` (new, MUT-2548)
+**Purpose**: where a sign-out ends. `landingUrl(language)` is the website's home on `__HOSTED_OFFER_URL__`'s origin (null in a build that names none: sign-in is the fallback); `leaveFor(url)` blanks the page (`useLeaving`, read by the root layout) and replaces it. Tests stub `leaving.replace`. Tests: `session/__tests__/landingUrl.test.ts`, `auth-states.test.tsx`; QA `portal.signin.sign-out`.
 
-### localBackend() — `src/hosted/api/client.ts`
-**Purpose**: the memoized lazy local backend (`@mut/local-backend`), for UI that needs it directly (Your data, cross-tab refresh). A failed boot is forgotten so the next call retries. Tests: `api/__tests__/client-mode.test.ts`.
-
-### YourDataDrawer — `src/hosted/components/YourDataDrawer.tsx`
-**Purpose**: Download my records (since MUT-287 a `.zip`: records.json + receipt files) / Restore from file (a zip, or a MUT-286 `.json`), signed out only, opened by `?yourData=true` from You › Account (`AccountDrawers`). Tests: `session/__tests__/local-mode.test.tsx` › Your data.
-Since MUT-325 its Restore confirm also says when the file came from an account (`exportedFromAccountAt`).
+### signedIn — `src/hosted/session/signedIn.ts` (new, MUT-2548)
+**Purpose**: `unknown` | `in` | `out` for code outside React (the crash-reporting gate), read from the `/v1/me` query (`watchSignedIn`, main.tsx). Tests: `session/__tests__/signedIn.test.ts`.
 
 ### HostedYourDataDrawer — `src/hosted/components/HostedYourDataDrawer.tsx` (new, MUT-325)
-**Purpose**: Your data signed in, the same `?yourData=true` drawer key (`AccountDrawers` picks by mode). Profile checklist (all ticked), the "export, not a backup" note, Download my records with a progress bar (`role=progressbar`) and Cancel (closing the drawer cancels too), and the missing-receipt-files count. Loads the export code lazily from `@mut/records-export` and passes `recordsExportTransport` (`data/recordsExportTransport.ts`). Tests: `components/__tests__/HostedYourDataDrawer.test.tsx`; QA `portal.your-data.*`.
-
-### LocalMarker / LocalOfferRows — `src/hosted/shell/LocalMarker.tsx` (new, MUT-289)
-**Purpose**: signed out only (`useIsLocalMode`), the shell's bar under the top bar: "Saved on this device only, not on your phone", Create an account (/signup), Get the phone app (`getAppUrl()`, new tab, left out when empty), Sign in, and a close kept in `sessionStorage` (`LOCAL_MARKER_DISMISSED_KEY`) for the session. `LocalOfferRows` puts the same three in Settings. Counting through `countLocalMarker(action, place)` (`localMarkerCount.ts`), cookieless (ADR-511). Styles `.hp-local-marker*` in `hosted.css`. Tests: `session/__tests__/local-mode.test.tsx` ("the signed-out bar and its offers"); QA `portal.local.marker`.
+**Purpose**: Your data signed in, the `?yourData=true` drawer key. Profile checklist (all ticked), the "export, not a backup" note, Download my records with a progress bar (`role=progressbar`) and Cancel (closing the drawer cancels too), and the missing-receipt-files count. Loads the export code lazily from `@mut/records-export` and passes `recordsExportTransport` (`data/recordsExportTransport.ts`). Tests: `components/__tests__/HostedYourDataDrawer.test.tsx`; QA `portal.your-data.*`.
 
 ### TrialBanner — `src/hosted/components/TrialBanner.tsx` (new, MUT-418)
 **Purpose**: Overview's "N days left in your free trial · Add a card" while the person's own trial (personal profile, TRIAL ACTIVE) runs with no card. "Add a card" (only when `isSellable`) opens `?billing=true&step=subscribe`; "Hide for 3 days" stores `banner-snoozed` on the server, not offered in the last 3 days. View model: `data/trialPrompt.ts` (`trialBannerOf`, `trialWelcomeDue`, `optimisticTrialPrompt`; `TrialNotice` is the union MUT-361 extends); writes: `data/trialPromptQueries.ts` (`useAnswerTrialPrompt`). Tests: `components/__tests__/TrialWelcome.test.tsx`, `data/__tests__/trialPrompt.test.ts`; QA `portal-live.billing.trial-banner`.
@@ -2382,11 +2375,11 @@ MUT-665: an option may carry `art` (a small drawing at the card's start, decorat
 - `src/hosted/data/statementFormat.ts`: `STATEMENT_FORMATS`, `statementFormatKey(userId, profileId)` (`mutaba3a-statement-format:<user>:<profile>`), `readStatementFormat`, `rememberStatementFormat` (localStorage in try/catch, the `firmBanner.ts` precedent), `initialStatementFormat({ signedOut, owner, remembered, offered? })`. Any other per-profile "open on the last choice" UI state reuses this shape. Tests: `data/__tests__/statementFormat.test.ts`.
 - `src/hosted/components/ledger/useStatementMaking.ts`: `useStatementMaking()` → `{ phase, start, finish, stop }` for a server-made file: nothing for `LOADER_DELAY_MS`, `making`, `slow` at `LOADER_SLOW_MS`, `ready` held `STATEMENT_READY_HOLD_MS`. Rendered by the drawer's `MakingStatus` (`.hp-statement-making*`). Reuse it for any other "the server is making a file" wait in a drawer. Tests: `ledger/__tests__/useStatementMaking.test.ts`.
 
-### exportHostedRecords — `src/hosted/local/hostedExport.ts` (new, MUT-325)
-**Purpose**: builds the local-mode records file from the signed-in export routes: per-profile `records.json` merged, receipts fetched 4 at a time (429 waited out, two failed tries or a wrong size → left out and counted), zipped by `zipRecordsArchive`. Typed by `session/recordsExportContract.ts`. Tests: `local/__tests__/hostedExport.test.ts`, `hosted-export-parity.test.ts`, `hosted-export-large.test.ts`.
+### exportHostedRecords — `src/hosted/recordsExport/hostedExport.ts` (new, MUT-325)
+**Purpose**: builds the records file from the signed-in export routes: per-profile `records.json` merged, receipts fetched 4 at a time (429 waited out, two failed tries or a wrong size → left out and counted), zipped by `zipRecordsArchive`. Typed by `session/recordsExportContract.ts`. Tests: `recordsExport/__tests__/hostedExport.test.ts`, `hosted-export-parity.test.ts`, `hosted-export-large.test.ts`.
 
 ### Records-file codec — `server/src/records-file/` (new, MUT-325)
-**Purpose**: the one records-file text for both modes: `codec.ts` (`encodeTagged`/`decodeTagged`, `encodeRecordsFileText`, the pulled `recordsFileChunks`, `SNAPSHOT_FIELDS`, `HOSTED_EXPORT_ORIGIN`), `export.ts` (`profileExportPages`, `localPersonOf`, `localProfileOf`, `localMembershipOf`), `local-person.ts` (`LOCAL_PERSON_EMAIL`). Local mode's `recordsFile.ts` builds on it. Tests: `server/src/records-file/__tests__/`.
+**Purpose**: the one records-file text, for the export route and the portal's Download: `format.ts` (`CURRENT_STORE_SNAPSHOT_VERSION`, with its history), `codec.ts` (`encodeTagged`/`decodeTagged`, `encodeRecordsFileText`, the pulled `recordsFileChunks`, `SNAPSHOT_FIELDS`, `HOSTED_EXPORT_ORIGIN`), `export.ts` (`profileExportPages`, `localPersonOf`, `localProfileOf`, `localMembershipOf`), `local-person.ts` (`LOCAL_PERSON_EMAIL`). The portal's `recordsExport/recordsFile.ts` builds on it. Tests: `server/src/records-file/__tests__/`.
 
 ### send — `src/hosted/api/client.ts` (extended, MUT-325)
 **Purpose**: `request()`'s routing and error handling without reading the body, for responses read as text or bytes; `request()` is `send()` + JSON.
@@ -2543,11 +2536,6 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 - **`firstRunPath(me)`** (`src/hosted/session/firstRun.ts`): where a new account lands. MUT-418 adds its trial step here.
 - **QA:** `qa/support/{selfservice-live.mjs,selfService.ts,turnstile.ts}` (the `portal-selfservice` app). `stubTurnstile(page, 'pass'|'fail')` answers Cloudflare's script for any spec.
 
-### Carry-over — `src/lib/carryOver/`, `src/hosted/local/carryOver/`, `src/hosted/pages/carry-over/`, `src/pages/carryOver/` (MUT-291, ADR-185)
-- `startCarryOverSend` / `awaitCarryOverPayload` (`protocol.ts`): the cross-origin hand-off between an old page and the new address; `carryOverBuild()` (`build.ts`) the baked origins; `leaveTo` (`leave.ts`) a same-tab hand-off to another origin.
-- `countsOf` / `snapshotTotals` / `totalsByCurrency` (`src/hosted/local/carryOver/`): what a records file holds, per kind and per currency, for the summary. The free app's backup import (`mapFreeAppBackup`, `replayCarryOver`, `prepareFromBackup`) was deleted in MUT-1259.
-- `CarryOverDetails`: the summary (counts, totals, not carried); also inside Your data › Restore. `ReceivePage`, `CarryOverPage`.
-- `useRestoredHome` (`src/hosted/session/restoredHome.ts`).
 
 ### Close my account — MUT-333 (ADR-188)
 - `server/src/accounts/closure.ts`: `GRACE_DAYS`, `closureDeadline`, `CLOSING_OPEN_ENDPOINTS`, `closingRefusal`, `isAccountGone`, `isDueForPurge`, `subscriptionActionsAtClose`, `deletionDayOf`.
@@ -2612,11 +2600,6 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 - `useMoveReceipt` / `moveErrorOf` — `src/hosted/data/receiptQueries.ts`: the move with D8's look-up on the target after an ambiguous answer; refreshes both profiles.
 - Server: `moveLibraryReceipt` (`server/src/expenses/receipts-compose.ts`), `AttachmentStorage.copy`, `movedReceiptStorageKey` (`attachments/rules.ts`), `expenseReceipts.moveToProfile` / `releaseMovedRead`.
 
-
-### Portal welcome — MUT-513 (ADR-230)
-- `WelcomePage` (`src/hosted/pages/auth/WelcomePage.tsx`): `variant: 'first' | 'offline' | 'reopened'`, `onRetry`, `retrying`. Rendered by `AuthGate` on `/` when undecided or when the first-visit check can't reach the server, and by `/welcome` (`WelcomeRoute` in `router.tsx`). Its illustration (`WelcomeArt`) is inline; styles and motion are `.hp-welcome-*` in `hosted.css`, type in `--welcome-*`. Tests: `local-mode.test.tsx` (welcome flows), `pages/auth/__tests__/WelcomePage.test.tsx`; QA `@portal.welcome.*`.
-- `useContinueOnThisDevice()` (`src/hosted/session/continueOnThisDevice.ts`): `(options?: { remember?: boolean }) => void` — switches to this device's records (saved, or for this page only with `remember: false`), clears the query cache and opens `/`. Used by the sign-in page's "Continue on this device" and the welcome's Try.
-- `countWelcomeChoice(choice)` (`src/hosted/analytics/portalAnalytics.ts`): the welcome's cookieless door count through the separate `welcome` posthog-js instance; fire and forget.
 
 ### Switch to yearly — MUT-531 (ADR-238)
 - `BillingSwitchBody` / `SwitchFooter` — `src/hosted/components/BillingSwitchBody.tsx`: Billing's `?step=switch` body and pinned footer (Not now, Pay {due} and switch). State in `useSwitchStep` (`src/hosted/components/useSwitchStep.ts`): the preview query, the switch mutation, `failure` (declined, amountChanged, needsAction, notAvailable, failed) and `approveUrl` (stripe.com only).

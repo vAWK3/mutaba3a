@@ -6,7 +6,6 @@ import { trackPersonalHidden, trackPersonalShown } from '../analytics/portalAnal
 import { ApiError, api, type HostedProfile, type Me } from '../api/client';
 import { useToast } from '../components/Toast';
 import { ME_KEY, useMe } from './me';
-import { useIsLocalMode } from './mode';
 
 /**
  * MUT-2125 (epic MUT-2120, ADR-638): Hide Personal and Show Personal. The server stores `user.personalHidden`
@@ -21,16 +20,15 @@ export function firstOwnedBusiness<P extends Pick<HostedProfile, 'owned' | 'isPe
   return profiles.find(isOwnedBusiness);
 }
 
-/** The Hide control exists only while Personal is shown and another owned profile remains. Never signed out (no account). */
-export function canHidePersonal(me: Pick<Me, 'profiles'> & { user: Pick<Me['user'], 'personalHidden'> }, local: boolean): boolean {
-  if (local || me.user.personalHidden === true) return false;
+/** The Hide control exists only while Personal is shown and another owned profile remains. */
+export function canHidePersonal(me: Pick<Me, 'profiles'> & { user: Pick<Me['user'], 'personalHidden'> }): boolean {
+  if (me.user.personalHidden === true) return false;
   return me.profiles.some((p) => p.isPersonalDefault) && firstOwnedBusiness(me.profiles) !== undefined;
 }
 
 export function usePersonalVisibility() {
   const t = useT();
   const me = useMe();
-  const local = useIsLocalMode();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const showToast = useToast();
@@ -65,7 +63,7 @@ export function usePersonalVisibility() {
   });
 
   return {
-    canHide: canHidePersonal(me, local),
+    canHide: canHidePersonal(me),
     hidden: me.user.personalHidden === true,
     hide,
     show,

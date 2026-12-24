@@ -16,7 +16,6 @@ import { formatBalance } from '../../format/ledger';
 import { buildStatementCsv, statementFileName, type FullStatement, type StatementCsvLabels } from '../../format/statementCsv';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { useMeOrNull } from '../../session/me';
-import { useIsLocalMode } from '../../session/mode';
 import { Drawer } from '../Drawer';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { RadioCards } from '../RadioCards';
@@ -30,13 +29,12 @@ import { useStatementMaking, type StatementMakingPhase } from './useStatementMak
  * MUT-9 (ADR-355): download the client's statement as a CSV. A drawer over the ledger card (`?statement=true`): it shows
  * the period the card shows and what the file will hold (one block per currency, never summed), and Download fetches
  * every page of every currency, builds the file on this device and saves it. The range is the page's Period (D2); no
- * inputs. Signed out, the local backend answers the same route, so the code path is the same. Closing the drawer
+ * inputs. Closing the drawer
  * mid-download cancels the requests and says nothing.
  *
  * MUT-665 (ADR-355 point 9): the same drawer is the one entry point for the PDFs too. Format at the top (For the
  * client, For the accountant, Spreadsheet); the period shared; currency, statement language and (client layout only) a
- * note for the PDFs; the live link section for the owner on the PDF formats. Signed out the server's PDF and link routes
- * do not exist, so only the spreadsheet shows and the drawer is MUT-9's. A viewer who does not own the profile starts
+ * note for the PDFs; the live link section for the owner on the PDF formats. A viewer who does not own the profile starts
  * on For the accountant.
  *
  * MUT-665 round 2 (Basel, 2026-11-29): the drawer opens on the format last picked for this profile (`statementFormat.ts`,
@@ -77,14 +75,12 @@ export interface StatementDrawerProps {
 export function StatementDrawer({ profileId, customerId, clientName, currencies, period, currency: shown, owner, onClose }: StatementDrawerProps) {
   const { t, language } = useLanguage();
   const showToast = useToast();
-  const signedOut = useIsLocalMode();
   const ids = useId();
   const projects = useProjectDirectory(profileId, customerId, 'all');
   const balances = useCustomerBalances(profileId);
   const userId = useMeOrNull()?.user.id;
-  // Signed out there is no person to keep a format for, and only the spreadsheet anyway.
-  const formatKey = !signedOut && userId ? statementFormatKey(userId, profileId) : null;
-  const [format, setFormat] = useState<StatementFormat>(() => initialStatementFormat({ signedOut, owner, remembered: formatKey ? readStatementFormat(formatKey) : null }));
+  const formatKey = userId ? statementFormatKey(userId, profileId) : null;
+  const [format, setFormat] = useState<StatementFormat>(() => initialStatementFormat({ owner, remembered: formatKey ? readStatementFormat(formatKey) : null }));
   const pick = (next: StatementFormat) => {
     setFormat(next);
     if (formatKey) rememberStatementFormat(formatKey, next);
@@ -212,28 +208,26 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
             <span>{t(`hosted.ledger.statement.${failure}`)}</span>
           </div>
         )}
-        {!signedOut && (
-          <div className="hp-statement-formats">
-            <span id={`${ids}-format`} className="hp-statement-formats-label">
-              {t('hosted.ledger.statement.format')}
-            </span>
-            <RadioCards<StatementFormat>
-              name={`${ids}-format`}
-              labelledBy={`${ids}-format`}
-              value={format}
-              onChange={(next) => {
-                pick(next);
-                setFailure(null);
-              }}
-              options={STATEMENT_FORMATS.map((value) => ({
-                value,
-                label: t(`hosted.ledger.statement.formats.${value}`),
-                note: t(`hosted.ledger.statement.formatNotes.${value}`),
-                art: value === 'CSV' ? undefined : <LayoutGlyph layout={value} selected={format === value} />,
-              }))}
-            />
-          </div>
-        )}
+        <div className="hp-statement-formats">
+          <span id={`${ids}-format`} className="hp-statement-formats-label">
+            {t('hosted.ledger.statement.format')}
+          </span>
+          <RadioCards<StatementFormat>
+            name={`${ids}-format`}
+            labelledBy={`${ids}-format`}
+            value={format}
+            onChange={(next) => {
+              pick(next);
+              setFailure(null);
+            }}
+            options={STATEMENT_FORMATS.map((value) => ({
+              value,
+              label: t(`hosted.ledger.statement.formats.${value}`),
+              note: t(`hosted.ledger.statement.formatNotes.${value}`),
+              art: value === 'CSV' ? undefined : <LayoutGlyph layout={value} selected={format === value} />,
+            }))}
+          />
+        </div>
         <StatementPeriod
           value={selection}
           onChange={(next) => {

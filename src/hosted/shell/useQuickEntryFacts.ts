@@ -8,7 +8,6 @@ import { issuesElsewhere, useInvoicingWorthAsking, useIssuingSetup } from '../da
 import { isSubmitter } from '../data/roleAccess';
 import { canWriteStatements } from '../pages/statements/rules';
 import { useMeOrNull, useWritableFor } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import type { QuickEntryFacts } from './quickEntries';
 
 /**
@@ -17,7 +16,6 @@ import type { QuickEntryFacts } from './quickEntries';
  */
 export function useQuickEntryFacts(profile: HostedProfile): QuickEntryFacts {
   const me = useMeOrNull();
-  const local = useIsLocalMode();
   const writable = useWritableFor(profile);
   const canIssue = useCanIssue(profile);
   const setup = useIssuingSetup(profile.id, useInvoicingWorthAsking(profile));
@@ -30,7 +28,7 @@ export function useQuickEntryFacts(profile: HostedProfile): QuickEntryFacts {
     recordsReceived: incomeAffordancesFor(profile, writable).kinds.includes('received'),
     writesExpenses,
     issues: canIssue && !!setup.data && !issuesElsewhere(profile),
-    invoiceInbox: inboxMayShow(me, profile, local),
+    invoiceInbox: inboxMayShow(me, profile),
     cheques,
     statements: statements && canWriteStatements(profile, writable),
   };

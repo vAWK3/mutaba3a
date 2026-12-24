@@ -15,7 +15,6 @@ import { useTurnstile } from '../../components/turnstile/useTurnstile';
 import { browserTimezone } from '../../format/timezones';
 import { useAdoptAccountLocale } from '../../i18n/HostedLanguageProvider';
 import { ME_KEY, meQuery } from '../../session/me';
-import { setMode, useMode } from '../../session/mode';
 import { useSignOut } from '../../session/useSignOut';
 import { TERMS_CLIENT_RELEASE, termsHref, termsLanguageOf } from '../../terms';
 import { TermsEnglishNote } from '../../components/TermsEnglishNote';
@@ -61,9 +60,7 @@ export function OwnerInvitePage() {
 }
 
 function Invite({ token }: { token: string }) {
-  const mode = useMode();
-  const remoteMaybe = mode === 'remote' || mode === 'probe';
-  const me = useQuery({ ...meQuery, enabled: remoteMaybe });
+  const me = useQuery(meQuery);
   const check = useQuery({
     queryKey: ['ownerInvite', 'check', token],
     queryFn: ({ signal }) => api.checkOwnerInvite(token, signal),
@@ -74,7 +71,7 @@ function Invite({ token }: { token: string }) {
   });
   const [signingUp, setSigningUp] = useState(false);
   const [outcome, setOutcome] = useState<OwnerInviteOutcome>(null);
-  const signedIn = !remoteMaybe ? false : me.isPending ? null : Boolean(me.data);
+  const signedIn = me.isPending ? null : Boolean(me.data);
   const view = ownerInviteView({
     check: check.isPending ? { status: 'pending' } : check.isError ? { status: 'error', error: check.error } : { status: 'success', data: check.data },
     signedIn,
@@ -380,7 +377,6 @@ function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invit
     setPhase('signingIn');
     try {
       const me = await api.signIn({ email, password });
-      setMode('remote');
       queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'ownerInvite' });
       queryClient.setQueryData(ME_KEY, me);
       adoptAccountLocale(me.user.locale);

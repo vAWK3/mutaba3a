@@ -4,7 +4,6 @@ import { ApiError } from '../api/client';
 import { trackPortal, type AccountantThreadEvent } from '../analytics/portalAnalytics';
 import { MESSAGES_KEY } from '../data/accountantMessageQueries';
 import { useMeOrNull, ME_KEY } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { conversationsApi, type Conversation, type ConversationList } from './conversationsApi';
 import { useConversationDrawers } from './useConversationDrawers';
 
@@ -33,8 +32,7 @@ export function trackConversation(event: AccountantThreadEvent, properties: Reco
 
 export function useConversationsOn(): boolean {
   const me = useMeOrNull();
-  const local = useIsLocalMode();
-  return !local && !!me && (me.user.features as readonly string[]).includes('accountant_threads');
+  return !!me && (me.user.features as readonly string[]).includes('accountant_threads');
 }
 
 /** `/v1/me` `accountantUnread`: the accountants' messages the person has not read, per profile (absent while the flag is off). */

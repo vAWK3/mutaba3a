@@ -13,7 +13,7 @@ test('Sign-up asks for the terms and, separately, for marketing email; Next wait
 
   await step('Open /signup: email, the terms box and the optional marketing box, both unticked', async () => {
     await stubTurnstile(page, 'pass');
-    await api.open(page, '/signup', 'en', { chooseLanguage: true, mode: 'remote' });
+    await api.open(page, '/signup', 'en', { chooseLanguage: true });
     await expect(page.getByRole('heading', { level: 1, name: 'Create your account' })).toBeVisible();
     await expect(page.getByRole('checkbox', { name: /I agree to the Terms of service and Privacy policy/ })).not.toBeChecked();
     await expect(page.getByRole('checkbox', { name: /I agree to receive marketing emails/ })).not.toBeChecked();

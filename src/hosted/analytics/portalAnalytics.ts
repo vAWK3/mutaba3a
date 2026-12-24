@@ -373,47 +373,28 @@ function loadSdk(): Promise<PostHogLike | null> {
   return loading;
 }
 
-/** MUT-513: the doors of the portal's first-visit welcome, as the contract names them. */
-export type WelcomeChoice = 'sign_in' | 'signup' | 'local';
+/** posthog-js's name for the public pages' own instance: never the consented default one, whatever happens on this page. */
+const PUBLIC_INSTANCE = 'public';
+let publicLoading: Promise<PostHogLike | null> | null = null;
 
-/** posthog-js's name for the welcome's own instance: never the consented default one, whatever happens on this page. */
-const WELCOME_INSTANCE = 'welcome';
-let welcomeLoading: Promise<PostHogLike | null> | null = null;
-
-/** The welcome's instance, once per page: cookieless (the landing's way), so it stores nothing and needs no consent. */
-function loadWelcomeInstance(): Promise<PostHogLike | null> {
-  welcomeLoading ??= (async () => {
+/** The public pages' instance, once per page: cookieless (the landing's way), so it stores nothing and needs no consent. */
+function loadPublicInstance(): Promise<PostHogLike | null> {
+  publicLoading ??= (async () => {
     try {
       const [sdkModule, { documentLocale, posthogInitOptions }] = await Promise.all([import('posthog-js'), import('../../lib/analytics/posthogConfig')]);
       const posthog = sdkModule.default as unknown as PostHogLike;
       const options = posthogInitOptions(() => ({ surface: 'portal', appVersion: APP_VERSION, locale: documentLocale(), cookieless: true }));
-      return (posthog.init(POSTHOG_KEY, options, WELCOME_INSTANCE) as PostHogLike | undefined) ?? null;
+      return (posthog.init(POSTHOG_KEY, options, PUBLIC_INSTANCE) as PostHogLike | undefined) ?? null;
     } catch {
       return null;
     }
   })();
-  return welcomeLoading;
+  return publicLoading;
 }
 
 /**
- * Counts a door on the welcome (MUT-513, ADR-230): the one portal event sent before anyone signs in, and so before any
- * consent, the landing's cookieless way and nothing else about the visitor. Fire and forget: the door never waits on
- * it, and an ad blocker or a failed load sends nothing and breaks nothing.
- */
-export function countWelcomeChoice(choice: WelcomeChoice): void {
-  if (!POSTHOG_KEY) return;
-  void loadWelcomeInstance().then((instance) => {
-    try {
-      instance?.capture('portal_welcome_choice', { choice });
-    } catch {
-      // Counting must never break a door
-    }
-  });
-}
-
-/**
- * MUT-562 (ADR-250): the public pages' counts, a share link's page and an accountant invite's page, sent the welcome's
- * cookieless way (its own instance, nothing stored, no person id, no consent prompt) and only from a release build
+ * MUT-562 (ADR-250): the public pages' counts, a share link's page and an accountant invite's page, sent the
+ * landing's cookieless way (their own instance, nothing stored, no person id, no consent prompt) and only from a release build
  * (the gate behind POSTHOG_KEY). Never a token, PIN, email, name or profile id: only the contract's enums.
  */
 export type PublicPageEvent =
@@ -436,8 +417,6 @@ export type PublicPageEvent =
   // MUT-365 (contract 2.44.0): the /signup plan picker. Only the contract's enums; never the email.
   | { event: 'pricing_viewed'; properties: { offer: boolean } }
   | { event: 'pricing_period_switched'; properties: { period: 'month' | 'year' } }
-  // MUT-289 (contract 2.105.0): the signed-out bar and its Settings rows (ADR-511)
-  | { event: 'local_marker_clicked'; properties: { action: 'signup' | 'app' | 'sign_in' | 'dismiss'; place: 'bar' | 'settings' } }
   | { event: 'pricing_plan_chosen'; properties: { plan: 'starter' | 'solo' | 'business' | 'firm'; period: 'month' | 'year'; currency: 'ILS' | 'USD'; offer: boolean } }
   // MUT-2319 (contract 2.220.0, epic MUT-2316): the email-first sign-in's method buttons and the sign-up's Next. Never the address.
   | { event: 'sign_in_method_chosen'; properties: { method: 'code' | 'passkey' | 'password'; again: boolean } }
@@ -447,7 +426,7 @@ export type PublicPageEvent =
 
 export function countPublicPage({ event, properties }: PublicPageEvent): void {
   if (!POSTHOG_KEY) return;
-  void loadWelcomeInstance().then((instance) => {
+  void loadPublicInstance().then((instance) => {
     try {
       instance?.capture(event, properties);
     } catch {
@@ -835,7 +814,7 @@ export function resetPortalUsageForTests() {
   sdk = null;
   testerCohort = undefined;
   loading = null;
-  welcomeLoading = null;
+  publicLoading = null;
   openedCounted = false;
   silencedInThisPage = false;
   if (listening) window.removeEventListener('storage', onStorage);

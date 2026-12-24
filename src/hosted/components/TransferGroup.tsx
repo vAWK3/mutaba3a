@@ -26,7 +26,6 @@ import {
   type TransferFieldError,
   type TransferForm,
 } from '../data/transferRules';
-import { useIsLocalMode } from '../session/mode';
 import { useMe } from '../session/me';
 import { TransferDetailsFields } from './TransferDetailsFields';
 import { Unfold } from './Unfold';
@@ -48,13 +47,12 @@ const FLASH_MS = 1200;
 export function TransferGroup({ profile }: { profile: HostedProfile }) {
   const { t } = useLanguage();
   const me = useMe();
-  const local = useIsLocalMode();
   const query = usePaymentAccounts(profile.id);
   const answer = useUpdateProfile(profile.id);
   const [editing, setEditing] = useState<Editing>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const owner = profile.role === 'OWNER' || (profile.role === null && profile.owned === true);
-  const issuer = useIssuer(profile.id, invoicingWorthAsking(profile, me, local));
+  const issuer = useIssuer(profile.id, invoicingWorthAsking(profile, me));
   const accounts = transferAccountsOf(query.data);
   const printed = accounts.find(isPrinted) ?? null;
   const legacyText = issuer.data?.bankDetails?.trim() ?? '';

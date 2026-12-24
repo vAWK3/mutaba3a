@@ -52,7 +52,7 @@ test('Buttons in mails open what they name', { tag: '@portal.signin.mail-buttons
 
 test('Signed out, a mail button asks to sign in and keeps the address', { tag: '@portal.signin.mail-buttons' }, async ({ page, step }) => {
   await step('Open the receipt limit mail signed out', async () => {
-    await signedOutServer(page, 'en', null);
+    await signedOutServer(page, 'en');
     await page.goto('/plans');
     await expect(page.getByLabel('Email')).toBeVisible();
     await expect(page).toHaveURL(/\/sign-in\?next=%2Fplans/);

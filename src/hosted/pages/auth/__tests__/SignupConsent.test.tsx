@@ -3,7 +3,6 @@ import { screen } from '@testing-library/react';
 import { fail, ok, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import { fakeTurnstile } from '../../../__tests__/turnstile';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
-import { setMode } from '../../../session/mode';
 
 /** `/signup` with the terms and marketing boxes (MUT-2319, epic MUT-2316, ADR-724). */
 
@@ -21,7 +20,6 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
   vi.stubGlobal('__TERMS_URL__', 'https://landing.test/terms');
-  setMode('local');
 });
 afterEach(() => vi.unstubAllGlobals());
 

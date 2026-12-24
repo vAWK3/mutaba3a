@@ -28,11 +28,11 @@ export function progressOf(steps: readonly GetStartedStepView[]): { done: number
 }
 
 /**
- * The card on Home: only a signed-in person (this device has no account to set up), with steps that apply, not yet
+ * The card on Home: while there are steps that apply, not yet
  * dismissed, and not every one done ("stays until finished or dismissed"). The hub does not use this: it lists all.
  */
-export function cardVisible({ steps, dismissed, local }: { steps: readonly GetStartedStepView[] | undefined; dismissed: boolean | undefined; local: boolean }): boolean {
-  if (local || !steps || dismissed !== false || steps.length === 0) return false;
+export function cardVisible({ steps, dismissed }: { steps: readonly GetStartedStepView[] | undefined; dismissed: boolean | undefined }): boolean {
+  if (!steps || dismissed !== false || steps.length === 0) return false;
   const { done, total } = progressOf(steps);
   return done < total;
 }
@@ -71,11 +71,11 @@ export function targetOf(step: GetStartedStepView, context: TargetContext): GetS
       return routeIn(profileFor(context, ownBusiness), '/expenses', { newExpense: true });
     case 'invoicing':
     case 'tax_authority':
-      return routeIn(profileFor(context, (profile) => invoicingWorthAsking(profile, context.me, false)), '/you/invoicing');
+      return routeIn(profileFor(context, (profile) => invoicingWorthAsking(profile, context.me)), '/you/invoicing');
     case 'scan':
       return routeIn(profileFor(context, () => true), '/expenses/receipts');
     case 'accountant':
-      return routeIn(profileFor(context, (profile) => sharingOpen(context.me, profile, false)), '/you/sharing');
+      return routeIn(profileFor(context, (profile) => sharingOpen(context.me, profile)), '/you/sharing');
     case 'claude':
       return { kind: 'overlay', key: 'connectClaude' };
     // MUT-2136: sent only while CATEGORY_SETUP is on; the review opens in a drawer over the profile's Expenses (MUT-2139).

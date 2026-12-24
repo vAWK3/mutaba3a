@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import type { Me } from '../../api/client';
-import { ORG_A, emptyProfileRoutes, me, ok, renderPortal, stubApi, openYou, openYouEnd } from '../../__tests__/harness';
+import { ORG_A, emptyProfileRoutes, fail, me, ok, renderPortal, stubApi, openYou, openYouEnd } from '../../__tests__/harness';
 import { USAGE_PENDING_KEY, USAGE_RECORD_KEY, resetPortalUsageForTests } from '../../analytics/portalAnalytics';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 
@@ -51,14 +51,18 @@ const answers = () => api.calls.filter((c) => c.method === 'PUT' && c.url.pathna
 let api: ReturnType<typeof stubApi>;
 
 function serve(consents?: ReturnType<typeof consentOf>[], putAs?: ReturnType<typeof consentOf>) {
+  let signedOut = false;
   api = stubApi({
     ...emptyProfileRoutes(),
-    'GET /v1/me': () => ok(meWith(consents)),
+    'GET /v1/me': () => (signedOut ? fail(401, 'UNAUTHENTICATED') : ok(meWith(consents))),
     'PUT /v1/me/consents/usage_analytics': (request) => {
       const body = request.body as { version: number; choice: 'yes' | 'no' };
       return ok(putAs ?? consentOf({ version: body.version, choice: body.choice }, false));
     },
-    'DELETE /v1/sessions/current': () => new Response(null, { status: 204 }),
+    'DELETE /v1/sessions/current': () => {
+      signedOut = true;
+      return new Response(null, { status: 204 });
+    },
   });
 }
 

@@ -58,7 +58,6 @@ import {
 import { moneyDateFloor, todayInZone } from '../../format/dates';
 import { formatAxis, formatBucket, formatMinor, formatMonth, formatPeriod, formatWhole } from '../../format/reportFormat';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
-import { useIsLocalMode } from '../../session/mode';
 import { PageHeader } from './shared';
 import { useWriteOffOn } from '../../data/writeOffQueries';
 import { visibleProfiles } from '../../data/visibleProfiles';
@@ -129,7 +128,6 @@ export function ReportsPage({ search, setSearch }: ReportsPageProps) {
   const { t, language } = useLanguage();
   const writeOffOn = useWriteOffOn();
   const reducedMotion = usePrefersReducedMotion();
-  const local = useIsLocalMode();
   const { writable } = useWriteGate();
   const today = todayInZone(profile.timezone);
   const ownProfile = useMemo(() => [profile], [profile]);
@@ -167,7 +165,7 @@ export function ReportsPage({ search, setSearch }: ReportsPageProps) {
   // Who paid shows how fast each client pays lately, never a past period's partial figure (review)
   const typicalDays = useMemo(() => new Map(lately.clients.map((c) => [c.key, c.daysToPaid])), [lately.clients]);
 
-  useReportViewed(period, all ? 'all' : 'profile', ownLoad.status === 'ready' ? stage : null, local);
+  useReportViewed(period, all ? 'all' : 'profile', ownLoad.status === 'ready' ? stage : null);
   const insights = useInsights(lately, stage, unit, today, inView.map((p) => p.id).sort().join(','), names.settled);
 
   const set = (next: Partial<ReportsSearch>) => setSearch({ ...search, ...next });

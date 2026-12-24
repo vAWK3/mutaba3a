@@ -11,11 +11,10 @@ describe('paid how (MUT-1420)', () => {
   });
 
   it('offers Not paid yet only where bills may be written, signed in', () => {
-    expect(unpaidOffered(business, false, true)).toBe(true);
-    expect(unpaidOffered(business, true, true)).toBe(false);
-    expect(unpaidOffered(business, false, false)).toBe(false);
-    expect(unpaidOffered({ type: 'BUSINESS', access: { bills: 'read' } }, false, true)).toBe(false);
-    expect(unpaidOffered({ type: 'PERSONAL', access: { bills: 'read-write' } }, false, true)).toBe(false);
+    expect(unpaidOffered(business, true)).toBe(true);
+    expect(unpaidOffered(business, false)).toBe(false);
+    expect(unpaidOffered({ type: 'BUSINESS', access: { bills: 'read' } }, true)).toBe(false);
+    expect(unpaidOffered({ type: 'PERSONAL', access: { bills: 'read-write' } }, true)).toBe(false);
   });
 
   it('sends paidWith on an edit only when it changed, null when cleared', () => {

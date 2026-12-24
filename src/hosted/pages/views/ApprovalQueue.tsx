@@ -15,7 +15,6 @@ import { mayApproveExpenses } from '../../data/roleAccess';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { useProfile, useWriteGate } from '../../session/me';
-import { useIsLocalMode } from '../../session/mode';
 import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader } from './shared';
 
@@ -27,8 +26,7 @@ import { PageHeader } from './shared';
  */
 export function ApprovalQueuePage() {
   const profile = useProfile();
-  const local = useIsLocalMode();
-  if (local || !mayApproveExpenses(profile)) return <Navigate to={`/p/${profile.id}/expenses`} replace />;
+  if (!mayApproveExpenses(profile)) return <Navigate to={`/p/${profile.id}/expenses`} replace />;
   return <ApprovalQueue profile={profile} />;
 }
 

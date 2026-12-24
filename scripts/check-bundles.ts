@@ -36,8 +36,6 @@ import {
   extractOrigins,
   findForbidden,
   jszipInEntryGraph,
-  localBackendInEntryGraph,
-  indexedDbOutsideLocalBackend,
   fontProblems,
   newOrigins,
   originsNeedingReview,
@@ -175,24 +173,14 @@ function checkPosthog(): string[] {
   return problems;
 }
 
-/** ADR-097: the local backend stays a lazy chunk, out of every page a signed-in person loads. */
-function checkLocalBackendLazy(): string[] {
+/** MUT-287: jszip stays a lazy chunk, out of every page a person loads. */
+function checkZipLazy(): string[] {
   const dir = 'dist-hosted';
   if (!wanted(dir) || !existsSync(dir)) return [];
   const read = (path: string) => (existsSync(join(dir, path)) ? readFileSync(join(dir, path), 'utf8') : '');
-  const outside = indexedDbOutsideLocalBackend(
-    files(dir).filter((file) => file.endsWith('.js')).map((file) => file.slice(dir.length + 1)),
-    read,
-  ).map((path) => `${dir}/${path}: touches IndexedDB but is not the local backend (no mut-local database); only it may (ADR-100)`);
-  return [
-    ...ENTRY_HTML[dir].flatMap((name) =>
-      localBackendInEntryGraph(read(name), read).map((path) => `${dir}/${path}: IndexedDB is statically reachable from ${name}; only the lazy local backend may open it (ADR-097)`),
-    ),
-    ...ENTRY_HTML[dir].flatMap((name) =>
-      jszipInEntryGraph(read(name), read).map((path) => `${dir}/${path}: jszip is statically reachable from ${name}; only Your data's Download/Restore may load it (MUT-287)`),
-    ),
-    ...outside,
-  ];
+  return ENTRY_HTML[dir].flatMap((name) =>
+    jszipInEntryGraph(read(name), read).map((path) => `${dir}/${path}: jszip is statically reachable from ${name}; only Your data's Download may load it (MUT-287)`),
+  );
 }
 
 function check(dir: string, rules: Rule[], origins: string[]): string[] {
@@ -254,7 +242,7 @@ const problems = [
   ...DISTS.filter(wanted).flatMap(checkBootSplash),
   ...checkPrerendered(),
   ...checkPosthog(),
-  ...checkLocalBackendLazy(),
+  ...checkZipLazy(),
   ...checkSentry(),
 ];
 
@@ -265,5 +253,5 @@ if (problems.length > 0) {
 if (only !== null) console.log(`Bundle check passed for ${only}.`);
 else
   console.log(
-    'Bundle check passed: dist-web carries no portal code; PostHog is lazy on the website and in the portal; dist-hosted opens IndexedDB only from its lazy local backend, loads jszip only on demand, and carries no self-service account door; every dist ships Thmanyah unmodified, preloads no font, resolves every CSS url(), and opens on a boot splash whose assets resolve; Sentry is only in the portal\'s lazy chunk and the landing\'s lazy chunks, with no fixtures, token or source map anywhere.',
+    'Bundle check passed: dist-web carries no portal code; PostHog is lazy on the website and in the portal; dist-hosted opens no IndexedDB, loads jszip only on demand, and carries no self-service account door; every dist ships Thmanyah unmodified, preloads no font, resolves every CSS url(), and opens on a boot splash whose assets resolve; Sentry is only in the portal\'s lazy chunk and the landing\'s lazy chunks, with no fixtures, token or source map anywhere.',
   );

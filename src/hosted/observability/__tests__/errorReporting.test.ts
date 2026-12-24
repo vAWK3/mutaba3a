@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setMode, setUnhintedMode, MODE_KEY } from '../../session/mode';
+import { setSignedIn } from '../../session/signedIn';
 import { EARLY_QUEUE_LIMIT, lastReportedEventId, reportBoundaryError, resetErrorReportingForTests, setReporterUser, startErrorReporting } from '../errorReporting';
 import type { PortalReporter, PortalSentryModule } from '../portalSentry';
 
@@ -29,8 +29,7 @@ function rejectGlobally(reason: unknown) {
 
 beforeEach(() => {
   window.addEventListener('error', handled);
-  localStorage.removeItem(MODE_KEY);
-  setUnhintedMode('remote');
+  setSignedIn('unknown');
 });
 
 afterEach(() => {
@@ -47,8 +46,8 @@ describe('the crash-reporting gate (MUT-149 D1, ADR-097 §10)', () => {
     expect(chunk.load).not.toHaveBeenCalled();
   });
 
-  it('never loads the SDK signed out (local mode)', async () => {
-    setMode('local');
+  it('never loads the SDK signed out', async () => {
+    setSignedIn('out');
     const chunk = fakeChunk();
     startErrorReporting({ enabled: true, currentRouteId, load: chunk.load });
     throwGlobally(new Error('boom'));
@@ -59,27 +58,27 @@ describe('the crash-reporting gate (MUT-149 D1, ADR-097 §10)', () => {
 
   it('gives a support question the last event id only while the SDK runs (MUT-1384 AC5)', async () => {
     expect(lastReportedEventId()).toBeNull();
-    setMode('remote');
+    setSignedIn('in');
     const chunk = fakeChunk();
     startErrorReporting({ enabled: true, currentRouteId, load: chunk.load });
     await flush();
     expect(lastReportedEventId()).toBe('evt-1');
-    setMode('local');
+    setSignedIn('out');
     expect(lastReportedEventId()).toBeNull();
   });
 
   it('loads the SDK once when signed in, and hands it the route reader', async () => {
-    setMode('remote');
+    setSignedIn('in');
     const chunk = fakeChunk();
     startErrorReporting({ enabled: true, currentRouteId, load: chunk.load });
-    setMode('remote');
+    setSignedIn('in');
     await flush();
     expect(chunk.load).toHaveBeenCalledTimes(1);
     expect(chunk.startPortalSentry).toHaveBeenCalledWith({ currentRouteId });
   });
 
   it('holds errors from before the SDK arrives and replays them in order (R1)', async () => {
-    setMode('remote');
+    setSignedIn('in');
     const chunk = fakeChunk();
     const first = new Error('first');
     const second = new Error('second');
@@ -93,7 +92,7 @@ describe('the crash-reporting gate (MUT-149 D1, ADR-097 §10)', () => {
   });
 
   it('holds unhandled rejections too', async () => {
-    setMode('remote');
+    setSignedIn('in');
     const chunk = fakeChunk();
     const reason = new Error('rejected');
     startErrorReporting({ enabled: true, currentRouteId, load: chunk.load });
@@ -103,47 +102,38 @@ describe('the crash-reporting gate (MUT-149 D1, ADR-097 §10)', () => {
   });
 
   it(`keeps at most ${EARLY_QUEUE_LIMIT} early errors, the first ones`, async () => {
-    localStorage.removeItem(MODE_KEY);
-    setUnhintedMode('probe');
     const chunk = fakeChunk();
     startErrorReporting({ enabled: true, currentRouteId, load: chunk.load });
     const errors = Array.from({ length: EARLY_QUEUE_LIMIT + 5 }, (_, i) => new Error(`e${i}`));
     errors.forEach(throwGlobally);
-    setMode('remote');
+    setSignedIn('in');
     await flush();
     expect(chunk.reporter.reportGlobal).toHaveBeenCalledTimes(EARLY_QUEUE_LIMIT);
     expect(chunk.reporter.reportGlobal).toHaveBeenNthCalledWith(1, errors[0]);
   });
 
   it('discards held errors when the visit turns out to be signed out', async () => {
-    localStorage.removeItem(MODE_KEY);
-    setUnhintedMode('probe');
     const chunk = fakeChunk();
     startErrorReporting({ enabled: true, currentRouteId, load: chunk.load });
-    throwGlobally(new Error('before the probe answered'));
-    setMode('local');
-    setMode('remote');
+    throwGlobally(new Error('before /v1/me answered'));
+    setSignedIn('out');
+    setSignedIn('in');
     await flush();
     expect(chunk.reporter.reportGlobal).not.toHaveBeenCalled();
   });
 
-  // MUT-513: undecided (nobody signed in, no choice yet) is signed out too. Errors from the welcome never reach Sentry,
-  // even when the person then signs in on the same page.
-  it('holds nothing while undecided, and drops what it held when the visit turns out undecided', async () => {
-    localStorage.removeItem(MODE_KEY);
-    setUnhintedMode('probe');
+  it('holds nothing once signed out, even when the person then signs in on the same page', async () => {
+    setSignedIn('out');
     const chunk = fakeChunk();
     startErrorReporting({ enabled: true, currentRouteId, load: chunk.load });
-    throwGlobally(new Error('before the probe answered'));
-    setUnhintedMode('undecided');
-    throwGlobally(new Error('on the welcome'));
-    setMode('remote');
+    throwGlobally(new Error('on the sign-in page'));
+    setSignedIn('in');
     await flush();
     expect(chunk.reporter.reportGlobal).not.toHaveBeenCalled();
   });
 
   it('lets the SDK own window errors once it has loaded, so nothing is sent twice', async () => {
-    setMode('remote');
+    setSignedIn('in');
     const chunk = fakeChunk();
     startErrorReporting({ enabled: true, currentRouteId, load: chunk.load });
     await flush();
@@ -155,24 +145,24 @@ describe('the crash-reporting gate (MUT-149 D1, ADR-097 §10)', () => {
   });
 
   it('stops the SDK and forgets the user on sign-out, and starts again on the next sign-in', async () => {
-    setMode('remote');
+    setSignedIn('in');
     const chunk = fakeChunk();
     startErrorReporting({ enabled: true, currentRouteId, load: chunk.load });
     setReporterUser('u1');
     await flush();
     expect(chunk.reporter.setUser).toHaveBeenLastCalledWith('u1');
-    setMode('local');
+    setSignedIn('out');
     expect(chunk.reporter.stop).toHaveBeenCalledTimes(1);
     reportBoundaryError(new Error('signed out'));
     expect(chunk.reporter.reportBoundary).not.toHaveBeenCalled();
-    setMode('remote');
+    setSignedIn('in');
     await flush();
     expect(chunk.startPortalSentry).toHaveBeenCalledTimes(2);
     expect(chunk.reporter.setUser).toHaveBeenLastCalledWith(null);
   });
 
   it('passes the user to an SDK that loads later', async () => {
-    setMode('remote');
+    setSignedIn('in');
     const chunk = fakeChunk();
     setReporterUser('u2');
     startErrorReporting({ enabled: true, currentRouteId, load: chunk.load });
@@ -181,23 +171,23 @@ describe('the crash-reporting gate (MUT-149 D1, ADR-097 §10)', () => {
   });
 
   it('swallows a chunk that fails to load: no throw, no retry, nothing held (F11)', async () => {
-    setMode('remote');
+    setSignedIn('in');
     const load = vi.fn(() => Promise.reject(new Error('Failed to fetch dynamically imported module')));
     startErrorReporting({ enabled: true, currentRouteId, load });
     throwGlobally(new Error('held'));
     await flush();
-    setMode('remote');
+    setSignedIn('in');
     await flush();
     expect(load).toHaveBeenCalledTimes(1);
-    // A mode change is the next chance
-    setMode('local');
-    setMode('remote');
+    // The next sign-in is the next chance
+    setSignedIn('out');
+    setSignedIn('in');
     await flush();
     expect(load).toHaveBeenCalledTimes(2);
   });
 
   it('ignores a window error with no error object (a cross-origin "Script error.")', async () => {
-    setMode('remote');
+    setSignedIn('in');
     const chunk = fakeChunk();
     startErrorReporting({ enabled: true, currentRouteId, load: chunk.load });
     window.dispatchEvent(new ErrorEvent('error', { message: 'Script error.', cancelable: true }));
@@ -206,7 +196,7 @@ describe('the crash-reporting gate (MUT-149 D1, ADR-097 §10)', () => {
   });
 
   it('starts once, however often it is called', async () => {
-    setMode('remote');
+    setSignedIn('in');
     const chunk = fakeChunk();
     startErrorReporting({ enabled: true, currentRouteId, load: chunk.load });
     startErrorReporting({ enabled: true, currentRouteId, load: chunk.load });

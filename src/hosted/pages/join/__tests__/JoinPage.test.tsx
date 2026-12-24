@@ -3,7 +3,6 @@ import { screen } from '@testing-library/react';
 import { fail, ok, renderPortal, stubApi, me, type Handler } from '../../../__tests__/harness';
 import { fakeTurnstile } from '../../../__tests__/turnstile';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
-import { setMode } from '../../../session/mode';
 
 /** `/join/<code>` (MUT-1019, wireframe A): the existing sign-up, a chip when the code is live, the code only in the request. */
 
@@ -21,7 +20,6 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
-  setMode('local');
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -76,7 +74,6 @@ describe('/join/<code>', () => {
   });
 
   it('a signed-in visitor goes Home and nothing is asked of the code', async () => {
-    setMode('remote');
     fakeTurnstile();
     const api = stubApi(routes({ 'GET /v1/me': () => ok(me()) }));
     renderPortal('/join/abc123');

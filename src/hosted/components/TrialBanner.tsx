@@ -8,7 +8,6 @@ import { eligibleOfferOf, isSellable, offerAnalyticsName, offerDay } from '../da
 import { trialBannerOf, type TrialNotice } from '../data/trialPrompt';
 import { useAnswerTrialPrompt } from '../data/trialPromptQueries';
 import { useMe } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { useAccountDrawers } from '../shell/AccountDrawers';
 
 /**
@@ -22,8 +21,7 @@ import { useAccountDrawers } from '../shell/AccountDrawers';
  */
 export function TrialBanner() {
   const me = useMe();
-  const local = useIsLocalMode();
-  const notice = local ? null : trialBannerOf(me, new Date());
+  const notice = trialBannerOf(me, new Date());
   return notice ? <TrialNote notice={notice} /> : null;
 }
 

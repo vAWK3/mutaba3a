@@ -9,16 +9,11 @@ import { C1, CUSTOMERS, PROJECTS, page } from '../../../pages/__tests__/fixtures
 
 vi.mock('../../../data/issuedQueries', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../../data/issuedQueries')>()), openPdf: vi.fn() }));
 vi.mock('../../../data/download', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../../data/download')>()), saveBlobAs: vi.fn() }));
-const mode = vi.hoisted(() => ({ local: false }));
-vi.mock('../../../session/mode', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../../session/mode')>();
-  return { ...real, useIsLocalMode: () => mode.local };
-});
 
 /**
  * MUT-665 (ADR-355 point 9): the one Statement drawer grows two PDF formats beside MUT-9's spreadsheet. Format at the
  * top; the period shared; currency, language and note for the PDF only; the live link section for the owner on the PDF
- * formats only; signed out, only the spreadsheet.
+ * formats only.
  */
 
 const STATEMENT = `GET /v1/customers/${C1}/statement`;
@@ -64,7 +59,6 @@ const openDrawer = async () => screen.findByRole('dialog', { name: 'Statement' }
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
-  mode.local = false;
   vi.mocked(openPdf).mockClear();
   vi.mocked(saveBlobAs).mockClear();
 });
@@ -112,16 +106,6 @@ describe('one Statement button, three formats (ADR-355 point 9)', () => {
     expect(within(dialog).getByText('USD')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Download' })).toBeEnabled();
     expect(calls(api.calls, 'POST', `/v1/customers/${C1}/statement/pdf`)).toHaveLength(0);
-  });
-
-  it('signed out, only the spreadsheet: no format choice, no link section, no link request', async () => {
-    mode.local = true;
-    const { api } = portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
-    const dialog = await openDrawer();
-    expect(within(dialog).queryByRole('radiogroup')).toBeNull();
-    expect(within(dialog).getByRole('button', { name: 'Download' })).toBeInTheDocument();
-    expect(within(dialog).queryByText('Live statement link')).toBeNull();
-    expect(calls(api.calls, 'GET', `/v1/customers/${C1}/statement-links`)).toHaveLength(0);
   });
 });
 
@@ -280,15 +264,6 @@ describe('the drawer remembers the last format per profile (Basel, 2026-11-29)',
     portal(`/p/${ORG_A}/clients/${C1}?statement=true`, { owned: false });
     const dialog = await openDrawer();
     expect(within(dialog).getByRole('radio', { name: /For the accountant/ })).toBeChecked();
-  });
-
-  it('signed out, the spreadsheet only, whatever was kept', async () => {
-    mode.local = true;
-    localStorage.setItem(FORMAT_KEY, 'ACCOUNTANT');
-    portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
-    const dialog = await openDrawer();
-    expect(within(dialog).queryByRole('radiogroup')).toBeNull();
-    expect(within(dialog).getByRole('button', { name: 'Download' })).toBeInTheDocument();
   });
 });
 

@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import { emptyProfileRoutes, fail, locationOf, me, ok, renderPortal, stubApi, type Handler } from '../../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../../i18n/HostedLanguageProvider';
-import { currentMode } from '../../../../session/mode';
 import { leaveForMalafat } from '../malafatSignIn';
 
 /** MUT-596: Sign in with Malafat, the office step (`/malafat`) and the return (`/malafat/return`). */
@@ -74,7 +73,6 @@ describe('the return', () => {
     await waitFor(() => expect(locationOf(router)).not.toMatch(/^\/malafat/));
     expect(callsTo(api, EXCHANGE).map((c) => c.body)).toEqual([{ result: 'code-1' }]);
     expect(router.history.location.href).not.toContain('code-1');
-    expect(currentMode()).toBe('remote');
   });
 
   it('shows what Malafat said when the person declined, and exchanges nothing', async () => {

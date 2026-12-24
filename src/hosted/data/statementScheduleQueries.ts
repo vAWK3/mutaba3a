@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ApiError, api, type HostedProfile, type StatementScheduleItem } from '../api/client';
 import { profileKey } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { homeReadKey, useBusinessHome, useProfileHome } from './profileHomeQueries';
 import { isSubmitter } from './roleAccess';
 
@@ -26,9 +25,8 @@ const isOff = (error: unknown) => error instanceof ApiError && (error.status ===
 
 /** `enabled`: statements are on for this profile and the person may add one; anything else is `off` and asks the server nothing. */
 export function useStatementSchedule(profile: HostedProfile, enabled: boolean): StatementSchedule {
-  const local = useIsLocalMode();
   const business = useBusinessHome(profile);
-  const live = enabled && !local && !isSubmitter(profile);
+  const live = enabled && !isSubmitter(profile);
   const home = useProfileHome(profile.id, business && live);
   const own = useQuery({
     queryKey: statementScheduleKey(profile.id),

@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { trackPlanEvent } from '../analytics/portalAnalytics';
 import { ApiError, api, type BillingOverview } from '../api/client';
 import { useMeOrNull } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { BILLING_KEY, billingQuery } from './billingQueries';
 import { isSellable } from './billingView';
 import { LIMITED_PLANS, planUsageOf, type LimitedPlan, type MeterKey, type PlanLimit, type PlanUsage } from './planUsage';
@@ -13,8 +12,7 @@ import { LIMITED_PLANS, planUsageOf, type LimitedPlan, type MeterKey, type PlanL
  */
 export function usePlanUsage(): { usage: PlanUsage | null; billing: BillingOverview | null; canUpgrade: boolean } {
   const me = useMeOrNull();
-  const local = useIsLocalMode();
-  const limited = !local && LIMITED_PLANS.includes(me?.plan?.current as LimitedPlan);
+  const limited = LIMITED_PLANS.includes(me?.plan?.current as LimitedPlan);
   const billing = useQuery({ ...billingQuery, enabled: limited });
   const data = limited ? (billing.data ?? null) : null;
   return { usage: planUsageOf(data), billing: data, canUpgrade: data ? isSellable(data) : false };

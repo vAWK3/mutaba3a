@@ -9,6 +9,7 @@ import './hosted.css';
 import { PortalProviders } from './HostedApp';
 import { createPortalQueryClient } from './queryClient';
 import { createPortalRouter, type PortalRouter } from './router';
+import { watchSignedIn } from './session/signedIn';
 import { SENTRY_ENABLED, startErrorReporting } from './observability/errorReporting';
 import { LastResortBoundary } from './observability/LastResortBoundary';
 import { takeLinkedLanguage } from '../lib/i18n/linkLanguage';
@@ -30,6 +31,7 @@ const linkedLanguage = takeLinkedLanguage();
 // MUT-2266 (ADR-703): a site link's page, language and source, kept for this tab's sign-up and taken off the address
 takeSiteAcquisition();
 const queryClient = createPortalQueryClient();
+watchSignedIn(queryClient);
 const router = createPortalRouter(queryClient);
 started.router = router;
 

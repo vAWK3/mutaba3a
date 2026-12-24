@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type BillingOverview } from '../api/client';
 import { useMeOrNull } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { BILLING_KEY, billingQuery } from './billingQueries';
 import { billingPilotOf, mayBeOnPilot, mayHaveEndedPilot, type BillingPilot } from './pilot';
 import { droppedSeenPending, pilotEventContext, pilotStarterSheetOf, type PilotStarterSheet } from './pilotEnd';
@@ -14,8 +13,7 @@ import { trackPilotEvent } from '../analytics/portalAnalytics';
  */
 export function usePilot(): { pilot: BillingPilot | null; billing: BillingOverview | null; settled: boolean } {
   const me = useMeOrNull();
-  const local = useIsLocalMode();
-  const enabled = !local && me !== null && mayBeOnPilot(me);
+  const enabled = me !== null && mayBeOnPilot(me);
   const billing = useQuery({ ...billingQuery, enabled });
   const data = enabled ? (billing.data ?? null) : null;
   // Settled: the answer is known (no read needed, or the read ended either way).
@@ -69,8 +67,7 @@ export function usePilotWelcomeSeen() {
  */
 export function usePilotStarter(enabled: boolean, report = false): { sheet: PilotStarterSheet | null; billing: BillingOverview | null } {
   const me = useMeOrNull();
-  const local = useIsLocalMode();
-  const on = enabled && !local && me !== null && (mayBeOnPilot(me) || mayHaveEndedPilot(me));
+  const on = enabled && me !== null && (mayBeOnPilot(me) || mayHaveEndedPilot(me));
   const query = useQuery({ ...billingQuery, enabled: on });
   const billing = on ? (query.data ?? null) : null;
   const reported = useRef(false);

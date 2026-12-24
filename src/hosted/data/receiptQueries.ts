@@ -167,7 +167,7 @@ function useReadSettled(profileId: string, items: readonly ReceiptListItem[] | u
 /**
  * One receipt. MUT-441: polls while the server reads it (`reading: 'pending'`) and stops two minutes after first
  * seeing that, or once a refetch fails; `readingShown` is false after that too, so the page just shows the form. When
- * the reading ends, the gallery's lists refresh (their cards say "Reading…"). Local mode and unread receipts answer
+ * the reading ends, the gallery's lists refresh (their cards say "Reading…"). Unread receipts answer
  * null: no polling.
  */
 export function useReceipt(profileId: string, receiptId: string) {

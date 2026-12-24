@@ -416,7 +416,6 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Account and security | Turn usage analytics on or off | UsageSwitchRow | Account > Privacy | both |  | |
 | Account and security | Answer a consent ask | ConsentAsk | receipt_ai_asks (sheet and signup step) | both | Portal consent/ConsentAsk.tsx (receipt AI, usage asks, moments); phone widgets/consent/receipt_ai_asks.dart (answerReceiptAiAsk) shown from moments/moment_host.dart and signup_flow_screen.dart, plus providers/consent_providers.dart. |  |
 | Account and security | Download my data | HostedYourDataDrawer | Opens the web | partial | Phone hands off to the web Related: none found | MUT-2355 |
-| Account and security | Restore my data from a file | HostedYourDataDrawer | none | gap: phone |  | MUT-2355 |
 | Account and security | Download the phone apps | AppDownloadRows | none | exempt: hardware | Link to the store apps; meaningless on the phone itself | |
 | Account and security | Accept updated terms | /terms-update | Terms update screen | both |  | |
 | Account and security | Sign out | Settings End | Account > End | both |  | |
@@ -447,7 +446,6 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Auth and onboarding | Set up with a setup link or claim code | /setup (SetupPage, ClaimCodeStep) | none | gap: phone | Portal /setup -> pages/auth/SetupPage.tsx with ClaimCodeStep.tsx and SetupPasskeyStep.tsx; phone has no setup-link or claim-code screen (claim code appears only on the accountant side, client_books/desk_customers.dart, which shows it). Related: MUT-842, MUT-844 (Backlog, server hardening only); none for phone coverage | MUT-2356 |
 | Auth and onboarding | Recover an account | /recover | Opens the web | gap: phone | Related: none found | MUT-2356 |
 | Auth and onboarding | Create an account as a partner invitee | /accountant-invite signup | Partner create view | both | portal pages/accountant-invite/AcceptInvitePage.tsx (signup then accept); phone screens/auth/partner_create_view.dart (plus accountant_invite_accept_screen, owner_invite_accept_screen) |  |
-| Auth and onboarding | Carry data over from signed-out use | /carry-over, /carry-over/receive (legacy host move) | none (no signed-out mode on the phone) | n/a | Decided 2026-12-22: legacy-host migration (MUT-291), retired with that ticket; delete this row then. The phone needs no signed-out mode (ADR-744 non-goal). |  |
 | Auth and onboarding | Take the private tour | SignupScanTour in sign-up | signup/private_tour.dart | both | Portal pages/auth/SignupScanTour.tsx (private-path receipt screens in sign-up); phone screens/signup/private_tour.dart ("the portal's three receipt screens"). |  |
 
 ## Billing
@@ -531,7 +529,7 @@ Open questions settled one by one; each row's Notes carry its decision.
 2. **Merge and delete customers and suppliers; move income to another profile:** build both for both surfaces (`not built`, feature tickets). **Add a matter:** phone ticket.
 3. **Accounting export card map:** `not built`; comment on MUT-1162 that its UI brief needs a Surfaces section; no separate ticket.
 4. **Agreements, retainers, fee proposals:** out of scope (integration-only); see Scope.
-5. **Carry-over and signed-out mode:** `n/a`, retired with MUT-291; no signed-out mode on the phone (non-goal).
+5. **Carry-over and signed-out mode:** gone (MUT-2548, ADR-756): the portal, like the phone, needs an account.
 6. **Phone-only actions:** portal tickets for streak and milestones and for arranging shortcuts (low priority); "opens on" is `n/a`.
 7. **Recipient pages:** out of scope; see Scope.
 8. **Billing states:** partial; small phone ticket for paused and cancelling.

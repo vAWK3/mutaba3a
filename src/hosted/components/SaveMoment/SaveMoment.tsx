@@ -156,7 +156,7 @@ function SaveMomentView({ moment }: { moment: ActiveSaveMoment }) {
   );
 }
 
-/** Mounted once in the shell (signed in and signed out): shows whichever save confirmation is open. */
+/** Mounted once in the shell: shows whichever save confirmation is open. */
 export function SaveMomentHost() {
   const active = useSaveMoment((state) => state.active);
   if (!active) return null;

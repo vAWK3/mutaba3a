@@ -11,7 +11,7 @@ import { MeProvider } from '../../../session/me';
 import { me } from '../../../__tests__/harness';
 import type { Me } from '../../../api/client';
 
-/** MUT-1415 (AC1, AC2, AC3): photo first, read in place, only the unsure field open; typed lines last, and signed out only. */
+/** MUT-1415 (AC1, AC2, AC3): photo first, read in place, only the unsure field open; typed lines last. */
 
 const fetchMock = vi.fn();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -35,7 +35,7 @@ function Host(props: Partial<ChequeBlockProps>) {
   useEffect(() => {
     seen.drafts = drafts;
   });
-  return <ChequeBlock profileId="org-1" direction="RECEIVED" currency="ILS" drafts={drafts} onChange={setDrafts} reader {...props} />;
+  return <ChequeBlock profileId="org-1" direction="RECEIVED" currency="ILS" drafts={drafts} onChange={setDrafts} {...props} />;
 }
 
 function mount(props: Partial<ChequeBlockProps> = {}, person: Me | null = null) {
@@ -138,14 +138,6 @@ describe('ChequeBlock', () => {
     await waitFor(() => expect(seen.drafts[0]).toMatchObject({ bankCode: '93', bankName: 'Bank of Palestine' }));
     await user.click(screen.getByTestId('cheque-next'));
     await waitFor(() => expect(seen.drafts[1]).toMatchObject({ bankName: 'Bank of Palestine' }));
-  });
-
-  it('signed out there is no reader: no drop zone, one button to start typing', async () => {
-    const user = userEvent.setup();
-    mount({ reader: false });
-    expect(screen.queryByTestId('cheque-drop')).toBeNull();
-    await user.click(screen.getByTestId('cheque-start'));
-    expect(screen.getByLabelText(/Cheque no\./)).toBeInTheDocument();
   });
 
   it("the business's own cheque (C10) is offered back: It's received keeps it as income", async () => {

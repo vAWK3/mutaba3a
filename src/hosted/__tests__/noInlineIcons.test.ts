@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  *
  * The files below were already drawing SVG when the guard arrived. Each count may only go down: a file not listed, or a
  * higher count, fails; a lower count fails too, so the list shrinks with the code (lower it, or delete the line).
- * Illustrations and motion (ActivatingMotion, WelcomePage's art) are not icons; the rest is debt, ticketed under MUT-804.
+ * Illustrations and motion (ActivatingMotion) are not icons; the rest is debt, ticketed under MUT-804.
  */
 const BASELINE: Readonly<Record<string, number>> = {
   // The passkey mark: the set has no passkey icon (needs passkey icon, Claude Design).
@@ -18,7 +18,6 @@ const BASELINE: Readonly<Record<string, number>> = {
   'components/VatIcons.tsx': 6,
   // Illustration and motion, not icons.
   'components/ActivatingMotion.tsx': 1,
-  'pages/auth/WelcomePage.tsx': 1,
 };
 
 const ROOT = path.resolve(__dirname, '..');

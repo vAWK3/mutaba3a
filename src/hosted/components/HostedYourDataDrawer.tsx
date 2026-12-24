@@ -2,21 +2,19 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { useT } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
-import type { ExportProgress } from '../session/recordsExportContract';
+import { isRecordsFileRefused, type ExportProgress } from '../session/recordsExportContract';
 import { recordsExportTransport } from '../data/recordsExportTransport';
 import { saveBlobAs } from '../data/download';
 import { useMe } from '../session/me';
 import { mayExportRecords } from '../data/roleAccess';
-import { isRecordsFileRefused } from '../session/localBackendContract';
 import { ErrorIcon } from '../../components/icons/generated';
 import { Drawer } from './Drawer';
 import { useToast } from './Toast';
 
 /**
  * Settings › Your data, signed in (MUT-325, ADR-156): the account menu's
- * drawer, as signed out (MUT-286). Download my records writes the chosen
- * profiles to the records file the signed-out portal restores, receipt files
- * included. It's an export, not a backup: nothing here restores into the
+ * drawer. Download my records writes the chosen profiles to one records file,
+ * receipt files included. It's an export, not a backup: nothing here restores into the
  * account. Long exports show where they are and can be cancelled; closing
  * the drawer cancels too. The export code loads only on Download.
  */

@@ -15,7 +15,6 @@ import { TwoPanelLayout } from '../../components/TwoPanelLayout';
 import { browserTimezone } from '../../format/timezones';
 import { useAdoptAccountLocale } from '../../i18n/HostedLanguageProvider';
 import { ME_KEY, meQuery } from '../../session/me';
-import { setMode, useMode } from '../../session/mode';
 import { useSignOut } from '../../session/useSignOut';
 import { TERMS_CLIENT_RELEASE, termsHref, termsLanguageOf } from '../../terms';
 import { NEW_PASSWORD_POLICY, passwordProblem, tokenFromHash } from '../auth/setupLink';
@@ -89,9 +88,7 @@ function Checking() {
 // ---- A link from the mail ----------------------------------------------------------------------------------------
 
 function FromToken({ token }: { token: string }) {
-  const mode = useMode();
-  const remoteMaybe = mode === 'remote' || mode === 'probe';
-  const me = useQuery({ ...meQuery, enabled: remoteMaybe });
+  const me = useQuery(meQuery);
   const check = useQuery({
     queryKey: ['firmInvite', 'check', token],
     queryFn: ({ signal }) => api.checkFirmInvitation(token, signal),
@@ -103,7 +100,7 @@ function FromToken({ token }: { token: string }) {
   const [outcome, setOutcome] = useState<FirmInviteOutcome | null>(null);
   const [existing, setExisting] = useState(false);
 
-  const signedIn = !remoteMaybe ? false : me.isPending ? null : Boolean(me.data);
+  const signedIn = me.isPending ? null : Boolean(me.data);
   if (outcome) return <Refused outcome={outcome} onRetry={() => setOutcome(null)} />;
   if (check.isError) return <Refused outcome={inviteOutcome(check.error) ?? { kind: 'unreachable' }} onRetry={() => void check.refetch()} />;
   if (check.isPending || signedIn === null) return <Checking />;
@@ -185,7 +182,6 @@ function NewAccount({ invite, token, shown, onExisting, onOutcome }: { invite: F
         ...(displayName ? { displayName } : {}),
       });
       const me = await api.signIn({ email: created.email, password });
-      setMode('remote');
       // Whatever another person's session left is dropped; /v1/me is replaced in place so this page's own reading of it updates
       queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'firmInvite' && query.queryKey[0] !== ME_KEY[0] });
       queryClient.setQueryData(ME_KEY, me);
@@ -275,9 +271,8 @@ function NewAccount({ invite, token, shown, onExisting, onOutcome }: { invite: F
 // ---- The invitation of someone who is signed in -----------------------------------------------------------------
 
 function FromMe({ invitationId }: { invitationId: string | null }) {
-  const mode = useMode();
   const navigate = useNavigate();
-  const me = useQuery({ ...meQuery, enabled: mode === 'remote' || mode === 'probe' });
+  const me = useQuery(meQuery);
   const [outcome, setOutcome] = useState<FirmInviteOutcome | null>(null);
   const invitation = me.data?.invitations?.find((item) => item.id === invitationId) ?? (invitationId ? undefined : me.data?.invitations?.[0]);
   const gone = Boolean(me.data) && !invitation;

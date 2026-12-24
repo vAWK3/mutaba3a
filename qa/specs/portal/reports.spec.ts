@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
-import { MODE_KEY, OFFICE_A, OFFICE_B, customer, office } from '../../support/portal';
-import { openReportsRow, switchLanguage } from '../../support/you';
+import { OFFICE_A, OFFICE_B, customer, office } from '../../support/portal';
+import { switchLanguage } from '../../support/you';
 import { FakeApi, category, expense, payment, todayInJerusalem, type FakeApiSeed, type StubReportRecords } from '../../support/portalApi';
 
 /**
@@ -277,43 +277,6 @@ test('In Arabic on a phone Reports reads right to left without sideways scrollin
     await expect(page.getByRole('heading', { name: 'مؤخرًا' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'أين ذهب المال' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  });
-});
-
-/** PORTAL_LANGUAGE_KEY in src/hosted/i18n/HostedLanguageProvider.tsx */
-const PORTAL_LANGUAGE_KEY = 'mutaba3a-portal-language';
-
-test('Signed out on this device, Reports runs on the records kept in the browser', { tag: '@portal.reports.signed-out' }, async ({ page, step }) => {
-  const requests: string[] = [];
-  await page.context().route('**/v1/**', async (route) => {
-    requests.push(new URL(route.request().url()).pathname);
-    await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: { code: 'UNAUTHENTICATED', message: 'Sign in' } }) });
-  });
-  await page.context().addInitScript(([key, value]) => localStorage.setItem(key, value), [PORTAL_LANGUAGE_KEY, 'en'] as const);
-  // A device that has used the portal signed out says so; a first visit would get the welcome (MUT-513) instead.
-  await page.context().addInitScript(([key, value]) => localStorage.setItem(key, value), [MODE_KEY, 'local'] as const);
-
-  await step('Signed out, open Reports', async () => {
-    await page.goto('/');
-    await (await openReportsRow(page)).click();
-    await expect(page.getByRole('heading', { name: 'Your reports start with your first payment or expense' })).toBeVisible();
-  });
-
-  await step('Add income from the first-run block and come back', async () => {
-    await page.getByRole('link', { name: '+ Add income' }).click();
-    const drawer = page.getByRole('dialog', { name: 'New income' });
-    await drawer.getByRole('radio', { name: 'Received' }).click();
-    await drawer.getByLabel('Amount').fill('250.00');
-    await drawer.getByRole('button', { name: 'Save income' }).click();
-    await expect(drawer).toBeHidden();
-    // MUT-448, MUT-1661: Reports in the More menu opens the Glance; its row opens this profile's own Reports
-    await (await openReportsRow(page)).click();
-    await page.getByRole('list', { name: 'Your profiles' }).getByRole('link').first().click();
-    await expect(hero(page).locator('.hp-report-received .sr-only')).toHaveText('₪250');
-  });
-
-  await step('No report request reached the server', async () => {
-    expect(requests.filter((path) => path.startsWith('/v1/summaries'))).toEqual([]);
   });
 });
 

@@ -4,7 +4,7 @@ import type { HostedProfile, Me } from '../api/client';
  * MUT-2122 (epic MUT-2120, ADR-638): the one portal check for "is this profile shown to the person". Mirrors the
  * server's `isVisibleProfile` (server/src/profile-visibility.ts): false only for the person's own Personal while
  * `user.personalHidden`. `/v1/me` still lists a hidden Personal so Show Personal can offer it; every other list, pick
- * and cross-profile read goes through `visibleProfiles`. The signed-out portal has no flag and shows everything.
+ * and cross-profile read goes through `visibleProfiles`.
  */
 type Visibility = { user?: Pick<Me['user'], 'personalHidden'> | null };
 

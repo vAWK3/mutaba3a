@@ -3,20 +3,18 @@ area: your-data
 title: Your data, signed in
 tier: secondary
 # MUT-325 (epic MUT-322, ADR-155): signed in, Download my records writes the chosen profiles to the records file
-# the signed-out portal restores (the same zip as local mode's Download), receipt files included. An export, not a backup.
+# (one zip), receipt files included. An export, not a backup.
 paths:
   - src/hosted/components/HostedYourDataDrawer.tsx
-  - src/hosted/local/hostedExport.ts
+  - src/hosted/recordsExport/**
   - src/hosted/data/recordsExportTransport.ts
   - src/hosted/session/recordsExportContract.ts
 features:
   - id: download-signed-in
-    title: Signed in, download my records from Your data, with progress, as one export file local mode restores
+    title: Signed in, download my records from Your data, with progress, as one export file
     tier: secondary
     paths:
       - src/hosted/pages/settings/SettingsPanes.tsx
-      - src/hosted/local/recordsArchive.ts
-      - src/hosted/local/recordsFile.ts
       - src/hosted/i18n/en.json
       - src/hosted/i18n/ar.json
       - src/hosted/hosted.css

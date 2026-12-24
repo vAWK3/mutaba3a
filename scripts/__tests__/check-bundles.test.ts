@@ -11,9 +11,7 @@ import {
   fontProblems,
   newOrigins,
   posthogInEntryGraph,
-  localBackendInEntryGraph,
   jszipInEntryGraph,
-  indexedDbOutsideLocalBackend,
   staticGraph,
   staticImports,
   unresolvedUrls,
@@ -32,7 +30,7 @@ import {
 } from '../bundle-rules';
 import { SENTRY_INGEST_ORIGIN } from '../../server/src/observability/sentry-ingest';
 import { SENTRY_CHUNK } from '../../vite.config';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import reviewed from '../bundle-origins.json';
 import { CIMD_CLIENT_ID } from '../../src/services/oauth/oauth-client';
@@ -65,8 +63,8 @@ describe('local bundle rules', () => {
 });
 
 describe('hosted bundle rules', () => {
-  it('allows IndexedDB itself: only the entry graph is checked for it (ADR-097, localBackendInEntryGraph)', () => {
-    expect(findForbidden('indexedDB.open("mut-local")', HOSTED_RULES)).toEqual([]);
+  it.each(['indexedDB.open("mut-local")', 'window.indexedDB', 'const db = globalThis.indexedDB'])('flags a database in the browser: %s (MUT-2548)', (code) => {
+    expect(findForbidden(code, HOSTED_RULES).map((f) => f.rule)).toEqual(['IndexedDB']);
   });
 
   it.each(['new Dexie("db")', 'navigator.serviceWorker.register("/sw.js")'])('flags Dexie or offline machinery: %s', (code) => {
@@ -102,26 +100,6 @@ describe('hosted bundle rules', () => {
 
   it('reports the matched text and the rule', () => {
     expect(findForbidden('xx serviceWorker xx', HOSTED_RULES)).toEqual([{ rule: 'service worker', match: 'serviceWorker' }]);
-  });
-});
-
-/**
- * MUT-291 (R4): the carry-over's code, as the bundles will carry it. Comments are stripped (minification drops
- * them); every string and name stays. None of it may say the old database's name: since the free app's half was
- * retired (MUT-445), all of it ships in the portal. `test:bundles` then checks the built output too.
- */
-describe('the carry-over code (MUT-291)', () => {
-  const sourcesIn = (dir: string) =>
-    readdirSync(resolve(__dirname, '..', '..', dir))
-      .filter((name) => /\.tsx?$/.test(name) && !name.endsWith('.test.ts') && !name.endsWith('.test.tsx'))
-      .map((name) => ({ name: `${dir}/${name}`, code: readFileSync(resolve(__dirname, '..', '..', dir, name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '') }));
-
-  it.each([...sourcesIn('src/hosted/local/carryOver'), ...sourcesIn('src/hosted/pages/carry-over'), ...sourcesIn('src/lib/carryOver')])('$name passes the portal\'s rules', ({ code }) => {
-    expect(findForbidden(code, HOSTED_RULES)).toEqual([]);
-  });
-
-  it('would catch the old database\'s name in the portal\'s half', () => {
-    expect(findForbidden('throw new Error("not a Dexie backup")', HOSTED_RULES).map((f) => f.rule)).toEqual(['Dexie']);
   });
 });
 
@@ -312,23 +290,6 @@ describe('PostHog stays out of the local app (ADR-090, MUT-154)', () => {
   it('fails when a statically reachable chunk mentions PostHog', () => {
     const leaky = { ...files, 'assets/util-d4.js': 'const h="https://eu.i.posthog.com";' };
     expect(posthogInEntryGraph(leaky['index.html'], reader(leaky))).toEqual(['assets/util-d4.js']);
-  });
-
-  describe('the portal\'s local backend stays lazy (ADR-097, MUT-286)', () => {
-    it('passes when IndexedDB is opened only from a lazily loaded chunk', () => {
-      const lazy = { ...files, 'assets/LandingPage-e5.js': 'const r=indexedDB.open("mut-local",1);' };
-      expect(localBackendInEntryGraph(lazy['index.html'], reader(lazy))).toEqual([]);
-    });
-
-    it('fails when any other lazy chunk opens IndexedDB: only the local backend (its mut-local database) may (review)', () => {
-      const files = { 'assets/local-a1.js': 'indexedDB.open("mut-local",1)', 'assets/other-b2.js': 'indexedDB.open("cache",1)', 'assets/plain-c3.js': 'x' };
-      expect(indexedDbOutsideLocalBackend(Object.keys(files), (path) => files[path as keyof typeof files])).toEqual(['assets/other-b2.js']);
-    });
-
-    it('fails when a statically loaded file opens IndexedDB', () => {
-      const leaky = { ...files, 'assets/app-shell-c3.js': 'const r=indexedDB.open("mut-local",1);' };
-      expect(localBackendInEntryGraph(leaky['index.html'], reader(leaky))).toEqual(['assets/app-shell-c3.js']);
-    });
   });
 
   describe('the records zip library stays lazy (MUT-287)', () => {

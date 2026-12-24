@@ -10,7 +10,6 @@ import { useAdoptAccountLocale } from '../../../i18n/HostedLanguageProvider';
 import { passkeySupport } from '../../../passkeys/webauthn';
 import { firstRunPath } from '../../../session/firstRun';
 import { ME_KEY } from '../../../session/me';
-import { setMode } from '../../../session/mode';
 import { safeNext } from '../../../session/safeNext';
 import { selfServiceQuery } from '../../../session/selfServiceDoors';
 import { TwoFactorStep } from '../../../twoFactor/TwoFactorStep';
@@ -74,7 +73,6 @@ export function IdentityReturnPage() {
   }
 
   function signedIn(me: Me) {
-    setMode('remote');
     queryClient.removeQueries();
     queryClient.setQueryData(ME_KEY, me);
     adoptAccountLocale(me.user.locale);

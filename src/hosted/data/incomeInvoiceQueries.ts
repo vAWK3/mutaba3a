@@ -16,7 +16,6 @@ import {
   type UpdateIncomeInvoiceRequest,
 } from '../api/client';
 import { profileKey, useMeOrNull } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { BILLING_KEY } from './billingQueries';
 import { issuesElsewhere } from './issuingQueries';
 import { invalidateIncome } from './incomeQueries';
@@ -50,8 +49,8 @@ const VIEW_LOADING: Record<InvoiceView, { status: IncomeInvoiceListStatus; limit
  * the profile is a Business profile they own or co-own that Malafat doesn't manage, unless the operator switched MTB3A to own
  * its money (MUT-1899, ADR-662 d7: `moneyInMtb3a`). The counts call settles the rest.
  */
-export function inboxMayShow(me: Pick<Me, 'user'> | null, profile: Pick<HostedProfile, 'type' | 'owned' | 'writerOfRecord' | 'managedInMalafat'> & Partial<Pick<HostedProfile, 'moneyInMtb3a'>>, local: boolean): boolean {
-  if (local || !me || !me.user.features.includes(INVOICE_INBOX_FEATURE)) return false;
+export function inboxMayShow(me: Pick<Me, 'user'> | null, profile: Pick<HostedProfile, 'type' | 'owned' | 'writerOfRecord' | 'managedInMalafat'> & Partial<Pick<HostedProfile, 'moneyInMtb3a'>>): boolean {
+  if (!me || !me.user.features.includes(INVOICE_INBOX_FEATURE)) return false;
   const malafatManages = profile.managedInMalafat && profile.moneyInMtb3a !== true;
   return profile.type === 'BUSINESS' && profile.owned === true && profile.writerOfRecord !== 'MALAFAT' && !malafatManages;
 }
@@ -87,7 +86,7 @@ function inboxStateOf(mayShow: boolean, counts: ReturnType<typeof useIncomeInvoi
 
 /** Whether Income shows the Invoices tab, with its To-review count (null when the count is unknown). */
 export function useInvoiceInboxAvailability(profile: HostedProfile): InboxState {
-  const mayShow = inboxMayShow(useMeOrNull(), profile, useIsLocalMode());
+  const mayShow = inboxMayShow(useMeOrNull(), profile);
   return inboxStateOf(mayShow, useIncomeInvoiceCounts(profile.id, mayShow));
 }
 
@@ -98,8 +97,7 @@ export function useInvoiceInboxAvailability(profile: HostedProfile): InboxState 
  */
 export function useInboxWhileElsewhere(profile: HostedProfile | null): InboxState {
   const me = useMeOrNull();
-  const local = useIsLocalMode();
-  const mayShow = profile !== null && issuesElsewhere(profile) && inboxMayShow(me, profile, local);
+  const mayShow = profile !== null && issuesElsewhere(profile) && inboxMayShow(me, profile);
   return inboxStateOf(mayShow, useIncomeInvoiceCounts(profile?.id ?? '', mayShow));
 }
 

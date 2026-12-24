@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { openReportsRow } from '../../support/you';
-import { FIRM, MODE_KEY, NEW_PROFILE, OFFICE_A, OFFICE_B, malafatFirm, office } from '../../support/portal';
+import { FIRM, NEW_PROFILE, OFFICE_A, OFFICE_B, malafatFirm, office } from '../../support/portal';
 import { FakeApi, todayInJerusalem, verdictBody, type FakeApiSeed, type StubVerdictLine } from '../../support/portalApi';
 
 /**
@@ -105,39 +105,6 @@ test('In Arabic on a phone, the Glance reads right to left', { tag: '@portal.rep
     await expect(rows(page, 'ملفاتك')).toHaveCount(2);
     await expect(rows(page, 'ملفاتك').nth(0).locator('.hp-glance-chevron')).toHaveText('›');
     await expect(rows(page, 'ملفاتك').nth(0).locator('.hp-glance-amount bdi')).toHaveCount(1);
-  });
-});
-
-/** PORTAL_LANGUAGE_KEY in src/hosted/i18n/HostedLanguageProvider.tsx */
-const PORTAL_LANGUAGE_KEY = 'mutaba3a-portal-language';
-
-test('Signed out on this device, the Glance runs on the records kept in the browser', { tag: '@portal.reports-glance.local-mode' }, async ({ page, step }) => {
-  const requests: string[] = [];
-  await page.context().route('**/v1/**', async (route) => {
-    requests.push(new URL(route.request().url()).pathname);
-    await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: { code: 'UNAUTHENTICATED', message: 'Sign in' } }) });
-  });
-  await page.context().addInitScript(([key, value]) => localStorage.setItem(key, value), [PORTAL_LANGUAGE_KEY, 'en'] as const);
-  // A device that has used the portal signed out says so; a first visit would get the welcome (MUT-513) instead.
-  await page.context().addInitScript(([key, value]) => localStorage.setItem(key, value), [MODE_KEY, 'local'] as const);
-
-  await step('Signed out, record income, then press Reports in the More menu', async () => {
-    await page.goto('/');
-    await (await openReportsRow(page)).click();
-    await page.getByRole('link', { name: '+ Add income' }).click();
-    const drawer = page.getByRole('dialog', { name: 'New income' });
-    await drawer.getByRole('radio', { name: 'Received' }).click();
-    await drawer.getByLabel('Amount').fill('250.00');
-    await drawer.getByRole('button', { name: 'Save income' }).click();
-    await expect(drawer).toBeHidden();
-    await (await openReportsRow(page)).click();
-  });
-
-  await step('The Glance shows what was kept from the browser’s records, and nothing reached the server', async () => {
-    await expect(page).toHaveURL(/\/reports/);
-    await expect(page.locator('.hp-glance-hero .sr-only')).toHaveText('₪250');
-    await expect(rows(page)).toHaveCount(1);
-    expect(requests.filter((path) => path.startsWith('/v1/summaries'))).toEqual([]);
   });
 });
 

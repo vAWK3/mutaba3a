@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { MODE_KEY, PORTAL_LANGUAGE_KEY } from './portal';
+import { PORTAL_LANGUAGE_KEY } from './portal';
 
 /**
  * MUT-998 (epic MUT-989, ADR-396): an in-memory API for an employee's upload link: POST /v1/upload-links/check, uploads
@@ -56,7 +56,6 @@ export class GuestUploadApi {
     });
     await page.route('**/v1/**', (route) => this.handle(route));
     await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [PORTAL_LANGUAGE_KEY, language] as const);
-    await page.addInitScript(([key, value]) => localStorage.getItem(key) === null && localStorage.setItem(key, value), [MODE_KEY, 'remote'] as const);
     await page.goto(path);
   }
 

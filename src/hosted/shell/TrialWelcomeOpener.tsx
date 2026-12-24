@@ -4,7 +4,6 @@ import { pickShellOverlay } from '../data/filters';
 import { trialWelcomeDue } from '../data/trialPrompt';
 import { useMomentGate } from '../moments/momentGate';
 import { useMe } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { takeTrialWelcomeOffer } from '../session/trialWelcomeOffer';
 import { useAccountDrawers } from './AccountDrawers';
 
@@ -16,11 +15,10 @@ import { useAccountDrawers } from './AccountDrawers';
  */
 export function TrialWelcomeOpener() {
   const me = useMe();
-  const local = useIsLocalMode();
   const drawers = useAccountDrawers();
   const overlayOpen = Object.keys(pickShellOverlay(useSearch({ strict: false }) as Record<string, unknown>)).length > 0;
   const chosen = useMomentGate('notice.trial');
-  const due = !local && !overlayOpen && chosen && trialWelcomeDue(me, new Date());
+  const due = !overlayOpen && chosen && trialWelcomeDue(me, new Date());
   useEffect(() => {
     if (due && takeTrialWelcomeOffer()) drawers.openBilling('welcome', true);
   }, [due, drawers]);

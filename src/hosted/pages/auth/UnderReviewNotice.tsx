@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useT } from '../../../lib/i18n/core';
 import { SUPPORT_EMAIL } from '../../terms';
 import { meQuery } from '../../session/me';
-import { useMode } from '../../session/mode';
 import { useSignOut } from '../../session/useSignOut';
 import { AuthLayout } from './AuthLayout';
 
@@ -14,9 +13,8 @@ import { AuthLayout } from './AuthLayout';
  */
 export function UnderReviewNotice({ onLeave }: { onLeave: () => void }) {
   const t = useT();
-  const remote = useMode() === 'remote';
-  const session = useQuery({ ...meQuery, enabled: remote });
-  const signedIn = remote && Boolean(session.data);
+  const session = useQuery({ ...meQuery, retryOnMount: false });
+  const signedIn = Boolean(session.data);
   const { signOut, signingOut } = useSignOut();
   return (
     <AuthLayout>

@@ -10,7 +10,6 @@ import { passkeySupport } from '../passkeys/webauthn';
 import { useMomentGate, useMomentRendered } from '../moments/momentGate';
 import { answerMoment } from '../moments/momentLedger';
 import { useMe } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { useAccountDrawers } from '../shell/AccountDrawers';
 import { PasskeyIcon } from './Icons';
 import { useToast } from './Toast';
@@ -27,9 +26,8 @@ import { useToast } from './Toast';
  */
 export function PasskeySuggestion() {
   const me = useMe();
-  const local = useIsLocalMode();
   const chosen = useMomentGate('ask.passkey');
-  return chosen && passkeySuggestionShows(me, { supported: passkeySupport(), local, now: new Date() }) ? <SuggestionCard /> : null;
+  return chosen && passkeySuggestionShows(me, { supported: passkeySupport(), now: new Date() }) ? <SuggestionCard /> : null;
 }
 
 type Problem = 'failed' | 'unreachable';

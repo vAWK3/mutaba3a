@@ -1,5 +1,4 @@
 import { useEffect, type ReactNode } from 'react';
-import { LocalMarker } from './LocalMarker';
 import { Link, useLocation } from '@tanstack/react-router';
 import { useT } from '../../lib/i18n/core';
 import { syncPortalUsage } from '../analytics/portalAnalytics';
@@ -15,7 +14,6 @@ import { billingGateOf } from '../data/trialPrompt';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
 import { officeOf } from '../pages/client-books/managerRules';
 import { useMe } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { AccountDrawers } from './AccountDrawers';
 import { destinationOf, destinationPath } from './destinations';
 import { destinationsFor } from '../data/roleAccess';
@@ -71,7 +69,6 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   const t = useT();
   const me = useMe();
   const userId = me.user.id;
-  const local = useIsLocalMode();
   const pathname = useLocation({ select: (location) => location.pathname });
   const onGlance = pathname === GLANCE_PATH;
   // MUT-1389: the profile chip is on a profile's pages and the Glance; never on the You pages (the person's) or the operator console.
@@ -89,18 +86,18 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   // MUT-562 (13246): the Client books corner while any client is listed (active, or ended and not yet removed)
   const onDesk = pathname === CLIENT_BOOKS_PATH || pathname.startsWith(`${CLIENT_BOOKS_PATH}/`);
   // The corner is the accountant role's, with or without a client yet (the phone's tab does the same); a grant alone does not open the desk.
-  const clientBooks = !local && (isAccountantRole(me) || officeOf(me) !== null);
-  // MUT-155: another account's choice is reset; a stored "on" starts counting this visit. Never signed out (brief §10).
+  const clientBooks = isAccountantRole(me) || officeOf(me) !== null;
+  // MUT-155: another account's choice is reset; a stored "on" starts counting this visit.
   // MUT-1115: the server's copy of the person's answer decides, and whether to ask; one read of `/v1/me`, nothing extra.
   const usageConsent = me.consents?.find((consent) => consent.id === USAGE_CONSENT_ID) ?? null;
   useEffect(() => {
-    if (!local) void syncPortalUsage(userId, usageConsent);
-  }, [userId, local, usageConsent]);
+    void syncPortalUsage(userId, usageConsent);
+  }, [userId, usageConsent]);
   const askUsage = useUsageAskShown();
   // MUT-149: crash reports carry the internal user id, nothing else about the person (AC3, eng D5)
   useEffect(() => {
-    if (!local) setReporterUser(userId);
-  }, [userId, local]);
+    setReporterUser(userId);
+  }, [userId]);
 
   return (
     <div className={askUsage ? 'hp-shell hp-shell-consent' : 'hp-shell'}>
@@ -164,16 +161,14 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
         </div>
       </nav>
       <main className="hp-page">
-        {/* MUT-289: signed out, the records are on this device only; the bar says so and offers an account */}
-        <LocalMarker />
         {children}
       </main>
       {/* MUT-1115: the usage ask (MUT-155's banner, replaced), a drawer on Home until answered. MUT-1226: the moments arbiter
           chooses when (consent.usage_analytics); with it off, the ask shows as it always did. */}
       {askUsage && <UsageAskMoment />}
       {/* MUT-1647: the AI reading ask over Home, the start screen (people who signed up before) or the Home drawer; nothing unless the arbiter chose it. */}
-      {profile && !local && <ReceiptAiAskMoment approach="start" />}
-      {profile && !local && <ReceiptAiAskMoment approach="home" />}
+      {profile && <ReceiptAiAskMoment approach="start" />}
+      {profile && <ReceiptAiAskMoment approach="home" />}
       {/* MUT-183: New profile / Manage profiles, opened by URL from the chip's sheet or the empty state. */}
       <ProfileDrawers active={profile} />
       {/* MUT-1389: the profile chip's sheet (`?profiles=1`). */}
@@ -183,15 +178,15 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
       {/* MUT-418: the first-run trial step for a first sign-in that didn't come through /setup. */}
       {profile && <TrialWelcomeOpener />}
       {/* MUT-755: the pilot Welcome, once per account. */}
-      {profile && !local && <PilotWelcomeOpener />}
+      {profile && <PilotWelcomeOpener />}
       {/* Pilot milestones: the first scan and the first invoice. */}
-      {!local && <PilotMilestones />}
+      <PilotMilestones />
       {/* MUT-1694: the pilot cohort on every analytics event while the person is on a pilot. */}
-      {!local && <TesterCohort />}
+      <TesterCohort />
       {/* MUT-1697: the recap sheet at 7 days, once; nothing unless the arbiter chose it. */}
-      {profile && !local && <PilotRecapMoment />}
-      {profile && !local && <PilotStarterMoment />}
-      {/* MUT-628: the save confirmation over the expense and income drawers (signed in or on this device). */}
+      {profile && <PilotRecapMoment />}
+      {profile && <PilotStarterMoment />}
+      {/* MUT-628: the save confirmation over the expense and income drawers. */}
       <SaveMomentHost />
       {/* MUT-1248: the tip card after a save (after main, so landmark navigation reaches it); nothing unless the arbiter chose a tip for after_save. */}
       <TipSaveCardHost />

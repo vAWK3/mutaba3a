@@ -3,6 +3,7 @@ import { test, expect } from '../../support/qa';
 import { OFFICE_A, office } from '../../support/portal';
 import { FakeApi } from '../../support/portalApi';
 import { EVENT_PATH, actAsPerson, type AnalyticsSpy, type SentEvent } from '../../support/posthog';
+import { LANDING_HOME } from '../../support/landing';
 import { openYou, openYouEnd, youRow } from '../../support/you';
 
 /**
@@ -212,9 +213,11 @@ test('signing out sends nothing, drops the ID and keeps an accepted choice for t
     // Opening Settings counts its own usage (MUT-1577); signing out is what must send nothing
     before = analytics.requestCount();
     await youRow(page, 'Sign out').click();
-    await expect(page).toHaveURL(/\/sign-in\?reason=signed_out$/);
+    await expect(page).toHaveURL(LANDING_HOME.en);
     await page.waitForTimeout(1_000);
     expect(analytics.requestCount()).toBe(before);
+    // Back on the portal's own origin, to read what the browser kept
+    await page.goto('/sign-in');
     expect(await posthogKeys(page)).toEqual([]);
     expect(await page.evaluate(() => localStorage.getItem('mutaba3a-portal-usage'))).toContain('"choice":"on"');
   });

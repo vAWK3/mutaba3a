@@ -34,8 +34,6 @@ export interface ChequeBlockProps {
   errors?: Record<string, ChequeErrors>;
   /** One refusal that belongs to the whole block (a reason the server named without a field). */
   blockError?: string | null;
-  /** False where nothing reads a photo (signed out, local mode): typed lines only. */
-  reader: boolean;
   /** The profile's receipts address; shown under the drop zone where the email door is on. */
   forwardTo?: string | null;
   disabled?: boolean;
@@ -66,10 +64,10 @@ const newKey = () => `c${++sequence}`;
  * profile's receipts address, and "Type it" last; each photo is read in place ("Reading n cheques") and becomes a line
  * with its fields marked and only the unsure ones open. A reading that finds the business's own cheque (C10) shows
  * "Your own cheque" with It's received, and Record as a payment where that flow exists. "+ Next cheque" copies bank,
- * branch, account and drawer, number +1, due +1 month. Signed out there is no reader: typed lines only.
+ * branch, account and drawer, number +1, due +1 month.
  * The host owns the drafts (`onChange` takes a state updater, so a reading that lands late never overwrites a later edit).
  */
-export function ChequeBlock({ profileId, direction, currency, drafts, onChange, errors = {}, blockError, reader, forwardTo, disabled = false, onMatch, customerKnown = false, onNewCustomer, onRecordAsPayment, onOpenDuplicate, max = MAX_CHEQUES, compare, nextAmount, onNotCheque }: ChequeBlockProps) {
+export function ChequeBlock({ profileId, direction, currency, drafts, onChange, errors = {}, blockError, forwardTo, disabled = false, onMatch, customerKnown = false, onNewCustomer, onRecordAsPayment, onOpenDuplicate, max = MAX_CHEQUES, compare, nextAmount, onNotCheque }: ChequeBlockProps) {
   const { t } = useLanguage();
   const tp = useTp();
   const read = useReadCheque(profileId);
@@ -145,9 +143,8 @@ export function ChequeBlock({ profileId, direction, currency, drafts, onChange, 
 
   return (
     <div className="hp-cheque-block" data-testid="cheque-block" data-direction={direction}>
-      {drafts.length === 0 && reading === 0 && reader && <ChequeDropZone onFiles={(files) => void readFiles(files)} reading={reading} disabled={disabled} forwardTo={forwardTo} onTypeIt={typeIt} />}
+      {drafts.length === 0 && reading === 0 && <ChequeDropZone onFiles={(files) => void readFiles(files)} reading={reading} disabled={disabled} forwardTo={forwardTo} onTypeIt={typeIt} />}
       {drafts.length === 0 && reading > 0 && <ChequeDropZone onFiles={() => undefined} reading={reading} disabled onTypeIt={typeIt} />}
-      {drafts.length === 0 && reading === 0 && !reader && <TypedStart onStart={typeIt} />}
       {reading > 0 && drafts.length > 0 && (
         <p className="hp-cheque-drop-line" role="status">
           {tp('hosted.cheques.reading', reading)}
@@ -215,15 +212,5 @@ export function ChequeBlock({ profileId, direction, currency, drafts, onChange, 
         </div>
       )}
     </div>
-  );
-}
-
-/** Signed out: no reader, so the block opens on one typed cheque. */
-function TypedStart({ onStart }: { onStart: () => void }) {
-  const { t } = useLanguage();
-  return (
-    <Button type="button" variant="secondary" size="sm" onClick={onStart} data-testid="cheque-start">
-      {t('hosted.cheques.addCheque')}
-    </Button>
   );
 }

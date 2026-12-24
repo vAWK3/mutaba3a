@@ -4,6 +4,7 @@ import { expectNoHorizontalOverflow } from '../../support/brand';
 import { reachHome, address, chooseLanguage, chooseSignupPath, ageMomentLedger, lapsePasskeyPromptHide, mailTo, operatorAccount, passReceiptTour, setupLinkIn, signInThroughForm, skipSetupPasskey, submitSignup, declineMarketingAsk } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 import { addVirtualAuthenticator, type VirtualAuthenticator } from '../../support/passkeys';
+import { LANDING_HOME } from '../../support/landing';
 import { openYou, openYouEnd, youRow } from '../../support/you';
 
 /**
@@ -42,7 +43,9 @@ async function signOut(page: Page, authenticator: VirtualAuthenticator) {
   await page.goto('/');
   await openYouEnd(page);
   await youRow(page, 'Sign out').click();
-  await expect(page).toHaveURL(/\/sign-in/);
+  // MUT-2548: a sign-out ends on the website; the portal then asks to sign in
+  await expect(page).toHaveURL(LANDING_HOME.en);
+  await page.goto('/sign-in');
 }
 
 /** MUT-2319 (ADR-724): the sign-in card asks for the email, then offers Email code, Passkey and Password. */
@@ -261,6 +264,8 @@ test('Passkeys in Arabic on a phone: مفاتيح المرور, right to left, t
     // On a phone a Settings group is its own page; openYouEnd goes from the list to Sign out or close account
     await openYouEnd(page);
     await youRow(page, 'تسجيل الخروج').click();
+    await expect(page).toHaveURL(LANDING_HOME.ar);
+    await page.goto('/sign-in');
     await page.getByLabel('البريد الإلكتروني', { exact: true }).fill(email);
     await expect(page.getByRole('button', { name: 'مفتاح المرور', exact: true })).toBeVisible();
   });

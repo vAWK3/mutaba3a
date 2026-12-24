@@ -15,7 +15,6 @@ import { passkeySupport } from '../../passkeys/webauthn';
 import { CLOSED_DOORS, selfServiceQuery } from '../../session/selfServiceDoors';
 import { useAdoptAccountLocale } from '../../i18n/HostedLanguageProvider';
 import { ME_KEY, ME_TIMEOUT_MS } from '../../session/me';
-import { setMode } from '../../session/mode';
 import { TERMS_CLIENT_RELEASE, termsHref, termsLanguageOf } from '../../terms';
 import { TermsEnglishNote } from '../../components/TermsEnglishNote';
 import { AuthLayout } from './AuthLayout';
@@ -372,8 +371,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
   }
 
   async function signedIn(me: Me) {
-    setMode('remote');
-    // Whoever was signed in on this browser before (or the local person, MUT-286) is not this person.
+    // Whoever was signed in on this browser before is not this person.
     // The link's own two-step challenge stays too: removing it would ask the used link for another (410).
     queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== SETUP_CHECK_KEY[0] && query.queryKey[0] !== SETUP_TWO_FACTOR_KEY[0] });
     queryClient.setQueryData(ME_KEY, me);
@@ -383,7 +381,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
     // MUT-619: offer a passkey first, on the MUT-370 rules. `due` means no passkey yet, so there is nothing to review.
     if (signup) return afterSignup(me);
     const home = { to: '/', replace: true } as NextPlace;
-    if (passkeyOfferable(me, { supported: passkeySupport(), local: false })) return setAfterPasskey(home);
+    if (passkeyOfferable(me, { supported: passkeySupport() })) return setAfterPasskey(home);
     // MUT-415: a recovery lands on the passkey review when the account has passkeys; they survive the new password.
     const review = await passkeysToReview(queryClient);
     void navigate({ to: '/', ...(review ? { search: { passkeys: true, review: 'recovery' } } : {}), replace: true } as never);
@@ -392,7 +390,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
   /** MUT-788: the passkey offer (when due), then the path the choice picked. */
   function afterSignup(signedInAs: Me) {
     marketingDue.current = Boolean(signedInAs.marketingEmailAsk?.due);
-    if (passkeyOfferable(signedInAs, { supported: passkeySupport(), local: false })) return setAfterPasskey('path');
+    if (passkeyOfferable(signedInAs, { supported: passkeySupport() })) return setAfterPasskey('path');
     startPath();
   }
 
@@ -410,7 +408,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
   async function afterClaim(me: Me) {
     const billing = await api.billing({ signal: requestTimeout() }).catch(() => null);
     const next = { ...claimNext(me, billing), replace: true } as NextPlace;
-    if (passkeyOfferable(me, { supported: passkeySupport(), local: false })) return setAfterPasskey(next);
+    if (passkeyOfferable(me, { supported: passkeySupport() })) return setAfterPasskey(next);
     setClaimedNext(next);
   }
 

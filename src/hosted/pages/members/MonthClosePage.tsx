@@ -14,7 +14,6 @@ import { useCloseMonth, useMonthClose, useReopenMonth } from '../../data/closeQu
 import { maySeeTeamPage } from '../../data/roleAccess';
 import { formatMonth } from '../../format/ledger';
 import { useWriteGate } from '../../session/me';
-import { useIsLocalMode } from '../../session/mode';
 import { destinationPath } from '../../shell/destinations';
 import { PageHeader } from '../views/shared';
 import { useFirmTabs } from './firmTabs';
@@ -25,8 +24,7 @@ import { useFirmTabs } from './firmTabs';
  * closed month carries a lavender Closed pill; an owner reopens it with a reason. Nothing here is an amount.
  */
 export function MonthClosePage({ profile }: { profile: HostedProfile }) {
-  const local = useIsLocalMode();
-  if (local || !maySeeTeamPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
+  if (!maySeeTeamPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
   return <MonthCloseBody profile={profile} />;
 }
 

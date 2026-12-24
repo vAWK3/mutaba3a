@@ -33,7 +33,6 @@ import { useExpenseCategories, useExpenses } from '../../data/expenseQueries';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
-import { useIsLocalMode } from '../../session/mode';
 import { saveFeedbackPreset } from '../../../lib/motion/saveFeedbackPreset';
 import { canAddClient } from '../../data/incomeAffordances';
 import { mayMoveExpensesFrom } from '../../data/profileRules';
@@ -121,12 +120,11 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   const projectsOn = useProjectsV2();
   const projectDirectory = useProjectDirectory(profile.id, undefined, 'all');
   const me = useMe();
-  const local = useIsLocalMode();
   const movedToast = useExpenseMovedToast();
   const drawers = useProfileDrawers();
   // MUT-589: Move only for an owner of a profile Malafat doesn't feed, where there is somewhere to move to and this
-  // profile may be written; never signed out (no library). Anyone else sees no Move at all.
-  const canMove = writable && !local && mayMoveExpensesFrom(profile) && hasOtherProfiles(me, profile.id);
+  // profile may be written. Anyone else sees no Move at all.
+  const canMove = writable && mayMoveExpensesFrom(profile) && hasOtherProfiles(me, profile.id);
 
   const categoriesById = useMemo(
     () => new Map((categoriesQuery.data ?? []).map((c) => [c.id, c])),

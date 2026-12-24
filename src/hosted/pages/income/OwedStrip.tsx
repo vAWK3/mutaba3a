@@ -10,7 +10,6 @@ import type { OverviewFilters } from '../../data/filters';
 import { MoneyStrip } from '../../components/MoneyStrip';
 import { usePayablesSummary } from '../../data/billQueries';
 import { billsVisible, owedCurrencies, payablesBlock } from '../../data/billRules';
-import { useIsLocalMode } from '../../session/mode';
 import { formatDay } from '../../format/dates';
 import { useProfile } from '../../session/me';
 
@@ -38,7 +37,7 @@ export function OwedStrip({ filters, setFilters }: OwedStripProps) {
   const profile = useProfile();
   const summary = useOrganizationSummary(profile.id);
   // MUT-309 (S8, AC3): a firm profile that reads bills shows We owe beside Owed to us; nobody else asks for payables.
-  const showBills = billsVisible(profile, useIsLocalMode());
+  const showBills = billsVisible(profile);
   const payables = usePayablesSummary(profile.id, showBills);
   // We owe waits for its read but never blanks the page: a failed payables read leaves Owed to us as it was.
   const ready = summary.data && (!showBills || payables.data || payables.isError);

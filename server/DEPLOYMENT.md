@@ -762,17 +762,10 @@ keep working only while it is claimed. Apple's CDN caches the AASA for up to abo
 
 ### Step 6: redirect the old hosts (`stage: "redirect"`)
 
-**Only after the carry-over (MUT-291, ADR-185) has shipped and been checked.** Before that, a
-redirect strands signed-out local-mode records on run.app. In order:
-
-1. `make release server`: ships the receiver (`/carry-over/receive` on the new host) and the old
-   host's `/carry-over` page. Both are inert until someone opens them.
-2. `make release web`: ships the free web app's carry-over screen. From now on, every visit to
-   `netlify.app/app` with records offers the move (MUT-291 D1).
-3. **Day-7 check (operator):** in one real browser holding free-app records, carry them to the
-   live new host and compare the summary's totals with the old app's own screens. Do the same
-   from run.app signed out, if you have local records there.
-4. Then this step.
+**Not yet: the old host's redirect still names `/carry-over`** (`LEGACY_CARRY_OVER_PATH`, `server/src/auth/sessions.ts`),
+a page that went with the portal's local mode (MUT-2548, ADR-756). Turned on as it is, an old link would open the old
+host's sign-in instead of the new host. Change the redirect to go straight to `PORTAL_ORIGIN` with the path it was asked
+for, then do this step.
 
 In `config/hosts.json`, set `"stage": "redirect"`, commit, then:
 
@@ -784,8 +777,7 @@ make release server
 - **Netlify:** 302s the old host's landing pages (`/`, `/download`, `/privacy`, `/terms*`) to
   the apex. Never `/app/*`.
 - **Cloud Run:** gets `PORTAL_LEGACY_REDIRECT=true`. Direct run.app page visits go to the
-  same-origin `/carry-over?next=…` page, which carries local records over and then sends the
-  browser on.
+  same-origin `/carry-over?next=…` address (see the note above).
 - **Never redirected on run.app:** the API (`/v1/*`), `/admin/*`, the association files,
   `/health`, `/ready`, `/assets/*`, static files and writes.
 - **Then, in the next phone release (Flutter repo):** drop `MUTABA3A_LEGACY_LINK_HOST` (xcconfig,

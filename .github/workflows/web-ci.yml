@@ -34,8 +34,8 @@ jobs:
             package-lock.json
             server/package-lock.json
       - run: npm ci --no-audit --no-fund
-      # src/hosted/local/** (MUT-286) imports the server's route modules, so the typecheck
-      # (tsconfig.hosted-local.json pins server/node_modules/@types) and its tests need server deps.
+      # src/hosted/recordsExport/** (MUT-325) imports the server's records-file codec, so the typecheck
+      # (tsconfig.hosted-export.json pins server/node_modules/@types) and its tests need server deps.
       - run: npm ci --prefix server --no-audit --no-fund
       - run: npm run lint
       - run: npm run typecheck

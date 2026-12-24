@@ -260,7 +260,7 @@ describe('the review page (AC3, D7, D8)', () => {
   it('MUT-1330: Download asks for an attachment URL when pressed and saves the original under its name', async () => {
     const { downloadNavigator } = await import('../../data/download');
     const original = downloadNavigator.open;
-    const open = vi.fn(async () => undefined);
+    const open = vi.fn();
     downloadNavigator.open = open;
     try {
       const { user, api } = portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { mimeType: 'application/pdf', filename: 'inv.pdf' })] });
@@ -268,7 +268,7 @@ describe('the review page (AC3, D7, D8)', () => {
       const attachmentAsks = () => api.calls.filter((c) => c.url.pathname === `/v1/receipts/${R1}/download` && !c.url.searchParams.has('disposition')).length;
       expect(attachmentAsks()).toBe(0);
       await user.click(screen.getByRole('button', { name: 'Download' }));
-      await waitFor(() => expect(open).toHaveBeenCalledWith(`${STORAGE}/${R1}?d=attachment`, 'inv.pdf'));
+      await waitFor(() => expect(open).toHaveBeenCalledWith(`${STORAGE}/${R1}?d=attachment`));
       expect(attachmentAsks()).toBe(1);
       expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled();
     } finally {

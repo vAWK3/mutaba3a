@@ -6,12 +6,10 @@ import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLa
 import { CheckinOfferCard } from '../home/CheckinOfferCard';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), prompts: vi.fn(), answer: vi.fn(), setPref: vi.fn(), track: vi.fn() }));
-const mode = vi.hoisted(() => ({ local: false }));
 vi.mock('../../api/client', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../api/client')>();
   return { ...real, api: { ...real.api, dailyCheckin: api.get, updateDailyCheckin: api.put, userPrompts: api.prompts, answerCheckinPrompt: api.answer, setMailPref: api.setPref } };
 });
-vi.mock('../../session/mode', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../session/mode')>()), useIsLocalMode: () => mode.local }));
 vi.mock('../../analytics/portalAnalytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../analytics/portalAnalytics')>()), trackPortal: api.track }));
 
 const DUE = { push: false, email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], timezone: 'Asia/Jerusalem', enabled: true, phones: 0, offerDue: true };
@@ -31,7 +29,6 @@ function show(language: 'en' | 'ar' = 'en') {
 
 beforeEach(() => {
   localStorage.clear();
-  mode.local = false;
   for (const fn of Object.values(api)) fn.mockReset();
   api.prompts.mockResolvedValue(PROMPT);
 });
@@ -74,14 +71,6 @@ describe('CheckinOfferCard', () => {
     show();
     await waitFor(() => expect(api.get).toHaveBeenCalled());
     expect(screen.queryByRole('heading', { name: 'A daily check-in by email?' })).not.toBeInTheDocument();
-  });
-
-  it('is never asked for on this device’s local portal', async () => {
-    mode.local = true;
-    api.get.mockResolvedValue(DUE);
-    show();
-    expect(screen.queryByRole('heading', { name: 'A daily check-in by email?' })).not.toBeInTheDocument();
-    expect(api.get).not.toHaveBeenCalled();
   });
 
   it('reads in Arabic', async () => {

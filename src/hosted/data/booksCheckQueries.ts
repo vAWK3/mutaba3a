@@ -2,7 +2,6 @@ import { useRef } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ApiError, api, apiErrorReason, type BooksCheckBatch, type BooksCheckFinding, type BooksCheckLatest, type BooksCheckWindow, type HostedProfile } from '../api/client';
 import { profileKey, useMeOrNull } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { isSubmitter } from './roleAccess';
 import { invalidateExpenses } from './expenseQueries';
 import { invalidateReceipts } from './receiptQueries';
@@ -38,8 +37,7 @@ export function useBooksCheckAccess(): BooksCheckAccess | null {
 /** Whether this profile offers the entry points: the switch is on, the person is not a firm's submitter, and the data is on the server. */
 export function useBooksCheckEnabled(profile: Pick<HostedProfile, 'role'>): boolean {
   const access = useBooksCheckAccess();
-  const local = useIsLocalMode();
-  return access !== null && !local && !isSubmitter(profile);
+  return access !== null && !isSubmitter(profile);
 }
 
 /** Home's count, the tabs' counts and the reminder always read this period, whatever the person chose (MUT-1654, D11). */

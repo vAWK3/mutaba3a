@@ -12,7 +12,7 @@ function profile(patch: Partial<HostedProfile> = {}): HostedProfile {
   return { id: 'p1', name: 'Nal', type: 'BUSINESS', owned: true, isPersonalDefault: false, managedInMalafat: false, role: null, owners: [], ...patch } as unknown as HostedProfile;
 }
 
-const open: ProfileSectionGates = { local: false, writable: true, invoicing: true };
+const open: ProfileSectionGates = { writable: true, invoicing: true };
 const rows = (p: HostedProfile, gates = open, m = me()) => profilePageRows(m, p, gates).map((row) => (row.kind === 'section' ? row.id : 'firm'));
 
 describe('profilePageRows (MUT-1657, ux §1.2)', () => {
@@ -27,7 +27,6 @@ describe('profilePageRows (MUT-1657, ux §1.2)', () => {
     expect(rows(profile(), open, on).slice(0, 3)).toEqual(['details', 'business', 'papers']);
     expect(rows(profile())).not.toContain('papers');
     expect(rows(profile({ type: 'PERSONAL' }), open, on)).not.toContain('papers');
-    expect(rows(profile(), { ...open, local: true }, on)).not.toContain('papers');
     expect(rows(profile({ owned: false, role: 'SUBMITTER' }), open, on)).toEqual(['details']);
   });
 
@@ -59,10 +58,6 @@ describe('profilePageRows (MUT-1657, ux §1.2)', () => {
     expect(rows(profile(), { ...open, invoicing: false })).not.toContain('invoicing');
   });
 
-  it('signed out on this device: Details and Categories', () => {
-    expect(rows(profile({ type: 'PERSONAL', isPersonalDefault: true }), { ...open, local: true })).toEqual(['details', 'categories']);
-  });
-
   it('a lapsed profile has no Categories row', () => {
     expect(rows(profile(), { ...open, writable: false })).not.toContain('categories');
   });
@@ -87,10 +82,9 @@ describe('the Branding row (MUT-1883)', () => {
     expect(rows(firm('SUBMITTER'), issuing)).not.toContain('brand');
   });
 
-  it('is hidden while issuing does not answer, on a personal profile, signed out, and to an accountant', () => {
+  it('is hidden while issuing does not answer, on a personal profile, and to an accountant', () => {
     expect(rows(business(), open)).not.toContain('brand');
     expect(rows(profile({ type: 'PERSONAL', business: false } as Partial<HostedProfile>), issuing)).not.toContain('brand');
-    expect(rows(business(), { ...issuing, local: true })).not.toContain('brand');
     expect(rows(business({ owned: false, role: null }), issuing)).not.toContain('brand');
   });
 });

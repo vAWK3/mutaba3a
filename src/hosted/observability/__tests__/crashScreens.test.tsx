@@ -120,7 +120,7 @@ describe('the crash cards on their own (design D4, D7)', () => {
   };
 
   it.each(['en', 'ar'] as const)('ReloadToContinue CRASH: title focused, Tab reaches Reload (%s)', async (language) => {
-    wrap(<ReloadToContinue stop="CRASH" />, language);
+    wrap(<ReloadToContinue />, language);
     const title = screen.getByRole('heading', { name: COPY[language].title });
     expect(document.activeElement).toBe(title);
     await userEvent.tab();
@@ -131,11 +131,5 @@ describe('the crash cards on their own (design D4, D7)', () => {
     wrap(<CrashCard />, 'en');
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: COPY.en.title }));
     expect(screen.getAllByRole('button')).toHaveLength(1);
-  });
-
-  it('keeps the local stops on their own copy and button', () => {
-    wrap(<ReloadToContinue stop="LOCAL_SAVE_FAILED" />, 'en');
-    expect(screen.queryByRole('heading', { name: COPY.en.title })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
   });
 });

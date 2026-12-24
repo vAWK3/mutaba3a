@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
 import { infiniteQueryOptions, useInfiniteQuery } from '@tanstack/react-query';
 import { useMeOrNull } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { supportApi, type SupportThreadList } from './supportApi';
 import './support.css';
 
 /**
- * MUT-1384: whether the person sees the support desk, and the reply dot. The desk is an account's: signed out on this
- * device there is no `/v1/me` feature to read, so the signed-in doors stay hidden there (AC1).
+ * MUT-1384: whether the person sees the support desk, and the reply dot. The desk is an account's (AC1).
  */
 
 export const SUPPORT_KEY = ['support'] as const;
@@ -19,8 +17,7 @@ export const THREAD_POLL_MS = 60_000;
 
 export function useSupportEnabled(): boolean {
   const me = useMeOrNull();
-  const local = useIsLocalMode();
-  return !local && !!me?.user.features.includes('support');
+  return !!me?.user.features.includes('support');
 }
 
 export const supportThreadsQuery = infiniteQueryOptions({

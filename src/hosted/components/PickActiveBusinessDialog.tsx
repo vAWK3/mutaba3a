@@ -8,8 +8,8 @@ import { PickActiveBusiness } from './StarterPlan';
 /**
  * MUT-731 (ADR-284, wireframe 3, Basel Q5 and Q9): someone on Starter with more businesses than it keeps active picks
  * the one that stays active before anything else. DESIGN.md's one BlockingDialog over the dimmed portal: no close,
- * nothing chosen first, every business read-only behind it until they pick. It shows after moving to Starter and
- * after a carry-over with several businesses (the same `/v1/me` answer). It steps aside while Billing's Subscribe
+ * nothing chosen first, every business read-only behind it until they pick. It shows after moving to Starter
+ * (the same `/v1/me` answer). It steps aside while Billing's Subscribe
  * step is open ("See plans"), and comes back if they close it without buying.
  */
 export function PickActiveBusinessDialog() {

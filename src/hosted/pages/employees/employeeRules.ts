@@ -16,11 +16,11 @@ export const PAYROLL_FEATURE = 'payroll';
  * Employees is the owner's (Basel, 2026-12-03): the profile's owner or co-owner, on a business profile, signed in, on a
  * server where PAYROLL is on. A firm's bookkeeper or submitter never gets it (the server answers 403).
  */
-export function employeesOpen(me: { user?: { features?: readonly string[] } } & Partial<Pick<Me, 'profiles'>>, profile: Pick<HostedProfile, 'owned' | 'type' | 'isPersonalDefault' | 'role'>, local: boolean): boolean {
+export function employeesOpen(me: { user?: { features?: readonly string[] } } & Partial<Pick<Me, 'profiles'>>, profile: Pick<HostedProfile, 'owned' | 'type' | 'isPersonalDefault' | 'role'>): boolean {
   const on = Array.isArray(me.user?.features) && me.user.features.includes(PAYROLL_FEATURE);
   const business = profile.type !== 'PERSONAL' && !profile.isPersonalDefault;
   const ownerRole = profile.role === null || profile.role === undefined || profile.role === 'OWNER';
-  return !local && on && business && profile.owned === true && ownerRole;
+  return on && business && profile.owned === true && ownerRole;
 }
 
 /** The page's own search: `?employee=<id>` opens one employee's drawer, `?employee=new` the add form. */

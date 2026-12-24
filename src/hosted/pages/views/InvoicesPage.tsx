@@ -20,7 +20,6 @@ import { useOnline } from '../../data/useOnline';
 import { useProfile, useWriteGate } from '../../session/me';
 import { IncomeViewSwitch } from '../income/IncomeViewSwitch';
 import { useIncomeViewOpened } from '../../analytics/incomeViewOpened';
-import { useIsLocalMode } from '../../session/mode';
 import { PageHeader } from './shared';
 import '../../components/invoices/invoices.css';
 
@@ -43,7 +42,7 @@ export function InvoicesPage(props: InvoicesPageProps) {
   const profile = useProfile();
   const { t } = useLanguage();
   const { availability } = useInvoiceInboxAvailability(profile);
-  useIncomeViewOpened('invoices', useIsLocalMode());
+  useIncomeViewOpened('invoices');
   if (availability === 'off') return <Navigate to={`/p/${profile.id}/owed` as never} replace />;
   return (
     <>

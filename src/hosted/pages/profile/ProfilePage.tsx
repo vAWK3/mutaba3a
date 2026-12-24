@@ -37,7 +37,6 @@ import { useOnline } from '../../data/useOnline';
 import { withProfileLeft } from '../../data/profileQueries';
 import { useLostAccess } from '../../session/lostAccess';
 import { ME_KEY, profileKey, useMe, useWritableFor } from '../../session/me';
-import { useIsLocalMode } from '../../session/mode';
 import { backOf, profilePagePath, type ProfileSection } from '../../shell/youRoutes';
 import { EmployeesPage } from '../employees/EmployeesPage';
 import type { EmployeesSearch } from '../employees/employeeRules';
@@ -82,13 +81,12 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
   const t = useT();
   const tp = useTp();
   const me = useMe();
-  const local = useIsLocalMode();
   const online = useOnline();
   const writable = useWritableFor(edited);
   const narrow = useMediaQuery(NARROW_QUERY);
-  const invoicing = useInvoicingShown(edited, local);
-  const taxMissing = useTaxDetailsMissing(edited, local);
-  const rows = profilePageRows(me, edited, { local, writable, invoicing: invoicing.shown, issuing: invoicing.issuing });
+  const invoicing = useInvoicingShown(edited);
+  const taxMissing = useTaxDetailsMissing(edited);
+  const rows = profilePageRows(me, edited, { writable, invoicing: invoicing.shown, issuing: invoicing.issuing });
   const ids = sectionIdsOf(rows);
   const shown: ProfileSection = section ?? 'details';
   const kept = search.back ? { back: search.back } : {};
@@ -124,7 +122,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
           ‹ {t('hosted.profilePage.back')}
         </Link>
         <header className="hp-you-head hp-profile-page-head">
-          {!local && <ProfileLogo profile={edited} />}
+          <ProfileLogo profile={edited} />
           <div className="hp-you-who">
             <h1 ref={heading} tabIndex={-1} className="hp-you-name" dir="auto">
               {edited.name}
@@ -326,15 +324,15 @@ function CategoriesPane({ edited }: { edited: HostedProfile }) {
 }
 
 /** MUT-1853: Business details carries the missing mark while the owner's issuing setup still lists the tax details. */
-function useTaxDetailsMissing(profile: HostedProfile, local: boolean): boolean {
-  const asks = !local && profile.type === 'BUSINESS' && profile.owned === true;
+function useTaxDetailsMissing(profile: HostedProfile): boolean {
+  const asks = profile.type === 'BUSINESS' && profile.owned === true;
   return taxIdentityMissing(useIssuingSetup(profile.id, asks).data);
 }
 
 /** Invoicing shows where issuing answers for the profile or the invoice inbox serves it (InvoicingEntryRow's rule). */
-function useInvoicingShown(profile: HostedProfile, local: boolean): { shown: boolean; value: string | null; pending: boolean; issuing: boolean; issuingPending: boolean } {
+function useInvoicingShown(profile: HostedProfile): { shown: boolean; value: string | null; pending: boolean; issuing: boolean; issuingPending: boolean } {
   // MUT-727: a Malafat firm's Partners and Bookkeepers ask too (the server's 404 hides it while the switch is off).
-  const asks = !local && (onMalafatFirm(profile) ? mayAskOnMalafatFirm(profile) : profile.type === 'BUSINESS' && profile.owned === true);
+  const asks = onMalafatFirm(profile) ? mayAskOnMalafatFirm(profile) : profile.type === 'BUSINESS' && profile.owned === true;
   const setup = useIssuingSetup(profile.id, asks);
   const inbox = useInvoiceInboxAvailability(profile).availability;
   if (!asks) return { shown: false, value: null, pending: false, issuing: false, issuingPending: false };

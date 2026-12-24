@@ -18,7 +18,6 @@ import { useCanIssue } from '../../data/issuingAccess';
 import { useBusinessTerms } from '../../i18n/BusinessTerms';
 import { useIncomeViewOpened } from '../../analytics/incomeViewOpened';
 import { useProfile, useWriteGate } from '../../session/me';
-import { useIsLocalMode } from '../../session/mode';
 import { DocumentsList } from '../views/DocumentsList';
 import { WithoutDocument } from '../../components/documentFirst/WithoutDocument';
 import { WrittenOff } from '../../components/documentFirst/WrittenOff';
@@ -74,14 +73,13 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
   const [issuing, setIssuing] = useState(false);
   // MUT-2141: with issue first on, Issue document leads the header and Record without document is the text button beside it.
   const first = useIssueFirstLead();
-  const local = useIsLocalMode();
-  useIncomeViewOpened(view, local);
+  useIncomeViewOpened(view);
   // MUT-2227: the State filter's To review, in place: the inbox's list (or To review's income view) under the same button.
   const toReview = layoutC && view === 'documents' && search.state === 'to-review';
   useIncomeListViewed('to-review', toReview);
   // MUT-2387: only on the document-first list, signed in, never for a submitter.
   const documentsShown = layoutC && view === 'documents' && !toReview;
-  const undocumented = useShowUndocumented('income', profile.id, documentsShown && !local && !isSubmitter(profile));
+  const undocumented = useShowUndocumented('income', profile.id, documentsShown && !isSubmitter(profile));
   // The entry whose drawer is open from the list, for what that drawer offers (issue or attach).
   const amounts = useIncomeAmounts(profile.id, { state: serverStateOf(docState) }, undocumented.on);
   const openedId = drawer.income ?? drawer.payment;

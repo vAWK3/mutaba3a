@@ -65,13 +65,10 @@ const COVERAGE_THRESHOLDS = {
 
 export default defineConfig({
   plugins: [react()],
-  // MUT-286: the portal's lazy local backend, as vite.config.ts maps it for the hosted build.
-  // node:crypto / node:async_hooks stay real here: tests run in Node, and platform-shim.test.ts checks the shims.
   resolve: {
     alias: {
-      '@mut/local-backend': fileURLToPath(new URL('./src/hosted/local/index.ts', import.meta.url)),
       // MUT-325: the signed-in Download (src/hosted/session/recordsExportContract.ts).
-      '@mut/records-export': fileURLToPath(new URL('./src/hosted/local/hostedExport.ts', import.meta.url)),
+      '@mut/records-export': fileURLToPath(new URL('./src/hosted/recordsExport/hostedExport.ts', import.meta.url)),
     },
   },
   test: {
@@ -95,7 +92,7 @@ export default defineConfig({
         'src/test/**',
         'src/main.tsx',
         'src/vite-env.d.ts',
-        // `src/**` also matches server/src/**, which src/hosted/local (MUT-286) imports; the server suite owns its coverage.
+        // `src/**` also matches server/src/**, which src/hosted/recordsExport imports; the server suite owns its coverage.
         'server/**',
       ],
     },

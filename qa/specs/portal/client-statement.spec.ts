@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { Download, Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
-import { OFFICE_A, customer, office, signedOutServer } from '../../support/portal';
+import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, apiError, customerSummary, daysAfter, payment, project, receivable, todayInJerusalem, dmy } from '../../support/portalApi';
 
 /**
@@ -194,58 +194,6 @@ test('An Arabic client and matter survive in the file, with Arabic headers and c
     // the matter's comma, quote and line break stay inside one quoted cell; the amounts and the date stay ASCII
     expect(text).toContain(`${ago(12)},الذمم المدينة,,"شعار, ""الشركة""\nالجديد","تصميم, ""الهوية""",800.00,,800.00\r\n`);
     expect(text).not.toMatch(/[٠-٩]/);
-  });
-});
-
-test('Signed out, on this device, the same download works and nothing is sent to a server', { tag: '@portal.client-statement.export-local' }, async ({ page, step }) => {
-  const server = await signedOutServer(page);
-
-  await step('Open the Owed list signed out, add 900.00 owed by a new client, and record 400.00 on it', async () => {
-    await page.goto('/');
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
-    await page.getByRole('button', { name: '+ Add income' }).first().click();
-    const drawer = page.getByRole('dialog', { name: 'New income' });
-    await drawer.getByRole('radio', { name: 'Owed' }).click();
-    await drawer.getByLabel('Amount').fill('900');
-    const client = drawer.getByLabel('Client');
-    await client.fill('Ramallah Bakery');
-    await drawer.getByRole('option', { name: /Add client.*Ramallah Bakery/ }).click();
-    await page.getByRole('dialog', { name: 'Add a client' }).getByRole('button', { name: 'Add', exact: true }).click();
-    await drawer.getByLabel('What was it for?').fill('Menu design');
-    await drawer.getByRole('button', { name: 'Save income' }).click();
-    await expect(drawer).toBeHidden();
-    const row = page.getByRole('table', { name: 'Owed' }).getByRole('row', { name: /Ramallah Bakery/ });
-    await row.getByRole('button', { name: /^Record payment for Ramallah Bakery/ }).click();
-    const pay = page.getByRole('dialog', { name: /Record payment/ });
-    await pay.getByLabel('Amount (ILS)').fill('400');
-    await pay.getByRole('button', { name: 'Record payment' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(row).toContainText('Partly received');
-  });
-
-  await step('Open the client and press Statement: signed out, only the spreadsheet', async () => {
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Customers' }).click();
-    await page.getByRole('link', { name: 'Ramallah Bakery' }).click();
-    await expect(page.getByTestId('ledger-card')).toBeVisible();
-    await page.getByRole('button', { name: 'Statement' }).click();
-    await expect(page.getByRole('dialog', { name: 'Statement' })).toBeVisible();
-    // MUT-665: the PDFs and the live link need the account; signed out the drawer has no format choice.
-    await expect(page.getByRole('dialog', { name: 'Statement' }).getByRole('radiogroup')).toHaveCount(0);
-  });
-
-  await step('Download: the file is built on this device, with the charge, the payment and the totals', async () => {
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog', { name: 'Statement' }).getByRole('button', { name: 'Download' }).click()]);
-    expect(download.suggestedFilename()).toMatch(/^statement-Ramallah-Bakery-all_\d{4}-\d{2}-\d{2}\.csv$/);
-    const { bytes, text } = await readDownload(download);
-    expect(hasBom(bytes)).toBe(true);
-    expect(text).toContain('Statement,Ramallah Bakery\r\n');
-    expect(text).toContain('Accounts receivable');
-    expect(text).toContain('Cash receipts');
-    expect(text).toContain('Total,,,,,900.00,400.00,500.00\r\n');
-  });
-
-  await step('Nothing reached the server', async () => {
-    expect(server.requests).toEqual([]);
   });
 });
 

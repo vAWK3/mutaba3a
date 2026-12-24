@@ -8,8 +8,6 @@ import type { Page, Request, Route } from '@playwright/test';
 
 /** PORTAL_LANGUAGE_KEY in src/hosted/i18n/HostedLanguageProvider.tsx */
 export const PORTAL_LANGUAGE_KEY = 'mutaba3a-portal-language';
-/** MODE_KEY in src/hosted/session/mode.ts (MUT-286): `remote` once this browser has used an account, `local` signed out. */
-export const MODE_KEY = 'mut-mode';
 
 const STAMP = '2026-10-01T09:00:00.000Z';
 export const OFFICE_A = '11111111-1111-4111-8111-111111111111';
@@ -235,7 +233,6 @@ export async function openSignedInPortal(
     path,
     handle,
     chooseLanguage = true,
-    mode = 'remote',
     beforeGoto,
   }: {
     profiles: StubProfile[];
@@ -245,12 +242,6 @@ export async function openSignedInPortal(
     handle?: PortalHandler;
     /** false: store no language choice, so the portal's own default and the account's locale apply (MUT-209, MUT-236). */
     chooseLanguage?: boolean;
-    /**
-     * MUT-286: `remote` (the default) is a browser that has used an account here before, so a 401 means "sign in
-     * again", not "use this device". Set only when the page has no hint yet, so the portal's own switch to local
-     * (sign-out, "Continue on this device") survives a reload. null: a first visit, with no hint at all.
-     */
-    mode?: 'remote' | 'local' | null;
     /** Runs after the portal's own catch-all /v1 route is registered and before the first navigation: a route added here wins over it. */
     beforeGoto?: () => Promise<void>;
   },
@@ -308,16 +299,6 @@ export async function openSignedInPortal(
     },
     [PORTAL_LANGUAGE_KEY, language] as const,
   );
-  if (mode) await page.addInitScript(
-    ([key, value]) => {
-      try {
-        if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
-      } catch {
-        // storage blocked: the portal asks the server once instead
-      }
-    },
-    [MODE_KEY, mode] as const,
-  );
   await beforeGoto?.();
   await page.goto(path);
   return stub;
@@ -330,17 +311,13 @@ export interface SignedOutServer {
   requests: string[];
 }
 
-/**
- * A browser with nobody signed in: the server answers 401 to everything and counts what it was asked (MUT-286; shared
- * since MUT-425). MUT-513: a 401 alone no longer chooses this device (the welcome asks), so this browser has already
- * chosen it (`mode: 'local'`) unless a spec passes `null` to open the first visit itself.
- */
-export async function signedOutServer(page: Page, language: 'en' | 'ar' | 'he' | null = 'en', mode: 'local' | null = 'local'): Promise<SignedOutServer> {
+/** A browser with nobody signed in: the server answers 401 to everything and counts what it was asked (MUT-286). */
+export async function signedOutServer(page: Page, language: 'en' | 'ar' | 'he' | null = 'en'): Promise<SignedOutServer> {
   const server: SignedOutServer = { requests: [] };
   await page.context().route('**/v1/**', async (route) => {
     const request = route.request();
-    // MUT-368 D1 / MUT-737: the public doors check (You › Account, the sign-in page) is answered like the real server, which never
-    // answers it 401; a 401 reads as an ended session and bounces to sign-in. It carries no record, so it is not counted.
+    // MUT-368 D1 / MUT-737: the sign-in page's public doors check is answered like the real server, which never answers it
+    // 401. It carries no record, so it is not counted.
     if (request.method() === 'GET' && new URL(request.url()).pathname === '/v1/self-service') {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CLOSED_DOORS) });
       return;
@@ -349,7 +326,6 @@ export async function signedOutServer(page: Page, language: 'en' | 'ar' | 'he' |
     await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: { code: 'UNAUTHENTICATED', message: 'Sign in' } }) });
   });
   if (language) await page.context().addInitScript(([key, value]) => localStorage.setItem(key, value), [PORTAL_LANGUAGE_KEY, language] as const);
-  if (mode) await page.context().addInitScript(([key, value]) => localStorage.getItem(key) === null && localStorage.setItem(key, value), [MODE_KEY, mode] as const);
   return server;
 }
 

@@ -1,3 +1,8 @@
+## MUT-2544, MUT-2548: the portal needs an account (2026-12-24)
+- `session/__tests__/auth-states.test.tsx`: a 401 on `/`, on `/?billing=true&step=subscribe`, on `/?guide=` and on a profile page, then signing in lands on exactly that; `/welcome` and `/carry-over`; sign out to the website in ar, en and he, in another tab, on a failed DELETE, and to sign-in in a build that names no website; an expired session unchanged; a stored `mut-mode` ignored.
+- `session/__tests__/{landingUrl,signedIn}.test.ts`; `recordsExport/__tests__/` (the Download, read back with the server codec's own decode); `scripts/__tests__/check-bundles.test.ts` (IndexedDB refused).
+- Release QA: `portal.signin.sign-out` (written, not run). Rows below that name `src/hosted/local/**`, `local-mode.test.tsx` or the `carry-over` app are history.
+
 ## Pay yourself (MUT-2452, ADR-750)
 - Routes (`routes-own-withdrawals.test.ts`): sole traders only, own records only, nothing of You on the business, the business's figures unchanged, You's income, the verdict and the monthly summary unchanged, both budgets, look-alike income.
 - Store contract (`store-contract-own-withdrawals.ts`), memory and Postgres: both sides, versions, export, account deletion. Signed out: `src/hosted/local/__tests__/ownWithdrawals.test.ts`.

@@ -4,14 +4,13 @@ import { trackDefaultProfileChosen } from '../analytics/portalAnalytics';
 import { api, type Me } from '../api/client';
 import { visibleProfiles } from '../data/visibleProfiles';
 import { ME_KEY, useMe } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { RadioCards } from './RadioCards';
 import { RowGroup } from './YouRows';
 
 /**
  * MUT-2124 (epic MUT-2120, ADR-638): Settings › Ways to log › Logging starts in. One radio list of the profiles the person
  * sees (a hidden Personal is not one), saved to the server at once: the choice is theirs, on every device, and `/`
- * opens it. Absent signed out (no account to keep it on) and with a single profile (nothing to choose). A failed save is
+ * opens it. Absent with a single profile (nothing to choose). A failed save is
  * said in place and the list keeps what the server has; the event goes out only once the server stored the pick.
  */
 const NAME = 'logging-starts-in';
@@ -20,7 +19,6 @@ const LABEL_ID = 'logging-starts-in-label';
 export function LoggingStartsInRows() {
   const t = useT();
   const me = useMe();
-  const local = useIsLocalMode();
   const queryClient = useQueryClient();
   const choose = useMutation({
     mutationFn: (profileId: string) => api.updateProfilePreferences({ defaultProfileId: profileId }),
@@ -31,7 +29,7 @@ export function LoggingStartsInRows() {
     },
   });
   const shown = visibleProfiles(me, me.profiles);
-  if (local || shown.length < 2) return null;
+  if (shown.length < 2) return null;
   const current = choose.isPending && choose.variables ? choose.variables : (me.user.defaultProfileId ?? '');
   return (
     <>

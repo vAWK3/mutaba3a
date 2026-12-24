@@ -3,7 +3,6 @@ import { useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, type SignImageKind, type HostedProfile, type IssuerDefaultsRequest, type IssuerDetails, type IssuerDetailsRequest, type IssuingNumberingRequest, type IssuingSetup, type Me } from '../api/client';
 import { profileKey, useMeOrNull, useOptionalProfile, useWriteGate } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { mayAskOnMalafatFirm, onMalafatFirm, returnToSetup } from './malafatFirm';
 import { canIssueOn } from './issuingAccess';
 import { issueFirstOn, type IssueFrom } from './issueFirst';
@@ -32,8 +31,8 @@ type InvoicingProfile = Pick<HostedProfile, 'type' | 'owned' | 'owners' | 'write
  * profile or one Malafat writes. Where the person created the profile, their own features already say it, so nothing is
  * asked; where someone else did (a co-owner, an accountant), only the server knows, so it is asked.
  */
-export function invoicingWorthAsking(profile: InvoicingProfile | null, me: Pick<Me, 'user'> | null, local: boolean): boolean {
-  if (local || !profile || !me) return false;
+export function invoicingWorthAsking(profile: InvoicingProfile | null, me: Pick<Me, 'user'> | null): boolean {
+  if (!profile || !me) return false;
   // MUT-727: a Malafat firm answers for its Partners and Bookkeepers (404 while MALAFAT_FIRM_ISSUING is off, which hides everything as before).
   if (onMalafatFirm(profile)) return mayAskOnMalafatFirm({ ...profile, role: profile.role ?? null });
   if (profile.type === 'PERSONAL') return false;
@@ -58,9 +57,9 @@ export function issuingEligible(profile: InvoicingProfile & Pick<HostedProfile, 
   return !!me?.user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS';
 }
 
-/** `invoicingWorthAsking` for the signed-in person, on this device's mode. */
+/** `invoicingWorthAsking` for the signed-in person. */
 export function useInvoicingWorthAsking(profile: InvoicingProfile | null): boolean {
-  return invoicingWorthAsking(profile, useMeOrNull(), useIsLocalMode());
+  return invoicingWorthAsking(profile, useMeOrNull());
 }
 
 export function useIssuingSetup(profileId: string, enabled = true) {
@@ -267,10 +266,9 @@ export interface IssueStartApi {
 export function useIssueStart(): IssueStartApi {
   const profile = useOptionalProfile();
   const me = useMeOrNull();
-  const local = useIsLocalMode();
   const offer = useOfferIssue();
   const navigate = useNavigate();
-  const asking = invoicingWorthAsking(profile, me, local);
+  const asking = invoicingWorthAsking(profile, me);
   const setup = useIssuingSetup(profile?.id ?? '', asking && !!profile);
   const { writable } = useWriteGate();
   const loading = !me || !profile || (asking && setup.isLoading);

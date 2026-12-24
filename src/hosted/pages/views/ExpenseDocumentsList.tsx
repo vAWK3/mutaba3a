@@ -18,7 +18,6 @@ import { issuingEligible, useIssuer } from '../../data/issuingQueries';
 import { canAddClient } from '../../data/incomeAffordances';
 import { isSubmitter } from '../../data/roleAccess';
 import { useShowUndocumented } from '../../data/showUndocumented';
-import { useIsLocalMode } from '../../session/mode';
 import { useMeOrNull, useProfile, useWriteGate } from '../../session/me';
 import { ExpensesNav } from '../expenses/ExpensesNav';
 import { bucketsShown, composeDocumentRows, type DocumentRow } from '../expenses/expenseDocumentRows';
@@ -49,8 +48,7 @@ export function ExpenseDocumentsList({ search, state, setSearch }: ExpenseDocume
   const wantBills = state !== 'paid';
   const wantPaid = state !== 'to-pay';
   const bills = useBills(profile.id, { status: undefined }, wantBills);
-  const local = useIsLocalMode();
-  const undocumented = useShowUndocumented('expenses', profile.id, !local && !isSubmitter(profile));
+  const undocumented = useShowUndocumented('expenses', profile.id, !isSubmitter(profile));
   const paid = useExpenses(profile.id, { from: search.from, to: search.to }, !undocumented.on, wantPaid);
   const exempt = useIssuer(profile.id, me !== null && issuingEligible(profile, me)).data?.dealerType === 'EXEMPT';
   const showVat = !exempt;

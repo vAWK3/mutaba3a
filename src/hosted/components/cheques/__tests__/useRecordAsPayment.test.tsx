@@ -20,7 +20,7 @@ function Host({ bills }: { bills: boolean }) {
   const record = useRecordAsPayment(profile, 'ILS', true);
   return (
     <>
-      <ChequeBlock profileId="org-1" direction="RECEIVED" currency="ILS" drafts={[OWN]} onChange={() => undefined} reader {...record.props} />
+      <ChequeBlock profileId="org-1" direction="RECEIVED" currency="ILS" drafts={[OWN]} onChange={() => undefined} {...record.props} />
       {record.sheet}
     </>
   );
