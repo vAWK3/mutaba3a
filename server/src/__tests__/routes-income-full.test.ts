@@ -176,3 +176,28 @@ describe('GET /v1/income/amounts?list=full (MUT-2539)', () => {
     expect((await w.get('&count=only')).count).toBe(4);
   });
 });
+
+describe('the export of the whole Income list (MUT-2539)', () => {
+  const exported = async (w: World, filters: Loose) => {
+    const started = await w.h.app.request('/v1/list-exports', json({ list: 'documents', format: 'csv', language: 'en', filters }, w.on));
+    expect(started.status, await started.clone().text()).toBeLessThan(300);
+    const { rows, ticket } = await read(started);
+    const csv = await (await w.h.app.request('/v1/list-exports/stream', json({ ticket }))).text();
+    return { rows, csv };
+  };
+
+  it('has the rows the page has for the same filters, entries and written off included', async () => {
+    const w = await setup();
+    const invoice = await w.issue();
+    await w.issue({ customerId: w.lina });
+    await w.income('owed', '300.00', '2026-11-02');
+    for (const [filters, query] of [[{}, ''], [{ customerId: w.rami }, `&customerId=${w.rami}`], [{ docType: 'TAX_INVOICE', state: 'unpaid' }, '&docType=TAX_INVOICE&state=unpaid']] as const) {
+      const out = await exported(w, { list: 'full', ...filters });
+      expect(out.rows, query).toBe((await w.get(query)).items.length);
+    }
+    const mine = await exported(w, { list: 'full', customerId: w.rami });
+    expect(mine.csv).toContain(String(invoice.displayNumber));
+    expect(mine.csv).toContain('Rami Haddad');
+    expect(mine.csv).not.toContain('Lina Saleh');
+  });
+});

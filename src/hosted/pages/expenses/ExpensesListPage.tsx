@@ -48,8 +48,9 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
   const profile = useProfile();
   const me = useMe();
   const { t } = useLanguage();
-  const { writable } = useWriteGate();
-  const canWriteBills = billsWritable(profile, writable);
+  const { writable: ungated } = useWriteGate();
+  const writable = ungated && profile.access.expenses === 'read-write';
+  const canWriteBills = billsWritable(profile, ungated);
   const canMove = writable && mayMoveExpensesFrom(profile) && hasOtherProfiles(me, profile.id);
   const movedToast = useExpenseMovedToast();
   const filters = expensesFiltersOf(search);
@@ -168,7 +169,7 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
       </QueryView>
       {search.newBill && canWriteBills && <NewBillDrawer profile={profile} onClose={closeOver} onCreated={(id) => openOver({ bill: id })} />}
       {search.bill && (
-        <BillDrawer key={search.bill} profile={profile} billId={search.bill} pane={search.billPane} canWrite={canWriteBills} readOnly={!writable} onPane={(billPane) => openOver({ bill: search.bill, billPane })} onClose={closeOver} onDeleted={closeOver} />
+        <BillDrawer key={search.bill} profile={profile} billId={search.bill} pane={search.billPane} canWrite={canWriteBills} readOnly={!ungated} onPane={(billPane) => openOver({ bill: search.bill, billPane })} onClose={closeOver} onDeleted={closeOver} />
       )}
       {(creating || search.expense) && (
         <ExpenseDrawer

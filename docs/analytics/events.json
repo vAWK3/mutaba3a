@@ -1,5 +1,5 @@
 {
-  "version": "2.269.0",
+  "version": "2.271.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -939,7 +939,7 @@
       "description": "MUT-2069 (epic MUT-2025, layout C, contract 2.164.0): on a business profile, the person opened the document-first list of Income or Expenses, or changed its segment. Once per page open and once per segment change. Never an amount, a name or a count.",
       "properties": {
         "page": { "type": "enum", "values": ["income", "expenses"], "description": "Which page's list." },
-        "state": { "type": "enum", "values": ["all", "to_collect", "collected", "to_pay", "paid", "to_review"], "description": "The segment shown: all, or To collect / Collected / To review (MUT-2227, in place) on Income, To pay / Paid on Expenses." }
+        "state": { "type": "enum", "values": ["all", "to_collect", "collected", "to_pay", "paid", "to_review", "to_issue", "written_off"], "description": "The segment shown: all, or To collect / Collected / To review (MUT-2227, in place) / To issue / Written off (MUT-2539, contract 2.271.0) on Income, To pay / Paid on Expenses." }
       }
     },
     "money_bucket_opened": {
@@ -2546,8 +2546,8 @@
       }
     },
     "list_filtered": {
-      "emitters": ["ios", "android"],
-      "description": "MUT-1988 (epic MUT-1986, contract 2.156.0): the search or filters of the phone's Expenses or Income page settled on a result: sent once per settled query, after its results land, never per keystroke. Which controls are on, never a value, a name, the query text or an amount.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1988 (epic MUT-1986, contract 2.156.0): the search or filters of the Expenses or Income page (the phone's; the portal's too since MUT-2539, contract 2.271.0) settled on a result: sent once per settled query, after its results land, never per keystroke. Which controls are on, never a value, a name, the query text or an amount.",
       "properties": {
         "page": { "type": "enum", "values": ["expenses", "income"], "description": "Which page." },
         "segment": { "type": "enum", "values": ["income", "documents", "none"], "description": "The Income page's segment (`none` on Expenses)." },
