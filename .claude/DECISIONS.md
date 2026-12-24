@@ -552,6 +552,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-766 | Custom document types: Makhzan owns one list per business that asks (the accountant's office, `AccountantGrant.officeOrganizationId`); a profile keeps a copy of the types it uses (MUT-2400, epic MUT-1840), 2026-12-24 | Accepted. Basel, 2026-12-24. Dark until MUT-2398 connects Makhzan. The number is re-checked at merge (765 is MUT-2546's). | 2026-12-24 |
 | ADR-767 | Approval notices to approvers and to the sender, outside the one-a-day push limit (MUT-2525, epic MUT-2509; amends ADR-531), 2026-12-24 | Accepted (daily-limit exception: Basel, 2026-12-24). Built, off. The texts wait for Basel. The number is re-checked at merge. | 2026-12-24 |
 | ADR-770 | A delivery note marked "not for invoice" is a row beside the note, cleared by its invoice (MUT-2568, epic MUT-2445; applies ADR-763), 2026-12-24 | Accepted. Basel, 2026-12-24. Built behind `portal_nav`, off by default. | 2026-12-24 |
+| ADR-780 | An approved month of hours is filed to one accountant's access, sealed, and never shown to the business (MUT-2431, epic MUT-1747; builds on ADR-395, ADR-396, ADR-518, ADR-547, ADR-565, ADR-628), 2026-12-25 | Proposed (planner, MUT-2431). The number is re-checked at merge. | 2026-12-25 |
 <!-- index:end -->
 
 ---
@@ -13429,3 +13430,21 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 5. `/firm-invite*` joins the iOS association file only with `PHONE_NAV` on: an installed app without the route would swallow the link.
 
 **Override log.** **ADR-352** (no names on the lock screen): this push names the business, never the person. *Why:* "Someone joined" alone does not say where, for someone with two businesses.
+
+## ADR-780: An approved month of hours is filed to one accountant's access, sealed, and never shown to the business (MUT-2431, epic MUT-1747; builds on ADR-395, ADR-396, ADR-518, ADR-547, ADR-565, ADR-628), 2026-12-25
+
+**Status:** Proposed (planner, MUT-2431). The number is re-checked at merge.
+
+**Context.** Mthool files the approved month to the accountant's desk (MTHOOL-38), with sick periods by date. Basel, 2026-12-23: an owner who doesn't hold Mthool's HR manager role may not read the sick fields, so MTB3A keeps them from the profile's owner and co-owners and shows them to the accountant office only.
+
+**Decision.**
+1. **The contract is `docs/contracts/payroll-hours.md`.** Not a ledger event and not `ledger:post`: a scope of its own, `payroll:file`, for the app's service token only.
+2. **No figure reaches the business, sick or not.** Days worked beside vacation and unpaid leave give the sick days by subtraction. The owner's payroll door has no hours route. An accountant who also has a role in the business is refused too.
+3. **Filed to one access.** A filing carries the accountant grant it was sent to, and only people working through it read it. An owner picks the accountant, so without this they could end the access, invite a second address of their own, and read every past month.
+4. **Sealed as one value** with the payroll key (`PAYROLL_PII_KEY`, its own context). A query, export, log or operator tool that forgets the rule gets ciphertext. A keyed digest answers "same figures?".
+5. **Only the current version is kept.** The one thing kept of the version before is the earlier value of the figures that changed, inside the sealed value, for the accountant.
+6. **State is derived, announced by comparison.** Payslip and expense already say it (ADR-628 d7). A reconcile compares what is true with what was last announced and records the event: after a payslip write, and every minute for the rest. No expense write path learns about payroll.
+
+**Alternatives rejected.** *Hide only the sick fields from the owner:* leaks by subtraction. *An event at each expense write:* the expense changes from many places (edit, statement match, delete, move), and one missed is a month stuck on Paid. *Keep every version:* more health data than the work needs; Mthool has the history.
+
+**Consequences.** One table, additive. The app must confirm who receives the month. A payslip's own PDF usually prints sick days, and the owner can open payslips (ADR-395): that is Basel's to settle, not this decision's.
