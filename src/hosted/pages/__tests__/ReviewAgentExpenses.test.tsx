@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { ORG_A, emptyProfileRoutes, me, ok, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
+import { ORG_A, emptyProfileRoutes, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { REVIEW_ID, reviewItem } from './reviewFixtures';
 
@@ -85,5 +85,20 @@ describe('To review: expenses from Claude', () => {
     fireEvent.click(within(ask).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(api.count(`DELETE /v1/expenses/${REVIEW_ID[1]}`)).toBe(1));
     await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('agent_expense_reviewed', { action: 'delete', count: 1 }));
+  });
+});
+
+describe('To review: checking an expense from Claude (MUT-2553)', () => {
+  it('opens with the business’s VAT field', async () => {
+    const business = me([profile({ business: true, writerOfRecord: null, access: { payments: 'read-write', capture: 'read-write', expenses: 'read-write' } })]);
+    business.user.features = ['review_inbox'];
+    const { user } = portal([agent(1)], {
+      'GET /v1/me': () => ok(business),
+      [`GET /v1/expenses/${REVIEW_ID[1]}`]: () => ok({ id: REVIEW_ID[1], occurredOn: '2026-10-05', amount: '86.00', currency: 'ILS', title: 'Vendor 1', categoryId: null, customerId: null, projectId: null, vendor: 'Vendor 1', notes: null, receipts: [], version: 1, createdAt: '', updatedAt: '' }),
+      'GET /v1/expense-categories': () => ok({ items: [], nextCursor: null }),
+    });
+    const group = await screen.findByRole('region', { name: 'Expenses from Claude' });
+    await user.click(within(group).getByRole('button', { name: 'Vendor 1' }));
+    expect(await within(await screen.findByRole('dialog')).findAllByText(/VAT/)).not.toHaveLength(0);
   });
 });

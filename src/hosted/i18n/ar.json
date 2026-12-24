@@ -642,6 +642,7 @@
       }
     },
     "profilePage": {
+      "noAccess": "لا يمكنك فتح هذه الصفحة",
       "sections": {
         "details": "التفاصيل",
         "business": "تفاصيل المصلحة",

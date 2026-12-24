@@ -8,8 +8,8 @@ import { invalidateExpenses } from './expenseQueries';
 
 export const monthCloseKey = (profileId: string) => profileKey(profileId, 'month-close');
 
-export function useMonthClose(profileId: string, enabled = true) {
-  return useQuery({ queryKey: monthCloseKey(profileId), queryFn: ({ signal }) => api.monthClose(profileId, signal), enabled, retry: false });
+export function useMonthClose(profileId: string, enabled = true, fresh = false) {
+  return useQuery({ queryKey: monthCloseKey(profileId), queryFn: ({ signal }) => api.monthClose(profileId, signal), enabled, retry: false, ...(fresh ? { refetchOnMount: 'always' as const } : {}) });
 }
 
 function useRefresh(profileId: string) {

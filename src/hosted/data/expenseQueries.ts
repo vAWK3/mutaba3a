@@ -245,6 +245,8 @@ export function invalidateExpenses(queryClient: ReturnType<typeof useQueryClient
   queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'summary', 'activity') });
   // MUT-268: an expense's date, amount, category or very existence moves it in or out of groups (membership is computed when read).
   void invalidateGroups(queryClient, profileId);
+  // MUT-2553: an entry saved over a project's page moves its figures and rows.
+  void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'projects-v2') });
 }
 
 export function useCreateExpense(profileId: string) {

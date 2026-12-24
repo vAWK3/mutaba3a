@@ -19,6 +19,8 @@ export function invalidateIncome(queryClient: ReturnType<typeof useQueryClient>,
   }
   // MUT-2387: the Income list with undocumented amounts.
   void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'documents-due', 'income-amounts') });
+  // MUT-2553: a project's page shows these entries too.
+  void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'projects-v2') });
 }
 
 /**

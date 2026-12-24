@@ -173,7 +173,8 @@ function Body({ view, token, invite, email, onSignup, onOutcome, onRetry }: Body
       return (
         <section className="hp-two-panel-form">
           <h1>{t('hosted.accountantInvite.signInToContinue.title')}</h1>
-          <SignInToAccept />
+          {/* MUT-2553: the invitation is used up, so signing in goes to the profile it opened */}
+          <SignInToAccept next={`/p/${view.profileId}`} />
         </section>
       );
   }
@@ -186,10 +187,10 @@ function invitedLine(t: (key: string, vars?: Record<string, string>) => string, 
 }
 
 /** The sign-in round trip comes back here; the token waits in this tab's storage. */
-function SignInToAccept({ secondary = false }: { secondary?: boolean }) {
+function SignInToAccept({ secondary = false, next = INVITE_PATH }: { secondary?: boolean; next?: string }) {
   const { t } = useLanguage();
   return (
-    <Link to="/sign-in" search={{ next: INVITE_PATH }} className={`btn ${secondary ? 'btn-secondary' : 'btn-primary'} btn-md hp-block`}>
+    <Link to="/sign-in" search={{ next }} className={`btn ${secondary ? 'btn-secondary' : 'btn-primary'} btn-md hp-block`}>
       {t('hosted.ownerInvite.signIn')}
     </Link>
   );
@@ -219,6 +220,9 @@ function EndedCard({ ended, inviter }: { ended: boolean; inviter: string | null 
       <Scene name={ended ? 'link-expired' : 'link-closed'} motion="drop-in" />
       <h1>{t(ended ? 'hosted.ownerInvite.endedTitle' : 'hosted.ownerInvite.goneTitle')}</h1>
       <p className="hp-setup-lead">{inviter ? t('hosted.ownerInvite.askAgain', { inviter }) : t('hosted.ownerInvite.askAgainNoName')}</p>
+      <Link to="/" className="btn btn-secondary btn-md hp-block">
+        {t('hosted.ownerInvite.back')}
+      </Link>
     </section>
   );
 }
@@ -384,7 +388,7 @@ function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invit
     } catch {
       // The account exists now: never a second signup
       forgetOwnerInviteForTab();
-      onOutcome({ kind: 'signInToContinue' });
+      onOutcome({ kind: 'signInToContinue', profileId });
     }
   }
 

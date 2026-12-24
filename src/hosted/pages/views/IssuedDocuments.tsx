@@ -1,3 +1,4 @@
+import { useHistoryBack } from '../../components/useHistoryBack';
 import { RecordQuestionSection } from '../../inquiries/RecordQuestionSection';
 import { buyerName } from '../../data/buyerName';
 import { useEffect, useRef, useState } from 'react';
@@ -217,6 +218,9 @@ function rememberSendAfterIssue(documentId: string): void {
 
 /** One issued document: the PDF, what's still owed, and what can follow it. It never changes. */
 export function IssuedDocumentPage({ profile, documentId, justIssued, embedded = false }: { profile: HostedProfile; documentId: string; justIssued: boolean; /** In the list's panel: no back link (the panel closes). */ embedded?: boolean }) {
+  // MUT-2553: a document just issued goes to the list: Back over history would reopen the form that made it.
+  const historyBack = useHistoryBack();
+  const back = justIssued ? null : historyBack;
   const { t, language } = useLanguage();
   const navigate = useNavigate();
   const doc = useIssuedDocument(profile.id, documentId);
@@ -474,11 +478,11 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
           rail={
             <>
               {!embedded && (
-                <Link className="hp-link hp-sharing-back" to={`/p/${profile.id}/owed`} search={{ ...lastDocumentsList(profile.id), view: 'documents' } as never}>
+                <Link className="hp-link hp-sharing-back" to={`/p/${profile.id}/owed`} search={{ ...lastDocumentsList(profile.id), view: 'documents' } as never} {...(back ? { onClick: back } : {})}>
                   <span className="hp-sharing-back-arrow" aria-hidden="true">
                     ‹
                   </span>{' '}
-                  {t('hosted.issue.backToList')}
+                  {t(back ? 'common.back' : 'hosted.issue.backToList')}
                 </Link>
               )}
               {justIssued && (
@@ -703,11 +707,11 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   return (
     <article className="hp-issued-doc-page" aria-labelledby="hp-issued-doc-title">
       {!embedded && (
-        <Link className="hp-link hp-sharing-back" to={`/p/${profile.id}/owed`} search={{ ...lastDocumentsList(profile.id), view: 'documents' } as never}>
+        <Link className="hp-link hp-sharing-back" to={`/p/${profile.id}/owed`} search={{ ...lastDocumentsList(profile.id), view: 'documents' } as never} {...(back ? { onClick: back } : {})}>
           <span className="hp-sharing-back-arrow" aria-hidden="true">
             ‹
           </span>{' '}
-          {t('hosted.issue.backToList')}
+          {t(back ? 'common.back' : 'hosted.issue.backToList')}
         </Link>
       )}
       {justIssued && (

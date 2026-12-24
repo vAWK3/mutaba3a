@@ -99,6 +99,7 @@ function FromToken({ token }: { token: string }) {
   });
   const [outcome, setOutcome] = useState<FirmInviteOutcome | null>(null);
   const [existing, setExisting] = useState(false);
+  const [created, setCreated] = useState(false);
 
   const signedIn = me.isPending ? null : Boolean(me.data);
   if (outcome) return <Refused outcome={outcome} onRetry={() => setOutcome(null)} />;
@@ -108,7 +109,8 @@ function FromToken({ token }: { token: string }) {
   const invite = check.data;
   const shown: Shown = { invitationId: invite.invitationId, firm: invite.firmName, role: invite.role, inviter: invite.inviterName, expiresAt: invite.expiresAt };
   if (signedIn) return <JoinCard shown={shown} onOutcome={setOutcome} />;
-  if (invite.account === 'new' && !existing) return <NewAccount invite={invite} token={token} shown={shown} onExisting={() => setExisting(true)} onOutcome={setOutcome} />;
+  if (created) return <SignInFirst shown={shown} next={`${INVITE_PATH}?id=${shown.invitationId}`} />;
+  if (invite.account === 'new' && !existing) return <NewAccount invite={invite} token={token} shown={shown} onExisting={() => setExisting(true)} onCreated={() => { forgetInviteForTab(); setCreated(true); }} onOutcome={setOutcome} />;
   return <SignInFirst shown={shown} />;
 }
 
@@ -127,13 +129,13 @@ function Heading({ shown }: { shown: Shown }) {
 }
 
 /** An address that has an account: sign in, and the round trip comes back here with the token waiting in this tab. */
-function SignInFirst({ shown }: { shown: Shown }) {
+function SignInFirst({ shown, next = INVITE_PATH }: { shown: Shown; next?: string }) {
   const { t } = useLanguage();
   return (
     <section className="hp-two-panel-form">
       <Heading shown={shown} />
       <div className="hp-two-panel-actions">
-        <Link to="/sign-in" search={{ next: INVITE_PATH }} className="btn btn-primary btn-md hp-block">
+        <Link to="/sign-in" search={{ next }} className="btn btn-primary btn-md hp-block">
           {t('hosted.firmInvite.signIn')}
         </Link>
       </div>
@@ -143,7 +145,7 @@ function SignInFirst({ shown }: { shown: Shown }) {
 
 // ---- A new address: set a password ------------------------------------------------------------------------------
 
-function NewAccount({ invite, token, shown, onExisting, onOutcome }: { invite: FirmInvitationCheck; token: string; shown: Shown; onExisting: () => void; onOutcome: (outcome: FirmInviteOutcome) => void }) {
+function NewAccount({ invite, token, shown, onExisting, onCreated, onOutcome }: { invite: FirmInvitationCheck; token: string; shown: Shown; onExisting: () => void; onCreated: () => void; onOutcome: (outcome: FirmInviteOutcome) => void }) {
   const { t, language } = useLanguage();
   const tp = useTp();
   const ids = useId();
@@ -181,7 +183,13 @@ function NewAccount({ invite, token, shown, onExisting, onOutcome }: { invite: F
         acceptedTermsVersion: terms.version,
         ...(displayName ? { displayName } : {}),
       });
-      const me = await api.signIn({ email: created.email, password });
+      let me;
+      try {
+        me = await api.signIn({ email: created.email, password });
+      } catch {
+        // MUT-2553: the link is used up once the account exists; sign in, and the invitation waits under /v1/me.
+        return onCreated();
+      }
       // Whatever another person's session left is dropped; /v1/me is replaced in place so this page's own reading of it updates
       queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'firmInvite' && query.queryKey[0] !== ME_KEY[0] });
       queryClient.setQueryData(ME_KEY, me);
@@ -357,6 +365,16 @@ function JoinCard({ shown, onOutcome }: { shown: Shown; onOutcome: (outcome: Fir
 
 const DEAD_KEY: Record<DeadState, string> = { expired: 'expired', used: 'used', revoked: 'revoked', invalid: 'invalid' };
 
+/** MUT-2553: an invitation that can't be used still leads somewhere. */
+function HomeButton() {
+  const { t } = useLanguage();
+  return (
+    <Link to="/" className="btn btn-secondary btn-md hp-block" onClick={forgetInviteForTab}>
+      {t('hosted.ownerInvite.back')}
+    </Link>
+  );
+}
+
 function Refused({ outcome, onRetry }: { outcome: FirmInviteOutcome; onRetry: () => void }) {
   const { t } = useLanguage();
   const tp = useTp();
@@ -366,6 +384,7 @@ function Refused({ outcome, onRetry }: { outcome: FirmInviteOutcome; onRetry: ()
       <section className="hp-two-panel-ended" role="status" data-state={outcome.state}>
         <Scene name="link-closed" motion="drop-in" />
         <h1>{t(`hosted.firmInvite.gone.${DEAD_KEY[outcome.state]}`)}</h1>
+        <HomeButton />
       </section>
     );
   }
@@ -383,6 +402,7 @@ function Refused({ outcome, onRetry }: { outcome: FirmInviteOutcome; onRetry: ()
     return (
       <section className="hp-two-panel-ended" role="alert" data-state="full">
         <h1>{outcome.inviter ? t('hosted.firmInvite.full', { firm: outcome.firm ?? '', name: outcome.inviter }) : t('hosted.firmInvite.fullNoName', { firm: outcome.firm ?? '' })}</h1>
+        <HomeButton />
       </section>
     );
   }
