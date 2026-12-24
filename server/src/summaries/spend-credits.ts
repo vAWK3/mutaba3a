@@ -26,8 +26,8 @@ export function spendCreditRows(credits: readonly ExpenseCreditInRange[]): Spend
 }
 
 /** The spend rows of a range: expenses, then the credits dated in it (optionally only one client's or project's). */
-export function withSpendCredits<T>(expenses: readonly T[], credits: readonly ExpenseCreditInRange[], only: { customerId?: string | undefined; projectId?: string | undefined } = {}): Array<T | SpendCreditRow> {
-  const rows = spendCreditRows(credits).filter((r) => (only.customerId === undefined || r.customerId === only.customerId) && (only.projectId === undefined || r.projectId === only.projectId));
+export function withSpendCredits<T>(expenses: readonly T[], credits: readonly ExpenseCreditInRange[], only: { customerId?: string | undefined; projectId?: string | undefined; vendorId?: string | undefined; categoryId?: string | undefined } = {}): Array<T | SpendCreditRow> {
+  const rows = spendCreditRows(credits).filter((r) => (only.customerId === undefined || r.customerId === only.customerId) && (only.projectId === undefined || r.projectId === only.projectId) && (only.vendorId === undefined || r.vendorId === only.vendorId) && (only.categoryId === undefined || r.categoryId === only.categoryId));
   return [...expenses, ...rows];
 }
 

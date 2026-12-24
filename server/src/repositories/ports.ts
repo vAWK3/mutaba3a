@@ -1,3 +1,4 @@
+import type { DeliveryNoteRefusal } from '../issuing/delivery-note-invoice.js';
 import type { DocumentSearch } from '../accountants/document-search.js';
 import type { GoalEntryKind } from '../savings-goals/plan.js';
 import type { CollectionPushLogRepository } from '../collections/push.js';
@@ -9329,6 +9330,8 @@ export interface IssueDocumentInput {
    * (unique per schedule and date) and refuses a second (`repeat_issued`); a skipped date becomes issued.
    */
   fromRepeat?: { scheduleId: string; date: IsoDate } | null;
+  /** MUT-2539 (ADR-763): the delivery note this invoice bills (`NOTE_INVOICE_TYPES`); stored as the document's `originalId`. */
+  deliveryNoteId?: string | null;
   /** 330: the tax invoice or invoice-receipt it credits. */
   originalId: string | null;
   /**
@@ -9517,7 +9520,9 @@ export type IssueResult =
    * MUT-2167 (ADR-642): a tax invoice (305) for a receipt was refused: the receipt pays an invoice or Owed already, its
    * money was reversed, a tax invoice documents it already, or the 305's currency or amount is not the receipt's.
    */
-  | { kind: 'original_refused'; reason: OriginalRefusal };
+  | { kind: 'original_refused'; reason: OriginalRefusal }
+  /** MUT-2539 (ADR-763): the delivery note is missing (or another customer's), cancelled, or a live invoice bills it already. */
+  | { kind: 'delivery_note_refused'; reason: DeliveryNoteRefusal };
 
 /** MUT-2167 (ADR-642): why a tax invoice can't document (or, MUT-2168, bill) the document it names. */
 export type OriginalRefusal = 'RECEIPT_PAYS_INVOICE' | 'RECEIPT_REVERSED' | 'RECEIPT_ALREADY_DOCUMENTED' | 'CURRENCY_MISMATCH' | 'AMOUNT_MISMATCH' | 'REQUEST_SETTLED';
@@ -9617,8 +9622,8 @@ export type CancelPaymentRequestResult =
  * rest, the due date, the title, what a payment no longer holds (allocations and refunds) and the client's name.
  */
 export interface DueInputsRecord extends DocumentsDueInput {
-  receivables: ReadonlyArray<DueReceivableInput & { writtenOffMinor: bigint; dueDate: IsoDate; title: string | null; customerName: string | null }>;
-  payments: ReadonlyArray<DuePaymentInput & { allocatedMinor: bigint; customerName: string | null }>;
+  receivables: ReadonlyArray<DueReceivableInput & { writtenOffMinor: bigint; projectId: string | null; dueDate: IsoDate; title: string | null; customerName: string | null }>;
+  payments: ReadonlyArray<DuePaymentInput & { allocatedMinor: bigint; projectId: string | null; customerName: string | null }>;
 }
 
 export interface IssuedDocumentFilter {
@@ -9645,6 +9650,13 @@ export interface IssuedDocumentFilter {
   amountRange?: AmountRange;
   /** MUT-2069 (layout C): only the documents that each stand for one amount (`standsForAmount`, issuing/billing-documents.ts). */
   billing?: boolean;
+  /**
+   * MUT-2539 (ADR-763): the delivery notes still to invoice (`delivery-note-invoice.ts`): `with` adds them to what `billing`
+   * keeps, `only` keeps nothing else.
+   */
+  notesToInvoice?: 'with' | 'only';
+  /** MUT-2539: the bills on these Owed (the written-off ones), kept alone or left out. */
+  onOwed?: { ids: readonly string[]; mode: 'only' | 'without' };
 }
 
 export interface IssuedNumberGap {

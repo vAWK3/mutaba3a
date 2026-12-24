@@ -81,6 +81,8 @@ async function chainsOf(store: FlowStore, organizationId: string, start: readonl
   const graph: Graph = { records: new Map(start.map((d) => [d.id, d])), parents: new Map() };
   await walkUp(store, organizationId, graph, start);
   await walkDown(store, organizationId, graph, CHAIN_LIMIT * start.length);
+  // MUT-2539 (ADR-763): a delivery note an invoice names carries no money, so it is not a step of the money chain.
+  for (const [id, parent] of graph.parents) if (graph.records.get(parent.id)?.docType === 'DELIVERY_NOTE') graph.parents.delete(id);
   const derived = await deriveStates(store, organizationId, [...graph.records.values()], today);
   const nodes = new Map<string, ChainNode>();
   for (const { document: d, state, quote } of derived) {

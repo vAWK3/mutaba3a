@@ -457,6 +457,7 @@ import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, owedPaidBy, paidByOf, standsForAmount, type MoneyDocument } from '../issuing/billing-documents.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
+import { deliveryNoteRefusal, isLiveNoteInvoice, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
 import { billsRequestShare, hasNoOwnOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, receiptPaymentIds, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
@@ -3071,6 +3072,7 @@ export class MemoryLedgerStore implements LedgerStore {
           externalInvoice: this.hasLiveExternal(organizationId, 'RECEIVED', p.id),
           allocations: this.liveAllocations(p.id),
           allocatedMinor: p.allocatedMinor,
+          projectId: p.projectId ?? null,
           customerName: p.customerId ? (this.custs.get(p.customerId)?.name ?? null) : null,
         }));
       // MUT-1296: the switch rides along; documentsDue answers nothing while it is on.
@@ -3227,11 +3229,23 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-1641: the documents the list's non-status filters keep. */
   private issuedFiltered(organizationId: string, filter: IssuedDocumentFilter): IssuedDocumentRecord[] {
     const billing = filter.billing ? this.billingIds(organizationId) : null;
+    const { notesToInvoice, onOwed } = filter;
+    const toInvoice = (d: IssuedDocumentRecord) => d.docType === 'DELIVERY_NOTE' && !this.issuedCancellations.has(d.id) && !this.invoicesOfNote(d).some(isLiveNoteInvoice);
+    const kept = (d: IssuedDocumentRecord) => (notesToInvoice === 'only' ? toInvoice(d) : !billing || billing.has(d.id) || (notesToInvoice === 'with' && toInvoice(d)));
+    const owed = new Set(onOwed?.ids ?? []);
     return [...this.issuedDocMap.values()]
       .filter((d) => d.organizationId === organizationId && (!filter.docType || d.docType === filter.docType) && (!filter.customerId || d.customerId === filter.customerId) && (!filter.projectId || d.projectId === filter.projectId))
       .filter((d) => (!filter.currency || d.currency === filter.currency) && (!filter.from || d.documentDate >= filter.from) && (!filter.to || d.documentDate <= filter.to))
       .filter((d) => !filter.amountRange || inAmountRange(d.grossMinor, filter.amountRange))
-      .filter((d) => !billing || billing.has(d.id));
+      .filter(kept)
+      .filter((d) => !onOwed || (BILL_DOC_TYPES.includes(d.docType) && owed.has(d.receivableId ?? d.shareReceivableId ?? '')) === (onOwed.mode === 'only'));
+  }
+
+  /** MUT-2539 (ADR-763): the documents that name a delivery note, as `isLiveNoteInvoice` reads them. */
+  private invoicesOfNote(note: Pick<IssuedDocumentRecord, 'id' | 'organizationId'>): NoteInvoice[] {
+    return [...this.issuedDocMap.values()]
+      .filter((d) => d.organizationId === note.organizationId && d.originalId === note.id)
+      .map((d) => ({ docType: d.docType, grossMinor: d.grossMinor, creditedMinor: this.creditedOn(d), cancelled: this.issuedCancellations.has(d.id) }));
   }
 
   /** MUT-2069: the ids of the profile's documents that stand for an amount (`standsForAmount`; Postgres: `billingWhere`). */
@@ -3471,6 +3485,7 @@ export class MemoryLedgerStore implements LedgerStore {
       writtenOffMinor: r.writtenOffMinor ?? 0n,
       dueDate: r.dueDate,
       title: r.title,
+      projectId: r.projectId ?? null,
       customerName: this.custs.get(r.customerId)?.name ?? null,
       postingDate: r.postingDate,
       notForInvoice: r.notForInvoice,
@@ -3664,6 +3679,11 @@ export class MemoryLedgerStore implements LedgerStore {
         return { kind: 'exceeds_outstanding', outstandingMinor };
       }
       originalReceivable = r;
+    }
+    if (input.deliveryNoteId) {
+      const note = docs.find((d) => d.id === input.deliveryNoteId);
+      const refusal = deliveryNoteRefusal(note ? { docType: note.docType, customerId: note.customerId, cancelled: this.issuedCancellations.has(note.id) } : null, note ? this.invoicesOfNote(note) : [], input.customerId);
+      if (refusal) return refusal;
     }
     const fromReceivable = input.fromEntry?.kind === 'receivable' ? this.recs.get(input.fromEntry.id) : undefined;
     const fromPayment = input.fromEntry?.kind === 'payment' ? this.pays.get(input.fromEntry.id) : undefined;
@@ -3886,7 +3906,7 @@ export class MemoryLedgerStore implements LedgerStore {
       style: input.style,
       ink: input.ink,
       notes: input.notes,
-      originalId: input.originalId ?? input.appliesToDocumentId,
+      originalId: input.originalId ?? input.appliesToDocumentId ?? input.deliveryNoteId ?? null,
       paymentDetails: input.payment ? { ...input.payment } : null,
       paymentLines: paymentLineRows(lineInputsOf(input), this.lineLinksOf(links)),
       // MUT-1322 (ADR-705): set only when there is some (records before it read absent as none).

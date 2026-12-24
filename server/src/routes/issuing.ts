@@ -23,6 +23,7 @@ import { countIssuingRefusals, logIssuingRefusals, SILENT_ISSUING_EVENTS, surfac
 import { PDFDocument } from 'pdf-lib';
 import { familyOf } from '../business-brand/page-layout.js';
 import { ISSUER_LOGO_MAX_BYTES, logoTypeOf, saveBusinessLogo } from '../business-brand/logo.js';
+import { billsDeliveryNote } from '../issuing/delivery-note-invoice.js';
 import { ApiError, signingFailureCause } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { assertLive, DEFAULT_COUNTRY } from '../issuing/jurisdictions.js';
@@ -828,6 +829,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         ...((await featureOn(c, store, 'issued_iqr')) ? { hasIqr: true } : {}),
         ...(conversion ? { fromQuote: conversion.input } : {}),
         ...(body.fromRepeat ? { fromRepeat: { scheduleId: body.fromRepeat.scheduleId, date: body.fromRepeat.date } } : {}),
+        ...(body.fromDeliveryNote ? { deliveryNoteId: body.fromDeliveryNote } : {}),
         originalId: body.originalId ?? null,
         paidPart: paidPartOf(body, documentDate, todayFor(organization, now)),
         payment,
@@ -937,6 +939,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           // MUT-2194 (ADR-642): a part of a tax invoice that bills a transaction invoice can't be credited.
           if (body.docType === 'CREDIT_NOTE') throw validationError(result.reason, 'A credit note on a tax invoice for a transaction invoice is for all of it', { field: 'lines' });
           throw originalRefusedError(result.reason);
+        case 'delivery_note_refused':
+          if (result.reason === 'DELIVERY_NOTE_NOT_FOUND') throw new ApiError('NOT_FOUND', 'No such delivery note for this customer', { field: 'fromDeliveryNote' });
+          throw new ApiError('CONFLICT', result.reason === 'DELIVERY_NOTE_CANCELLED' ? 'This delivery note is cancelled' : 'This delivery note already has its invoice', { field: 'fromDeliveryNote', reason: result.reason });
         case 'repeat_issued':
           throw new ApiError('CONFLICT', 'This date was already issued', { reason: 'REPEAT_ALREADY_ISSUED', documentId: result.documentId });
         case 'plan_limit': {
@@ -1370,6 +1375,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     needs(facts.hasExitTime || body.exitTime === undefined, 'exitTime', 'only a delivery note has an exit time');
     needs(facts.hasUnit || body.lines.every((l) => l.unit === undefined), 'unit', 'only a delivery note\'s lines carry a unit');
     needs(facts.pricesOptional || body.lines.every((l) => l.unitPrice !== undefined), 'unitPrice', 'every line of this document needs a price');
+    // MUT-2539 (ADR-763): the invoice made from a delivery note stands on nothing else.
+    needs(!body.fromDeliveryNote || (billsDeliveryNote(body.docType) && !body.fromEntry && !body.fromQuote && !body.fromRepeat && !body.appliesToDocumentId), 'fromDeliveryNote', 'an invoice, a payment request or an invoice-receipt bills a delivery note, on its own');
     const exitTime = facts.hasExitTime ? (body.exitTime ?? null) : null;
     // MUT-2056: the customer's order number goes on the types that take it; a credit note carries its tax invoice's.
     needs(ORDER_REF_TYPES.has(body.docType) || !body.customerOrderRef, 'customerOrderRef', 'this document has no customer order number');
