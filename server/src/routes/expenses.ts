@@ -36,7 +36,7 @@ import { idempotent } from '../idempotency.js';
 import { formatMoney, type Currency } from '../money.js';
 import { ifMatch } from '../if-match.js';
 import { amountRangeOf, cappedCount, listSearchOf } from '../search/list-search.js';
-import type { AuditEventInput, ExpenseFilter, ExpenseRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
+import type { AuditEventInput, ExpenseFilter, ExpenseRecord, JsonObject, LedgerStore, NewCheque, Organization } from '../repositories/ports.js';
 import { accountSummaries, resolveAccountOnChange, resolvePaymentAccount } from '../payment-accounts/compose.js';
 import {
   AttachmentDownloadSchema,
@@ -100,19 +100,29 @@ const notConfigured = { 503: { description: 'No attachments bucket is configured
 export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
+  const chequeExists = (chequeId: string) => new ApiError('CONFLICT', 'This expense already has its cheque', { reason: 'CHEQUE_EXISTS', chequeId });
+
   /**
-   * MUT-1443 (ADR-493): the cheque an expense paid directly with (paidWith CHEQUE, else 422 CHEQUE_METHOD_MISMATCH),
-   * recorded after the row is written: `cheque` on the answer only when the request carried one. A bill payment's
-   * posted expense takes none (its payment carries it); a second one is 409 CHEQUE_EXISTS (PATCH /v1/cheques/{id}).
+   * MUT-2409: the cheque a PATCH carries, checked before anything is written, against the method and the date the edit
+   * leaves (paidWith CHEQUE, else 422 CHEQUE_METHOD_MISMATCH); an expense that has one is 409 CHEQUE_EXISTS (correct it
+   * with PATCH /v1/cheques/{id}).
    */
-  async function attachExpenseCheque(c: Context<AppEnv>, organization: Organization, expense: ExpenseRecord, body: ChequeBody | undefined): Promise<{ cheque?: ReturnType<typeof serializeCheque> }> {
-    if (body === undefined) return {};
-    const { user } = sessionAuth(c);
-    const today = todayFor(organization, c.get('now')());
-    const cheque = await chequeFromBody(c, store, organization.id, expense.paidWith ?? null, body, expense.occurredOn, today);
+  async function patchCheque(c: Context<AppEnv>, organization: Organization, expense: ExpenseRecord, merged: Pick<ExpenseRecord, 'paidWith' | 'occurredOn'>, body: ChequeBody | undefined): Promise<NewCheque | undefined> {
+    const cheque = await chequeFromBody(c, store, organization.id, merged.paidWith ?? null, body, merged.occurredOn, todayFor(organization, c.get('now')()));
+    const existing = cheque ? (await store.cheques.forExpenses(organization.id, [expense.id])).get(expense.id) : undefined;
+    if (existing) throw chequeExists(existing.id);
+    return cheque;
+  }
+
+  /**
+   * MUT-1443 (ADR-493): the checked cheque of a PATCH, recorded after the row is written: `cheque` on the answer only
+   * when the request carried one. Only two PATCHes at once can still meet a refusal here.
+   */
+  async function attachExpenseCheque(c: Context<AppEnv>, organization: Organization, expense: ExpenseRecord, cheque: NewCheque | undefined): Promise<{ cheque?: ReturnType<typeof serializeCheque> }> {
     if (!cheque) return {};
+    const { user } = sessionAuth(c);
     const attached = await store.cheques.attach(organization.id, { expenseId: expense.id }, cheque, user.id, c.get('now')());
-    if (attached.kind === 'exists') throw new ApiError('CONFLICT', 'This expense already has its cheque', { reason: 'CHEQUE_EXISTS', chequeId: attached.record.id });
+    if (attached.kind === 'exists') throw chequeExists(attached.record.id);
     if (attached.kind !== 'created') throw validationError('CHEQUE_METHOD_MISMATCH', 'Only an expense paid directly by cheque takes a cheque', { field: 'cheque' });
     await auditCheque(store, c, organization.id, user.id, 'cheque.recorded', attached.record);
     return { cheque: serializeCheque(attached.record) };
@@ -298,7 +308,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       path: '/v1/expenses',
       tags: ['Expenses'],
       summary: 'Record an expense',
-      description: 'In its original amount and currency, never converted. Personal versus firm-associated is the profile, optionally narrowed by customerId/projectId; with projectId alone the customer is the project\'s.',
+      description: 'In its original amount and currency, never converted. Personal versus firm-associated is the profile, optionally narrowed by customerId/projectId; with projectId alone the customer is the project\'s. `cheque` is saved with the expense: a refused cheque saves nothing (since 1.567.0-mut2409).',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write'), idempotent(store, 'expenses.create')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(CreateExpenseRequestSchema) },
@@ -306,7 +316,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
     }),
     async (c) => {
       const { organization, user, via, membershipRole } = sessionAuth(c);
-      // MUT-1443: the cheque is attached after the expense is written (its paidWith decides), never part of the row.
+      // MUT-1443: the cheque is its own row, never part of the expense's.
       const { cheque: chequeBody, ...body } = c.req.valid('json');
       const now = c.get('now')();
       // MUT-596: what Malafat records as the person reads "(via Malafat)"; the server says so, never the caller.
@@ -315,12 +325,16 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       // MUT-1472: the card or bank account that paid; absent takes the kind's default when paidWith names one.
       const paymentAccountId = await resolvePaymentAccount(store, organization.id, 'expense', body.paidWith, body.paymentAccountId, { defaultWhenAbsent: true });
       const prepared = { ...(await prepareExpenseCreate(store, organization.id, user.id, todayFor(organization, now), body)), ...(via ? { captureSource: DELEGATED_CAPTURE_SOURCE } : {}), approval, ...(paymentAccountId ? { paymentAccountId } : {}) };
+      // MUT-2409: a refused cheque saves nothing, so it is checked before the vendor (which may be created) and the row.
+      const cheque = await chequeFromBody(c, store, organization.id, prepared.paidWith, chequeBody, prepared.occurredOn, todayFor(organization, now));
       const input = await withResolvedVendor(store, organization.id, prepared, body.vendorDetails, now);
       // MUT-339 (S4): kept as when it was logged on the phone, within 48 hours.
-      const expense = await withCategoryForeignKey(() => store.expenses.create(input, loggedAtOf(body.capturedAt, now)));
+      const expense = await withCategoryForeignKey(() => store.expenses.create(input, loggedAtOf(body.capturedAt, now), { cheque }));
       await touchExpenseVendor(store, expense, now, learnedFromNew(expense));
       await audit(c, 'expense.created', 'expense', expense.id, { currency: expense.currency, occurredOn: input.occurredOn, ...(body.captureSource ? { captureSource: body.captureSource } : {}) });
-      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), ...(await attachExpenseCheque(c, organization, expense, chequeBody)) }, 201);
+      const recorded = cheque ? (await store.cheques.forExpenses(organization.id, [expense.id])).get(expense.id) : undefined;
+      if (recorded) await auditCheque(store, c, organization.id, user.id, 'cheque.recorded', recorded);
+      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), ...(recorded ? { cheque: serializeCheque(recorded) } : {}) }, 201);
     },
   );
 
@@ -330,7 +344,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       path: '/v1/expenses/{expenseId}',
       tags: ['Expenses'],
       summary: 'Change an expense (optimistic, If-Match)',
-      description: 'Any field. A currency changes only together with its amount (422 AMOUNT_REQUIRED), and the amount is read in the merged currency\'s digits. null clears an optional field. An archived category may stay on a row but cannot be newly chosen.',
+      description: 'Any field. A currency changes only together with its amount (422 AMOUNT_REQUIRED), and the amount is read in the merged currency\'s digits. null clears an optional field. An archived category may stay on a row but cannot be newly chosen. `cheque` is checked before anything is written: a refused one leaves the expense unchanged (since 1.567.0-mut2409).',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write'), ifMatch()] as const,
       request: { params: ExpenseIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(UpdateExpenseRequestSchema) },
@@ -339,7 +353,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
     async (c) => {
       const { organization, user, membershipRole } = sessionAuth(c);
       const role = firmRoleOf(organization, membershipRole);
-      // MUT-1443: the cheque is attached after the expense is written (its paidWith decides), never part of the row.
+      // MUT-1443: the cheque is its own row, never part of the expense's; MUT-2409: checked before any write.
       const { cheque: chequeBody, ...body } = c.req.valid('json');
       const existing = await mustGet(organization.id, c.req.valid('param').expenseId);
       // MUT-308 (D7): a bill payment's expense changes only through its payment.
@@ -352,7 +366,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       if (existing.version !== c.get('expectedVersion')) throw versionMismatch(existing.version);
       const now = c.get('now')();
       // MUT-1443: the cheque alone ("Add cheque details") changes nothing on the row.
-      if (Object.keys(body).length === 0) return c.json({ ...serializeExpense(existing, await contextWithAccounts(organization)), ...(await attachExpenseCheque(c, organization, existing, chequeBody)) }, 200);
+      if (Object.keys(body).length === 0) return c.json({ ...serializeExpense(existing, await contextWithAccounts(organization)), ...(await attachExpenseCheque(c, organization, existing, await patchCheque(c, organization, existing, existing, chequeBody))) }, 200);
       // MUT-1472: the account the row ends with (a method change with none named moves to the new kind's default).
       const account = await resolveAccountOnChange(store, organization.id, 'expense', { method: existing.paidWith ?? null, paymentAccountId: existing.paymentAccountId ?? null }, { method: body.paidWith, paymentAccountId: body.paymentAccountId });
       // MUT-1468: a payment answer alone changes no money, so it is taken in a closed month too (from-expense.ts);
@@ -360,17 +374,19 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const answerKeys = Object.keys(body);
       if (PAID_ANSWER_IN_CLOSED_MONTH && answerKeys.length > 0 && answerKeys.every((k) => k === 'paidWith' || k === 'paymentAccountId')) {
         const paidWith = body.paidWith !== undefined ? body.paidWith : (existing.paidWith ?? null);
+        const cheque = await patchCheque(c, organization, existing, { paidWith, occurredOn: existing.occurredOn }, chequeBody);
         const answered = await store.expenses.setPaidWith(organization.id, existing.id, c.get('expectedVersion'), paidWith, now, undefined, account);
         if (answered.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such expense');
         if (answered.kind === 'stale') throw versionMismatch(answered.record.version);
         await audit(c, 'expense.updated', 'expense', answered.record.id, { fields: account === undefined ? ['paidWith'] : ['paidWith', 'paymentAccountId'], version: answered.record.version, paidWith: answered.record.paidWith ?? null });
-        return c.json({ ...serializeExpense(answered.record, await contextWithAccounts(organization)), ...(await attachExpenseCheque(c, organization, answered.record, chequeBody)) }, 200);
+        return c.json({ ...serializeExpense(answered.record, await contextWithAccounts(organization)), ...(await attachExpenseCheque(c, organization, answered.record, cheque)) }, 200);
       }
       const checked = expensePatch(existing, todayFor(organization, now), body);
       if (account !== undefined) checked.paymentAccountId = account;
       const links = requestedLinks(existing, body);
       if (links) Object.assign(checked, await resolveLinks(store, organization.id, links));
       if (checked.categoryId && checked.categoryId !== existing.categoryId) await assertCategoryChoosable(store, organization.id, checked.categoryId);
+      const cheque = await patchCheque(c, organization, existing, { paidWith: checked.paidWith !== undefined ? checked.paidWith : existing.paidWith, occurredOn: checked.occurredOn ?? existing.occurredOn }, chequeBody);
       // MUT-254: last, after every check (A2); only a sent `vendor` re-links.
       // MUT-307 (DR9): a submitter saving their rejected row resubmits it (back to waiting, reason cleared).
       const patch = { ...(await withResolvedVendor(store, organization.id, checked, body.vendorDetails, now)), ...resubmitPatch(existing, role, user.id) };
@@ -390,7 +406,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       const learning = learnedFromPatch(existing, result.record, body);
       if (body.vendor !== undefined || body.categoryId !== undefined || learning.currency || learning.vat) await touchExpenseVendor(store, result.record, now, learning);
-      return c.json({ ...serializeExpense(result.record, await contextWithAccounts(organization)), ...(await attachExpenseCheque(c, organization, result.record, chequeBody)) }, 200);
+      return c.json({ ...serializeExpense(result.record, await contextWithAccounts(organization)), ...(await attachExpenseCheque(c, organization, result.record, cheque)) }, 200);
     },
   );
 

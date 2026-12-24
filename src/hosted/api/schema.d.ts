@@ -22998,7 +22998,7 @@ export interface paths {
         put?: never;
         /**
          * Record an expense
-         * @description In its original amount and currency, never converted. Personal versus firm-associated is the profile, optionally narrowed by customerId/projectId; with projectId alone the customer is the project's.
+         * @description In its original amount and currency, never converted. Personal versus firm-associated is the profile, optionally narrowed by customerId/projectId; with projectId alone the customer is the project's. `cheque` is saved with the expense: a refused cheque saves nothing (since 1.567.0-mut2409).
          */
         post: {
             parameters: {
@@ -23294,7 +23294,7 @@ export interface paths {
         head?: never;
         /**
          * Change an expense (optimistic, If-Match)
-         * @description Any field. A currency changes only together with its amount (422 AMOUNT_REQUIRED), and the amount is read in the merged currency's digits. null clears an optional field. An archived category may stay on a row but cannot be newly chosen.
+         * @description Any field. A currency changes only together with its amount (422 AMOUNT_REQUIRED), and the amount is read in the merged currency's digits. null clears an optional field. An archived category may stay on a row but cannot be newly chosen. `cheque` is checked before anything is written: a refused one leaves the expense unchanged (since 1.567.0-mut2409).
          */
         patch: {
             parameters: {

@@ -7004,7 +7004,11 @@ export interface VendorFiling {
 }
 
 export interface ExpenseRepository {
-  create(input: CreateExpenseInput, at: Date): Promise<ExpenseRecord>;
+  /**
+   * MUT-2409: `cheque` is the checked cheque it was paid with, written in the same transaction (ISSUED, with the row's
+   * amount, currency and creator): both rows or neither. It goes only with `paidWith` CHEQUE (422 CHEQUE_METHOD_MISMATCH otherwise).
+   */
+  create(input: CreateExpenseInput, at: Date, options?: { cheque?: NewCheque }): Promise<ExpenseRecord>;
   /** Live expenses only; a deleted one reads null, and so does one without a READY receipt under `withReceipt`, or (MUT-305) another person's under `createdByUserId`. */
   getById(organizationId: string, id: string, options?: { withReceipt?: boolean } & OwnRows): Promise<ExpenseRecord | null>;
   list(organizationId: string, filter: ExpenseFilter, page: { limit: number; cursor: ExpenseCursor | null }): Promise<ExpensePage>;
