@@ -55,7 +55,7 @@ describe('native (no layout) is today\'s statement', () => {
     expect(def.pageMargins).toEqual([40, 56, 40, 48]);
     expect(def.defaultStyle).toMatchObject({ fontSize: 10, lineHeight: 1.2 });
     expect(ruleLengths(def)).toEqual([762]);
-    expect(new Set(sizes(def.content))).toEqual(new Set([13, 9, 16, 8.5, 8]));
+    expect(new Set(sizes(def.content))).toEqual(new Set([13, 9, 16, 8.5]));
     expect(tables(def).map((t) => t.table.body.length - 3)).toEqual([12, 18, 18, 12]);
     expect(tables(def)[0]!.table.widths).toEqual([50, 44, '*', 76, 50, 50, 62, 62, 66]);
     expect(JSON.stringify(def.content)).toContain('"x2":220');
