@@ -242,6 +242,8 @@ export type AppEnv = {
     savedItems: boolean;
     /** MUT-1515 (app-shell.ts, from BUDGET): `budget` in /v1/me; its routes answer 404 while off. */
     budget: boolean;
+    /** MUT-2540 (app-shell.ts, from PORTAL_NAV): `portal_nav` in /v1/me. */
+    portalNav: boolean;
     /** MUT-2006 (app-shell.ts, from CUSTOMER_REMINDERS): `customer_reminders` in /v1/me; its routes answer 404 while off. */
     customerReminders: boolean;
     /** MUT-2012 (app-shell.ts, from BUSINESS_PAPERS): standard business papers with expiry reminders and share links (the business paper routes, the daily sweep). */

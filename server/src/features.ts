@@ -43,11 +43,13 @@ import type { LedgerStore } from './repositories/ports.js';
  *   the public page see what the owner's grant allows.
  * `budget` (epic MUT-1513, ADR-743): budgets (the ✦ More › Budget page, its routes and the Expenses glimpse) before BUDGET
  *   opens them to everyone. Checked on the signed-in person, so an accountant needs their own grant while the flag is off.
+ * `portal_nav` (MUT-2540, epic MUT-2445): the portal's sidebar and its places before PORTAL_NAV opens them to everyone.
+ *   Only the portal reads it, and no route is behind it.
  * `review_desk` (MUT-2257, epic MUT-2250, ADR-661): the accountant review desk opens for the person while REVIEW_DESK is
  *   off (env flag on OR this grant, feature-grants.ts). Granted with the reviewer role (`users.reviewerAt`), removed with it;
  *   the role, not the flag, decides whose items a person sees. Named in /v1/me's features.
  */
-export const FEATURES = ['agent_access', 'agent_access_off', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access', 'issuing_foreign_currency', 'saved_items', 'customer_reminders', 'quote_accept', 'business_papers', 'repeat_documents', 'contact_import', 'list_export', 'issued_iqr', 'iqr_reader', 'how_to_pay', 'review_desk', 'budget'] as const;
+export const FEATURES = ['agent_access', 'agent_access_off', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access', 'issuing_foreign_currency', 'saved_items', 'customer_reminders', 'quote_accept', 'business_papers', 'repeat_documents', 'contact_import', 'list_export', 'issued_iqr', 'iqr_reader', 'how_to_pay', 'review_desk', 'budget', 'portal_nav'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export function isFeature(name: string): name is Feature {
