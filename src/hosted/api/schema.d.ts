@@ -78958,7 +78958,7 @@ export interface paths {
         put?: never;
         /**
          * Add an employee to the directory (MUT-1882)
-         * @description The ID number is sealed on arrival and never returned. A business with the same ID number already is 409 ID_NUMBER_TAKEN. Records `employee.created`. MTB3A’s payroll paperwork for the person starts the first time payroll opens them.
+         * @description The ID number is sealed on arrival and never returned. A business with the same ID number already is 409 ID_NUMBER_TAKEN, with `details.employeeId` and `details.status` of the employee who has it (ENDED: reopen that one with `endOn` null). Records `employee.created`, sent to the connected app’s webhook. MTB3A’s payroll paperwork for the person starts the first time payroll opens them.
          */
         post: {
             parameters: {
@@ -79003,7 +79003,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT reason ID_NUMBER_TAKEN */
+                /** @description CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822); or OPERATION_IN_PROGRESS for an Idempotency-Key still running */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -79093,7 +79093,7 @@ export interface paths {
         head?: never;
         /**
          * Edit, end or reopen an employee (MUT-1882)
-         * @description An end day set for the first time records `employee.ended`; any other change records `employee.updated`; null `endOn` reopens (a re-hire).
+         * @description An end day set for the first time records `employee.ended`; any other change records `employee.updated`; null `endOn` reopens (a re-hire). Each is also sent to the connected app’s webhook (MUT-1822).
          */
         patch: {
             parameters: {
@@ -79146,7 +79146,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT reason ID_NUMBER_TAKEN */
+                /** @description CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -79289,7 +79289,7 @@ export interface paths {
         put?: never;
         /**
          * Add an employee to the directory (MUT-1882)
-         * @description The ID number is sealed on arrival and never returned. A business with the same ID number already is 409 ID_NUMBER_TAKEN. Records `employee.created`. MTB3A’s payroll paperwork for the person starts the first time payroll opens them.
+         * @description The ID number is sealed on arrival and never returned. A business with the same ID number already is 409 ID_NUMBER_TAKEN, with `details.employeeId` and `details.status` of the employee who has it (ENDED: reopen that one with `endOn` null). Records `employee.created`, sent to the connected app’s webhook. MTB3A’s payroll paperwork for the person starts the first time payroll opens them.
          */
         post: {
             parameters: {
@@ -79297,6 +79297,8 @@ export interface paths {
                 header: {
                     /** @description The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404. */
                     "x-tenant-id": string;
+                    /** @description Optional, 8–128 characters of [A-Za-z0-9_-:.], unique per add. The same key with the same body answers as the first time (`Idempotent-Replayed: true`) and adds nothing; with another body 422 IDEMPOTENCY_KEY_REUSED; while the first is running 409 OPERATION_IN_PROGRESS. A key belongs to the app and the connected profile. Since 1.602.0-mut1822. */
+                    "idempotency-key"?: string;
                 };
                 path: {
                     /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
@@ -79337,7 +79339,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT reason ID_NUMBER_TAKEN */
+                /** @description CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822); or OPERATION_IN_PROGRESS for an Idempotency-Key still running */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -79432,7 +79434,7 @@ export interface paths {
         head?: never;
         /**
          * Edit, end or reopen an employee (MUT-1882)
-         * @description An end day set for the first time records `employee.ended`; any other change records `employee.updated`; null `endOn` reopens (a re-hire).
+         * @description An end day set for the first time records `employee.ended`; any other change records `employee.updated`; null `endOn` reopens (a re-hire). Each is also sent to the connected app’s webhook (MUT-1822).
          */
         patch: {
             parameters: {
@@ -79490,7 +79492,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT reason ID_NUMBER_TAKEN */
+                /** @description CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -89119,7 +89121,7 @@ export interface webhooks {
         put?: never;
         /**
          * Something changed on a connected profile (MUT-1783)
-         * @description Sent to the address the operator registered for the connection, soon after the change and at the latest within a minute. It says what changed, never the value: read again. Every notice is also in GET /partner/v1/{provider}/events, where `seq` is this `id`.
+         * @description Sent to the address the operator registered for the connection, soon after the change and at the latest within a minute. It says what changed, never the value: read again. `employee.created`, `employee.updated` and `employee.ended` (MUT-1822) go only to apps that may read the people directory: `entityId` is the employee, `version` the change’s `seq` in the directory’s own feed, and an app hears of its own writes too. Every notice is also in GET /partner/v1/{provider}/events, where `seq` is this `id`.
          *
          *     Check it before anything else: `MTB3A-Signature: t=<unix seconds>,v1=<hex>` (two `v1` while a secret is being replaced).
          *     1. Take the raw body, byte for byte, before parsing it.
@@ -89147,7 +89149,7 @@ export interface webhooks {
                         version: number;
                         /**
                          * Format: uuid
-                         * @description The customer, matter or ledger event of an entity event
+                         * @description The customer, matter, ledger event or employee of an entity event
                          */
                         entityId?: string;
                         /** Format: date-time */
@@ -105932,15 +105934,15 @@ export interface components {
             /** @description Orders the feed. Pass the last one you handled as `after`. */
             seq: number;
             /**
-             * @description MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. Ignore a type you do not know.
+             * @description MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. MUT-1822: `employee.*` (re-read GET /partner/v1/{provider}/people/employees/{entityId}) goes to apps that may read the people directory; `version` is the change’s `seq` in GET /partner/v1/{provider}/people/events. Since 1.602.0-mut1822. Ignore a type you do not know.
              * @enum {string}
              */
-            type: "business_identity.changed" | "customer.changed" | "matter.created" | "entitlements.changed" | "ledger_event.posted" | "ledger_event.held" | "ledger_event.reversed";
+            type: "business_identity.changed" | "customer.changed" | "matter.created" | "entitlements.changed" | "ledger_event.posted" | "ledger_event.held" | "ledger_event.reversed" | "employee.created" | "employee.updated" | "employee.ended";
             /** Format: uuid */
             profileId: string;
             /**
              * Format: uuid
-             * @description The customer, project or ledger event of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.
+             * @description The customer, project, ledger event or employee of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.
              */
             entityId: string | null;
             /** @description The version the change produced; re-read when yours is older. */

@@ -3,7 +3,7 @@ import type { Context, MiddlewareHandler, Next } from 'hono';
 import type { AppEnv, AuthContext } from './auth/middleware.js';
 import { isPlanLimitBody } from './billing/plan-limit.js';
 import { ApiError } from './errors.js';
-import type { IdempotencyClaim, LedgerStore, UserIdempotencyClaim } from './repositories/ports.js';
+import type { IdempotencyClaim, IntegrationProvider, LedgerStore, UserIdempotencyClaim } from './repositories/ports.js';
 
 /**
  * Idempotent financial writes (plan §11, §14.2, G4).
@@ -165,16 +165,35 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
+/** The claims of one profile's writes. */
+function organizationClaims(store: LedgerStore, organizationId: string): ClaimOps {
+  return {
+    claim: (args) => store.idempotency.claim({ organizationId, ...args }),
+    complete: (args) => store.idempotency.complete({ organizationId, ...args }),
+    fail: (args) => store.idempotency.fail({ organizationId, ...args }),
+  };
+}
+
 export function idempotent(store: LedgerStore, operation: string): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const key = requireKey(c, operation);
     const auth = c.get('auth');
-    const claimKey = claimKeyFor(auth, key);
-    return withIdempotency(c, next, operation, claimKey, {
-      claim: (args) => store.idempotency.claim({ organizationId: auth.organization.id, ...args }),
-      complete: (args) => store.idempotency.complete({ organizationId: auth.organization.id, ...args }),
-      fail: (args) => store.idempotency.fail({ organizationId: auth.organization.id, ...args }),
-    });
+    return withIdempotency(c, next, operation, claimKeyFor(auth, key), organizationClaims(store, auth.organization.id));
+  };
+}
+
+/**
+ * MUT-1822: the optional key on a connected app's own door (its service token: no person, no API key). The claim belongs
+ * to the connected profile (`partnerTenant`, which must run first) under the app's own name, so neither another tenant nor
+ * another app with the same key ever sees the answer. Without the header nothing changes.
+ */
+export function partnerIdempotentWhenKeyed(store: LedgerStore, operation: string): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    if (c.req.header(IDEMPOTENCY_HEADER) === undefined) return next();
+    const key = requireKey(c, operation);
+    const tenant = c.get('partnerTenant');
+    if (!tenant) throw new ApiError('NOT_FOUND', 'Not found');
+    return withIdempotency(c, next, operation, partnerClaimKey(tenant.provider, key), organizationClaims(store, tenant.organization.id));
   };
 }
 
@@ -216,6 +235,11 @@ export function claimKeyFor(auth: AuthContext, key: string): string {
   // MUT-1176: a device's keys are its own: never another device's, nor its owner's.
   if (auth.kind === 'session' && auth.device) return deviceClaimKey(auth.device.id, key);
   return auth.kind === 'session' ? sessionClaimKey(auth.user.id, key) : key;
+}
+
+/** `p:` + SHA-256 of app and key: a partner app's own namespace within a profile, apart from API keys' bare keys. */
+export function partnerClaimKey(provider: IntegrationProvider, key: string): string {
+  return `p:${createHash('sha256').update(`${provider}\n${key}`).digest('hex')}`;
 }
 
 /** `s:` + SHA-256 of user and key: 66 characters, so it fits the existing 128-character column. Reaching it from another principal would take the session's own key and user id. */

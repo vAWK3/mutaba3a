@@ -1,3 +1,11 @@
+## 2026-12-24 - Platform: connected apps are told when the people directory changes (MUT-1822, ADR-547 amendment)
+- Why: the directory had a pull feed only; Mthool needs to hear of a change within a minute, and to find the existing employee when an ID number is taken.
+- Added: `employee.created|updated|ended` as MUT-1783 webhooks and in the app's change feed, to apps that may read the directory, from the directory's doors and payroll's. `version` is the change's `seq`.
+- Added: an optional `Idempotency-Key` on the app door's add.
+- Changed: `409 ID_NUMBER_TAKEN` carries `details.employeeId` and `details.status`, on the directory and in payroll.
+- API 1.602.0-mut1822, additive, no migration, no new switch.
+- Files: server/src/platform/{partner-apps,people,webhooks}, repositories/{prisma,memory}-{people,payroll,partner-events}, business-identity/schemas.ts.
+
 ## 2026-12-24 - Portal: one search at the top of every page (MUT-2546, ADR-765), behind `portal_nav`, off
 - Why: each list searched only itself, so finding a cheque or a supplier meant knowing which page it was on.
 - Added: Search everything in the top bar and on `/`: customers, suppliers, quotes, documents, expenses, bills, cheques, projects and pages, by name, number, amount or phone, in Arabic, Hebrew and Latin letters and digits. The open business, or All my businesses with each row naming its own. On the accountant's desk, clients and their documents.

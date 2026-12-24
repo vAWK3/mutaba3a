@@ -4,6 +4,8 @@ import { ApiError } from '../../errors.js';
 import { parseIdNumber, type IdNumberType, type IdNumberVault } from '../../payroll/id-number.js';
 import type { AuditEventInput, DirectoryEmployeeRecord, DirectoryPatch, LedgerStore, Organization } from '../../repositories/ports.js';
 import { PEOPLE_EVENT_NAMES } from './events.js';
+import { idNumberTaken } from './id-taken.js';
+import { directoryStatusOf } from './status.js';
 
 /**
  * MUT-1882 (ADR-543, Mthool ADR 0001): the people directory's one service. Platform code: it reads no money table and
@@ -32,10 +34,6 @@ export interface PeopleServiceOptions {
   vault: IdNumberVault;
 }
 
-export type DirectoryStatus = 'ACTIVE' | 'ENDED';
-
-export const directoryStatusOf = (employee: Pick<DirectoryEmployeeRecord, 'endOn'>, today: IsoDate): DirectoryStatus => (employee.endOn !== null && employee.endOn < today ? 'ENDED' : 'ACTIVE');
-
 export function directoryEmployeeView(employee: DirectoryEmployeeRecord, today: IsoDate) {
   return {
     id: employee.id,
@@ -54,6 +52,7 @@ export function directoryEmployeeView(employee: DirectoryEmployeeRecord, today: 
 }
 
 const notFound = () => new ApiError('NOT_FOUND', 'Not found');
+const TAKEN = 'This business already has an employee with this ID number';
 
 interface Fields {
   firstName?: string | undefined;
@@ -125,7 +124,7 @@ export class PeopleService {
       at: req.now,
       audit: [this.audit(req, 'people.employee.created', null)],
     });
-    if (result.kind === 'duplicate_id') throw new ApiError('CONFLICT', 'This business already has an employee with this ID number', { reason: 'ID_NUMBER_TAKEN' });
+    if (result.kind === 'duplicate_id') throw idNumberTaken(TAKEN, result.existing, this.today(req));
     if (result.kind !== 'ok') throw notFound();
     return directoryEmployeeView(result.employee, this.today(req));
   }
@@ -156,7 +155,7 @@ export class PeopleService {
       at: req.now,
       audit: changed.length > 0 ? [this.audit(req, 'people.employee.updated', employeeId, { fields: changed.join(',') })] : [],
     });
-    if (result.kind === 'duplicate_id') throw new ApiError('CONFLICT', 'This business already has an employee with this ID number', { reason: 'ID_NUMBER_TAKEN' });
+    if (result.kind === 'duplicate_id') throw idNumberTaken(TAKEN, result.existing, this.today(req));
     if (result.kind === 'not_found') throw notFound();
     return directoryEmployeeView(result.employee, this.today(req));
   }

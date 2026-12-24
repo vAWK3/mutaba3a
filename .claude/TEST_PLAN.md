@@ -6717,6 +6717,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## Form 101 system spec (MUT-1906, 2026-12-13)
 `scripts/__tests__/form101-spec.test.ts` (the committed generated section equals the render of the field table; every field key and attachment kind appears; the table version is in the document). Manual: `F101-TABLE` (`qa/features/portal/form-101.yaml`), the generated table against the printed Appendix A, result in the register (Q4).
+> **2026-12-24 (MUT-1822):** `routes-people-webhooks.test.ts` (who is told, the notice, payroll's writes, no name or ID number in notices, logs, Sentry or analytics, the 409's holder, an app's employee in payroll), `store-contract-people.ts` (outbox and holder, memory and Postgres), `migration-mut1882.test.ts` (ids and job titles through the split, Postgres).
+
 > **2026-12-13 (MUT-1881, MUT-1882):** `routes-mthool-partner.test.ts` (scope set, bind, operator connect, delegation, provisioning), `routes-people-directory.test.ts` (both doors, ID never returned, scopes, tenant isolation, feed, audit without personal data, payroll sees directory employees), `store-contract-people.ts` (memory and Postgres). Migration `20261213170300` checked by hand on Postgres 16 with rows and payslips and `prisma migrate diff`. Release-QA spec for the portal connect screen is owed with that screen. Follow-up: `scripts/__tests__/partner-connect.test.ts` (dry run, apply, idempotent, refusals, delegation, no secrets in output) and `routes-partner-standing.test.ts` (owner-less provisioned profile: read-only entitlement, partner door ungated, 8 employees, no cap).
 
 
