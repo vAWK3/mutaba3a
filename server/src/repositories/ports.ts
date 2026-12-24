@@ -13704,18 +13704,20 @@ export interface SavingsGoalRecord {
   boughtExpenseId: string | null;
   boughtRate: SavingsGoalRate | null;
   closedAt: Date | null;
+  /** MUT-2458: the last day the person said the saved money is still set aside; null before the first answer. */
+  stillSetAsideOn: IsoDate | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
 }
 
-/** Money set aside for a goal, or taken back. Never edited: undoing one removes it. */
+/** Money set aside for a goal, or taken back, or a skipped month. Never edited: undoing one removes it. */
 export interface SavingsGoalEntryRecord {
   id: string;
   goalId: string;
   organizationId: string;
   kind: GoalEntryKind;
-  /** In the goal's currency; negative on a TAKE_OUT. */
+  /** In the goal's currency; negative on a TAKE_OUT, 0 on a SKIP. */
   amountMinor: bigint;
   occurredOn: IsoDate;
   /** What was typed, when it was in another currency; same sign as `amountMinor`. */
@@ -13724,7 +13726,7 @@ export interface SavingsGoalEntryRecord {
 }
 
 export type NewSavingsGoal = Pick<SavingsGoalRecord, 'name' | 'kind' | 'currency' | 'targetMinor' | 'openingMinor' | 'targetDate' | 'monthlyMinor' | 'planFrom'>;
-export type SavingsGoalPatch = Partial<Pick<SavingsGoalRecord, 'name' | 'kind' | 'targetMinor' | 'openingMinor' | 'targetDate' | 'monthlyMinor' | 'planFrom' | 'status' | 'position'>>;
+export type SavingsGoalPatch = Partial<Pick<SavingsGoalRecord, 'name' | 'kind' | 'targetMinor' | 'openingMinor' | 'targetDate' | 'monthlyMinor' | 'planFrom' | 'status' | 'position' | 'stillSetAsideOn'>>;
 export type NewSavingsGoalEntry = Pick<SavingsGoalEntryRecord, 'kind' | 'amountMinor' | 'occurredOn' | 'original'>;
 
 /** `negative`: more would be out than was ever put in. */
@@ -13748,7 +13750,7 @@ export interface SavingsGoalRepository {
   update(organizationId: string, id: string, expectedVersion: number, patch: SavingsGoalPatch, at: Date): Promise<UpdateSavingsGoalResult>;
   /** For good, with its entries. */
   remove(organizationId: string, id: string, expectedVersion: number): Promise<{ kind: 'removed' } | { kind: 'not_found' } | { kind: 'stale'; record: SavingsGoalRecord }>;
-  /** One MONTH entry per goal and calendar month. */
+  /** One MONTH or SKIP per goal and calendar month: `month_done` names the one there. A MONTH takes a SKIP's place. */
   addEntry(organizationId: string, goalId: string, entry: NewSavingsGoalEntry, at: Date): Promise<AddSavingsGoalEntryResult>;
   /** The Undo. */
   removeEntry(organizationId: string, goalId: string, entryId: string): Promise<{ kind: 'removed' } | { kind: 'not_found' } | { kind: 'closed' } | { kind: 'negative' }>;

@@ -558,6 +558,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.281.0': '7593b46d82cceb78e7c1e4ade5703043f06ce4311b2f1240e0f337ea2a7c0d7e',
   // MUT-2525 (epic MUT-2509): moment_shown and moment_answered gain push_approvals_waiting and push_expense_decided. The phone's fixture is re-synced in MUT-2526.
   '2.282.0': '579d87b3fa7fa5e4d6e3324c8fe0bc6c95e52f86add473c55331805b04546e16',
+  // MUT-2457, MUT-2458 (epic MUT-2446): eight goal events, `kind` only. The phone's fixture must carry the same bytes.
+  '2.284.0': 'e89f1d4b7bacbb291416a1341fdfe29355ec3ffbd3568a7b23b29b1f843eea96',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -780,6 +782,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       waiting_item_opened: ['portal'],
       waiting_next_taken: ['portal'],
       // MUT-2510 (epic MUT-2509, contract 2.276.0): the phone's new navigation.
+      // MUT-2457, MUT-2458: goals on the phone.
+      ...Object.fromEntries(['goal_started', 'goal_saved', 'goal_abandoned', 'goal_month_confirmed', 'goal_month_changed', 'goal_month_skipped', 'goal_money_taken_out', 'goal_reached'].map((e) => [e, ['ios', 'android']])),
       ...Object.fromEntries(['add_menu_opened', 'add_menu_item_opened', 'waiting_filter_changed', 'waiting_item_finished', 'notification_opened', 'income_tab_opened', 'business_row_opened', 'books_year_opened', 'month_handed_over', 'people_opened', 'person_add_opened', 'own_withdrawal_recorded', 'own_withdrawal_changed', 'invoice_run_finished', 'expense_sent_for_approval', 'invitation_accepted_on_phone'].map((e) => [e, ['ios', 'android']])),
       // MUT-2543 (contract 2.269.0): the accountant's round.
       client_period_reviewed: ['portal'],

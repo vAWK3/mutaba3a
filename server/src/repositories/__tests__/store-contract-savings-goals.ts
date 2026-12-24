@@ -26,7 +26,7 @@ export function describeLedgerStoreSavingsGoalsContract(name: string, makeStore:
     it('keeps goals in order, inside their profile only', async () => {
       const w = await world();
       const trip = await w.s.create(w.a.id, goal(), at(1));
-      expect(trip).toMatchObject({ ...goal(), organizationId: w.a.id, status: 'ACTIVE', position: 0, boughtExpenseId: null, boughtRate: null, closedAt: null, version: 1, createdAt: at(1), updatedAt: at(1) });
+      expect(trip).toMatchObject({ ...goal(), organizationId: w.a.id, status: 'ACTIVE', position: 0, boughtExpenseId: null, boughtRate: null, closedAt: null, stillSetAsideOn: null, version: 1, createdAt: at(1), updatedAt: at(1) });
       const car = await w.s.create(w.a.id, goal({ name: 'Car', kind: 'CAR', targetDate: null, monthlyMinor: 10n ** 15n - 1n }), at(2));
       expect(await w.names()).toEqual(['Istanbul:0:ACTIVE', 'Car:1:ACTIVE']);
       expect(await w.s.getById(w.a.id, car.id)).toEqual(car);
@@ -87,6 +87,42 @@ export function describeLedgerStoreSavingsGoalsContract(name: string, makeStore:
       expect((await w.s.getById(w.a.id, g.id))!.version).toBe(1);
       await w.s.remove(w.a.id, g.id, 1);
       expect(await w.s.entriesOf(w.a.id)).toEqual([]);
+    });
+
+    it('a month holds a MONTH or a SKIP: the month’s money takes a skip’s place, and never the reverse (MUT-2458)', async () => {
+      const w = await world();
+      const g = await w.s.create(w.a.id, goal(), at(1));
+      const skip = (occurredOn = '2026-12-05') => month({ kind: 'SKIP', amountMinor: 0n, occurredOn });
+      const kinds = async () => (await w.s.entriesOf(w.a.id)).map((e) => `${e.occurredOn}:${e.kind}`);
+      const skipped = await w.s.addEntry(w.a.id, g.id, skip(), at(2));
+      if (skipped.kind !== 'added') throw new Error(skipped.kind);
+      expect(skipped.entry).toMatchObject({ kind: 'SKIP', amountMinor: 0n, original: null });
+      expect(await w.s.addEntry(w.a.id, g.id, skip('2026-12-31'), at(3))).toEqual({ kind: 'month_done', entry: skipped.entry });
+      // Money besides the month's amount leaves the skip.
+      await w.s.addEntry(w.a.id, g.id, month({ kind: 'ADD', occurredOn: '2026-12-06' }), at(3));
+      expect(await kinds()).toEqual(['2026-12-06:ADD', '2026-12-05:SKIP']);
+      const done = await w.s.addEntry(w.a.id, g.id, month(), at(4));
+      if (done.kind !== 'added') throw new Error(done.kind);
+      expect(await kinds()).toEqual(['2026-12-10:MONTH', '2026-12-06:ADD']);
+      expect(await w.s.addEntry(w.a.id, g.id, skip(), at(5))).toEqual({ kind: 'month_done', entry: done.entry });
+      expect(await w.s.addEntry(w.a.id, g.id, skip('2027-01-01'), at(5))).toMatchObject({ kind: 'added' });
+      expect(await w.s.removeEntry(w.a.id, g.id, done.entry.id)).toEqual({ kind: 'removed' });
+      expect(await w.s.addEntry(w.a.id, g.id, skip(), at(6))).toMatchObject({ kind: 'added' });
+    });
+
+    it('two skips at once keep one (MUT-2458)', async () => {
+      const w = await world();
+      const g = await w.s.create(w.a.id, goal(), at(1));
+      const skip = month({ kind: 'SKIP', amountMinor: 0n });
+      const both = await Promise.all([w.s.addEntry(w.a.id, g.id, skip, at(2)), w.s.addEntry(w.a.id, g.id, skip, at(2))]);
+      expect(both.map((r) => r.kind).sort()).toEqual(['added', 'month_done']);
+    });
+
+    it('keeps the day the money was last said to be there (MUT-2458)', async () => {
+      const w = await world();
+      const g = await w.s.create(w.a.id, goal(), at(1));
+      expect(await w.update(g, { stillSetAsideOn: '2026-12-10' })).toMatchObject({ kind: 'updated', record: { stillSetAsideOn: '2026-12-10', version: 2 } });
+      expect(await w.s.getById(w.a.id, g.id)).toMatchObject({ stillSetAsideOn: '2026-12-10' });
     });
 
     it('never goes below zero: taking out, undoing, or lowering what was saved before', async () => {

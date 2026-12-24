@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient, SavingsGoal, SavingsGoalEntry } from '@prisma/client';
 import { monthOf } from '../dates.js';
-import type { GoalEntryKind } from '../savings-goals/plan.js';
+import { answersMonth, MONTH_ANSWERS, takesPlaceOf, type GoalEntryKind } from '../savings-goals/plan.js';
 import { applyPatch, inOrder, renumbered, type OrderedWrite } from '../savings-goals/order.js';
 import type { SavingsGoalEntryRecord, SavingsGoalKind, SavingsGoalRate, SavingsGoalRecord, SavingsGoalRepository, SavingsGoalStatus } from './ports.js';
 
@@ -28,6 +28,7 @@ export const toSavingsGoal = (r: SavingsGoal): SavingsGoalRecord => ({
   boughtExpenseId: r.boughtExpenseId,
   boughtRate: rateOf({ rate: r.boughtRate, rateDate: r.boughtRateDate }),
   closedAt: r.closedAt,
+  stillSetAsideOn: r.stillSetAsideOn,
   version: r.version,
   createdAt: r.createdAt,
   updatedAt: r.updatedAt,
@@ -46,8 +47,8 @@ export const toSavingsGoalEntry = (r: SavingsGoalEntry): SavingsGoalEntryRecord 
 
 /** The columns a write sets; ids and `createdAt` never change. */
 function goalData(g: SavingsGoalRecord): Prisma.SavingsGoalUncheckedUpdateInput {
-  const { name, kind, targetMinor, openingMinor, targetDate, monthlyMinor, planFrom, status, position, boughtExpenseId, boughtRate, closedAt, version, updatedAt } = g;
-  return { name, kind, targetMinor, openingMinor, targetDate, monthlyMinor, planFrom, status, position, boughtExpenseId, boughtRate: boughtRate?.rate ?? null, boughtRateDate: boughtRate?.rateDate ?? null, closedAt, version, updatedAt };
+  const { name, kind, targetMinor, openingMinor, targetDate, monthlyMinor, planFrom, status, position, boughtExpenseId, boughtRate, closedAt, stillSetAsideOn, version, updatedAt } = g;
+  return { name, kind, targetMinor, openingMinor, targetDate, monthlyMinor, planFrom, status, position, boughtExpenseId, boughtRate: boughtRate?.rate ?? null, boughtRateDate: boughtRate?.rateDate ?? null, closedAt, stillSetAsideOn, version, updatedAt };
 }
 
 /** One writer per profile at a time, then what it holds. */
@@ -113,9 +114,12 @@ export function prismaSavingsGoals(prisma: () => PrismaClient): SavingsGoalRepos
         const g = (await locked(tx, organizationId)).find((x) => x.id === goalId);
         if (!g) return { kind: 'not_found' as const };
         if (g.status === 'CLOSED') return { kind: 'closed' as const };
-        const twin = entry.kind === 'MONTH' ? await tx.savingsGoalEntry.findFirst({ where: { goalId, kind: 'MONTH', occurredOn: { startsWith: monthOf(entry.occurredOn) } } }) : null;
-        if (twin) return { kind: 'month_done' as const, entry: toSavingsGoalEntry(twin) };
+        const there = answersMonth(entry.kind) ? await tx.savingsGoalEntry.findFirst({ where: { goalId, kind: { in: [...MONTH_ANSWERS] }, occurredOn: { startsWith: monthOf(entry.occurredOn) } } }) : null;
+        const twin = there && toSavingsGoalEntry(there);
+        const replaced = twin && takesPlaceOf(entry.kind, twin.kind) ? twin : null;
+        if (twin && !replaced) return { kind: 'month_done' as const, entry: twin };
         if (g.openingMinor + (await savedBy(tx, goalId)) + entry.amountMinor < 0n) return { kind: 'negative' as const };
+        if (replaced) await tx.savingsGoalEntry.delete({ where: { id: replaced.id } });
         const { original, ...plain } = entry;
         const row = await tx.savingsGoalEntry.create({ data: { goalId, organizationId, ...plain, originalCurrency: original?.currency ?? null, originalMinor: original?.amountMinor ?? null, rate: original?.rate ?? null, rateDate: original?.rateDate ?? null, createdAt: at } });
         return { kind: 'added' as const, entry: toSavingsGoalEntry(row) };

@@ -7642,6 +7642,8 @@ model SavingsGoal {
   boughtRate      Decimal?           @db.Decimal(18, 8)
   boughtRateDate  String?            @db.VarChar(10)
   closedAt        DateTime?
+  /// MUT-2458: YYYY-MM-DD, the last day the person said the money is still set aside.
+  stillSetAsideOn String?            @db.VarChar(10)
   version         Int                @default(1)
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
@@ -7651,7 +7653,7 @@ model SavingsGoal {
   @@map("savings_goals")
 }
 
-/// MUT-2456: money set aside for a goal, or taken back (negative). Never spending or income. Undoing one deletes it.
+/// MUT-2456: money set aside for a goal, taken back (negative), or a skipped month (0, MUT-2458). Never spending or income. Undoing one deletes it.
 model SavingsGoalEntry {
   id               String       @id @default(uuid()) @db.Uuid
   goalId           String       @db.Uuid
@@ -7660,7 +7662,7 @@ model SavingsGoalEntry {
   organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   /// GOAL_ENTRY_KINDS.
   kind             String       @db.VarChar(8)
-  /// In the goal's currency.
+  /// In the goal's currency; 0 on a SKIP.
   amountMinor      BigInt
   /// YYYY-MM-DD.
   occurredOn       String       @db.VarChar(10)

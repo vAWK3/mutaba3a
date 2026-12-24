@@ -38696,8 +38696,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Set money aside, or take it back (MUT-2456)
-         * @description Never an expense and never income. An entry is not edited: undo it with DELETE. 409: MONTH_DONE (`details.entryId`), GOAL_CLOSED. 422: SAVED_BELOW_ZERO when more would be out than in. In another currency: 503 FX_RATES_UNAVAILABLE when no reference rate can be read.
+         * Set money aside, take it back, or skip the month (MUT-2456, MUT-2458)
+         * @description Never an expense and never income. An entry is not edited: undo it with DELETE. 409: MONTH_DONE (`details.entryId`: the MONTH or SKIP there), GOAL_CLOSED. 422: SAVED_BELOW_ZERO when more would be out than in. In another currency: 503 FX_RATES_UNAVAILABLE when no reference rate can be read.
          */
         post: {
             parameters: {
@@ -100588,9 +100588,9 @@ export interface components {
                 monthsLeft: number;
                 /** @description The date’s month; computed when the person gave a monthly amount. */
                 finishMonth: string;
-                /** @description Expected by now: what the plan had set aside by the end of the last full month. */
+                /** @description Expected by now: what the plan had set aside by the end of the last full month. A skipped month adds nothing. */
                 expected: string;
-                /** @description Below `expected` after a month that closed with nothing set aside; else 0. */
+                /** @description Below `expected` after a month that closed with nothing set aside; else 0. A month that was confirmed or skipped is not one. It is about the month before `month.month`: a SKIP dated in that month is "Leave it as it is". */
                 behind: string;
             } | null;
             thisMonth: {
@@ -100598,6 +100598,8 @@ export interface components {
                 setAside: string;
                 /** @description The month’s amount was confirmed (a MONTH entry). */
                 done: boolean;
+                /** @description MUT-2458: the person skipped the month (a SKIP entry); `suggested` is then 0. Never true together with `done`. */
+                skipped: boolean;
                 /** @description What to set aside now. Over all the goals it never passes `month.left`; the main goal comes first. Null without a plan. */
                 suggested: string | null;
                 /** @description `suggested` is less than the goal asks for, because no more remains. */
@@ -100617,6 +100619,8 @@ export interface components {
                 currency: components["schemas"]["Currency"] & unknown;
                 rate: components["schemas"]["SavingsGoalRate"];
             } | null;
+            /** @description MUT-2458: the last day the person said the saved money is still set aside; null before the first answer. */
+            stillSetAsideOn: string | null;
             /** Format: date-time */
             createdAt: string;
             version: number;
@@ -100683,8 +100687,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "MONTH" | "ADD" | "TAKE_OUT";
-            /** @description In the goal’s currency; negative on a TAKE_OUT. */
+            kind: "MONTH" | "ADD" | "TAKE_OUT" | "SKIP";
+            /** @description In the goal’s currency; negative on a TAKE_OUT, 0 on a SKIP. */
             amount: string;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             occurredOn: string;
@@ -100715,6 +100719,8 @@ export interface components {
             state?: "ACTIVE" | "PAUSED" | "CLOSED";
             /** @description 0 makes it the main goal. */
             position?: number;
+            /** @description MUT-2458: the day the person answered that the money is still set aside. Not after today. An earlier day than the one kept changes nothing. With "Another amount", also send the difference as an ADD or a TAKE_OUT entry. */
+            stillSetAsideOn?: string;
         };
         SavingsGoalRemoved: {
             /** Format: uuid */
@@ -100725,12 +100731,12 @@ export interface components {
         };
         NewSavingsGoalEntry: {
             /**
-             * @description MONTH: the month’s amount, once a month (409 MONTH_DONE). ADD: money besides it. TAKE_OUT: money taken back.
+             * @description MONTH: the month’s amount, once a month (409 MONTH_DONE). ADD: money besides it. TAKE_OUT: money taken back. SKIP (MUT-2458): the month of `occurredOn` is passed on; 409 MONTH_DONE when it already has its MONTH or its SKIP. A MONTH takes the place of a SKIP.
              * @enum {string}
              */
-            kind: "MONTH" | "ADD" | "TAKE_OUT";
-            /** @description Above 0, whatever the kind. */
-            amount: string;
+            kind: "MONTH" | "ADD" | "TAKE_OUT" | "SKIP";
+            /** @description Above 0. Required, except on a SKIP, which takes no `amount` and no `currency`. */
+            amount?: string;
             currency?: components["schemas"]["Currency"] & unknown;
             /** @description Default today. */
             occurredOn?: string;

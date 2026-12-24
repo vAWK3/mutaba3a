@@ -62,8 +62,8 @@ const GoalSchema = z
         monthly: AmountSchema.openapi({ description: 'From the date: remaining ÷ months left, rounded up to 10 units of the currency; the last month takes the difference.' }),
         monthsLeft: z.number().int().openapi({ description: 'Months that still save: this one counts, the month it is due in doesn’t.' }),
         finishMonth: IsoMonthSchema.openapi({ description: 'The date’s month; computed when the person gave a monthly amount.' }),
-        expected: AmountSchema.openapi({ description: 'Expected by now: what the plan had set aside by the end of the last full month.' }),
-        behind: AmountSchema.openapi({ description: 'Below `expected` after a month that closed with nothing set aside; else 0.' }),
+        expected: AmountSchema.openapi({ description: 'Expected by now: what the plan had set aside by the end of the last full month. A skipped month adds nothing.' }),
+        behind: AmountSchema.openapi({ description: 'Below `expected` after a month that closed with nothing set aside; else 0. A month that was confirmed or skipped is not one. It is about the month before `month.month`: a SKIP dated in that month is "Leave it as it is".' }),
       })
       .nullable()
       .openapi({ description: 'Null without a date or a monthly amount, and while the goal is paused, reached or closed.' }),
@@ -71,6 +71,7 @@ const GoalSchema = z
       .object({
         setAside: AmountSchema.openapi({ description: 'Net, this month.' }),
         done: z.boolean().openapi({ description: 'The month’s amount was confirmed (a MONTH entry).' }),
+        skipped: z.boolean().openapi({ description: 'MUT-2458: the person skipped the month (a SKIP entry); `suggested` is then 0. Never true together with `done`.' }),
         suggested: AmountSchema.nullable().openapi({ description: 'What to set aside now. Over all the goals it never passes `month.left`; the main goal comes first. Null without a plan.' }),
         limited: z.boolean().openapi({ description: '`suggested` is less than the goal asks for, because no more remains.' }),
         basis: z.enum(['budget', 'history', 'goal']).openapi({ description: '`goal`: what remains is not known (`month.reason`), so the amount is the goal’s own and says nothing about what the person can afford.' }),
@@ -79,6 +80,7 @@ const GoalSchema = z
       .object({ expenseId: z.string().uuid(), covered: AmountSchema.openapi({ description: 'What the goal paid of it, in the expense’s currency; 0 when the expense was since deleted or moved.' }), currency: CurrencySchema.nullable(), rate: RateSchema.nullable() })
       .nullable()
       .openapi({ description: 'The purchase. It stays in the expense totals; `covered` was set aside before, so it is not taken from what remains a second time.' }),
+    stillSetAsideOn: IsoDateSchema.nullable().openapi({ description: 'MUT-2458: the last day the person said the saved money is still set aside; null before the first answer.' }),
     createdAt: z.string().datetime(),
     version: z.number().int(),
   })
@@ -88,7 +90,7 @@ const EntrySchema = z
   .object({
     id: z.string().uuid(),
     kind: z.enum(GOAL_ENTRY_KINDS),
-    amount: AmountSchema.openapi({ description: 'In the goal’s currency; negative on a TAKE_OUT.' }),
+    amount: AmountSchema.openapi({ description: 'In the goal’s currency; negative on a TAKE_OUT, 0 on a SKIP.' }),
     occurredOn: IsoDateSchema,
     original: z.object({ amount: AmountSchema, currency: CurrencySchema, rate: RateSchema }).nullable().openapi({ description: 'What was typed, when it was in another currency.' }),
     createdAt: z.string().datetime(),
@@ -136,14 +138,15 @@ const PatchGoalSchema = z
     monthly: AmountSchema.nullable().optional(),
     state: z.enum(['ACTIVE', 'PAUSED', 'CLOSED']).optional(),
     position: z.number().int().min(0).optional().openapi({ description: '0 makes it the main goal.' }),
+    stillSetAsideOn: IsoDateSchema.optional().openapi({ description: 'MUT-2458: the day the person answered that the money is still set aside. Not after today. An earlier day than the one kept changes nothing. With "Another amount", also send the difference as an ADD or a TAKE_OUT entry.' }),
   })
   .strict()
   .openapi('SavingsGoalPatch', { description: 'Giving a `targetDate` clears `monthly`, and the reverse. A new plan starts the expected line again from what is saved.' });
 
 const NewEntrySchema = z
   .object({
-    kind: z.enum(GOAL_ENTRY_KINDS).openapi({ description: 'MONTH: the month’s amount, once a month (409 MONTH_DONE). ADD: money besides it. TAKE_OUT: money taken back.' }),
-    amount: AmountSchema.openapi({ description: 'Above 0, whatever the kind.' }),
+    kind: z.enum(GOAL_ENTRY_KINDS).openapi({ description: 'MONTH: the month’s amount, once a month (409 MONTH_DONE). ADD: money besides it. TAKE_OUT: money taken back. SKIP (MUT-2458): the month of `occurredOn` is passed on; 409 MONTH_DONE when it already has its MONTH or its SKIP. A MONTH takes the place of a SKIP.' }),
+    amount: AmountSchema.optional().openapi({ description: 'Above 0. Required, except on a SKIP, which takes no `amount` and no `currency`.' }),
     currency: CurrencySchema.optional().openapi({ description: 'Default the goal’s. Another one is converted at the reference rate, and kept as typed beside it.' }),
     occurredOn: IsoDateSchema.optional().openapi({ description: 'Default today.' }),
   })
@@ -298,8 +301,9 @@ export function savingsGoalRoutes(store: LedgerStore, deps: SavingsGoalRouteDeps
       targetDate: goal.targetDate,
       monthly: goal.monthlyMinor === null ? null : text(goal.monthlyMinor),
       plan: plan.monthlyMinor === null || plan.reached ? null : { monthly: text(plan.monthlyMinor), monthsLeft: plan.monthsLeft!, finishMonth: plan.finishMonth!, expected: text(plan.expectedMinor!), behind: text(plan.behindMinor) },
-      thisMonth: { setAside: text(plan.setAsideMinor), done: plan.monthDone, suggested: share ? text(share.minor) : null, limited: share?.limited ?? false, basis: basis ?? ('goal' as const) },
+      thisMonth: { setAside: text(plan.setAsideMinor), done: plan.monthDone, skipped: plan.monthSkipped, suggested: share ? text(share.minor) : null, limited: share?.limited ?? false, basis: basis ?? ('goal' as const) },
       bought: goal.boughtExpenseId ? { expenseId: goal.boughtExpenseId, covered: moneyText(covered?.minor ?? 0n, covered?.currency ?? goal.currency), currency: (covered?.currency ?? null) as Currency | null, rate: goal.boughtRate && rateWire(goal.boughtRate) } : null,
+      stillSetAsideOn: goal.stillSetAsideOn,
       createdAt: goal.createdAt.toISOString(),
       version: goal.version,
     };
@@ -349,6 +353,11 @@ export function savingsGoalRoutes(store: LedgerStore, deps: SavingsGoalRouteDeps
       if (Number(g.targetDate.slice(0, 4)) - Number(today(c).slice(0, 4)) > MAX_PLAN_MONTHS / 12) throw validationError('PLAN_TOO_LONG', 'The date is too far away', { field: 'targetDate' });
     }
     if (g.monthlyMinor !== null && g.targetMinor / g.monthlyMinor > BigInt(MAX_PLAN_MONTHS)) throw validationError('PLAN_TOO_LONG', 'The monthly amount is too small for this goal', { field: 'monthly' });
+  }
+  function assertHappened(c: Context<AppEnv>, day: string, field: string): void {
+    if (!isIsoDate(day)) throw validationError('DATE_INVALID', 'Not a date', { field });
+    // A day ahead passes: the phone may be in a timezone where it is already tomorrow.
+    if (day > addDays(today(c), 1)) throw validationError('DATE_FUTURE', 'The day must be today or earlier', { field });
   }
   const onlyOne = (body: { targetDate?: string | null | undefined; monthly?: string | null | undefined }) => {
     if (body.targetDate && body.monthly) throw validationError('DATE_OR_MONTHLY', 'Give a date or a monthly amount, not both', { field: 'monthly' });
@@ -444,6 +453,11 @@ export function savingsGoalRoutes(store: LedgerStore, deps: SavingsGoalRouteDeps
       if (body.kind !== undefined) patch.kind = body.kind;
       if (body.position !== undefined) patch.position = body.position;
       if (body.state !== undefined) patch.status = body.state;
+      if (body.stillSetAsideOn !== undefined) {
+        assertHappened(c, body.stillSetAsideOn, 'stillSetAsideOn');
+        // Answers sent late, or from a second device, never take the date back.
+        if (goal.stillSetAsideOn === null || body.stillSetAsideOn > goal.stillSetAsideOn) patch.stillSetAsideOn = body.stillSetAsideOn;
+      }
       if (body.opening !== undefined) patch.openingMinor = opening(body.opening, currency);
       if (body.amount !== undefined) patch.targetMinor = positive(body.amount, currency, 'amount');
       if (body.targetDate !== undefined) patch.targetDate = body.targetDate;
@@ -489,8 +503,8 @@ export function savingsGoalRoutes(store: LedgerStore, deps: SavingsGoalRouteDeps
 
   app.openapi(
     createRoute({
-      method: 'post', path: '/v1/savings-goals/{goalId}/entries', tags: TAGS, summary: 'Set money aside, or take it back (MUT-2456)',
-      description: 'Never an expense and never income. An entry is not edited: undo it with DELETE. 409: MONTH_DONE (`details.entryId`), GOAL_CLOSED. 422: SAVED_BELOW_ZERO when more would be out than in. In another currency: 503 FX_RATES_UNAVAILABLE when no reference rate can be read.',
+      method: 'post', path: '/v1/savings-goals/{goalId}/entries', tags: TAGS, summary: 'Set money aside, take it back, or skip the month (MUT-2456, MUT-2458)',
+      description: 'Never an expense and never income. An entry is not edited: undo it with DELETE. 409: MONTH_DONE (`details.entryId`: the MONTH or SKIP there), GOAL_CLOSED. 422: SAVED_BELOW_ZERO when more would be out than in. In another currency: 503 FX_RATES_UNAVAILABLE when no reference rate can be read.',
       security: SESSION_ONLY, middleware: [identityIdempotent(store, 'savings-goals.entries.add')] as const,
       request: { params: goalParam, headers: IdempotencyHeaderSchema, body: jsonBody(NewEntrySchema) },
       responses: { 201: json('The entry, and the goal after it', OneGoalSchema.extend({ entry: EntrySchema }).openapi('SavingsGoalEntryAnswer')), ...conflictResponse, ...notFoundResponse, ...validationResponse, ...errorResponses },
@@ -499,20 +513,23 @@ export function savingsGoalRoutes(store: LedgerStore, deps: SavingsGoalRouteDeps
       const body = c.req.valid('json');
       const goal = await goalOf(c, c.req.valid('param').goalId);
       const occurredOn = body.occurredOn ?? today(c);
-      if (!isIsoDate(occurredOn)) throw validationError('DATE_INVALID', 'Not a date', { field: 'occurredOn' });
-      // A day ahead passes: the phone may be in a timezone where it is already tomorrow.
-      if (occurredOn > addDays(today(c), 1)) throw validationError('DATE_FUTURE', 'Money is set aside today or earlier', { field: 'occurredOn' });
+      assertHappened(c, occurredOn, 'occurredOn');
       const result = await goals.addEntry(youOf(c).id, goal.id, await entryOf(body, goal.currency as Currency, occurredOn), c.get('now')());
       if (result.kind === 'not_found') throw notFound('No such goal');
       if (result.kind === 'closed') throw goalClosed();
       if (result.kind === 'negative') throw belowZero();
-      if (result.kind === 'month_done') throw conflict('MONTH_DONE', 'This month is already set aside for this goal', { entryId: result.entry.id });
+      if (result.kind === 'month_done') throw conflict('MONTH_DONE', 'This month is already answered for this goal', { entryId: result.entry.id });
       await audit(c, 'savings_goal.entry_added', goal.id, { kind: body.kind });
       return c.json({ ...(await answer(c, goal.id)).body, entry: entryWire(result.entry, goal.currency) }, 201);
     },
   );
 
   async function entryOf(body: z.infer<typeof NewEntrySchema>, goalCurrency: Currency, occurredOn: IsoDate): Promise<NewSavingsGoalEntry> {
+    if (body.kind === 'SKIP') {
+      if (body.amount !== undefined || body.currency !== undefined) throw validationError('AMOUNT_INVALID', 'A skipped month has no amount', { field: 'amount' });
+      return { kind: 'SKIP', amountMinor: 0n, occurredOn, original: null };
+    }
+    if (body.amount === undefined) throw validationError('AMOUNT_INVALID', 'Give an amount', { field: 'amount' });
     const currency = body.currency ?? goalCurrency;
     const sign = body.kind === 'TAKE_OUT' ? -1n : 1n;
     const typed = positive(body.amount, currency, 'amount');

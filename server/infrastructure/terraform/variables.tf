@@ -974,7 +974,7 @@ variable "personal_you" {
 }
 
 variable "savings_goals" {
-  description = "MUT-2456 (epic MUT-2446, ADR-750): sets SAVINGS_GOALS=true: `savings_goals` in /v1/me and /v1/savings-goals, a person's goals on their own You. Needs migration mut2456. false (default) = the routes answer 404. The signed-out portal follows this line (deploy.sh). Turn on only after the legal check and the privacy policy that names goals (MUT-2460), with the phone build that has MUT-2457 and MUT-2458."
+  description = "MUT-2456 (epic MUT-2446, ADR-750): sets SAVINGS_GOALS=true: `savings_goals` in /v1/me and /v1/savings-goals, a person's goals on their own You. Needs migrations mut2456 and mut2458. false (default) = the routes answer 404. The signed-out portal follows this line (deploy.sh). Turn on only with the phone build that has MUT-2457 and MUT-2458."
   type        = bool
   default     = false
 }
