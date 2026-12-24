@@ -1,8 +1,13 @@
+import { firmRoleOf } from '../../auth/firm-roles.js';
 import { officeNameFor } from '../../budgets/office-name.js';
+import { mayApprove } from '../../expenses/approval.js';
+import { approvedCountOf, idOfRef, RETURNED_PREFIX } from '../../expenses/approval-notices.js';
+import { APPROVAL_QUEUE_LIMIT } from '../../home/sources/firm.js';
+import type { NotificationEventRecord } from '../../repositories/ports.js';
 import { windowStart, profileNameFor, type NotificationContext } from '../context.js';
 import { NOTIFICATION_LIMIT, type NotificationItem, type NotificationTarget } from '../types.js';
 
-const targetOf = (kind: NonNullable<NotificationItem['reminderKind']>, profileId: string | null, periodKey: string | null, eventKey: string): NotificationTarget => {
+const targetOf = (kind: Exclude<NonNullable<NotificationItem['reminderKind']>, 'approvals_waiting' | 'expense_decided'>, profileId: string | null, periodKey: string | null, eventKey: string): NotificationTarget => {
   const profile = profileId ? { profileId } : {};
   const period = periodKey ? { periodKey } : {};
   switch (kind) {
@@ -67,19 +72,44 @@ async function waitingBudget(ctx: NotificationContext, profileId: string, eventK
   return { preparedBy: member ? ((await ctx.store.users.getById(budget.preparedByUserId))?.displayName ?? null) : await officeNameFor(ctx.store, profileId, budget.preparedByUserId) };
 }
 
+type ApprovalRow = Pick<NotificationItem, 'count' | 'decision' | 'target'>;
+
+/** MUT-2525: whether anything still waits for this person's approval here: a queue row with nothing behind it is left out. */
+async function stillWaits(ctx: NotificationContext, profileId: string): Promise<boolean> {
+  const [organization, membership] = await Promise.all([ctx.store.organizations.getById(profileId), ctx.store.memberships.find(ctx.userId, profileId)]);
+  if (!organization || !membership || !mayApprove(firmRoleOf(organization, membership.role))) return false;
+  const { items } = await ctx.store.expenses.list(profileId, { approval: 'PENDING' }, { limit: APPROVAL_QUEUE_LIMIT, cursor: null });
+  return items.some((e) => e.createdByUserId !== ctx.userId);
+}
+
+/** MUT-2525: an approval row's count, decision and target; null = leave it out (nothing waits, or its expense is gone). */
+async function approvalRow(ctx: NotificationContext, r: NotificationEventRecord, profileId: string): Promise<ApprovalRow | null> {
+  if (r.kind === 'approvals_waiting') return (await stillWaits(ctx, profileId)) ? { count: Number(r.subjectRef) || 1, target: { type: 'expense_queue', profileId } } : null;
+  const returned = r.eventKey.startsWith(RETURNED_PREFIX);
+  const expenseId = r.subjectRef ? idOfRef(r.subjectRef) : null;
+  if (expenseId && !(await ctx.store.expenses.getById(profileId, expenseId))) return null;
+  return { count: returned ? 1 : approvedCountOf(r.subjectRef), decision: returned ? 'REJECTED' : 'APPROVED', target: { type: 'expense', profileId, ...(expenseId ? { expenseId } : {}) } };
+}
+
 /**
  * The reminders the server pushes (ADR-531: receipts_ready, receipts_asked, period_ready, accountant_accepted), from the
  * bell events `EventPush.send` stores. An event whose profile the person can no longer see is left out. `subject` is the
  * period key, or for accountant_accepted the accountant's name (MUT-2084).
  */
 export async function reminderItems(ctx: NotificationContext): Promise<NotificationItem[]> {
-  const rows = await ctx.store.notifications.recentOf(ctx.userId, windowStart(ctx.now), NOTIFICATION_LIMIT);
+  const all = await ctx.store.notifications.recentOf(ctx.userId, windowStart(ctx.now), NOTIFICATION_LIMIT);
+  const rows = ctx.approvalNotices ? all : all.filter((r) => r.kind !== 'approvals_waiting' && r.kind !== 'expense_decided');
   const names = new Map<string, Promise<string | null>>();
   const nameOf = (id: string) => (names.has(id) ? names.get(id)! : (names.set(id, profileNameFor(ctx, id)), names.get(id)!));
   const items = await Promise.all(
     rows.map(async (r): Promise<NotificationItem | null> => {
       const profileName = r.profileId ? await nameOf(r.profileId) : null;
       if (r.profileId && profileName === null) return null;
+      const base = { id: `reminder:${r.id}`, kind: 'reminder' as const, reminderKind: r.kind, profileId: r.profileId, profileName, at: r.createdAt.toISOString(), read: r.readAt !== null };
+      if (r.kind === 'approvals_waiting' || r.kind === 'expense_decided') {
+        const approval = r.profileId ? await approvalRow(ctx, r, r.profileId) : null;
+        return approval ? { ...base, subject: null, ...approval } : null;
+      }
       let subject = r.subjectRef;
       if (r.kind === 'accountant_accepted') {
         subject = r.profileId ? await acceptedAccountantName(ctx, r.profileId, r.eventKey) : null;
@@ -90,17 +120,7 @@ export async function reminderItems(ctx: NotificationContext): Promise<Notificat
         if (waiting === null) return null;
         subject = waiting.preparedBy;
       }
-      return {
-        id: `reminder:${r.id}`,
-        kind: 'reminder',
-        reminderKind: r.kind,
-        profileId: r.profileId,
-        profileName,
-        subject,
-        at: r.createdAt.toISOString(),
-        read: r.readAt !== null,
-        target: targetOf(r.kind, r.profileId, r.subjectRef, r.eventKey),
-      };
+      return { ...base, subject, target: targetOf(r.kind, r.profileId, r.subjectRef, r.eventKey) };
     }),
   );
   return items.filter((i): i is NotificationItem => i !== null);

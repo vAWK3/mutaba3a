@@ -1,6 +1,6 @@
 import type { Page, Request, Route } from '@playwright/test';
-import { OFFICE_A, openSignedInPortal, type StubProfile } from './portal';
-import { category } from './portalApi';
+import { OFFICE_A, meBody, openSignedInPortal, type StubProfile } from './portal';
+import { category, type StubNotification } from './portalApi';
 
 /**
  * MUT-307 (firm-books §5): an in-memory API for expense approval: a firm's expenses with their approval state, the
@@ -56,7 +56,7 @@ export class ApprovalApi {
   /** MUT-313: the VAT summary the server would answer for the period asked (`summary`), and its rows by `<currency>:<side>`. */
   vat: { summary: Record<string, unknown>; rows: Record<string, Record<string, unknown>[]> } | null;
 
-  constructor(private readonly options: { viewer?: Role; expenses?: StubApprovalExpense[]; requireApproval?: boolean; closedThrough?: string | null; lastEnded?: string; vat?: ApprovalApi['vat'] } = {}) {
+  constructor(private readonly options: { viewer?: Role; expenses?: StubApprovalExpense[]; requireApproval?: boolean; closedThrough?: string | null; lastEnded?: string; vat?: ApprovalApi['vat']; bell?: StubNotification[] } = {}) {
     this.vat = options.vat ?? null;
     this.expenses = (options.expenses ?? []).map((e) => ({ ...e }));
     this.requireApproval = options.requireApproval ?? true;
@@ -117,6 +117,19 @@ export class ApprovalApi {
   }
 
   private answer(method: string, path: string, body: Record<string, unknown> | null, url: URL, ifMatch: string) {
+    // MUT-2525: the bell (BUSINESS_HOME) with the approval rows a test seeds.
+    const bell = this.options.bell;
+    if (bell && method === 'GET' && path === '/v1/me') {
+      const me = meBody(this.profiles());
+      return json({ ...me, user: { ...me.user, features: [...me.user.features, 'business_home'] }, notificationsUnread: bell.some((n) => !n.read) });
+    }
+    if (bell && method === 'GET' && path === '/v1/me/notifications') return json({ items: bell });
+    const readMark = bell && method === 'POST' ? /^\/v1\/me\/notifications\/([^/]+)\/read$/.exec(path) : null;
+    if (readMark) {
+      const row = bell!.find((n) => n.id === decodeURIComponent(readMark[1]!));
+      if (row) row.read = true;
+      return { status: 204, body: '' };
+    }
     if (method === 'GET' && path === '/v1/expense-categories') return json({ items: [{ ...CATEGORY, expenseCount: this.expenses.length }] });
     if (method === 'GET' && path === '/v1/expenses') {
       const state = url.searchParams.get('approval');

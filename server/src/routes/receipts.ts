@@ -526,7 +526,7 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       const pair = body.fileWith ? await pairOf(c, receiptId, body.fileWith) : null;
       const now = c.get('now')();
       const done = await approveReceipt({
-        store, organization, userId: user.id, requestId: c.get('requestId'), now, receiptId, body, pair,
+        store, organization, userId: user.id, requestId: c.get('requestId'), now, receiptId, body, pair, notices: c.get('approvalNotices'),
         // MUT-2410: the cheque is refused exactly as POST /v1/expenses refuses it, before anything is written.
         chequeFor: (expense) => chequeFromBody(c, store, organization.id, expense.paidWith, body.cheque, expense.occurredOn, todayFor(organization, now)),
       });

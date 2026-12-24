@@ -1,0 +1,31 @@
+app: portal
+area: notifications
+title: Approval notices in the bell (MUT-2525)
+tier: secondary
+# MUT-2525 (epic MUT-2509, ADR-767): behind APPROVAL_NOTICES. In-memory API (qa/support/approvalApi.ts). Not yet run.
+paths:
+  - src/hosted/notifications/notificationRules.ts
+  - src/hosted/notifications/useNotificationTitle.ts
+features:
+  - id: approvals
+    title: A submitter sends an expense; the owner's bell has one row that opens To approve
+    tier: secondary
+    tickets: [MUT-2525]
+    steps:
+      - As the firm owner, open Home after a submitter sent two expenses
+      - Press the bell
+      - Press the approval row
+    expect:
+      - One row reads "2 expenses wait for approval", with no amount
+      - It opens To approve with both rows
+  - id: decided
+    title: An owner sends an expense back; the submitter's row opens it with the reason
+    tier: secondary
+    tickets: [MUT-2525]
+    steps:
+      - As the submitter, open Spent after an expense was sent back
+      - Press the bell
+      - Press "Expense sent back"
+    expect:
+      - The row has no amount and no reason
+      - The expense opens with "Rejected:" and the reason

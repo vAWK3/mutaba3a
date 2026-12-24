@@ -195,7 +195,7 @@ export function reviewActionRoutes(store: LedgerStore, rawStore: LedgerStore, op
         ...(receipt.draft?.customerId ? { customerId: receipt.draft.customerId } : {}),
       };
       try {
-        const done = await approveReceipt({ store, organization, userId: user.id, requestId: c.get('requestId'), now, receiptId: receipt.id, body: body as never, pair: null });
+        const done = await approveReceipt({ store, organization, userId: user.id, requestId: c.get('requestId'), now, receiptId: receipt.id, body: body as never, pair: null, notices: c.get('approvalNotices') });
         return { id: item.id, status: 'confirmed', reason: null, entry: { kind: 'EXPENSE', id: done.expense.id } };
       } catch (err) {
         if (err instanceof ApiError) return refused('REVIEW_ITEM_REFUSED', { code: err.code, ...(err.details ? { reason: (err.details as { reason?: unknown }).reason } : {}) });
@@ -250,6 +250,7 @@ export function reviewActionRoutes(store: LedgerStore, rawStore: LedgerStore, op
       const result = await store.expenses.update(organization.id, expense.id, item.version, patch, now);
       if (result.kind === 'not_found') return refused('NOT_FOUND');
       if (result.kind === 'stale') return refused('REVIEW_ITEM_CHANGED', { currentVersion: result.record.version });
+      await c.get('approvalNotices').submitted(organization, result.record, now);
     } catch (err) {
       if (err instanceof ApiError) return refused('REVIEW_ITEM_REFUSED', { code: err.code, ...(err.details ? { reason: (err.details as { reason?: unknown }).reason } : {}) });
       throw err;

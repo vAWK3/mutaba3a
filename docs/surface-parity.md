@@ -15,6 +15,7 @@ How to read this file:
 - **Search (MUT-2546, ADR-765):** with `portal_nav` on, Search everything is in the top bar of every page.
 - **Income and Expenses (MUT-2539, ADR-763):** with `portal_nav` on, a business's written-off amounts and another program's invoices are in P/owed, and the copies address opens from P/business. The actions are the ones listed below.
 - **The phone's two bars (MUT-2509, ADR-759):** with `phone_nav` on, the phone's way in changes and nothing a person can do is added or removed; its bars, + menu, Waiting for you and Business page replace the Capture bar and More. The rows below say "with `phone_nav` on" where the way in moves. Home totals stay on Home.
+- **Approval notices (MUT-2525, ADR-767):** with `approval_notices` on, both bells get the two rows and the push reaches phones; the phone opens them and offers the switch from MUT-2526 (`gap: phone` until then). The portal has no web push.
 - Decision: ADR-744 in `.claude/DECISIONS.md`.
 - Confluence copy (summary, every gap, the both-surface actions, open questions): https://barmajiyat.atlassian.net/wiki/spaces/MTB3A/pages/46792705 . Update it in the same change as this file.
 

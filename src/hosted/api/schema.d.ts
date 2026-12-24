@@ -24281,6 +24281,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/firm/approvers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who approves expenses on the selected firm, by name (MUT-2525)
+         * @description APPROVAL_NOTICES only (404 off). The owners, co-owners and bookkeepers, active people, by name; every member reads it, a SUBMITTER included, so the phone can say who their expense waits for. Names only: no ids, emails or roles (GET /v1/members stays closed to a SUBMITTER). 409 CONFLICT NOT_FIRM on a profile without team features. Since 1.605.0-mut2525.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Approvers */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FirmApprovers"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/summaries/expenses": {
         parameters: {
             query?: never;
@@ -71024,7 +71108,7 @@ export interface paths {
         post: {
             parameters: {
                 query: {
-                    mail: "offers" | "monthly-summary" | "accountant-notices" | "period-notices" | "daily-checkin" | "pilot-end" | "product-news" | "document-notices" | "weekly-guide";
+                    mail: "offers" | "monthly-summary" | "accountant-notices" | "period-notices" | "daily-checkin" | "pilot-end" | "product-news" | "document-notices" | "weekly-guide" | "team-notices";
                     token: string;
                 };
                 header?: never;
@@ -91909,15 +91993,22 @@ export interface components {
             /** @enum {string} */
             kind: "message" | "inquiry" | "request" | "reminder";
             /**
-             * @description For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005.
+             * @description For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
              * @enum {string|null}
              */
-            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | null;
+            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | null;
             /** Format: uuid */
             profileId: string | null;
             profileName: string | null;
             /** @description An accountant’s name (message, inquiry, request, and since MUT-2084 the `accountant_accepted` reminder) or a period key (`period_ready`, `receipts_asked`). Never an amount or a document’s text. */
             subject: string | null;
+            /** @description MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.605.0-mut2525. */
+            count?: number;
+            /**
+             * @description MUT-2525: `expense_decided` only. Since 1.605.0-mut2525.
+             * @enum {string}
+             */
+            decision?: "APPROVED" | "REJECTED";
             /** Format: date-time */
             at: string;
             read: boolean;
@@ -91925,10 +92016,10 @@ export interface components {
         };
         NotificationTarget: {
             /**
-             * @description MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005.
+             * @description MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525.
              * @enum {string}
              */
-            type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers" | "budget" | "quote";
+            type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers" | "budget" | "quote" | "expense" | "expense_queue";
             /** Format: uuid */
             threadId?: string;
             /** Format: uuid */
@@ -91938,6 +92029,8 @@ export interface components {
             periodKey?: string;
             /** Format: uuid */
             documentId?: string;
+            /** Format: uuid */
+            expenseId?: string;
         };
         PeriodStatusResponse: {
             /** Format: uuid */
@@ -97071,6 +97164,11 @@ export interface components {
         };
         FirmApprovalRequest: {
             requireApproval: boolean;
+        };
+        FirmApprovers: {
+            items: {
+                name: string;
+            }[];
         };
         ExpenseSummary: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
@@ -108173,6 +108271,7 @@ export interface components {
             dailyCheckin: components["schemas"]["OfferMail"];
             pilotEnd: components["schemas"]["OfferMail"];
             productNews: components["schemas"]["OfferMail"];
+            teamNotices?: components["schemas"]["OfferMail"] & unknown;
             documentNotices?: components["schemas"]["OfferMail"] & unknown;
             /** @description MUT-2053: the weekly guide mail’s own switch; it reaches the person only while `productNews` (marketing email) is on too. Null = show no switch: the mail is off on this server, or never goes to this person (an accountant with no business of their own). Since 1.555.0-mut2053. */
             weeklyGuide?: {
@@ -108181,28 +108280,28 @@ export interface components {
         };
         MailCategoryState: {
             /**
-             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
+             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.605.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
              * @enum {string}
              */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide" | "teamNotices";
             on: boolean;
             marketingEmail?: components["schemas"]["OfferMail"] & unknown;
         };
         MailPrefChange: {
             /**
-             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
+             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.605.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
              * @enum {string}
              */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide" | "teamNotices";
             on: boolean;
         };
         MailCategoryOffRequest: {
             token: string;
             /**
-             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
+             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.605.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
              * @enum {string}
              */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide" | "teamNotices";
             on: boolean;
         };
         MarketingOffRequest: {

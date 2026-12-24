@@ -8297,7 +8297,9 @@
       }
     },
     "mailPrefs": {
+      "teamGroup": "Approvals",
       "kind": {
+        "teamNotices": "Approval notices",
         "accountantNotices": "Accountant notices",
         "periodNotices": "Periods",
         "monthlySummary": "Monthly summary",
@@ -9647,7 +9649,16 @@
         "quote_changes_asked": "Changes asked on a quote · {quote}",
         "quote_accepted": "Quote accepted · {quote}",
         "business_paper_expiring": "Business paper expiring",
-        "budget_ready": "Budget ready for your approval · {accountant}"
+        "budget_ready": "Budget ready for your approval · {accountant}",
+        "approvals_waiting": {
+          "one": "{count} expense waits for approval",
+          "other": "{count} expenses wait for approval"
+        },
+        "expense_approved": {
+          "one": "Expense approved",
+          "other": "{count} expenses approved"
+        },
+        "expense_returned": "Expense sent back"
       }
     },
     "budget": {

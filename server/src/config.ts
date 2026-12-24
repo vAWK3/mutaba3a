@@ -671,6 +671,12 @@ const envSchema = z.object({
    * migration; turn on only with the phone build that has the whole epic.
    */
   PHONE_NAV: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+
+  /**
+   * MUT-2525 (epic MUT-2509, ADR-767): approval notices. On, approvers are told what waits and the sender the decision (push
+   * and bell), GET /v1/firm/approvers answers and /v1/me names `approval_notices`. Off until the texts are approved.
+   */
+  APPROVAL_NOTICES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   SAVED_ITEMS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2006 (epic MUT-2005): customer reminders: a draft with the overdue items and the statement link, and a record of the send. Off (the default): `customer_reminders` is absent from /v1/me and its routes answer 404. */
   CUSTOMER_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),

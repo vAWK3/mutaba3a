@@ -538,6 +538,8 @@ const app = createApp({
   portalNav: config.PORTAL_NAV,
   // MUT-2510 (epic MUT-2509, ADR-759): the phone's new navigation, dark unless PHONE_NAV.
   phoneNav: config.PHONE_NAV,
+  // MUT-2525 (ADR-767): approval notices, dark unless APPROVAL_NOTICES.
+  approvalNotices: config.APPROVAL_NOTICES,
   // MUT-2006 (epic MUT-2005): dark unless CUSTOMER_REMINDERS.
   customerReminders: config.CUSTOMER_REMINDERS,
   // MUT-2012: dark unless BUSINESS_PAPERS.

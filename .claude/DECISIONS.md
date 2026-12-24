@@ -550,6 +550,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-763 | Income and Expenses are one list each, with states, filters and totals from the server; a delivery note becomes an invoice (MUT-2539, epic MUT-2445; amends ADR-730 and ADR-486, applies ADR-757), 2026-12-24 | Accepted. Basel, 2026-12-24, on the ticket: the states of Income, credit notes under the invoice they reduce, delivery notes under To issue, another program's … | 2026-12-24 |
 | ADR-764 | Quotes are a place of their own, negotiated in rounds until confirmed; never part of Income (MUT-2545, epic MUT-2445; overrides ADR-607 decisions 1 and 5, applies ADR-655, ADR-757), 2026-12-24 | Accepted. Basel, 2026-12-24, in MUT-2545. Built behind `portal_nav`, off by default. The number is re-checked at merge. | 2026-12-24 |
 | ADR-766 | Custom document types: Makhzan owns one list per business that asks (the accountant's office, `AccountantGrant.officeOrganizationId`); a profile keeps a copy of the types it uses (MUT-2400, epic MUT-1840), 2026-12-24 | Accepted. Basel, 2026-12-24. Dark until MUT-2398 connects Makhzan. The number is re-checked at merge (765 is MUT-2546's). | 2026-12-24 |
+| ADR-767 | Approval notices to approvers and to the sender, outside the one-a-day push limit (MUT-2525, epic MUT-2509; amends ADR-531), 2026-12-24 | Accepted (daily-limit exception: Basel, 2026-12-24). Built, off. The texts wait for Basel. The number is re-checked at merge. | 2026-12-24 |
 | ADR-770 | A delivery note marked "not for invoice" is a row beside the note, cleared by its invoice (MUT-2568, epic MUT-2445; applies ADR-763), 2026-12-24 | Accepted. Basel, 2026-12-24. Built behind `portal_nav`, off by default. | 2026-12-24 |
 <!-- index:end -->
 
@@ -13384,6 +13385,19 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Consequences.** Until MUT-2398, a removal or rename in Makhzan does not reach a client's copy. An accountant can't take a mistaken type off a client; removing it in Makhzan will, once the copies learn of it.
 
 ---
+
+## ADR-767: Approval notices, told to approvers and to the sender, outside the one-a-day push limit (MUT-2525, epic MUT-2509; amends ADR-531), 2026-12-24
+
+**Status:** Accepted (the daily-limit exception: Basel, 2026-12-24). Built, off (`APPROVAL_NOTICES`). The texts wait for Basel. Number re-checked at merge.
+
+**Decision.**
+1. Two event pushes, each with a bell row: `approvals_waiting` to the people who may approve (never the sender), `expense_decided` to the sender (never for their own decision). Counts only on the lock screen and in the bell: no amount, supplier, person, reason or business name (ADR-548).
+2. Within 15 minutes several waiting expenses, or several approvals, update one row and replace the phone's notification. A sent-back expense is always its own.
+3. Both use the `teamNotices` switch and quiet hours. In quiet hours the bell has the row and nothing is pushed.
+4. A phone older than MUT-2526 cannot open these rows: it gets them only with `X-Mutaba3a-Notices: approvals`. The portal (no `X-App-Platform`) always does.
+5. The batch count is kept in the row's `subjectRef`: no migration. Two approvals in the same instant may undercount by one.
+
+**Override log.** **ADR-531** (one event push a day, all counted). *Why:* a second expense on the same day must still reach its approver, and the sender waits for the answer. *What replaces it:* these two kinds are neither counted nor stopped by the count (`APPROVAL_NOTICES_OUTSIDE_DAILY_LIMIT` in `server/src/push/event-push.ts`; set it to false to undo). Decided by Basel, 2026-12-24.
 
 ## ADR-770: A delivery note marked "not for invoice" is a row beside the note, cleared by its invoice (MUT-2568, epic MUT-2445; applies ADR-763), 2026-12-24
 

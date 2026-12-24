@@ -15,7 +15,7 @@ export type NotificationDestination =
   | null;
 
 /** The reminders the server pushes, worded as the push (ADR-531); an unknown kind from a newer server has no sentence. */
-const REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready'] as const;
+const REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export const isReminderKind = (value: string | null): value is ReminderKind => REMINDER_KINDS.includes(value as ReminderKind);
@@ -55,6 +55,13 @@ export function destinationOf(item: NotificationItem, waiting = false): Notifica
     // MUT-1515: a budget waiting for the owner's approval.
     case 'budget':
       return profileId ? { kind: 'page', to: `/p/${profileId}/budget` } : null;
+    // MUT-2525: what waits for approval (the queue's route hands over to Waiting for you when that is on).
+    case 'expense_queue':
+      return profileId ? { kind: 'page', to: `/p/${profileId}/expenses/approve` } : null;
+    // MUT-2525: the decided expense, with its reason there; several approved open the list.
+    case 'expense':
+      if (!profileId) return null;
+      return { kind: 'page', to: `/p/${profileId}/expenses`, ...(target.expenseId ? { search: { expense: target.expenseId } } : {}) };
     // MUT-2012: a business paper about to expire opens the profile's Business papers section (MUT-2224).
     case 'business_papers':
       return profileId ? { kind: 'page', to: profilePagePath(profileId, profileId, 'papers') } : null;
@@ -63,7 +70,7 @@ export function destinationOf(item: NotificationItem, waiting = false): Notifica
 
 /** MUT-2542: News holds what needs no answer; the rest of the bell's rows are waiting items under their own filter. */
 const NEWS_KINDS: ReadonlySet<string> = new Set(['accountant_accepted', 'business_paper_expiring']);
-export const isNews = (item: NotificationItem, profileId: string): boolean => item.kind === 'reminder' && NEWS_KINDS.has(item.reminderKind ?? '') && (item.target.profileId ?? item.profileId) === profileId;
+export const isNews = (item: NotificationItem, profileId: string): boolean => item.kind === 'reminder' && (NEWS_KINDS.has(item.reminderKind ?? '') || item.decision === 'APPROVED') && (item.target.profileId ?? item.profileId) === profileId;
 
 /** The `kind` the contract's `bell_item_opened` carries (the row's own kind, never its text). */
 export const eventKindOf = (item: NotificationItem): NotificationKind => item.kind;

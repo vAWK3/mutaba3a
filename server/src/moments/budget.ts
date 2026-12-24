@@ -95,9 +95,9 @@ export function spendsInApp(event: BudgetEvent, config: MomentsBudgetConfig, cat
   return event.kind === 'shown' && event.interrupting && IN_APP_CHANNELS.has(event.channel) && spendsClass(event.class, config) && !freeInline(event, catalog);
 }
 
-/** A push that went out, which the push budget counts. */
+/** A push that went out, which the push budget counts. MUT-2525: not one marked `work` (a colleague is waiting). */
 export function spendsPush(event: BudgetEvent, config: MomentsBudgetConfig): boolean {
-  return event.kind === 'sent' && PUSH_CHANNELS.has(event.channel) && spendsClass(event.class, config);
+  return event.kind === 'sent' && PUSH_CHANNELS.has(event.channel) && event.meta?.work !== true && spendsClass(event.class, config);
 }
 
 export interface ChannelBudget {

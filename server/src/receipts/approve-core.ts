@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import { todayFor, validationError } from '../agreements/compose.js';
 import { ApiError } from '../errors.js';
 import { initialApprovalOf } from '../expenses/approval.js';
+import type { ApprovalNotices } from '../expenses/approval-notices.js';
 import { learnedFromNew, MAX_RECEIPTS_PER_EXPENSE, prepareExpenseCreate, tooManyReceipts, touchExpenseVendor, withCategoryForeignKey, withResolvedVendor } from '../expenses/compose.js';
 import { receiptAudit } from '../expenses/receipts-compose.js';
 import { resolvePaymentAccount } from '../payment-accounts/compose.js';
@@ -20,6 +21,8 @@ export interface ApproveReceiptInput {
   /** MUT-1219 (AC10): the OPEN R2 finding that names `body.fileWith`, already checked (`pairForApprove`); null without one. */
   pair: BooksCheckFindingRecord | null;
   /** MUT-2410: checks the cheque the body carries against the expense's method and date (it throws the refusal), before any write; absent when there is none. */
+  /** MUT-2525: tells the approvers when the new expense waits. */
+  notices: ApprovalNotices;
   chequeFor?: (expense: { paidWith?: PaymentMethod | null; occurredOn: IsoDate }) => Promise<NewCheque | undefined>;
 }
 
@@ -81,5 +84,6 @@ export async function approveReceipt(i: ApproveReceiptInput): Promise<ApproveRec
   // MUT-1142: true once per account, on the first approved receipt that came by email.
   const firstEmailApproval = result.receipt.source === 'EMAIL' ? await store.receiptEmailSenders.markFirstEmailApproved(userId, now) : false;
   const recorded = cheque ? (await store.cheques.forExpenses(organization.id, [result.expense.id])).get(result.expense.id) : undefined;
+  await i.notices.submitted(organization, result.expense, now);
   return { expense: result.expense, cheque: recorded, receipt: result.receipt, filedWith, firstEmailApproval };
 }

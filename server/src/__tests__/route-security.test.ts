@@ -824,6 +824,7 @@ const MEMBER_OPERATIONS = [
 const FIRM_BOOKS_OPERATIONS = [
   'POST /v1/expenses/{expenseId}/decision',
   'PUT /v1/firm/approval',
+  'GET /v1/firm/approvers',
   // MUT-312: the month close.
   'GET /v1/close',
   'POST /v1/close',

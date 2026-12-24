@@ -8929,7 +8929,9 @@
       }
     },
     "mailPrefs": {
+      "teamGroup": "الاعتماد",
       "kind": {
+        "teamNotices": "إشعارات الاعتماد",
         "accountantNotices": "إشعارات المحاسب",
         "periodNotices": "الفترات",
         "monthlySummary": "الملخّص الشهري",
@@ -10335,7 +10337,24 @@
         "quote_changes_asked": "طُلب تعديل عرض السعر · {quote}",
         "quote_accepted": "قُبل عرض السعر · {quote}",
         "business_paper_expiring": "ورقة تنتهي قريبًا",
-        "budget_ready": "موازنة جاهزة لموافقتك · {accountant}"
+        "budget_ready": "موازنة جاهزة لموافقتك · {accountant}",
+        "approvals_waiting": {
+          "zero": "{count} مصروفات بانتظار الاعتماد",
+          "one": "مصروف بانتظار الاعتماد",
+          "two": "مصروفان بانتظار الاعتماد",
+          "few": "{count} مصروفات بانتظار الاعتماد",
+          "many": "{count} مصروفًا بانتظار الاعتماد",
+          "other": "{count} مصروف بانتظار الاعتماد"
+        },
+        "expense_approved": {
+          "zero": "اعتُمدت {count} مصروفات",
+          "one": "اعتُمد المصروف",
+          "two": "اعتُمد مصروفان",
+          "few": "اعتُمدت {count} مصروفات",
+          "many": "اعتُمد {count} مصروفًا",
+          "other": "اعتُمد {count} مصروف"
+        },
+        "expense_returned": "أُعيد المصروف للتصحيح"
       }
     },
     "budget": {

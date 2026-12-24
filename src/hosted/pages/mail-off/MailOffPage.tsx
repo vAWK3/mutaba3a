@@ -9,7 +9,7 @@ import { AuthLayout } from '../auth/AuthLayout';
 import { tokenFromHash } from '../auth/setupLink';
 
 type Stage = 'ask' | 'off' | 'on' | 'allOff' | 'broken';
-type Mail = 'monthlySummary' | 'offerMail' | 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews' | 'weeklyGuide';
+type Mail = 'monthlySummary' | 'offerMail' | MailCategory;
 /** MUT-615: the `?mail=` of a reminder mail's link, by category. */
 const CATEGORY_OF_QUERY: Record<string, MailCategory> = { 'accountant-notices': 'accountantNotices', 'period-notices': 'periodNotices', 'daily-checkin': 'dailyCheckin', 'pilot-end': 'pilotEnd', 'product-news': 'productNews', 'weekly-guide': 'weeklyGuide' };
 const CATEGORIES: ReadonlySet<string> = new Set(Object.values(CATEGORY_OF_QUERY));

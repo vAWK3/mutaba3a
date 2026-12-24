@@ -36,6 +36,21 @@ describe('where a notification row leads', () => {
   });
 });
 
+describe('approval notices (MUT-2525)', () => {
+  it('what waits opens the queue; a decision opens that expense, or the list when several', () => {
+    expect(destinationOf(item({ reminderKind: 'approvals_waiting', count: 3, target: { type: 'expense_queue', profileId: P } }))).toEqual({ kind: 'page', to: `/p/${P}/expenses/approve` });
+    expect(destinationOf(item({ reminderKind: 'expense_decided', decision: 'REJECTED', target: { type: 'expense', profileId: P, expenseId: 'e1' } }))).toEqual({ kind: 'page', to: `/p/${P}/expenses`, search: { expense: 'e1' } });
+    expect(destinationOf(item({ reminderKind: 'expense_decided', decision: 'APPROVED', count: 5, target: { type: 'expense', profileId: P } }))).toEqual({ kind: 'page', to: `/p/${P}/expenses` });
+    expect(isReminderKind('approvals_waiting')).toBe(true);
+    expect(isReminderKind('expense_decided')).toBe(true);
+  });
+  it('an approval is news; a sent-back expense is something to do', () => {
+    const decided = (decision: 'APPROVED' | 'REJECTED') => item({ reminderKind: 'expense_decided', decision, target: { type: 'expense', profileId: P } });
+    expect(isNews(decided('APPROVED'), P)).toBe(true);
+    expect(isNews(decided('REJECTED'), P)).toBe(false);
+  });
+});
+
 describe('with Waiting for you (MUT-2542)', () => {
   const to = (over: Partial<NotificationItem>) => destinationOf(item(over), true);
   it('opens the item itself: the conversation, the question, the receipts, the period', () => {

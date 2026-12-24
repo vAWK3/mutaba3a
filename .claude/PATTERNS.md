@@ -3173,6 +3173,7 @@ Anything on a Malafat firm that only Malafat can change links to the server's `f
 
 ## Server push for an event the phone can't know (MUT-617)
 Add the event to `EVENT_PUSH` (moment id, the local reminder it replaces, nudge or not), a catalog moment (bump the catalog version, pin its sha, re-sync the phone copy), a copy line in `push/messages.ts` (ar/en/he, no name, count or amount), and call `eventPush.send` or `pushOwnersOf` / `pushAccountantsOf` right beside the event's mail. A skipped push is never held; the local reminder carries it. The phone learns what was pushed from `serverPushesSent` on push-plan and `data.replaces`.
+A push about the person's own work sets `work: true` on its spec (not counted, not stopped by the daily count; quiet hours and the switch stay). `collapseKey` + `replaceBell` turn several events into one (MUT-2525). A new path that can leave an expense PENDING calls `approvalNotices.submitted` after the write.
 
 ## Counts on navigation (MUT-1818)
 A count on the pill or a subtab (`.hp-count-badge`) comes from the same cached query the page lists from (`useUnreadConversations`, `useMessageSends('scheduled')`), never its own endpoint, so the number and the list cannot disagree; the badge rule is pure (`unreadBadge`: none at 0, 99+). A Link in `.hp-pill` that must not light with its neighbour uses `activeOptions={{ exact: true, includeSearch: true }}` and its own `aria-current`: TanStack's Link forces `aria-current="page"` whenever it counts the address active.

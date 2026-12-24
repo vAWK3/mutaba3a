@@ -6010,9 +6010,11 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-2083 (ADR-631): reminder events and request read receipts, unique per (person, event key). */
   private readonly notificationRows = new Map<string, NotificationEventRecord & { eventKey: string; rowKind: string }>();
   readonly notifications: NotificationRepository = {
-    record: async ({ userId, profileId, kind, eventKey, subjectRef, at }) => {
+    record: async ({ userId, profileId, kind, eventKey, subjectRef, at, replace }) => {
       const key = `${userId}:${eventKey}`;
-      if (!this.notificationRows.has(key)) this.notificationRows.set(key, { id: randomUUID(), userId, profileId, kind, subjectRef, createdAt: at, readAt: null, eventKey, rowKind: kind });
+      const stored = this.notificationRows.get(key);
+      if (stored && replace) this.notificationRows.set(key, { ...stored, subjectRef, readAt: null });
+      else if (!stored) this.notificationRows.set(key, { id: randomUUID(), userId, profileId, kind, subjectRef, createdAt: at, readAt: null, eventKey, rowKind: kind });
     },
     recentOf: async (userId, since, limit) =>
       [...this.notificationRows.values()]

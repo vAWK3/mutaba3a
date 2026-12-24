@@ -7294,3 +7294,7 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - Routes (`routes-bank-statement-income-match.test.ts`): the three reported doubles, choosing, refusals, what changed before Confirm, two statements at once, accountants, closed months, Undo.
 - Store contract (`store-contract-statement-payments.ts`), memory and Postgres: the reads, the mark, the race, corrections, other profiles.
 - Portal: `statementReview.test.ts`, `Statements.test.tsx`. Release QA: `portal.statements.payment-link` (written, not run).
+
+## MUT-2525: approval notices (2026-12-24, ADR-767)
+- Routes (`routes-approval-notices.test.ts`): each recipient, own action, ten in a minute, two windows, five approvals then one sent back, second notice of the day, quiet hours, the switch, an older phone, three languages, the approvers list, flag off.
+- Portal: `notificationRules.test.ts`. Release QA: `portal.notifications.approvals`, `portal.notifications.decided` (written, not run).

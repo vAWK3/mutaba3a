@@ -1,4 +1,5 @@
 import { initialApprovalOf } from '../expenses/approval.js';
+import type { ApprovalNotices } from '../expenses/approval-notices.js';
 import { todayFor } from '../agreements/compose.js';
 import { ApiError } from '../errors.js';
 import { assertCategoryChoosable, expenseOccurredOn, learnedFromNew, resolveLinks, touchExpenseVendor, withCategoryForeignKey, withResolvedVendor } from '../expenses/compose.js';
@@ -74,7 +75,7 @@ export async function prepareInboxExpenseFiling(
 export async function commitInboxExpenseFiling(
   store: LedgerStore,
   prepared: PreparedInboxExpenseFiling,
-  params: { now: Date; requestId: string; auditMetadata?: Record<string, unknown> },
+  params: { now: Date; requestId: string; auditMetadata?: Record<string, unknown>; notices?: ApprovalNotices },
 ): Promise<ExpenseRecord> {
   const { organization, userId, entry } = prepared;
   const { now } = params;
@@ -100,5 +101,7 @@ export async function commitInboxExpenseFiling(
     },
     requestId: params.requestId,
   });
+  // MUT-2525: an agent's filing waits To review, so it passes none.
+  await params.notices?.submitted(organization, filed.expense, now);
   return filed.expense;
 }

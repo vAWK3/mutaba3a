@@ -108,8 +108,8 @@ export async function recordConsentAnswer(
 }
 
 /** A push the server sent (the daily check-in sweep today; MUT-1247 the rest), once per id. */
-export async function recordServerPush(store: Pick<LedgerStore, 'moments'>, input: { userId: string; entry: MomentEntry; at: Date; clientEventId: string }, logger: Reporter | null = null): Promise<void> {
-  await recordQuietly(store, [ledgerRow({ userId: input.userId, entry: input.entry, kind: 'sent', channel: 'push_server', at: input.at, clientEventId: input.clientEventId })], logger);
+export async function recordServerPush(store: Pick<LedgerStore, 'moments'>, input: { userId: string; entry: MomentEntry; at: Date; clientEventId: string; meta?: Record<string, unknown> }, logger: Reporter | null = null): Promise<void> {
+  await recordQuietly(store, [ledgerRow({ userId: input.userId, entry: input.entry, kind: 'sent', channel: 'push_server', at: input.at, clientEventId: input.clientEventId, meta: input.meta ?? null })], logger);
 }
 
 /**
