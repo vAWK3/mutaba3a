@@ -44,6 +44,16 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'POST /v1/me/password': 'open',
   'DELETE /v1/sessions/current': 'open',
   'DELETE /v1/device-sessions/current': 'open',
+  // MUT-2456 (ADR-750 d7): everything on You is free, so a lapse on a business never closes a person's goals.
+  'GET /v1/savings-goals': 'open',
+  'POST /v1/savings-goals': 'open',
+  'GET /v1/savings-goals/:goalId': 'open',
+  'PATCH /v1/savings-goals/:goalId': 'open',
+  'DELETE /v1/savings-goals/:goalId': 'open',
+  'POST /v1/savings-goals/:goalId/entries': 'open',
+  'DELETE /v1/savings-goals/:goalId/entries/:entryId': 'open',
+  'POST /v1/savings-goals/:goalId/bought': 'open',
+  'DELETE /v1/savings-goals/:goalId/bought': 'open',
   // Paying is how a lapse ends.
   'GET /v1/billing': 'open',
   'POST /v1/billing/checkout-session': 'open',

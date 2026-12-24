@@ -1,8 +1,10 @@
-import type { FeedPageRequest, LedgerStore, Organization, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
+import { addDays } from '../dates.js';
+import { formatMoney, type Currency } from '../money.js';
+import type { EntryRow, FeedPageRequest, LedgerStore, MoneyDateCursor, Organization, OwnWithdrawalRecord, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
 import { todayFor } from '../agreements/compose.js';
 import { incomeBackingFor, type IncomeBackingOf } from '../income/amount-backing-load.js';
 import { expenseContextOf, serializeEntry } from '../serializers.js';
-import { encodeFeedCursor } from './merge.js';
+import { createdAtCursorOf, encodeFeedCursor, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf } from './merge.js';
 import { expenseBackingFor } from '../expenses/backing-load.js';
 import type { OfficeEntryType } from '../office-writes/entries.js';
 import { officeWritersOfRows } from '../office-writes/writers.js';
@@ -17,6 +19,50 @@ const OFFICE_TYPE_OF: Record<'expense' | 'payment' | 'receivable', OfficeEntryTy
  */
 export async function feedPage(store: LedgerStore, organizationIds: readonly string[], request: FeedPageRequest, now: Date) {
   const page = await store.entries.list(organizationIds, request);
+  return { items: await serializeRows(store, organizationIds, page.items, now), nextCursor: page.nextCursor ? encodeFeedCursor(page.nextCursor) : null };
+}
+
+/**
+ * MUT-2452 (ADR-750 d5): the page with what the person paid themselves in it, as entries of their You. Each is there once,
+ * never on the business as well. Exact for the reason `mergeNewestFirst` is: the store gives one row past the page, and
+ * the person's withdrawals past the cursor are all here.
+ */
+export async function feedPageWithOwnPay(store: LedgerStore, organizationIds: readonly string[], request: FeedPageRequest, now: Date, you: { profileId: string; userId: string }) {
+  const page = await store.entries.list(organizationIds, { ...request, limit: request.limit + 1 });
+  const bounds = { ...(request.occurredFrom !== undefined ? { from: request.occurredFrom } : {}), ...(request.occurredBefore !== undefined ? { to: addDays(request.occurredBefore, -1) } : {}) };
+  const own = (await store.ownWithdrawals.listByPerson(you.userId, bounds)).filter((w) => request.loggedSince === undefined || w.createdAt.getTime() >= request.loggedSince.getTime());
+  type Row = { key: MoneyDateCursor; entry: EntryRow } | { key: MoneyDateCursor; own: OwnWithdrawalRecord };
+  const entries = page.items.map((entry): Row => ({ key: moneyDateKeyOf(entry), entry }));
+  const paid = own.map((w): Row => ({ key: { occurredOn: w.occurredOn, createdAt: w.createdAt, id: w.id }, own: w }));
+  const merged = request.order === 'occurredOn' ? byMoneyDate(entries, paid, request) : byLogged(entries, paid, request);
+
+  const serialized = await serializeRows(store, organizationIds, merged.items.flatMap((row) => ('entry' in row ? [row.entry] : [])), now);
+  const names = new Map((await store.organizations.getByIds([...new Set(own.map((w) => w.organizationId))])).map((o) => [o.id, o.name]));
+  let next = 0;
+  const items = merged.items.map((row) => ('entry' in row ? serialized[next++]! : ownPayEntry(row.own, you.profileId, names.get(row.own.organizationId) ?? null)));
+  return { items, nextCursor: merged.nextCursor ? encodeFeedCursor(merged.nextCursor) : null };
+
+  function byMoneyDate(a: Row[], b: Row[], { cursor, limit }: FeedPageRequest) {
+    const after = moneyDateCursorOf(cursor);
+    return mergeByMoneyDate([a, b.filter((row) => !after || isBeforeMoneyDateCursor(row.key, after))], limit, (row) => row.key);
+  }
+  function byLogged(a: Row[], b: Row[], { cursor, limit }: FeedPageRequest) {
+    const after = createdAtCursorOf(cursor);
+    return mergeNewestFirst([a, b.filter((row) => !after || isBeforeCursor(row.key, after))], limit, (row) => ({ createdAt: row.key.createdAt, id: row.key.id }));
+  }
+}
+
+function ownPayEntry(w: OwnWithdrawalRecord, profileId: string, businessName: string | null) {
+  return {
+    kind: 'own_withdrawal' as const,
+    profileId,
+    createdAt: w.createdAt.toISOString(),
+    withdrawal: { id: w.id, businessId: w.organizationId, businessName, amount: formatMoney({ minor: w.amountMinor, currency: w.currency as Currency }), currency: w.currency as Currency, occurredOn: w.occurredOn, note: w.note, version: w.version },
+  };
+}
+
+async function serializeRows(store: LedgerStore, organizationIds: readonly string[], rows: readonly EntryRow[], now: Date) {
+  const page = { items: rows };
   const expenseIds = page.items.flatMap((row) => (row.kind === 'expense' ? [row.record.id] : []));
   // Only a capture with money applied can be a settle; most pages ask nothing.
   const settleCandidates = page.items.flatMap((row) => (row.kind === 'payment' && row.record.origin === 'CAPTURE' && row.record.allocatedMinor > 0n ? [row.record.id] : []));
@@ -36,7 +82,7 @@ export async function feedPage(store: LedgerStore, organizationIds: readonly str
   const expenseBackings = new Map(
     await Promise.all(expenseProfiles.flatMap((org) => (org ? [org] : [])).map(async (org) => [org.id, await expenseBackingFor(store, org, { expenses: page.items.flatMap((row) => (row.kind === 'expense' && row.record.organizationId === org.id ? [row.record] : [])) })] as const)),
   );
-  const items = page.items.map((row) => {
+  return page.items.map((row) => {
     const serialized = serializeEntry(row, { receiptCounts, settledOwed, expenseContexts });
     const backing = backings.get(row.record.organizationId);
     const entry =
@@ -52,7 +98,6 @@ export async function feedPage(store: LedgerStore, organizationIds: readonly str
     const createdBy = writers.get(row.record.id);
     return createdBy ? { ...entry, createdBy } : entry;
   });
-  return { items, nextCursor: page.nextCursor ? encodeFeedCursor(page.nextCursor) : null };
 }
 
 /** MUT-2027: the backing of the page's Owed and Received, per profile (business profiles only; most pages hold one or two). */

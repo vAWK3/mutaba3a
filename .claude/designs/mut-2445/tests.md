@@ -10,7 +10,7 @@ Tests come first in every ticket. QA scenarios are in `brief.md`.
 | Pay yourself (MUT-2452) | one record, read by both sides | counts against the planned transfer; undo; two co-owners each record their own; other currency | 403 for a non-owner; stale version |
 | Goals (MUT-2456) | amount from date, and date from amount | last month's rounding; no date; paused; several goals never pass what remains; bought from the goal counts once; no history | 404 for a co-owner, staff and an accountant; negative balance refused |
 | Regular items (MUT-2462) | suggested from three months | every two months; yearly; dismissed stays dismissed; real entry matched once | bad schedule refused |
-| Outlook (MUT-2463) | the sample year in the wireframe: 98,400 + 13,800 + 15,600 = 127,800, or 10,650 a month | two financial years; empty, thin and irregular history give a range or a reason; several currencies | rate missing |
+| Outlook (MUT-2463) | the sample year with December set aside: 98,400 + 13,800 + 15,150 = 127,350. A goal's due month doesn't save (ADR-750 build note), so the August trip saves January to July. The wireframe's 127,800 and 10,650 counted August too | two financial years; empty, thin and irregular history give a range or a reason; several currencies | rate missing |
 
 Export and account deletion cover goals, entries and withdrawals. The signed-out store runs the same contract tests.
 
