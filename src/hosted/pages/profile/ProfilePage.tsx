@@ -106,7 +106,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
   const oldInvoicingTab = nav && section === 'brand' && search.tab === 'invoicing';
   if ((section === 'invoicing' && invoicing.pending) || (section === 'brand' && (invoicing.issuingPending || (oldInvoicingTab && invoicing.pending)))) return <div className="hp-profile-page-wait" aria-busy="true" />;
   if (oldInvoicingTab && invoicingOwnSection) return <Navigate to={profilePagePath(work.id, edited.id, 'invoicing')} search={{ ...kept, ...(search.step ? { step: search.step } : {}) } as never} replace />;
-  if (section !== null && !ids.includes(section)) return <Navigate to={profilePagePath(work.id, edited.id)} search={kept as never} replace />;
+  if (section !== null && !ids.includes(section)) return <NotYours to={profilePagePath(work.id, edited.id)} search={kept} />;
 
   return (
     <div className="hp-settings hp-profile-page" data-view={section === null ? 'list' : 'group'} data-testid="profile-page">
@@ -146,6 +146,21 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
       </section>
     </div>
   );
+}
+
+/** MUT-2553: Details opens instead of a section this person can't, and says why once. */
+function NotYours({ to, search }: { to: string; search: Record<string, unknown> }) {
+  const t = useT();
+  const showToast = useToast();
+  const navigate = useNavigate();
+  const said = useRef(false);
+  useEffect(() => {
+    if (said.current) return;
+    said.current = true;
+    showToast(t('hosted.profilePage.noAccess'), { tone: 'info' });
+    void navigate({ to, search: search as never, replace: true });
+  });
+  return null;
 }
 
 function PageRow({ row, work, edited, kept, current, value, taxMissing }: { row: ProfilePageRow; work: HostedProfile; edited: HostedProfile; kept: Record<string, unknown>; current: boolean; value?: string; taxMissing: boolean }) {
