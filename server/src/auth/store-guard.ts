@@ -548,6 +548,8 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1135: Needs invoice (where invoicing is off) reads the statement's income.
     statementIncomeWithoutInvoice: 'read',
     statementIncomeWithoutInvoiceCounts: 'read',
+    // MUT-2558: the income a statement's money in may already be.
+    listNotOnStatement: 'read',
     allocationsByRequestKey: 'read',
     // MUT-61: the capture row's entire write surface — a person's own unallocated Received and its undo.
     capture: { write: 'capture' },
@@ -1675,6 +1677,9 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1135: Confirm and Undo write the books from a statement; an accountant reads, never confirms.
     confirm: { write: 'expenses' },
     confirmOf: { read: 'expenses' },
+    // MUT-2558: which payment each row is (the route asks for `payments:read` first), and what other statements brought.
+    confirmPayments: { read: 'expenses' },
+    confirmedRows: { read: 'expenses' },
     undoConfirm: { write: 'expenses' },
     fileRemoved: { write: 'expenses' },
     claim: 'operator',

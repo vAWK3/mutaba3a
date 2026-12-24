@@ -540,6 +540,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-753 | On-demand Database Backups Are Deleted at 13 Days by a Daily Job With Its Own Identity (MUT-2476; amends ADR-752 point 6) | Accepted (Basel, 2026-12-24) | 2026-12-24 |
 | ADR-754 | An Accountant's Document Search Reuses the Desk's Access Rule, Matches Numbers Exactly and Folds Names in SQL (MUT-1837) | Accepted | 2026-12-24 |
 | ADR-755 | Makhzan Is a Connected App That May Only Ask What a Business Has (MUT-1843; builds on ADR-518 and ADR-519) | Accepted | 2026-12-24 |
+| ADR-760 | A statement's money in is matched to recorded payments; a card's money in is a refund; the same money from two statements is asked about (MUT-2558, epic MUT-790; amends ADR-362's rules 6 and 9), 2026-12-24 | Accepted (technical, MUT-2558). The number is re-checked at merge. | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -13135,3 +13136,20 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 7. **Only Makhzan and the operator see a `docs.*` key.** To Malafat, Mthool, Sondok and a member's own session it is unknown, as it was. A snapshot written by the code before this change holds their answers.
 
 **Consequences.** Makhzan is told yes only with both `PARTNER_APPS` and `ENTITLEMENTS_API` on. With the second off the route answers `granted: false` for everything and the operator's grant route is 404. Turning it on also changes what Mthool and Malafat are sent, so it is Basel's release decision.
+
+## ADR-760: A statement's money in is matched to recorded payments; a card's money in is a refund; the same money from two statements is asked about (MUT-2558, epic MUT-790; amends ADR-362's rules 6 and 9), 2026-12-24
+
+**Status:** Accepted (technical, MUT-2558). The number is re-checked at merge.
+
+**Context.** Money out was matched to expenses, money in to nothing, so confirming a statement added income a second time. Two more doubles were found: money back on a card with a differently printed vendor became income, and overlapping statements brought one row twice when its text or the account's digits were read differently.
+
+**Decision.**
+1. **One row is one payment.** Same currency, exactly what reached the bank (amount less withheld), within 7 days, a cheque in the books check's own window. It is preselected only when it is the only fit within 3 days (a cheque: once deposited), or the only one whose client or reference the row prints. Otherwise the row is Skip with reason `choose` and the person picks.
+2. **A link is a mark:** `payments.statementLinkConfirmId`. No income, no version move, no change to the payment. Marking is one conditional write that re-checks everything, so two people or two statements can't take one payment. A correction carries the mark; Undo clears it.
+3. **Confirm works the suggestions out again.** A payment recorded since the review is linked. An Income chosen before that payment existed no longer counts. A chosen payment that is gone refuses the whole Confirm (422) and never becomes income.
+4. **Money in on a card is never income by itself.** It is a refund, stored as before: a negative expense. The one expense that fits is named, whatever its vendor, within 3 days. The person can still choose Income. A statement of unknown kind follows the account it was linked to, else the words for a refund.
+5. **Same profile, day, amount, currency and direction on another confirmed statement is a probable duplicate:** Skip, asked. Counted per statement, so two equal purchases in one statement stay two.
+6. **Payments follow `payments:read`.** Without it none is loaded, suggested or shown.
+7. **Published phones keep working.** A money-in link sent as `expense` is read as `payment`.
+
+**Consequences.** One deposit for several payments is suggested as income, as before: no single payment equals it. Nothing stores which expense a refund is for. A payment recorded in the instant between Confirm's check and its write can still double. A deleted statement no longer tells probable duplicates; its exact row keys still do.

@@ -7277,3 +7277,9 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - Unit: `data/__tests__/projects.test.ts` (picker order and mismatch, submitter sees all, checkProject, figureRows per currency, undoPlan, customerProjectRows), `shell/__tests__/specialItems.test.ts` (Projects row on, Groups off, none for a firm submitter).
 - Portal integration: `pages/views/__tests__/Projects.test.tsx` (list and Archived (n), Bring back, page figures per currency, Log expense first without a customer, Groups addresses open Projects, ✦ row on and off).
 - Release QA: `portal.projects.*` (7 flows, written with the build, not run by the builder); the FakeApi answers the project routes when the world's features name `projects_v2`.
+
+## MUT-2558: a statement's money in and recorded payments (2026-12-24, ADR-760)
+- Pure (`bank-statements/__tests__/suggest-income.test.ts`): day limits, cheques, several fits, one payment per row, card refunds, probable duplicates, equal purchases.
+- Routes (`routes-bank-statement-income-match.test.ts`): the three reported doubles, choosing, refusals, what changed before Confirm, two statements at once, accountants, closed months, Undo.
+- Store contract (`store-contract-statement-payments.ts`), memory and Postgres: the reads, the mark, the race, corrections, other profiles.
+- Portal: `statementReview.test.ts`, `Statements.test.tsx`. Release QA: `portal.statements.payment-link` (written, not run).

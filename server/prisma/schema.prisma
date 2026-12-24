@@ -1866,6 +1866,9 @@ model Payment {
   /// MUT-1135 (epic MUT-790): the statement Confirm that recorded this Received (captureSource 'statement'); Undo
   /// reverses exactly these. No foreign key: a payment outlives everything about the statement.
   statementConfirmId String?         @db.Uuid
+  /// MUT-2558 (ADR-760): the Confirm that linked a statement row to this payment, recorded before it: one row per payment.
+  /// A correction carries it to the replacement. Undo clears it. No foreign key, as above. Its partial index is in the migration.
+  statementLinkConfirmId String?     @db.Uuid
   /// MUT-1472 (ADR-482): the bank account the money went into (card income settles into one). RESTRICT: accounts are archived, never deleted.
   paymentAccountId   String?         @db.Uuid
   paymentAccount     PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)

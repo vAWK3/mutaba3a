@@ -42,7 +42,7 @@ The payment method is not evidence: capture saves CASH when none is chosen.
 - A refund with no expense: a negative expense, as rule 5 does today. Nothing stores which expense a refund is for.
 
 ## Confirm
-Works the suggestions out again, then in its one transaction locks each linked payment and checks it is POSTED, the same
+Works the suggestions out again, then in its one transaction marks each linked payment in one conditional write that checks it is POSTED, the same
 money and unclaimed. Otherwise nothing is written: 422 `LINK_TARGET_NOT_FOUND`. It does not fall back to Income.
 - Payment recorded after review: the recompute links it. An Income choice made before that payment existed no longer counts,
   so the row asks again (compared by the choice's and the payment's times).

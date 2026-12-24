@@ -30,6 +30,7 @@ import { useCategorySetup } from '../../components/categoryPicker/useCategorySet
 import { isMalafatMoney } from '../../data/profileRules';
 import {
   SECTION_ORDER,
+  choosesPayment,
   countsByProfile,
   countsOf,
   effectiveCategory,
@@ -42,6 +43,7 @@ import {
   isAiValue,
   itemFor,
   lacksProfile,
+  linkable,
   moveItem,
   optionsOf,
   patchItem,
@@ -177,13 +179,47 @@ function ConfirmedView({ read }: { read: StatementRead }) {
   const profile = useProfile();
   const { t } = useLanguage();
   return (
-    <div className="hp-stmt-state">
-      <strong>{titleOf(read, t)}</strong>
-      <Badge variant="success" size="sm">
-        {t('hosted.statements.confirmed')}
-      </Badge>
-      <NeedsReceiptLink profileId={profile.id} />
-    </div>
+    <>
+      <div className="hp-stmt-state">
+        <strong>{titleOf(read, t)}</strong>
+        <Badge variant="success" size="sm">
+          {t('hosted.statements.confirmed')}
+        </Badge>
+        <NeedsReceiptLink profileId={profile.id} />
+      </div>
+      <PaymentRows read={read} />
+    </>
+  );
+}
+
+/** MUT-2558: which payment each money-in row of a confirmed statement is: one already recorded, or the income it added. */
+function PaymentRows({ read }: { read: StatementRead }) {
+  const { t, language } = useLanguage();
+  const rows = useMemo(() => rowsOf(read).filter((r) => r.payment), [read]);
+  if (rows.length === 0) return null;
+  const columns: Column<ReviewRow>[] = [
+    { key: 'date', phone: 'detail', header: t('hosted.statements.dateLabel'), cell: (row) => formatDay(row.date, language) },
+    { key: 'description', phone: 'title', header: t('hosted.statements.descriptionLabel'), cell: (row) => <bdi dir="auto">{row.choice?.description ?? row.description}</bdi> },
+    { key: 'amount', phone: 'amount', header: '', numeric: true, cell: (row) => <DecimalAmount value={minorStringToDecimal(row.amountMinor, row.currency)} currency={row.currency} /> },
+    {
+      key: 'payment', phone: 'detail',
+      header: t('hosted.linkedDocs.payment'),
+      cell: ({ payment }) => (
+        <div className="hp-stmt-desc" data-testid="statement-row-payment">
+          <span>
+            <bdi dir="auto">{payment!.customerName ?? t('hosted.statements.noClient')}</bdi> · {formatDay(payment!.receivedOn, language)}
+          </span>
+          <Badge variant="neutral" size="sm">
+            {payment!.reversed ? t('hosted.status.payment.REVERSED') : payment!.linked ? t('hosted.statements.sections.inBooks') : t('hosted.statements.choice.income')}
+          </Badge>
+        </div>
+      ),
+    },
+  ];
+  return (
+    <section className="hp-stmt-section hp-stmt-payments" aria-label={t('hosted.statements.reviewLabel')}>
+      <HostedTable columns={columns} rows={rows} rowKey={(r) => r.rowKey} label={t('hosted.statements.reviewLabel')} />
+    </section>
   );
 }
 
@@ -227,41 +263,44 @@ function Summary({ read, result, at, onUndone }: { read: StatementRead; result: 
       },
     });
   return (
-    <div className="hp-stmt-state" data-testid="statement-summary">
-      <strong>{t('hosted.statements.doneTitle')}</strong>
-      {perProfile.length > 0 ? (
-        perProfile.map((p) => (
-          <span key={p.profileId} data-testid="statement-summary-profile">
-            <bdi>{nameOf(p.profileId)}</bdi> · {t('hosted.statements.counts', { e: p.addedExpense, i: p.addedIncome, l: p.linked, s: p.skipped })}
-          </span>
-        ))
-      ) : (
-        <span>{t('hosted.statements.counts', { e: counts.addedExpense, i: counts.addedIncome, l: counts.linked, s: counts.skipped })}</span>
-      )}
-      {!isFromClaude(read) && <span className="hp-stmt-sub">{t('hosted.statements.fileDeleted')}</span>}
-      {/* MUT-1358: Needs receipt per profile that received expenses; one profile looks as before. */}
-      {perProfile.length > 0 ? (
-        perProfile.filter((p) => p.addedExpense > 0).map((p) => <NeedsReceiptLink key={p.profileId} profileId={p.profileId} />)
-      ) : (
-        <NeedsReceiptLink profileId={profile.id} />
-      )}
-      <div className="hp-stmt-actions">
-        {open && (
-          <Button variant="secondary" size="sm" onClick={doUndo} disabled={undo.isPending} data-testid="statement-undo">
-            {t('hosted.statements.undo')}
-          </Button>
-        )}
-        {isFromClaude(read) ? (
-          <Link to={`/p/${profile.id}/review`} className="hp-stmt-needs-link">
-            {t('hosted.review.title')}
-          </Link>
+    <>
+      <div className="hp-stmt-state" data-testid="statement-summary">
+        <strong>{t('hosted.statements.doneTitle')}</strong>
+        {perProfile.length > 0 ? (
+          perProfile.map((p) => (
+            <span key={p.profileId} data-testid="statement-summary-profile">
+              <bdi>{nameOf(p.profileId)}</bdi> · {t('hosted.statements.counts', { e: p.addedExpense, i: p.addedIncome, l: p.linked, s: p.skipped })}
+            </span>
+          ))
         ) : (
-          <Link to={`/p/${profile.id}/expenses/statements`} className="hp-stmt-needs-link">
-            {t('hosted.statements.back')}
-          </Link>
+          <span>{t('hosted.statements.counts', { e: counts.addedExpense, i: counts.addedIncome, l: counts.linked, s: counts.skipped })}</span>
         )}
+        {!isFromClaude(read) && <span className="hp-stmt-sub">{t('hosted.statements.fileDeleted')}</span>}
+        {/* MUT-1358: Needs receipt per profile that received expenses; one profile looks as before. */}
+        {perProfile.length > 0 ? (
+          perProfile.filter((p) => p.addedExpense > 0).map((p) => <NeedsReceiptLink key={p.profileId} profileId={p.profileId} />)
+        ) : (
+          <NeedsReceiptLink profileId={profile.id} />
+        )}
+        <div className="hp-stmt-actions">
+          {open && (
+            <Button variant="secondary" size="sm" onClick={doUndo} disabled={undo.isPending} data-testid="statement-undo">
+              {t('hosted.statements.undo')}
+            </Button>
+          )}
+          {isFromClaude(read) ? (
+            <Link to={`/p/${profile.id}/review`} className="hp-stmt-needs-link">
+              {t('hosted.review.title')}
+            </Link>
+          ) : (
+            <Link to={`/p/${profile.id}/expenses/statements`} className="hp-stmt-needs-link">
+              {t('hosted.statements.back')}
+            </Link>
+          )}
+        </div>
       </div>
-    </div>
+      <PaymentRows read={read} />
+    </>
   );
 }
 
@@ -446,6 +485,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
               <bdi dir="auto">{text}</bdi>
             )}
             <Why row={row} language={language} />
+            <RefundedExpense row={row} />
             <VendorLine row={row} />
           </div>
         );
@@ -634,12 +674,24 @@ function Why({ row, language }: { row: ReviewRow; language: Parameters<typeof ge
   if (!reason || reason === 'match') return null;
   const text =
     reason === 'dup'
-      ? t('hosted.statements.why.dup', { month: row.suggestion.statementMonth ? monthName(row.suggestion.statementMonth, language) : '' })
+      ? t(row.suggestion.probable ? 'hosted.statements.why.probableDup' : 'hosted.statements.why.dup', { month: row.suggestion.statementMonth ? monthName(row.suggestion.statementMonth, language) : '' })
       : t(`hosted.statements.why.${reason}`);
   return (
     <Badge variant={reason === 'sign' ? 'warning' : 'neutral'} size="sm">
       {text}
     </Badge>
+  );
+}
+
+/** MUT-2558: the expense the money came back for, when one fits. */
+function RefundedExpense({ row }: { row: ReviewRow }) {
+  const { language } = useLanguage();
+  const expense = row.matches.find((m) => m.id === row.suggestion.refundOf?.id);
+  if (!expense || effectiveChoice(row) !== 'EXPENSE') return null;
+  return (
+    <span className="hp-stmt-sub" data-testid="statement-refunded-expense">
+      <bdi dir="auto">{expense.vendor ?? '—'}</bdi> · {formatDay(expense.occurredOn, language)}
+    </span>
   );
 }
 
@@ -706,8 +758,12 @@ function RowDetail({ row, targetId, editable, send }: { row: ReviewRow; targetId
       </Select>
     );
   }
-  if (choice === 'LINK') {
-    const value = effectiveLink(row) ?? '';
+  // MUT-2558: money in that several payments fit lists them before any is chosen; choosing one is the Link.
+  const choosing = choosesPayment(row);
+  if (choice === 'LINK' || choosing) {
+    const value = choosing ? '' : (effectiveLink(row) ?? '');
+    const entries = linkable(row);
+    const nameOfMatch = (m: ReviewRow['matches'][number]) => (m.kind === 'receipt' ? t('hosted.statements.receiptMatch') : (m.vendor ?? (m.kind === 'payment' ? t('hosted.statements.noClient') : '—')));
     return (
       <div className="hp-stmt-detail">
         <Select
@@ -716,13 +772,15 @@ function RowDetail({ row, targetId, editable, send }: { row: ReviewRow; targetId
           disabled={!editable}
           onChange={(e) => {
             const target = e.target.value ? linkTargetOf(row, e.target.value) : null;
-            if (target) send([patchItem(row, { linkTo: target })]);
+            if (target) send([choosing ? { ...itemFor(row, 'LINK'), linkTo: target } : patchItem(row, { linkTo: target })]);
           }}
         >
-          {row.matches.map((m) => (
+          {choosing && <option value="">{t('hosted.statements.choice.link')}</option>}
+          {value && !entries.some((m) => m.id === value) && <option value={value}>—</option>}
+          {entries.map((m) => (
             <option key={m.id} value={m.id}>
-              {/* MUT-1831: a To-review receipt reads "Receipt · date"; an expense its vendor and date. */}
-              {`${m.kind === 'receipt' ? t('hosted.statements.receiptMatch') : (m.vendor ?? '—')} · ${formatDay(m.occurredOn, language)}`}
+              {/* MUT-1831: a To-review receipt reads "Receipt · date"; an expense its vendor and date, a payment its client and date. */}
+              {`${nameOfMatch(m)} · ${formatDay(m.occurredOn, language)}`}
             </option>
           ))}
         </Select>

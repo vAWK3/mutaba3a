@@ -160,7 +160,7 @@ describe('storing choices (MUT-792 AC4, AC5)', () => {
     expect(await reason({ rowKey: refund.rowKey, choice: 'INCOME', customerId: '00000000-0000-4000-8000-000000000003' })).toBe('CUSTOMER_NOT_FOUND');
   });
 
-  it('refuses what a row can’t be: unknown rows, income on money out, a link on money in, a sign on a signed row, an undecided row without a sign, extra fields', async () => {
+  it('refuses what a row can’t be: unknown rows, income on money out, a receipt linked to money in or a payment to money out, a sign on a signed row, an undecided row without a sign, extra fields', async () => {
     const { h, on, id, doc } = await opened();
     const coffee = rowOf(doc, 'Coffee shop');
     const refund = rowOf(doc, 'Refund from store');
@@ -172,7 +172,10 @@ describe('storing choices (MUT-792 AC4, AC5)', () => {
     };
     expect(await reason({ rowKey: 'nope', choice: 'SKIP' })).toBe('ROW_UNKNOWN');
     expect(await reason({ rowKey: coffee.rowKey, choice: 'INCOME' })).toBe('CHOICE_NOT_ALLOWED');
-    expect(await reason({ rowKey: refund.rowKey, choice: 'LINK', linkTo: { kind: 'expense', id: '00000000-0000-4000-8000-000000000001' } })).toBe('CHOICE_NOT_ALLOWED');
+    expect(await reason({ rowKey: refund.rowKey, choice: 'LINK', linkTo: { kind: 'receipt', id: '00000000-0000-4000-8000-000000000001' } })).toBe('CHOICE_NOT_ALLOWED');
+    // MUT-2558: money in links to a recorded payment; the published phone apps call it an expense.
+    for (const kind of ['payment', 'expense']) expect(await reason({ rowKey: refund.rowKey, choice: 'LINK', linkTo: { kind, id: '00000000-0000-4000-8000-000000000001' } })).toBe('LINK_TARGET_NOT_FOUND');
+    expect(await reason({ rowKey: coffee.rowKey, choice: 'LINK', linkTo: { kind: 'payment', id: '00000000-0000-4000-8000-000000000001' } })).toBe('CHOICE_NOT_ALLOWED');
     expect(await reason({ rowKey: coffee.rowKey, choice: 'EXPENSE', sign: 'OUT' })).toBe('SIGN_NOT_ALLOWED');
     expect(await reason({ rowKey: mystery.rowKey, choice: 'EXPENSE' })).toBe('SIGN_REQUIRED');
     expect(await reason({ rowKey: mystery.rowKey, choice: 'INCOME', sign: 'OUT' })).toBe('CHOICE_NOT_ALLOWED');

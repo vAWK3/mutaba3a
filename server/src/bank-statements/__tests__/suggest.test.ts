@@ -102,10 +102,11 @@ describe('refunds', () => {
 
   it('money in matching an earlier expense of the same vendor and amount is a negative Expense, with its category', () => {
     const result = only(reading([back]), context({ candidates: [expense({ id: 'e1', occurredOn: '2026-11-10', categoryId: 'cat-food' })] }));
-    expect(result.suggestion).toEqual({ choice: 'EXPENSE', reason: 'refund', categoryId: 'cat-food' });
+    expect(result.suggestion).toEqual({ choice: 'EXPENSE', reason: 'refund', categoryId: 'cat-food', refundOf: { kind: 'expense', id: 'e1' } });
+    expect(result.matches).toMatchObject([{ kind: 'expense', id: 'e1' }]);
   });
 
-  it('another vendor, another amount, or an expense dated after the money came in is an Income', () => {
+  it('on a bank statement another vendor, another amount, or an expense dated after the money came in is an Income', () => {
     expect(only(reading([back]), context({ candidates: [expense({ id: 'e1', vendor: 'Gas station' })] })).suggestion.choice).toBe('INCOME');
     expect(only(reading([back]), context({ candidates: [expense({ id: 'e1', amountMinor: 5001n })] })).suggestion.choice).toBe('INCOME');
     expect(only(reading([back]), context({ candidates: [expense({ id: 'e1', occurredOn: '2026-11-21' })] })).suggestion.choice).toBe('INCOME');
