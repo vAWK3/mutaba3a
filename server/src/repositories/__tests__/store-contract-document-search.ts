@@ -17,10 +17,12 @@ export async function searchProfile(store: LedgerStore): Promise<{ organizationI
 export async function searchDocument(store: LedgerStore, p: { organizationId: string; userId: string }, over: { customer?: string; docType?: 'TAX_INVOICE' | 'PAYMENT_REQUEST'; net?: bigint; documentDate?: string } = {}) {
   const docType = over.docType ?? 'TAX_INVOICE';
   const documentDate = over.documentDate ?? '2026-11-22';
+  const name = over.customer ?? 'Acme';
+  const customer = await store.customers.create({ organizationId: p.organizationId, name, email: null, phone: null, notes: null }, at(0));
   const input = {
     organizationId: p.organizationId, docType, documentDate, currency: 'ILS',
     composed: composeDocument({ pack: IL_PACK, docType, currency: 'ILS', documentDate, dealerType: 'COMPANY', documentDiscountMinor: 0n, pricesIncludeVat: false, lines: [{ description: 'Work', kind: 'SERVICE', quantityMilli: 1_000n, unitPriceMinor: over.net ?? 100_000n, discountMinor: 0n }] }),
-    issuer: { legalName: 'Studio', vatId: '123456782', dealerType: 'COMPANY' }, customerId: null, customer: { name: over.customer ?? 'Acme' }, language: 'en', style: 'PROFESSIONAL', ink: 'BLACK', notes: null, dueDate: '2026-12-22', originalId: null,
+    issuer: { legalName: 'Studio', vatId: '123456782', dealerType: 'COMPANY' }, customerId: customer.id, customer: { name }, language: 'en', style: 'PROFESSIONAL', ink: 'BLACK', notes: null, dueDate: '2026-12-22', originalId: null,
     payment: null, appliesToDocumentId: null, fromEntry: null, allocationNumber: null, titlePrefix: 'Document', coreVersion: '1.0.0', jurisdiction: 'IL', jurisdictionPackVersion: '1.0.0', createdByUserId: p.userId, requestKey: randomUUID(), requestId: null,
   } as unknown as IssueDocumentInput;
   const result = await store.issuing.issue(input, at(1));

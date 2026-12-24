@@ -16,11 +16,13 @@ let key = 0;
 async function issued(h: H, organizationId: string, userId: string, over: { customer?: string; amount?: bigint; documentDate?: string; docType?: 'RECEIPT' | 'TAX_INVOICE' | 'PAYMENT_REQUEST'; at?: Date } = {}) {
   const docType = over.docType ?? 'TAX_INVOICE';
   const documentDate = over.documentDate ?? '2026-11-01';
+  const name = over.customer ?? 'Acme Digital';
+  const customer = await h.store.customers.create({ organizationId, name, email: null, phone: null, notes: null }, h.now());
   const result = await h.store.issuing.issue(
     {
       organizationId, docType, documentDate, currency: 'ILS',
       composed: composeDocument({ pack: IL_PACK, docType, currency: 'ILS', documentDate, dealerType: 'COMPANY', documentDiscountMinor: 0n, pricesIncludeVat: false, lines: [{ description: 'Work', kind: 'SERVICE', quantityMilli: 1_000n, unitPriceMinor: over.amount ?? 100_000n, discountMinor: 0n }] }),
-      issuer: { legalName: 'Studio', vatId: '123456782', dealerType: 'COMPANY' }, customerId: null, customer: { name: over.customer ?? 'Acme Digital' }, language: 'en', style: 'PROFESSIONAL', ink: 'BLACK', notes: null, dueDate: '2026-12-01', originalId: null,
+      issuer: { legalName: 'Studio', vatId: '123456782', dealerType: 'COMPANY' }, customerId: customer.id, customer: { name }, language: 'en', style: 'PROFESSIONAL', ink: 'BLACK', notes: null, dueDate: '2026-12-01', originalId: null,
       payment: null, appliesToDocumentId: null, fromEntry: null, allocationNumber: null, titlePrefix: 'Document', coreVersion: '1.0.0', jurisdiction: 'IL', jurisdictionPackVersion: '1.0.0', createdByUserId: userId, requestKey: `search-${++key}`, requestId: null,
     } as Loose,
     over.at ?? h.now(),
