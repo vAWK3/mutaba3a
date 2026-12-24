@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import { randomUUID } from 'node:crypto';
 import { autoLinkClient, type ClientLinker } from '../client-records/customer-link.js';
 import { capName } from '../accountant-messages/sender-name.js';
-import { clientOf, grantAudit, withWriteLevel } from '../accountants/grants.js';
+import { assertNotYou, clientOf, grantAudit, withWriteLevel } from '../accountants/grants.js';
 import {
   ACCOUNTANT_REQUEST_HISTORY_MS,
   ACCOUNTANT_REQUEST_LIMITS,
@@ -471,7 +471,7 @@ export function accountantRequestKit(options: AccountantRequestRouteOptions): { 
       responses: {
         200: { description: 'Accepted: the profile is now among your clients', content: { 'application/json': { schema: AccountantClientSchema } } },
         404: errorResponse('No such live invite to your address, or the feature is off'),
-        409: errorResponse('CONFLICT, details.reason ALREADY_HAS_ACCESS'),
+        409: errorResponse('CONFLICT, details.reason ALREADY_HAS_ACCESS or PERSONAL_PROFILE (MUT-2449)'),
       },
     }),
     async (c) => {
@@ -479,6 +479,7 @@ export function accountantRequestKit(options: AccountantRequestRouteOptions): { 
       const now = c.get('now')();
       const requestId = c.get('requestId');
       const grant = await inviteToMe(user, c.req.valid('param').grantId, now);
+      assertNotYou(c.get('personalYou'), await baseStore.organizations.getById(grant.organizationId));
       const alreadyIn = (await baseStore.memberships.find(user.id, grant.organizationId)) ?? (await store.accountantGrants.findActive(user.id, grant.organizationId));
       if (alreadyIn) throw new ApiError('CONFLICT', 'You can already open this profile', { reason: 'ALREADY_HAS_ACCESS' });
       const accepted = grant.tokenDigest
@@ -582,6 +583,7 @@ export function accountantRequestKit(options: AccountantRequestRouteOptions): { 
         200: { description: 'Accepted', content: { 'application/json': { schema: AcceptedAccountantRequestSchema } } },
         403: errorResponse('READ_ONLY_PROFILE, details.reason NOT_OWNER'),
         404: errorResponse('No such live request to you, a profile you can’t see, or the feature is off'),
+        409: errorResponse('CONFLICT, details.reason PERSONAL_PROFILE (MUT-2449): You is not shared; nothing was granted'),
       },
     }),
     async (c) => {
@@ -592,7 +594,7 @@ export function accountantRequestKit(options: AccountantRequestRouteOptions): { 
       if (!email) throw new ApiError('NOT_FOUND', 'Not found');
       const { id } = c.req.valid('param');
       const profileIds = [...new Set(c.req.valid('json').profileIds)];
-      for (const profileId of profileIds) await ownedProfileOf(baseStore, user.id, profileId);
+      for (const profileId of profileIds) assertNotYou(c.get('personalYou'), await ownedProfileOf(baseStore, user.id, profileId));
       const pending = (await store.accountantRequests.listPendingForTarget({ userId: user.id, email, at: now })).find((r) => r.id === id);
       if (!pending) throw new ApiError('NOT_FOUND', 'Not found');
       const accountant = await baseStore.users.getById(pending.accountantUserId);

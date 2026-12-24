@@ -34,7 +34,7 @@ import { ApiError } from '../errors.js';
 import { memberProfilesOf } from '../personal-profile.js';
 import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, OwnPhoneSchema, ProfilePreferencesSchema, UpdateProfilePreferencesRequestSchema, SecurityAlertsSeenRequestSchema, SetOwnPhoneRequestSchema, SignupChoiceRequestSchema } from '../schemas.js';
 import { invoiceInboxKindAllowed } from '../income-invoices/gate.js';
-import { canCoOwn, ownsProfile, profileOwnerOf } from '../personal-profile.js';
+import { canCoOwn, isYou, ownsProfile, profileOwnerOf } from '../personal-profile.js';
 import { customersPayByTransferOf, hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
 import { clientBooksOf, withWriteLevel } from '../accountants/grants.js';
@@ -346,6 +346,12 @@ export async function buildMe(
   documentInquiriesOn = false,
   /** MUT-1515 (BUDGET): `budget` in features for everyone; off, the operator's grant still names it. */
   budgetOn = false,
+  /** MUT-2449 (PERSONAL_YOU, ADR-750): `personal_you` in features, and `you`. */
+  personalYouOn = false,
+  /** MUT-2456 (SAVINGS_GOALS, ADR-750): `savings_goals` in features. */
+  savingsGoalsOn = false,
+  /** MUT-2452 (OWN_WITHDRAWALS, ADR-750): `own_withdrawals` in features. */
+  ownWithdrawalsOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -538,6 +544,13 @@ export async function buildMe(
   if (collectionsOn && features.includes('customer_reminders') && !features.includes('collections')) features.push('collections');
   // MUT-2314 (epic MUT-2310, ADR-726): the phone's one current profile, for everyone at once.
   if (oneProfileOn && !features.includes('one_profile')) features.push('one_profile');
+  // MUT-2449 (epic MUT-2445, ADR-750): the built-in Personal is You, for everyone at once.
+  if (personalYouOn && !features.includes('personal_you')) features.push('personal_you');
+  // MUT-2456 (epic MUT-2446, ADR-750): goals, for everyone at once.
+  if (savingsGoalsOn && !features.includes('savings_goals')) features.push('savings_goals');
+  // MUT-2452 (epic MUT-2445, ADR-750): Pay yourself, for everyone at once.
+  if (ownWithdrawalsOn && !features.includes('own_withdrawals')) features.push('own_withdrawals');
+  const you = personalYouOn ? loaded.find(({ organization }) => isYou(organization, user.id)) : undefined;
   // MUT-2298 (epic MUT-2105): the page layout editors, for everyone at once.
   if (pageLayoutOn && !features.includes('page_layout')) features.push('page_layout');
   // MUT-1962 (ADR-554): one business identity, for everyone at once.
@@ -631,6 +644,8 @@ export async function buildMe(
     // MUT-306 (DR12): the firms this person's address is invited to, for "Invited" in the profile switchers. Never in a
     // delegated Me (Malafat's token sees the tenant's profile alone).
     ...(invitations ? { invitations } : {}),
+    // MUT-2449: which of `profiles` is the person; other profiles typed PERSONAL are not. Never in a delegated Me.
+    ...(you ? { you: { profileId: you.organization.id } } : {}),
   };
 }
 
@@ -640,7 +655,7 @@ export async function buildMe(
  * `billingAt` is the caller's own: GET /v1/me reads it only on a billing server.
  */
 const buildMeBase = (c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) =>
-  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'), c.get('issueFirst'), c.get('documentFlow'), c.get('deliveryNotes'), c.get('linkedPapers'), c.get('categorySetup'), c.get('savedItems'), c.get('customerReminders'), c.get('quoteAccept'), c.get('businessPapers'), c.get('repeatDocuments'), c.get('contactImport'), c.get('listExport'), c.get('howToPay'), c.get('pageLayout'), c.get('withholdingTax'), c.get('collections'), c.get('oneProfile'), c.get('now')(), c.get('generalLedger'), c.get('agentReviews'), c.get('documentInquiries'), c.get('budget'));
+  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'), c.get('issueFirst'), c.get('documentFlow'), c.get('deliveryNotes'), c.get('linkedPapers'), c.get('categorySetup'), c.get('savedItems'), c.get('customerReminders'), c.get('quoteAccept'), c.get('businessPapers'), c.get('repeatDocuments'), c.get('contactImport'), c.get('listExport'), c.get('howToPay'), c.get('pageLayout'), c.get('withholdingTax'), c.get('collections'), c.get('oneProfile'), c.get('now')(), c.get('generalLedger'), c.get('agentReviews'), c.get('documentInquiries'), c.get('budget'), c.get('personalYou'), c.get('savingsGoals'), c.get('ownWithdrawals'));
 
 /**
  * BAR-77 (ADR-720, ADR-721): for a person with a Barmajiyat link, `identity` says how many Barmajiyat passkeys they hold
@@ -758,7 +773,7 @@ function delegatedMe(me: Awaited<ReturnType<typeof buildMe>>, via: DelegatedVia)
   const { operator, ...person } = me.user;
   void operator;
   // MUT-509: the inbox's routes are a person's session only (PERSON), never a delegated token's.
-  const user = { ...person, features: person.features.filter((f) => f !== 'invoice_inbox' && f !== 'invoice_copies' && f !== 'accountant_threads') };
+  const user = { ...person, features: person.features.filter((f) => f !== 'invoice_inbox' && f !== 'invoice_copies' && f !== 'accountant_threads' && f !== 'savings_goals' && f !== 'own_withdrawals') };
   return { user, profiles: me.profiles.filter((p) => p.id === via.organizationId), limits: me.limits, currencies: me.currencies, terms: me.terms, billingStanding: null };
 }
 

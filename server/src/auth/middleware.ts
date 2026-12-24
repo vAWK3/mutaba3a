@@ -1,5 +1,6 @@
 import type { ServerEvents } from '../analytics/server-events.js';
 import { ledgerPrincipalRefusal } from '../general-ledger/access.js';
+import { savingsGoalRefusal } from '../savings-goals/access.js';
 import type { PasskeyServiceClient } from '../identity/passkey-client.js';
 import type { TeamProfilesView } from '../identity/team-profiles.js';
 import type { UsagePlan } from '../usage/kinds.js';
@@ -263,6 +264,12 @@ export type AppEnv = {
     collections: boolean;
     /** MUT-2314 (app-shell.ts, from ONE_PROFILE, ADR-726): /v1/me names `one_profile`. */
     oneProfile: boolean;
+    /** MUT-2449 (app-shell.ts, from PERSONAL_YOU, ADR-750): /v1/me names `personal_you` and `you`; no new accountant access to You. */
+    personalYou: boolean;
+    /** MUT-2456 (app-shell.ts, from SAVINGS_GOALS, ADR-750): a person's goals. */
+    savingsGoals: boolean;
+    /** MUT-2452 (app-shell.ts, from OWN_WITHDRAWALS, ADR-750): Pay yourself. */
+    ownWithdrawals: boolean;
     /** MUT-1288 (app-shell.ts, from GENERAL_LEDGER): /v1/me names `general_ledger` for an accountant or a Bookkeeper. */
     generalLedger: boolean;
     /** MUT-1750 (app-shell.ts, from PARTNER_APPS): apps behind the switch (Sondok) may be connected. */
@@ -412,7 +419,7 @@ export function authenticate(options: AuthenticateOptions): MiddlewareHandler<Ap
       // MUT-434: an agent's OAuth token opens /mcp only; refused here explicitly rather than tried as an API key.
       // MUT-593: a delegated token opens only the routes that declare `delegated`, as the person, on the tenant's profile.
       if (isOAuthToken(bearer)) {
-        if (!access?.principals.has('delegated')) throw ledgerPrincipalRefusal(endpoint) ?? principalNotAccepted();
+        if (!access?.principals.has('delegated')) throw ledgerPrincipalRefusal(endpoint) ?? savingsGoalRefusal(endpoint) ?? principalNotAccepted();
         const identity = await authenticateDelegated(c, bearer, options);
         await finishSessionAuth(c, identity, endpoint, options);
         return next();
@@ -428,7 +435,7 @@ export function authenticate(options: AuthenticateOptions): MiddlewareHandler<Ap
         return next();
       }
       const auth = await authenticateApiKey(c, bearer, options);
-      if (access && !access.principals.has('apiKey')) throw ledgerPrincipalRefusal(endpoint) ?? principalNotAccepted();
+      if (access && !access.principals.has('apiKey')) throw ledgerPrincipalRefusal(endpoint) ?? savingsGoalRefusal(endpoint) ?? principalNotAccepted();
       // MUT-718 (ADR-367 d5): on a firm whose members Malafat syncs, money is written as the person, not with the firm-wide key.
       if (options.refuseKeyMoneyWrites && access?.scopes.includes('payments:write') && auth.kind === 'apiKey' && auth.organization.memberSyncAt !== null) {
         throw new ApiError('PRINCIPAL_NOT_ACCEPTED', 'Money on this firm is written as the person: use the delegated token, not the firm-wide key', { reason: 'USE_PERSON_TOKEN' });
@@ -458,7 +465,7 @@ export function authenticate(options: AuthenticateOptions): MiddlewareHandler<Ap
  * request would, and reaches only the store methods its scopes need (deviceStoreGuard).
  */
 async function authenticateDevice(c: Context<AppEnv>, bearer: string, endpoint: string | null, access: RouteAccess | undefined, options: AuthenticateOptions): Promise<void> {
-  if (access && !access.principals.has('device')) throw ledgerPrincipalRefusal(endpoint) ?? principalNotAccepted();
+  if (access && !access.principals.has('device')) throw ledgerPrincipalRefusal(endpoint) ?? savingsGoalRefusal(endpoint) ?? principalNotAccepted();
   const { store } = options;
   const auth = await verifiedDevice(c, bearer, options);
   c.set('identity', { user: auth.user, session: null });

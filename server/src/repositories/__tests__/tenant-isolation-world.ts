@@ -180,6 +180,13 @@ export async function seedWorld(store: LedgerStore) {
   await store.budgets.updateLine(A, budget.lines[0]!.id, 1, { amounts: { '2027-03': 2_000n } }, { userId: user.id, office: false }, at(2));
   await store.budgets.removeLines(A, [budget.lines[1]!.id], null, { userId: user.id, office: false }, at(2));
 
+  const goalOf = (name: string) => ({ name, kind: 'TRIP' as const, currency: 'ILS', targetMinor: 700_000n, openingMinor: 1_000n, targetDate: '2027-08-15', monthlyMinor: null, planFrom: '2026-12' });
+  const goal = await store.savingsGoals.create(A, goalOf(MARK), at(1));
+  const goalEntry = must(await store.savingsGoals.addEntry(A, goal.id, { kind: 'MONTH', amountMinor: 45_000n, occurredOn: TODAY, original: null }, at(2)), 'added').entry;
+  const boughtGoal = must(await store.savingsGoals.buy(A, (await store.savingsGoals.create(A, goalOf(MARK), at(2))).id, 1, { expenseId: expense.id, rate: null }, at(3)), 'updated').record;
+
+  const withdrawal = await store.ownWithdrawals.create({ organizationId: A, personUserId: user.id, amountMinor: 1_000_000n, currency: 'ILS', occurredOn: TODAY, note: MARK, noteFrom: 'BUSINESS' }, at(2));
+
   const readId = randomUUID();
   const read = must(await store.bankStatementReads.create({ id: readId, organizationId: A, uploadedByUserId: user.id, storageKey: `k/${MARK}/${readId}`, fileSha256: unique().padEnd(64, '0'), mimeType: 'application/pdf', sizeBytes: 10, expiresAt: at(9_999), at: at(1) }), 'created').record;
   await store.bankStatementReads.finish(readId, read.version, { status: 'DONE', result: statement, pagesDone: 1, pagesTotal: 1 }, at(2));
@@ -231,7 +238,7 @@ export async function seedWorld(store: LedgerStore) {
     customer, emptyCustomer, project, emptyProject, proposed, archivedProject, category, vendor, unusedVendor, account, agreement, installments, owed, invoiceable, partPaid, credited, writtenOff,
     allocated, unallocated: allocatedLater.payment, captured, anonymous, byCheque, bareCheque, chequeIn, bounced, chequeOut, chequeExpense, chequeIntake, replaced,
     expense, bareExpense, waivedExpense, filedReceipt, looseReceipt, pendingReceipt, pendingOnExpense, batchId, bill, unpaidBill, billReceipt, billPayment, supplierCredit: (await store.supplierCredits.getById(A, supplierCredit.view.credit.id))!, creditNote, looseCreditNote, external, glSpare,
-    attachment, conversion, group, budget: budget.budget, lines: budget.lines, readId, invoice, quote, spareQuote, paymentRequest, receiptDoc, saved, books, glAccounts, entry, run, finding: foundFinding!,
+    attachment, conversion, group, budget: budget.budget, lines: budget.lines, goal, goalEntry, boughtGoal, withdrawal, readId, invoice, quote, spareQuote, paymentRequest, receiptDoc, saved, books, glAccounts, entry, run, finding: foundFinding!,
     bCustomer, bProject, bVendor, bPayment, bExpense, bReceipt, bBill,
   };
 }
