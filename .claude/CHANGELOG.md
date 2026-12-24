@@ -1,3 +1,8 @@
+## 2026-12-24 - Portal: Statements and Currency exchange get their own places (MUT-2550)
+- Behind `portal_nav`. `/p/:id/statements`: tabs All / To match / Matched, search, bank or card, account and month filters, Add statement in a drawer; a matched statement opens again with every row and the record it became, and the original file. `/expenses/statements[/:id]` open it. Matching is the existing review (row choices, one Confirm); money in is never matched to income already recorded.
+- `/p/:id/conversions`: Gave, Got, Rate, Date, search, currency and date filters; delete is held until the Undo goes (MUT-2206).
+- API 1.582.0: GET /v1/bank-statements/reads/{readId}/rows, from the row keys Confirm stores. No migration. Analytics contract 2.266.0 (the phone's fixture needs the same bytes).
+
 ## 2026-12-24 - Portal: Cheques and Suppliers pages, Customers most owed first (MUT-2549, MUT-2551)
 - Behind `portal_nav`. `/p/:id/cheques`: from customers and to suppliers, every state, search and filters, a record with its steps; the old To clear addresses open it and the two To clear tabs leave Income and Expenses. `/p/:id/suppliers`: to pay and spent this year, most spent first, Add supplier; the supplier's page gains Bills and Cheques and opens records over itself. Customers order by what they owe, with a total per currency.
 - API 1.581.0: GET /v1/suppliers/overview, POST /v1/vendors. No migration. Analytics contract 2.265.0 (the phone's fixture needs the same bytes).

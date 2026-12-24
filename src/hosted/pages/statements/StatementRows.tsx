@@ -12,7 +12,7 @@ import { minorStringToDecimal } from '../../format/minor';
 import { useProfile } from '../../session/me';
 
 /** Where a row's record is read: the expense in Expenses, the income in Income. */
-export function recordTarget(record: NonNullable<StatementRow['record']>) {
+function recordTarget(record: NonNullable<StatementRow['record']>) {
   return record.kind === 'expense'
     ? { to: `/p/${record.profileId}/expenses`, search: { view: 'receipts', expense: record.id } }
     : { to: `/p/${record.profileId}/owed`, search: { view: 'received', payment: record.id } };

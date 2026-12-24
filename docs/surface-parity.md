@@ -21,8 +21,8 @@ How to read this file:
 | Expenses | 25 | 1 | 0 | 0 | 0 | 1 | 0 | 27 |
 | Bills | 9 | 3 | 0 | 0 | 0 | 0 | 0 | 12 |
 | Receipts | 21 | 1 | 0 | 0 | 1 | 3 | 0 | 26 |
-| Statements | 9 | 0 | 0 | 0 | 0 | 0 | 0 | 9 |
-| Conversions | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
+| Statements | 9 | 1 | 0 | 0 | 1 | 0 | 0 | 11 |
+| Conversions | 3 | 1 | 0 | 0 | 0 | 0 | 0 | 4 |
 | Documents and issuing | 34 | 1 | 0 | 0 | 0 | 0 | 0 | 35 |
 | Budget | 0 | 7 | 0 | 0 | 0 | 0 | 0 | 7 |
 | You and goals | 0 | 0 | 0 | 10 | 0 | 0 | 0 | 10 |
@@ -37,7 +37,7 @@ How to read this file:
 | Support and messages | 12 | 1 | 0 | 0 | 0 | 0 | 0 | 13 |
 | Accountant desk | 14 | 15 | 1 | 0 | 3 | 1 | 0 | 34 |
 | Operator | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
-| **All** | **275** | **49** | **3** | **13** | **11** | **13** | **2** | **366** |
+| **All** | **275** | **51** | **3** | **13** | **12** | **13** | **2** | **369** |
 
 ## Home
 
@@ -225,6 +225,8 @@ How to read this file:
 | Statements | Open a statement's file or thumbnail | StatementsArchive Open file + thumbnail | Statements screen (shelves, large page, file) | both | phone screens/statements/statements_screen.dart and statement_file_screen.dart (MUT-1497) |  |
 | Statements | Set a VAT-at-risk line to later, or add its document | VatAtRiskLine | VAT risk line and add sheet | both |  | |
 | Statements | Move a statement to another profile | StatementPage.tsx (per-row profile Select, bulk move) | statement_screen.dart (move bar, Move to {name}) | both | Portal pages/statements/StatementPage.tsx moveRows (row picker, bulk, suggested profile, moveItem); phone domain/models/bank_statement.dart moveItems + screens/statements/statement_screen.dart (statement-move-bar, Move to profile, MUT-1358) |  |
+| Statements | Filter and search statements by bank or card, account and month, and see how many rows are left to match (portal_nav) | P/statements | Statements screen (no filters) | partial | phone lacks the filters, search and the to-match count | MUT-2550 |
+| Statements | See a confirmed statement's rows and the record each became (portal_nav) | P/statements/:id | none | gap: phone |  | MUT-2550 |
 
 ## Conversions
 
@@ -233,6 +235,7 @@ How to read this file:
 | Conversions | List currency conversions | P/conversions | Convert sheet, Exchange | both |  | |
 | Conversions | Add a conversion | ?newConversion | Convert sheet | both |  | |
 | Conversions | Edit or delete a conversion; view FX rates | ConversionDrawer | Convert sheet, FX rates sheet | both |  | |
+| Conversions | Search exchanges, and delete one with Undo (portal_nav) | P/conversions | none | gap: phone |  | MUT-2550 |
 
 ## Documents and issuing
 
