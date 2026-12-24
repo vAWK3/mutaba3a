@@ -72,7 +72,7 @@ export function ExpenseGroupsList({ search, setSearch }: ExpenseGroupsListProps)
         data={ordered}
         loading={<Skeleton rows={LIST_SKELETON_ROWS} />}
         isEmpty={(rows) => rows.length === 0}
-        empty={<Empty title={t('hosted.groups.empty.title')} body={t('hosted.groups.empty.body')} action={newButton} />}
+        empty={<Empty title={t('hosted.groups.empty.title')} action={newButton} />}
       >
         {(rows) => {
           const current = rows.filter((g) => groupStatus(g, today) !== 'past');

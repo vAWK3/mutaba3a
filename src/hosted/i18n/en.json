@@ -2298,8 +2298,7 @@
       "nudge": "Still going? Add an end date",
       "reachedYear": "This event reached a year — new expenses no longer join",
       "empty": {
-        "title": "No events yet",
-        "body": ""
+        "title": "No events yet"
       },
       "created": "{name} created",
       "saved": "{name} saved",
@@ -2398,13 +2397,9 @@
         },
         "states": {
           "emptyTitle": "Nothing in these dates yet",
-          "emptyBody": "",
           "upcomingTitle": "{name} starts {date}",
-          "upcomingBody": "",
           "allOutTitle": "Everything here is left out",
-          "allOutBody": "",
           "deletedTitle": "This event was deleted",
-          "deletedBody": "",
           "backToGroups": "Events",
           "sectionError": "Couldn't load this list."
         }
@@ -2427,7 +2422,6 @@
       "inGroups": {
         "line": "Event · {name}",
         "label": "Event",
-        "none": "",
         "add": "Add to event…",
         "menu": "Events to add this expense to",
         "noOther": "No other events",

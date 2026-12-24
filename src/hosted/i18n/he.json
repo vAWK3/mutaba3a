@@ -2361,8 +2361,7 @@
       "nudge": "עדיין מתנהל? הוסיפו תאריך סיום",
       "reachedYear": "האירוע הגיע לשנה — הוצאות חדשות כבר לא מצטרפות",
       "empty": {
-        "title": "אין אירועים עדיין",
-        "body": ""
+        "title": "אין אירועים עדיין"
       },
       "created": "«{name}» נוצר",
       "saved": "«{name}» נשמר",
@@ -2462,13 +2461,9 @@
         },
         "states": {
           "emptyTitle": "אין עדיין כלום בתאריכים האלה",
-          "emptyBody": "",
           "upcomingTitle": "{name} מתחיל ב-{date}",
-          "upcomingBody": "",
           "allOutTitle": "הכול כאן לא נכלל",
-          "allOutBody": "",
           "deletedTitle": "האירוע נמחק",
-          "deletedBody": "",
           "backToGroups": "אירועים",
           "sectionError": "לא ניתן לטעון את הרשימה הזו."
         }
@@ -2491,7 +2486,6 @@
       "inGroups": {
         "line": "אירוע · {name}",
         "label": "אירוע",
-        "none": "",
         "add": "הוספה לאירוע…",
         "menu": "אירועים שאפשר להוסיף אליהם את ההוצאה",
         "noOther": "אין אירועים אחרים",

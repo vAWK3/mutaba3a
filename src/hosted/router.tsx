@@ -44,7 +44,6 @@ import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
 import { ProjectsList } from './pages/views/ProjectsList';
 import { ProjectPage } from './pages/views/ProjectPage';
-import { useProjectsV2 } from './session/features';
 import { BooksCheckPage, ClientBooksCheckPage } from './pages/check/BooksCheckPage';
 import { parseBooksCheckSearch } from './pages/check/recordSearch';
 import { ReviewPage } from './pages/review/ReviewPage';

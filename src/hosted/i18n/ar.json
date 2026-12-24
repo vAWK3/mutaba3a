@@ -2450,8 +2450,7 @@
       "nudge": "ما زالت مستمرة؟ أضف تاريخ نهاية",
       "reachedYear": "بلغت هذه المناسبة سنة — لم تعد المصاريف الجديدة تنضم إليها",
       "empty": {
-        "title": "لا مناسبات بعد",
-        "body": ""
+        "title": "لا مناسبات بعد"
       },
       "created": "أُنشئت «{name}»",
       "saved": "حُفظت «{name}»",
@@ -2554,13 +2553,9 @@
         },
         "states": {
           "emptyTitle": "لا شيء في هذه التواريخ بعد",
-          "emptyBody": "",
           "upcomingTitle": "تبدأ «{name}» في {date}",
-          "upcomingBody": "",
           "allOutTitle": "كل ما هنا مستبعد",
-          "allOutBody": "",
           "deletedTitle": "حُذفت هذه المناسبة",
-          "deletedBody": "",
           "backToGroups": "المناسبات",
           "sectionError": "تعذّر تحميل هذه القائمة."
         }
@@ -2583,7 +2578,6 @@
       "inGroups": {
         "line": "المناسبة · {name}",
         "label": "المناسبة",
-        "none": "",
         "add": "أضف إلى مناسبة…",
         "menu": "مناسبات يمكن إضافة هذا المصروف إليها",
         "noOther": "لا مناسبات أخرى",

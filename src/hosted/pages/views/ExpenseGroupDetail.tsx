@@ -88,7 +88,7 @@ export function ExpenseGroupDetail({ groupId, search, setSearch }: ExpenseGroupD
   const deleted = (
     <Empty
       title={t('hosted.groups.detail.states.deletedTitle')}
-      body={t('hosted.groups.detail.states.deletedBody')}
+     
       action={
         <Link to={groupsPath} className="btn btn-secondary btn-sm">
           {t('hosted.groups.detail.states.backToGroups')}
@@ -339,10 +339,10 @@ function GroupBody({ group, summary: served, members: servedMembers, today, sear
   ) : undefined;
   const nothing = rows.members.length === 0;
   let emptyState: ReactNode = null;
-  if (nothing && rows.excluded.length > 0) emptyState = <Empty title={t('hosted.groups.detail.states.allOutTitle')} body={t('hosted.groups.detail.states.allOutBody')} />;
+  if (nothing && rows.excluded.length > 0) emptyState = <Empty title={t('hosted.groups.detail.states.allOutTitle')} />;
   else if (nothing && status === 'upcoming')
-    emptyState = <Empty title={t('hosted.groups.detail.states.upcomingTitle', { name: group.name, date: formatDay(group.startOn, language) })} body={t('hosted.groups.detail.states.upcomingBody')} action={addOutside} />;
-  else if (nothing) emptyState = <Empty title={t('hosted.groups.detail.states.emptyTitle')} body={t('hosted.groups.detail.states.emptyBody')} action={addOutside} />;
+    emptyState = <Empty title={t('hosted.groups.detail.states.upcomingTitle', { name: group.name, date: formatDay(group.startOn, language) })} action={addOutside} />;
+  else if (nothing) emptyState = <Empty title={t('hosted.groups.detail.states.emptyTitle')} action={addOutside} />;
 
   const verbLabel = (verb: Verb) => t(`hosted.groups.detail.${verb === 'add' ? 'bringBack' : verb}`);
 

@@ -12,7 +12,7 @@ const G2 = 'a0000000-0000-4000-8000-000000000002';
 const G3 = 'a0000000-0000-4000-8000-000000000003';
 const RENT = 'c0000000-0000-4000-8000-00000000000a';
 const TRAVEL = 'c0000000-0000-4000-8000-00000000000b';
-const BASE = `/p/${ORG_A}/expenses/groups`;
+const BASE = `/p/${ORG_A}/events`;
 
 beforeEach(() => {
   localStorage.clear();
@@ -112,22 +112,23 @@ function portal(path: string, world: World = {}) {
   return { ...renderPortal(path), api };
 }
 
-describe('Expenses tabs (17A; MUT-1430: Groups moved to the ✦ menu)', () => {
+describe('Expenses tabs (17A; MUT-1430: Groups moved to the ✦ menu; MUT-2472: Events)', () => {
   it('marks the ledger as the current section on /expenses and has no Groups tab', async () => {
     portal(`/p/${ORG_A}/expenses`, { routes: { 'GET /v1/expenses': () => ok({ items: [], nextCursor: null }) } });
     const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
     expect(within(tabs).getByRole('link', { name: 'Documents' })).toHaveAttribute('aria-current', 'page');
     expect(within(tabs).queryByRole('link', { name: 'Groups' })).toBeNull();
+    expect(within(tabs).queryByRole('link', { name: 'Events' })).toBeNull();
   });
 });
 
-describe('Groups list (3A, 8A)', () => {
-  it('invites the first group when there is none', async () => {
+describe('Events list (3A, 8A; MUT-2472)', () => {
+  it('says there are no events yet when there is none', async () => {
     portal(BASE, { groups: [] });
-    expect(await screen.findByRole('heading', { name: "Group a trip's spending" })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'No events yet' })).toBeInTheDocument();
   });
 
-  it('lists ongoing, then upcoming, then past, with dates, days, counts and at most two totals', async () => {
+  it('lists Now and upcoming (ongoing first), then Ended, with dates, days, counts and at most two totals', async () => {
     portal(BASE, {
       groups: [
         group({ id: G3, name: 'Istanbul', startOn: '2026-11-12', endOn: '2026-11-18', windowEnd: '2026-11-18' }),
@@ -135,15 +136,16 @@ describe('Groups list (3A, 8A)', () => {
         group({ memberCount: 23, currencies: [{ currency: 'JOD', total: '412.500', count: 17 }, { currency: 'USD', total: '230.00', count: 5 }, { currency: 'ILS', total: '85.00', count: 1 }] }),
       ],
     });
-    const list = await screen.findByRole('list', { name: 'Expense groups' });
-    const items = within(list).getAllByRole('listitem');
+    const now = await screen.findByRole('list', { name: 'Now and upcoming' });
+    const ended = screen.getByRole('list', { name: 'Ended' });
+    const items = [...within(now).getAllByRole('listitem'), ...within(ended).getAllByRole('listitem')];
     expect(items.map((li) => within(li).getAllByRole('link')[0]!.textContent)).toEqual([expect.stringContaining('Office renovation'), expect.stringContaining('Istanbul'), expect.stringContaining('Jordan trip')]);
-    expect(items[0]).toHaveTextContent('Ongoing');
+    expect(items[0]).toHaveTextContent('Now');
     expect(items[0]).toHaveTextContent('338 days');
     expect(items[0]).toHaveTextContent('Still going? Add an end date');
-    expect(items[1]).toHaveTextContent('Upcoming');
+    expect(items[1]).toHaveTextContent('Starts Nov 12, 2026');
     expect(items[1]).toHaveTextContent('nothing yet');
-    expect(items[2]).toHaveTextContent('Past');
+    expect(items[2]).not.toHaveTextContent('Starts');
     expect(items[2]).toHaveTextContent('5 days · 23 expenses');
     expect(items[2]).toHaveTextContent('+1');
     expect(items[2]).not.toHaveTextContent('85.00');
@@ -151,7 +153,7 @@ describe('Groups list (3A, 8A)', () => {
 
   it('says when an open group reached a year', async () => {
     portal(BASE, { groups: [group({ startOn: '2025-10-01', endOn: null, windowEnd: '2026-10-01' })] });
-    expect(await screen.findByText('This group reached a year — new expenses no longer join')).toBeInTheDocument();
+    expect(await screen.findByText('This event reached a year — new expenses no longer join')).toBeInTheDocument();
   });
 
   it('shows the unreachable card and retries', async () => {
@@ -161,26 +163,24 @@ describe('Groups list (3A, 8A)', () => {
   });
 });
 
-describe('New group (14A, 9A, 10A)', () => {
-  it('defaults From to today, needs a name and an end, then lands on the group with a toast', async () => {
+describe('New event (14A, 9A, 10A; MUT-2472)', () => {
+  it('defaults From to today, needs a name, then lands on the event with a toast', async () => {
     const created = group({ id: G1, startOn: '2026-10-03', endOn: '2026-10-07' });
     const { user, api, router } = portal(BASE, { groups: [], routes: { 'POST /v1/expense-groups': () => ok(created, 201) } });
-    await user.click((await screen.findAllByRole('button', { name: 'New group' }))[0]!);
-    const drawer = await screen.findByRole('dialog', { name: 'New group' });
+    await user.click((await screen.findAllByRole('button', { name: 'New event' }))[0]!);
+    const drawer = await screen.findByRole('dialog', { name: 'New event' });
     expect(locationOf(router)).toContain('newGroup=true');
     expect(within(drawer).getByLabelText('From')).toHaveValue('18/10/2026');
-    expect(within(drawer).getByLabelText('Still going (no end date yet)')).not.toBeChecked();
-    expect(within(drawer).getByText('Up to Oct 18, 2027')).toBeInTheDocument();
-    await user.click(within(drawer).getByRole('button', { name: 'Create group' }));
-    expect(within(drawer).getByText('Give the group a name')).toBeInTheDocument();
-    expect(within(drawer).getByText('Pick an end date, or tick Still going')).toBeInTheDocument();
+    expect(within(drawer).getByPlaceholderText('Trip to Istanbul')).toBeInTheDocument();
+    await user.click(within(drawer).getByRole('button', { name: 'Next' }));
+    expect(within(drawer).getByText('Add a name')).toBeInTheDocument();
     expect(api.count('POST /v1/expense-groups')).toBe(0);
 
     await user.type(within(drawer).getByLabelText('Name'), 'Jordan trip');
     await user.clear(within(drawer).getByLabelText('From'));
     await user.type(within(drawer).getByLabelText('From'), '2026-10-03');
     await user.type(within(drawer).getByLabelText('To'), '2026-10-07');
-    await user.click(within(drawer).getByRole('button', { name: 'Create group' }));
+    await user.click(within(drawer).getByRole('button', { name: 'Next' }));
     await waitFor(() => expect(locationOf(router)).toBe(`${BASE}/${G1}`));
     const post = api.calls.find((c) => c.method === 'POST');
     expect(post?.body).toEqual({ name: 'Jordan trip', startOn: '2026-10-03', endOn: '2026-10-07' });
@@ -190,11 +190,10 @@ describe('New group (14A, 9A, 10A)', () => {
 
   it('needs a From date', async () => {
     const { user, api } = portal(`${BASE}?newGroup=1`, { groups: [] });
-    const drawer = await screen.findByRole('dialog', { name: 'New group' });
+    const drawer = await screen.findByRole('dialog', { name: 'New event' });
     await user.type(within(drawer).getByLabelText('Name'), 'Trip');
     await user.clear(within(drawer).getByLabelText('From'));
-    await user.click(within(drawer).getByLabelText('Still going (no end date yet)'));
-    await user.click(within(drawer).getByRole('button', { name: 'Create group' }));
+    await user.click(within(drawer).getByRole('button', { name: 'Next' }));
     expect(within(drawer).getByText('Pick the day it starts')).toBeInTheDocument();
     expect(api.count('POST /v1/expense-groups')).toBe(0);
   });
@@ -202,17 +201,71 @@ describe('New group (14A, 9A, 10A)', () => {
   it('says the profile is full, and a resubmit gets a fresh key instead of the cached refusal (TD-163)', async () => {
     let answer: Handler = () => fail(422, 'VALIDATION_FAILED', { reason: 'GROUP_LIMIT', max: 200 });
     const { user, api } = portal(`${BASE}?newGroup=1`, { groups: [], routes: { 'POST /v1/expense-groups': (r) => answer(r) } });
-    const drawer = await screen.findByRole('dialog', { name: 'New group' });
+    const drawer = await screen.findByRole('dialog', { name: 'New event' });
     await user.type(within(drawer).getByLabelText('Name'), 'Trip');
-    await user.click(within(drawer).getByLabelText('Still going (no end date yet)'));
-    await user.click(within(drawer).getByRole('button', { name: 'Create group' }));
-    expect(await within(drawer).findByRole('alert')).toHaveTextContent('This profile already has 200 groups');
+    await user.click(within(drawer).getByRole('button', { name: 'Next' }));
+    expect(await within(drawer).findByRole('alert')).toHaveTextContent('200 events is the limit');
     answer = () => ok(group(), 201);
-    await user.click(within(drawer).getByRole('button', { name: 'Create group' }));
+    await user.click(within(drawer).getByRole('button', { name: 'Next' }));
     await waitFor(() => expect(api.count('POST /v1/expense-groups')).toBe(2));
     const [first, second] = api.calls.filter((c) => c.method === 'POST');
     expect(first!.body).toEqual({ name: 'Trip', startOn: '2026-10-18' });
     expect(second!.headers.get('idempotency-key')).not.toBe(first!.headers.get('idempotency-key'));
+  });
+});
+
+describe('The Offered step and the old links (MUT-2472)', () => {
+  it('offers the expenses of the range ticked, by day; unticked ones become left-out marks right after the create, in order', async () => {
+    const created = group({ id: G1, startOn: '2026-10-03', endOn: '2026-10-07' });
+    const a = expense('a', { occurredOn: '2026-10-03', amount: '18.000', title: 'Airport taxi' });
+    const b = expense('b', { occurredOn: '2026-10-05', amount: '66.000', title: 'Dead Sea day pass' });
+    const c = expense('c', { occurredOn: '2026-10-05', amount: '40.00', currency: 'USD', title: 'eSIM top-up' });
+    const { user, api, router } = portal(`${BASE}?newGroup=1`, {
+      groups: [],
+      pool: [a, b, c],
+      routes: {
+        'POST /v1/expense-groups': () => ok(created, 201),
+        [`PUT /v1/expense-groups/${G1}/expenses/b`]: () => ok({}),
+        [`PUT /v1/expense-groups/${G1}/expenses/c`]: () => ok({}),
+      },
+    });
+    const drawer = await screen.findByRole('dialog', { name: 'New event' });
+    await user.type(within(drawer).getByLabelText('Name'), 'Jordan trip');
+    await user.clear(within(drawer).getByLabelText('From'));
+    await user.type(within(drawer).getByLabelText('From'), '2026-10-03');
+    await user.type(within(drawer).getByLabelText('To'), '2026-10-07');
+    await user.click(within(drawer).getByRole('button', { name: 'Next' }));
+    expect(await within(drawer).findByText(/3 in these dates/)).toBeInTheDocument();
+    expect(api.count('POST /v1/expense-groups')).toBe(0);
+    const range = api.calls.find((call) => call.url.pathname === '/v1/expenses' && call.url.searchParams.get('from'));
+    expect([range?.url.searchParams.get('from'), range?.url.searchParams.get('to')]).toEqual(['2026-10-03', '2026-10-07']);
+    for (const title of ['Airport taxi', 'Dead Sea day pass', 'eSIM top-up']) expect(within(drawer).getByLabelText(new RegExp(title))).toBeChecked();
+    await user.click(within(drawer).getByLabelText(/Dead Sea day pass/));
+    await user.click(within(drawer).getByLabelText(/eSIM top-up/));
+    expect(within(drawer).getByText(/1 in these dates/)).toBeInTheDocument();
+    await user.click(within(drawer).getByRole('button', { name: 'Add 1' }));
+    await waitFor(() => expect(locationOf(router)).toBe(`${BASE}/${G1}`));
+    expect(api.count('POST /v1/expense-groups')).toBe(1);
+    expect(api.calls.filter((call) => call.method === 'PUT').map((call) => [call.url.pathname.split('/').pop(), call.body])).toEqual([
+      ['b', { mode: 'excluded' }],
+      ['c', { mode: 'excluded' }],
+    ]);
+  });
+
+  it('Back from the Offered step keeps what was typed', async () => {
+    const { user } = portal(`${BASE}?newGroup=1`, { groups: [], pool: [expense('a', { occurredOn: '2026-10-18', title: 'Lunch' })] });
+    const drawer = await screen.findByRole('dialog', { name: 'New event' });
+    await user.type(within(drawer).getByLabelText('Name'), 'Trip');
+    await user.click(within(drawer).getByRole('button', { name: 'Next' }));
+    await user.click(await within(drawer).findByRole('button', { name: 'Back' }));
+    expect(within(drawer).getByLabelText('Name')).toHaveValue('Trip');
+  });
+
+  it('opens the event from an old group address, with projects_v2 on or off', async () => {
+    const { router } = portal(`/p/${ORG_A}/expenses/groups/${G1}`);
+    await waitFor(() => expect(locationOf(router)).toBe(`${BASE}/${G1}`));
+    const list = portal(`/p/${ORG_A}/expenses/groups`);
+    await waitFor(() => expect(locationOf(list.router)).toBe(BASE));
   });
 });
 
@@ -222,7 +275,7 @@ const pass = expense('pass', { occurredOn: '2026-10-05', amount: '66.000', title
 const esim = expense('esim', { occurredOn: '2026-10-05', amount: '40.00', currency: 'USD', title: 'eSIM top-up' });
 const flight = expense('flight', { occurredOn: '2026-09-12', amount: '120.000', categoryId: TRAVEL, title: 'Flight TLV AMM' });
 
-describe('Group page (2A, 4A, 5A, 6A, 7A)', () => {
+describe('Event page (2A, 4A, 5A, 6A, 7A)', () => {
   it('heads with every currency and ≈ the profile currency at today’s rate, then scopes the chart to the busiest currency', async () => {
     portal(`${BASE}/${G1}`, { members: [flight, taxi, rent, pass, esim] });
     const headline = await screen.findByRole('group', { name: 'Total spent' });
@@ -234,17 +287,17 @@ describe('Group page (2A, 4A, 5A, 6A, 7A)', () => {
     expect(screen.getByText(/1 JOD = 5\.2239 ILS \(USD peg\)/)).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'JOD' })).toHaveAttribute('aria-selected', 'true');
     const chart = screen.getByRole('group', { name: 'JOD per day. Arrow keys move between days.' });
-    expect(within(chart).getByRole('button', { name: /Sep 12, JOD 120\.000, 1 expense, before the trip/ })).toBeInTheDocument();
+    expect(within(chart).getByRole('button', { name: /Sep 12, JOD 120\.000, 1 expense, Before/ })).toBeInTheDocument();
     expect(within(chart).getByRole('button', { name: /Wed, Oct 7, no JOD/ })).toBeInTheDocument();
     // Per day: 114.000 in the dates over 5 days; the kept flight doesn't count
     expect(screen.getByText('Per day').parentElement).toHaveTextContent('JOD 22.800');
   });
 
-  it('lists members by day, oldest first, the kept flight under "before the trip"', async () => {
+  it('lists members by day, oldest first, the kept flight under "Before"', async () => {
     portal(`${BASE}/${G1}`, { members: [pass, taxi, flight] });
-    const table = await screen.findByRole('table', { name: 'Expenses in this group' });
+    const table = await screen.findByRole('table', { name: 'By day' });
     const rows = within(table).getAllByRole('row').slice(1).map((r) => r.textContent);
-    expect(rows[0]).toMatch(/Sep 12.*before the trip/);
+    expect(rows[0]).toMatch(/Sep 12.*Before/);
     expect(rows[1]).toMatch(/Flight TLV AMM.*Kept/);
     expect(rows[2]).toMatch(/Oct 3/);
     expect(rows[4]).toMatch(/Oct 5/);
@@ -263,7 +316,7 @@ describe('Group page (2A, 4A, 5A, 6A, 7A)', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Leave out: Dead Sea day pass' }));
     expect(screen.getByRole('group', { name: 'Total spent' })).toHaveTextContent('JOD 18.000');
-    expect(screen.getByText('Left out (1)')).toBeInTheDocument();
+    expect(screen.getByText('Left out · 1')).toBeInTheDocument();
     expect(api.calls.find((c) => c.method === 'PUT')?.body).toEqual({ mode: 'excluded' });
     release();
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
@@ -281,7 +334,7 @@ describe('Group page (2A, 4A, 5A, 6A, 7A)', () => {
     });
     await user.click(await screen.findByRole('button', { name: /^Rent/ }));
     await waitFor(() => expect(locationOf(router)).toContain(`category=${RENT}`));
-    const table = screen.getByRole('table', { name: 'Expenses in this group' });
+    const table = screen.getByRole('table', { name: 'By day' });
     expect(within(table).queryByText('Airport taxi')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Leave out all 2 Rent' }));
     await waitFor(() => expect(api.calls.filter((c) => c.method === 'PUT').map((c) => c.url.pathname.split('/').pop())).toEqual(['rent', 'rent2']));
@@ -323,8 +376,8 @@ describe('Group page (2A, 4A, 5A, 6A, 7A)', () => {
 describe('Group page states (8A)', () => {
   it('a past group with nothing in it offers Add from outside these dates', async () => {
     portal(`${BASE}/${G1}`);
-    expect(await screen.findByRole('heading', { name: 'Nothing dated in these days yet' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Add from outside these dates' }).length).toBeGreaterThan(0);
+    expect(await screen.findByRole('heading', { name: 'Nothing in these dates yet' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Add from before' }).length).toBeGreaterThan(0);
   });
 
   it('an upcoming group says when it starts', async () => {
@@ -335,7 +388,7 @@ describe('Group page states (8A)', () => {
   it('everything left out opens Left out', async () => {
     portal(`${BASE}/${G1}`, { excluded: [pass] });
     expect(await screen.findByRole('heading', { name: 'Everything here is left out' })).toBeInTheDocument();
-    expect(screen.getByText('Left out (1)').closest('details')).toHaveAttribute('open');
+    expect(screen.getByText('Left out · 1').closest('details')).toHaveAttribute('open');
   });
 
   it('Left out failing to load says so in place and retries just that list', async () => {
@@ -355,14 +408,14 @@ describe('Group page states (8A)', () => {
     expect(screen.getByRole('group', { name: 'Total spent' })).toBeInTheDocument();
     fails = false;
     await user.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('Left out (1)')).toBeInTheDocument();
+    expect(await screen.findByText('Left out · 1')).toBeInTheDocument();
     expect(api.calls.filter((c) => c.url.searchParams.get('groupMembership') === 'excluded').length).toBe(2);
   });
 
   it('a deleted group says so and links back', async () => {
     portal(`${BASE}/${G1}`, { routes: { [`GET /v1/expense-groups/${G1}`]: () => fail(404, 'NOT_FOUND') } });
-    expect(await screen.findByRole('heading', { name: 'This group was deleted' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to Groups' })).toHaveAttribute('href', BASE);
+    expect(await screen.findByRole('heading', { name: 'This event was deleted' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Events' }).every((link) => link.getAttribute('href') === BASE)).toBe(true);
   });
 
   it('no ≈ line while rates are unavailable; "rate from" when they are stale', async () => {
@@ -384,14 +437,14 @@ describe('Group page states (8A)', () => {
   });
 });
 
-describe('Edit and delete (9A)', () => {
-  it('saves with If-Match, and Delete confirms with the count, then returns to Groups', async () => {
+describe('Edit and delete (9A; MUT-2472: no confirm, Undo)', () => {
+  it('saves with If-Match, and Delete leaves for Events at once with an Undo that sends no DELETE', async () => {
     const g = group({ memberCount: 3 });
     const { user, api, router } = portal(`${BASE}/${G1}?editGroup=1`, {
       groups: [g],
       routes: { [`PATCH /v1/expense-groups/${G1}`]: () => ok({ ...g, name: 'Amman', version: 2 }), [`DELETE /v1/expense-groups/${G1}`]: () => new Response(null, { status: 204 }) },
     });
-    const drawer = await screen.findByRole('dialog', { name: 'Edit group' });
+    const drawer = await screen.findByRole('dialog', { name: 'Edit event' });
     await user.clear(within(drawer).getByLabelText('Name'));
     await user.type(within(drawer).getByLabelText('Name'), 'Amman');
     await user.click(within(drawer).getByRole('button', { name: 'Save' }));
@@ -400,17 +453,20 @@ describe('Edit and delete (9A)', () => {
     expect(patch.headers.get('if-match')).toBe('1');
     expect(patch.body).toEqual({ name: 'Amman', startOn: '2026-10-03', endOn: '2026-10-07', notes: null });
 
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    const again = await screen.findByRole('dialog', { name: 'Edit group' });
-    await user.click(within(again).getByRole('button', { name: 'Delete group' }));
-    expect(within(again).getByText('Its 3 expenses stay in Expenses.')).toBeInTheDocument();
-    await user.click(within(again).getAllByRole('button', { name: 'Delete group' }).at(-1)!);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit event' })).toBeNull());
+    await user.click(screen.getAllByRole('button', { name: 'More actions' })[0]!);
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete event' }));
     await waitFor(() => expect(locationOf(router)).toBe(BASE));
+    expect(await screen.findByText(/ deleted$/)).toBeInTheDocument();
+    expect(api.count(`DELETE /v1/expense-groups/${G1}`)).toBe(0);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(locationOf(router)).toBe(`${BASE}/${G1}`));
+    expect(api.count(`DELETE /v1/expense-groups/${G1}`)).toBe(0);
   });
 });
 
-describe('Add from outside these dates (12A)', () => {
-  it('offers the 30 days before minus members, saves picks one at a time, and reports a partial result', async () => {
+describe('Add from before (12A; MUT-2472: 14 days)', () => {
+  it('offers the 14 days before minus members, saves picks one at a time, and reports a partial result', async () => {
     const visa = expense('visa', { occurredOn: '2026-09-28', title: 'Visa fee' });
     const hotel = expense('hotel', { occurredOn: '2026-09-25', title: 'Hotel deposit' });
     const { user, api } = portal(`${BASE}/${G1}?addToGroup=1`, {
@@ -421,10 +477,10 @@ describe('Add from outside these dates (12A)', () => {
         [`PUT /v1/expense-groups/${G1}/expenses/visa`]: () => ok({}),
       },
     });
-    const drawer = await screen.findByRole('dialog', { name: 'Add to Jordan trip' });
-    expect(within(drawer).getByText('Sep 3, 2026 – Oct 2, 2026, not already in this group.')).toBeInTheDocument();
+    const drawer = await screen.findByRole('dialog', { name: 'Add from before' });
+    expect(within(drawer).getByText('Sep 19, 2026 – Oct 2, 2026')).toBeInTheDocument();
     const pool = api.calls.find((c) => c.url.pathname === '/v1/expenses' && c.url.searchParams.get('from'));
-    expect([pool?.url.searchParams.get('from'), pool?.url.searchParams.get('to')]).toEqual(['2026-09-03', '2026-10-02']);
+    expect([pool?.url.searchParams.get('from'), pool?.url.searchParams.get('to')]).toEqual(['2026-09-19', '2026-10-02']);
     expect(within(drawer).queryByText(/Flight TLV AMM/)).toBeNull();
     await user.click(await within(drawer).findByLabelText(/Hotel deposit/));
     await user.click(within(drawer).getByLabelText(/Visa fee/));
@@ -438,8 +494,8 @@ describe('Add from outside these dates (12A)', () => {
   });
 });
 
-describe('In groups on an expense (11A)', () => {
-  it('lists its groups with the right verb, and adds it to another group', async () => {
+describe('The Event line on an expense (11A; MUT-2472)', () => {
+  it('lists its events with the right verb, and adds it to another event', async () => {
     const other = group({ id: G2, name: 'Amman conference', startOn: '2026-10-10', endOn: '2026-10-12', windowEnd: '2026-10-12' });
     const { user, api } = portal(`/p/${ORG_A}/expenses?expense=${'e0000000-0000-4000-8000-000000000001'}`, {
       groups: [group(), other],
@@ -452,7 +508,7 @@ describe('In groups on an expense (11A)', () => {
     const drawer = await screen.findByRole('dialog', { name: 'Edit expense' });
     expect(await within(drawer).findByRole('link', { name: 'Jordan trip' })).toHaveAttribute('href', `${BASE}/${G1}`);
     expect(within(drawer).getByRole('button', { name: 'Leave out: Jordan trip' })).toBeInTheDocument();
-    await user.click(within(drawer).getByRole('button', { name: 'Add to group…' }));
+    await user.click(within(drawer).getByRole('button', { name: 'Add to event…' }));
     const menu = within(drawer).getByRole('menu');
     expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Amman conference']);
     await user.click(within(menu).getByRole('menuitem', { name: 'Amman conference' }));
@@ -468,6 +524,6 @@ describe('In groups on an expense (11A)', () => {
       },
     });
     const drawer = await screen.findByRole('dialog', { name: 'Edit expense' });
-    expect(within(drawer).queryByText('In groups')).toBeNull();
+    expect(within(drawer).queryByText(/^Event ·/)).toBeNull();
   });
 });
