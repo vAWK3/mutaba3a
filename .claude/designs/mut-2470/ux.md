@@ -161,3 +161,30 @@ Notes for the planner (not for Basel):
 - Analytics: with the object called Event, `trip_created` / `trip_viewed` / `trip_entry_marked` read oddly but `event_*` collides with the analytics word itself. Suggest keeping `trip_*` names internally (or `occasion_*`) and `more_item_opened {item: events}`. Today `SpecialCorner` maps Projects to `groups`; the new row needs its own value.
 - Portal routes: `/p/:id/events*` with redirects from `/expenses/groups*` (the Projects plan had them redirect to projects; with no migration they must go to events instead).
 - Hebrew: אירוע also means calendar event in iOS; acceptable as Basel chose, but avoid it in any calendar-export copy later.
+
+## 10. A, refined (planner, after Basel's pick, 2026-12-24 04:39)
+
+**Picked:** A (Events in their own place) and «مناسبة» / Event / אירוע. B, C and the word toggle in the wireframe page are kept only as a record. §9's questions are settled as groups behave today: firm submitters see no Events; Recent's ongoing-event row comes back with no money on it; Capture keeps one quiet "joins {event}" line on event days.
+
+**apple-design pass on A (fixed here; the builders follow this section where it differs):**
+1. *Feedback / honesty.* Offline writes are **not queued** (groups design D7, ADR-094 writes are never queued): new event, leave out, add and delete offline say offline and change nothing. "Waiting to send" (`eventWaiting`) is dropped; the list still shows the cached copy and "Offline".
+2. *Fewest decisions.* The offered step shows only when the range already has expenses. It lists them grouped by day, all ticked, and the primary button counts them ("Add 8"). Unticked expenses are written as left-out marks right after the create, one call each (ADR-095 kept: no batch route).
+3. *Calm.* Recent's "ended yesterday" state is dropped: the row shows only while an event is ongoing, or starts tomorrow.
+4. *Discoverability.* On the phone, Leave out is a swipe and also the action on the expense's Event line, so it never relies on the swipe alone. The portal uses the row menu and the drawer line.
+5. *Copy.* No full stop on one-line statuses: `eventsLoadFailed` = «تعذّر تحميل المناسبات» / "Couldn't load events" / «לא ניתן לטעון את האירועים». Everything else as §7, without the B/C rows.
+6. *Wayfinding.* The ✦ order is Projects, then Events. With `projects_v2` off, Events sits where Groups was.
+7. *Reduced motion.* Sheets crossfade, and rows that leave collapse instantly.
+
+**Changes that alter what Basel picked:** none. Items 1 to 7 are states and copy inside A.
+
+**Moments (kept small, reusing what exists; no Claude Design brief):**
+| Moment | Covered by |
+|---|---|
+| ✦ row and list icon | `MTripIcon` (phone) / `TripIcon` (portal), already in the custom set |
+| Empty Events list | Text and New event only, no art (groups had none) |
+| Leave out / bring back / add | Groups' existing `HapticFeedback.selectionClick()` (`group_day_rows.dart` at `v0.14.1+51`); none on the portal |
+| Event created | The existing success toast with Undo; no haptic beyond the platform's |
+| Sound | None |
+Nothing waits for Claude Design.
+
+**Built side by side.** MUT-2472 (portal) and MUT-2473 (phone) each need only the server (merged, 6527d9f3e) and the copy deck above. Neither waits for the other.
