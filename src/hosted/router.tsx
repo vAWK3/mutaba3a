@@ -12,7 +12,7 @@ import { ChoosePlanPage } from './pages/auth/ChoosePlanPage';
 import { parseChoosePlan } from './pages/auth/choosePlan';
 import { JoinPage } from './pages/join/JoinPage';
 import { RecoverPage } from './pages/auth/RecoverPage';
-import { AuthGate, CaptureRedirect, HomeRedirect, ProfileLayout, StartRedirect } from './session/AuthGate';
+import { AuthGate, CaptureRedirect, EmailReceiptsRedirect, HomeRedirect, PlansRedirect, ProfileLayout, StartRedirect } from './session/AuthGate';
 import { SupportLinkRedirect } from './support/SupportLinkRedirect';
 import { SessionBridge } from './session/SessionBridge';
 import { useLeaving } from './session/landingUrl';
@@ -265,6 +265,10 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   /** Web fallback for the iOS/Android universal link when the app isn't installed (MUT-111). */
   const captureRoute = createRoute({ getParentRoute: () => authedRoute, path: '/capture', component: CaptureRedirect });
 
+  /** MUT-2552: the receipts-by-email mails' two links, which carry no profile. */
+  const plansRoute = createRoute({ getParentRoute: () => authedRoute, path: '/plans', component: PlansRedirect });
+  const emailReceiptsRoute = createRoute({ getParentRoute: () => authedRoute, path: '/expenses/receipts', component: EmailReceiptsRedirect });
+
   /** MUT-1806: the welcome mail's three step links; one entry for every recipient, on to the first profile's page with its drawer open. */
   const startRoute = createRoute({
     getParentRoute: () => authedRoute,
@@ -419,6 +423,11 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     ...PAGE_CRASH,
     path: '/documents',
     validateSearch: parseDocuments,
+    // MUT-2552: the quote-accepted mail linked here with the quote in `?open=`; that is the document's own page.
+    beforeLoad: ({ location, params }) => {
+      const open = (location.search as Raw).open;
+      if (typeof open === 'string' && open !== '') throw redirect({ to: '/p/$profileId/documents/issued/$documentId', params: { ...params, documentId: open }, replace: true } as never);
+    },
     component: function Documents() {
       return <DocumentsPage filters={omitShellOverlay(documentsRoute.useSearch())} setFilters={useReplaceSearch()} />;
     },
@@ -1193,6 +1202,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     authedRoute.addChildren([
       rootRedirectRoute,
       captureRoute,
+      plansRoute,
+      emailReceiptsRoute,
       startRoute,
       connectApproveRoute,
       glanceRoute,

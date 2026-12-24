@@ -173,7 +173,7 @@ features:
       - Open Expenses on a server whose receipts library is off
       - Open /expenses/receipts directly
     expect:
-      - The Expenses tabs are Expenses and Groups only
+      - The Expenses tabs are Expenses only, and Events is in the ✦ menu
       - The page says "Documents aren't available here"
   - id: move
     title: Move a To-review receipt to another profile from its card's ⋯ menu (MUT-503)

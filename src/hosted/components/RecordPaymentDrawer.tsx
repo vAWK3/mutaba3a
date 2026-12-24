@@ -173,7 +173,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
   const withPayment = useIssueWithPayment(profile);
   const issueAfterSave = useIssueAfterSave(profile);
   const customers = useCustomerDirectory(profile.id);
-  const projects = useProjectDirectory(profile.id);
+  const projects = useProjectDirectory(profile.id, undefined, 'all');
   const today = todayInZone(profile.timezone);
   const currency = receivable.currency;
 

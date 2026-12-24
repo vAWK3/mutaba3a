@@ -154,7 +154,7 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
   const redateOwed = useRedateOwed(profile.id);
   const redatePayment = useRedatePayment(profile.id);
   const customers = useCustomerDirectory(profile.id);
-  const projects = useProjectDirectory(profile.id);
+  const projects = useProjectDirectory(profile.id, undefined, 'all');
   const today = todayInZone(profile.timezone);
   const floor = moneyDateFloor(today);
   // MUT-392: an Owed may move ahead, up to the ten-year ceiling; a payment's money has moved, so it stops at today.

@@ -531,7 +531,7 @@ describe('MUT-111 /capture web fallback', () => {
     expect(locationOf(router)).toBe('/sign-in?next=%2Fcapture');
   });
 
-  it('signed-in with a profile: lands on that profile\'s expenses page, never a 404', async () => {
+  it('signed-in with a profile: that profile\'s expenses page, with the new-expense drawer open (MUT-2552)', async () => {
     stubApi({
       'GET /v1/me': () => ok(me()),
       ...emptyProfileRoutes(),
@@ -539,8 +539,8 @@ describe('MUT-111 /capture web fallback', () => {
       'GET /v1/expenses': () => ok({ items: [], nextCursor: null }),
     });
     const { router } = renderPortal('/capture');
-    expect(await screen.findByText('No expenses recorded on this profile yet')).toBeInTheDocument();
-    expect(locationOf(router)).toBe(`/p/${ORG_A}/expenses`);
+    expect(await screen.findByRole('dialog', { name: 'Record expense' })).toBeInTheDocument();
+    expect(locationOf(router)).toBe(`/p/${ORG_A}/expenses?newExpense=true`);
   });
 
   it('signed-in with no profiles: offers New profile and Sign out, same as S11, not a crash or 404', async () => {
@@ -550,6 +550,43 @@ describe('MUT-111 /capture web fallback', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '+ New profile' }));
     expect(await screen.findByRole('dialog', { name: 'New profile' })).toBeInTheDocument();
+  });
+});
+
+describe('MUT-2552: addresses the mails link to with no profile in them', () => {
+  it.each([
+    ['/plans', 'billing=true'],
+    ['/expenses/receipts', 'emailReceipts=true'],
+  ])('%s signed in opens its drawer on the person\'s profile', async (path, key) => {
+    stubApi({ 'GET /v1/me': () => ok(me()), ...emptyProfileRoutes() });
+    const { router } = renderPortal(path);
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}?${key}`));
+  });
+
+  it.each(['/plans', '/expenses/receipts'])('%s signed out asks to sign in and comes back', async (path) => {
+    stubApi({ 'GET /v1/me': () => fail(401, 'UNAUTHENTICATED') });
+    const { router } = renderPortal(path);
+    await screen.findByLabelText('Email');
+    expect(locationOf(router)).toBe(`/sign-in?next=${encodeURIComponent(path)}`);
+  });
+
+  it('an accountant keeps the drawer the mail named, rather than landing on the desk', async () => {
+    const accountant = me();
+    stubApi({ 'GET /v1/me': () => ok({ ...accountant, user: { ...accountant.user, role: 'accountant' } }), ...emptyProfileRoutes() });
+    const { router } = renderPortal('/plans');
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}?billing=true`));
+  });
+
+  it('a quote-accepted mail already sent (?open=) opens the quote itself', async () => {
+    stubApi({ 'GET /v1/me': () => ok(me()), ...emptyProfileRoutes() });
+    const { router } = renderPortal(`/p/${ORG_A}/documents?open=doc-1`);
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/documents/issued/doc-1`));
+  });
+
+  it('a security alert\'s /recover opens Change password for someone signed in', async () => {
+    stubApi({ 'GET /v1/me': () => ok(me()), ...emptyProfileRoutes() });
+    const { router } = renderPortal('/recover');
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}?changePassword=true`));
   });
 });
 

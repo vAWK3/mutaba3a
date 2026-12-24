@@ -76,7 +76,7 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
   const { t, language } = useLanguage();
   const showToast = useToast();
   const ids = useId();
-  const projects = useProjectDirectory(profileId, customerId);
+  const projects = useProjectDirectory(profileId, customerId, 'all');
   const balances = useCustomerBalances(profileId);
   const userId = useMeOrNull()?.user.id;
   const formatKey = userId ? statementFormatKey(userId, profileId) : null;

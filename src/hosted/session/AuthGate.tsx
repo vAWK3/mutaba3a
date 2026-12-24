@@ -107,14 +107,14 @@ function RedirectToSignIn() {
 }
 
 /** The first hosted profile at `to`, or S11 when the account has none. */
-function FirstProfileRedirect({ to }: { to: string }) {
+function FirstProfileRedirect({ to, search }: { to: string; search?: Record<string, unknown> }) {
   const me = useMe();
   const { profiles } = me;
   // MUT-418 (D14): the shell's drawer keys ride along, so `/?billing=true&step=subscribe` (a mail's link, the lapse
   // gate) opens Billing on the profile it lands on.
   const overlay = pickShellOverlay(useSearch({ strict: false }) as Record<string, unknown>);
   if (profiles.length === 0) return <NoProfiles />;
-  return <Navigate to={`/p/${landingProfileOf(me)}${to}`} search={overlay as never} replace />;
+  return <Navigate to={`/p/${landingProfileOf(me)}${to}`} search={{ ...search, ...overlay } as never} replace />;
 }
 
 /** MUT-2124 (ADR-638): the profile `/`, `/capture` and `/start/*` open: the default, else the last opened here, else the first owned business, else Personal. */
@@ -137,9 +137,25 @@ export function HomeRedirect() {
  * link when the app isn't installed (MUT-111). AuthGate already gives this
  * the same sign-in-then-return dance as every other authed route; there is
  * no profile id in the URL, so it lands on the first profile's expenses page.
+ * MUT-2552: with the new-expense drawer open. The daily reminder's "Log an expense" and sign-up's last "Scan a receipt"
+ * come here too, and both promise a form.
  */
 export function CaptureRedirect() {
-  return <FirstProfileRedirect to="/expenses" />;
+  return <FirstProfileRedirect to="/expenses" search={{ newExpense: true }} />;
+}
+
+/**
+ * MUT-2552: two addresses the receipts-by-email mails have linked to since MUT-1073 with no profile in them. They are
+ * pages of their own, not a link rewritten in the mail, so mails already sent open what they name, and a signed-out
+ * person signs in and comes back.
+ */
+export function PlansRedirect() {
+  return <FirstProfileRedirect to="" search={{ billing: true }} />;
+}
+
+/** The Gmail forwarding mail's button: the drawer that shows Gmail's confirmation. */
+export function EmailReceiptsRedirect() {
+  return <FirstProfileRedirect to="" search={{ emailReceipts: true }} />;
 }
 
 /** MUT-1806: where each of the welcome mail's step links lands on the person's first profile (the drawer's own key opens it). */

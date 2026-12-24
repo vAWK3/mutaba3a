@@ -113,6 +113,6 @@ describe('/ opens the landing profile (ADR-638)', () => {
   it('/capture follows the same order', async () => {
     routes({ defaultProfileId: ORG_C });
     const { router } = renderPortal('/capture');
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_C}/expenses`));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_C}/expenses?newExpense=true`));
   });
 });

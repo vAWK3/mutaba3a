@@ -151,7 +151,7 @@ function VatRows({ profile, window, currency, currencies, onCurrency, side, onSi
   const navigate = useNavigate();
   const rows = useVatRows(profile.id, window, currency, side);
   const customers = useCustomerDirectory(profile.id);
-  const projects = useProjectDirectory(profile.id);
+  const projects = useProjectDirectory(profile.id, undefined, 'all');
   const items = useMemo(() => rows.data?.pages.flatMap((page) => page.items) ?? [], [rows.data]);
   const partyOf = (row: VatRow) => (row.customerId ? customers.data?.get(row.customerId)?.name : null) ?? row.vendor ?? row.title ?? '';
 
