@@ -25,7 +25,10 @@ async function world(page: Page, initial: Kind[]) {
     profiles: [office(OFFICE_A, 'Nour Studio')],
     clients: 1,
     clientNames: ['Sami Khoury'],
-    extraFeatures: ['how_to_pay', 'customer_reminders', 'business_details'],
+    extraFeatures: ['how_to_pay', 'customer_reminders'],
+    // The bank confirm lists the account printed on invoices, read from the payment accounts (the pay methods name its id)
+    businessDetails: true,
+    paymentAccounts: [{ id: ACCOUNT, kind: 'BANK', tail: '5678', label: 'Main', bankCode: '12', branchCode: '600', accountNumber: '123456785678', holderName: 'Nour Studio', onDocuments: true }],
     // Business details reads the tax identity, which the server always answers in full (turns client_identity on)
     identity: { [OFFICE_A]: { legalName: 'Nour Studio', businessType: 'COMPANY', incomeTaxTrack: 'COMPANY', companyNumber: '516123452', version: 1 } },
     receivables: [receivable(1, { customerId: C1, gross: '1200.00', status: 'OVERDUE', dueDate: '2026-11-15' })],

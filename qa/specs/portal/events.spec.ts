@@ -149,7 +149,7 @@ test('Add an expense from before the event: it joins as Kept, counts, and gets i
     await expect(page.getByRole('group', { name: 'Total spent' })).toContainText('JOD 234.000');
     const table = page.getByRole('table', { name: 'By day' });
     await expect(table.getByRole('row', { name: /Flight to Amman/ })).toContainText('Kept');
-    await expect(table.getByRole('rowheader', { name: /^Before/ })).toBeVisible();
+    await expect(table.getByRole('rowheader', { name: /· Before$/ })).toBeVisible();
     await expect(page.getByRole('group', { name: /JOD per day/ }).getByRole('button', { name: /JOD 120\.000.*Before/ })).toBeVisible();
   });
 });
@@ -232,7 +232,9 @@ test('Empty, upcoming and deleted events say what is going on; a failed list off
     api.once('GET', /^\/v1\/expense-groups$/, apiError(503, 'UNAVAILABLE'));
     await page.goto(`/p/${OFFICE_A}/events`);
     await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.getByRole('list', { name: 'Now and upcoming' })).toContainText('Quiet week');
+    // Quiet week ended long ago; Istanbul is still ahead
+    await expect(page.getByRole('list', { name: 'Ended' })).toContainText('Quiet week');
+    await expect(page.getByRole('list', { name: 'Now and upcoming' })).toContainText('Istanbul');
   });
 });
 

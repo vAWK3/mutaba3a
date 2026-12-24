@@ -66,7 +66,7 @@ async function openSection(page: Page, destination: 'Income' | 'Expenses' | 'Cus
   await expect(page.getByRole('heading', { level: 1, name: destination === 'Customers' ? 'Clients' : destination })).toBeVisible();
 }
 
-/** MUT-1430: a row of the ✦ Special menu (Currency exchange, Groups). */
+/** MUT-1430: a row of the ✦ Special menu (Currency exchange, Events). */
 async function openSpecial(page: Page, row: string) {
   await page.getByRole('button', { name: 'Special features' }).click();
   await page.getByRole('menuitem', { name: new RegExp(`^${row}`) }).click();
@@ -199,7 +199,7 @@ test('Signed out, add a client from the picker, record money owed and part of it
   });
 });
 
-test('Signed out, add a client and a matter from the pickers, record money owed on the matter, reload, and both are there', { tag: '@portal.local.matter-owed' }, async ({ page, step }) => {
+test('Signed out, add a client and a project from the pickers, record money owed on the project, reload, and both are there', { tag: '@portal.local.matter-owed' }, async ({ page, step }) => {
   const server = await signedOutServer(page);
   const table = page.getByRole('table', { name: 'Owed' });
   const row = () => table.getByRole('row', { name: /Ramallah Bakery/ });
@@ -222,19 +222,19 @@ test('Signed out, add a client and a matter from the pickers, record money owed 
     await expect(client).toHaveValue('Ramallah Bakery');
   });
 
-  await step('Under More details, type a matter nobody has and press Enter on Add matter: Menu design', async () => {
+  await step('Under More details, type a project nobody has and press Enter on New project: Menu design', async () => {
     const drawer = page.getByRole('dialog', { name: 'New income' });
     await drawer.getByRole('button', { name: /More details/ }).click();
-    const matter = drawer.getByLabel('Matter (optional)');
+    const matter = drawer.getByLabel('Project (optional)');
     await matter.fill('Menu design');
-    await expect(drawer.getByRole('option', { name: /Add matter.*Menu design/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(drawer.getByRole('option', { name: /New project.*Menu design/ })).toHaveAttribute('aria-selected', 'true');
     await matter.press('Enter');
     await expect(matter).toHaveValue('Menu design');
     // Saving the pick keeps the keyboard on the field (Apple design review A1)
     await expect(matter).toBeFocused();
   });
 
-  await step('Save: the entry is listed under the client and the matter', async () => {
+  await step('Save: the entry is listed under the client and the project', async () => {
     const drawer = page.getByRole('dialog', { name: 'New income' });
     await drawer.getByRole('button', { name: 'Save income' }).click();
     await expect(drawer).toBeHidden();
@@ -242,7 +242,7 @@ test('Signed out, add a client and a matter from the pickers, record money owed 
     await expect(row()).toContainText('Menu design');
   });
 
-  await step('Reload: the entry still names the client and the matter', async () => {
+  await step('Reload: the entry still names the client and the project', async () => {
     await page.reload();
     await expect(row()).toContainText('Menu design');
     await expect(row()).toContainText('900.00');
@@ -407,7 +407,7 @@ test('Signed out, record an expense, attach a PDF receipt, reload, and download 
   });
 });
 
-test('Signed out and online, a trip group in two currencies shows the ≈ line; offline it hides', { tag: '@portal.local.fx-line' }, async ({ page, step }) => {
+test('Signed out and online, a trip event in two currencies shows the ≈ line; offline it hides', { tag: '@portal.local.fx-line' }, async ({ page, step }) => {
   const server = await signedOutServer(page);
   let online = true;
   await page.context().route(PUBLIC_FX, async (route) => {
@@ -423,13 +423,14 @@ test('Signed out and online, a trip group in two currencies shows the ≈ line; 
     await recordExpense(page, { amount: '120.00', title: 'Hotel night', currency: 'ILS' });
   });
 
-  await step('Create a group from today, Amman trip, and land on it', async () => {
-    await openSpecial(page, 'Groups');
-    await page.getByRole('button', { name: 'New group' }).first().click();
-    const drawer = page.getByRole('dialog', { name: 'New group' });
+  await step('Create an event from today, Amman trip, with both expenses, and land on it', async () => {
+    await openSpecial(page, 'Events');
+    await page.getByRole('button', { name: 'New event' }).first().click();
+    const drawer = page.getByRole('dialog', { name: 'New event' });
     await drawer.getByLabel('Name').fill('Amman trip');
-    await drawer.getByLabel('Still going (no end date yet)').check();
-    await drawer.getByRole('button', { name: 'Create group' }).click();
+    await drawer.getByRole('button', { name: 'Next' }).click();
+    await expect(drawer.getByText(/2 in these dates/)).toBeVisible();
+    await drawer.getByRole('button', { name: 'Add 2' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Amman trip' })).toBeVisible();
   });
 

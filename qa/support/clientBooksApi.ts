@@ -413,6 +413,8 @@ export class ClientBooksApi {
       return this.options.requests?.answer(method, path, body) ?? error(404, 'NOT_FOUND');
     }
     if (key === 'GET /v1/operator/signup-reviews' && this.options.operator) return json({ data: [], nextCursor: null, stepUpUntil: null });
+    // MUT-1385: the layout counts the support queue
+    if (key === 'GET /v1/operator/support/threads' && this.options.operator) return json({ threads: [], nextCursor: null });
     // MUT-527: the console's layout reads your own account (the no-passkey banner); the server always answers it
     if (method === 'GET' && this.options.operator && /^\/v1\/operator\/accounts\/[\w-]+$/.test(path)) return json({ account: { passkeyCount: 1 } });
     // MUT-2270/2271: the review desk; 404 while no stub is mounted (not a reviewer, or the desk off)
