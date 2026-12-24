@@ -44,7 +44,7 @@ import { teamRefusal, withOwnerTeamAccess, withOwnerTeamAccessOne } from '../fir
 import { consentStatesOf } from '../consent/view.js';
 import { marketingAskDue } from '../prompts/marketing-email-ask.js';
 import { applyTeamDecision } from '../identity/team-profiles.js';
-import { reviewerOfMe } from './reviews.js';
+import { reviewerOfMe } from '../reviews/me.js';
 
 /** MUT-370 (D9): `buildMe`'s `passkeysAt`: the request's clock where this server offers passkeys, else null. */
 export const passkeysClockOf = (c: Context<AppEnv>): Date | null => (c.get('passkeys') ? c.get('now')() : null);

@@ -549,12 +549,3 @@ export function reviewRoutes(options: ReviewRouteOptions): OpenAPIHono<AppEnv> {
 
   return app;
 }
-
-/** /v1/me: the reviewer's open count while the desk is on for him; undefined otherwise. */
-export async function reviewerOfMe(c: Context<AppEnv>, store: LedgerStore, userId: string): Promise<{ open: number } | undefined> {
-  if (!(await featureOn(c, store, 'review_desk'))) return undefined;
-  if ((await store.reviewDesk.reviewerAt(userId)) === null) return undefined;
-  const counts = await store.reviewDesk.countByStatus(userId);
-  return { open: (counts.open ?? 0) + (counts.to_confirm ?? 0) };
-}
-
