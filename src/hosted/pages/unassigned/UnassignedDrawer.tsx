@@ -121,7 +121,7 @@ export function UnassignedDrawer({ profile, list, files, start = 'file', writabl
       )}
       {pane === 'pick' && (
         <>
-          <PickParty profileId={profile.id} can={can} matches={files.length === 1 ? file.matches : []} onPick={({ kind, id }) => onAssign({ kind, id }, 'chosen')} />
+          <PickParty profileId={profile.id} can={can} matches={files.length === 1 ? file.matches : []} onPick={({ kind, id }) => onAssign(kind === 'CUSTOMER' ? { kind, id } : { kind: 'SUPPLIER', id }, 'chosen')} />
           {start === 'pick' && <div className="hp-una-actions">{addButtons}</div>}
         </>
       )}

@@ -111,8 +111,9 @@ export function lintFile(file, glossary, { pronouns = true } = {}) {
   for (const [key, original] of stringsOf(file)) {
     const lang = fileLang ?? keyLang(key) ?? scriptOf(original) ?? null;
     if (lang === null) continue;
+    // Two homographs that are not the avoided word: בעלות, and "לא מוכר לי" (I don't know this one, MUT-2547)
     const bare = original.replace(/\{[^}]*\}/gu, ' ');
-    const text = noMarks(lang === 'he' ? bare.replace(new RegExp(`(?<![${HEB}])[והכלמ]{0,2}בעלות(?![${HEB}])`, 'gu'), ' ') : bare);
+    const text = noMarks(lang === 'he' ? bare.replace(new RegExp(`(?<![${HEB}])[והכלמ]{0,2}בעלות(?![${HEB}])|(?<![${HEB}])לא מוכר לי(?![${HEB}])`, 'gu'), ' ') : bare);
     const accountant = isAccountantSurface(file, key);
     for (const r of glossary.rules) {
       if (r.lang !== lang || !r.re.test(text)) continue;
