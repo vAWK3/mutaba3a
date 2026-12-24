@@ -527,6 +527,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.261.0': 'e7eca8d9ed8d1abd9830e76792064847f91295ccff7eb1672b5848bdf9aa0cbb',
   // MUT-1837 (epic MUT-1540): desk_search_result_opened {kind, matched_field} (portal, ios, android); MUT-1838 and MUT-1839 send it.
   '2.262.0': '75ca5be3edddd6f8c9a1b13d757afe377e2768ac0d2c14c16bdc12195732aaf2',
+  // MUT-1396: `serverEvents` documents the support desk's seven events, which the API now sends itself.
+  '2.263.0': '5f651d501d757ace2d252fddd7e7aecc2de4b962ed89f7d412d178a3e7888b3d',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
