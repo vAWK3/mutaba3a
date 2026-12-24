@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { MODE_KEY, PORTAL_LANGUAGE_KEY } from './portal';
+import { PORTAL_LANGUAGE_KEY } from './portal';
 
 /**
  * MUT-1904 (story MUT-1887): an in-memory API for an employee's Form 101 link: the public `/v1/form-101/*` routes the way
@@ -80,7 +80,6 @@ export class Form101GuestApi {
     });
     await page.route('**/v1/**', (route) => this.handle(route));
     await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [PORTAL_LANGUAGE_KEY, language] as const);
-    await page.addInitScript(([key, value]) => localStorage.getItem(key) === null && localStorage.setItem(key, value), [MODE_KEY, 'remote'] as const);
     await page.goto(path);
   }
 

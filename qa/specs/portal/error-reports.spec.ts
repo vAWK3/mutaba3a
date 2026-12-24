@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
-import { MODE_KEY, OFFICE_A, office } from '../../support/portal';
+import { OFFICE_A, office } from '../../support/portal';
 import { FakeApi, apiError } from '../../support/portalApi';
 import type { CrashReportSpy, SentErrorEvent } from '../../support/sentry';
 
@@ -115,24 +115,14 @@ test('signed out, a crash sends nothing and the reporting code never loads', { t
     if (/portalSentry|@sentry/.test(request.url())) chunkRequests.push(request.url());
   });
 
-  await step("Open the portal signed out, on this device's records, and go to Payments", async () => {
+  await step('Open the portal signed out: it asks to sign in', async () => {
     await page.context().route('**/v1/**', (route) =>
       route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: { code: 'UNAUTHENTICATED', message: 'Sign in' } }) }),
     );
-    // Signed out on this device, in English (the portal opens in Arabic until someone chooses, ADR-077)
-    await page.addInitScript(
-      ([mode, language]) => {
-        localStorage.setItem(mode, 'local');
-        localStorage.setItem(language, 'en');
-      },
-      [MODE_KEY, PORTAL_LANGUAGE_KEY] as const,
-    );
+    // In English (the portal opens in Arabic until someone chooses, ADR-077)
+    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [PORTAL_LANGUAGE_KEY, 'en'] as const);
     await page.goto('/');
-    const sections = page.getByRole('navigation', { name: 'Sections' });
-    await expect(sections).toBeVisible();
-    await sections.getByRole('link', { name: 'Income', exact: true }).click();
-    await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Received' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   });
 
   await step('Something on the page throws an error nobody catches', async () => {

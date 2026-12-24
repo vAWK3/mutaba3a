@@ -3,6 +3,7 @@ import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { SETUP_PASSKEY, address, chooseLanguage, operatorAccount } from '../../support/selfService';
 import { addVirtualAuthenticator, dismissNextPasskeySheet, type VirtualAuthenticator } from '../../support/passkeys';
+import { LANDING_HOME } from '../../support/landing';
 import { openYouEnd, youRow } from '../../support/you';
 
 /**
@@ -41,7 +42,9 @@ async function signOut(page: Page, authenticator: VirtualAuthenticator) {
   await authenticator.setPresence(false);
   await openYouEnd(page);
   await youRow(page, 'Sign out').click();
-  await expect(page).toHaveURL(/\/sign-in/);
+  // MUT-2548: a sign-out ends on the website; the portal then asks to sign in
+  await expect(page).toHaveURL(LANDING_HOME.en);
+  await page.goto('/sign-in');
 }
 
 test('After setting a password, Create a passkey registers one, lands on Home, and signs in next time', { tag: '@portal-selfservice.setup.passkey-create' }, async ({ page, step }) => {

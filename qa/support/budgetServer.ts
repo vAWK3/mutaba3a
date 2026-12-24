@@ -3,7 +3,7 @@ import { accountantHarness, businessOf, idem, json, person, read, shared, type A
 import { consentEntry } from '../../server/src/consent/catalog';
 import { CachedFxRates } from '../../server/src/fx-rates';
 import { MemoryLedgerStore } from '../../server/src/repositories/memory';
-import { MODE_KEY, PORTAL_LANGUAGE_KEY } from './portal';
+import { PORTAL_LANGUAGE_KEY } from './portal';
 
 /**
  * MUT-1520 (ADR-743): the server's own app, in this process over its in-memory store, answering the page's /v1 calls. Nothing
@@ -88,10 +88,7 @@ export async function openAs(page: Page, w: World, path: string, options: { who?
   await w.h.store.consents.recordAnswer({ userId: who.userId, consentId: 'usage_analytics', version: usage.version, choice: 'no', source: 'prompt', surface: 'portal', answeredAt: NOW });
   // Set, not frozen: the drawer reads its drag speed from the clock, and a stopped one turns a press into a flick.
   await page.clock.install({ time: NOW });
-  await page.addInitScript(([languageKey, language, modeKey]) => {
-    localStorage.setItem(languageKey!, language!);
-    localStorage.setItem(modeKey!, 'remote');
-  }, [PORTAL_LANGUAGE_KEY, options.language ?? 'en', MODE_KEY]);
+  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [PORTAL_LANGUAGE_KEY, options.language ?? 'en'] as const);
   await page.context().route(/\/v1\//, async (route) => {
     const request = route.request();
     const url = new URL(request.url());

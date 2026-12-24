@@ -135,4 +135,23 @@ features:
       - The field opens in the same card with Forgot your password? and Another way
       - The refusal reads "That email and password don't match." like every sign-in refusal
       - The right password lands on Home
-
+  - id: sign-out
+    title: Sign out opens the website in the person's language; a mail's link then asks to sign in and opens exactly what it named (MUT-2544, MUT-2548)
+    tier: core # every sign-out ends here, and every mail's button starts here
+    tickets: [MUT-2544, MUT-2548]
+    paths:
+      - src/hosted/session/landingUrl.ts
+      - src/hosted/session/useSignOut.ts
+      - src/hosted/session/endSession.ts
+      - src/hosted/session/AuthGate.tsx
+      - src/hosted/session/signedIn.ts
+    steps:
+      - Sign out from Settings
+      - Press Back
+      - Open a mail's link to Billing (/?billing=true)
+      - Sign in
+    expect:
+      - The website's home opens in the person's language (a stand-in page in the test, never the live website)
+      - Back shows no page of the account
+      - The link asks to sign in, with nothing of the account on screen
+      - After signing in, Billing is open over the person's profile

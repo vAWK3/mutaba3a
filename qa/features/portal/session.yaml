@@ -7,6 +7,7 @@ paths:
   - src/hosted/session/AuthGate.tsx
   - src/hosted/session/SessionBridge.tsx
   - src/hosted/session/endSession.ts
+  - src/hosted/session/landingUrl.ts
   - src/hosted/session/me.tsx
 features:
   - id: return-to-next
@@ -35,8 +36,8 @@ features:
       - Sign in from /sign-in?reason=signed_out&next=<payments>
     expect:
       - '"Couldn''t sign out. Check your connection and try again." shows and the page stays'
-      - Sign-in reads "You've signed out." at /sign-in?reason=signed_out
-      - The payments page opens this device's own app (MUT-286), with no figure of the account and no request to the server
+      - The website opens in the person's language (MUT-2548), a stand-in page in the test
+      - The payments page asks to sign in, with no figure of the account
       - After a sign-out the next sign-in lands on the portal's home, not the old page
   - id: other-tab
     title: Signing out in one tab signs the other tab out at once, leaving no figure on screen
@@ -48,7 +49,7 @@ features:
       - Open Payments in one tab and the Owed list in another
       - Sign out in the second tab
     expect:
-      - The first tab moves to sign-in with "You've signed out." without a request of its own, and only one DELETE was sent
+      - The first tab moves to the website without a request of its own, and only one DELETE was sent
   - id: expired
     title: A session that expires mid-use goes to sign-in saying so and returns to the same view after signing in
     tier: secondary

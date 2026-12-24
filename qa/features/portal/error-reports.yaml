@@ -40,9 +40,9 @@ features:
   - id: signed-out-silent
     title: Signed out, a crash sends nothing and the reporting code never loads
     paths:
-      - src/hosted/session/mode.ts
+      - src/hosted/session/signedIn.ts
     steps:
-      - Open the portal signed out (this device's records) and go to Payments
+      - Open the portal signed out, which asks to sign in
       - Something on the page throws an error nobody catches
     expect:
       - Not a single request goes to Sentry

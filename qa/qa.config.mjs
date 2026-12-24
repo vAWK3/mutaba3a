@@ -2,9 +2,8 @@
  * release-qa config for mini-crm (MUT-97, companion to MAL-1007).
  * Engine and docs: ~/Work/tools/release-qa (SKILL.md).
  *
- * Apps: the website (landing, privacy, terms), the hosted portal on stubbed and on live
- * APIs, and the carry-over between the portal's two addresses. The free web app at /app
- * and the desktop apps are retired (MUT-445).
+ * Apps: the website (landing, privacy, terms) and the hosted portal on stubbed and on
+ * live APIs. The free web app at /app and the desktop apps are retired (MUT-445).
  */
 /** Valid in shape, never a real project key: QA builds run the analytics code, and qa/support/posthog.ts answers it. */
 /** support/selfservice-live.mjs's API port; QA_SELFSERVICE_API_PORT moves both off another session's 8791. */
@@ -115,8 +114,6 @@ export default {
         '!src/hosted/components/TrialBanner.tsx', '!src/hosted/data/{trialPrompt,trialPromptQueries}.ts',
         // MUT-525: the launch offer's line needs a coupon in Stripe's sandbox: the portal-live app's.
         '!src/hosted/components/OfferTopLine.tsx', '!src/hosted/shell/TrialWelcomeOpener.tsx', '!src/hosted/session/trialWelcomeOffer.ts',
-        // MUT-291: the carry-over's pages and mapping are the carry-over app's (they need the old app's origin too).
-        '!src/hosted/pages/carry-over/**', '!src/hosted/local/carryOver/**',
         // MUT-115: passkeys need a real WebAuthn relying party: the portal-selfservice app's.
         '!src/hosted/passkeys/**', '!src/hosted/components/PasskeysDrawer.tsx',
         // MUT-370: the passkey suggestion is the portal-selfservice app's too.
@@ -141,12 +138,11 @@ export default {
         // MUT-759: the pilot needs a real pilot grant, its Welcome flag and the usage firsts on the live API: portal-selfservice's.
         '!src/hosted/components/{PilotBilling,PilotWelcomeDrawer}.tsx', '!src/hosted/data/{pilot,pilotQueries,usageLines}.ts', '!src/hosted/session/pilotWelcomeOffer.ts', '!src/hosted/shell/{PilotMilestones,PilotWelcomeOpener}.tsx'],
       // MUT-686: VITE_HEBREW_UI=true shows Hebrew in the portal's picker and rules; the production build sets it too (MUT-1033).
-      // MUT-2532: signed out, the portal follows the switches the release applies (deploy.sh reads them from the tfvars).
       // `vite --mode hosted` (MUT-43). Specs stub every /v1 call with page.route, so no API runs:
       // a 401 from /v1/me is the signed-out portal, which is all the sign-in specs need.
       baseURL: `http://127.0.0.1:${PORTAL_PORT}`,
       attachURL: `http://127.0.0.1:${PORTAL_PORT}`,
-      start: { cmd: `${HEAP_CAPPED} npx vite --config qa/support/qa.vite.ts --mode hosted --port ${PORTAL_PORT} --strictPort`, env: { QA_VITE_ROLE: 'portal', VITE_HEBREW_UI: 'true', VITE_BUSINESS_DETAILS: 'true', VITE_CHEQUES: 'true', VITE_TAX_DETAILS_REQUIRED: 'true', VITE_PAYMENT_LINES: 'true', VITE_PROJECTS_V2: 'true', VITE_BUDGET: 'true', MUTABA3A_POSTHOG_KEY: QA_POSTHOG_KEY, MUTABA3A_SENTRY_DSN: QA_SENTRY_DSN, ...TELEMETRY_CHECKED_LOCALLY } },
+      start: { cmd: `${HEAP_CAPPED} npx vite --config qa/support/qa.vite.ts --mode hosted --port ${PORTAL_PORT} --strictPort`, env: { QA_VITE_ROLE: 'portal', VITE_HEBREW_UI: 'true', MUTABA3A_POSTHOG_KEY: QA_POSTHOG_KEY, MUTABA3A_SENTRY_DSN: QA_SENTRY_DSN, ...TELEMETRY_CHECKED_LOCALLY } },
       ready: `http://127.0.0.1:${PORTAL_PORT}`,
       personas: {},
     },
@@ -398,28 +394,12 @@ export default {
       ready: 'http://127.0.0.1:5189/robots.txt',
       personas: {},
     },
-    'carry-over': {
-      label: 'Carry-over: the old address to the new address',
-      platform: 'web',
-      formFactors: ['desktop'], // QA-STANDARD.md rule 3 (Basel, 2026-11-09): desktop only
-      primary: 'desktop',
-      // The receiver and both portals ship with the API (api-v*).
-      release: { strategy: 'tag', pattern: 'api-v*', version: 'api-v(.+)' },
-      watch: ['src/lib/carryOver/**', 'src/hosted/pages/carry-over/**', 'src/hosted/local/carryOver/**', '!**/__tests__/**', '!src/**/*.test.{ts,tsx}'],
-      // support/carry-over.mjs (MUT-291 R6): the old portal on :5187 and the new on :5188, both
-      // on the loopback, each told the others' origins through MUTABA3A_CARRY_OVER. No API runs; specs answer /v1.
-      baseURL: 'http://127.0.0.1:5188',
-      attachURL: 'http://127.0.0.1:5188',
-      start: { cmd: `${HEAP_CAPPED} node qa/support/carry-over.mjs`, env: { MUTABA3A_POSTHOG_KEY: QA_POSTHOG_KEY, MUTABA3A_SENTRY_DSN: QA_SENTRY_DSN, ...TELEMETRY_CHECKED_LOCALLY } },
-      ready: 'http://127.0.0.1:5188',
-      personas: {},
-    },
   },
 
   env: {
     // Isolated checkout so a QA run never touches your working tree or dev server.
-    // The install covers server/ too: the portal builds import the server's routes (@hono/zod-openapi, hono/*,
-    // @mut/local-backend, @mut/records-export), so a fresh QA worktree without server/node_modules ran nothing
+    // The install covers server/ too: the specs run the server's own code (budgetServer.ts, @hono/zod-openapi, hono/*)
+    // and the portal build its records-file codec, so a fresh QA worktree without server/node_modules ran nothing
     // (api-v0.15.0 release QA run 1, 2026-11-03).
     worktree: { path: '.claude/worktrees/qa-release', copy: [], install: 'npm ci --prefer-offline && npm --prefix server ci --prefer-offline' },
     // ADR-236: nothing a QA run does reaches Sentry or PostHog (the apps above override this only with dummy keys)

@@ -2389,14 +2389,13 @@ export class FakeApi {
     this.malafatMissing?.delete(item);
   }
 
-  async open(page: Page, path: string, language: 'en' | 'ar' | 'he' = 'en', options: { chooseLanguage?: boolean; mode?: 'remote' | 'local' | null; beforeGoto?: () => Promise<void> } = {}) {
+  async open(page: Page, path: string, language: 'en' | 'ar' | 'he' = 'en', options: { chooseLanguage?: boolean; beforeGoto?: () => Promise<void> } = {}) {
     await page.context().route(`${STORAGE}/**`, (route) => this.serveStorage(route));
     return openSignedInPortal(page, {
       profiles: this.profiles.map((p) => p.stub),
       language,
       path,
       chooseLanguage: options.chooseLanguage,
-      mode: options.mode,
       beforeGoto: options.beforeGoto,
       handle: (route, request, url) => this.handle(route, request, url, language),
     });

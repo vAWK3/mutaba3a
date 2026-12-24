@@ -64,14 +64,6 @@ features:
       - Open Settings in Arabic and press the Right arrow on the selected option
     expect:
       - The previous option in reading order is chosen
-  - id: settings-local-mode
-    title: Signed out on this device, Settings shows only Language, Privacy & data, About and Help
-    tier: secondary
-    tickets: [MUT-1577]
-    steps:
-      - Open Settings with nobody signed in
-    expect:
-      - The list holds Language, Privacy & data, About MTB3A and Help; Plan and sign-in rows are not there
   - id: settings-narrow
     title: At 375 px the list is the page and a group opens with a back link, with no sideways scroll
     tier: secondary

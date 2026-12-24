@@ -51,7 +51,6 @@ features:
     manual: true
     paths:
       - src/hosted/pages/auth/AuthLayout.tsx
-      - src/hosted/pages/auth/WelcomePage.tsx
       - src/hosted/components/TwoPanelLayout.tsx
       - src/hosted/components/Brand.tsx
       - src/hosted/i18n/HostedLanguageProvider.tsx

@@ -106,14 +106,6 @@ features:
     expect:
       - The page is right to left with the Arabic copy; ‹ › follow reading order
       - Nothing scrolls sideways
-  - id: signed-out
-    title: Signed out on this device, Reports runs on the records kept in the browser
-    tier: secondary
-    steps:
-      - Signed out, open Reports, add income from its first-run block, and come back
-    expect:
-      - The first-run block shows, then Received shows the income just logged
-      - No report request reaches the server
   - id: second-month
     title: With one complete month, Lately is a factual recap of it, and the teaser names when the rest unlocks
     tier: secondary
