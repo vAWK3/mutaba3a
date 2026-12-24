@@ -3,6 +3,7 @@ import { BrandLoader } from '../../components/brand/BrandLoader';
 import { DownloadIcon, FileIcon, PendingIcon } from '../../components/icons/generated';
 import { useT } from '../../lib/i18n/core';
 import { Drawer } from '../components/Drawer';
+import { PdfPages } from '../components/PdfPages';
 import { useToast } from '../components/Toast';
 import { downloadNavigator } from '../data/download';
 import { isImage, sizeParts, typeLabel } from './conversationFiles';
@@ -161,7 +162,13 @@ export function PendingPreview({ file, thread, stored }: { file: File | null; th
   }
   return (
     <div className="hp-conv-big" data-testid="file-preview-big">
-      {mimeType === 'application/pdf' ? <iframe src={url} title={name} className="hp-receipt-pdf" /> : <img src={url} alt={name} />}
+      {mimeType !== 'application/pdf' ? (
+        <img src={url} alt={name} />
+      ) : file ? (
+        <PdfPages queryKey={['pending', file.name, String(file.size), String(file.lastModified)]} fetchPdf={async () => file} label={name} />
+      ) : (
+        <iframe src={url} title={name} className="hp-receipt-pdf" />
+      )}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { useMediaQuery } from '../../../lib/motion/mediaQuery';
 import { api } from '../../api/client';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { Drawer } from '../../components/Drawer';
+import { PdfPages } from '../../components/PdfPages';
 import { ReceiptPreview } from '../../components/ReceiptPreview';
 import { downloadNavigator, saveBlobAs } from '../../data/download';
 import { profileKey } from '../../session/me';
@@ -159,20 +160,12 @@ function Failed() {
   );
 }
 
-/** An issued document's PDF, read as a view copy and shown from an object URL that is released with it. */
+/** An issued document's PDF, read as a view copy and drawn on the page (MUT-2504: Safari shows a framed one blank). */
 function IssuedBody({ profileId, id, name }: { profileId: string; id: string; name: string }) {
   const { t } = useLanguage();
   const pdf = useQuery({ queryKey: profileKey(profileId, 'clientBook', 'documents', 'pdf', id), queryFn: () => api.viewPdf(profileId, id), staleTime: Infinity, gcTime: 0, retry: false });
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!pdf.data) return;
-    const objectUrl = URL.createObjectURL(pdf.data);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- an object URL is made from the blob and released with it
-    setUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [pdf.data]);
   if (pdf.isError) return <Failed />;
-  if (!url || !pdf.data) return <Loading />;
+  if (!pdf.data) return <Loading />;
   const blob = pdf.data;
   return (
     <figure className="hp-receipt-preview">
@@ -182,9 +175,7 @@ function IssuedBody({ profileId, id, name }: { profileId: string; id: string; na
           {t('hosted.clientBooks.gallery.download')}
         </button>
       </div>
-      <div className="hp-receipt-preview-frame">
-        <iframe src={url} title={name} className="hp-receipt-pdf" />
-      </div>
+      <PdfPages queryKey={[profileId, id]} fetchPdf={async () => blob} label={name} />
     </figure>
   );
 }

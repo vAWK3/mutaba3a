@@ -4,6 +4,8 @@ import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { trackPortal } from '../../analytics/portalAnalytics';
 
+// The file here isn't a real PDF: its drawn preview (MUT-2504) has its own tests.
+vi.mock('../../components/PdfPages', () => ({ PdfPages: ({ label }: { label: string }) => <div role="img" aria-label={label} /> }));
 vi.mock('../../analytics/portalAnalytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../analytics/portalAnalytics')>()), trackPortal: vi.fn(() => Promise.resolve()) }));
 const put = vi.fn(async (_url: string, _headers: Record<string, string>, _file: File, onProgress: (percent: number) => void) => onProgress(100));
 vi.mock('../../data/receiptUpload', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../data/receiptUpload')>()), putWithProgress: (...args: Parameters<typeof put>) => put(...args) }));

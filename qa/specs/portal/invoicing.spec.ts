@@ -1,10 +1,18 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, customerSummary, payment, receivable, type DueSeed } from '../../support/portalApi';
 import { openOpenProfileSettings, openProfileSheet } from '../../support/you';
+
+/** MUT-2504: the tab goes to the PDF itself. A headless shell has no PDF viewer and hands the same blob over as a file. */
+async function expectPdfIn(tab: Page) {
+  let handedOver = '';
+  tab.on('download', (d) => (handedOver = d.url()));
+  await expect.poll(() => (tab.url().startsWith('blob:') ? tab.url() : handedOver)).toMatch(/^blob:/);
+}
 
 /**
  * MUT-646: the invoicing setup (round 3, variant 2): the letterhead is the map of the five steps, each saved on its
@@ -270,7 +278,7 @@ test('document look: a signature and a stamp, each of the three styles in its de
     const popup = page.waitForEvent('popup');
     await page.getByRole('button', { name: 'View the PDF' }).click();
     const tab = await popup;
-    await expect(tab.locator('iframe')).toHaveAttribute('src', /^blob:/);
+    await expectPdfIn(tab);
     expect(api.last('GET', /^\/v1\/issued-documents\/[^/]+\/pdf$/)).toBeTruthy();
     await tab.close();
   });
@@ -294,7 +302,7 @@ test('document look: a signature and a stamp, each of the three styles in its de
     const popup = page.waitForEvent('popup');
     await page.getByRole('button', { name: 'View the PDF' }).click();
     const tab = await popup;
-    await expect(tab.locator('iframe')).toHaveAttribute('src', /^blob:/);
+    await expectPdfIn(tab);
     await tab.close();
   });
 });
@@ -389,14 +397,13 @@ test('issue a tax invoice: client, lines, live totals, then the document with it
     expect(issued?.headers['idempotency-key']).toBeTruthy();
   });
 
-  await step('View the PDF (MUT-1583): a new tab holds the PDF under the document title, and nothing downloads', async () => {
+  await step('View the PDF (MUT-1583): a new tab goes to the PDF itself, and the page downloads nothing', async () => {
     let downloaded = false;
     page.on('download', () => (downloaded = true));
     const popup = page.waitForEvent('popup');
     await page.getByRole('button', { name: 'View the PDF' }).click();
     const tab = await popup;
-    await expect(tab).toHaveTitle('Tax invoice 1');
-    await expect(tab.locator('iframe')).toHaveAttribute('src', /^blob:/);
+    await expectPdfIn(tab);
     expect(api.last('GET', /^\/v1\/issued-documents\/[^/]+\/pdf$/)).toBeTruthy();
     expect(downloaded).toBe(false);
     await tab.close();

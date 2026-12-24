@@ -185,14 +185,15 @@ export function openPdf(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** How long a viewed PDF's blob URL outlives the tab's load, so the viewer's own print and save still reach it. */
+/** How long a printed PDF's blob URL lives, and how often a viewed one is checked for its tab being closed. */
 export const PDF_VIEW_REVOKE_MS = 60_000;
 
 /**
  * MUT-1583: "View the PDF" in a new tab, the browser's own viewer (pages, zoom, print), downloading nothing. The tab
  * opens inside the click (a popup blocker only allows that) and shows `loadingLabel` until the PDF has been fetched; it
- * then holds the PDF full screen under `title`. A failed fetch closes the tab and rejects, so the caller shows its toast.
- * The blob URL is revoked once the tab has loaded it, not before. Blocked tab: the file is saved instead.
+ * then goes to the PDF itself. MUT-2504: never a frame in the tab, which inherits the portal's CSP and stays blank. A
+ * failed fetch closes the tab and rejects, so the caller shows its toast. The blob URL is revoked once the tab is
+ * closed, so the viewer's reload, print and save still reach it. Blocked tab: the file is saved instead.
  */
 export async function viewPdfInTab(fetchPdf: () => Promise<Blob>, { title, loadingLabel, dir }: { title: string; loadingLabel: string; dir: 'ltr' | 'rtl' }): Promise<void> {
   const tab = window.open('', '_blank');
@@ -214,13 +215,12 @@ export async function viewPdfInTab(fetchPdf: () => Promise<Blob>, { title, loadi
     return;
   }
   const url = URL.createObjectURL(blob);
-  const frame = tab.document.createElement('iframe');
-  frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
-  frame.title = title;
-  frame.addEventListener('load', () => window.setTimeout(() => URL.revokeObjectURL(url), PDF_VIEW_REVOKE_MS), { once: true });
-  frame.src = url;
-  tab.document.body.style.cssText = 'margin:0';
-  tab.document.body.replaceChildren(frame);
+  tab.location.replace(url);
+  const release = window.setInterval(() => {
+    if (!tab.closed) return;
+    window.clearInterval(release);
+    URL.revokeObjectURL(url);
+  }, PDF_VIEW_REVOKE_MS);
 }
 
 /**
