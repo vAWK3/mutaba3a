@@ -10860,7 +10860,35 @@
         "business": "المصلحة",
         "issuing": "الإصدار"
       },
-      "allBusinesses": "كل مصالحي"
+      "allBusinesses": "كل مصالحي",
+      "create": {
+        "issue_document": "فاتورة أو إيصال",
+        "quote": "عرض سعر",
+        "delivery_note": "سند تسليم",
+        "invoice": "من برنامج آخر",
+        "income": "الدخل",
+        "expense": "مصروف",
+        "bill": "فاتورة مورّد",
+        "cheque_in": "شيك وارد",
+        "cheque_out": "شيك صادر",
+        "conversion": "صرف العملات",
+        "statement": "كشف حساب بنكي",
+        "receipt": "رفع ملفات",
+        "receiptOnly": "رفع إيصال",
+        "customer": "الزبون",
+        "supplier": "المورّد",
+        "employee": "موظف",
+        "project": "المشروع",
+        "event": "مناسبة",
+        "allocation_check": "رقم التخصيص",
+        "groups": {
+          "documents": "المستندات",
+          "money": "المال",
+          "people": "الأشخاص",
+          "plan": "التخطيط",
+          "check": "تحقق"
+        }
+      }
     }
   }
 }

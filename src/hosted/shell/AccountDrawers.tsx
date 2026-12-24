@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { InquiryByAddress } from '../inquiries/InquiryDrawer';
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
-import { omitShellOverlay, parseProfileDrawer, type ProfileDrawerSearch } from '../data/filters';
+import { clearOverlay, parseProfileDrawer, type ProfileDrawerSearch } from '../data/filters';
 import { BillingDrawer } from '../components/BillingDrawer';
 import { ChangePasswordDrawer } from '../components/ChangePasswordDrawer';
 import { CloseAccountDrawer } from '../components/CloseAccountDrawer';
@@ -35,7 +35,7 @@ export function useAccountDrawers() {
   const navigate = useNavigate();
   const state = parseProfileDrawer(useSearch({ strict: false }) as Raw);
   const go = (next: ProfileDrawerSearch, replace: boolean) =>
-    void navigate({ to: '.', search: (prev: Raw) => ({ ...omitShellOverlay(prev), ...next }), replace } as never);
+    void navigate({ to: '.', search: (prev: Raw) => ({ ...clearOverlay(prev), ...next }), replace } as never);
   return {
     state,
     open: () => go({ changePassword: true }, false),

@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { Navigate, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import type { HostedProfile } from '../api/client';
-import { CATEGORIES_LIST, CATEGORIES_NEW, omitShellOverlay, parseProfileDrawer, type ProfileDrawerSearch } from '../data/filters';
+import { CATEGORIES_LIST, CATEGORIES_NEW, clearOverlay, parseProfileDrawer, type ProfileDrawerSearch } from '../data/filters';
 import { ProfileCreateDrawer } from '../components/ProfileCreateDrawer';
 import { CategoriesDrawer } from '../components/CategoriesDrawer';
 import { AddInvoicesDrawer } from '../components/invoices/AddInvoicesDrawer';
@@ -26,7 +26,7 @@ export function useProfileDrawers() {
   const state = parseProfileDrawer(useSearch({ strict: false }) as Raw);
   // MUT-1389: a drawer opened from the chip's sheet takes the sheet's history entry, so Back returns to the page, not to the sheet
   const go = (next: ProfileDrawerSearch, replace: boolean) =>
-    void navigate({ to: '.', search: (prev: Raw) => ({ ...omitShellOverlay(prev), ...next }), replace: replace || state.profiles === true } as never);
+    void navigate({ to: '.', search: (prev: Raw) => ({ ...clearOverlay(prev), ...next }), replace: replace || state.profiles === true } as never);
   return {
     state,
     /** MUT-1389: the profile chip's sheet (`?profiles=1`). */
@@ -68,7 +68,7 @@ export function ProfileDrawers({ active }: { active: HostedProfile | null }) {
   const chase = active && collectionsFor(active, user.features) ? parseChase(state.chase) : null;
   if (chase && active) return <ChaseDrawer key={state.chase} profile={active} customerId={chase.customerId} currency={chase.currency} place={pathname.includes('/owed') ? 'owed_row' : 'home_card'} customerLink onClose={drawers.close} />;
   // MUT-1658: Manage profiles is gone; its old address opens the chip's sheet.
-  if (state.manageProfiles) return <Navigate to="." search={((prev: Raw) => ({ ...omitShellOverlay(prev), profiles: 1 })) as never} replace />;
+  if (state.manageProfiles) return <Navigate to="." search={((prev: Raw) => ({ ...clearOverlay(prev), profiles: 1 })) as never} replace />;
   return null;
 }
 

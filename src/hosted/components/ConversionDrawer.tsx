@@ -49,9 +49,11 @@ export interface ConversionDrawerProps {
   onDeleted?: (conversionId: string) => void;
   /** MUT-361: the profile is read-only (lapse gate): the conversion opens to be read, with nothing to save or delete. */
   readOnly?: boolean;
+  /** MUT-2541: a new exchange was saved (the + menu, where no list shows it). */
+  onCreated?: () => void;
 }
 
-export function ConversionDrawer({ profileId, mode = 'create', conversionId, onClose, timezone, onDeleted, readOnly = false }: ConversionDrawerProps) {
+export function ConversionDrawer({ profileId, mode = 'create', conversionId, onClose, timezone, onDeleted, readOnly = false, onCreated }: ConversionDrawerProps) {
   const { t, language } = useLanguage();
   const showToast = useToast();
   const refusalText = useRefusalText();
@@ -128,6 +130,7 @@ export function ConversionDrawer({ profileId, mode = 'create', conversionId, onC
         const created = await createMutation.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
         attempt.succeeded();
         markSaved(created.id);
+        onCreated?.();
       }
       onClose();
     } catch (error) {

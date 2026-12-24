@@ -14,7 +14,7 @@ const PHOTO_TYPES = 'image/jpeg,image/png';
  * tablet), Take a photo. The zone hides on a phone, where nothing is dragged. Every file goes through the gallery's
  * own upload (`useReceiptFiles`): the same rules, messages and "added to To review".
  */
-export function ReceiptDropZone({ profileId }: { profileId: string }) {
+export function ReceiptDropZone({ profileId, place = 'home' }: { profileId: string; /** MUT-2541: the + menu's drawer holds it too, and counts for itself. */ place?: 'home' | 'plus' }) {
   const { t } = useLanguage();
   const pick = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -56,7 +56,7 @@ export function ReceiptDropZone({ profileId }: { profileId: string }) {
           variant="tonal"
           size="sm"
           onClick={() => {
-            void trackPortal('home_add_action', { action: 'receipt', due: false });
+            if (place === 'home') void trackPortal('home_add_action', { action: 'receipt', due: false });
             pick.current?.click();
           }}
           disabled={uploading}

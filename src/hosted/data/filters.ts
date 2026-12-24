@@ -616,6 +616,8 @@ export interface ProfileDrawerSearch {
   profiles?: true | 1;
   /** MUT-1430: the ✦ Special corner's menu (`?special=1`), so Back closes it. The menu is not a page. */
   special?: true | 1;
+  /** MUT-2541: a form of the + menu over any page (`?create=expense`). It stays while a drawer opened from inside the form is over it (`clearOverlay`). */
+  create?: string;
   /** MUT-1935: the issue drawer over any page of a profile (`?issueDocument=1`), the ✦ corner's Issue document tile. */
   issueDocument?: true;
   /** MUT-1941: the Add invoices drawer over any page of a profile (`?addInvoices=1`), the ✦ corner's Invoice tile. */
@@ -703,7 +705,7 @@ export interface ProfileDrawerSearch {
   /** MUT-2324: `?chase=<customerId>:<currency>`, the collections chase drawer. */
   chase?: string;
 }
-export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'issueDocument', 'addInvoices', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks', 'inquiry', 'request', 'chase'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'create', 'issueDocument', 'addInvoices', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks', 'inquiry', 'request', 'chase'] as const;
 
 /** MUT-1384: the server's support categories (server/src/support/priority.ts), for `?askCategory=`. */
 const SUPPORT_CATEGORY_KEYS = ['signin', 'money', 'tax_authority', 'security', 'how_to', 'billing', 'idea', 'other'] as const;
@@ -790,6 +792,7 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
   compact({
     profiles: flag(raw.profiles),
     special: flag(raw.special),
+    create: typeof raw.create === 'string' && /^[a-z_]{1,24}$/.test(raw.create) ? raw.create : undefined,
     issueDocument: flag(raw.issueDocument),
     addInvoices: flag(raw.addInvoices),
     newProfile: flag(raw.newProfile),
@@ -840,6 +843,11 @@ export function omitShellOverlay<T extends object>(search: T): T {
 }
 
 /** The shell's own keys out of a raw search, so a page rewrite can carry them forward untouched. */
+/** MUT-2541: what a shell drawer clears as it opens or closes: every overlay but the + form it may be standing on, which keeps what was typed. */
+export function clearOverlay(search: Raw): Raw {
+  return { ...omitShellOverlay(search), ...(search.create !== undefined ? { create: search.create } : {}) };
+}
+
 export function pickShellOverlay(search: Raw): Partial<ProfileDrawerSearch> {
   const picked: Raw = {};
   for (const key of SHELL_OVERLAY_KEYS) if (search[key] !== undefined) picked[key] = search[key];

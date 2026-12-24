@@ -10132,7 +10132,35 @@
         "business": "The business",
         "issuing": "Issuing"
       },
-      "allBusinesses": "All my businesses"
+      "allBusinesses": "All my businesses",
+      "create": {
+        "issue_document": "Invoice or receipt",
+        "quote": "Quote",
+        "delivery_note": "Delivery note",
+        "invoice": "From another program",
+        "income": "Income",
+        "expense": "Expense",
+        "bill": "Bill",
+        "cheque_in": "Cheque in",
+        "cheque_out": "Cheque out",
+        "conversion": "Currency exchange",
+        "statement": "Bank statement",
+        "receipt": "Upload files",
+        "receiptOnly": "Upload a receipt",
+        "customer": "Customer",
+        "supplier": "Supplier",
+        "employee": "Employee",
+        "project": "Project",
+        "event": "Event",
+        "allocation_check": "Allocation number",
+        "groups": {
+          "documents": "Documents",
+          "money": "Money",
+          "people": "People",
+          "plan": "Plan",
+          "check": "Check"
+        }
+      }
     }
   }
 }

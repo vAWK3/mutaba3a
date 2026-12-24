@@ -112,9 +112,23 @@
   .hp-bottombar .hp-count-badge { position: absolute; inset-block-start: 0; inset-inline-start: calc(50% + var(--space-1)); margin: 0; }
   .hp-nav-sheet { inset-block: auto 0; inset-inline: 0; width: auto; max-height: 85dvh; padding-block-end: calc(var(--space-4) + env(safe-area-inset-bottom)); border-inline: 0; border-block-end: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; transform-origin: bottom; }
   .hp-shell--nav .hp-sheet-scrim { background: var(--overlay); }
+  /* What a page keeps at the bottom edge stands above the bar: the pill only floated there, the bar is solid */
+  .hp-shell--nav .hp-page :is(.hp-due-bulk, .hp-issued-bar, .hp-invoice-approve-bar, .hp-stmt-footer, .hp-gl-table tfoot th, .hp-gl-table tfoot td) { inset-block-end: var(--hp-nav-bottom); }
+  body:has(.hp-shell--nav) .hp-toast { inset-block-end: calc(var(--hp-chrome-bottom) + var(--hp-toast-lift, 0px)); }
+  body:has(.hp-shell--nav) .hp-milestone-region { inset-block-end: var(--hp-chrome-bottom); }
   /* While a field on the page is focused, the bar makes way for the keyboard, as the pill does */
   .hp-shell--nav:has(.hp-page :is(input:not([type='checkbox'], [type='radio'], [type='button'], [type='submit'], [type='range'], [type='file']), textarea, select):focus) .hp-bottombar { visibility: hidden; }
 }
 @media print {
   .hp-shell--nav .hp-page { margin-inline-start: 0; }
+}
+
+/* MUT-2541: + and its menu */
+.hp-plus { flex: none; display: inline-flex; align-items: center; gap: var(--space-1-5); min-height: 42px; padding-inline: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-lg); background: var(--accent-solid); color: var(--on-accent); font: inherit; font-weight: var(--weight-semibold); cursor: pointer; }
+.hp-plus:focus-visible, .hp-plus-item:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-plus-item { display: flex; align-items: center; gap: var(--space-2-5); min-height: 48px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.hp-plus-item:hover { background: var(--surface-hover); }
+@media (max-width: 899px) {
+  .hp-bottombar .hp-plus { width: 52px; height: 52px; padding: 0; justify-content: center; border-radius: var(--radius-pill); }
+  .hp-bottombar .hp-plus-name { display: none; }
 }

@@ -10313,7 +10313,35 @@
         "business": "העסק",
         "issuing": "הפקה"
       },
-      "allBusinesses": "כל העסקים שלי"
+      "allBusinesses": "כל העסקים שלי",
+      "create": {
+        "issue_document": "חשבונית או קבלה",
+        "quote": "הצעת מחיר",
+        "delivery_note": "תעודת משלוח",
+        "invoice": "מתוכנה אחרת",
+        "income": "הכנסות",
+        "expense": "הוצאה",
+        "bill": "חשבונית ספק",
+        "cheque_in": "שיק נכנס",
+        "cheque_out": "שיק יוצא",
+        "conversion": "החלפת מטבע",
+        "statement": "דף חשבון בנק",
+        "receipt": "העלאת קבצים",
+        "receiptOnly": "העלאת קבלה",
+        "customer": "לקוח",
+        "supplier": "ספק",
+        "employee": "עובד",
+        "project": "פרויקט",
+        "event": "אירוע",
+        "allocation_check": "מספר הקצאה",
+        "groups": {
+          "documents": "מסמכים",
+          "money": "כספים",
+          "people": "אנשים",
+          "plan": "תכנון",
+          "check": "בדיקה"
+        }
+      }
     }
   }
 }

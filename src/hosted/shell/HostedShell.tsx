@@ -37,6 +37,7 @@ import { NotificationBell } from './NotificationBell';
 import { isProfilePagePath, isYouPath } from './youRoutes';
 import { usePortalNav } from '../session/features';
 import { PortalNav } from './nav/PortalNav';
+import { PlusMenu } from './create/PlusMenu';
 
 /**
  * `HostedShell` (hosted-portal.md §7.1, MUT-426): no sidebar and no header bar. Three glass objects float over the
@@ -91,12 +92,14 @@ function useShellStart(): boolean {
 
 function NavFrame({ profile, children }: { profile: HostedProfile | null; children: ReactNode }) {
   const t = useT();
+  const me = useMe();
   const askUsage = useShellStart();
+  const open = profile !== null && billingGateOf(me, profile) === 'open';
   const onGlance = useLocation({ select: (location) => location.pathname === GLANCE_PATH });
   return (
     <div className={askUsage ? 'hp-shell hp-shell--nav hp-shell-consent' : 'hp-shell hp-shell--nav'}>
       <div className="hp-chrome" role="navigation" aria-label={t('hosted.brand')}>
-        <PortalNav profile={profile} />
+        <PortalNav profile={profile} add={open ? <PlusMenu profile={profile} /> : undefined} />
       </div>
       <main className="hp-page">{children}</main>
       <ShellLayers profile={profile} askUsage={askUsage} sheet={<ProfileSheet active={onGlance ? null : profile} />} />

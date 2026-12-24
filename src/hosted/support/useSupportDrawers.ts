@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
-import { omitShellOverlay, type ProfileDrawerSearch } from '../data/filters';
+import { clearOverlay, type ProfileDrawerSearch } from '../data/filters';
 import type { HelpFeature } from '../../content/guides/features';
 import type { SupportCategory, SupportDoor } from './categories';
 
@@ -25,7 +25,7 @@ export interface AskOptions {
 export function useSupportDrawers() {
   const navigate = useNavigate();
   const go = (next: ProfileDrawerSearch, replace: boolean) =>
-    void navigate({ to: '.', search: (prev: Raw) => ({ ...omitShellOverlay(prev), ...next }), replace } as never);
+    void navigate({ to: '.', search: (prev: Raw) => ({ ...clearOverlay(prev), ...next }), replace } as never);
   return {
     openAsk: ({ door, guideId, errorRequestId, category, feature, subject }: AskOptions, replace = false) =>
       go({ ask: door, ...(subject ? { askSubject: subject } : {}), ...(feature ? { askFeature: feature } : {}), ...(guideId ? { askGuide: guideId } : {}), ...(errorRequestId ? { askError: errorRequestId } : {}), ...(category ? { askCategory: category } : {}) }, replace),

@@ -91,6 +91,7 @@ import { useMe, useMeOrNull, useProfile } from './session/me';
 import { useReviewInbox } from './data/reviewQueries';
 import { useIsOperator, usePortalNav } from './session/features';
 import { navKindOf } from './shell/places';
+import { CreateLayer } from './shell/create/CreateLayer';
 import { OperatorLayout } from './pages/operator/OperatorLayout';
 import { OperatorSignupsPage } from './pages/operator/OperatorSignupsPage';
 import { SignupHistory } from './pages/operator/SignupHistory';
@@ -674,10 +675,12 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: function Glance() {
       const search = parseGlance(omitShellOverlay(glanceRoute.useSearch()));
       const me = useMe();
+      const nav = usePortalNav();
       const shell = glanceShellProfile(visibleProfiles(me, me.profiles), search.back?.split('/')[2], me);
       return (
         <HostedShell profile={shell}>
           <GlancePage search={search} setSearch={useReplaceSearch()} shell={shell} />
+          {nav && shell && <CreateLayer profile={shell} />}
         </HostedShell>
       );
     },
