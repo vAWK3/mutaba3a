@@ -338,6 +338,7 @@ model Organization {
   quoteChangeRequests        QuoteChangeRequest[]
   quoteDrafts                QuoteDraft[]
   /// MUT-2012: standard business papers and their share links.
+  businessPaperTypes BusinessPaperType[]
   businessPapers             BusinessPaper[]
   businessPaperLinks         BusinessPaperLink[]
   /// MUT-2008: documents repeated on a schedule.
@@ -3601,6 +3602,29 @@ model BusinessPaper {
   @@index([organizationId, kind])
   @@index([expiresOn])
   @@map("business_papers")
+}
+
+/// MUT-2400 (ADR-766): this profile's copy of a custom document type it uses. The list itself is Makhzan's, one per
+/// business that asks (an accountant's office). `kind` is what its papers store; the name stays with the profile.
+model BusinessPaperType {
+  id                   String       @id @default(uuid()) @db.Uuid
+  organizationId       String       @db.Uuid
+  organization         Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// `custom_` and 12 hex characters of the asking business and its type id.
+  kind                 String       @db.VarChar(32)
+  /// The business that asks and owns the type; a plain id (the copy outlives it).
+  askingOrganizationId String       @db.Uuid
+  /// Makhzan's id of the type, opaque.
+  libraryTypeId        String       @db.VarChar(200)
+  name                 String       @db.VarChar(60)
+  /// Removed in Makhzan: no longer offered; its papers stay.
+  removedAt            DateTime?
+  /// Who added it here; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId      String?      @db.Uuid
+  createdAt            DateTime
+
+  @@unique([organizationId, kind])
+  @@map("business_paper_kinds")
 }
 
 /// MUT-2012: a share link to one version of a paper (`/bp#token`), expiring (1, 7 or 30 days) and revocable.

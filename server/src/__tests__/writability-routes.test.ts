@@ -224,7 +224,8 @@ describe('every route sits inside the matrix', () => {
     // MUT-2550: a confirmed statement's rows (GET /v1/bank-statements/reads/{readId}/rows) make 151.
     // MUT-2547: Unassigned and its count make 153.
     // MUT-2545: the quotes page, a quote's rounds and an unsent quote make 156.
-    expect(SESSION_READS.length).toBe(156);
+    // MUT-2400: the accountant's custom document types (GET /v1/business-papers/types; dark here, 404) make 157.
+    expect(SESSION_READS.length).toBe(157);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {

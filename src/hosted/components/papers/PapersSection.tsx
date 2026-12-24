@@ -7,6 +7,7 @@ import { ApiError, type BusinessPaperLink, type BusinessPaperRow, type HostedPro
 import { formatDay, todayLocalISO } from '../../format/dates';
 import { paperBadge, paperLabel, paperReady } from '../../data/paperRules';
 import { openPaperFile, usePaperLinks, usePapers, useRevokePaperLink } from '../../data/paperQueries';
+import { AddPaperType } from './AddPaperType';
 import { useOnline } from '../../data/useOnline';
 import { useToast } from '../Toast';
 import { PaperEditDrawer } from './PaperEditDrawer';
@@ -17,11 +18,13 @@ import './papers.css';
  * MUT-2224 (epic MUT-2005, server MUT-2012, W3 final): the profile's Business papers section. One quiet row per standard
  * kind; the only coloured state is expiring (30 days out) or expired. Owners and co-owners add, replace, share and
  * remove; an accountant reads and opens (no share, no remove, no links list). The server's 404 (flag off) shows nothing.
+ * MUT-2400: custom types follow the fixed ones. `office` is the accountant's view of a client (on the client's details
+ * page): it reads, and with a writing grant adds a document type by name.
  */
-export function PapersSection({ profile }: { profile: HostedProfile }) {
+export function PapersSection({ profile, office, heading }: { profile: HostedProfile; office?: { canWrite: boolean }; heading?: string }) {
   const { t } = useLanguage();
   const online = useOnline();
-  const writes = profile.owned === true;
+  const writes = !office && profile.owned === true;
   const papers = usePapers(profile.id);
   const [editing, setEditing] = useState<string | null>(null);
   const [sharing, setSharing] = useState<string | null>(null);
@@ -38,16 +41,18 @@ export function PapersSection({ profile }: { profile: HostedProfile }) {
       </div>
     );
   }
-  const rows = papers.data.items;
+  const rows: BusinessPaperRow[] = [...papers.data.items, ...(papers.data.custom ?? [])];
   const rowOf = (kind: string): BusinessPaperRow | undefined => rows.find((r) => r.kind === kind);
   return (
     <div className="hp-papers" data-testid="papers-section">
+      {heading && <h2 className="hp-papers-heading">{heading}</h2>}
       {!online && <p className="hp-banner hp-banner-info" role="status">{t('hosted.papers.offline')}</p>}
       <ul className="hp-papers-list">
         {rows.map((row) => (
           <PaperRow key={row.kind} profileId={profile.id} row={row} writes={writes} onEdit={() => setEditing(row.kind)} onShare={() => setSharing(row.kind)} />
         ))}
       </ul>
+      {office?.canWrite && <AddPaperType profileId={profile.id} />}
       {writes && <ActiveLinks profileId={profile.id} rows={rows} />}
       {editing && rowOf(editing) && <PaperEditDrawer profileId={profile.id} row={rowOf(editing)!} onClose={() => setEditing(null)} />}
       {sharing && rowOf(sharing) && <PaperShareDrawer profileId={profile.id} row={rowOf(sharing)!} onClose={() => setSharing(null)} />}
@@ -110,7 +115,7 @@ function ActiveLinks({ profileId, rows }: { profileId: string; rows: BusinessPap
   const showToast = useToast();
   const links = usePaperLinks(profileId);
   const revoke = useRevokePaperLink(profileId);
-  const items: BusinessPaperLink[] = links.data?.items ?? [];
+  const items: BusinessPaperLink[] = [...(links.data?.items ?? []), ...(links.data?.custom ?? [])];
   if (items.length === 0) return null;
   const nameOf = (link: BusinessPaperLink) => {
     const row = rows.find((r) => r.kind === link.kind);

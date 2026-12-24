@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type BusinessPaperKind, type BusinessPaperRow } from '../api/client';
+import { api, type BusinessPaperKind, type BusinessPaperRow, type BusinessPaperTypeRequest } from '../api/client';
 import { trackPaperSaved } from '../analytics/businessPaperAnalytics';
 import { profileKey } from '../session/me';
 import { putToSignedUrl } from './receiptUpload';
@@ -11,6 +11,21 @@ export const paperLinksKey = (profileId: string) => profileKey(profileId, 'busin
 
 export function usePapers(profileId: string, enabled = true) {
   return useQuery({ queryKey: papersKey(profileId), queryFn: ({ signal }) => api.businessPapers(profileId, signal), enabled, retry: false });
+}
+
+/** MUT-2400: the accountant's own types; a 404 means there are none to offer this person here. */
+export function usePaperTypes(profileId: string, enabled: boolean) {
+  return useQuery({ queryKey: profileKey(profileId, 'business-paper-types'), queryFn: ({ signal }) => api.businessPaperTypes(profileId, signal), enabled, retry: false });
+}
+
+/** MUT-2400: saves a new name (or takes one of the types) and puts it on this client in one step. */
+export function useAddPaperType(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: BusinessPaperTypeRequest) => api.addBusinessPaperType(profileId, body),
+    onSuccess: () =>
+      Promise.all([queryClient.invalidateQueries({ queryKey: papersKey(profileId) }), queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'business-paper-types') })]),
+  });
 }
 
 export function usePaperLinks(profileId: string, enabled = true) {

@@ -26,6 +26,7 @@ export const upload = (organizationId: string, userId: string) => {
   const attachmentId = randomUUID();
   return { organizationId, uploadedByUserId: userId, uploadBatchId: null, at: at(1), files: [{ id: randomUUID(), attachmentId, storageKey: `org/${organizationId}/${attachmentId}`, filename: 'invoice.pdf', mimeType: 'application/pdf', sizeBytes: 1, contentSha256: randomUUID().replaceAll('-', '').padEnd(64, '0') }] };
 };
+export const paperType = (organizationId: string, userId: string, name: string) => ({ id: randomUUID(), organizationId, kind: 'custom_0123456789ab', askingOrganizationId: randomUUID(), libraryTypeId: 'type-1', name, removedAt: null, createdByUserId: userId, createdAt: at(1) });
 export const stamp = (organizationId: string, userId: string): UsageStamp => ({ subjectKey: `org:${organizationId}`, plan: 'business', door: 'PORTAL', actorUserId: userId });
 export const payrollFile = (organizationId: string, employeeId: string, kind: 'EMPLOYEE_DOCUMENT' | 'PAYSLIP') => {
   const id = randomUUID();
@@ -102,6 +103,7 @@ export async function seedPapers(store: LedgerStore, a: { org: string; user: str
   const paperLink = await store.businessPapers.createLink({ id: randomUUID(), organizationId: org, paperId: put.paper.id, kind: 'BOOKS_CERTIFICATE', tokenDigest: digest(), expiresAt: at(9_999), createdByUserId: user, at: at(4) }, 10);
   if (paperLink.kind !== 'created') throw new Error('seed: paper link');
   const pendingPaper = await store.businessPapers.startFile(paperFile(org));
+  await store.businessPapers.saveType(paperType(org, user, MARK), 20);
 
   const contacts = await store.contactImports.create(importFile(org, user), at(1));
   const [incoming] = await store.incomeInvoices.startUploads(upload(org, user));

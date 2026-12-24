@@ -9,6 +9,11 @@ import { QueryView, Skeleton } from '../../components/QueryView';
 import { IdentityFacts } from '../../components/IdentityFacts';
 import { factRowsOf } from '../../data/identityFactRows';
 import { TaxIdentityForm } from '../../components/TaxIdentityForm';
+import { PapersSection } from '../../components/papers/PapersSection';
+import { papersOn } from '../../data/paperRules';
+import { useMe } from '../../session/me';
+import { clientBookProfile } from './clientBookProfile';
+import { canWriteClient } from './clientBookWriteRules';
 import { useClientBooks } from '../../data/clientBooksQueries';
 import { clientIdentityKey, useClientIdentity, useClientNumberProposal, useMarkClientIdentitySeen, useRevealClientId, useSetClientRecord, useUpdateClientIdentity } from '../../data/clientIdentityQueries';
 import { saveProblemOf, type SaveProblem } from '../../data/taxIdentityRules';
@@ -132,8 +137,17 @@ function Loaded({ profileId, identity, client, clients }: { profileId: string; i
         )}
       </section>
       {client && <NumberAndNotes client={client} clients={clients} />}
+      {client && <ClientPapers client={client} />}
     </>
   );
+}
+
+/** MUT-2400 (MUT-2012): the client's business papers, the section their owner has, as their accountant reads it. */
+function ClientPapers({ client }: { client: AccountantClientWithStats }) {
+  const { t } = useLanguage();
+  const me = useMe();
+  if (client.profileType !== 'business' || !papersOn(me.user.features)) return null;
+  return <PapersSection profile={clientBookProfile(client)} office={{ canWrite: canWriteClient(client) }} heading={t('hosted.profilePage.sections.papers')} />;
 }
 
 /** MUT-1948: the same fact rows as the owner's Business details (option B), grouped; the accountant's Edit below opens every group. */

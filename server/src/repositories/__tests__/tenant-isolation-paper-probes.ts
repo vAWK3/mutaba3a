@@ -3,7 +3,7 @@ import { ENGINE_VERSION } from '../../books-check/types.js';
 import { Form101Sealer } from '../../payroll/form101/seal.js';
 import { FORM_101_RULES_VERSION } from '../../payroll/form101/types.js';
 import { FROM, PAGE, TO, TODAY, at, noAudit } from './tenant-isolation-values.js';
-import { DAY_START, allocationGrant, allocationHold, auditRow, checklist, digest, employee, consent, device, image, importFile, paperFile, payMethod, payrollFile, policy, quoteDraft, schedule, stamp, taxConnection, taxIdentity, uniformFile, upload } from './tenant-isolation-papers.js';
+import { DAY_START, allocationGrant, allocationHold, auditRow, checklist, digest, employee, consent, device, image, importFile, paperFile, paperType, payMethod, payrollFile, policy, quoteDraft, schedule, stamp, taxConnection, taxIdentity, uniformFile, upload } from './tenant-isolation-papers.js';
 import { collector, type Call } from './tenant-isolation-probe.js';
 import { TAX_ID } from './tenant-isolation-world.js';
 
@@ -142,6 +142,8 @@ write('caseEvidence.remove', ({ s, org, w }) => s.caseEvidence.remove({ organiza
 write('businessPapers.startFile', ({ s, org }) => s.businessPapers.startFile(paperFile(org)));
 read('businessPapers.getFile', ({ s, org, w }) => s.businessPapers.getFile(org, w.papers.pendingPaper.id));
 write('businessPapers.completeFile', ({ s, org, w }) => s.businessPapers.completeFile(org, w.papers.pendingPaper.id, at(20), null));
+read('businessPapers.types', ({ s, org }) => s.businessPapers.types(org));
+write('businessPapers.saveType', ({ s, org, user }) => s.businessPapers.saveType(paperType(org, user, 'Mine'), 20));
 read('businessPapers.current', ({ s, org }) => s.businessPapers.current(org));
 read('businessPapers.getById', ({ s, org, w }) => s.businessPapers.getById(org, w.papers.paper.id));
 read('businessPapers.versionOf', ({ s, org, w }) => s.businessPapers.versionOf(org, w.papers.paper.id));

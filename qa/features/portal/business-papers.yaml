@@ -7,6 +7,11 @@ paths:
   - src/hosted/components/papers/PapersSection.tsx
   - src/hosted/components/papers/PaperEditDrawer.tsx
   - src/hosted/components/papers/PaperShareDrawer.tsx
+  - src/hosted/components/papers/AddPaperType.tsx
+  - server/src/business-papers/custom-types.ts
+  - server/src/business-papers/type-library.ts
+  - server/src/routes/business-papers.ts
+  - src/hosted/pages/client-books/ClientDetailsPage.tsx
   - src/hosted/components/papers/papers.css
   - src/hosted/data/paperRules.ts
   - src/hosted/data/paperQueries.ts
@@ -39,3 +44,23 @@ features:
     expect:
       - The expiring row reads Expires in 10 days in the warning colour
       - The missing row shows only Add
+  - id: accountant-adds-type
+    title: An accountant adds a document to a client by typing its name, and it is on the client at once
+    tier: secondary
+    tickets: [MUT-2400]
+    steps:
+      - Open a client's Full details with a writing grant
+      - Under Business papers, type a new document name in Add document and press Enter
+    expect:
+      - The named document is a row in the client's business papers
+      - A link opens Makhzan to manage the types; the page has no rename or remove
+  - id: owner-uploads-custom
+    title: The owner sees the document their accountant added and uploads to it
+    tier: secondary
+    tickets: [MUT-2400]
+    steps:
+      - Open Business papers with a custom document their accountant added
+      - Press Add on it, choose a PDF and Save
+    expect:
+      - The row shows the accountant's name for it, then the saved file with Share
+      - There is no control to add, rename or remove a type

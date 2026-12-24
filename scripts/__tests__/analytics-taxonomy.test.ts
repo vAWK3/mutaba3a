@@ -548,6 +548,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.273.0': 'a3be3129350ddb9021da46c0419b3072efd3a071776968bcc197c20a20743ae4',
   // MUT-2510 (epic MUT-2509): the phone's new navigation, every event of the epic (nav_bar_opened and app_opened gain the places; add_menu_*, waiting_*, notification_opened and the flows'; waiting_opened reaches the phone). The phone's fixture must carry the same bytes. Numbered 2.276.0: 2.274.0 is MUT-2546's and 2.275.0 is kept free.
   '2.276.0': '58129fe292c5353cac80b8288dedd6c4a41e35336096cf1c6f8c875055adf28a',
+  // MUT-2400: business_paper_saved, _shared and _link_viewed take kind `custom` for a type the accountant named. The phone's fixture must carry the same bytes.
+  '2.277.0': '7cc0ed9f6c5425e2d49aa9557f0815f205d9679b4199edea9b03d580ae732a7c',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

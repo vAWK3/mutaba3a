@@ -1,3 +1,11 @@
+## 2026-12-24 - Business papers: custom document types an accountant adds to a client (MUT-2400, ADR-766), server and portal, dark
+- Why: an accountant often needs a paper outside the six fixed types; they name it once and reuse it (Basel, 2026-12-24).
+- Added: `GET`/`POST /v1/business-papers/types` (the accountant's office's list; add by name or id, in one step); `custom` beside `items` on the list and links replies, absent when empty, so installed apps read what they read; table `business_paper_kinds` (the profile's copy); the interface to Makhzan's list with an in-memory stand-in (`DOCUMENT_TYPES_STAND_IN`, refused in production and staging).
+- Portal: custom rows in Business papers; the accountant's client Full details now shows the client's Business papers, with "Add document" for a writing grant and a link to Makhzan to manage types.
+- API 1.597.0-mut2400, additive. Analytics contract 2.277.0: the business paper events take kind `custom`; the phone's fixture needs the same bytes.
+- Migration `20261224230000_mut2400_business_paper_kinds`, additive.
+- Not built: the phone's screens; anything that talks to Makhzan (MUT-2398), including renames and removals reaching a client's copy.
+
 ## 2026-12-24 - Phone navigation: the `phone_nav` flag, the epic's analytics contract and words (MUT-2510, epic MUT-2509, ADR-759), off
 - Added: `PHONE_NAV` / terraform `phone_nav` (default false) puts `phone_nav` in `/v1/me` features; never in a delegated Me. No route, no migration, no API version change.
 - Analytics contract 2.276.0: every event of the epic. `waiting_opened` reaches the phone (with `opened_from`); 16 new phone events; nothing removed. The phone's fixture needs the same bytes.

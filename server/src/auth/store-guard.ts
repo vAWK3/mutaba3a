@@ -1585,6 +1585,9 @@ export const STORE_ACCESS: StoreAccess = {
     versionOf: { read: 'attachments' },
     fileOf: { read: 'attachments' },
     history: { read: 'attachments' },
+    // MUT-2400: the profile's copies of custom types; written beneath the guard by the route that checks the office's write.
+    types: { read: 'attachments' },
+    saveType: 'sessionOnly',
     put: 'sessionOnly',
     patch: 'sessionOnly',
     remove: 'sessionOnly',

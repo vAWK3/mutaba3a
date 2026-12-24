@@ -1,5 +1,5 @@
 {
-  "version": "2.276.0",
+  "version": "2.277.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3686,7 +3686,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2012 (epic MUT-2005, ADR-656; contract 2.204.0): a business paper was saved (PUT /v1/business-papers/{kind} answered). Never the file name, a number or the paper's contents.",
       "properties": {
-        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence"], "description": "The paper's kind." },
+        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence", "custom"], "description": "The paper's kind; custom = a type the accountant named (MUT-2400, 2.277.0), never its name." },
         "has_expiry": { "type": "boolean", "description": "An expiry date was given." },
         "replaced": { "type": "boolean", "description": "It replaced the kind's earlier paper (200), not a first one (201)." }
       }
@@ -3695,7 +3695,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2012 (contract 2.204.0): a share link to a business paper was made. Never the link, the file name or a number.",
       "properties": {
-        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence"], "description": "The paper's kind." },
+        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence", "custom"], "description": "The paper's kind; custom = a type the accountant named (MUT-2400, 2.277.0), never its name." },
         "expires_days": { "type": "integer", "description": "How long the link works, in days: 1, 7 or 30." },
         "channel": { "type": "enum", "values": ["whatsapp", "email", "copy"], "description": "Where the link was handed (2.204.0, MUT-2224): the person's own WhatsApp, mail app or the clipboard." }
       }
@@ -4594,7 +4594,7 @@
     "business_paper_link_viewed": {
       "description": "MUT-2012 (contract 2.204.0): sent by the API when a business paper's share link opens. No identifiers.",
       "properties": {
-        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence"], "description": "The paper's kind." },
+        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence", "custom"], "description": "The paper's kind; custom = a type the accountant named (MUT-2400, 2.277.0), never its name." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },

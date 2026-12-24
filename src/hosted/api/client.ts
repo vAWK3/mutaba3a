@@ -116,10 +116,14 @@ export type PayslipReading = Schemas['PayslipReading'];
 export type PayrollDownload = Schemas['PayrollDownload'];
 export type PayrollMonthStatus = Schemas['PayrollMonthStatus'];
 export type BusinessPapers = Schemas['BusinessPapers'];
-export type BusinessPaperRow = BusinessPapers['items'][number];
+/** A fixed kind's row, or (MUT-2400) a custom type's: the same shape, `name` besides. */
+export type BusinessPaperRow = BusinessPapers['items'][number] | NonNullable<BusinessPapers['custom']>[number];
 export type BusinessPaperKind = BusinessPaperRow['kind'];
 export type BusinessPaperVersion = NonNullable<Schemas['BusinessPaperVersion']>;
-export type BusinessPaperLink = Schemas['BusinessPaperLink'];
+export type BusinessPaperLink = Schemas['BusinessPaperAnyLink'];
+export type BusinessPaperLinks = { items: BusinessPaperLink[]; custom?: BusinessPaperLink[] };
+export type BusinessPaperTypes = Schemas['BusinessPaperTypes'];
+export type BusinessPaperTypeRequest = Schemas['BusinessPaperTypeRequest'];
 export type BusinessPaperUpload = Schemas['BusinessPaperUpload'];
 export type BusinessPaperUploadRequest = Schemas['BusinessPaperUploadRequest'];
 export type BusinessPaperPutRequest = Schemas['BusinessPaperPutRequest'];
@@ -2313,7 +2317,9 @@ export const api = {
   removeBusinessPaper: (profileId: string, kind: BusinessPaperKind) => request<BusinessPaperVersion>('DELETE', `/v1/business-papers/${kind}`, { profileId }),
   restoreBusinessPaper: (profileId: string, kind: BusinessPaperKind) => request<BusinessPaperVersion>('POST', `/v1/business-papers/${kind}/restore`, { profileId, body: {} }),
   businessPaperFile: (profileId: string, kind: BusinessPaperKind) => request<{ url: string; expiresAt: string }>('GET', `/v1/business-papers/${kind}/file`, { profileId }),
-  businessPaperLinks: (profileId: string, signal?: AbortSignal) => request<{ items: BusinessPaperLink[] }>('GET', '/v1/business-papers/links', { profileId, signal }),
+  businessPaperLinks: (profileId: string, signal?: AbortSignal) => request<BusinessPaperLinks>('GET', '/v1/business-papers/links', { profileId, signal }),
+  businessPaperTypes: (profileId: string, signal?: AbortSignal) => request<BusinessPaperTypes>('GET', '/v1/business-papers/types', { profileId, signal }),
+  addBusinessPaperType: (profileId: string, body: BusinessPaperTypeRequest) => request<Schemas['BusinessPaperTypeAdded']>('POST', '/v1/business-papers/types', { profileId, body }),
   createBusinessPaperLink: (profileId: string, kind: BusinessPaperKind, expiresInDays: 1 | 7 | 30) =>
     request<BusinessPaperLink>('POST', `/v1/business-papers/${kind}/links`, { profileId, body: { expiresInDays } }),
   revokeBusinessPaperLink: (profileId: string, linkId: string) => request<BusinessPaperLink>('DELETE', `/v1/business-paper-links/${encodeURIComponent(linkId)}`, { profileId }),

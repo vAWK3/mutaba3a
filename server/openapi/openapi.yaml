@@ -183,7 +183,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.596.0-mut2545
+  version: 1.597.0-mut2400
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -32372,6 +32372,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BusinessPaperRow"
+        custom:
+          type: array
+          items:
+            $ref: "#/components/schemas/BusinessPaperCustomRow"
       required:
         - items
     BusinessPaperRow:
@@ -32476,6 +32480,105 @@ components:
         - mimeType
         - sizeBytes
         - ready
+    BusinessPaperCustomRow:
+      type: object
+      properties:
+        kind:
+          $ref: "#/components/schemas/BusinessPaperCustomKind"
+        name:
+          type: string
+        labels:
+          type: object
+          properties:
+            he:
+              type: string
+            ar:
+              type: string
+            en:
+              type: string
+          required:
+            - he
+            - ar
+            - en
+          description: The name in every language, so a row reads like a fixed one.
+        expires:
+          type: string
+          enum:
+            - typical
+            - never
+        state:
+          type: string
+          enum:
+            - ok
+            - expiring
+            - expired
+            - missing
+        paper:
+          $ref: "#/components/schemas/BusinessPaperVersion"
+      required:
+        - kind
+        - name
+        - labels
+        - expires
+        - state
+        - paper
+    BusinessPaperCustomKind:
+      type: string
+      pattern: ^custom_[0-9a-f]{12}$
+      description: "MUT-2400: a custom document type the profile uses."
+    BusinessPaperTypes:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                description: Makhzan's id of the type.
+              name:
+                type: string
+              kind:
+                $ref: "#/components/schemas/BusinessPaperCustomKind"
+              used:
+                type: boolean
+                description: Already on this client.
+            required:
+              - id
+              - name
+              - kind
+              - used
+        manageUrl:
+          type: string
+          nullable: true
+          description: Makhzan's page where types are renamed and removed; null where there is none yet.
+      required:
+        - items
+        - manageUrl
+    BusinessPaperTypeAdded:
+      type: object
+      properties:
+        kind:
+          $ref: "#/components/schemas/BusinessPaperCustomKind"
+        name:
+          type: string
+      required:
+        - kind
+        - name
+    BusinessPaperTypeRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          description: A new name, up to 60 characters; the same name (letter case aside) is the same type.
+        typeId:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: One from GET /v1/business-papers/types.
+      additionalProperties: false
     BusinessPaperUpload:
       type: object
       properties:
@@ -32567,14 +32670,12 @@ components:
       required:
         - url
         - expiresAt
-    BusinessPaperLink:
+    BusinessPaperAnyLink:
       type: object
       properties:
         id:
           type: string
           format: uuid
-        kind:
-          $ref: "#/components/schemas/BusinessPaperKind"
         url:
           type: string
         expiresAt:
@@ -32589,14 +32690,18 @@ components:
           type: string
           nullable: true
           format: date-time
+        kind:
+          anyOf:
+            - $ref: "#/components/schemas/BusinessPaperKind"
+            - $ref: "#/components/schemas/BusinessPaperCustomKind"
       required:
         - id
-        - kind
         - url
         - expiresAt
         - createdAt
         - openCount
         - lastOpenedAt
+        - kind
     BusinessPaperLinkRequest:
       type: object
       properties:
@@ -32613,6 +32718,66 @@ components:
                 - 30
           description: 1, 7 or 30; 7 when absent.
       additionalProperties: false
+    BusinessPaperLink:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        openCount:
+          type: integer
+        lastOpenedAt:
+          type: string
+          nullable: true
+          format: date-time
+        kind:
+          $ref: "#/components/schemas/BusinessPaperKind"
+      required:
+        - id
+        - url
+        - expiresAt
+        - createdAt
+        - openCount
+        - lastOpenedAt
+        - kind
+    BusinessPaperCustomLink:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        openCount:
+          type: integer
+        lastOpenedAt:
+          type: string
+          nullable: true
+          format: date-time
+        kind:
+          $ref: "#/components/schemas/BusinessPaperCustomKind"
+      required:
+        - id
+        - url
+        - expiresAt
+        - createdAt
+        - openCount
+        - lastOpenedAt
+        - kind
     PublicBusinessPaper:
       type: object
       properties:
@@ -88359,7 +88524,7 @@ paths:
       tags:
         - Business papers
       summary: The profile's business papers, one row per kind
-      description: MUT-2012 (flag BUSINESS_PAPERS). Every kind of the pack in its order, with the current file or none, its dates and state in the profile's day. Owners and co-owners; an accountant reads. Since 1.477.0-mut2005.
+      description: "MUT-2012 (flag BUSINESS_PAPERS). Every kind of the pack in its order, with the current file or none, its dates and state in the profile's day. Owners and co-owners; an accountant reads. Since 1.477.0-mut2005. MUT-2400: `custom` holds the custom types this profile uses, apart so that an older app reads `items` as before; absent when there are none. Since 1.597.0-mut2400."
       security:
         - session: []
         - deviceSession: []
@@ -88394,6 +88559,110 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/types:
+    get:
+      tags:
+        - Business papers
+      summary: The accountant's own custom document types, to pick one for this client
+      description: "MUT-2400 (ADR-766). The types of the accountant's office (Makhzan's list), for an accountant whose grant can write and whose office has Makhzan on; anyone else, the client's owner included: 404. Removed types are left out. Since 1.597.0-mut2400."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The types
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperTypes"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Business papers
+      summary: Add a custom document type to this client, saving it for reuse
+      description: "MUT-2400 (ADR-766). Give `name` (saved in the office's list, or the one already of that name) or `typeId` from the list: it is put on this client in the same step (201; 200 when it was there). At most 20 per client (409 CONFLICT reason TYPE_CAP). 422 TYPE_NAME_INVALID. An accountant whose grant can write and whose office has Makhzan on; else 404 (403 for a grant that only reads). 503 reason DOCUMENT_TYPES_UNAVAILABLE. Since 1.597.0-mut2400."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessPaperTypeRequest"
+      responses:
+        "200":
+          description: Already on the client
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperTypeAdded"
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperTypeAdded"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: TYPE_CAP
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {}
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/business-papers/{kind}/upload:
     post:
       tags:
@@ -88405,9 +88674,10 @@ paths:
         - deviceSession: []
       parameters:
         - schema:
-            $ref: "#/components/schemas/BusinessPaperKind"
+            anyOf:
+              - $ref: "#/components/schemas/BusinessPaperKind"
+              - $ref: "#/components/schemas/BusinessPaperCustomKind"
           required: true
-          description: A standard paper of the jurisdiction pack (Israel first).
           name: kind
           in: path
       requestBody:
@@ -88517,9 +88787,10 @@ paths:
         - deviceSession: []
       parameters:
         - schema:
-            $ref: "#/components/schemas/BusinessPaperKind"
+            anyOf:
+              - $ref: "#/components/schemas/BusinessPaperKind"
+              - $ref: "#/components/schemas/BusinessPaperCustomKind"
           required: true
-          description: A standard paper of the jurisdiction pack (Israel first).
           name: kind
           in: path
       requestBody:
@@ -88581,9 +88852,10 @@ paths:
         - deviceSession: []
       parameters:
         - schema:
-            $ref: "#/components/schemas/BusinessPaperKind"
+            anyOf:
+              - $ref: "#/components/schemas/BusinessPaperKind"
+              - $ref: "#/components/schemas/BusinessPaperCustomKind"
           required: true
-          description: A standard paper of the jurisdiction pack (Israel first).
           name: kind
           in: path
       requestBody:
@@ -88639,9 +88911,10 @@ paths:
         - deviceSession: []
       parameters:
         - schema:
-            $ref: "#/components/schemas/BusinessPaperKind"
+            anyOf:
+              - $ref: "#/components/schemas/BusinessPaperKind"
+              - $ref: "#/components/schemas/BusinessPaperCustomKind"
           required: true
-          description: A standard paper of the jurisdiction pack (Israel first).
           name: kind
           in: path
       responses:
@@ -88686,9 +88959,10 @@ paths:
         - deviceSession: []
       parameters:
         - schema:
-            $ref: "#/components/schemas/BusinessPaperKind"
+            anyOf:
+              - $ref: "#/components/schemas/BusinessPaperKind"
+              - $ref: "#/components/schemas/BusinessPaperCustomKind"
           required: true
-          description: A standard paper of the jurisdiction pack (Israel first).
           name: kind
           in: path
       responses:
@@ -88740,9 +89014,10 @@ paths:
         - deviceSession: []
       parameters:
         - schema:
-            $ref: "#/components/schemas/BusinessPaperKind"
+            anyOf:
+              - $ref: "#/components/schemas/BusinessPaperKind"
+              - $ref: "#/components/schemas/BusinessPaperCustomKind"
           required: true
-          description: A standard paper of the jurisdiction pack (Israel first).
           name: kind
           in: path
       responses:
@@ -88794,9 +89069,10 @@ paths:
         - deviceSession: []
       parameters:
         - schema:
-            $ref: "#/components/schemas/BusinessPaperKind"
+            anyOf:
+              - $ref: "#/components/schemas/BusinessPaperKind"
+              - $ref: "#/components/schemas/BusinessPaperCustomKind"
           required: true
-          description: A standard paper of the jurisdiction pack (Israel first).
           name: kind
           in: path
       responses:
@@ -88848,9 +89124,10 @@ paths:
         - deviceSession: []
       parameters:
         - schema:
-            $ref: "#/components/schemas/BusinessPaperKind"
+            anyOf:
+              - $ref: "#/components/schemas/BusinessPaperKind"
+              - $ref: "#/components/schemas/BusinessPaperCustomKind"
           required: true
-          description: A standard paper of the jurisdiction pack (Israel first).
           name: kind
           in: path
       requestBody:
@@ -88865,7 +89142,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BusinessPaperLink"
+                $ref: "#/components/schemas/BusinessPaperAnyLink"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:
@@ -88924,6 +89201,11 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/BusinessPaperLink"
+                  custom:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/BusinessPaperCustomLink"
+                    description: "MUT-2400: links to custom types' papers, apart so that an older app reads `items` as before. Since 1.597.0-mut2400."
                 required:
                   - items
         "401":
@@ -88972,7 +89254,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BusinessPaperLink"
+                $ref: "#/components/schemas/BusinessPaperAnyLink"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:
