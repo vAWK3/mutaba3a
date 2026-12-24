@@ -1,3 +1,11 @@
+## 2026-12-24 - Portal: Waiting for you, on a business and on the accountant's desk (MUT-2542, ADR-758), behind `portal_nav`, off
+- Why: what waited on a person sat in some fifteen lists, each with its own count, and an accountant had to open each client.
+- Added: `server/src/waiting/` (one registry of sources), `GET /v1/waiting`, `GET /v1/clients/waiting` (API 1.582.0, no migration), `/p/:id/waiting` and `/client-books/waiting`, the next item after one is finished.
+- Changed, with the switch on only: `/review` and `/expenses/approve` open the page on their filter; To review leaves Income's State filter; Home's cards open the right filter; a bell row opens its item; a clean receipt has Edit and Delete (with Undo) before Confirm; an approver opens the expense and its receipt before deciding.
+- `GET /v1/review/counts` is unchanged. Analytics contract 2.267.0: `waiting_opened`, `waiting_item_opened`, `waiting_next_taken`. The phone's fixture needs the same bytes.
+- Left out: delivery notes not invoiced, late customers, customers without a tax ID (why: `.claude/designs/portal-navigation/waiting-sources.md`).
+- QA `portal.waiting.*` written, not run.
+
 ## 2026-12-24 - Portal: the sidebar, Business, and + (MUT-2540, MUT-2541, ADR-757), behind `portal_nav`, off
 - Why: four places were in the pill, everything else sat in ✦ beside buttons that create, and a business's settings opened only from its name.
 - Added: `shell/places.ts` (places, groups, roles, what each page lights), `shell/nav/` (top bar, sidebar, bottom bar, All places, where Back goes, where a switch lands), `/p/:id/business` (one card per settings page, the team, the price list), `shell/create/` (+ and `?create=`, each form over the open page), `InvoicingSetupDrawer` (the setup over the issue form).

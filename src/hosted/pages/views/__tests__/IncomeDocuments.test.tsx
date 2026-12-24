@@ -118,6 +118,18 @@ describe('Income on layout C (MUT-2030)', () => {
     expect(screen.queryByRole('tab')).toBeNull();
   });
 
+  it('leaves To review out where Waiting for you holds it, and its old address opens that page (MUT-2542)', async () => {
+    const list = () => ok({ items: [doc(1)], nextCursor: null });
+    const waits = { 'GET /v1/waiting': () => ok({ status: 'ok', failed: [], total: 0, groups: [], generatedAt: '2026-12-24T08:00:00.000Z' }), 'GET /v1/review': () => ok({ items: [], nextCursor: null }) };
+    const on = setup(['business_terms', 'review_inbox', 'portal_nav'], list, `/p/${ORG_A}/owed`, BUSINESS, waits);
+    await screen.findAllByTestId('income-document-row');
+    await on.user.click(screen.getByTestId('income-state-button'));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).not.toContain('To review');
+    on.unmount();
+    const old = setup(['business_terms', 'review_inbox', 'portal_nav'], list, `/p/${ORG_A}/owed?view=documents&state=to-review`, BUSINESS, waits);
+    await waitFor(() => expect(locationOf(old.router)).toBe(`/p/${ORG_A}/waiting?filter=check&view=income`));
+  });
+
   it('opens the old Received address on Collected, and a bare Documents on All with no state asked', async () => {
     const received = setup(['business_terms'], () => ok({ items: [doc(1, { settlement: 'PAID', outstanding: '0.00', paidBy: [{ id: 'r1', docType: 'RECEIPT', number: 93, displayNumber: '0093' }] })], nextCursor: null }), `/p/${ORG_A}/owed?view=received`);
     const row = (await screen.findAllByTestId('income-document-row'))[0]!;

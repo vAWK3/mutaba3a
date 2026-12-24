@@ -444,7 +444,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-600 | Starter gets 3 AI reads a week; the AI-reading nudge has no permanent never-ask, at most 3 asks per person per year (MUT-1647; amends ADR-371 plan gate and ADR-386 d5 for this nudge only), 2026-12-15 | Accepted (Basel, 2026-12-14, MUT-1647 planning answers; written into the log 2026-12-15). Ask design approved 2026-12-14 (wireframe option A + C). | 2026-12-15 |
 | ADR-601 | Business and firm phone bar: Home, Income, Log, Expenses, More; Messages moves into More; a notification bell with an unread dot (MUT-2041, MUT-2061; amends ADR-532 and ADR-487 point 5), 2026-12-15 | Accepted (Basel, 2026-12-15: epic MUT-2041 intake; the bell and Messages-in-More approved the same day, filed as MUT-2061). Not built (epic Backlog; flag `busi… | 2026-12-15 |
 | ADR-602 | The weekly guide mail and the monthly summary are sent without the advertisement label; every owner gets the summary, Starter and Solo with a reason to upgrade (MUT-2048; amends ADR-259; relates to ADR-540, ADR-446), 2026-12-15 | Accepted (Basel, 2026-12-15, MUT-2048 intake and the ADR review). Not built (epic MUT-2048, tickets 2049 to 2055). Basel checked with a lawyer. The risk (Commu… | 2026-12-15 |
-| ADR-603 | Income always opens on Documents, then split or filtered (overrides ADR-457 d7 and ADR-486 d2), 2026-12-15 | Stands under ADR-757 (2026-12-24): Income still opens on Documents; To review leaves its State filter when Waiting for you ships (MUT-2542). Accepted (Basel, 2… | 2026-12-15 |
+| ADR-603 | Income always opens on Documents, then split or filtered (overrides ADR-457 d7 and ADR-486 d2), 2026-12-15 | Stands under ADR-757 (2026-12-24): Income still opens on Documents; d3's To review entry goes with ADR-758 (MUT-2542) while `portal_nav` is on. Accepted (Basel… | 2026-12-15 |
 | ADR-604 | One checkout for the suite: one Stripe account, Barmajiyat Ltd sells, MTB3A's billing is the suite checkout (overrides ADR-547 d12; confirms ADR-514 d6 and ADR-543 d2), 2026-12-15 | Accepted (Basel, 2026-12-15, ADR review D7). Not built. | 2026-12-15 |
 | ADR-605 | Basel personally is the Tax Authority software house and the PDF signer; Barmajiyat Ltd is the seller; Narabnd Studio Ltd has no role (supersedes ADR-286 d1, d4, d5 in part and the Narabnd mentions in ADR-265 d6, ADR-275, ADR-279, ADR-422, ADR-446 d2), 2026-12-15 | Accepted (Basel, 2026-12-08: no company split; restated 2026-12-13 on MUT-1885 and confirmed 2026-12-15, ADR review D15). | 2026-12-15 |
 | ADR-606 | Barmajiyat Identity MFA: Identity Platform is upgraded; Firebase MFA is on for Mthool; MTB3A (MUT-2063) and Malafat (MAL-1708) follow (closes the open note of ADR-541 Identity), 2026-12-15 | Accepted (Basel, 2026-12-15, ADR review D17g). Mthool done; MTB3A and Malafat not built. | 2026-12-15 |
@@ -542,6 +542,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-755 | Makhzan is a connected app that may only ask what a business has (MUT-1843, epic MUT-1840; builds on ADR-518 and ADR-519), 2026-12-24 | Accepted (technical, MUT-1843). The number is re-checked at merge. | 2026-12-24 |
 | ADR-756 | The portal needs an account: no records in the browser, and a sign-out ends on the website (MUT-2544, MUT-2548; overrides ADR-097, ADR-100 and ADR-230), 2026-12-24 | Accepted. Basel, 2026-12-24: the portal does not work without an account; remove everything related to local mode; Sign out signs out completely and goes to th… | 2026-12-24 |
 | ADR-757 | The portal's navigation is a sidebar of places, + only creates, and Business holds the organization (MUT-2540, MUT-2541, epic MUT-2445; overrides ADR-195 and ADR-486, amends ADR-472 and ADR-499), 2026-12-24 | Accepted. Basel, 2026-12-24: the sidebar, its order and its words (`.claude/designs/portal-navigation/sidebar.html`, `words.tsv`). Built behind `portal_nav`, o… | 2026-12-24 |
+| ADR-758 | Everything that waits on a person is one page, Waiting for you, read from one registry (MUT-2542, epic MUT-2445; amends ADR-603 d3, applies ADR-630), 2026-12-24 | Accepted. Basel, 2026-12-24: Waiting for you is the one place for everything that waits, for a business and for its accountant; the portal need not lay it out … | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -1159,6 +1160,7 @@ The superseded ADRs keep their text in place, so numbers and links stay stable; 
 | ADR-371 (2026-12-02), "Claude Haiku 5.5 and Sonnet 5.5 on Google Cloud Vertex AI in the `eu` multi-region", its EU wording (decision 9, the privacy policy's "Google Cloud's Vertex AI in the EU", the `receipt_ai` agreement's "Google Cloud's AI in the EU") and its alternative "Anthropic API direct … Rejected"; ADR-433 decision 4 (receipt AI stays on Vertex `eu` after the Tel Aviv move) for the default provider | ADR-464 | 2026-12-06 | MUT-1319, Basel: AI reading is the person's own choice and needs their agreement, so it runs on Anthropic's own API, in whatever region Anthropic uses; the policy and the agreement say so and that AI features are off by default. Vertex stays a config option (`RECEIPT_AI_PROVIDER=vertex`) |
 | ADR-097 (all but §10), ADR-100, ADR-230, ADR-185, ADR-511 | ADR-756 | 2026-12-24 | MUT-2548, Basel: the portal does not work without an account |
 | ADR-195 (the floating pill, the You island, the corners), ADR-486 (four places and ✦), ADR-499 and ADR-472 (a business's settings open from its name), while `portal_nav` is on | ADR-757 | 2026-12-24 | MUT-2540, MUT-2541, Basel: a sidebar, + that only creates, and Business |
+| ADR-603 d3 (To review is an entry of Income's State filter), while `portal_nav` and To review are on | ADR-758 | 2026-12-24 | MUT-2542, Basel: Waiting for you is the one place for what waits |
 
 ---
 
@@ -11483,7 +11485,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 ## ADR-603: Income always opens on Documents, then split or filtered (overrides ADR-457 d7 and ADR-486 d2), 2026-12-15
 
-**Status:** Stands under ADR-757 (2026-12-24): Income still opens on Documents; To review leaves its State filter when Waiting for you ships (MUT-2542). Accepted (Basel, 2026-12-15, ADR review D6). Portal built (MUT-2073, 2026-12-18, no QA); phone not built.
+**Status:** Stands under ADR-757 (2026-12-24): Income still opens on Documents; d3's To review entry goes with ADR-758 (MUT-2542) while `portal_nav` is on. Accepted (Basel, 2026-12-15, ADR review D6). Portal built (MUT-2073, 2026-12-18, no QA); phone not built.
 
 **Override log.**
 - *What changes:* ADR-457 d7 (while the profile issues elsewhere and the invoice inbox answers, Income's tabs read Invoices · N, Owed and the pill's Income opens `/owed/invoices`) and ADR-486 d2 (Income's tabs Owed · Invoices · Received · To issue · Documents, with the pill's Income at `/owed`). *What replaces it:* d1 to d2. *Why:* Basel, 2026-12-15: where the business issues does not change what Income is. *Who/when:* Basel, 2026-12-15.
@@ -13191,3 +13193,26 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 | ADR-603 | Nothing yet. Income opens on Documents; To review leaves its filter with MUT-2542 | | |
 
 **Consequences.** A bookkeeper sees Business, which the design leaves out for them: the team, VAT, month close and the exports have no other way in until Reports takes them. The two frames live side by side until the switch is on for everyone; then the pill, ✦, `destinations.ts`, `specialItems.ts` and `quickEntries.ts` go. Personal keeps today's pages in the new frame until You (MUT-2455).
+
+## ADR-758: Everything that waits on a person is one page, Waiting for you, read from one registry (MUT-2542, epic MUT-2445; amends ADR-603 d3, applies ADR-630), 2026-12-24
+
+**Status:** Accepted. Basel, 2026-12-24: Waiting for you is the one place for everything that waits, for a business and for its accountant; the portal need not lay it out as the phone does. Built behind `portal_nav`, off by default. The number is re-checked at merge.
+
+**Context.** Fifteen lists waited on a person in as many places, each with its own count. An accountant had to open every client to see what their book needed.
+
+**Decision.**
+1. **One registry.** `server/src/waiting/` holds each source: its filter, its next action, who may see it, and one count and one list read. `GET /v1/waiting` answers for a profile, `GET /v1/clients/waiting` for the desk. The sidebar, the page and its filters read that answer, so they cannot disagree.
+2. **Access is the source's own.** A source a role can't open is neither listed nor counted. The desk answers only for books the accountant holds now, within the periods they may see. A submitter sees only what came back to them.
+3. **A source that fails says so.** The rest still answers, `failed` names it, and the page never says that nothing waits.
+4. **Nothing is written here.** Each row opens the drawer or the page that already does the work.
+5. **The next one.** When the item that was opened has left a newer reading, the page offers the next of its kind. It knows this from the reading, not from each drawer.
+6. **To review becomes the Check filter.** `/review` and `/expenses/approve` lead to the page and keep the item. To review leaves Income's State filter. `GET /v1/review/counts` is unchanged for the clients that read it.
+7. **Source list:** `.claude/designs/portal-navigation/waiting-sources.md`, with what is left out and why.
+
+**Override log**
+
+| Overridden | What | Replaced by | Why |
+|---|---|---|---|
+| ADR-603 d3 | To review shows in place under Income's State filter | Decision 6 | One place for what waits (Basel, 2026-12-24) |
+
+**Consequences.** Every write in the portal re-reads the list, one request each. Files that were looked at and still have no customer move to Unassigned with MUT-2547, which takes them from the review source. The phone keeps its own reads until it adopts this one (MUT-2515).

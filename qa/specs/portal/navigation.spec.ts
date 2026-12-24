@@ -22,7 +22,7 @@ const world = (extra: Partial<ConstructorParameters<typeof FakeApi>[0]> = {}) =>
 const sections = (page: Page) => page.getByRole('navigation', { name: 'Sections', exact: true });
 const place = (page: Page, name: string) => sections(page).getByRole('link', { name, exact: true });
 
-test('the sidebar lists the places in groups and lights the open one; a submitter has Expenses only', { tag: '@portal.navigation.sidebar' }, async ({ page, step }) => {
+test('the sidebar lists the places in groups and lights the open one; a submitter has Expenses and Waiting for you', { tag: '@portal.navigation.sidebar' }, async ({ page, step }) => {
   await step('Open the portal at Home: the groups, no pill and no ✦', async () => {
     await world().open(page, `/p/${OFFICE_A}`);
     await expect(sections(page).getByRole('heading')).toHaveText(['Money', 'People', 'Plan']);
@@ -37,9 +37,9 @@ test('the sidebar lists the places in groups and lights the open one; a submitte
       await expect(sections(page).locator('[aria-current="page"]')).toHaveCount(1);
     }
   });
-  await step('As a firm submitter the sidebar holds Expenses only', async () => {
+  await step('As a firm submitter the sidebar holds Expenses and Waiting for you', async () => {
     await world({ profiles: [{ ...malafatFirm(), role: 'SUBMITTER' }] }).open(page, '/');
-    await expect(sections(page).getByRole('link')).toHaveText(['Expenses']);
+    await expect(sections(page).getByRole('link')).toHaveText(['Expenses', 'Waiting for you']);
   });
 });
 

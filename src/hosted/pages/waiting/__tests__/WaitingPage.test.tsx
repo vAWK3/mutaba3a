@@ -181,6 +181,19 @@ describe('Check', () => {
   });
 });
 
+describe('Income and Expenses', () => {
+  const routes: Record<string, Handler> = { 'GET /v1/review/counts': () => ok({ total: 3, unknownDirection: 0, byDirection: { IN: 0, OUT: 3 } }) };
+  it('keep their line, which opens Check on their own kind', async () => {
+    const { user, router } = portal(`/p/${ORG_A}/expenses`, waiting([]), { routes });
+    await user.click(await screen.findByRole('link', { name: 'Check · 3 ›' }));
+    await waitFor(() => expect(locationOf(router)).toBe(`${PAGE}?filter=check&view=expenses`));
+  });
+  it('say To review without the sidebar', async () => {
+    portal(`/p/${ORG_A}/expenses`, waiting([]), { features: ['review_inbox'], routes });
+    expect(await screen.findByRole('link', { name: 'To review · 3 ›' })).toBeInTheDocument();
+  });
+});
+
 describe('Approve', () => {
   const taxi = { id: ID(5), title: 'Taxi', vendor: null, amount: '64.00', currency: 'ILS', occurredOn: '2026-12-24', approval: 'PENDING', rejectionReason: null, version: 3, createdByUserId: null, receipts: [], customerId: null, projectId: null, categoryId: null, notes: null, createdAt: '2026-12-24T08:00:00.000Z', updatedAt: '2026-12-24T08:00:00.000Z' } as unknown as Expense;
   const one = waiting([group('expense_approval', 'APPROVE', [item('expense_approval', taxi.id, { action: 'APPROVE', opens: { kind: 'EXPENSE', id: taxi.id }, party: 'Taxi', amountMinor: '6400', ...money })])]);
