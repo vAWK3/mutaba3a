@@ -61,6 +61,9 @@ const EXPENSE_OPERATIONS = [
   'GET /v1/vendors',
   'GET /v1/vendors/{vendorId}',
   'GET /v1/suppliers',
+  // MUT-2551: the portal's Suppliers list and Add supplier.
+  'GET /v1/suppliers/overview',
+  'POST /v1/vendors',
   'PUT /v1/expense-groups/{groupId}/expenses/{expenseId}',
   'DELETE /v1/expense-groups/{groupId}/expenses/{expenseId}',
   'GET /v1/expense-groups/{groupId}/summary',

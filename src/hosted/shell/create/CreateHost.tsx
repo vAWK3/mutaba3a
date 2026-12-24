@@ -25,6 +25,7 @@ import { EmployeeDrawer } from '../../pages/employees/EmployeeDrawer';
 import { reviewKeyOf } from '../../pages/employees/form101Rules';
 import { ReceiptDropZone } from '../../pages/home/ReceiptDropZone';
 import { InvoicingSetupDrawer } from '../../pages/invoicing/InvoicingSetupDrawer';
+import { AddSupplierDrawer } from '../../pages/suppliers/AddSupplierDrawer';
 import { StatementDrop } from '../../pages/statements/StatementDrop';
 import { navKindOf } from '../places';
 import { createGroupsFor, createLabel, isCreateId, type CreateId } from './createEntries';
@@ -154,8 +155,17 @@ function Form({ id, profile, writable, title }: { id: CreateId; profile: HostedP
         />
       );
     case 'supplier':
-      // The Suppliers page's form goes here (createEntries.ts SUPPLIER_FORM_BUILT): return <SupplierDrawer profile={profile} onClose={close} />;
-      return null;
+      return (
+        <AddSupplierDrawer
+          profileId={profile.id}
+          onClose={close}
+          onAdded={() => {
+            markQuickEntrySaved();
+            close();
+            toast(t('hosted.savedFlash.saved'), { tone: 'info' });
+          }}
+        />
+      );
     case 'employee':
       return (
         <EmployeeDrawer

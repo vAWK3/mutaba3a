@@ -6,7 +6,7 @@ import he from '../../i18n/he.json';
 import { GROUPS, PAGE_BUILT, PLACES, deskPlaceOf, deskPlacesFor, navKindOf, placeOf, placesFor, type PlaceFacts, type PlaceId } from '../places';
 
 /** MUT-2540: who sees which place, in which order, and what a page lights. */
-const ALL = ['review_inbox', 'budget', 'projects_v2', 'expense_events', 'general_ledger'];
+const ALL = ['review_inbox', 'budget', 'projects_v2', 'expense_events', 'general_ledger', 'cheques'];
 const facts = (overrides: Partial<Parameters<typeof profile>[0]> = {}, more: Partial<PlaceFacts> = {}): PlaceFacts => ({ profile: profile(overrides), features: ALL, ...more });
 const shape = (f: PlaceFacts) => placesFor(f).map((s) => [s.group, s.places.map((p) => p.id)]);
 const ids = (f: PlaceFacts) => placesFor(f).flatMap((s) => s.places.map((p) => p.id));
@@ -57,7 +57,7 @@ describe('placesFor', () => {
 
   it('leaves out what the server has off', () => {
     const shown = ids(facts({}, { features: [], statements: false }));
-    for (const id of ['budget', 'projects', 'statements', 'ledger']) expect(shown).not.toContain(id);
+    for (const id of ['budget', 'projects', 'statements', 'ledger', 'cheques']) expect(shown).not.toContain(id);
     // Events stands where Groups did
     expect(shown).toContain('events');
     expect(ids(facts({}, { features: [], built: { ...PAGE_BUILT, waiting: false } }))).not.toContain('waiting');

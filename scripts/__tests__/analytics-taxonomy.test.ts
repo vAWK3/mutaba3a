@@ -531,8 +531,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.263.0': '5f651d501d757ace2d252fddd7e7aecc2de4b962ed89f7d412d178a3e7888b3d',
   // MUT-2548: portal_welcome_choice and local_marker_clicked are retired (no welcome, no signed-out portal); a description only. The phone's fixture must carry the same bytes.
   '2.264.0': 'eebce27a9ba505d44ad28dd31fdb42d51172b9f4094b3bb7b2a092a00c080d24',
-  // MUT-2540, MUT-2541: the portal's sidebar and + menu (nav_place_opened, create_menu_opened; more_item_opened and quick_entry_completed gain the + entries and entry_point plus; profile_settings_opened.entry gains business). 2.265.0 is on another branch.
-  '2.266.0': '30130f3b6875d568d4243da98999f09146a3e5d5085bc5023fa4ecc889707d84',
+  // MUT-2549, MUT-2551 (epic MUT-2445): cheques_to_clear_opened.from gains cheques (the portal's Cheques page); suppliers_list_opened and supplier_added.
+  '2.265.0': 'e84a1c93c066f7d17d3a2386d1dc5a077a99ad3e759737d80c58d3d32141c273',
+  // MUT-2540, MUT-2541: the portal's sidebar and + menu (nav_place_opened, create_menu_opened; more_item_opened and quick_entry_completed gain the + entries and entry_point plus; profile_settings_opened.entry gains business).
+  '2.266.0': '926c02fb428e6a9088dc4349e24260e88bf981844063f303a95e48c7e1923d40',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -887,6 +889,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       cheque_details_added: ['portal', 'ios', 'android'],
       cheque_state_changed: ['portal', 'ios', 'android'],
       cheques_to_clear_opened: ['portal', 'ios', 'android'],
+      suppliers_list_opened: ['portal'],
+      supplier_added: ['portal'],
       bill_receipt_added: ['portal', 'ios', 'android'],
       bill_receipt_later: ['portal', 'ios', 'android'],
       empty_guide_shown: ['portal'],

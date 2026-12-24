@@ -94,6 +94,19 @@ describe('a form over the page', () => {
     await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('quick_entry_completed', { item: 'expense', outcome: 'cancelled', entry_point: 'plus' }));
   });
 
+  it('adds a supplier and stays on the page', async () => {
+    const post = vi.fn(() => ok({ id: 'v1', name: 'Paz', registrationNo: null, phone: null, email: null, lastCategoryId: null, version: 1 }, 201));
+    const open = { ...OWNER, access: { ...OWNER.access, bills: 'read-write' as const } };
+    const { user, router } = portal(`/p/${ORG_A}/owed`, { features: ['bills'], open, routes: { 'POST /v1/vendors': post } });
+    await pick(user, 'Supplier');
+    await user.type(await screen.findByLabelText('Supplier'), 'Paz');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(locationOf(router)).not.toContain('create'));
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(router.state.location.pathname).toBe(`/p/${ORG_A}/owed`);
+    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('quick_entry_completed', { item: 'supplier', outcome: 'saved', entry_point: 'plus' }));
+  });
+
   it('keeps what was typed while Help is open over it', async () => {
     const { user, router } = portal(`/p/${ORG_A}/owed`);
     await pick(user, 'Customer');

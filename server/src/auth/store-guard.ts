@@ -590,6 +590,7 @@ export const STORE_ACCESS: StoreAccess = {
     countsByCategory: { read: 'expenses' },
     // MUT-1990: the Suppliers list, narrowed like the totals (a submitter's own rows, an accountant's receipted ones).
     supplierSummaries: { read: 'expenses' },
+    spentByVendor: { read: 'expenses' },
     // MUT-1390: the person's own vendor filings per profile (profile suggestion); ids and keys, no amounts.
     vendorFilingsBy: { read: 'expenses' },
     // MUT-589: to another of the person's profiles (the route checks they may write it).
@@ -720,6 +721,7 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1029: the ranking's history and the ranked vendors.
     history: { read: 'expenses' },
     listByIds: { read: 'expenses' },
+    listWithNames: { read: 'expenses' },
     // MUT-441: the read job fills a receipt's vendor by registration no. (it runs unguarded; a session may read it too).
     findByRegistration: { read: 'expenses' }, findByName: { read: 'expenses' },
     // MUT-589 TD-308: a failed move takes back the vendor it just made.
@@ -1773,6 +1775,7 @@ export function accountantExpenseView(repo: string, method: string, args: readon
     case 'expenses.totalsByCurrency':
     case 'expenses.countsByCategory':
     case 'expenses.supplierSummaries':
+    case 'expenses.spentByVendor':
       return withArg(1, { withReceipt: true });
     case 'expenses.getById':
       return [args[0], args[1], { ...(args[2] as object | undefined), withReceipt: true }];

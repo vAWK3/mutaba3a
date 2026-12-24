@@ -17,8 +17,8 @@ How to read this file:
 |---|---|---|---|---|---|---|---|---|
 | Home | 16 | 0 | 1 | 0 | 1 | 0 | 0 | 18 |
 | Owed and income | 22 | 0 | 0 | 1 | 1 | 0 | 0 | 24 |
-| Payments and cheques | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 11 |
-| Customers | 14 | 1 | 0 | 1 | 1 | 0 | 0 | 17 |
+| Payments and cheques | 11 | 0 | 0 | 0 | 1 | 0 | 0 | 12 |
+| Customers | 14 | 2 | 0 | 1 | 2 | 0 | 0 | 19 |
 | Expenses | 25 | 1 | 0 | 0 | 0 | 1 | 0 | 27 |
 | Bills | 9 | 3 | 0 | 0 | 0 | 0 | 0 | 12 |
 | Receipts | 21 | 1 | 0 | 0 | 1 | 3 | 0 | 26 |
@@ -107,6 +107,7 @@ How to read this file:
 | Payments and cheques | Hand a cheque over to a supplier | chequeHandOver (own-cheque card > Record as payment) | what_it_pays_sheet.dart (cheque_review_sheet > Record as a payment) | both | Portal components/cheques/chequeHandOver.ts hands an own cheque to BillPayPane / ExpenseDrawer (MUT-1827); phone screens/cheques/what_it_pays_sheet.dart (MUT-1624/2116) opens What does it pay? then bill_payment_sheet or the expense sheet with the cheque filled, set as ownChequeHandlerProvider |  |
 | Payments and cheques | Bundle several cheques under one receipt | bundleReceipt (income and payment drawers) | Cheque review sheet > bundle (POST /cheque-bundles) | both | Portal components/cheques/bundleReceipt.ts used by IncomeCaptureDrawer/RecordPaymentDrawer; phone screens/cheques/cheque_review_sheet.dart:468 calls ChequesRepository.bundle (POST /v1/cheque-bundles). |  |
 | Payments and cheques | Record a cheque as a payment | useRecordAsPayment | What it pays sheet | both |  | |
+| Payments and cheques | See all cheques, both directions and every state, with search and filters (portal_nav) | P/cheques | To clear lists (open ones only) | partial | phone lacks cleared and returned cheques, search and filters | MUT-2549 |
 
 ## Customers
 
@@ -114,6 +115,8 @@ How to read this file:
 |---|---|---|---|---|---|---|
 | Customers | List and search clients | P/clients | Customers pane | both |  | |
 | Customers | Add a client | ?newClient | Client form | both |  | |
+| Customers | List suppliers with what is to pay and spent this year (portal_nav) | P/suppliers | Expenses > Suppliers | partial | phone list shows expense counts only | MUT-2551 |
+| Customers | Add a supplier by hand (portal_nav) | P/suppliers ?newSupplier=1 | none | gap: phone |  | MUT-2551 |
 | Customers | Edit a client (details, contact, tax) | CustomerForm | Client > Details > Edit | both |  | |
 | Customers | Look up a client business by number | AddClientView | Client form registry lookup | both |  | |
 | Customers | View client detail (owed, payments, documents) | P/clients/$id | Client screen | both |  | |

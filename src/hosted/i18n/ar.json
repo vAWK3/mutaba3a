@@ -1450,6 +1450,43 @@
         "title": "لا شيء مستحق على هذا الملف الآن"
       }
     },
+    "suppliers": {
+      "title": "الموردون",
+      "add": "إضافة مورّد",
+      "search": "بحث عن مورّد",
+      "toPay": "للدفع",
+      "empty": "لا موردين بعد.",
+      "errors": {
+        "name": "أدخل الاسم",
+        "email": "البريد الإلكتروني غير صحيح"
+      }
+    },
+    "chequesPage": {
+      "title": "الشيكات",
+      "add": "إضافة شيك",
+      "fromCustomers": "من الزبائن",
+      "toSuppliers": "للموردين",
+      "search": "بحث في الشيكات",
+      "state": {
+        "in-hand": "في اليد",
+        "deposited": "مودَع",
+        "cleared": "صُرف",
+        "returned": "مرتجع"
+      },
+      "inHandTotal": "في اليد",
+      "dueThisWeek": "تاريخها هذا الأسبوع",
+      "from": "من",
+      "to": "إلى",
+      "markDeposited": "تسجيل الإيداع",
+      "markCleared": "تسجيل الصرف",
+      "returned": "مرتجع",
+      "opens": {
+        "BILL": "فاتورة مورّد",
+        "EXPENSE": "مصروف",
+        "PAYMENT": "دخل"
+      },
+      "empty": "لا شيكات بعد."
+    },
     "cheques": {
       "toConfirm": {
         "title": "للتأكيد",

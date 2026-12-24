@@ -15,9 +15,6 @@ export const CREATE_IDS = [
 export type CreateId = (typeof CREATE_IDS)[number];
 export const isCreateId = (value: unknown): value is CreateId => typeof value === 'string' && (CREATE_IDS as readonly string[]).includes(value);
 
-/** The supplier form comes with the Suppliers page (MUT-2543): turn this on and give `CreateHost` its one line. */
-export const SUPPLIER_FORM_BUILT = false;
-
 export type CreateGroup = 'documents' | 'money' | 'people' | 'plan' | 'check';
 const GROUPS: ReadonlyArray<{ group: CreateGroup; ids: readonly CreateId[] }> = [
   { group: 'documents', ids: ['issue_document', 'quote', 'delivery_note', 'invoice'] },
@@ -81,7 +78,8 @@ function shows(id: CreateId, f: CreateFacts): boolean {
     case 'customer':
       return f.addsCustomers;
     case 'supplier':
-      return SUPPLIER_FORM_BUILT && f.writesBills;
+      // The Suppliers list is a business's place (MUT-2551)
+      return f.kind === 'business' && f.writesBills;
     case 'employee':
       return f.addsEmployees;
     case 'project':

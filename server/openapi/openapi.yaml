@@ -183,7 +183,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.580.0-mut2540
+  version: 1.581.0-mut2551
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -20381,6 +20381,28 @@ components:
         - email
         - lastCategoryId
         - version
+    CreateVendorRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        registrationNo:
+          type: string
+          minLength: 1
+          maxLength: 40
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 40
+        email:
+          type: string
+          maxLength: 200
+          format: email
+      required:
+        - name
+      additionalProperties: false
     SupplierPage:
       type: object
       properties:
@@ -20416,6 +20438,74 @@ components:
         - name
         - expenseCount
         - lastOccurredOn
+    SupplierOverviewPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierOverviewItem"
+        nextCursor:
+          type: string
+          nullable: true
+        total:
+          type: integer
+          description: Every supplier of the profile, whatever the search and filters.
+      required:
+        - items
+        - nextCursor
+        - total
+    SupplierOverviewItem:
+      type: object
+      properties:
+        vendorId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+        expenseCount:
+          type: integer
+          description: Approved expenses dated this year (the profile's timezone).
+        spentThisYear:
+          type: array
+          items:
+            type: object
+            properties:
+              currency:
+                $ref: "#/components/schemas/Currency"
+              amount:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            required:
+              - currency
+              - amount
+        toPay:
+          type: array
+          items:
+            type: object
+            properties:
+              currency:
+                $ref: "#/components/schemas/Currency"
+              amount:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            required:
+              - currency
+              - amount
+          description: What is left on its open bills; empty on a personal profile.
+      required:
+        - vendorId
+        - name
+        - categoryId
+        - expenseCount
+        - spentThisYear
+        - toPay
     PaymentAccountList:
       type: object
       properties:
@@ -70780,6 +70870,57 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Expenses
+      summary: Add a supplier
+      description: "MUT-2551: a supplier added by hand. Matched as a typed vendor is on an expense: its registration number, then its name. An existing one is returned (200) with only its missing details filled; a new one is 201. A submitter is refused (403). 422 VENDOR_NAME_EMPTY when the name is only punctuation. Since 1.581.0-mut2551."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateVendorRequest"
+      responses:
+        "200":
+          description: It was already there
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorDetail"
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorDetail"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/vendors/{vendorId}:
     get:
       tags:
@@ -70878,6 +71019,89 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SupplierPage"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/suppliers/overview:
+    get:
+      tags:
+        - Expenses
+      summary: Every supplier with what is to pay and what was spent this year, most spent first
+      description: "MUT-2551: every supplier of the profile, one without expenses included. Money is per currency, never summed across; the order compares the profile’s currency first. `toPay` is what is left on open bills (business profiles). A submitter is refused (403); an accountant gets the suppliers with a receipted expense or an open bill. Since 1.581.0-mut2551."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: Search the supplier's names, aliases and tax number, matched as in GET /v1/suppliers.
+          required: false
+          description: Search the supplier's names, aliases and tax number, matched as in GET /v1/suppliers.
+          name: q
+          in: query
+        - schema:
+            type: string
+            enum:
+              - to-pay
+            description: Only suppliers with an open bill left to pay.
+          required: false
+          description: Only suppliers with an open bill left to pay.
+          name: filter
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: Only suppliers whose last expense was in this category.
+          required: false
+          description: Only suppliers whose last expense was in this category.
+          name: categoryId
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{1,9}$
+            description: Opaque `nextCursor` from the previous page.
+          required: false
+          description: Opaque `nextCursor` from the previous page.
+          name: cursor
+          in: query
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierOverviewPage"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:

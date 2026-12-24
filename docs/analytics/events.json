@@ -2919,12 +2919,26 @@
         "undo": { "type": "boolean", "description": "MUT-1825 (contract 2.130.0): the change was an undo of an earlier one (deposit, clear, bounce or return); sent on every undo." }
       }
     },
+    "suppliers_list_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2551 (epic MUT-2445, contract 2.265.0): the Suppliers list was opened, or its All / To pay filter changed.",
+      "properties": {
+        "filter": { "type": "enum", "values": ["all", "to_pay"], "description": "The filter shown." }
+      }
+    },
+    "supplier_added": {
+      "emitters": ["portal"],
+      "description": "MUT-2551 (contract 2.265.0): a supplier was added by hand. Never a name or a number.",
+      "properties": {
+        "has_tax_number": { "type": "boolean", "description": "Whether a tax or company number was given." }
+      }
+    },
     "cheques_to_clear_opened": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1443: the To clear list was opened.",
       "properties": {
         "direction": { "type": "enum", "values": ["received", "issued"], "description": "A cheque handed to the business, or one it paid with." },
-        "from": { "type": "enum", "values": ["in", "out", "home", "client", "more"], "description": "Where it was opened from. `more` (MUT-1937, contract 2.150.0): the Open block of the phone's ✦ More sheet." }
+        "from": { "type": "enum", "values": ["in", "out", "home", "client", "more", "cheques"], "description": "Where it was opened from. `cheques` (MUT-2549, contract 2.265.0): the portal's Cheques page, one of its two lists. `more` (MUT-1937, contract 2.150.0): the Open block of the phone's ✦ More sheet." }
       }
     },
     "receipt_kind_corrected": {

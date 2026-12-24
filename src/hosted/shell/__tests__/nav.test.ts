@@ -80,7 +80,7 @@ describe('navSwitchTarget', () => {
     ['/projects/x', '/projects'],
     ['/events/x', '/events'],
     ['/clients/x', '/clients'],
-    ['/vendors/x', '/expenses'],
+    ['/vendors/x', '/suppliers'],
     ['/conversions', '/conversions'],
     ['/review', '/review'],
     ['/expenses/statements/x', '/expenses/statements'],

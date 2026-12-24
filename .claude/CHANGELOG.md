@@ -2,9 +2,14 @@
 - Why: four places were in the pill, everything else sat in ✦ beside buttons that create, and a business's settings opened only from its name.
 - Added: `shell/places.ts` (places, groups, roles, what each page lights), `shell/nav/` (top bar, sidebar, bottom bar, All places, where Back goes, where a switch lands), `/p/:id/business` (one card per settings page, the team, the price list), `shell/create/` (+ and `?create=`, each form over the open page), `InvoicingSetupDrawer` (the setup over the issue form).
 - Changed, with the switch on only: the switcher only switches and has the accountant's desk; Settings has Back, Sign out in one press, and Personal's own settings; Reports links to all businesses; Help, two-step sign-in and Upgrade opened inside a + form leave it as it was; + works on the Reports of every business.
-- Not built, so left out (`PAGE_BUILT`): Waiting for you (To review stands in), Unassigned, Quotes, Cheques, Statements (today's page stands in), Suppliers, Goals, Your year. The supplier form: `SUPPLIER_FORM_BUILT`.
+- Not built, so left out (`PAGE_BUILT`): Waiting for you (To review stands in), Unassigned, Quotes, Statements (today's page stands in), Goals, Your year.
 - Analytics contract 2.266.0: `nav_place_opened`, `create_menu_opened`; `more_item_opened` and `quick_entry_completed` gain the + entries. The phone's fixture needs the same bytes.
 - QA `portal.navigation.*` written, not run.
+
+## 2026-12-24 - Portal: Cheques and Suppliers pages, Customers most owed first (MUT-2549, MUT-2551)
+- Behind `portal_nav`. `/p/:id/cheques`: from customers and to suppliers, every state, search and filters, a record with its steps; the old To clear addresses open it and the two To clear tabs leave Income and Expenses. `/p/:id/suppliers`: to pay and spent this year, most spent first, Add supplier; the supplier's page gains Bills and Cheques and opens records over itself. Customers order by what they owe, with a total per currency.
+- API 1.581.0: GET /v1/suppliers/overview, POST /v1/vendors. No migration. Analytics contract 2.265.0 (the phone's fixture needs the same bytes).
+- Personal profiles and submitters keep today's To clear lists.
 
 ## 2026-12-24 - The portal needs an account: local mode is gone, Sign out goes to the website, every link asks to sign in and returns (MUT-2544, MUT-2548, ADR-756)
 - Why: Basel, 2026-12-24. A mail's link opened a portal with no records in it when nobody was signed in, and a sign-out turned the page into another app.

@@ -14,6 +14,8 @@ paths:
   - src/hosted/components/cheques/cheques.css
   - src/hosted/data/chequeQueries.ts
   - src/hosted/pages/expenses/ToClearPage.tsx
+  - src/hosted/components/cheques/useChequeActions.ts
+  - src/hosted/pages/cheques/**
 features:
   - id: type-it
     title: Record income paid by cheque with Type it saves the cheque's details with the payment in one write
@@ -406,3 +408,20 @@ features:
       - The number stays empty and «Fill the gaps with AI» shows with Read and Not now; nothing was sent to the AI
       - PUT /v1/me/receipt-ai {on:true, at:prompt, approach:review}; the photo is read a second time
       - The number fills from the second reading
+  - id: one-page
+    title: Cheques from customers and to suppliers are one page; a record marks a cheque deposited, and the old To clear address opens it
+    tier: secondary
+    tickets: [MUT-2549]
+    paths:
+      - src/hosted/pages/cheques/**
+      - src/hosted/components/cheques/useChequeActions.ts
+    steps:
+      - Open Cheques with the new navigation on
+      - Open a cheque in hand and press Mark deposited
+      - Choose To suppliers
+      - Open the old address of Expenses › To clear
+    expect:
+      - The list from customers shows with the amount in hand and due this week
+      - The record reads Deposited
+      - The cheques written to suppliers are listed
+      - The old address opens the list to suppliers

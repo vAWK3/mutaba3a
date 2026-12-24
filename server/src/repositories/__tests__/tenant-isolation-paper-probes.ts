@@ -219,6 +219,7 @@ read('attachments.countPapers', ({ s, org, w }) => s.attachments.countPapers(org
 write('attachments.unlinkPaper', ({ s, org, w }) => s.attachments.unlinkPaper(org, w.papers.linked.id, w.invoice.id));
 
 // Reports and runs over the ledger
+read('expenses.spentByVendor', ({ s, org }) => s.expenses.spentByVendor(org, {}));
 read('expenses.supplierSummaries', ({ s, org }) => s.expenses.supplierSummaries(org, {}, { limit: 50, cursor: null, nameKey: null }));
 write('expenses.waiveNeedsReceiptMonth', ({ s, org }) => s.expenses.waiveNeedsReceiptMonth(org, '2026-12', at(20)));
 write('booksCheck.startRun', ({ s, org }) => s.booksCheck.startRun({ organizationId: org, trigger: 'ON_DEMAND', uploadBatchId: null, engineVersion: ENGINE_VERSION, requestedByUserId: null, startedAt: at(20) }, at(0)));

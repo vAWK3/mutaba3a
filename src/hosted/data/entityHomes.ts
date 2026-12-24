@@ -4,7 +4,8 @@ import { sumDecimals } from './reminderRules';
 /** MUT-2251 / MUT-2252 / MUT-2253: the pure parts of the entity homes (vendor page, account page, client Matters tab). */
 
 export const VENDOR_TABS = ['ledger', 'documents', 'details'] as const;
-export type VendorTab = (typeof VENDOR_TABS)[number];
+/** MUT-2551: with the Suppliers page the supplier's page also holds its bills and cheques. */
+export type VendorTab = (typeof VENDOR_TABS)[number] | 'bills' | 'cheques';
 
 type Total = { currency: Currency; total: string };
 
@@ -29,7 +30,7 @@ export interface MatterMoneyRow {
 }
 
 /** A decimal string in minor units, for ordering only (amounts stay strings everywhere else). */
-const minorOf = (value: string): bigint => {
+export const minorOf = (value: string): bigint => {
   const [whole = '0', fraction = ''] = value.replace('-', '').split('.');
   const minor = BigInt(whole) * 100n + BigInt((fraction + '00').slice(0, 2));
   return value.startsWith('-') ? -minor : minor;

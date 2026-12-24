@@ -2,19 +2,18 @@ import { describe, expect, it } from 'vitest';
 import ar from '../../../i18n/ar.json';
 import en from '../../../i18n/en.json';
 import he from '../../../i18n/he.json';
-import { CREATE_IDS, SUPPLIER_FORM_BUILT, createGroupsFor, createLabel, type CreateFacts } from '../createEntries';
+import { CREATE_IDS, createGroupsFor, createLabel, type CreateFacts } from '../createEntries';
 
 /** MUT-2541: what + offers, to whom, in the design's order. */
 const ALL: CreateFacts = { kind: 'business', issues: true, quotes: true, deliveryNotes: true, invoiceInbox: true, recordsIncome: true, recordsReceived: true, writesExpenses: true, writesBills: true, cheques: true, statements: true, receipts: true, addsCustomers: true, addsEmployees: true, projects: true, writable: true };
 const ids = (over: Partial<CreateFacts> = {}) => createGroupsFor({ ...ALL, ...over }).flatMap((group) => group.ids);
-const supplier = SUPPLIER_FORM_BUILT ? ['supplier'] : [];
 
 describe('createGroupsFor', () => {
-  it('gives an owner with everything on the whole list, grouped; a supplier only once its form exists', () => {
+  it('gives an owner with everything on the whole list, grouped', () => {
     expect(createGroupsFor(ALL)).toEqual([
       { group: 'documents', ids: ['issue_document', 'quote', 'delivery_note', 'invoice'] },
       { group: 'money', ids: ['income', 'expense', 'bill', 'cheque_in', 'cheque_out', 'conversion', 'statement', 'receipt'] },
-      { group: 'people', ids: ['customer', ...supplier, 'employee'] },
+      { group: 'people', ids: ['customer', 'supplier', 'employee'] },
       { group: 'plan', ids: ['project', 'event'] },
       { group: 'check', ids: ['allocation_check'] },
     ]);
@@ -30,6 +29,7 @@ describe('createGroupsFor', () => {
   });
 
   it('leaves out every document while issuing is not set up, and nothing at all on a read-only profile', () => {
+    expect(ids({ kind: 'personal' })).not.toContain('supplier');
     for (const id of ['issue_document', 'quote', 'delivery_note']) expect(ids({ issues: false })).not.toContain(id);
     expect(createGroupsFor({ ...ALL, writable: false })).toEqual([]);
   });

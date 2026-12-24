@@ -1358,6 +1358,43 @@
         "title": "Nothing is owed on this profile right now"
       }
     },
+    "suppliers": {
+      "title": "Suppliers",
+      "add": "Add supplier",
+      "search": "Search suppliers",
+      "toPay": "To pay",
+      "empty": "No suppliers yet.",
+      "errors": {
+        "name": "Enter the name",
+        "email": "The email is not valid"
+      }
+    },
+    "chequesPage": {
+      "title": "Cheques",
+      "add": "Add cheque",
+      "fromCustomers": "From customers",
+      "toSuppliers": "To suppliers",
+      "search": "Search cheques",
+      "state": {
+        "in-hand": "In hand",
+        "deposited": "Deposited",
+        "cleared": "Cleared",
+        "returned": "Returned"
+      },
+      "inHandTotal": "in hand",
+      "dueThisWeek": "due this week",
+      "from": "From",
+      "to": "To",
+      "markDeposited": "Mark deposited",
+      "markCleared": "Mark cleared",
+      "returned": "Returned",
+      "opens": {
+        "BILL": "Bill",
+        "EXPENSE": "Expense",
+        "PAYMENT": "Income"
+      },
+      "empty": "No cheques yet."
+    },
     "cheques": {
       "toConfirm": {
         "title": "To confirm",

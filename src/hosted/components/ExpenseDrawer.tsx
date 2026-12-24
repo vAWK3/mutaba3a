@@ -42,6 +42,7 @@ import { InGroupsLine } from './groups/InGroupsLine';
 import { revertBodyOf } from '../lib/expenseRevert';
 import { createExpenseBody, updateExpenseAllocationNumber, updateExpenseMoney, updateExpenseVat, useHostedExpenseForm, vatValuesOf, type HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 import { HostedExpenseFields } from './expenseForm/HostedExpenseFields';
+import { ChequeLink } from '../pages/cheques/ChequeLink';
 import { checkExpenseCheque } from './cheques/chequeForm';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
 import { useAttachExpenseCheque, useChequesOn } from '../data/chequeQueries';
@@ -635,6 +636,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           />
         </div>
       )}
+      {mode === 'edit' && existingExpense?.cheque && chequeProfile && <ChequeLink profile={chequeProfile} cheque={existingExpense.cheque} />}
       {/* MUT-1809: the supplier credits set against it (the server names them only while supplier credits are on). */}
       {mode === 'edit' && existingExpense?.credits && existingExpense.credits.length > 0 && (
         <section className="hp-bill-section">

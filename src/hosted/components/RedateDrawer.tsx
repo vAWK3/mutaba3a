@@ -1,3 +1,4 @@
+import { ChequeLink } from '../pages/cheques/ChequeLink';
 import { RecordQuestionSection } from '../inquiries/RecordQuestionSection';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -300,6 +301,7 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
             {backing}
           </p>
         )}
+        {pay?.cheque && <ChequeLink profile={profile} cheque={pay.cheque} />}
         {/* MUT-1777: «Added by ‹office›» for a row the accountant's office wrote or amended */}
         <OfficeWriterLine createdBy={record.createdBy} createdByUserId={receivable ? receivable.capturedByUserId : (pay!.capturedBy?.userId ?? null)} meUserId={meUserId} officeView={officeView} at={pay?.createdAt} />
         {pay?.status === 'REVERSED' && (

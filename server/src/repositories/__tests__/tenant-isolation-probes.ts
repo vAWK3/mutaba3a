@@ -178,6 +178,7 @@ write('vendors.touch', ({ s, org, w }) => s.vendors.touch(org, w.vendor.id, { ca
 read('vendors.getById', ({ s, org, w }) => s.vendors.getById(org, w.vendor.id));
 read('vendors.search', ({ s, org }) => s.vendors.search(org, MARK, 50));
 read('vendors.history', ({ s, org, w }) => s.vendors.history(org, { since: FROM, cap: 100, vendorIds: [w.vendor.id] }));
+read('vendors.listWithNames', ({ s, org }) => s.vendors.listWithNames(org));
 read('vendors.listByIds', ({ s, org, w }) => s.vendors.listByIds(org, [w.vendor.id]));
 read('vendors.findByRegistration', ({ s, org }) => s.vendors.findByRegistration(org, TAX_ID));
 read('vendors.findByName', ({ s, org }) => s.vendors.findByName(org, MARK));

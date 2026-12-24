@@ -6585,6 +6585,35 @@ export const ListSuppliersQuerySchema = z.object({
   cursor: z.string().optional().openapi({ description: 'Opaque `nextCursor` from the previous page.' }),
 });
 
+/** MUT-2551: GET /v1/suppliers/overview, every supplier with what is to pay and what was spent this year. */
+export const SupplierOverviewQuerySchema = z.object({
+  q: z.string().trim().min(1).max(200).optional().openapi({ description: 'Search the supplier\'s names, aliases and tax number, matched as in GET /v1/suppliers.' }),
+  filter: z.enum(['to-pay']).optional().openapi({ description: 'Only suppliers with an open bill left to pay.' }),
+  categoryId: uuid.optional().openapi({ description: 'Only suppliers whose last expense was in this category.' }),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.string().regex(/^\d{1,9}$/).optional().openapi({ description: 'Opaque `nextCursor` from the previous page.' }),
+});
+const SupplierMoneySchema = z.object({ currency: CurrencySchema, amount: AmountSchema });
+export const SupplierOverviewItemSchema = z
+  .object({
+    vendorId: uuid,
+    name: z.string(),
+    categoryId: uuid.nullable(),
+    expenseCount: z.number().int().openapi({ description: 'Approved expenses dated this year (the profile\'s timezone).' }),
+    spentThisYear: z.array(SupplierMoneySchema),
+    toPay: z.array(SupplierMoneySchema).openapi({ description: 'What is left on its open bills; empty on a personal profile.' }),
+  })
+  .openapi('SupplierOverviewItem');
+export const SupplierOverviewPageSchema = z
+  .object({ items: z.array(SupplierOverviewItemSchema), nextCursor: z.string().nullable(), total: z.number().int().openapi({ description: 'Every supplier of the profile, whatever the search and filters.' }) })
+  .openapi('SupplierOverviewPage');
+
+/** MUT-2551: POST /v1/vendors, a supplier added by hand. */
+export const CreateVendorRequestSchema = z
+  .object({ name: z.string().trim().min(1).max(200), registrationNo: z.string().trim().min(1).max(40).optional(), phone: z.string().trim().min(1).max(40).optional(), email: z.string().trim().email().max(200).optional() })
+  .strict()
+  .openapi('CreateVendorRequest');
+
 /** MUT-2251: GET /v1/vendors/{vendorId}, the vendor's own page (its details; its expenses come from GET /v1/expenses?vendorId=). */
 export const VendorIdParamSchema = z.object({ vendorId: uuid });
 export const VendorDetailSchema = z

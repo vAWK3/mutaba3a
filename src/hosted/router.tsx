@@ -50,7 +50,9 @@ import { ReceiptReviewPage } from './pages/views/ReceiptReview';
 import { SettingsPage } from './pages/settings/SettingsPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 import { VendorPage } from './pages/expenses/VendorPage';
-import type { VendorTab } from './data/entityHomes';
+import { parseVendorSearch, type VendorSearch } from './pages/suppliers/vendorSearch';
+import { SuppliersPage } from './pages/suppliers/SuppliersPage';
+import { parseSuppliers, useSuppliersPlace, type SuppliersSearch } from './pages/suppliers/suppliersRules';
 import { parseProfilePageSearch } from './pages/profile/profileSections';
 import { IssuedDocumentPage } from './pages/views/IssuedDocuments';
 import { ConsentPage } from './pages/connect/ConsentPage';
@@ -71,6 +73,9 @@ import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { QuoteLinkPage } from './pages/quote-link/QuoteLinkPage';
 import { BusinessPaperLinkPage } from './pages/business-paper-link/BusinessPaperLinkPage';
 import { isSubmitter } from './data/roleAccess';
+import { ChequesPage } from './pages/cheques/ChequesPage';
+import { parseCheques, type ChequesSearch } from './pages/cheques/chequesRules';
+import { useChequesPlace } from './pages/cheques/chequesPlace';
 import { BudgetPage } from './pages/budget/BudgetPage';
 import { BUDGET_FEATURE, parseBudgetSearch } from './pages/budget/budgetRules';
 import { BusinessPage } from './pages/business/BusinessPage';
@@ -436,6 +441,24 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /** MUT-2549: Cheques, behind portal_nav; where it isn't the profile's, the address opens its home. */
+  const chequesRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/cheques',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseCheques(raw) }),
+    component: function Cheques() {
+      const profile = useProfile();
+      const me = useMeOrNull();
+      const place = useChequesPlace(profile);
+      const setSearch = useReplaceSearch<ChequesSearch>();
+      const raw = chequesRoute.useSearch() as Raw;
+      if (!me) return null;
+      if (!place) return <Navigate to={`/p/${profile.id}`} replace />;
+      return <ChequesPage key={profile.id} profile={profile} search={parseCheques(raw)} setSearch={setSearch} />;
+    },
+  });
+
   /** MUT-1518 (ADR-743): the Budget page, from ✦ More. */
   const budgetRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -494,10 +517,27 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
     path: '/vendors/$vendorId',
-    validateSearch: (raw: Raw) => (raw.tab === 'documents' || raw.tab === 'details' ? { tab: raw.tab as VendorTab } : {}),
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseVendorSearch(raw) }),
     component: function Vendor() {
       const { vendorId } = vendorRoute.useParams();
-      return <VendorPage key={vendorId} vendorId={vendorId} tab={vendorRoute.useSearch().tab ?? 'ledger'} setTab={useReplaceSearch()} />;
+      return <VendorPage key={vendorId} vendorId={vendorId} search={parseVendorSearch(vendorRoute.useSearch() as Raw)} setSearch={useReplaceSearch<VendorSearch>()} />;
+    },
+  });
+  /** MUT-2551: the Suppliers list, behind portal_nav; where it isn't the profile's, the address opens its home. */
+  const suppliersRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/suppliers',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseSuppliers(raw) }),
+    component: function Suppliers() {
+      const profile = useProfile();
+      const me = useMeOrNull();
+      const place = useSuppliersPlace(profile);
+      const setSearch = useReplaceSearch<SuppliersSearch>();
+      const raw = suppliersRoute.useSearch() as Raw;
+      if (!me) return null;
+      if (!place) return <Navigate to={`/p/${profile.id}`} replace />;
+      return <SuppliersPage key={profile.id} profile={profile} search={parseSuppliers(raw)} setSearch={setSearch} />;
     },
   });
   const expensesRoute = createRoute({
@@ -1283,6 +1323,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         conversionsRoute,
         priceListRoute,
     budgetRoute,
+    chequesRoute,
+    suppliersRoute,
         ...youRoutes.map((route) => route.inProfile),
         ...settingsRoutes.map((route) => route.inProfile),
         ...youProfilesRedirects.map((route) => route.inProfile),

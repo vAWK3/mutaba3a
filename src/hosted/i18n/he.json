@@ -1381,6 +1381,43 @@
         "title": "אין כרגע סכומים לגבייה בפרופיל הזה"
       }
     },
+    "suppliers": {
+      "title": "ספקים",
+      "add": "הוספת ספק",
+      "search": "חיפוש ספקים",
+      "toPay": "לתשלום",
+      "empty": "אין ספקים עדיין.",
+      "errors": {
+        "name": "יש להזין שם",
+        "email": "כתובת המייל אינה תקינה"
+      }
+    },
+    "chequesPage": {
+      "title": "שיקים",
+      "add": "הוספת שיק",
+      "fromCustomers": "מלקוחות",
+      "toSuppliers": "לספקים",
+      "search": "חיפוש שיקים",
+      "state": {
+        "in-hand": "בידיים",
+        "deposited": "הופקד",
+        "cleared": "נפרע",
+        "returned": "חזר"
+      },
+      "inHandTotal": "בידיים",
+      "dueThisWeek": "לפירעון השבוע",
+      "from": "מאת",
+      "to": "אל",
+      "markDeposited": "סימון כהופקד",
+      "markCleared": "סימון כנפרע",
+      "returned": "חזר",
+      "opens": {
+        "BILL": "חשבונית ספק",
+        "EXPENSE": "הוצאה",
+        "PAYMENT": "הכנסה"
+      },
+      "empty": "אין שיקים עדיין."
+    },
     "cheques": {
       "toConfirm": {
         "title": "לאישור",
@@ -10253,7 +10290,7 @@
       "search": "חיפוש במדריכים",
       "ask": "בקשת עזרה",
       "feature": {
-        "home": "בית",
+        "home": "ראשי",
         "income": "הכנסות",
         "expenses": "הוצאות",
         "customers": "לקוחות",
@@ -10288,7 +10325,7 @@
         "customers": "לקוחות",
         "suppliers": "ספקים",
         "goals": "יעדים",
-        "year": "השנה שלי",
+        "year": "השנה שלך",
         "reports": "דוחות",
         "budget": "תקציב",
         "projects": "פרויקטים",

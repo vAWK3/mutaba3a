@@ -20,9 +20,9 @@ export const PAGE_BUILT = {
   waiting: false,
   unassigned: false,
   quotes: false,
-  cheques: false,
+  cheques: true,
   statements: false,
-  suppliers: false,
+  suppliers: true,
   goals: false,
   year: false,
 } as const satisfies Partial<Record<PlaceId, boolean>>;
@@ -128,6 +128,8 @@ function allowed(id: PlaceId, { profile, features, statements = true }: PlaceFac
       return waitingBuilt || (has('review_inbox') && !isSubmitter(profile));
     case 'statements':
       return statements;
+    case 'cheques':
+      return has('cheques');
     case 'budget':
       return has(BUDGET_FEATURE);
     case 'ledger':

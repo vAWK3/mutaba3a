@@ -7770,6 +7770,16 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       return [...totals.values()].sort((a, b) => (a.currency < b.currency ? -1 : 1));
     },
+    spentByVendor: async (organizationId, filter: ExpenseFilter) => {
+      const totals = new Map<string, { vendorId: string; currency: string; totalMinor: bigint; count: number }>();
+      for (const e of this.exps.values()) {
+        if (e.organizationId !== organizationId || e.deletedAt || !e.vendorId || !matchesExpense(e, { ...filter, approval: 'APPROVED' }) || !this.inReceiptFilter(e, filter)) continue;
+        const key = `${e.vendorId}:${e.currency}`;
+        const t = totals.get(key) ?? { vendorId: e.vendorId, currency: e.currency, totalMinor: 0n, count: 0 };
+        totals.set(key, { ...t, totalMinor: t.totalMinor + e.amountMinor, count: t.count + 1 });
+      }
+      return [...totals.values()];
+    },
     supplierSummaries: async (organizationId, filter: ExpenseFilter, page) => {
       const groups = new Map<string, { count: number; last: string }>();
       for (const e of this.exps.values()) {
@@ -8445,6 +8455,10 @@ export class MemoryLedgerStore implements LedgerStore {
         .slice(0, cap)
         .map((e) => ({ vendorId: e.vendorId!, occurredOn: e.occurredOn, occurredTime: e.occurredTime ?? null, createdAt: e.createdAt, amountMinor: e.amountMinor, currency: e.currency, categoryId: e.categoryId }));
     },
+    listWithNames: async (organizationId) =>
+      [...this.vendorMap.values()]
+        .filter((v) => v.organizationId === organizationId)
+        .map((v) => ({ ...v, nameKeys: [...this.vendorNames.values()].filter((n) => n.vendorId === v.id).map((n) => n.nameKey) })),
     listByIds: async (organizationId, ids) =>
       ids.flatMap((id) => {
         const v = this.vendorMap.get(id);
