@@ -8816,8 +8816,8 @@ export class MemoryLedgerStore implements LedgerStore {
       const r = this.expReceipts.get(params.receiptId);
       const refused = toReviewRefusal(r, params.organizationId);
       if (refused || !r) return refused ?? { kind: 'not_found' };
-      // A failed insert (e.g. a category deleted since the route checked) throws before the receipt is touched.
-      const expense = await this.expenses.create(params.expense, at);
+      // A failed insert (e.g. a category deleted since the route checked, or the cheque's) throws before the receipt is touched.
+      const expense = await this.expenses.create(params.expense, at, { cheque: params.cheque });
       r.expenseId = expense.id;
       r.filingStatus = 'FILED';
       r.approved = params.approved;

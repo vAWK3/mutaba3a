@@ -8,7 +8,9 @@ import { receiptSourceOf } from './receipt-source.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
-import { validationError } from '../agreements/compose.js';
+import { todayFor, validationError } from '../agreements/compose.js';
+import { auditCheque, chequeFromBody, serializeCheque } from '../cheques/service.js';
+import { accountSummaries } from '../payment-accounts/compose.js';
 import { isDownloadable } from '../attachments/rules.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { ApiError } from '../errors.js';
@@ -509,7 +511,7 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       tags: ['Receipts'],
       summary: 'Approve a To-review receipt: record its expense and file the receipt on it, in one transaction',
       description:
-        'The body is an expense, checked exactly as POST /v1/expenses checks one. 409 CONFLICT RECEIPT_ALREADY_FILED, with details.expenseId, when the receipt is already filed (a replay with the same Idempotency-Key answers the first 201 instead); 422 ATTACHMENT_NOT_READY before the upload completes — a 4xx answer is stored under its Idempotency-Key, so retry that one with a new key.',
+        'The body is an expense, checked exactly as POST /v1/expenses checks one; its `cheque` and `paymentAccountId` are recorded with it, and a refused cheque saves nothing (since 1.568.0-mut2410). 409 CONFLICT RECEIPT_ALREADY_FILED, with details.expenseId, when the receipt is already filed (a replay with the same Idempotency-Key answers the first 201 instead); 422 ATTACHMENT_NOT_READY before the upload completes — a 4xx answer is stored under its Idempotency-Key, so retry that one with a new key.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write'), idempotent(store, 'receipts.approve')] as const,
       request: { params: ReceiptIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(ApproveReceiptRequestSchema) },
@@ -522,8 +524,15 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       const body = c.req.valid('json');
       // MUT-1219 (AC10): the pair's other documents, checked against the books check's open finding before any write.
       const pair = body.fileWith ? await pairOf(c, receiptId, body.fileWith) : null;
-      const done = await approveReceipt({ store, organization, userId: user.id, requestId: c.get('requestId'), now: c.get('now')(), receiptId, body, pair });
-      return c.json({ expense: serializeExpense(done.expense, expenseContextOf(organization)), receipt: serializeExpenseReceipt(done.receipt), firstEmailApproval: done.firstEmailApproval, ...(pair ? { filedWith: done.filedWith.map(serializeExpenseReceipt) } : {}) }, 201);
+      const now = c.get('now')();
+      const done = await approveReceipt({
+        store, organization, userId: user.id, requestId: c.get('requestId'), now, receiptId, body, pair,
+        // MUT-2410: the cheque is refused exactly as POST /v1/expenses refuses it, before anything is written.
+        chequeFor: (expense) => chequeFromBody(c, store, organization.id, expense.paidWith, body.cheque, expense.occurredOn, todayFor(organization, now)),
+      });
+      if (done.cheque) await auditCheque(store, c, organization.id, user.id, 'cheque.recorded', done.cheque);
+      const context = { ...expenseContextOf(organization), accounts: await accountSummaries(store, organization.id) };
+      return c.json({ expense: { ...serializeExpense(done.expense, context), ...(done.cheque ? { cheque: serializeCheque(done.cheque) } : {}) }, receipt: serializeExpenseReceipt(done.receipt), firstEmailApproval: done.firstEmailApproval, ...(pair ? { filedWith: done.filedWith.map(serializeExpenseReceipt) } : {}) }, 201);
     },
   );
 
