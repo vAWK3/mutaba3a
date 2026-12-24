@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type * as AccountantPlan from '../billing/accountant-plan.js';
 import { accountantHarness, businessOf, json, person, read, shared, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
 import { composeDocument } from '../issuing/compose.js';
 import { IL_PACK } from '../jurisdictions/il/index.js';
@@ -10,7 +11,7 @@ import type { AppDependencies } from '../app.js';
  */
 const capped = vi.hoisted(() => ({ clients: null as number | null }));
 vi.mock('../billing/accountant-plan.js', async (original) => {
-  const real = await original<typeof import('../billing/accountant-plan.js')>();
+  const real = await original<typeof AccountantPlan>();
   return { ...real, clientCapOf: (...args: Parameters<typeof real.clientCapOf>) => capped.clients ?? real.clientCapOf(...args) };
 });
 type H = AccountantHarness;
@@ -100,12 +101,12 @@ describe('GET /v1/clients/documents: who sees what (MUT-1837)', () => {
   });
 
   it('a book past the accountant’s plan is left out', async () => {
-    // MUT-1724 retired the cap (nothing is past it today); `needsPlan` stays in the desk's rows, so a cap is forced here.
-    capped.clients = 1;
+    // MUT-1724 retired the cap (nothing is past it today); `needsPlan` stays in the desk's rows, so a cap is forced once both have shared.
     const h = harness({ accountantPlan: { on: true, freeClients: 1, maxClients: 100 } });
     const first = await client(h);
     h.setNow(new Date(h.now().getTime() + 60_000));
     await client(h, first.accountant);
+    capped.clients = 1;
     const rows = (await read(await h.app.request('/v1/clients', { headers: first.accountant.auth }))).items as Loose[];
     const readable = rows.filter((r) => !r.needsPlan).map((r) => r.profileId);
     expect(readable).toHaveLength(1);

@@ -143,7 +143,7 @@ describe('least access', () => {
   });
 
   it('keeps no events for it: they would only pile up', async () => {
-    const { h, op, id, path, connect, cli } = await setup();
+    const { h, op, path, connect, cli } = await setup();
     await h.app.request(path.replace('DOCS', 'MALAFAT'), json({ externalTenantId: 'ml-2', displayName: 'M' }, withSession(op.token), 'PUT'));
     await connect();
     await cli('grant');
