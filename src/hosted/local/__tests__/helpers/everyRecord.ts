@@ -2,7 +2,6 @@ import { composeDocument } from '../../../../../server/src/issuing/compose.js';
 import { IL_PACK } from '../../../../../server/src/jurisdictions/il/index.js';
 import { MemoryLedgerStore } from '../../../../../server/src/repositories/memory.js';
 import type { IssueDocumentInput } from '../../../../../server/src/repositories/ports.js';
-import { groupsBecomeProjects } from '../../migrations/index.js';
 
 /**
  * A store with at least one record in every map of `LocalSnapshotMaps`
@@ -235,13 +234,15 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   const group = await store.expenseGroups.create({ organizationId: org, name: 'Amman trip', startOn: '2026-10-01', endOn: '2026-10-05', notes: null, createdByUserId: user.id }, AT);
   await store.expenseGroups.setOverride(org, group.id, expense.id, 'excluded', AT);
 
-  // groupProjects (MUT-1456): no repository method writes it, local mode's groups step does, so the fixture runs it (the
-  // group above becomes a project). `snapshot()` hands out the store's own maps and `restore` empties them before
-  // filling, so the step works on copies. Then projs: a project with no customer, dates and notes.
+  // projs: a project with no customer, dates and notes.
+  const trip = await store.projects.create({ organizationId: org, customerId: null, name: 'Jordan trip', currency: null, startOn: '2026-10-01', endOn: '2026-10-05', notes: 'Amman' }, AT);
+  // groupProjects (MUT-1456): nothing writes it since MUT-2470 deleted the groups step (the format keeps it, empty), so
+  // this one row is built by hand, the only exception to "every record comes from the store". `snapshot()` hands out the
+  // store's own maps and `restore` empties them before filling, so the row goes in through copies.
   const live = store.snapshot();
   const copies = Object.fromEntries(Object.entries(live.maps).map(([name, map]) => [name, new Map(map as Map<unknown, unknown>)])) as unknown as typeof live.maps;
-  store.restore(groupsBecomeProjects({ formatVersion: live.formatVersion, maps: copies, stateVersion: 1, savedAt: AT }));
-  await store.projects.create({ organizationId: org, customerId: null, name: 'Jordan trip', currency: null, startOn: '2026-10-01', endOn: '2026-10-05', notes: 'Amman' }, AT);
+  copies.groupProjects.set(group.id, { groupId: group.id, projectId: trip.id, organizationId: org, migratedAt: AT });
+  store.restore({ formatVersion: live.formatVersion, maps: copies });
 
   // inbox: a captured, not yet filed entry
   await store.inboxEntries.create({ userId: user.id, kind: 'EXPENSE', amountMinor: 1_200n, currency: 'ILS', occurredOn: '2026-10-04', note: 'Parking', captureSource: null }, AT);

@@ -934,6 +934,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1256: features nothing else counted (portal only).
       conversion_recorded: ['portal'],
       expense_group_created: ['portal'],
+      expense_event_created: ['portal', 'ios', 'android'],
+      expense_event_viewed: ['portal', 'ios', 'android'],
+      expense_event_entry_marked: ['portal', 'ios', 'android'],
       bill_created: ['portal', 'ios', 'android'],
       // MUT-2415 (contract 2.245.0, epic MUT-2343): a bill changed or deleted, and the Tax Authority connection.
       bill_edited: ['portal', 'ios', 'android'],
