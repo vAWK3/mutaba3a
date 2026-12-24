@@ -18,10 +18,12 @@ import { useToast } from './Toast';
 export function ClosedMonthNotice({ month, profile, className }: { month: string; profile: Pick<HostedProfile, 'id' | 'role'>; className?: string }) {
   const { t, language } = useLanguage();
   const owner = profile.role === 'OWNER';
-  const view = useMonthClose(profile.id, owner);
-  const through = view.data?.closedThrough;
+  // The server just refused, so a copy read before that proves nothing: only an answer asked for since then counts.
+  const view = useMonthClose(profile.id, owner, true);
+  const current = view.isFetchedAfterMount ? view.data : undefined;
+  const through = current?.closedThrough;
   // Read and nothing closes the refused month any more: saving again goes through.
-  if (owner && view.data && (!through || through < month)) return null;
+  if (owner && current && (!through || through < month)) return null;
   const name = formatMonth(month, language);
   return (
     <div className={`hp-banner hp-banner-error${className ? ` ${className}` : ''}`} role="alert" data-testid="closed-month-notice">

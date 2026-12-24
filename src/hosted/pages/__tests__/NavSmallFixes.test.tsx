@@ -3,6 +3,7 @@ import { render, renderHook, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ORG_A, emptyProfileRoutes, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
+import { monthCloseKey } from '../../data/closeQueries';
 import { ClosedMonthNotice } from '../../components/ClosedMonthNotice';
 import { ToastProvider } from '../../components/Toast';
 import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
@@ -119,14 +120,14 @@ describe('an ended invitation', () => {
 });
 
 describe('a closed month refusing a form', () => {
-  function notice(closedThrough: string | null, role: 'OWNER' | 'BOOKKEEPER' = 'OWNER') {
+  function notice(closedThrough: string | null, role: 'OWNER' | 'BOOKKEEPER' = 'OWNER', client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
     const api = stubApi({
       'GET /v1/close': () => ok({ closedThrough, next: null, pending: { count: 0 } }),
       'POST /v1/close/reopen': () => ok({ closedThrough: '2026-09', next: null, pending: { count: 0 } }),
     });
     const onSubmit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
     render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider client={client}>
         <HostedLanguageProvider>
           <ToastProvider>
             <form onSubmit={onSubmit}>
@@ -148,6 +149,14 @@ describe('a closed month refusing a form', () => {
     await waitFor(() => expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ month: '2026-11', reason: 'late receipt' }));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByLabelText('typed')).toHaveValue('kept');
+  });
+
+  it('a copy read before the month was closed never hides the refusal', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+    client.setQueryData(monthCloseKey(ORG_A), { closedThrough: null, next: null, pending: { count: 0 } });
+    notice('2026-10', 'OWNER', client);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Reopen October 2026/ })).toBeInTheDocument();
   });
 
   it('a role that cannot reopen only reads it', async () => {
