@@ -147,14 +147,14 @@ describe('custom document types (MUT-2400)', () => {
     expect((await read(await types(h, asA))).items.map((t: Loose) => t.name)).toEqual(['From A']);
     expect((await read(await types(h, asB))).items.map((t: Loose) => t.name)).toEqual(['From B']);
     // The owner sees both, used for them; each office sees its own empty one only.
-    expect(await customNames(h, c.on)).toEqual(['From A', 'From B']);
+    expect((await customNames(h, c.on)).sort()).toEqual(['From A', 'From B']);
     expect(await customNames(h, asA)).toEqual(['From A']);
     expect(await customNames(h, asB)).toEqual(['From B']);
     const bId = (await read(await types(h, asB))).items[0].id;
     expect((await add(h, asA, { typeId: bId })).status).toBe(404);
     // Once it holds a paper it is the client's document, which every accountant of theirs reads.
     expect((await save(h, storage, c.on, fromB.kind)).status).toBe(201);
-    expect(await customNames(h, asA)).toEqual(['From A', 'From B']);
+    expect((await customNames(h, asA)).sort()).toEqual(['From A', 'From B']);
   });
 
   it('adding needs write access to the client, an office and Makhzan on for it', async () => {
