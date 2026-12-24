@@ -1,3 +1,8 @@
+## 2026-12-24 - Portal: the desk search also finds documents (MUT-1838)
+- Added: from 3 characters or 2 digits, Client books' search box drops Clients (at most 3) then Documents (at most 8) from `GET /v1/clients/documents`; at phone width the groups sit in the page. A document opens on the client's Invoices part. Sends `desk_search_result_opened`.
+- Note: the box's text is kept in the query cache for Back, never in the address. `documentSearchReady` mirrors the server's minimums, held by a test against `parseDocumentSearch`.
+- Files: src/hosted/pages/client-books/{ClientBooksPage,DeskSearchResults}.tsx, useDeskSearchBox.ts, useRememberedDeskQuery.ts, deskDocumentSearchRules.ts, src/hosted/data/deskDocumentSearchQueries.ts, src/components/filters/SearchInput.tsx, i18n, qa portal.client-books.document-search (written, not run).
+
 ## 2026-12-24 - A future Owed reads "Not yet due" (MUT-409)
 - Why: the summaries leave out an Owed dated ahead until its date or its first payment (MUT-392), but the list called it due and By customer added it to the client's total.
 - Changed: `receivableStatus` answers `PENDING` for it, by the summaries' own `countsOn`; the portal shows the existing "Not yet due" label (also on a phone-width row) and By customer leaves it out. Installments, retainer charges, issued documents and written-off entries keep their status. No amount changes. API 1.579.0-mut409, no migration.

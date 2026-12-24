@@ -150,7 +150,7 @@ describe('the desk list (AC1)', () => {
   it('searches owner or profile', async () => {
     const { user } = portal('/client-books');
     await screen.findByRole('table', { name: 'Client books' });
-    await user.type(screen.getByPlaceholderText('Search owner or profile'), 'lina');
+    await user.type(screen.getByPlaceholderText('Client, document number, customer or amount'), 'lina');
     await waitFor(() => expect(within(screen.getByRole('table', { name: 'Client books' })).getAllByRole('row')).toHaveLength(2));
     expect(within(screen.getByRole('table', { name: 'Client books' })).getByText('Bakery')).toBeInTheDocument();
   });
