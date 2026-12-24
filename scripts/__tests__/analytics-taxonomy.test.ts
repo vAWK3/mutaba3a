@@ -520,7 +520,9 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-1563 (epic MUT-1561, ADR-747): document_inquiry_composer_opened, _sent, _opened, _replied, _closed (portal, ios, android); serverEvents document_inquiry_created, document_inquiry_capped. The phone's fixture must carry the same bytes.
   '2.258.0': 'f7786e751a8640c3481dc5c29a374ad7511157929c34071b4e01741cbed15b40',
   // MUT-2470 (epic MUT-1462): expense_event_created {has_end}, expense_event_viewed, expense_event_entry_marked {mark} (portal, ios, android); more_item_opened.item gains events; expense_group_created deprecated. The phone's fixture must carry the same bytes (MUT-2473).
-  '2.260.0': '2bcd4bfbf62309f96ed67ec4e5a2b8b85d198320536dd440dc9754a7e31b7f08',
+  '2.259.0': '2bcd4bfbf62309f96ed67ec4e5a2b8b85d198320536dd440dc9754a7e31b7f08',
+  // MUT-1837 (epic MUT-1540): desk_search_result_opened {kind, matched_field} (portal, ios, android); MUT-1838 and MUT-1839 send it.
+  '2.260.0': 'f8190aaef593207b8a6cf7d91c0586869f22c34a98b8756b0ddd686bff3c1035',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -860,6 +862,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       suggestion_shown: ['portal', 'ios', 'android'],
       suggestion_accepted: ['portal', 'ios', 'android'],
       client_search_used: ['portal', 'ios', 'android'],
+      desk_search_result_opened: ['portal', 'ios', 'android'],
       welcome_mail_step_opened: ['portal'],
       tax_identity_answered: ['portal', 'ios', 'android'],
       tax_identity_later: ['portal', 'ios', 'android'],
