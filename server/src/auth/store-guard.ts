@@ -866,6 +866,9 @@ export const STORE_ACCESS: StoreAccess = {
     setDocumentTypeSwitches: { write: 'issuing' },
     learnedSignals: { read: 'issuing' },
     cancellationsOf: { read: 'issuing' },
+    // MUT-2568: delivery notes marked not for invoice (the mark is an issuing write).
+    noteMarksOf: { read: 'issuing' },
+    setNoteNotForInvoice: { write: 'issuing' },
     markSetup: { write: 'issuing' },
     addLogo: { write: 'issuing' },
     clearLogo: { write: 'issuing' },
@@ -1557,6 +1560,22 @@ export const STORE_ACCESS: StoreAccess = {
   },
   /** MUT-2008: repeat schedules are issuing data: who may issue writes them (the route checks the role); accountants read. */
   /** MUT-2545: quotes not sent yet, from the session of who may issue (the route checks); an accountant never reads them. */
+  // MUT-2546 (ADR-765): the one search, each kind in the domain its list reads. The scopes it is given are the server's own
+  // (search/access.ts); a submitter's and an accountant's are narrowed again below, like their expense lists.
+  search: {
+    customers: { read: 'customers' },
+    suppliers: { read: 'expenses' },
+    projects: { read: 'projects' },
+    quotes: { read: 'issuing' },
+    // A quote not sent yet, as `quoteDrafts`: no accountant's.
+    quoteDrafts: 'sessionOnly',
+    documents: { read: 'issuing' },
+    expenses: { read: 'expenses' },
+    bills: { read: 'bills' },
+    cheques: { read: 'payments' },
+    owedBy: { read: 'payments' },
+    toPayTo: { read: 'bills' },
+  },
   quoteDrafts: { create: 'sessionOnly', get: 'sessionOnly', list: 'sessionOnly', update: 'sessionOnly', remove: 'sessionOnly' },
   repeatSchedules: {
     create: { write: 'issuing' },
@@ -1813,6 +1832,10 @@ export function accountantExpenseView(repo: string, method: string, args: readon
       return withArg(1, { withReceipt: true });
     case 'expenses.getById':
       return [args[0], args[1], { ...(args[2] as object | undefined), withReceipt: true }];
+    // MUT-2546: every profile the search is given.
+    case 'search.expenses':
+    case 'search.suppliers':
+      return [(args[0] as readonly object[]).map((scope) => ({ ...scope, withReceipt: true })), ...args.slice(1)];
     case 'entries.list':
       return withArg(1, { expensesWithReceipt: true });
     case 'periodPack.estimate':
@@ -1987,6 +2010,7 @@ export const DEVICE_STORE_METHODS: Readonly<Partial<Record<PartnerScope, Readonl
     'issuing.fromQuoteOf',
     'issuing.quoteRoundsOf',
     'issuing.cancellationsOf',
+    'issuing.noteMarksOf',
     'receivables.getByIds',
     // MUT-1274: the day close and its X, from the counter.
     'dayCloses.draft',

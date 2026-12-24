@@ -21,6 +21,7 @@ import { useToast } from '../../components/Toast';
 import { ExportListButton } from '../../components/transfer/ExportListButton';
 import { INCOME_DOC_TYPES, splitIncomeDrawer, type IncomePageSearch } from '../../data/filters';
 import { incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
+import { useNoteMark } from '../../data/noteMark';
 import { BULK_SEND_MAX } from '../../data/issuedBulkSend';
 import { useIncomeList, useIncomeTotals } from '../../data/issuedQueries';
 import { ISSUED_ZIP_MAX_FILES, useIssuedZip } from '../../data/issuedZip';
@@ -111,6 +112,7 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
 
   const [issuing, setIssuing] = useState(false);
   const note = useNoteInvoice(profile, canIssue);
+  const mark = useNoteMark(profile.id);
   const openRecord = kinds.length > 0 ? () => openOver({ newIncome: state === 'collected' && kinds.includes('received') ? 'received' : kinds.includes('owed') ? 'owed' : kinds[0] }) : undefined;
   const undoWriteOff = (receivableId: string) =>
     undo.mutate({ receivableId, idempotencyKey: crypto.randomUUID() }, { onSuccess: () => trackWriteOffUndone('undo'), onError: () => toast(t('hosted.writeOff.failed')) });
@@ -222,10 +224,17 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
                     onOpenCreditNote={(id) => openOver({ doc: id })}
                     pick={row.kind === 'document' ? { checked: selection.isSelected(row.id), disabled: !online, onPick: (shift) => (shift ? selection.range(row.id, loadedIds) : selection.toggle(row.id)) } : undefined}
                     action={
-                      row.toInvoice && canIssue ? (
-                        <Button variant="secondary" size="sm" disabled={note.busy !== null} onClick={() => void note.open(row.id)} data-testid="income-make-invoice">
-                          {t('hosted.moneyPages.makeInvoice')}
-                        </Button>
+                      row.toInvoice && mayIssue ? (
+                        <>
+                          <button type="button" className="hp-link-button press" disabled={mark.busy} onClick={() => mark.set(row.id, true, 'to_issue')} data-testid="income-not-for-invoice">
+                            {t('hosted.documentsDue.notForInvoice')}
+                          </button>
+                          {canIssue && (
+                            <Button variant="secondary" size="sm" disabled={note.busy !== null} onClick={() => void note.open(row.id)} data-testid="income-make-invoice">
+                              {t('hosted.moneyPages.makeInvoice')}
+                            </Button>
+                          )}
+                        </>
                       ) : row.writtenOff && writeOffOn && redate.owed ? (
                         <Button variant="secondary" size="sm" disabled={undo.isPending} onClick={() => undoWriteOff(row.writtenOff!)} data-testid="income-undo-write-off">
                           {t('hosted.moneyPages.undo')}

@@ -3711,6 +3711,13 @@ export class FakeApi {
       if (d.docType === 'DELIVERY_NOTE') d.deliveryNote = { ...(d.deliveryNote as Record<string, Json>), status: 'CANCELLED', cancellation: d.cancellation as Json };
       return json(withFacts(d));
     }
+    // MUT-2568: a delivery note marked not for invoice, or brought back.
+    if (method === 'PUT' && id && sub === 'not-for-invoice') {
+      const d = state.docs.find((x) => x.id === id && x.docType === 'DELIVERY_NOTE');
+      if (!d) return notFound();
+      d.deliveryNote = { ...(d.deliveryNote as Record<string, Json>), notForInvoice: (e.body as { value: boolean }).value };
+      return json(withFacts(d));
+    }
     if (method === 'GET' && id && sub === 'convert-start') {
       const quote = state.docs.find((x) => x.id === id);
       if (!quote) return notFound();

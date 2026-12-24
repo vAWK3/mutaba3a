@@ -60,6 +60,7 @@ import type { DocumentsDueInput, DocumentsPreference, DuePaymentInput, DueReceiv
 import type { CancellationFacts, PaymentRequestFacts } from '../issuing/payment-request.js';
 import type { IssuedDocumentCounts, IssuedMonthCount, StatusFilter } from '../issuing/document-states.js';
 import type { IssuedSort } from '../issuing/list-filter.js';
+import type { SearchRepository } from '../search/global-search.js';
 import type { AmountRange, ListSearch } from '../search/list-search.js';
 import type { DocumentEvent } from '../issuing/document-events.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
@@ -4399,6 +4400,8 @@ export interface LedgerStore {
   quoteLinks: QuoteLinkRepository;
   /** MUT-2545: quotes not sent yet (who may issue; no accountant reads them). */
   quoteDrafts: QuoteDraftRepository;
+  /** MUT-2546 (ADR-765): the portal's one search, a method per kind so each is guarded in its own domain. */
+  search: SearchRepository;
   /** MUT-2012: standard business papers, their versions and share links. Owner routes from a session, accountants read; the public page and the sweep on the base store. */
   businessPapers: BusinessPaperRepository;
   /** MUT-2008: documents repeated on a schedule (who may issue writes; accountants read). The issue of an occurrence rides `issuing.issue`. */
@@ -4845,6 +4848,8 @@ export interface QuoteLinkRepository {
   /** MUT-2545: what customers asked to change on these quotes, by quote id, oldest first. Quotes with none are left out. */
   changeRequestsOf(organizationId: string, quoteIds: readonly string[]): Promise<Map<string, QuoteChangeRequestRecord[]>>;
 }
+
+export type NoteMarkResult = { kind: 'done'; changed: boolean } | { kind: 'not_found' } | { kind: 'cancelled' } | { kind: 'invoiced' };
 
 /** MUT-2545 (ADR-764): a customer's request to change a quote, from its link. Never changed. */
 export interface QuoteChangeRequestRecord {
@@ -9864,6 +9869,14 @@ export interface IssuingRepository {
   learnedSignals(organizationId: string): Promise<LearnedSignals>;
   /** MUT-2143: the cancellation record of each of these documents that has one (a delivery note's, a payment request's, a quote's). */
   cancellationsOf(organizationId: string, documentIds: readonly string[]): Promise<Map<string, IssuedDocumentCancellationRecord>>;
+  /** MUT-2568 (ADR-770): which of these delivery notes are marked not for invoice. */
+  noteMarksOf(organizationId: string, documentIds: readonly string[]): Promise<Set<string>>;
+  /**
+   * MUT-2568: marks a delivery note not for invoice (`value` false takes the mark off), decided under the note's lock, the
+   * one making its invoice takes. A mark is refused on a cancelled or an invoiced note; setting what it already is changes
+   * nothing. Issuing its invoice clears the mark.
+   */
+  setNoteNotForInvoice(organizationId: string, documentId: string, value: boolean, userId: string, at: Date): Promise<NoteMarkResult>;
   /** MUT-646: stamps a setup step (first time only: a repeat keeps the first stamp). */
   markSetup(organizationId: string, mark: IssuingSetupMark, at: Date): Promise<IssuingSetupRecord>;
   /** MUT-646: a new logo row (never changed later) that becomes the current one. */
@@ -12405,7 +12418,7 @@ export interface NewEmployee extends SealedIdNumber {
 
 export type EmployeePatch = Partial<SealedIdNumber & { firstName: string; lastName: string; position: string | null; startOn: IsoDate; endOn: IsoDate | null }>;
 
-export type EmployeeWriteResult = { kind: 'ok'; employee: EmployeeRecord } | { kind: 'not_found' } | { kind: 'duplicate_id' };
+export type EmployeeWriteResult = { kind: 'ok'; employee: EmployeeRecord } | { kind: 'not_found' } | DuplicateEmployeeId;
 
 /** A payroll file: a row of `attachments` with one of the payroll kinds and its employee. */
 export interface PayrollFileRecord extends ScanState {
@@ -12429,7 +12442,7 @@ export interface PayrollFileRecord extends ScanState {
 /** MUT-1899 (ADR-662 d5): `customer.changed` and `matter.created` go to Malafat only, for a profile whose money MTB3A owns. */
 /** MUT-1783: `entitlements.changed` carries the version of the profile's entitlements (GET /v1/entitlements). */
 /** MUT-1290 (ADR-565 d9): `ledger_event.*` names an event the app itself posted (`entityId`) and carries its version. */
-export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created' | 'entitlements.changed' | 'ledger_event.posted' | 'ledger_event.held' | 'ledger_event.reversed';
+export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created' | 'entitlements.changed' | 'ledger_event.posted' | 'ledger_event.held' | 'ledger_event.reversed' | 'employee.created' | 'employee.updated' | 'employee.ended';
 
 export interface PartnerEventRecord {
   /** Orders the feed, per server; an app keeps the last one it handled. */
@@ -12438,7 +12451,7 @@ export interface PartnerEventRecord {
   integrationId: string;
   organizationId: string;
   type: PartnerEventType;
-  /** The business identity's version the change produced; for an entity event, the entity's version. */
+  /** The business identity's version the change produced; for an entity event, the entity's version; for `employee.*`, the change's `seq` in the directory's feed. */
   version: number;
   /** MUT-1899: the customer or project an entity event names; null for `business_identity.changed`. */
   entityId: string | null;
@@ -12469,6 +12482,7 @@ export interface PartnerEventRepository {
    */
   feed(provider: IntegrationProvider, page: { afterSeq: number; limit: number; at: Date }): Promise<PartnerEventRecord[]>;
   /** Per app, the CONNECTED connections holding an event recorded before `before` and still undelivered (the daily drift count). */
+  /** `employee.*` is not counted: the directory has its own feed, and an app may read that instead (MUT-1822). */
   laggingConnections(before: Date): Promise<Record<IntegrationProvider, number>>;
   /**
    * MUT-1899 (ADR-662 d5): records an entity event for the profile's CONNECTED Malafat connection (none: nothing). The
@@ -12526,7 +12540,13 @@ export interface NewDirectoryEmployee extends SealedIdNumber {
 
 export type DirectoryPatch = Partial<SealedIdNumber & { firstName: string; lastName: string; startOn: IsoDate; endOn: IsoDate | null; linkedUserId: string | null }>;
 
-export type DirectoryWriteResult = { kind: 'ok'; employee: DirectoryEmployeeRecord } | { kind: 'not_found' } | { kind: 'duplicate_id' };
+export type DirectoryWriteResult = { kind: 'ok'; employee: DirectoryEmployeeRecord } | { kind: 'not_found' } | DuplicateEmployeeId;
+
+/** The business already has this ID number: `existing` holds it, ended or not (MUT-1822). Null if it went meanwhile. */
+export interface DuplicateEmployeeId {
+  kind: 'duplicate_id';
+  existing: DirectoryEmployeeRecord | null;
+}
 
 /**
  * The directory beside payroll: the same rows payroll's employees are (the id is the one payslips already carry). A

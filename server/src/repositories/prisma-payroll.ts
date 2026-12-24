@@ -3,7 +3,7 @@ import { addMonths, endOfMonth, type IsoDate, type IsoMonth } from '../dates.js'
 import { presetNameKeys } from '../expenses/presets.js';
 import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { peopleEventOfChange } from '../platform/people/events.js';
-import { recordPeopleEvent } from './prisma-people.js';
+import { holderOfIdNumber, recordPeopleEvent } from './prisma-people.js';
 import { auditRows } from './prisma.js';
 import type { AuditEventInput, EmployeeChecklistItemRecord, EmployeeUploadLinkRecord, EmployeePatch, EmployeeRecord, EmployeeWriteResult, NewChecklistItem, PayrollFileKind, PayrollFileRecord, PayrollRepository, PayslipRecord } from './ports.js';
 
@@ -127,7 +127,7 @@ export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
         });
         return { kind: 'ok', employee: toEmployee(employee) };
       } catch (err) {
-        if (isUniqueViolation(err)) return { kind: 'duplicate_id' };
+        if (isUniqueViolation(err)) return { kind: 'duplicate_id', existing: await holderOfIdNumber(client(), fields.organizationId, fields.idNumberDigest) };
         throw err;
       }
     },
@@ -148,7 +148,7 @@ export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
           return { kind: 'ok', employee: toEmployee(employee) };
         });
       } catch (err) {
-        if (isUniqueViolation(err)) return { kind: 'duplicate_id' };
+        if (isUniqueViolation(err)) return { kind: 'duplicate_id', existing: await holderOfIdNumber(client(), input.organizationId, input.patch.idNumberDigest) };
         throw err;
       }
     },

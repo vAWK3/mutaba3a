@@ -1137,6 +1137,7 @@
       "empty": {
         "title": "No clients on this profile yet"
       },
+      "owe": "Owe money",
       "noMatch": "No clients match \"{query}\".",
       "addFailed": "Couldn't add the client. Try again.",
       "nameTooLong": "The name is over 200 characters.",
@@ -10253,6 +10254,14 @@
         "bill-payment": "Bill",
         "settings": "Settings"
       }
+    },
+    "search": {
+      "everything": "Search everything",
+      "clients": "Search clients and documents",
+      "goTo": "Go to",
+      "owes": "Owes",
+      "failed": "Couldn’t search",
+      "offline": "Searching needs a connection."
     },
     "nav": {
       "places": {

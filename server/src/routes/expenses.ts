@@ -656,7 +656,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       tags: ['Expenses'],
       summary: 'Who approves expenses on the selected firm, by name (MUT-2525)',
       description:
-        'APPROVAL_NOTICES only (404 off). The owners, co-owners and bookkeepers, active people, by name; every member reads it, a SUBMITTER included, so the phone can say who their expense waits for. Names only: no ids, emails or roles (GET /v1/members stays closed to a SUBMITTER). 409 CONFLICT NOT_FIRM on a profile without team features. Since 1.599.0-mut2525.',
+        'APPROVAL_NOTICES only (404 off). The owners, co-owners and bookkeepers, active people, by name; every member reads it, a SUBMITTER included, so the phone can say who their expense waits for. Names only: no ids, emails or roles (GET /v1/members stays closed to a SUBMITTER). 409 CONFLICT NOT_FIRM on a profile without team features. Since 1.603.0-mut2525.',
       security: PERSON,
       responses: { 200: { description: 'Approvers', content: { 'application/json': { schema: FirmApproversSchema } } }, ...notFoundResponse, ...conflictResponse, ...errorResponses },
     }),

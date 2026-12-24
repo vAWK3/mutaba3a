@@ -1,5 +1,5 @@
 import { MALAFAT_OPTIONAL_SCOPES, MALAFAT_REQUIRED_SCOPES, MTHOOL_OPTIONAL_SCOPES, MTHOOL_REQUIRED_SCOPES, SONDOK_OPTIONAL_SCOPES, SONDOK_REQUIRED_SCOPES, type KeyScope, type PartnerScope } from '../auth/scopes.js';
-import type { IntegrationProvider } from '../repositories/ports.js';
+import type { IntegrationProvider, PartnerEventType } from '../repositories/ports.js';
 
 /**
  * MUT-1750 (ADR-518): the one table of connected apps. Adding an app is an entry here, a value of `IntegrationProvider`
@@ -95,6 +95,16 @@ export function readsEntitlementsOnly(provider: IntegrationProvider): boolean {
 
 /** The apps told about changes (the partner outbox). */
 export const EVENT_PROVIDERS: readonly IntegrationProvider[] = INTEGRATION_PROVIDERS.filter((p) => !readsEntitlementsOnly(p));
+
+/** Whether the app may read the people directory: `people:read` in the set it needs. Its door and its notices both ask. */
+export function readsPeopleDirectory(provider: IntegrationProvider): boolean {
+  return PARTNER_APPS[provider].scopes.required.includes('people:read');
+}
+
+/** MUT-1822: who is told of an event. A directory change goes to the apps that may read the directory, and to nobody else. */
+export function eventAudience(type: PartnerEventType): readonly IntegrationProvider[] {
+  return type.startsWith('employee.') ? EVENT_PROVIDERS.filter(readsPeopleDirectory) : EVENT_PROVIDERS;
+}
 
 export function hasCapability(provider: IntegrationProvider, capability: PartnerCapability): boolean {
   return PARTNER_APPS[provider].capabilities.has(capability);

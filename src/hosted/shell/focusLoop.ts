@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react';
 
-const FOCUSABLE = 'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'input:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 /** Tab and Shift+Tab wrap inside a dialog's panel instead of leaving it (the profile sheet, the bell's list). */
 export function keepTabInside(event: KeyboardEvent<HTMLElement>, panel: HTMLElement): void {

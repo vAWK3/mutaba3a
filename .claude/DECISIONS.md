@@ -550,6 +550,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-763 | Income and Expenses are one list each, with states, filters and totals from the server; a delivery note becomes an invoice (MUT-2539, epic MUT-2445; amends ADR-730 and ADR-486, applies ADR-757), 2026-12-24 | Accepted. Basel, 2026-12-24, on the ticket: the states of Income, credit notes under the invoice they reduce, delivery notes under To issue, another program's … | 2026-12-24 |
 | ADR-764 | Quotes are a place of their own, negotiated in rounds until confirmed; never part of Income (MUT-2545, epic MUT-2445; overrides ADR-607 decisions 1 and 5, applies ADR-655, ADR-757), 2026-12-24 | Accepted. Basel, 2026-12-24, in MUT-2545. Built behind `portal_nav`, off by default. The number is re-checked at merge. | 2026-12-24 |
 | ADR-767 | Approval notices to approvers and to the sender, outside the one-a-day push limit (MUT-2525, epic MUT-2509; amends ADR-531), 2026-12-24 | Built, off. The texts and the daily-limit exception are pending Basel. The number is re-checked at merge. | 2026-12-24 |
+| ADR-770 | A delivery note marked "not for invoice" is a row beside the note, cleared by its invoice (MUT-2568, epic MUT-2445; applies ADR-763), 2026-12-24 | Accepted. Basel, 2026-12-24. Built behind `portal_nav`, off by default. | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -11072,6 +11073,15 @@ Basel chose Upstash (free tier) over Memorystore (no free tier, about $17 a mont
   > **2026-12-15:** superseded by ADR-604 — one Stripe account and one checkout for the suite; Mthool's per-employee price is a quantity line on the same subscription.
 
 
+**Amendment to ADR-547 (2026-12-24, MUT-1822: d6 said "not pushed"; MUT-1783's webhooks came later).**
+13. **The directory's changes are pushed too**, as MUT-1783's signed notices: `employee.created`, `employee.updated`, `employee.ended`, `entityId` the employee. Written by the one place that writes the feed row (`recordPeopleEvent`, and its memory twin), so the directory's doors and payroll's add, edit, end and delete all send, in the change's own transaction. A job-title-only edit sends nothing. The pull feed is unchanged. The outbox is written whatever `PARTNER_WEBHOOKS` says; only sending is switched, by the every-minute job.
+14. **Who is told:** the profile's CONNECTED apps whose required scopes include `people:read` (`eventAudience`, the rule the app's people door uses: Mthool today). Every other outbox type keeps its audience. The notices are also in `GET /partner/v1/{provider}/events` (on only with `ONE_BUSINESS_IDENTITY`). They are not counted in `partnersLagging`, which is about the business identity, and an app may read the directory's own feed instead.
+15. **`version` is the change's `seq` in `people_events`.** The directory has no version column; the sequence only grows, two writes of one employee are ordered by the row lock taken before the event is inserted, and the app can match a notice to the feed. Versions of one employee are increasing, not consecutive.
+16. **No changed field names** (the ticket asked): the outbox has no column for them, adding one needs a migration, and the receiver reads the employee again anyway. The audit row keeps the names.
+17. **`409 ID_NUMBER_TAKEN` names the holder:** `details.employeeId` and `details.status` (ACTIVE or ENDED), from the same business only, on the directory's doors and payroll's, create and update. ENDED: reopen it (`endOn` null) rather than add.
+18. **Roles under the Privacy Protection Law** (MTHOOL-44: the employer is the controller, Barmajiyat the holder, the shared directory serves only each employer's own apps, and the employer's exit rule) are recorded in Mthool's [ADR 0001, "Amendment 2026-12-14: roles under the Privacy Protection Law"](https://github.com/vAWK3/mthool/blob/main/docs/adr/0001-shared-people-directory.md).
+19. **The app's door takes an optional `Idempotency-Key`** on add (a lost answer, then a retry without an ID number, made the person twice). `partnerIdempotentWhenKeyed`: the claim is the connected profile's row in `idempotency_keys`, under `p:` + SHA-256 of app and key, so no other tenant, app or API key meets it. No key: as before. No migration.
+
 ## ADR-548: The accountant push and mail name the sender on both sides (MUT-1815, epic MUT-1403; overrides ADR-352's no-name rule, ADR-300 d3 and MUT-981's push copy for these kinds), 2026-12-13
 
 **Status:** Active; overrides ADR-352's no-name rule, ADR-300 d3 and MUT-981's push copy for accountant-message kinds. (Cleanup 2026-12-15.)
@@ -13308,6 +13318,23 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** The owner learns of a change request from Quotes only, until MUT-2525 decides on a notice. The phone still revises with Similar. Proposed for it: look up and send the latest round, not negotiate.
 
+## ADR-765: One search over what a person's lists already show them; the words stay in the request's body (MUT-2546, epic MUT-2445; applies ADR-757, ADR-758), 2026-12-24
+
+**Status:** Accepted for the build. Built behind `portal_nav`, off by default. The number is re-checked at merge.
+
+**Context.** Income, Quotes, Cheques, Expenses, Customers and Suppliers each search themselves. A person who remembers a name or an amount had to know the page first, and nothing looked across businesses.
+
+**Decision.**
+1. **The server decides what may be found**, per profile and per kind, from the person's memberships on every request (`server/src/search/access.ts`). The guarded store has the last word: a submitter's search reads only their own expenses, an accountant's only expenses with a receipt and never a draft. A kind the person has no access to is left out, not refused.
+2. **Three routes, one shape.** `/v1/search` (one profile), `/v1/me/search` (every business of the person, never named in the request; a locked one is left out) and `/v1/clients/search` (an accountant's clients with access now, and their documents).
+3. **POST, because an address is kept.** Proxies, browser history and error reports keep addresses. The words are in no log line (a test reads the log), no event and no address. The routes are listed as reads for a read-only accountant and a lapsed plan.
+4. **One definition of a match, two stores.** `search/global-search.ts` says what a term can mean; memory folds text, Postgres matches a pattern built from the folded term (`fold-sql.ts`), and a fuzz test compares the two. Folding every row in SQL took seconds on a large book.
+5. **No index, no `pg_trgm`.** Each kind reads its profile through the organization indexes that exist. Measured on a made-up book on a busy laptop: a whole search over one profile of 50,000 rows of each kind took 243 ms at the median and 417 ms at the 95th percentile; over six profiles with 125,000 of each, 560 ms and 1,370 ms. Past about 200,000 rows in one profile, `pg_trgm` is the next step and needs a decision, since it is an extension.
+6. **Bounded:** 80 characters, 5 rows a group (25 of one kind), 100 businesses, 120 searches a minute per person.
+7. **In the portal** an answer belongs to its own text, so a slow one never replaces a later one. A result takes the search's place in history. Records with a drawer open over the page; the others are pages, and Escape there goes back.
+
+**Consequences.** The lists' own `?q=` and `GET /v1/clients/documents?q=` still carry words in an address, as before. A search runs up to nine reads at once on the connection pool.
+
 ## ADR-759: The phone has two bars that stay on every main page: business and You (MUT-2509, MUT-2510; overrides parts of ADR-487, ADR-532, ADR-601, ADR-726 and ADR-750), 2026-12-24
 
 **Status:** Accepted (Basel, 2026-12-24, epic MUT-2509). The labels wait for Basel. Not built. Number re-checked at merge.
@@ -13352,3 +13379,13 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Override log.** **ADR-531** (one event push a day, all counted). *Why:* a second expense on the same day must still reach its approver, and the sender waits for the answer. *What replaces it:* these two kinds are neither counted nor stopped by the count (`APPROVAL_NOTICES_OUTSIDE_DAILY_LIMIT` in `server/src/push/event-push.ts`; set it to false to undo). Recommended by the planner; **pending Basel**.
 
+## ADR-770: A delivery note marked "not for invoice" is a row beside the note, cleared by its invoice (MUT-2568, epic MUT-2445; applies ADR-763), 2026-12-24
+
+**Status:** Accepted. Basel, 2026-12-24. Built behind `portal_nav`, off by default.
+
+**Context.** A note invoiced by hand, or before MUT-2539, has no invoice naming it and stayed under To issue. An issued document never changes, so the mark can't be a column on it.
+
+**Decision.**
+1. **A table of its own**, `delivery_note_marks` (the note, who, when). Taking the mark off deletes the row; the audit log keeps both acts.
+2. **One lock.** Marking and making the invoice both lock the note's row. A mark is refused on a cancelled or invoiced note; issuing the invoice deletes it in the same transaction.
+3. **A marked note is not waiting.** It leaves To issue and All, as an invoiced one does, and is still listed by its type, saying Not for invoice. A later full credit of its invoice brings it back to To issue: the mark went with the invoice.

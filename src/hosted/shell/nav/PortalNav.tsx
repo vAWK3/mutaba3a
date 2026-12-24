@@ -11,6 +11,7 @@ import { useDotPhase, useSupportUnread } from '../../support/useSupport';
 import { NotificationBell } from '../NotificationBell';
 import { ProfileChip } from '../ProfileChip';
 import { keepTabInside } from '../focusLoop';
+import { PortalSearch } from '../search/PortalSearch';
 import { initialsOf } from '../initials';
 import { isYouPath, settingsPath } from '../youRoutes';
 import { noteAddress, useCameFrom } from './cameFrom';
@@ -46,7 +47,9 @@ export function PortalNav({ profile, add }: { profile: HostedProfile | null; add
     <>
       <div className="hp-topbar">
         {(profile !== null || me.profiles.length > 0) && <ProfileChip profile={profile} glance={!model.desk && (profile === null || pathname === GLANCE_PATH)} name={model.desk ? deskName : undefined} />}
+        {!narrow && <PortalSearch profile={profile} model={model} />}
         <span className="hp-topbar-space" />
+        {narrow && <PortalSearch profile={profile} model={model} icon />}
         {!narrow && add}
         {narrow && waiting && <WaitingLink item={waiting} current={model.lit === 'waiting'} />}
         <NotificationBell />

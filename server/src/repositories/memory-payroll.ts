@@ -128,11 +128,6 @@ export class MemoryPayroll implements PayrollRepository {
     return row && row.organizationId === organizationId && !row.deletedAt ? row : null;
   }
 
-  #duplicate(organizationId: string, digest: string | null | undefined, except: string | null): boolean {
-    if (!digest) return false;
-    return [...this.#employees.values()].some((e) => e.organizationId === organizationId && e.idNumberDigest === digest && e.id !== except);
-  }
-
   #addItems(organizationId: string, employeeId: string, items: readonly NewChecklistItem[]): void {
     const existing = new Set([...this.#items.values()].filter((i) => i.employeeId === employeeId).map((i) => i.itemKey));
     for (const item of items) {
@@ -173,7 +168,8 @@ export class MemoryPayroll implements PayrollRepository {
   }
 
   async createEmployee(input: Parameters<PayrollRepository['createEmployee']>[0]): Promise<EmployeeWriteResult> {
-    if (this.#duplicate(input.organizationId, input.idNumberDigest, null)) return { kind: 'duplicate_id' };
+    const existing = this.#people.holderOf(input.organizationId, input.idNumberDigest, null);
+    if (existing) return { kind: 'duplicate_id', existing };
     const { items, at, audit, ...fields } = input;
     const employee: EmployeeRecord = { id: randomUUID(), ...fields, linkedUserId: fields.linkedUserId ?? null, createdAt: at, updatedAt: at, deletedAt: null };
     this.#employees.set(employee.id, employee);
@@ -186,7 +182,8 @@ export class MemoryPayroll implements PayrollRepository {
   async updateEmployee(input: Parameters<PayrollRepository['updateEmployee']>[0]): Promise<EmployeeWriteResult> {
     const row = this.#live(input.organizationId, input.employeeId);
     if (!row) return { kind: 'not_found' };
-    if ('idNumberDigest' in input.patch && this.#duplicate(input.organizationId, input.patch.idNumberDigest, row.id)) return { kind: 'duplicate_id' };
+    const existing = 'idNumberDigest' in input.patch ? this.#people.holderOf(input.organizationId, input.patch.idNumberDigest, row.id) : null;
+    if (existing) return { kind: 'duplicate_id', existing };
     const { position: _position, ...identity } = input.patch;
     void _position;
     const event = peopleEventOfChange(row, identity);

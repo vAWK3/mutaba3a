@@ -24290,7 +24290,7 @@ export interface paths {
         };
         /**
          * Who approves expenses on the selected firm, by name (MUT-2525)
-         * @description APPROVAL_NOTICES only (404 off). The owners, co-owners and bookkeepers, active people, by name; every member reads it, a SUBMITTER included, so the phone can say who their expense waits for. Names only: no ids, emails or roles (GET /v1/members stays closed to a SUBMITTER). 409 CONFLICT NOT_FIRM on a profile without team features. Since 1.599.0-mut2525.
+         * @description APPROVAL_NOTICES only (404 off). The owners, co-owners and bookkeepers, active people, by name; every member reads it, a SUBMITTER included, so the phone can say who their expense waits for. Names only: no ids, emails or roles (GET /v1/members stays closed to a SUBMITTER). 409 CONFLICT NOT_FIRM on a profile without team features. Since 1.603.0-mut2525.
          */
         get: {
             parameters: {
@@ -30823,6 +30823,105 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issued-documents/{documentId}/not-for-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark a delivery note not for invoice, or bring it back (MUT-2568)
+         * @description MUT-2568 (ADR-770, since 1.600.0-mut2568): a delivery note that was invoiced another way leaves To issue (`value` true) and can be brought back (false). The note itself never changes and no money figure moves; the mark is kept beside it, and making its invoice clears it. Owner or bookkeeper. Setting the value it already has answers 200 unchanged. 409 DELIVERY_NOTE_CANCELLED or DELIVERY_NOTE_INVOICED; 404 for a document that is not a delivery note of this profile.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetNotForInvoiceRequest"];
+                };
+            };
+            responses: {
+                /** @description The note */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuedDocument"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -78943,7 +79042,7 @@ export interface paths {
         put?: never;
         /**
          * Add an employee to the directory (MUT-1882)
-         * @description The ID number is sealed on arrival and never returned. A business with the same ID number already is 409 ID_NUMBER_TAKEN. Records `employee.created`. MTB3A’s payroll paperwork for the person starts the first time payroll opens them.
+         * @description The ID number is sealed on arrival and never returned. A business with the same ID number already is 409 ID_NUMBER_TAKEN, with `details.employeeId` and `details.status` of the employee who has it (ENDED: reopen that one with `endOn` null). Records `employee.created`, sent to the connected app’s webhook. MTB3A’s payroll paperwork for the person starts the first time payroll opens them.
          */
         post: {
             parameters: {
@@ -78988,7 +79087,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT reason ID_NUMBER_TAKEN */
+                /** @description CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822); or OPERATION_IN_PROGRESS for an Idempotency-Key still running */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -79078,7 +79177,7 @@ export interface paths {
         head?: never;
         /**
          * Edit, end or reopen an employee (MUT-1882)
-         * @description An end day set for the first time records `employee.ended`; any other change records `employee.updated`; null `endOn` reopens (a re-hire).
+         * @description An end day set for the first time records `employee.ended`; any other change records `employee.updated`; null `endOn` reopens (a re-hire). Each is also sent to the connected app’s webhook (MUT-1822).
          */
         patch: {
             parameters: {
@@ -79131,7 +79230,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT reason ID_NUMBER_TAKEN */
+                /** @description CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -79274,7 +79373,7 @@ export interface paths {
         put?: never;
         /**
          * Add an employee to the directory (MUT-1882)
-         * @description The ID number is sealed on arrival and never returned. A business with the same ID number already is 409 ID_NUMBER_TAKEN. Records `employee.created`. MTB3A’s payroll paperwork for the person starts the first time payroll opens them.
+         * @description The ID number is sealed on arrival and never returned. A business with the same ID number already is 409 ID_NUMBER_TAKEN, with `details.employeeId` and `details.status` of the employee who has it (ENDED: reopen that one with `endOn` null). Records `employee.created`, sent to the connected app’s webhook. MTB3A’s payroll paperwork for the person starts the first time payroll opens them.
          */
         post: {
             parameters: {
@@ -79282,6 +79381,8 @@ export interface paths {
                 header: {
                     /** @description The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404. */
                     "x-tenant-id": string;
+                    /** @description Optional, 8–128 characters of [A-Za-z0-9_-:.], unique per add. The same key with the same body answers as the first time (`Idempotent-Replayed: true`) and adds nothing; with another body 422 IDEMPOTENCY_KEY_REUSED; while the first is running 409 OPERATION_IN_PROGRESS. A key belongs to the app and the connected profile. Since 1.602.0-mut1822. */
+                    "idempotency-key"?: string;
                 };
                 path: {
                     /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
@@ -79322,7 +79423,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT reason ID_NUMBER_TAKEN */
+                /** @description CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822); or OPERATION_IN_PROGRESS for an Idempotency-Key still running */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -79417,7 +79518,7 @@ export interface paths {
         head?: never;
         /**
          * Edit, end or reopen an employee (MUT-1882)
-         * @description An end day set for the first time records `employee.ended`; any other change records `employee.updated`; null `endOn` reopens (a re-hire).
+         * @description An end day set for the first time records `employee.ended`; any other change records `employee.updated`; null `endOn` reopens (a re-hire). Each is also sent to the connected app’s webhook (MUT-1822).
          */
         patch: {
             parameters: {
@@ -79475,7 +79576,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT reason ID_NUMBER_TAKEN */
+                /** @description CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -80159,6 +80260,234 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search everything on this profile (MUT-2546)
+         * @description Customers, suppliers, quotes, issued documents, expenses, bills, cheques and projects, by name, number, amount or phone; at most 5 of each, and only the groups with a match. Only what the person's role would list: a submitter their own expenses; an accountant never a quote not sent yet, nor an expense without a receipt. Changes nothing; a read-only profile answers. `Cache-Control: no-store`. Since 1.601.0-mut2546.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SearchRequest"];
+                };
+            };
+            responses: {
+                /** @description The matches */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SearchResults"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: more than 120 searches a minute, the three routes together */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search every business of yours (MUT-2546)
+         * @description POST /v1/search over every business you are a member of, each by your role there; the list is your memberships', never the request's. Personal and locked profiles, and client books, are left out. Each match names its `profileName`. Since 1.601.0-mut2546.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SearchRequest"];
+                };
+            };
+            responses: {
+                /** @description The matches */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SearchResults"];
+                    };
+                };
+                /** @description UNAUTHENTICATED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: more than 120 searches a minute, the three routes together */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search your clients and their issued documents (MUT-2546)
+         * @description For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), by name, and their issued documents as GET /v1/clients/documents finds them. Empty for a person with no client books. 404 while accountant access is off. Since 1.601.0-mut2546.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ClientsSearchRequest"];
+                };
+            };
+            responses: {
+                /** @description The matches */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientsSearchResults"];
+                    };
+                };
+                /** @description UNAUTHENTICATED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Accountant access is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: more than 120 searches a minute, the three routes together */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -88876,7 +89205,7 @@ export interface webhooks {
         put?: never;
         /**
          * Something changed on a connected profile (MUT-1783)
-         * @description Sent to the address the operator registered for the connection, soon after the change and at the latest within a minute. It says what changed, never the value: read again. Every notice is also in GET /partner/v1/{provider}/events, where `seq` is this `id`.
+         * @description Sent to the address the operator registered for the connection, soon after the change and at the latest within a minute. It says what changed, never the value: read again. `employee.created`, `employee.updated` and `employee.ended` (MUT-1822) go only to apps that may read the people directory: `entityId` is the employee, `version` the change’s `seq` in the directory’s own feed, and an app hears of its own writes too. Every notice is also in GET /partner/v1/{provider}/events, where `seq` is this `id`.
          *
          *     Check it before anything else: `MTB3A-Signature: t=<unix seconds>,v1=<hex>` (two `v1` while a secret is being replaced).
          *     1. Take the raw body, byte for byte, before parsing it.
@@ -88904,7 +89233,7 @@ export interface webhooks {
                         version: number;
                         /**
                          * Format: uuid
-                         * @description The customer, matter or ledger event of an entity event
+                         * @description The customer, matter, ledger event or employee of an entity event
                          */
                         entityId?: string;
                         /** Format: date-time */
@@ -91505,7 +91834,7 @@ export interface components {
             /** @enum {string} */
             kind: "message" | "inquiry" | "request" | "reminder";
             /**
-             * @description For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.599.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
+             * @description For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.603.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
              * @enum {string|null}
              */
             reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | null;
@@ -91514,10 +91843,10 @@ export interface components {
             profileName: string | null;
             /** @description An accountant’s name (message, inquiry, request, and since MUT-2084 the `accountant_accepted` reminder) or a period key (`period_ready`, `receipts_asked`). Never an amount or a document’s text. */
             subject: string | null;
-            /** @description MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.599.0-mut2525. */
+            /** @description MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.603.0-mut2525. */
             count?: number;
             /**
-             * @description MUT-2525: `expense_decided` only. Since 1.599.0-mut2525.
+             * @description MUT-2525: `expense_decided` only. Since 1.603.0-mut2525.
              * @enum {string}
              */
             decision?: "APPROVED" | "REJECTED";
@@ -91528,7 +91857,7 @@ export interface components {
         };
         NotificationTarget: {
             /**
-             * @description MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.599.0-mut2525.
+             * @description MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.603.0-mut2525.
              * @enum {string}
              */
             type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers" | "budget" | "expense" | "expense_queue";
@@ -93968,8 +94297,10 @@ export interface components {
             /** @description The credit notes on it, oldest first; absent when none. Only with `list=full`. Since 1.594.0-mut2539. */
             creditNotes?: components["schemas"]["IncomeCreditNote"][];
             writtenOff?: components["schemas"]["IncomeWrittenOff"];
-            /** @description On a delivery note with `list=full`: no live invoice bills it. Since 1.594.0-mut2539. */
+            /** @description On a delivery note with `list=full`: no live invoice bills it (and, since 1.600.0-mut2568, it is not marked not for invoice). Since 1.594.0-mut2539. */
             toInvoice?: boolean;
+            /** @description MUT-2568 (since 1.600.0-mut2568): true on a delivery note marked not for invoice, with `list=full`. */
+            notForInvoice?: boolean;
         } | components["schemas"]["UndocumentedAmount"];
         /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
         IssuedDocumentListItem: components["schemas"]["IssuedDocument"] & {
@@ -94124,6 +94455,8 @@ export interface components {
                 cancelledAt: string;
                 reason: string | null;
             } | null;
+            /** @description MUT-2568 (since 1.600.0-mut2568): marked not for invoice, so it is not under To issue. Making its invoice clears it. Present where the document is read. */
+            notForInvoice?: boolean;
         } | null;
         /** @description MUT-2176 (epic MUT-2175, ADR-643): a paper from outside MTB3A linked to an issued document. It carries no money: never counted, never a VAT document, never a next step, never in `chain`. Since 1.470.0-mut2176. */
         IssuedPaper: {
@@ -98742,6 +99075,9 @@ export interface components {
         CancelPaymentRequest: {
             reason?: string | null;
         };
+        SetNotForInvoiceRequest: {
+            value: boolean;
+        };
         LetterheadPreviewRequest: {
             /** @enum {string} */
             style: "PROFESSIONAL" | "MODERN" | "MINIMAL";
@@ -99395,9 +99731,6 @@ export interface components {
             id: string;
             notForInvoice: boolean;
             version: number;
-        };
-        SetNotForInvoiceRequest: {
-            value: boolean;
         };
         /** @description MUT-2008 (ADR-657): a document repeated on a schedule; it only proposes. Since 1.477.0-mut2005. */
         RepeatSchedule: {
@@ -105699,15 +106032,15 @@ export interface components {
             /** @description Orders the feed. Pass the last one you handled as `after`. */
             seq: number;
             /**
-             * @description MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. Ignore a type you do not know.
+             * @description MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. MUT-1822: `employee.*` (re-read GET /partner/v1/{provider}/people/employees/{entityId}) goes to apps that may read the people directory; `version` is the change’s `seq` in GET /partner/v1/{provider}/people/events. Since 1.602.0-mut1822. Ignore a type you do not know.
              * @enum {string}
              */
-            type: "business_identity.changed" | "customer.changed" | "matter.created" | "entitlements.changed" | "ledger_event.posted" | "ledger_event.held" | "ledger_event.reversed";
+            type: "business_identity.changed" | "customer.changed" | "matter.created" | "entitlements.changed" | "ledger_event.posted" | "ledger_event.held" | "ledger_event.reversed" | "employee.created" | "employee.updated" | "employee.ended";
             /** Format: uuid */
             profileId: string;
             /**
              * Format: uuid
-             * @description The customer, project or ledger event of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.
+             * @description The customer, project, ledger event or employee of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.
              */
             entityId: string | null;
             /** @description The version the change produced; re-read when yours is older. */
@@ -107722,7 +108055,7 @@ export interface components {
         };
         MailCategoryState: {
             /**
-             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.599.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
+             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.603.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
              * @enum {string}
              */
             category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide" | "teamNotices";
@@ -107731,7 +108064,7 @@ export interface components {
         };
         MailPrefChange: {
             /**
-             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.599.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
+             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.603.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
              * @enum {string}
              */
             category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide" | "teamNotices";
@@ -107740,7 +108073,7 @@ export interface components {
         MailCategoryOffRequest: {
             token: string;
             /**
-             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.599.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
+             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.603.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
              * @enum {string}
              */
             category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide" | "teamNotices";
@@ -109733,6 +110066,77 @@ export interface components {
                 profileId: string;
                 name: string;
             } | null;
+        };
+        SearchResults: {
+            groups: components["schemas"]["SearchGroup"][];
+        };
+        SearchGroup: {
+            /** @enum {string} */
+            kind: "customers" | "suppliers" | "quotes" | "documents" | "expenses" | "bills" | "cheques" | "projects";
+            items: components["schemas"]["SearchItem"][];
+            more: boolean;
+        };
+        SearchItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            profileId: string;
+            /** @description Whose record it is */
+            profileName: string;
+            /** @description The customer, supplier or project; a record’s other side. */
+            name: string | null;
+            /** @description An expense’s or a bill’s title, a quote’s first line, a project’s customer. */
+            detail: string | null;
+            /** @description As shown (PR-0007). */
+            number: string | null;
+            /** @description Minor units of `currency` (ADR-004). Never add two currencies. */
+            amountMinor: string | null;
+            currency: components["schemas"]["Currency"] & unknown;
+            /** @description The record’s day; a bill’s and a cheque’s due date. */
+            on: string | null;
+            docType: components["schemas"]["IssuedDocType"] & unknown;
+            /** @description A quote’s latest round. */
+            round: number | null;
+            /**
+             * @description A cheque’s.
+             * @enum {string|null}
+             */
+            direction: "RECEIVED" | "ISSUED" | null;
+            /** @description A quote not sent yet; only for who may issue. */
+            draft: boolean;
+            /** @description What a customer owes; what is left to pay a supplier. */
+            balances: {
+                currency: components["schemas"]["Currency"];
+                /** @description Minor units of `currency` (ADR-004). Never add two currencies. */
+                amountMinor: string;
+            }[];
+        };
+        SearchRequest: {
+            /** @description A name, a number, an amount or a phone, in any script. Under 2 letters or 2 digits answers nothing. */
+            q: string;
+            /**
+             * @description That group alone, up to 25 rows.
+             * @enum {string}
+             */
+            kind?: "customers" | "suppliers" | "quotes" | "documents" | "expenses" | "bills" | "cheques" | "projects";
+        };
+        ClientsSearchResults: {
+            clients: components["schemas"]["ClientSearchMatch"][];
+            documents: components["schemas"]["SearchItem"][];
+            more: {
+                clients: boolean;
+                documents: boolean;
+            };
+        };
+        ClientSearchMatch: {
+            /** Format: uuid */
+            profileId: string;
+            name: string;
+            ownerName: string | null;
+        };
+        ClientsSearchRequest: {
+            /** @description A name, a number, an amount or a phone, in any script. Under 2 letters or 2 digits answers nothing. */
+            q: string;
         };
         ClientDocumentSearch: {
             items: components["schemas"]["ClientDocumentMatch"][];

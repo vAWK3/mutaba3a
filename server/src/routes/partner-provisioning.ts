@@ -3,7 +3,7 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { MiddlewareHandler } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
-import { partnerAppOpen, partnerScopeSet, readsEntitlementsOnly } from '../platform/partner-apps.js';
+import { partnerAppOpen, readsEntitlementsOnly, readsPeopleDirectory } from '../platform/partner-apps.js';
 import { UniqueViolation } from '../repositories/memory.js';
 import type { IntegrationProvider, LedgerStore } from '../repositories/ports.js';
 import { ProvisionPartnerProfileRequestSchema, ProvisionPartnerProfileResponseSchema } from '../business-identity/schemas.js';
@@ -72,7 +72,7 @@ export function partnerTenant(store: LedgerStore): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const provider = IntegrationProviderSchema.safeParse(c.req.param('provider'));
     const tenantId = c.req.header('x-tenant-id');
-    if (!provider.success || !tenantId || !partnerScopeSet(provider.data).required.includes('people:read')) throw new ApiError('NOT_FOUND', 'Not found');
+    if (!provider.success || !tenantId || !readsPeopleDirectory(provider.data)) throw new ApiError('NOT_FOUND', 'Not found');
     const integration = await store.integrations.findByProviderAndTenant(provider.data, tenantId);
     const organization = integration?.status === 'CONNECTED' ? await store.organizations.getById(integration.organizationId) : null;
     if (!organization) throw new ApiError('NOT_FOUND', 'Not found');

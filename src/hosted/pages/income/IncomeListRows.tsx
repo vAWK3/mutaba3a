@@ -55,7 +55,7 @@ export function IncomeListRowItem({ row, onOpen, onOpenCreditNote, pick, action,
     </Badge>
   ) : (
     <span className="hp-idoc-state" data-testid="income-row-state">
-      {(row.word as string) === 'NOTE' && !row.toInvoice ? '' : t(incomeWordKey(row))}
+      {(row.word as string) === 'NOTE' && !row.toInvoice && !row.notForInvoice ? '' : t(incomeWordKey(row))}
     </span>
   );
   // A delivery note without prices has no amount to say.

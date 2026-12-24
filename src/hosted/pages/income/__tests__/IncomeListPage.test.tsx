@@ -139,6 +139,34 @@ describe('Income of the new navigation (MUT-2539)', () => {
     expect(stub.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents')!.body).toMatchObject({ docType: 'TAX_INVOICE', customerId: C1, fromDeliveryNote: id(3) });
   });
 
+  it('MUT-2568: marks a delivery note not for invoice, with Undo', async () => {
+    let marked = false;
+    const note = doc(3, { docType: 'DELIVERY_NOTE', gross: '0.00', settlement: null });
+    const sent: unknown[] = [];
+    const { user } = setup(() => ok({ items: marked ? [] : [{ source: 'document', document: note, toInvoice: true }], nextCursor: null }), {
+      path: '/owed?view=documents&state=to-issue',
+      routes: {
+        [`PUT /v1/issued-documents/${id(3)}/not-for-invoice`]: (r) => {
+          sent.push(r.body);
+          marked = (r.body as { value: boolean }).value;
+          return ok({ ...note, deliveryNote: { pricesShown: false, status: 'ISSUED', cancellation: null, notForInvoice: marked } });
+        },
+      },
+    });
+    await user.click(await screen.findByTestId('income-not-for-invoice'));
+    await waitFor(() => expect(screen.queryAllByTestId('income-row')).toHaveLength(0));
+    expect(trackPortal).toHaveBeenCalledWith('delivery_note_mark_changed', { action: 'marked', source: 'to_issue' });
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await screen.findByTestId('income-not-for-invoice');
+    expect(sent).toEqual([{ value: true }, { value: false }]);
+  });
+
+  it('MUT-2568: a marked note listed by its type says Not for invoice', async () => {
+    setup([{ source: 'document', document: doc(3, { docType: 'DELIVERY_NOTE', gross: '0.00', settlement: null }), toInvoice: false, notForInvoice: true }]);
+    expect(await screen.findByTestId('income-row-state')).toHaveTextContent('Not for invoice');
+    expect(screen.queryByTestId('income-not-for-invoice')).toBeNull();
+  });
+
   it('takes a write-off back with Undo', async () => {
     const receivable = '7a000000-0000-4000-8000-000000000001';
     const { user, stub } = setup([owed({ state: 'WRITTEN_OFF', left: '0.00', writtenOff: { receivableId: receivable, amount: '1200.00', on: '2026-12-01', reason: null } })], {
@@ -172,7 +200,7 @@ describe('Income of the new navigation (MUT-2539)', () => {
     const reader = { ...BUSINESS, owned: false, role: 'ACCOUNTANT', access: { payments: 'read', expenses: 'read', capture: 'read' } } as never;
     setup([{ source: 'document', document: doc(3, { docType: 'DELIVERY_NOTE' }), toInvoice: true }, owed({ state: 'WRITTEN_OFF', writtenOff: { receivableId: 'r', amount: '1.00', on: null, reason: null } })], { p: reader });
     await waitFor(() => expect(screen.queryAllByTestId('income-row').length + screen.queryAllByTestId('income-document-row').length).toBeGreaterThan(0));
-    for (const at of ['income-make-invoice', 'income-undo-write-off', 'issue-open']) expect(screen.queryByTestId(at)).toBeNull();
+    for (const at of ['income-make-invoice', 'income-not-for-invoice', 'income-undo-write-off', 'issue-open']) expect(screen.queryByTestId(at)).toBeNull();
     expect(screen.queryByRole('button', { name: /add income|record/i })).toBeNull();
   });
 

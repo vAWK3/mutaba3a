@@ -1,5 +1,6 @@
 import { Prisma, type PeopleEventType, type PrismaClient } from '@prisma/client';
-import { peopleEventOfChange } from '../platform/people/events.js';
+import { PEOPLE_EVENT_NAMES, peopleEventOfChange } from '../platform/people/events.js';
+import { recordPartnerEvents } from './prisma-partner-events.js';
 import { auditRows } from './prisma.js';
 import type { AuditEventInput, DirectoryEmployeeRecord, DirectoryPatch, DirectoryWriteResult, PeopleRepository } from './ports.js';
 
@@ -12,9 +13,20 @@ export type Tx = Prisma.TransactionClient;
 
 const isUniqueViolation = (err: unknown): boolean => err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
 
-/** The feed row, in the same transaction as the change: ids and a type only. */
-export const recordPeopleEvent = (tx: Tx, organizationId: string, employeeId: string, type: PeopleEventType, at: Date) =>
-  tx.peopleEvent.create({ data: { organizationId, employeeId, type, occurredAt: at } });
+/**
+ * The feed row and the connected apps' notices (MUT-1822), in the same transaction as the change: ids and a type only.
+ * The notice's version is the feed row's `seq`: it only grows, and two changes of one employee are ordered by its row lock.
+ */
+export async function recordPeopleEvent(tx: Tx, organizationId: string, employeeId: string, type: PeopleEventType, at: Date): Promise<void> {
+  const { seq } = await tx.peopleEvent.create({ data: { organizationId, employeeId, type, occurredAt: at }, select: { seq: true } });
+  await recordPartnerEvents(tx, { organizationId, type: PEOPLE_EVENT_NAMES[type], version: seq, entityId: employeeId, at });
+}
+
+/** Who already holds the ID number; asked after the unique key refused a write, so outside its transaction. */
+export async function holderOfIdNumber(db: PrismaClient, organizationId: string, idNumberDigest: string | null | undefined): Promise<DirectoryEmployeeRecord | null> {
+  if (!idNumberDigest) return null;
+  return db.directoryEmployee.findFirst({ where: { organizationId, idNumberDigest, deletedAt: null } });
+}
 
 const toDirectoryEmployee = (row: DirectoryEmployeeRecord): DirectoryEmployeeRecord => ({ ...row });
 
@@ -31,7 +43,7 @@ export function prismaPeople(client: () => PrismaClient): PeopleRepository {
         });
         return { kind: 'ok', employee: toDirectoryEmployee(created) };
       } catch (err) {
-        if (isUniqueViolation(err)) return { kind: 'duplicate_id' };
+        if (isUniqueViolation(err)) return { kind: 'duplicate_id', existing: await holderOfIdNumber(client(), fields.organizationId, fields.idNumberDigest) };
         throw err;
       }
     },
@@ -49,7 +61,7 @@ export function prismaPeople(client: () => PrismaClient): PeopleRepository {
           return { kind: 'ok', employee: toDirectoryEmployee(row) };
         });
       } catch (err) {
-        if (isUniqueViolation(err)) return { kind: 'duplicate_id' };
+        if (isUniqueViolation(err)) return { kind: 'duplicate_id', existing: await holderOfIdNumber(client(), input.organizationId, input.patch.idNumberDigest) };
         throw err;
       }
     },

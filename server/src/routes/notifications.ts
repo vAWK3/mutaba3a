@@ -22,7 +22,7 @@ const errorResponse = (description: string) => ({ description, content: { 'appli
 
 const TargetSchema = z
   .object({
-    type: z.enum(['thread', 'request', 'receipts', 'period', 'accountant', 'document', 'business_papers', 'budget', 'expense', 'expense_queue']).openapi({ description: 'MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.599.0-mut2525.' }),
+    type: z.enum(['thread', 'request', 'receipts', 'period', 'accountant', 'document', 'business_papers', 'budget', 'expense', 'expense_queue']).openapi({ description: 'MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.603.0-mut2525.' }),
     threadId: z.string().uuid().optional(),
     requestId: z.string().uuid().optional(),
     profileId: z.string().uuid().optional(),
@@ -36,12 +36,12 @@ const ItemSchema = z
   .object({
     id: z.string().openapi({ description: '`<kind>:<sourceId>`; the id the read route takes.' }),
     kind: z.enum(['message', 'inquiry', 'request', 'reminder']),
-    reminderKind: z.enum(['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided']).nullable().openapi({ description: 'For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote\'s number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don\'t know. MUT-2012: `business_paper_expiring` (subject: the paper\'s kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.599.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.' }),
+    reminderKind: z.enum(['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided']).nullable().openapi({ description: 'For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote\'s number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don\'t know. MUT-2012: `business_paper_expiring` (subject: the paper\'s kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.603.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.' }),
     profileId: z.string().uuid().nullable(),
     profileName: z.string().nullable(),
     subject: z.string().nullable().openapi({ description: 'An accountant’s name (message, inquiry, request, and since MUT-2084 the `accountant_accepted` reminder) or a period key (`period_ready`, `receipts_asked`). Never an amount or a document’s text.' }),
-    count: z.number().int().positive().optional().openapi({ description: 'MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.599.0-mut2525.' }),
-    decision: z.enum(['APPROVED', 'REJECTED']).optional().openapi({ description: 'MUT-2525: `expense_decided` only. Since 1.599.0-mut2525.' }),
+    count: z.number().int().positive().optional().openapi({ description: 'MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.603.0-mut2525.' }),
+    decision: z.enum(['APPROVED', 'REJECTED']).optional().openapi({ description: 'MUT-2525: `expense_decided` only. Since 1.603.0-mut2525.' }),
     at: z.string().datetime(),
     read: z.boolean(),
     target: TargetSchema,

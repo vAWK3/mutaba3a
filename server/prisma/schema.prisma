@@ -336,6 +336,7 @@ model Organization {
   quoteLinks                 QuoteLink[]
   quoteAcceptances           QuoteAcceptance[]
   quoteChangeRequests        QuoteChangeRequest[]
+  deliveryNoteMarks          DeliveryNoteMark[]
   quoteDrafts                QuoteDraft[]
   /// MUT-2012: standard business papers and their share links.
   businessPapers             BusinessPaper[]
@@ -3534,6 +3535,19 @@ model QuoteAcceptance {
 
   @@index([organizationId])
   @@map("quote_acceptances")
+}
+
+/// MUT-2568 (ADR-770): a delivery note marked "not for invoice". Beside the note, which never changes; making its invoice clears it.
+model DeliveryNoteMark {
+  documentId     String       @id @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// A plain id (PURGE_UNKEYED_USER_COLUMNS).
+  markedByUserId String?      @db.Uuid
+  markedAt       DateTime
+
+  @@index([organizationId])
+  @@map("delivery_note_marks")
 }
 
 /// MUT-2545 (ADR-764): what a customer asked to change on a quote's link: a short note on the round they read. Never changed.

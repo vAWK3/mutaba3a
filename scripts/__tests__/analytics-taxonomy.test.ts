@@ -548,8 +548,12 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.273.0': 'a3be3129350ddb9021da46c0419b3072efd3a071776968bcc197c20a20743ae4',
   // MUT-2510 (epic MUT-2509): the phone's new navigation, every event of the epic (nav_bar_opened and app_opened gain the places; add_menu_*, waiting_*, notification_opened and the flows'; waiting_opened reaches the phone). The phone's fixture must carry the same bytes. Numbered 2.276.0: 2.274.0 is MUT-2546's and 2.275.0 is kept free.
   '2.276.0': '58129fe292c5353cac80b8288dedd6c4a41e35336096cf1c6f8c875055adf28a',
+  // MUT-2568: delivery_note_mark_changed (portal). 2.277.0 is another ticket's.
+  '2.278.0': '107a191fb6f7b5a23832eee60ac87b69c1701d97706394fe1611925d8b64bb38',
+  // MUT-2546 (epic MUT-2445): the search over every page (portal_search_opened, _answered, _result_opened), portal only. The phone's fixture must carry the same bytes.
+  '2.279.0': '466ede54f8a61f03ebb72e8cadd47bb6d0cfafb2230e9862e0c41a11ebd77a34',
   // MUT-2525 (epic MUT-2509): moment_shown and moment_answered gain push_approvals_waiting and push_expense_decided. The phone's fixture is re-synced in MUT-2526.
-  '2.277.0': 'b5fa1d6c8734351c39fe4bd03fb29d879163a0c6e0c3ad5ec913915bef420017',
+  '2.280.0': '3891daa1273d733f38932fd02531a542eb51742983b5ae572bb9b56b9023b1f4',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -762,6 +766,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-2540, MUT-2541 (contract 2.266.0): the portal's sidebar and + menu.
       nav_place_opened: ['portal'],
       create_menu_opened: ['portal'],
+      // MUT-2546 (contract 2.279.0): the search over every page.
+      portal_search_opened: ['portal'],
+      portal_search_answered: ['portal'],
+      portal_search_result_opened: ['portal'],
       // MUT-2542 (contract 2.268.0): Waiting for you.
       // MUT-2510 (contract 2.276.0): the phone sends it too.
       waiting_opened: ['portal', 'ios', 'android'],
@@ -1144,6 +1152,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       receipts_selected_downloaded: ['portal'],
       receipts_zip_refused: ['portal'],
       receivable_write_off_undone: ['portal', 'ios', 'android'],
+      delivery_note_mark_changed: ['portal'],
       receivable_written_off: ['portal', 'ios', 'android'],
       reminder_opened: ['ios', 'android'],
       reminder_settings_changed: ['portal', 'ios', 'android'],
