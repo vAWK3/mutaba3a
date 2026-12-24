@@ -173,6 +173,7 @@ function Body({ view, token, invite, email, hasClients, onSignup, onOutcome, onR
         <section className="hp-two-panel-form" data-state="ceiling">
           <h1>{t('hosted.accountantInvite.ceiling.title')}</h1>
           <p className="hp-setup-lead">{t('hosted.accountantInvite.ceiling.body', { email: SUPPORT_EMAIL })}</p>
+          <HomeButton />
         </section>
       );
     case 'signInToContinue':
@@ -180,7 +181,8 @@ function Body({ view, token, invite, email, hasClients, onSignup, onOutcome, onR
         <section className="hp-two-panel-form">
           <h1>{t('hosted.accountantInvite.signInToContinue.title')}</h1>
           <p className="hp-setup-lead">{t('hosted.accountantInvite.signInToContinue.body', { profile: invite?.profileName ?? '' })}</p>
-          <SignInToAccept />
+          {/* MUT-2553: the invitation is used up, so signing in goes to the book it opened, not back to the link */}
+          <SignInToAccept next={`/client-books/${view.profileId}`} />
         </section>
       );
   }
@@ -197,10 +199,10 @@ function InviteHeading({ invite }: { invite: AccountantInviteCheck }) {
 }
 
 /** The sign-in round trip comes back here; the token waits in this tab's storage. */
-function SignInToAccept({ secondary = false }: { secondary?: boolean }) {
+function SignInToAccept({ secondary = false, next = INVITE_PATH }: { secondary?: boolean; next?: string }) {
   const { t } = useLanguage();
   return (
-    <Link to="/sign-in" search={{ next: INVITE_PATH }} className={`btn ${secondary ? 'btn-secondary' : 'btn-primary'} btn-md hp-block`}>
+    <Link to="/sign-in" search={{ next }} className={`btn ${secondary ? 'btn-secondary' : 'btn-primary'} btn-md hp-block`}>
       {t('hosted.accountantInvite.signIn')}
     </Link>
   );
@@ -222,6 +224,15 @@ function SignedOutInvite({ invite, onSignup }: { invite: AccountantInviteCheck; 
   );
 }
 
+function HomeButton() {
+  const { t } = useLanguage();
+  return (
+    <Link to="/" className="btn btn-secondary btn-md hp-block">
+      {t('hosted.accountantInvite.mismatch.back')}
+    </Link>
+  );
+}
+
 function GoneCard() {
   const { t } = useLanguage();
   return (
@@ -229,6 +240,7 @@ function GoneCard() {
       <Scene name="link-closed" motion="drop-in" />
       <h1>{t('hosted.accountantInvite.gone.title')}</h1>
       <p className="hp-setup-lead">{t('hosted.accountantInvite.gone.body')}</p>
+      <HomeButton />
     </section>
   );
 }
@@ -413,7 +425,7 @@ function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invit
     } catch {
       // The account exists now: never a second signup
       forgetInviteForTab();
-      onOutcome({ kind: 'signInToContinue' });
+      onOutcome({ kind: 'signInToContinue', profileId });
     }
   }
 

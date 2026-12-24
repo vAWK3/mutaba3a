@@ -24,7 +24,7 @@ export type InviteView =
   /** 409 ACCOUNT_EXISTS from the signup: sign in and accept instead. */
   | { kind: 'exists' }
   /** The account was made, but signing in after failed (a network blip): sign in to continue, never a second signup. */
-  | { kind: 'signInToContinue' }
+  | { kind: 'signInToContinue'; profileId: string }
   /** MUT-565 (402 ACCOUNTANT_PLAN_REQUIRED, SL6): the free client books are used; the invite stays open. */
   | { kind: 'needsPlan'; freeLimit: number | null; inviteExpiresAt: string | null }
   /** MUT-565 (409 CLIENT_BOOKS_CEILING): the plan's ceiling; contact us. */
