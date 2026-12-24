@@ -1,4 +1,4 @@
-import { csvDocument, type CsvCell } from '../../lib/csv';
+import { csvDocument, type CsvCell } from '../../../server/src/period-pack/csv';
 import type { CustomerStatement, StatementLine } from '../api/client';
 import { isZeroDecimal } from './DecimalAmount';
 
