@@ -13,6 +13,12 @@ import react from '@vitejs/plugin-react';
 const TZ = process.env.TZ || 'Asia/Jerusalem';
 
 /**
+ * MUT-817: Node 25 and later define their own `localStorage`, which hides jsdom's and fails every test that uses it.
+ * CI and `.nvmrc` stay on Node 22; this keeps the suite usable on a newer one.
+ */
+const WITHOUT_NODE_WEB_STORAGE = Number(process.versions.node.split('.')[0]) >= 25 ? ['--no-experimental-webstorage'] : [];
+
+/**
  * Coverage floors (MUT-24 §C). `npm run test:coverage`, and so web-ci.yml,
  * fails below them. Global numbers are the measured run floored to a whole
  * percent: raise them when coverage rises, never lower them to land a change.
@@ -74,6 +80,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.{test,spec}.{ts,tsx}', 'scripts/**/*.{test,spec}.ts'],
     env: { TZ },
+    execArgv: WITHOUT_NODE_WEB_STORAGE,
     coverage: {
       provider: 'v8',
       // json-summary feeds web-ci.yml's job summary (scripts/coverage-summary.ts).

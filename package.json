@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.23.0",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "SENTRY_ENABLED=${SENTRY_ENABLED:-false} POSTHOG_ENABLED=${POSTHOG_ENABLED:-false} vite",
     "dev:web": "SENTRY_ENABLED=${SENTRY_ENABLED:-false} POSTHOG_ENABLED=${POSTHOG_ENABLED:-false} vite --mode web",
@@ -14,7 +17,7 @@
     "seo:test": "node --test scripts/prerender/__tests__/*.test.mjs",
     "build:hosted": "tsc -b && vite build --mode hosted",
     "lint": "eslint . && npm run i18n:glossary",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.hosted.json && tsc --noEmit -p tsconfig.hosted-local.json",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.hosted.json && tsc --noEmit -p tsconfig.hosted-local.json && tsc --noEmit -p tsconfig.scripts.json",
     "preview": "vite preview",
     "preview:web": "vite preview --mode web --outDir dist-web",
     "preview:hosted": "vite preview --mode hosted --outDir dist-hosted",

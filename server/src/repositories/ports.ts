@@ -1237,6 +1237,8 @@ export interface CreateProjectInput {
   startOn?: IsoDate | null;
   endOn?: IsoDate | null;
   notes?: string | null;
+  /** MUT-1461: a person's name: refused with UniqueViolation when an active project of the same customer has it, checked in the write. Malafat's and an import's names may repeat. */
+  nameUnique?: boolean;
 }
 
 /**
@@ -1254,6 +1256,8 @@ export interface UpdateProjectPatch {
   startOn?: IsoDate | null;
   endOn?: IsoDate | null;
   notes?: string | null;
+  /** MUT-1461: as on `CreateProjectInput`, for a new `name`. */
+  nameUnique?: boolean;
 }
 
 /** MUT-1456: one entry a project's entries call can move, by kind. */

@@ -14,13 +14,8 @@ import { describe, expect, it } from 'vitest';
 const BASELINE: Readonly<Record<string, number>> = {
   // The passkey mark: the set has no passkey icon (needs passkey icon, Claude Design).
   'components/Icons.tsx': 1,
-  // Drawn icons that have a set equivalent or need ordering (tech debt).
-  'components/IncomeCaptureDrawer.tsx': 1,
-  'components/expenseForm/ExpenseVatRow.tsx': 1,
-  'components/CodeReveal.tsx': 2,
-  'components/SaveMoment/SaveMoment.tsx': 1,
+  // Claude Design's VAT period icons (MUT-783): the generated set can't hold a drawing mirrored for right to left.
   'components/VatIcons.tsx': 6,
-  'moments/TipFrame.tsx': 1,
   // Illustration and motion, not icons.
   'components/ActivatingMotion.tsx': 1,
   'pages/auth/WelcomePage.tsx': 1,

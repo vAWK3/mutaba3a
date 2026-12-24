@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { ChevronIcon } from '../../../components/icons/generated';
 import { Select } from '../../../components/ui/Input';
 import { useLanguage } from '../../../lib/i18n/core';
 import { formatDecimal } from '../../format/DecimalAmount';
@@ -52,9 +53,7 @@ export function ExpenseVatRow({ amount, currency, treatmentField, rateField, rat
   return (
     <div className="form-group hp-expense-vat" data-testid="expense-vat">
       <button type="button" className="form-disclosure" aria-expanded={open} aria-controls={detailsId} onClick={() => setToggled(!open)}>
-        <svg className="form-disclosure-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" d="m9 5 7 7-7 7" />
-        </svg>
+        <ChevronIcon size={12} className="form-disclosure-chevron" />
         <span className="form-disclosure-label">{t('hosted.expenses.vat.row')}</span>
         {!open && (
           <span className="form-disclosure-summary" data-testid="expense-vat-summary">

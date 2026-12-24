@@ -1,13 +1,10 @@
-<<<<<<< HEAD
 ## 2026-12-24 - A due date on money already received is refused (MUT-821, API 1.575.0-mut821)
-=======
 ## 2026-12-24 - Quotes and statements drop the "not a tax document" line (MUT-2098)
 - Why: the reader already knows what the document is, and no law asks for the line there.
 - Removed: the quote's PDF notice, share page line and issue-drawer note; the statement PDF's and share page's lines (ar, en, he). The transaction invoice keeps its notice.
 - Files: server/src/issuing, server/src/statements/pdf, src/hosted (issue drawer, quote and statement pages, i18n), qa specs.
 
 ## 2026-12-24 - A due date on money already received is refused (MUT-821, API 1.569.0-mut821)
->>>>>>> feature/mut-2098-notice-lines
 - Why: `POST /v1/income` and filing an inbox entry accepted `dueDate` with `kind: received` and dropped it silently.
 - Changed: 422 VALIDATION_FAILED on `dueDate`. No client sends the pair. Removed two exports only tests used (`sessionScopes`, `sessionAccess`).
 - Files: server/src/{schemas,app}.ts, auth/writability.ts and tests.
@@ -25,6 +22,18 @@
 - Why: statements are live for everyone and the landing did not say so.
 - Added: one chapter after receipts, ar/en/he, no art (none delivered). Claims only upload, row by row reading, a business per row and Confirm.
 - Files: src/pages/landing/{LandingPage.tsx,__tests__/LandingPage.test.tsx}, src/lib/i18n/translations/*/landing.json.
+## 2026-12-24 - Upkeep batch 3, first half (MUT-945, 913, 817, 1461, 929, 1471)
+- MUT-945: migration 20261224150000_mut945_drop_receivable_number_trigger drops the trigger that numbered receivables for the revision before MUT-478. A missing number is now refused.
+- MUT-913: `npm run typecheck` also checks `scripts/*.ts` (tsconfig.scripts.json).
+- MUT-817: `.nvmrc` and `engines` say Node 22; on Node 25+ the root tests turn off Node's own localStorage, which hid jsdom's.
+- MUT-1461: a person's project name is checked again inside the write, under the customer's row lock (`nameUnique`; create, rename, bring back), so two people can't make "Website" twice for one customer. Malafat's names may still repeat. An office's hidden fee matter no longer holds a name.
+- MUT-929: one `intervalOfLookupKey` (billing/plans.ts) instead of three copies; a test holds every price we sell to it.
+- MUT-1471: the portal's inline chevrons, copy, check and close glyphs come from the icon set. Left: the passkey mark, which the set doesn't have yet.
+
+## 2026-12-24 - Analytics contract 2.260.0: the phone's statements archive events (MUT-2347)
+- `statement_view_changed`, `statement_preview_opened`, `statement_file_opened`, `statement_deleted` gain `ios` and `android`; views `shelves` and `page`; `place` and `source` gain `page`. The phone's screens (MUT-1497) send them.
+- Files: docs/analytics/events.json, scripts/__tests__/analytics-taxonomy.test.ts.
+
 ## 2026-12-24 - Server and local store (MUT-2452, epic MUT-2445, ADR-750): Pay yourself, dark
 - Why: a sole trader's personal income is what they take from the business, and nothing recorded it.
 - Added: `/v1/own-withdrawals` (list, record, read, correct, undo), behind `OWN_WITHDRAWALS` (Terraform `own_withdrawals`, off by default; `VITE_OWN_WITHDRAWALS` signed out). API 1.573.0-mut2452, `own_withdrawals` in `/v1/me`. ⚠️ Migration `20261224143000_mut2452_own_withdrawals`: one new table.
