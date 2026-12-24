@@ -1924,6 +1924,45 @@
         "label": "طرق تسجيل مصروف"
       }
     },
+    "conversionsPlace": {
+      "search": "بحث في صرف العملات",
+      "add": "إضافة صرف عملات",
+      "gave": "دُفع",
+      "got": "استُلم",
+      "rate": "سعر الصرف",
+      "empty": "لا صرف عملات بعد.",
+      "deleted": "حُذف",
+      "undo": "تراجع",
+      "deleteFailed": "تعذّر الحذف. حاول مجددًا."
+    },
+    "statementsPlace": {
+      "add": "إضافة كشف حساب",
+      "search": "بحث في كشوف الحساب",
+      "toMatch": "للمطابقة",
+      "matched": "مطابَق",
+      "bankOrCard": "بنك أو بطاقة",
+      "bank": "بنك",
+      "card": "بطاقة ائتمان",
+      "month": "الشهر",
+      "empty": "لا كشوف حساب بعد.",
+      "openOriginal": "فتح الأصل",
+      "rowsToMatch": {
+        "zero": "{count} أسطر للمطابقة",
+        "one": "سطر واحد للمطابقة",
+        "two": "سطران للمطابقة",
+        "few": "{count} أسطر للمطابقة",
+        "many": "{count} سطرًا للمطابقة",
+        "other": "{count} سطر للمطابقة"
+      },
+      "countToMatch": {
+        "zero": "{count} للمطابقة",
+        "one": "{count} للمطابقة",
+        "two": "{count} للمطابقة",
+        "few": "{count} للمطابقة",
+        "many": "{count} للمطابقة",
+        "other": "{count} للمطابقة"
+      }
+    },
     "conversions": {
       "title": "صرف العملات",
       "record": "تسجيل عملية صرف",

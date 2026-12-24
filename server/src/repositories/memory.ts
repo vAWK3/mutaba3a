@@ -9830,6 +9830,11 @@ export class MemoryLedgerStore implements LedgerStore {
         const row = this.statementRowKeyMap.get(`${organizationId}:${h}`);
         return row ? [{ rowKeySha256: row.rowKeySha256, statementMonth: row.statementMonth, entryKind: row.entryKind }] : [];
       }),
+    rowEntries: async (organizationId, hashes) =>
+      hashes.flatMap((h) => {
+        const row = this.statementRowKeyMap.get(`${organizationId}:${h}`);
+        return row ? [{ rowKeySha256: row.rowKeySha256, entryKind: row.entryKind, entryId: row.entryId }] : [];
+      }),
     recordRowKeys: async (organizationId, rows, at) => {
       for (const row of rows) this.statementRowKeyMap.set(`${organizationId}:${row.rowKeySha256}`, { ...row, organizationId, confirmedAt: at });
     },

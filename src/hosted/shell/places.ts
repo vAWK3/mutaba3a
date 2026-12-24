@@ -21,7 +21,7 @@ export const PAGE_BUILT = {
   unassigned: false,
   quotes: false,
   cheques: true,
-  statements: false,
+  statements: true,
   suppliers: true,
   goals: false,
   year: false,

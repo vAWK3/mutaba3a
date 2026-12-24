@@ -3230,3 +3230,6 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 
 ## Budget (portal, MUT-1513)
 `src/hosted/pages/budget/`: `BudgetPage` (also drawn inside a client's books), `BudgetMonthView`, `BudgetBuilderDrawer`, `BudgetLineDrawer`, `BudgetApprove`, `BudgetAmount` (an amount with its currency), `budgetRules.ts` (pure page rules), `useBudgetNames.ts` (a line's name from its category, customer or project). `src/hosted/data/budgetQueries.ts` holds every read and write. `src/hosted/components/FiscalYearRow.tsx` is the financial-year row of Profile › Details. Server: `server/src/budgets/` (`months`, `amounts`, `vs-actual`, `suggest` are pure) and `server/src/expenses/seed.ts` `seedCategoriesIfEmpty`.
+
+## StatementsPlacePage, StatementDrop, StatementRows, ConversionsPlacePage, useHeldDelete (MUT-2550)
+`src/hosted/pages/statements/` and `pages/conversions/`. The two places behind `portal_nav`. `StatementDrop` is the drop zone both Statements pages use; `StatementRows({ readId })` a confirmed statement's rows with their records; `useHeldDelete(profileId)` delete with Undo as a held write.

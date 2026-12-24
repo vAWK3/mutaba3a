@@ -267,3 +267,24 @@ test('A statement row links to a To-review receipt: "Receipt · date" in the Ent
     await expect.poll(() => api.calls('POST', /\/confirm$/).length).toBe(1);
   });
 });
+
+test('Statements as a place: rows to match, and a matched statement with what each row became', { tag: '@portal.statements.place' }, async ({ page, step }) => {
+  const api = new StatementsApi({ archive: true, nav: true });
+  const list = page.getByRole('table', { name: 'Statements' });
+
+  await step('Open Statements: the waiting one says how many rows are to match', async () => {
+    await api.open(page, `/p/${PROFILE}/statements`);
+    await expect(list).toContainText('to match');
+    await expect(list).toContainText('Matched');
+  });
+
+  await step('Choose Matched and open the matched statement', async () => {
+    await page.getByRole('tab', { name: 'Matched' }).click();
+    await list.getByRole('row').nth(1).getByRole('link').first().click();
+    await expect(page).toHaveURL(new RegExp(`/statements/${ARCHIVED_ID}$`));
+    const rows = page.getByRole('table', { name: 'Statement rows' });
+    await expect(rows).toContainText('Super-Pharm');
+    await expect(rows).toContainText('Skip');
+    await expect(page.getByRole('button', { name: 'Open the original' })).toBeVisible();
+  });
+});

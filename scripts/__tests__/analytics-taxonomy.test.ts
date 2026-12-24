@@ -535,6 +535,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.265.0': 'e84a1c93c066f7d17d3a2386d1dc5a077a99ad3e759737d80c58d3d32141c273',
   // MUT-2540, MUT-2541: the portal's sidebar and + menu (nav_place_opened, create_menu_opened; more_item_opened and quick_entry_completed gain the + entries and entry_point plus; profile_settings_opened.entry gains business).
   '2.266.0': '926c02fb428e6a9088dc4349e24260e88bf981844063f303a95e48c7e1923d40',
+  // MUT-2550 (epic MUT-2445): the Statements and Currency exchange places.
+  '2.267.0': 'f8f4957f34728495644f4012575c0a0d774de1f90748702b9a10c38552a8044c',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -889,6 +891,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       cheque_details_added: ['portal', 'ios', 'android'],
       cheque_state_changed: ['portal', 'ios', 'android'],
       cheques_to_clear_opened: ['portal', 'ios', 'android'],
+      statements_list_opened: ['portal'],
+      statement_rows_opened: ['portal'],
+      conversion_delete_undone: ['portal'],
       suppliers_list_opened: ['portal'],
       supplier_added: ['portal'],
       bill_receipt_added: ['portal', 'ios', 'android'],

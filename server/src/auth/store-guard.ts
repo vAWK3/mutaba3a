@@ -1670,6 +1670,8 @@ export const STORE_ACCESS: StoreAccess = {
     choices: { read: 'expenses' },
     saveChoices: { write: 'expenses' },
     priorRowKeys: { read: 'expenses' },
+    // MUT-2550: a confirmed statement opened again: what each row became.
+    rowEntries: { read: 'expenses' },
     recordRowKeys: { write: 'expenses' },
     accountTails: { read: 'expenses' },
     // MUT-1472: which card or bank account the statement is from.

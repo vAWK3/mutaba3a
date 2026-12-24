@@ -183,7 +183,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.581.0-mut2551
+  version: 1.582.0-mut2550
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -35329,6 +35329,87 @@ components:
         - total
         - currency
         - hasFile
+    StatementRows:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              rowKey:
+                type: string
+              date:
+                type: string
+              description:
+                type: string
+              amountMinor:
+                type: string
+              currency:
+                type: string
+                enum:
+                  - ILS
+                  - USD
+                  - EUR
+                  - JOD
+              outcome:
+                type: string
+                nullable: true
+                enum:
+                  - expense
+                  - income
+                  - link
+                  - skip
+                  - null
+              record:
+                $ref: "#/components/schemas/StatementRowRecord"
+            required:
+              - rowKey
+              - date
+              - description
+              - amountMinor
+              - currency
+              - outcome
+              - record
+      required:
+        - rows
+    StatementRowRecord:
+      type: object
+      nullable: true
+      properties:
+        kind:
+          type: string
+          enum:
+            - expense
+            - income
+        id:
+          type: string
+          format: uuid
+        profileId:
+          type: string
+          format: uuid
+        date:
+          type: string
+        name:
+          type: string
+          nullable: true
+        amountMinor:
+          type: string
+        currency:
+          type: string
+          enum:
+            - ILS
+            - USD
+            - EUR
+            - JOD
+      required:
+        - kind
+        - id
+        - profileId
+        - date
+        - name
+        - amountMinor
+        - currency
     UpdateStatementReadRequest:
       type: object
       properties:
@@ -89138,6 +89219,59 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bank-statements/reads/{readId}/rows:
+    get:
+      tags:
+        - Bank statements
+      summary: A confirmed statement’s rows and the record each became (MUT-2550)
+      description: "Every row, oldest first: `outcome` is what Confirm did (null when nothing is stored for it) and `record` the expense or income it became or was linked to, null for a skipped row, a record since deleted, and a profile the caller no longer writes expenses in (the upload’s is always read). 409 STATEMENT_NOT_CONFIRMED before Confirm. 403 ROLE_NOT_PERMITTED for a firm’s submitter."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: readId
+          in: path
+      responses:
+        "200":
+          description: The rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatementRows"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
           content:
             application/json:
               schema:

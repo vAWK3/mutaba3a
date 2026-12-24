@@ -51426,6 +51426,92 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/bank-statements/reads/{readId}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A confirmed statement’s rows and the record each became (MUT-2550)
+         * @description Every row, oldest first: `outcome` is what Confirm did (null when nothing is stored for it) and `record` the expense or income it became or was linked to, null for a skipped row, a record since deleted, and a profile the caller no longer writes expenses in (the upload’s is always read). 409 STATEMENT_NOT_CONFIRMED before Confirm. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    readId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The rows */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementRows"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/bank-statements/reads/{readId}/choices": {
         parameters: {
             query?: never;
@@ -101583,6 +101669,32 @@ export interface components {
             /** @description The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.379.0-mut1495 (its file went at Confirm). */
             hasFile: boolean;
         };
+        StatementRows: {
+            rows: {
+                rowKey: string;
+                date: string;
+                description: string;
+                amountMinor: string;
+                /** @enum {string} */
+                currency: "ILS" | "USD" | "EUR" | "JOD";
+                /** @enum {string|null} */
+                outcome: "expense" | "income" | "link" | "skip" | null;
+                record: components["schemas"]["StatementRowRecord"];
+            }[];
+        };
+        StatementRowRecord: {
+            /** @enum {string} */
+            kind: "expense" | "income";
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            profileId: string;
+            date: string;
+            name: string | null;
+            amountMinor: string;
+            /** @enum {string} */
+            currency: "ILS" | "USD" | "EUR" | "JOD";
+        } | null;
         UpdateStatementReadRequest: {
             /**
              * Format: uuid

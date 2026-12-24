@@ -26,6 +26,8 @@ const DESTINATION_OF_SEGMENT: Record<string, Destination> = {
   payments: 'income',
   documents: 'income',
   expenses: 'expenses',
+  // MUT-2550: Statements' own place, in the sidebar; the pill reaches the same list from Expenses
+  statements: 'expenses',
   // MUT-2251: a supplier's page lights Expenses.
   vendors: 'expenses',
   // MUT-1062: Books check is a tab after Receipts, so Expenses stays lit

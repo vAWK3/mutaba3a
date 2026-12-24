@@ -8031,6 +8031,11 @@ export class PrismaLedgerStore implements LedgerStore {
       const rows = await this.prisma.bankStatementRowKey.findMany({ where: { organizationId, rowKeySha256: { in: [...hashes] } } });
       return rows.map((r) => ({ rowKeySha256: r.rowKeySha256, statementMonth: r.statementMonth, entryKind: r.entryKind as StatementRowKeyRecord['entryKind'] }));
     },
+    rowEntries: async (organizationId, hashes) => {
+      if (hashes.length === 0) return [];
+      const rows = await this.prisma.bankStatementRowKey.findMany({ where: { organizationId, rowKeySha256: { in: [...hashes] } } });
+      return rows.map((r) => ({ rowKeySha256: r.rowKeySha256, entryKind: r.entryKind as StatementRowKeyRecord['entryKind'], entryId: r.entryId }));
+    },
     recordRowKeys: async (organizationId, rows, at) => {
       for (const row of rows) {
         const data = { statementMonth: row.statementMonth, entryKind: row.entryKind, entryId: row.entryId, confirmedAt: at };

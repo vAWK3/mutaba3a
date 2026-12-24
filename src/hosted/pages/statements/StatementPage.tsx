@@ -18,6 +18,7 @@ import {
   UNDO_WINDOW_MS,
   useConfirmStatement,
   useNeedsReceipt,
+  useOpenStatementFile,
   useSaveChoices,
   useStatement,
   useUndoStatement,
@@ -62,6 +63,8 @@ import { useProfile, useWriteGate } from '../../session/me';
 import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader } from '../views/shared';
 import { canWriteStatements } from './rules';
+import { StatementRows } from './StatementRows';
+import { statementsPath, useStatementsPlace } from './statementsPlace';
 import './statements.css';
 
 /**
@@ -76,6 +79,7 @@ export function StatementPage({ readId }: { readId: string }) {
   const profile = useProfile();
   const { t } = useLanguage();
   const read = useStatement(profile.id, readId);
+  const place = useStatementsPlace(profile);
   const fromClaude = isFromClaude(read.data);
   // MUT-1391: counted once per visit, while it still waits.
   const waits = fromClaude && read.data?.status !== 'CONFIRMED';
@@ -89,9 +93,13 @@ export function StatementPage({ readId }: { readId: string }) {
     <>
       {fromClaude ? (
         <PageHeader title={t('hosted.review.title')} back={{ to: `/p/${profile.id}/review`, label: t('hosted.review.title') }} />
+      ) : place ? (
+        <PageHeader help="statements" title={t('hosted.statements.title')} back={{ to: statementsPath(profile.id, true), label: t('hosted.statements.back') }}>
+          {read.data?.hasFile && <OpenOriginal readId={readId} />}
+        </PageHeader>
       ) : (
         <>
-          <PageHeader help="statements" title={t('hosted.destinations.expenses')} back={{ to: `/p/${profile.id}/expenses/statements`, label: t('hosted.statements.back') }} />
+          <PageHeader help="statements" title={t('hosted.destinations.expenses')} back={{ to: statementsPath(profile.id, false), label: t('hosted.statements.back') }} />
           <ExpensesNav active={null} />
         </>
       )}
@@ -173,9 +181,48 @@ function Failure({ read }: { read: StatementRead }) {
   );
 }
 
+/** MUT-2550: the statement's own file, from its page. */
+function OpenOriginal({ readId }: { readId: string }) {
+  const profile = useProfile();
+  const { t } = useLanguage();
+  const open = useOpenStatementFile(profile.id);
+  return (
+    <>
+      <Button
+        variant="secondary"
+        size="sm"
+        isLoading={open.isPending}
+        onClick={() => {
+          void trackPortal('statement_file_opened', { place: 'row' });
+          open.mutate(readId);
+        }}
+      >
+        {t('hosted.statementsPlace.openOriginal')}
+      </Button>
+      {open.isError && <span role="alert" className="hp-stmt-sub">{t('hosted.statements.openFailed')}</span>}
+    </>
+  );
+}
+
 function ConfirmedView({ read }: { read: StatementRead }) {
   const profile = useProfile();
   const { t } = useLanguage();
+  if (useStatementsPlace(profile) && !isFromClaude(read)) {
+    return (
+      <>
+        <div className="hp-stmt-head">
+          <h2>
+            <bdi>{titleOf(read, t)}</bdi>
+          </h2>
+          <Badge variant="success" size="sm">
+            {t('hosted.statementsPlace.matched')}
+          </Badge>
+          <NeedsReceiptLink profileId={profile.id} />
+        </div>
+        <StatementRows readId={read.id} />
+      </>
+    );
+  }
   return (
     <div className="hp-stmt-state">
       <strong>{titleOf(read, t)}</strong>
@@ -201,6 +248,7 @@ function NeedsReceiptLink({ profileId }: { profileId: string }) {
 function Summary({ read, result, at, onUndone }: { read: StatementRead; result: StatementConfirmResult; at: number; onUndone: () => void }) {
   const { t } = useLanguage();
   const profile = useProfile();
+  const place = useStatementsPlace(profile);
   const showToast = useToast();
   const undo = useUndoStatement(profile.id, read.id, isFromClaude(read));
   const [open, setOpen] = useState(() => Date.now() - at < UNDO_WINDOW_MS);
@@ -256,7 +304,7 @@ function Summary({ read, result, at, onUndone }: { read: StatementRead; result: 
             {t('hosted.review.title')}
           </Link>
         ) : (
-          <Link to={`/p/${profile.id}/expenses/statements`} className="hp-stmt-needs-link">
+          <Link to={statementsPath(profile.id, place)} className="hp-stmt-needs-link">
             {t('hosted.statements.back')}
           </Link>
         )}

@@ -67,6 +67,16 @@ export function useStatement(profileId: string, readId: string) {
   });
 }
 
+/** MUT-2550: a confirmed statement's rows, each with the record it became. */
+export function useStatementRows(profileId: string, readId: string) {
+  return useQuery({
+    queryKey: statementsKey(profileId, 'rows', readId),
+    queryFn: () => api.statementRows(profileId, readId),
+    select: (data) => data.rows,
+    staleTime: 0,
+  });
+}
+
 /** MUT-1473: link the statement to one of the profile's accounts, or add the suggested one and link it. */
 export function useLinkStatementAccount(profileId: string, readId: string) {
   const queryClient = useQueryClient();

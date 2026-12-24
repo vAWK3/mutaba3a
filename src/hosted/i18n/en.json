@@ -1816,6 +1816,37 @@
         "label": "Ways to log an expense"
       }
     },
+    "conversionsPlace": {
+      "search": "Search exchanges",
+      "add": "Add exchange",
+      "gave": "Gave",
+      "got": "Got",
+      "rate": "Rate",
+      "empty": "No exchanges yet.",
+      "deleted": "Deleted",
+      "undo": "Undo",
+      "deleteFailed": "Couldn't delete. Try again."
+    },
+    "statementsPlace": {
+      "add": "Add statement",
+      "search": "Search statements",
+      "toMatch": "To match",
+      "matched": "Matched",
+      "bankOrCard": "Bank or card",
+      "bank": "Bank",
+      "card": "Credit card",
+      "month": "Month",
+      "empty": "No statements yet.",
+      "openOriginal": "Open the original",
+      "rowsToMatch": {
+        "one": "{count} row to match",
+        "other": "{count} rows to match"
+      },
+      "countToMatch": {
+        "one": "{count} to match",
+        "other": "{count} to match"
+      }
+    },
     "conversions": {
       "title": "Currency exchange",
       "record": "Log exchange",

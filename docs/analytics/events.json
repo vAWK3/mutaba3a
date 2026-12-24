@@ -1,5 +1,5 @@
 {
-  "version": "2.266.0",
+  "version": "2.267.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2918,6 +2918,21 @@
         "to": { "type": "enum", "values": ["deposited", "cleared", "bounced", "returned", "in_hand", "issued"], "description": "The state it moved to (in_hand or issued after an undo)." },
         "undo": { "type": "boolean", "description": "MUT-1825 (contract 2.130.0): the change was an undo of an earlier one (deposit, clear, bounce or return); sent on every undo." }
       }
+    },
+    "statements_list_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2550 (epic MUT-2445, contract 2.267.0): the Statements place was opened, or its All / To match / Matched tab changed.",
+      "properties": {
+        "filter": { "type": "enum", "values": ["all", "to_match", "matched"], "description": "The tab shown." }
+      }
+    },
+    "statement_rows_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2550 (contract 2.267.0): a confirmed statement was opened again, showing each row and the record it became."
+    },
+    "conversion_delete_undone": {
+      "emitters": ["portal"],
+      "description": "MUT-2550 (contract 2.267.0): a currency exchange's delete was undone before it was sent."
     },
     "suppliers_list_opened": {
       "emitters": ["portal"],
