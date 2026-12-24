@@ -106,6 +106,8 @@ if (!url) {
     'integration_step_up_keys', 'step_up_jtis',
     // MUT-2339: the day of a person's last collections push goes with the person (PURGE_USER_COLUMNS).
     'collection_push_log',
+    // MUT-2398: Makhzan's webhooks hold ids and codes and go after 30 days; an office's reading numbers hold its id and two counters.
+    'makhzan_events', 'document_type_readings',
     // BAR-38: the person's Identity link goes with them (PURGE_USER_COLUMNS, ON DELETE CASCADE); no profile key.
     'barmajiyat_identities']);
 

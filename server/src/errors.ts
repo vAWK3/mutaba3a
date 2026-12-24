@@ -334,6 +334,8 @@ export const ERROR_CODES = {
   /** MUT-359: the Resend webhook has no signing secret on this server. */
   MAILER_NOT_CONFIGURED: 503,
   SMS_NOT_CONFIGURED: 503,
+  /** MUT-2398: no Makhzan address, key and webhook secret on this server, so its webhook has nobody to hear it. */
+  MAKHZAN_NOT_CONFIGURED: 503,
   /** MUT-360 D2: no job token on this server; /jobs/* refuses everything rather than compare an empty one. */
   JOBS_NOT_CONFIGURED: 503,
   /** MUT-1881: no service token for this partner app on this server; /partner/v1/* refuses everything. */

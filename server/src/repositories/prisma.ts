@@ -96,6 +96,7 @@ import { CLAIM_CODE_MAX_ATTEMPTS } from '../auth/claim-code.js';
 import { prismaRecordsExport } from './prisma-records-export.js';
 import { prismaScans, RESCAN_AFTER_COPY } from './prisma-scans.js';
 import { prismaBusinessPapers } from './prisma-business-papers.js';
+import { prismaDocumentRequests } from './prisma-document-requests.js';
 import { prismaRepeatSchedules, recordRepeatIssueTx } from './prisma-repeat.js';
 import { prismaQuoteDrafts } from './prisma-quote-drafts.js';
 import { PURGE_PROFILE_TABLES, PURGE_UNKEYED_USER_COLUMNS, PURGE_USER_COLUMNS, RETAINED_ISSUING_DOCUMENT_TABLES, RETAINED_ISSUING_PROFILE_TABLES, RETAINED_ISSUING_TABLES } from './prisma-purge-tables.js';
@@ -8001,6 +8002,8 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly payroll = prismaPayroll(() => this.prisma);
   /** MUT-2012: business papers and their links. */
   readonly businessPapers = prismaBusinessPapers(() => this.prisma);
+  /** MUT-2398: document requests through Makhzan. */
+  readonly documentRequests = prismaDocumentRequests(() => this.prisma);
   /** MUT-2323: collection files' decisions and their evidence. */
   readonly collectionCases = prismaCollectionCases(() => this.prisma);
   readonly caseEvidence = prismaCaseEvidence(() => this.prisma);
@@ -11199,7 +11202,7 @@ function toPilotEndNotice(row: Prisma.PilotEndNoticeGetPayload<object>): PilotEn
 
 /** MUT-992 (ADR-396): the attachment kinds the API serves; payroll's kinds share the table and are never these. */
 // MUT-2012: business papers' files share the table too.
-const API_FILE = { kind: { notIn: [...PAYROLL_FILE_KINDS, 'BUSINESS_PAPER', 'CASE_EVIDENCE'] } } satisfies Prisma.AttachmentWhereInput;
+const API_FILE = { kind: { notIn: [...PAYROLL_FILE_KINDS, 'BUSINESS_PAPER', 'CASE_EVIDENCE', 'REQUESTED_DOCUMENT'] } } satisfies Prisma.AttachmentWhereInput;
 
 /**
  * MUT-2547: a live, uploaded file on nothing: a paper (MUT-2176) that is on no issued document. Only papers: a cheque's

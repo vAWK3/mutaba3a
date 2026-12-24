@@ -45,10 +45,11 @@ import { INCOME_INVOICE_LIVE_STATUSES, matchesExpected, MemoryIncomeInvoices } f
 import { CLIENT_NAME_SCAN_MAX, clientByName } from '../income-invoices/match.js';
 import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
 import { MemoryBusinessPapers } from './memory-business-papers.js';
+import { MemoryDocumentRequests } from './memory-document-requests.js';
 import { MemoryReviews } from './memory-reviews.js';
 
 /** MUT-992, MUT-2012: payroll's files and business papers share the files map and are never an attachment's. */
-const notApiFile = (kind: string) => isPayrollKind(kind) || kind === 'BUSINESS_PAPER' || kind === 'CASE_EVIDENCE';
+const notApiFile = (kind: string) => isPayrollKind(kind) || kind === 'BUSINESS_PAPER' || kind === 'CASE_EVIDENCE' || kind === 'REQUESTED_DOCUMENT';
 import { MemoryRepeatSchedules } from './memory-repeat.js';
 import { MemoryQuoteDrafts } from './memory-quote-drafts.js';
 import { MemoryPeople } from './memory-people.js';
@@ -9246,6 +9247,8 @@ export class MemoryLedgerStore implements LedgerStore {
   }, (event) => this.partnerEventRows.record(event));
   /** MUT-2012: business papers over the same files map. */
   readonly businessPapers: MemoryBusinessPapers = new MemoryBusinessPapers(this.files, this.orgs);
+  /** MUT-2398: document requests through Makhzan over the same files map. */
+  readonly documentRequests: MemoryDocumentRequests = new MemoryDocumentRequests(this.files, this.orgs, this.businessPapers);
   /** MUT-2323: collection files' decisions and their evidence (files in the shared files map). */
   readonly collectionCases: MemoryCollectionCases = new MemoryCollectionCases(this.custs);
   readonly caseEvidence: MemoryCaseEvidence = new MemoryCaseEvidence(this.files, this.custs);
@@ -10645,6 +10648,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, link] of this.quoteLinkMap) if (deleted.has(link.organizationId)) this.quoteLinkMap.delete(key);
     for (const [key, acceptance] of this.quoteAcceptanceMap) if (deleted.has(acceptance.organizationId)) this.quoteAcceptanceMap.delete(key);
     this.businessPapers.dropOrganizations(deleted);
+    this.documentRequests.dropOrganizations(deleted);
     for (const [key, request] of this.quoteChangeRequestMap) if (deleted.has(request.organizationId)) this.quoteChangeRequestMap.delete(key);
     for (const [key, mark] of this.noteMarks) if (deleted.has(mark.organizationId)) this.noteMarks.delete(key);
     this.quoteDrafts.dropOrganizations(deleted);
@@ -10749,6 +10753,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const acceptance of this.quoteAcceptanceMap.values()) if (acceptance.recordedByUserId === id) acceptance.recordedByUserId = null;
     for (const mark of this.noteMarks.values()) if (mark.markedByUserId === id) mark.markedByUserId = null;
     this.businessPapers.forgetUser(id);
+    this.documentRequests.forgetUser(id);
     this.reviewDesk.forgetUser(id);
     this.repeatSchedules.forgetUser(id);
     this.quoteDrafts.forgetUser(id);

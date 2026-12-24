@@ -61,7 +61,7 @@ export interface ManualJournalTx extends JournalTx {
   balances(organizationId: string, to: string): Promise<Array<{ accountId: string; balance: bigint }>>;
 }
 
-export const isLinkableFileKind = (kind: string): boolean => !isPayrollKind(kind) && kind !== 'BUSINESS_PAPER' && kind !== 'CASE_EVIDENCE';
+export const isLinkableFileKind = (kind: string): boolean => !isPayrollKind(kind) && kind !== 'BUSINESS_PAPER' && kind !== 'CASE_EVIDENCE' && kind !== 'REQUESTED_DOCUMENT';
 
 const invalid = (message: string, details: Record<string, unknown>) => new ApiError('VALIDATION_FAILED', message, details);
 

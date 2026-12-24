@@ -56,6 +56,10 @@ export const OPERATOR_ONLY: readonly Listed[] = [
     methods: ['scans.claimNext', 'scans.failExhausted', 'scans.pinGeneration', 'scans.applyVerdict', 'scans.markFailed', 'scans.rescan', 'scans.report'],
   },
   {
+    reason: 'An accountant’s office reads its own list of document types and brings the copies on its clients in line: keyed by the office.',
+    methods: ['businessPapers.openTypesReading', 'businessPapers.applyTypesReading'],
+  },
+  {
     reason: 'The email reader writes to the profile its address belongs to.',
     methods: ['chequeIntakes.create'],
   },
@@ -65,7 +69,7 @@ export const OPERATOR_ONLY: readonly Listed[] = [
   },
   {
     reason: 'A sweep or clean-up job: it lists what is due across organizations, and each row names its own.',
-    methods: ['expenseReceipts.listUnhashed', 'expenseReceipts.listThumbnailBacklog', 'expenseReceipts.unfinishedUploadsBefore', 'expenseReceipts.dropUnfinishedUpload', 'inboundEmails.listHeld', 'inboundEmails.listHeldExpired', 'inboundEmails.listStuck', 'inboundEmails.deleteOutcomeRowsBefore', 'inboundEmails.deleteExpiredGmailConfirmations', 'payroll.listPurgeable', 'payroll.claimForPurge', 'payroll.listFileKeys', 'payroll.purgeEmployee', 'support.unsentThreadFilesBefore', 'vatPeriods.sweepTargets', 'vatPeriods.announce', 'vatPeriods.markFollowUpSent', 'booksCheck.settledBatchesWithoutRun', 'booksCheck.receiptsDuePurge', 'booksCheck.markReceiptPurged', 'shareLinks.deleteEndedViewers', 'businessPapers.expiringBy', 'businessPapers.markReminded', 'businessPapers.purgeOld', 'issuing.identityRows', 'issuing.reconcileIdentity', 'issuing.orphanedAllocationGrants', 'issuing.taxConnectionsEndingBetween', 'collectionPolicies.autoStartProfiles', 'collectionSequences.listOpen', 'caseEvidence.purgeOld', 'bankStatementReads.listAgentPushDue', 'bankStatementReads.claimAgentPush', 'bankStatementReads.releaseAgentPush', 'bankStatementReads.listExpired', 'incomeInvoices.listForCleanup', 'incomeInvoices.removeForCleanup', 'invoiceCopies.listHeld', 'invoiceCopies.listHeldExpired', 'invoiceCopies.listStuck', 'invoiceCopies.deleteRowsBefore'],
+    methods: ['expenseReceipts.listUnhashed', 'expenseReceipts.listThumbnailBacklog', 'expenseReceipts.unfinishedUploadsBefore', 'expenseReceipts.dropUnfinishedUpload', 'inboundEmails.listHeld', 'inboundEmails.listHeldExpired', 'inboundEmails.listStuck', 'inboundEmails.deleteOutcomeRowsBefore', 'inboundEmails.deleteExpiredGmailConfirmations', 'payroll.listPurgeable', 'payroll.claimForPurge', 'payroll.listFileKeys', 'payroll.purgeEmployee', 'support.unsentThreadFilesBefore', 'vatPeriods.sweepTargets', 'vatPeriods.announce', 'vatPeriods.markFollowUpSent', 'booksCheck.settledBatchesWithoutRun', 'booksCheck.receiptsDuePurge', 'booksCheck.markReceiptPurged', 'shareLinks.deleteEndedViewers', 'businessPapers.expiringBy', 'businessPapers.markReminded', 'businessPapers.purgeOld', 'documentRequests.claimFile', 'documentRequests.storeFile', 'documentRequests.settleFile', 'documentRequests.takeEvent', 'documentRequests.claimEvent', 'documentRequests.settleEvent', 'documentRequests.pruneEvents', 'documentRequests.dropUnsent', 'documentRequests.dropOrphans', 'issuing.identityRows', 'issuing.reconcileIdentity', 'issuing.orphanedAllocationGrants', 'issuing.taxConnectionsEndingBetween', 'collectionPolicies.autoStartProfiles', 'collectionSequences.listOpen', 'caseEvidence.purgeOld', 'bankStatementReads.listAgentPushDue', 'bankStatementReads.claimAgentPush', 'bankStatementReads.releaseAgentPush', 'bankStatementReads.listExpired', 'incomeInvoices.listForCleanup', 'incomeInvoices.removeForCleanup', 'invoiceCopies.listHeld', 'invoiceCopies.listHeldExpired', 'invoiceCopies.listStuck', 'invoiceCopies.deleteRowsBefore'],
   },
   {
     reason: 'Incoming mail: the worker files to the profile the address belongs to.',

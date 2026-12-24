@@ -1612,6 +1612,9 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-2400: the profile's copies of custom types; written beneath the guard by the route that checks the office's write.
     types: { read: 'attachments' },
     saveType: 'sessionOnly',
+    // MUT-2398: the office's list, across its clients; only the routes that check the office, and Makhzan's webhook.
+    openTypesReading: 'operator',
+    applyTypesReading: 'operator',
     put: 'sessionOnly',
     patch: 'sessionOnly',
     remove: 'sessionOnly',
@@ -1624,6 +1627,30 @@ export const STORE_ACCESS: StoreAccess = {
     purgeOld: 'operator',
     findLinkByDigest: 'operator',
     recordLinkOpen: 'operator',
+  },
+  /**
+   * MUT-2398 (ADR-774): documents an office asked for through Makhzan. Refused to every principal: the routes, which check
+   * the grant and the office, the webhook and the sweep run on the store beneath any guard.
+   */
+  documentRequests: {
+    start: 'operator',
+    abandon: 'operator',
+    get: 'operator',
+    listFor: 'operator',
+    counts: 'operator',
+    findByMakhzanId: 'operator',
+    applyReading: 'operator',
+    filesOf: 'operator',
+    claimFile: 'operator',
+    storeFile: 'operator',
+    settleFile: 'operator',
+    addToPapers: 'operator',
+    takeEvent: 'operator',
+    claimEvent: 'operator',
+    settleEvent: 'operator',
+    pruneEvents: 'operator',
+    dropUnsent: 'operator',
+    dropOrphans: 'operator',
   },
   quoteLinks: {
     create: { write: 'issuing' },
