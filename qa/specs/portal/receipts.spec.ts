@@ -1393,7 +1393,8 @@ test('Delete a To-review file from its review page: it leaves toward the next, a
 
   await step('the next file opens with "Document deleted" and Undo; nothing is sent yet', async () => {
     await expect(page).toHaveURL(new RegExp(`/receipts/${second}$`));
-    await expect(page.getByText('Document deleted')).toBeVisible();
+    // exact: the recording's caption quotes the words too
+    await expect(page.getByText('Document deleted', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
     expect(api.calls('DELETE', `/v1/receipts/${first}`)).toHaveLength(0);
   });
@@ -1449,8 +1450,11 @@ test('A zip the stream refuses sends the page back with the same receipts still 
   const names = ['sep-cafe.jpg', 'oct-taxi.jpg', 'nov-bezeq.jpg'];
 
   await step('pick three and press Download zip: the stream refuses and the page comes back', async () => {
-    // The refusal: the stream answers with the page and #download-error=FAILED, as the server does.
-    await page.route(/\/v1\/period-downloads\/stream$/, (route) => route.fulfill({ status: 303, headers: { location: `${BASE}/receipts#download-error=FAILED` } }));
+    // The refusal: the stream sends the browser back to the form's returnTo with #download-error=FAILED, as the server does.
+    await page.route(/\/v1\/period-downloads\/stream$/, (route) => {
+      const returnTo = new URLSearchParams(route.request().postData() ?? '').get('returnTo');
+      return route.fulfill({ status: 303, headers: { location: `${returnTo}#download-error=FAILED` } });
+    });
     for (const name of names) await checkbox(page, name).click();
     await bar(page).getByRole('button', { name: 'Download zip' }).click();
     await expect(bar(page).getByRole('alert')).toContainText('Couldn’t prepare the zip.');
@@ -1471,26 +1475,25 @@ test('A zip the stream refuses sends the page back with the same receipts still 
 });
 
 test('A card still being read turns from Reading… to its read on the gallery with no reload', { tag: '@portal.receipts.gallery-reading' }, async ({ page, step }) => {
-  const api = world();
+  // The fake API has no reader: the seeded card is being read for the first two list answers, then the read is done.
+  const card = { ...libraryReceipt(1, { filename: 'shufersal.jpg', mimeType: 'image/jpeg' }), reading: 'pending' as string | undefined };
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], categories: [groceries], receipts: [card] });
   let lists = 0;
   const reading = async () => {
-    // The first two answers say the first card is being read; then the read is done (the fake API has no reader).
     await page.route(/\/v1\/receipts(\?.*)?$/, async (route) => {
-      const res = await route.fetch();
-      const body = (await res.json()) as { items: Array<Record<string, unknown>> };
       lists += 1;
-      if (lists <= 2 && body.items[0]) body.items[0] = { ...body.items[0], reading: 'pending', suggested: null };
-      await route.fulfill({ response: res, json: body });
+      if (lists > 2) delete card.reading;
+      await route.fallback();
     });
   };
 
   await step('open the gallery: the card says Reading…', async () => {
     await api.open(page, `${BASE}/receipts`, 'en', { beforeGoto: reading });
-    await expect(page.getByText('Reading…').first()).toBeVisible();
+    await expect(page.getByText('Reading…', { exact: true })).toBeVisible();
   });
 
   await step('without a reload the card turns to its read', async () => {
-    await expect(page.getByText('Reading…')).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.getByText('Reading…', { exact: true })).toHaveCount(0, { timeout: 15_000 });
     expect(lists).toBeGreaterThanOrEqual(3);
   });
 });
