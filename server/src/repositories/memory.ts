@@ -474,7 +474,9 @@ import { documentEventsOf, WRITE_OFF_AUDIT_ACTIONS, writeOffOfAudit, type Docume
 import { countMonths, countStates, matchesStatus, type StatusRow } from '../issuing/document-states.js';
 import { stateOf } from '../issuing/settlement.js';
 import { lockedShareOf, quoteFacts } from '../issuing/quote.js';
+import type { SearchRepository } from '../search/global-search.js';
 import { inAmountRange, textMatches, type ListSearch } from '../search/list-search.js';
+import { memorySearch } from './memory-search.js';
 import { compareIssued, cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, matchesSearch, normaliseText, numberMatches, parseSearch, type SearchableDocument } from '../issuing/list-filter.js';
 import { acceptRefusal, changeRequestRefusal, quotePlaceStateOf, roundRefusal, type QuoteRoundRow, type SentQuoteState } from '../issuing/quote-rounds.js';
 import { blocksCancel, isLive, paymentRequestFacts, referringToRequest, requestCoverRefusal, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
@@ -9238,6 +9240,19 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-2008: repeat schedules and their occurrence facts. */
   readonly repeatSchedules: MemoryRepeatSchedules = new MemoryRepeatSchedules();
   readonly quoteDrafts: MemoryQuoteDrafts = new MemoryQuoteDrafts();
+  readonly search: SearchRepository = memorySearch({
+    customers: this.custs,
+    projects: this.projs,
+    vendors: this.vendorMap,
+    vendorNames: this.vendorNames,
+    expenses: this.exps,
+    bills: this.billMap,
+    receivables: this.recs,
+    documents: this.issuedDocMap,
+    drafts: (organizationId) => this.quoteDrafts.list(organizationId),
+    cheques: () => [...this.chequeMap.values()].map((c) => this.chequeRow(c)),
+    hasReceipt: (expenseId) => this.hasReadyReceipt(expenseId),
+  });
 
   readonly payroll: MemoryPayroll = new MemoryPayroll(
     this.files,

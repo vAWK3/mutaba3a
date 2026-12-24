@@ -60,6 +60,7 @@ import type { DocumentsDueInput, DocumentsPreference, DuePaymentInput, DueReceiv
 import type { CancellationFacts, PaymentRequestFacts } from '../issuing/payment-request.js';
 import type { IssuedDocumentCounts, IssuedMonthCount, StatusFilter } from '../issuing/document-states.js';
 import type { IssuedSort } from '../issuing/list-filter.js';
+import type { SearchRepository } from '../search/global-search.js';
 import type { AmountRange, ListSearch } from '../search/list-search.js';
 import type { DocumentEvent } from '../issuing/document-events.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
@@ -4399,6 +4400,8 @@ export interface LedgerStore {
   quoteLinks: QuoteLinkRepository;
   /** MUT-2545: quotes not sent yet (who may issue; no accountant reads them). */
   quoteDrafts: QuoteDraftRepository;
+  /** MUT-2546 (ADR-765): the portal's one search, a method per kind so each is guarded in its own domain. */
+  search: SearchRepository;
   /** MUT-2012: standard business papers, their versions and share links. Owner routes from a session, accountants read; the public page and the sweep on the base store. */
   businessPapers: BusinessPaperRepository;
   /** MUT-2008: documents repeated on a schedule (who may issue writes; accountants read). The issue of an occurrence rides `issuing.issue`. */

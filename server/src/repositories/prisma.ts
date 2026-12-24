@@ -481,7 +481,8 @@ import { documentEventsOf, WRITE_OFF_AUDIT_ACTIONS, writeOffOfAudit } from '../i
 import type { ListSearch } from '../search/list-search.js';
 import { THREE_DECIMAL_CURRENCIES, type DocumentSearch } from '../accountants/document-search.js';
 import { readsEntitlementsOnly } from '../platform/partner-apps.js';
-import { FOLD_DROPPED, FOLD_LETTERS, FOLD_SPACES } from '../text/search-fold.js';
+import { foldedContains } from './fold-sql.js';
+import { prismaSearch } from './prisma-search.js';
 import { cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, isAmountSort, parseSearch, type IssuedSort } from '../issuing/list-filter.js';
 import type { IssuedDocumentCounts, IssuedMonthCount } from '../issuing/document-states.js';
 import { lockedShareOf, quoteFacts, QUOTE_STATUS_OF_FILTER, type QuoteStateFilter } from '../issuing/quote.js';
@@ -7985,6 +7986,7 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-2008: repeat schedules. */
   readonly repeatSchedules = prismaRepeatSchedules(() => this.prisma);
   readonly quoteDrafts = prismaQuoteDrafts(() => this.prisma);
+  readonly search = prismaSearch(() => this.prisma);
   /** MUT-1882 (ADR-543): the people directory, the same rows payroll's employees are. */
   readonly directory = prismaPeople(() => this.prisma);
   /** MUT-1901 (epic MUT-1884): Form 101 versions, children and attachments. */
@@ -11497,18 +11499,6 @@ function issuedSearchWhere(q: string | undefined): Prisma.Sql {
   )`;
 }
 
-const FOLD_FROM = Object.keys(FOLD_LETTERS).join('') + FOLD_SPACES + FOLD_DROPPED;
-const FOLD_TO = Object.values(FOLD_LETTERS).join('') + ' '.repeat(FOLD_SPACES.length);
-
-/**
- * MUT-1837: `foldText` (text/search-fold.ts) in SQL, from its own tables, in its order: digits, NFKC, letters and
- * dropped marks, lower case, runs of space. Folded on read: issued_documents refuses UPDATE, so no folded column can be
- * filled for the documents there are. The store contract runs the shared vectors through both.
- */
-export function foldSql(column: Prisma.Sql): Prisma.Sql {
-  return Prisma.sql`btrim(regexp_replace(lower(translate(normalize(translate(${column}, ${'٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'}, ${'01234567890123456789'}), NFKC), ${FOLD_FROM}, ${FOLD_TO})), ' +', ' ', 'g'))`;
-}
-
 /** MUT-1837: `documentMatch` (accountants/document-search.ts) on `issued_documents` (`d`); null when nothing can match. */
 function documentSearchWhere(search: DocumentSearch): Prisma.Sql | null {
   const three = [...THREE_DECIMAL_CURRENCIES];
@@ -11517,8 +11507,8 @@ function documentSearchWhere(search: DocumentSearch): Prisma.Sql | null {
     ...search.labels.map((l) => Prisma.sql`(d."docType"::text = ${l.docType} AND d."number" = ${l.number})`),
     ...(search.totalTwo !== null ? [Prisma.sql`(d."grossMinor" = ${search.totalTwo}::bigint AND NOT (d."currency" = ANY(${three}::text[])))`] : []),
     ...(search.totalThree !== null ? [Prisma.sql`(d."grossMinor" = ${search.totalThree}::bigint AND d."currency" = ANY(${three}::text[]))`] : []),
-    // `position`, not LIKE: `%` and `_` are ordinary characters.
-    ...(search.customer !== null ? [Prisma.sql`position(${search.customer} in ${foldSql(Prisma.sql`d."customer"->>'name'`)}) > 0`] : []),
+    // MUT-2546: every character of the term is escaped, so `%` and `_` are ordinary ones.
+    ...(search.customer !== null ? [foldedContains(Prisma.sql`(d."customer"->>'name')`, search.customer)] : []),
   ];
   return any.length > 0 ? Prisma.join(any, ' OR ') : null;
 }

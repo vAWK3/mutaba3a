@@ -206,6 +206,10 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'GET /v1/clients': 'open',
   // MUT-1837: the desk's search over the same client books, open as the list is.
   'GET /v1/clients/documents': 'open',
+  // MUT-2546: the same search with its clients, in a body; and a person's search over their own businesses, which leaves the
+  // LOCKED ones out itself (search/access.ts).
+  'POST /v1/clients/search': 'open',
+  'POST /v1/me/search': 'open',
   // MUT-2542: what waits across those same client books, open as the list is.
   'GET /v1/clients/waiting': 'open',
   // MUT-560 (ADR-247): seeing and revoking who can read a profile is privacy, never paid; making a link is a write on
@@ -271,10 +275,13 @@ export function standingRefuses(standing: Standing, method: string): boolean {
   return !SAFE_METHODS.has(method);
 }
 
+/** MUT-2546: reads that are a POST so what is typed never sits in an address; a read-only profile answers them as it does a GET. */
+export const READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/search']);
+
 /** Whether the gate refuses `endpoint` (`METHOD /hono/:path`) on a profile-scoped route at this standing. */
 export function profileGateRefuses(standing: Standing, method: string, endpoint: string): boolean {
   if (standing === 'locked') return !LOCKED_OPEN_ENDPOINTS.has(endpoint);
-  return standingRefuses(standing, method);
+  return standingRefuses(standing, READ_POSTS.has(endpoint) ? 'GET' : method);
 }
 
 /**

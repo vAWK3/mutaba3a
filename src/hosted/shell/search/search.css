@@ -1,0 +1,23 @@
+/* MUT-2546: the search at the top of every page and its panel */
+.hp-search-open { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 42px; width: min(320px, 28vw); padding-inline: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--text-secondary); font: inherit; font-size: var(--text-body); text-align: start; cursor: pointer; }
+.hp-search-open:hover, .hp-search-icon:hover { background: var(--surface-hover); }
+.hp-search-open:focus-visible, .hp-search-scope:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-search-open svg { flex: none; }
+.hp-search-open-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-search-open kbd { padding-inline: var(--space-1-5); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--muted); font: inherit; font-size: var(--text-label); }
+.hp-search-icon { border: 0; background: transparent; font: inherit; cursor: pointer; }
+
+.hp-nav-sheet.hp-search-panel { inset-inline: 0; margin-inline: auto; display: flex; flex-direction: column; gap: var(--space-2); overflow: hidden; }
+.hp-search-head { display: flex; align-items: center; gap: var(--space-2); }
+/* 16px: a smaller field makes iOS zoom the page */
+.hp-search-input { flex: 1; min-width: 0; min-height: 44px; padding-inline: var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; }
+.hp-search-input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-search-scopes { display: flex; flex-wrap: wrap; gap: var(--space-1-5); }
+.hp-search-scope { min-height: 36px; padding-inline: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-pill); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.hp-search-scope[aria-pressed='true'] { border-color: transparent; background: var(--accent-subtle); color: var(--on-accent-subtle); font-weight: var(--weight-semibold); }
+.hp-search-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; text-align: start; }
+.hp-search-list.is-waiting { opacity: 0.6; }
+.hp-search-more { color: var(--accent-text); }
+@media (max-width: 899px) {
+  .hp-nav-sheet.hp-search-panel { inset-block: 0; height: 100dvh; max-height: none; padding-block-start: calc(var(--space-3) + env(safe-area-inset-top)); border-radius: 0; }
+}

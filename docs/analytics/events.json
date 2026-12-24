@@ -1,5 +1,5 @@
 {
-  "version": "2.278.0",
+  "version": "2.279.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1097,6 +1097,30 @@
       "description": "MUT-2541 (epic MUT-2445, contract 2.266.0): the portal's + menu was opened. What was picked in it is more_item_opened with entry_point plus.",
       "properties": {
         "place": { "type": "enum", "values": ["home", "waiting", "unassigned", "income", "quotes", "cheques", "expenses", "statements", "exchange", "customers", "suppliers", "goals", "year", "reports", "ledger", "budget", "projects", "events", "business", "none"], "description": "The place it was opened over; none on the person's Settings." }
+      }
+    },
+    "portal_search_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2546 (epic MUT-2445, contract 2.279.0): the search at the top of every page was opened. Never what was typed.",
+      "properties": {
+        "by": { "type": "enum", "values": ["button", "key"], "description": "Its button, or the / key." },
+        "scope": { "type": "enum", "values": ["business", "all", "clients"], "description": "Where it looked: the open business, every business of the person, or an accountant’s clients." }
+      }
+    },
+    "portal_search_answered": {
+      "emitters": ["portal"],
+      "description": "MUT-2546 (epic MUT-2445, contract 2.279.0): the search answered what the person had typed when they paused. Never the words, their length or what was found.",
+      "properties": {
+        "scope": { "type": "enum", "values": ["business", "all", "clients"], "description": "Where it looked: the open business, every business of the person, or an accountant’s clients." },
+        "results": { "type": "enum", "values": ["none", "few", "many"], "description": "How many rows: none, 1 to 5, or more." }
+      }
+    },
+    "portal_search_result_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2546 (epic MUT-2445, contract 2.279.0): a result of the search was opened. Never the words, a name, a number, an amount or an id.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["customers", "suppliers", "quotes", "documents", "expenses", "bills", "cheques", "projects", "clients", "page"], "description": "What was opened: a record of that kind, an accountant’s client, or a page." },
+        "scope": { "type": "enum", "values": ["business", "all", "clients"], "description": "Where it looked: the open business, every business of the person, or an accountant’s clients." }
       }
     },
     "team_access_lost": {

@@ -550,6 +550,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.276.0': '58129fe292c5353cac80b8288dedd6c4a41e35336096cf1c6f8c875055adf28a',
   // MUT-2568: delivery_note_mark_changed (portal). 2.277.0 is another ticket's.
   '2.278.0': '107a191fb6f7b5a23832eee60ac87b69c1701d97706394fe1611925d8b64bb38',
+  // MUT-2546 (epic MUT-2445): the search over every page (portal_search_opened, _answered, _result_opened), portal only. The phone's fixture must carry the same bytes.
+  '2.279.0': '466ede54f8a61f03ebb72e8cadd47bb6d0cfafb2230e9862e0c41a11ebd77a34',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -762,6 +764,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-2540, MUT-2541 (contract 2.266.0): the portal's sidebar and + menu.
       nav_place_opened: ['portal'],
       create_menu_opened: ['portal'],
+      // MUT-2546 (contract 2.279.0): the search over every page.
+      portal_search_opened: ['portal'],
+      portal_search_answered: ['portal'],
+      portal_search_result_opened: ['portal'],
       // MUT-2542 (contract 2.268.0): Waiting for you.
       // MUT-2510 (contract 2.276.0): the phone sends it too.
       waiting_opened: ['portal', 'ios', 'android'],

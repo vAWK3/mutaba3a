@@ -3,6 +3,7 @@ import { IssueOfferProvider } from '../../components/IssueOffer';
 import { BusinessTermsOverlay } from '../../i18n/BusinessTerms';
 import { ProjectsTermsOverlay } from '../../i18n/ProjectsTerms';
 import { ProfileProvider } from '../../session/me';
+import { FoundHost } from '../search/FoundHost';
 import { CreateHost } from './CreateHost';
 
 /**
@@ -17,6 +18,7 @@ export function CreateLayer({ profile }: { profile: HostedProfile }) {
         <ProjectsTermsOverlay>
           <IssueOfferProvider profile={profile}>
             <CreateHost profile={profile} />
+            <FoundHost profile={profile} />
           </IssueOfferProvider>
         </ProjectsTermsOverlay>
       </BusinessTermsOverlay>
