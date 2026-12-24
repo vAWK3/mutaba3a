@@ -130,6 +130,8 @@ export interface ApiShellDependencies {
   collections?: boolean;
   /** MUT-2314 (ONE_PROFILE, epic MUT-2310, ADR-726): `one_profile` in /v1/me features; the phone keeps one app-wide current profile. Absent = off. */
   oneProfile?: boolean;
+  /** MUT-2449 (PERSONAL_YOU, epic MUT-2445, ADR-750): the built-in Personal is You: `personal_you` in /v1/me features, `you` beside it, and no new accountant access to it. Absent = off. */
+  personalYou?: boolean;
   /** MUT-1288 (GENERAL_LEDGER): `general_ledger` in /v1/me features, for accountants and bookkeepers. Absent = off. */
   generalLedger?: boolean;
   /** MUT-1750 (PARTNER_APPS): apps behind the switch (Sondok) may be connected. Absent = off. */
@@ -271,6 +273,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('reviewDesk', deps.reviewDesk ?? false);
     c.set('collections', deps.collections ?? false);
     c.set('oneProfile', deps.oneProfile ?? false);
+    c.set('personalYou', deps.personalYou ?? false);
     c.set('generalLedger', deps.generalLedger ?? false);
     c.set('partnerApps', deps.partnerApps ?? false);
     c.set('writeOff', deps.writeOff ?? true);

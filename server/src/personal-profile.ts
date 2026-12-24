@@ -27,6 +27,14 @@ export function profileOwnerOf(organization: Pick<Organization, 'ownerUserId' | 
 }
 
 /**
+ * MUT-2449 (ADR-750): whether the profile is You, the person themselves: the built-in Personal profile. With `userId`,
+ * that person's own. A profile someone merely typed PERSONAL is not You.
+ */
+export function isYou(organization: Pick<Organization, 'personalOwnerUserId'>, userId?: string): boolean {
+  return userId === undefined ? organization.personalOwnerUserId !== null : organization.personalOwnerUserId === userId;
+}
+
+/**
  * MUT-373 (ADR-163): a profile more than one person may own — an owned BUSINESS profile, never the built-in personal
  * profile, an owned PERSONAL one or an operator firm. Its creator stays `ownerUserId`; co-owners are OWNER members.
  */

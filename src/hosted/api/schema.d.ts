@@ -4249,7 +4249,7 @@ export interface paths {
         put?: never;
         /**
          * Invite an accountant to read this profile
-         * @description MUT-559 (ADR-245). Mails the address a link to accept within 14 days; the accountant then reads this profile's expenses, income, receipts and summaries, and changes nothing. At most 5 pending and active accountants per profile (409 CONFLICT, details.reason ACCOUNTANT_LIMIT); one invite per address (409 ALREADY_INVITED; an expired one is replaced); never your own address (422 VALIDATION_FAILED, details.reason SELF_INVITE). Any profile you own, your personal one included.
+         * @description MUT-559 (ADR-245). Mails the address a link to accept within 14 days; the accountant then reads this profile's expenses, income, receipts and summaries, and changes nothing. At most 5 pending and active accountants per profile (409 CONFLICT, details.reason ACCOUNTANT_LIMIT); one invite per address (409 ALREADY_INVITED; an expired one is replaced); never your own address (422 VALIDATION_FAILED, details.reason SELF_INVITE). Any profile you own, your personal one included; with personal_you in /v1/me features, never your built-in personal one (409 PERSONAL_PROFILE).
          */
         post: {
             parameters: {
@@ -4293,7 +4293,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT: details.reason ALREADY_INVITED or ACCOUNTANT_LIMIT */
+                /** @description CONFLICT: details.reason ALREADY_INVITED, ACCOUNTANT_LIMIT or PERSONAL_PROFILE (MUT-2449) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4591,7 +4591,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason ALREADY_HAS_ACCESS, or CLIENT_BOOKS_CEILING (MUT-565: the paid plan’s ceiling; contact us) */
+                /** @description CONFLICT, details.reason ALREADY_HAS_ACCESS, PERSONAL_PROFILE (MUT-2449), or CLIENT_BOOKS_CEILING (MUT-565: the paid plan’s ceiling; contact us) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4661,7 +4661,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT (ACCOUNT_EXISTS), or TERMS_VERSION_STALE */
+                /** @description CONFLICT (ACCOUNT_EXISTS, or details.reason PERSONAL_PROFILE, MUT-2449), or TERMS_VERSION_STALE */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6506,7 +6506,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason ALREADY_HAS_ACCESS */
+                /** @description CONFLICT, details.reason ALREADY_HAS_ACCESS or PERSONAL_PROFILE (MUT-2449) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6667,6 +6667,15 @@ export interface paths {
                 };
                 /** @description No such live request to you, a profile you can’t see, or the feature is off */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason PERSONAL_PROFILE (MUT-2449): You is not shared; nothing was granted */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -86248,6 +86257,11 @@ export interface components {
             };
             reviewer?: {
                 open: number;
+            };
+            /** @description MUT-2449: which of `profiles` is You, the person: the built-in Personal profile. Another profile typed PERSONAL is not. Present only with `personal_you` in features. */
+            you?: {
+                /** Format: uuid */
+                profileId: string;
             };
         };
         /** @enum {string} */

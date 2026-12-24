@@ -13017,6 +13017,11 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** Until the portal follows, the phone says You where the portal says Personal; the gaps are ticketed (MUT-2455, MUT-2461, MUT-2466). With no bank feed the saved amount is the person's word, so the goal's page asks every three months whether the money is still there.
 
+**Build notes, MUT-2449 (2026-12-24).**
+- The flag is `PERSONAL_YOU`. On, `/v1/me` carries `you: { profileId }` beside `personal_you` in features; `profiles` keeps its order and content. A delegated (Malafat) Me never carries `you`.
+- d6 closes every door that would give an accountant new access to You: 409, reason `PERSONAL_PROFILE` (the reason the other doors on the built-in profile already use). An invite sent before the flag and not yet accepted counts as new, so accepting it is refused; the invite row is left as it is. An accountant's request answered with You among the profiles grants nothing at all.
+- Grants already active are not touched, and the owner can still end them.
+
 ## ADR-751: The sign-in lockout is counted in Upstash, so it holds across instances; an outage falls back to each instance's own count (MUT-1898, epic MUT-804; replaces ADR-697 "not built" point 1, builds on ADR-550), 2026-12-24
 
 **Status:** Accepted (technical, MUT-1898). The number is re-checked at merge.

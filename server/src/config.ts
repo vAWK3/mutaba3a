@@ -698,6 +698,13 @@ const envSchema = z.object({
    */
   ONE_PROFILE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2449 (epic MUT-2445, ADR-750): the built-in Personal profile is You, the person. On, /v1/me names `personal_you`
+   * and which profile is You (`you.profileId`), and a new accountant grant on You is refused (409 PERSONAL_PROFILE); one
+   * given before stays. Off (the default): every answer as before. No record moves and no migration; turn on only with the
+   * phone build that has MUT-2450.
+   */
+  PERSONAL_YOU: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
    * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before
    * authentication and removes the feature from /v1/me, so the portal and the phone hide every write-off surface.

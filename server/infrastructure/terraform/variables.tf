@@ -967,6 +967,12 @@ variable "one_profile" {
   default     = false
 }
 
+variable "personal_you" {
+  description = "MUT-2449 (epic MUT-2445, ADR-750): sets PERSONAL_YOU=true: `personal_you` in /v1/me features and `you` beside it (the built-in Personal profile is the person), and no new accountant access to it (409). No migration. false (default) = every answer as before. Turn on only with the phone build that has MUT-2450 (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "how_to_pay" {
   description = "MUT-2274 (epic MUT-2005): sets HOW_TO_PAY=true: ways to pay for everyone (`how_to_pay` in /v1/me, /v1/pay-methods, a customer's choice, `pay` on the public statement page and its beacon). false (default) = only profiles whose owner holds the operator's `how_to_pay` grant."
   type        = bool

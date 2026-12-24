@@ -263,6 +263,8 @@ export type AppEnv = {
     collections: boolean;
     /** MUT-2314 (app-shell.ts, from ONE_PROFILE, ADR-726): /v1/me names `one_profile`. */
     oneProfile: boolean;
+    /** MUT-2449 (app-shell.ts, from PERSONAL_YOU, ADR-750): /v1/me names `personal_you` and `you`; no new accountant access to You. */
+    personalYou: boolean;
     /** MUT-1288 (app-shell.ts, from GENERAL_LEDGER): /v1/me names `general_ledger` for an accountant or a Bookkeeper. */
     generalLedger: boolean;
     /** MUT-1750 (app-shell.ts, from PARTNER_APPS): apps behind the switch (Sondok) may be connected. */

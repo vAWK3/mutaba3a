@@ -177,7 +177,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.563.0-mut1656
+  version: 1.564.0-mut2449
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -919,6 +919,16 @@ components:
               type: integer
           required:
             - open
+        you:
+          type: object
+          properties:
+            profileId:
+              type: string
+              format: uuid
+          required:
+            - profileId
+          additionalProperties: false
+          description: "MUT-2449: which of `profiles` is You, the person: the built-in Personal profile. Another profile typed PERSONAL is not. Present only with `personal_you` in features."
       required:
         - user
         - profiles
@@ -55037,7 +55047,7 @@ paths:
       tags:
         - Profiles
       summary: Invite an accountant to read this profile
-      description: MUT-559 (ADR-245). Mails the address a link to accept within 14 days; the accountant then reads this profile's expenses, income, receipts and summaries, and changes nothing. At most 5 pending and active accountants per profile (409 CONFLICT, details.reason ACCOUNTANT_LIMIT); one invite per address (409 ALREADY_INVITED; an expired one is replaced); never your own address (422 VALIDATION_FAILED, details.reason SELF_INVITE). Any profile you own, your personal one included.
+      description: MUT-559 (ADR-245). Mails the address a link to accept within 14 days; the accountant then reads this profile's expenses, income, receipts and summaries, and changes nothing. At most 5 pending and active accountants per profile (409 CONFLICT, details.reason ACCOUNTANT_LIMIT); one invite per address (409 ALREADY_INVITED; an expired one is replaced); never your own address (422 VALIDATION_FAILED, details.reason SELF_INVITE). Any profile you own, your personal one included; with personal_you in /v1/me features, never your built-in personal one (409 PERSONAL_PROFILE).
       security:
         - session: []
         - deviceSession: []
@@ -55075,7 +55085,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "CONFLICT: details.reason ALREADY_INVITED or ACCOUNTANT_LIMIT"
+          description: "CONFLICT: details.reason ALREADY_INVITED, ACCOUNTANT_LIMIT or PERSONAL_PROFILE (MUT-2449)"
           content:
             application/json:
               schema:
@@ -55298,7 +55308,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "CONFLICT, details.reason ALREADY_HAS_ACCESS, or CLIENT_BOOKS_CEILING (MUT-565: the paid plan’s ceiling; contact us)"
+          description: "CONFLICT, details.reason ALREADY_HAS_ACCESS, PERSONAL_PROFILE (MUT-2449), or CLIENT_BOOKS_CEILING (MUT-565: the paid plan’s ceiling; contact us)"
           content:
             application/json:
               schema:
@@ -55336,7 +55346,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT (ACCOUNT_EXISTS), or TERMS_VERSION_STALE
+          description: CONFLICT (ACCOUNT_EXISTS, or details.reason PERSONAL_PROFILE, MUT-2449), or TERMS_VERSION_STALE
           content:
             application/json:
               schema:
@@ -56523,7 +56533,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT, details.reason ALREADY_HAS_ACCESS
+          description: CONFLICT, details.reason ALREADY_HAS_ACCESS or PERSONAL_PROFILE (MUT-2449)
           content:
             application/json:
               schema:
@@ -56612,6 +56622,12 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such live request to you, a profile you can’t see, or the feature is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT, details.reason PERSONAL_PROFILE (MUT-2449): You is not shared; nothing was granted"
           content:
             application/json:
               schema:

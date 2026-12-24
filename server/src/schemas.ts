@@ -2433,6 +2433,12 @@ export const MeSchema = z
     agentAccess: z.object({ on: z.boolean() }).optional(),
     /** MUT-2258 (ADR-661): present only for a reviewer while the review desk is on for him (REVIEW_DESK or his `review_desk` grant): his items still to act on (open and to confirm). Additive since 1.496.0-mut2258. */
     reviewer: z.object({ open: z.number().int() }).optional(),
+    /** MUT-2449 (epic MUT-2445, ADR-750): the person's own space. Absent while `personal_you` is not in features. */
+    you: z
+      .object({ profileId: z.string().uuid() })
+      .strict()
+      .optional()
+      .openapi({ description: 'MUT-2449: which of `profiles` is You, the person: the built-in Personal profile. Another profile typed PERSONAL is not. Present only with `personal_you` in features.' }),
   })
   .openapi('Me');
 

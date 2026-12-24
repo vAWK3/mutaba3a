@@ -1,3 +1,11 @@
+## 2026-12-24 - Server (MUT-2449, epic MUT-2445, ADR-750): You in the API, dark
+- Why: `/v1/me` lists the built-in Personal profile like a business, so no client can tell the person from a profile.
+- Added: `PERSONAL_YOU` (Terraform `personal_you`, off by default): `/v1/me` names `personal_you` in features and `you: { profileId }`, the profile with `personalOwnerUserId`. A profile someone typed PERSONAL is not You. API 1.564.0-mut2449, additive.
+- Changed, with the flag on only: a new accountant grant on You is 409 CONFLICT, reason `PERSONAL_PROFILE`, on all five doors (invite; accept by link, on the desk and by sign-up; answering an accountant's request). Active grants stay.
+- Unchanged: with the flag off every answer is as before. A hidden Personal stays out of business lists, totals and counts either way. The summary mail and the Reports verdict are not touched.
+- Files: server/src/{config,index,app,app-shell,schemas,personal-profile}.ts, server/src/auth/middleware.ts, server/src/accountants/grants.ts, server/src/routes/{me,accountants,accountant-requests}.ts, server/infrastructure/terraform/{main,variables}.tf, production.tfvars.example, server/.env.example, server/openapi/openapi.yaml, src/hosted/api/schema.d.ts, docs/operations/before-release.md.
+- Tests: routes-me-you.
+
 ## 2026-12-24 - A production migration is backed up and rehearsed first (MUT-543, ADR-752)
 - Why: `prisma migrate deploy` ran straight on production, with no fresh backup and no rehearsal (web release standard WM-1, WM-3, WM-4).
 - Changed: the api surface's `db` block turns on the release gate's db phase: an on-demand Cloud SQL backup, the pending migrations on a throwaway clone that is always deleted, and `-- contract-after: <surface>@<version>` required on destructive pending migrations. deploy.sh refuses a gate without these checks and runs its guards again after the phase. The checks live in `~/Work/tools/release-gate`.
