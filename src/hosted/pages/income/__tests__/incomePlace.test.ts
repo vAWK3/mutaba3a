@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DueItem, IssuedDocument } from '../../../api/client';
 import { parseIncomePage } from '../../../data/filters';
-import { dueKept } from '../../views/DocumentsDuePage';
+import { dueKept } from '../../views/dueFilter';
 import { incomeFiltersOf, incomeQueryOf, incomeSearchOf } from '../incomePlace';
 import { startFromNote } from '../startFromNote';
 

@@ -1,3 +1,12 @@
+## 2026-12-24 - Portal: Income and Expenses are one list each, and links open the right one (MUT-2539, ADR-763), behind `portal_nav`, off
+- Why: links from Home, a budget line, a project and Books check opened a list that ignored their filter; written-off amounts, delivery notes and another program's invoices sat elsewhere.
+- Income: All, To collect, Collected, To issue, Written off (with Undo); search, customer, dates, type, project, late, not sent and from another program, in the address; totals per currency from the server; credit notes under their invoice; Make the invoice on a delivery note; pick, send and download.
+- Expenses: All, To pay, Paid; search, supplier, category, dates, project; to pay and spent this month; Export; move to another business; the allocation number check and a project's Record expense open on it.
+- Copies from another program is a card of Business; the old `/owed/invoices?copies=1` opens it.
+- API 1.594.0-mut2539, additive, no migration: `GET /v1/income/amounts?list=full`, `fromDeliveryNote` on issue, `list=full` on the documents export, `vendorId` and `categoryId` on `GET /v1/summaries/{expenses,payables}`.
+- Analytics contract 2.271.0: `money_list_viewed` states `to_issue` and `written_off`; `list_filtered` from the portal. The phone's fixture needs the same bytes.
+- Files: server/src/income/, server/src/issuing/delivery-note-invoice.ts, src/hosted/pages/income/{IncomeListPage,incomePlace}, src/hosted/pages/expenses/{ExpensesListPage,expensesPlace}, pages/business, router.tsx, i18n `hosted.moneyPages`. QA `portal.income-documents.income-*`, `portal.expenses-documents.expenses-*`, `portal.invoices.copies-on-business` written, not run.
+
 ## 2026-12-24 - Portal: the accountant confirms VAT in the client's book, and the desk keeps its place (MUT-2543, ADR-761), behind `portal_nav`, off
 - Why: a round over the clients went list, book, back, drawer, close for each one, and every return dropped the filter.
 - Added: the VAT period above the entries of a client's book, with Confirm and next client, and Ask for what is missing; the book opens on that period; ‹ › for every client, a reading share included; Message, Details and Contact beside the book.

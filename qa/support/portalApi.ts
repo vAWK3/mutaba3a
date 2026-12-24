@@ -11,6 +11,7 @@ import type { Page, Request, Route } from '@playwright/test';
 import type { Verdict } from '../../src/hosted/api/client';
 import { QA_TERMS_VERSION, QA_USER_ID, customer, meBody, openSignedInPortal, type StubProfile } from './portal';
 import { FakeBills, type StubBill } from './billsApi';
+import { fullIncome, type IncomeEntrySeed } from './incomeListApi';
 
 /**
  * A small in-memory hosted API for portal specs (shapes from src/hosted/api/schema.d.ts).
@@ -736,7 +737,7 @@ export interface FakeApiSeed {
   /** MUT-1585: issued documents already on a profile's Documents list (by profile id), newest first, as the server would hold them. */
   issuedDocs?: Record<string, StubIssuedSeed[]>;
   /** MUT-2387: the Owed and Received no document stands for, merged by date into GET /v1/income/amounts. */
-  incomeEntries?: Array<{ source: 'owed' | 'received'; id: string; number: string; title: string | null; customerId: string | null; client: string | null; date: string; dueDate: string | null; overdue: boolean; amount: string; left: string; currency: Currency; state: 'TO_COLLECT' | 'PARTLY_COLLECTED' | 'COLLECTED'; mark: 'TO_ISSUE' | 'TO_ATTACH' | 'WITHOUT_DOCUMENT' }>;
+  incomeEntries?: Array<{ source: 'owed' | 'received'; id: string; number: string; title: string | null; customerId: string | null; client: string | null; date: string; dueDate: string | null; overdue: boolean; amount: string; left: string; currency: Currency; state: 'TO_COLLECT' | 'PARTLY_COLLECTED' | 'COLLECTED' | 'WRITTEN_OFF'; mark: 'TO_ISSUE' | 'TO_ATTACH' | 'WITHOUT_DOCUMENT' | 'ISSUED_ELSEWHERE'; external?: IncomeEntrySeed['external']; writtenOff?: IncomeEntrySeed['writtenOff'] }>;
   /** MUT-1585: the person's `document_send` feature (Not sent, Delivery, bulk Send) and `document_actions` (the document page). */
   documentFeatures?: { send?: boolean; actions?: boolean };
   /** MUT-1856 (TAX_DETAILS_REQUIRED on; needs `identity`): the setup lists TAX_IDENTITY, with the fields the profile's tax identity still lacks, and issuing is refused until they are filled. */
@@ -2723,6 +2724,7 @@ export class FakeApi {
     if (resource === 'summaries') {
       if (id === 'organization') return json({ asOf: '2026-10-15', currencies: this.summary });
       if (id === 'activity') return this.activityAnswer(named, q);
+      if (id === 'expenses') return json(this.expenseTotals(q));
       if (id === 'verdict') return this.verdictAnswer(q);
       if (id === 'withholding') return this.withholdingAnswer(q);
       if (id === 'customers' && sub) return this.customerSummaries.has(sub) ? json(this.customerSummaries.get(sub)) : notFound();
@@ -2736,6 +2738,11 @@ export class FakeApi {
     }
     if (resource === 'issuer' || resource === 'issuing' || resource === 'issued-documents' || resource === 'business-brand') return this.issuingAnswer(e, resource, id, sub, subId, action);
     if (resource === 'documents-due') return this.dueAnswer(e, id, q);
+    if (resource === 'income' && id === 'amounts' && method === 'GET' && q('list') === 'full') {
+      const every = this.issuingAnswer({ ...e, query: new URLSearchParams('limit=200') }, 'issued-documents', undefined, undefined, undefined, undefined);
+      const docs = every.status === 200 ? (JSON.parse(every.body as string) as { items: Parameters<typeof fullIncome>[0] }).items : [];
+      return json(fullIncome(docs, this.incomeEntries as IncomeEntrySeed[], q, this.today));
+    }
     if (resource === 'income' && id === 'amounts' && method === 'GET') {
       const listed = this.issuingAnswer(e, 'issued-documents', undefined, undefined, undefined, undefined);
       const documents = (JSON.parse(listed.body as string) as { items: Array<{ documentDate: string }> }).items;
@@ -3826,7 +3833,7 @@ export class FakeApi {
       }
       const foreignFacts = this.foreignFacts(body, totals);
       if ('error' in foreignFacts) return foreignFacts.error;
-      const doc = { ...totals, ...foreignFacts.facts, id: docId, docType, number, documentDate: body.documentDate, issuedAt: '2026-11-22T10:00:00.000Z', currency: String(body.currency ?? 'ILS'), language: body.language, style: 'PROFESSIONAL', ink: 'BLACK', customerId: body.customerId ?? null, customer: customer ? { name: customer.name } : {}, issuer: state.issuer ?? {}, notes: body.notes ?? null, originalId: target ?? null, paymentDetails: body.payment ?? null, allocationNumber, allocationSource, receivableId, paymentId: null, refundId, coreVersion: '1.0.0', ...(docType === 'QUOTE' ? { validUntil: (body.validUntil as string | undefined) ?? addDaysIso(String(body.documentDate), 30) } : {}), ...(docType === 'DELIVERY_NOTE' ? { exitTime: (body.exitTime as string | undefined) ?? null, deliveryNote: { pricesShown: ((body.lines ?? []) as Record<string, string>[]).some((l) => l.unitPrice !== undefined), status: 'ISSUED', cancellation: null } } : {}), ...(conversion ? { fromQuote: conversion } : {}) };
+      const doc = { ...totals, ...foreignFacts.facts, id: docId, docType, number, documentDate: body.documentDate, issuedAt: '2026-11-22T10:00:00.000Z', currency: String(body.currency ?? 'ILS'), language: body.language, style: 'PROFESSIONAL', ink: 'BLACK', customerId: body.customerId ?? null, customer: customer ? { name: customer.name } : {}, issuer: state.issuer ?? {}, notes: body.notes ?? null, originalId: target ?? (body.fromDeliveryNote as string | undefined) ?? null, paymentDetails: body.payment ?? null, allocationNumber, allocationSource, receivableId, paymentId: null, refundId, coreVersion: '1.0.0', ...(docType === 'QUOTE' ? { validUntil: (body.validUntil as string | undefined) ?? addDaysIso(String(body.documentDate), 30) } : {}), ...(docType === 'DELIVERY_NOTE' ? { exitTime: (body.exitTime as string | undefined) ?? null, deliveryNote: { pricesShown: ((body.lines ?? []) as Record<string, string>[]).some((l) => l.unitPrice !== undefined), status: 'ISSUED', cancellation: null } } : {}), ...(conversion ? { fromQuote: conversion } : {}) };
       state.docs.unshift(doc);
       return json(withFacts(doc), 201);
     }
@@ -5003,6 +5010,18 @@ export class FakeApi {
     return notFound();
   }
 
+  /** MUT-2539: GET /v1/summaries/expenses in miniature: spent in the range (this month by default), by currency, narrowed as asked. */
+  private expenseTotals(q: (key: string) => string | undefined) {
+    const from = q('from') ?? `${this.today.slice(0, 7)}-01`;
+    const to = q('to') ?? this.today;
+    const mine = this.expenses.filter((x) => x.occurredOn >= from && x.occurredOn <= to && (!q('vendorId') || x.vendorId === q('vendorId')) && (!q('categoryId') || x.categoryId === q('categoryId')) && (!q('projectId') || x.projectId === q('projectId')));
+    const currencies = [...new Set(mine.map((x) => x.currency))].map((currency) => {
+      const rows = mine.filter((x) => x.currency === currency);
+      return { currency, total: toDecimal(rows.reduce((n, x) => n + toMinor(x.amount), 0)), count: rows.length, byCategory: [], byCustomer: [] };
+    });
+    return { from, to, currencies };
+  }
+
   private expenseAnswer(e: Logged, id?: string, sub?: string, subId?: string, action?: string) {
     const q = (key: string) => e.query.get(key) ?? undefined;
     // MUT-1423: the paid expenses a bill payment posted that have no receipt yet (the server's needs-receipt list, MUT-1448).
@@ -5027,6 +5046,7 @@ export class FakeApi {
           // MUT-2251 / MUT-2252: a vendor's page and a payment account's page list their own expenses.
           .filter((x) => (!q('vendorId') || x.vendorId === q('vendorId')) && (!q('paymentAccountId') || (x as { paymentAccountId?: string }).paymentAccountId === q('paymentAccountId')))
           .filter((x) => (!q('from') || x.occurredOn >= q('from')!) && (!q('to') || x.occurredOn <= q('to')!))
+          .filter((x) => !q('q') || `${x.vendor ?? ''} ${x.title ?? ''}`.toLowerCase().includes(q('q')!.toLowerCase()))
           // MUT-2387: `receipt=with` leaves out an expense whose `backing` names no document.
           .filter((x) => q('receipt') !== 'with' || (x as { backing?: { documents: unknown[] } }).backing?.documents.length !== 0)
           .filter((x) => !group || (q('groupMembership') === 'excluded' ? this.isLeftOut(group, x) : this.isMember(group, x)))

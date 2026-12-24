@@ -35,6 +35,7 @@ import { shownProps } from '../../data/nextStep';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { isTwoFactorRefusal } from '../../twoFactor/twoFactor';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
+import { dueKept, type DueFilter } from './dueFilter';
 
 /**
  * MUT-660 (ADR-270, wireframe screen 2): Documents › To issue. What each income entry is due, by client (No client
@@ -54,22 +55,6 @@ const keyOf = (e: { kind: string; id: string }) => `${e.kind}:${e.id}`;
 const refOf = (item: DueItem): DueEntryRef => ({ kind: item.entry.kind as DueEntryRef['kind'], id: item.entry.id });
 /** MUT-2004: an item the Tax Authority holds waits for the accountant; Issue all skips it (MUT-864: the held panel walks it). */
 const isHeld = (item: DueItem) => !!item.hold;
-
-/** MUT-2539: the filters of Income's page over this list, which is read whole, so they run here. */
-export interface DueFilter {
-  q?: string | undefined;
-  customerId?: string | undefined;
-  from?: string | undefined;
-  to?: string | undefined;
-}
-
-/** The items a filter keeps: the client's name, the entry's number or its amount hold the words; dates are the entry's. */
-export function dueKept(item: Pick<DueItem, 'customerId' | 'date' | 'amount' | 'entry'>, clientName: string, { q, customerId, from, to }: DueFilter): boolean {
-  const words = q?.trim().toLowerCase();
-  if (customerId && item.customerId !== customerId) return false;
-  if ((from && item.date < from) || (to && item.date > to)) return false;
-  return !words || [clientName, item.entry.number, item.amount].some((v) => v.toLowerCase().includes(words));
-}
 
 /** MUT-1413: Income's To issue view; the header and the view chips are Income's. `quietEmpty`: the page above has rows, so an empty list says nothing. */
 export function DocumentsDuePage({ profile, filter, quietEmpty = false }: { profile: HostedProfile; filter?: DueFilter; quietEmpty?: boolean }) {

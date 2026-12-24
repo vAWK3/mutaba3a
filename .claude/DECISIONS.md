@@ -545,6 +545,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-758 | Everything that waits on a person is one page, Waiting for you, read from one registry (MUT-2542, epic MUT-2445; amends ADR-603 d3, applies ADR-630), 2026-12-24 | Accepted. Basel, 2026-12-24: Waiting for you is the one place for everything that waits, for a business and for its accountant; the portal need not lay it out … | 2026-12-24 |
 | ADR-760 | A statement's money in is matched to recorded payments; a card's money in is a refund; the same money from two statements is asked about (MUT-2558, epic MUT-790; amends ADR-362's rules 6 and 9), 2026-12-24 | Accepted (technical, MUT-2558). The number is re-checked at merge. | 2026-12-24 |
 | ADR-761 | An accountant confirms a client's VAT in the client's book and moves on in one press; the desk's place is its address (MUT-2543, epic MUT-2445; applies ADR-343 and ADR-758), 2026-12-24 | Accepted. Basel, 2026-12-24: put the VAT period in the client's book; no friction for the accountant. The rest is technical (MUT-2543). Built behind `portal_na… | 2026-12-24 |
+| ADR-763 | Income and Expenses are one list each, with states, filters and totals from the server; a delivery note becomes an invoice (MUT-2539, epic MUT-2445; amends ADR-730 and ADR-486, applies ADR-757), 2026-12-24 | Accepted. Basel, 2026-12-24: the states, credit notes under their invoice, delivery notes under To issue, another program's invoices in the list, Copies on Business. The rest is technical (MUT-2539). Built behind `portal_nav`, off. The number is re-checked at merge. | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -13251,3 +13252,21 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 6. **Held invoices on a row** are counted from the desk's Waiting for you reading, not a second read. That reading lists the first fifty across all clients, and leaves out one the accountant already approved.
 
 **Consequences.** The desk's VAT drawer stays for old addresses, the bell, and how often a client files. With the switch off, only what was lost silently changes: a filter survives a reload and Back.
+
+## ADR-763: Income and Expenses are one list each, with states, filters and totals from the server; a delivery note becomes an invoice (MUT-2539, epic MUT-2445; amends ADR-730 and ADR-486, applies ADR-757), 2026-12-24
+
+**Status:** Accepted. Basel, 2026-12-24, on the ticket: the states of Income, credit notes under the invoice they reduce, delivery notes under To issue, another program's invoices in the list, written off as a state, the copies address on Business. The rest is technical (MUT-2539). Built behind `portal_nav`, off by default. The number is re-checked at merge.
+
+**Context.** Income's list could filter by state only, and Expenses' list ignored most filters its own links carried, so a budget line, a project and Home's overdue customers opened a list that did not show them. Written-off amounts, delivery notes and another program's invoices each had a place of their own.
+
+**Decision.**
+1. **The server filters and adds up.** `GET /v1/income/amounts?list=full` answers the whole list; without `list=full` the route is as it was, so the phone's contract holds. A filter or a total made from the rows loaded would be wrong on page two. No new route, no migration.
+2. **What is money to collect.** What is left on open invoices and Owed. A credit note reduces its invoice and is no row; a delivery note has no amount to collect; a written-off amount is neither to collect nor collected.
+3. **The totals follow the customer, project and currency only.** They say how the business (or that customer) stands, so a search or a state does not change them. One line per currency.
+4. **A note's invoice names the note** (`fromDeliveryNote`), kept in the invoice's `originalId`. A full credit of that invoice brings the note back. The note's unit goes beside the description, since an invoice line has no unit.
+5. **Expenses uses the reads it had** (`/v1/bills`, `/v1/expenses`), and its two summaries take the supplier and category. A bill has no project, so a list narrowed to a project is its expenses.
+6. **The address is the page's state.** Old addresses are read by pure rules (`incomeFiltersOf`, `expensesFiltersOf`) and the page writes its own. A currency filter shows only when a link set it.
+7. **Picking documents covers the rows loaded.** The bulk routes' filter cannot say Income's filters, so there is no "select all that match".
+8. **Where.** Only with `portal_nav` on a business profile in layout C. Personal, a business that doesn't issue and a submitter keep today's views.
+
+**Consequences.** An amount with no document is always in the list here (ADR-730's switch is not shown). A delivery note invoiced by hand before this stays under To issue. An invoice made from a note is not counted by the pilot recap or by the opening type's history, which skip documents with an `originalId`.

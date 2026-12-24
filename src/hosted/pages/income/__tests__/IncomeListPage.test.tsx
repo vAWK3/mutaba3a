@@ -23,7 +23,7 @@ const owed = (o: Record<string, unknown> = {}) => ({
   source: 'owed', id: '7a000000-0000-4000-8000-000000000001', number: 'CHG-43', title: 'Logo design', customerId: C1, client: 'Layla', date: '2026-11-04', dueDate: '2099-01-01', overdue: false,
   amount: '1200.00', left: '1200.00', currency: 'ILS', state: 'TO_COLLECT', mark: 'WITHOUT_DOCUMENT', ...o,
 });
-const TOTALS = { totals: [{ currency: 'ILS', toCollect: '4000.00', late: '300.00', collected: '90.00' }, { currency: 'USD', toCollect: '50.00', late: '0.00', collected: '0.00' }], collectedMonth: '2026-12-01' };
+const TOTALS = { totals: [{ currency: 'ILS', toCollect: '4000.00', late: '300.00', collected: '90.00' }, { currency: 'USD', toCollect: '50.00', late: '0.00', collected: '0.00' }], collectedMonth: '2026-12' };
 
 function setup(items: unknown[] | Handler = [document(1)], { path = '/owed', features = ON, p = BUSINESS, routes = {} }: { path?: string; features?: string[]; p?: P; routes?: Record<string, Handler> } = {}) {
   const m = me([p]);

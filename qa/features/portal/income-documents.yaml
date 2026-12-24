@@ -9,6 +9,14 @@ tier: secondary
 paths:
   - src/hosted/pages/income/IncomePage.tsx
   - src/hosted/pages/income/IncomeViewSwitch.tsx
+  - src/hosted/pages/income/{IncomeListPage,IncomeListRows,IncomeHeaderActions}.tsx
+  - src/hosted/pages/income/{incomePlace,startFromNote,useNoteInvoice}.ts
+  - src/hosted/pages/income/incomeList.css
+  - src/hosted/pages/views/dueFilter.ts
+  - src/hosted/data/useIssuedBulkSend.ts
+  - src/hosted/components/{MoneyTotals,FilterToggle}.tsx
+  - server/src/income/**
+  - server/src/issuing/delivery-note-invoice.ts
   - src/hosted/pages/income/IncomeStateFilter.tsx
   - src/hosted/pages/views/InvoicesPage.tsx
   - src/hosted/pages/review/ReviewPage.tsx
@@ -144,3 +152,49 @@ features:
     expect:
       - The attach drawer opens beside the entry's drawer, not inside its form
       - Attaching posts the invoice once and closes the attach drawer
+  - id: income-page
+    title: With the new navigation, Income has its states, search, filters and totals, all in the address
+    tier: secondary
+    tickets: [MUT-2539]
+    steps:
+      - Open Income with the new navigation on
+      - Choose To collect, then Late
+      - Search for a customer on All
+      - Open the old address of what is overdue
+    expect:
+      - The tabs are All, To collect, Collected, To issue and Written off, and the totals say what is to collect, late and collected this month
+      - Only what is late stays, and the address says so
+      - Only that customer's rows stay
+      - The old address opens To collect with Late on
+  - id: income-note-invoice
+    title: A delivery note waits under To issue, and Make the invoice bills it
+    tier: secondary
+    tickets: [MUT-2539]
+    steps:
+      - Open To issue with a delivery note no invoice bills
+      - Press Make the invoice, give the price and issue it
+      - Open To issue again
+    expect:
+      - The note reads not invoiced yet
+      - The form opens with the note's lines, and the invoice names the note it bills
+      - The note is gone from To issue
+  - id: income-external-written-off
+    title: Another program's invoice is marked and has a filter; what was written off has a state and Undo
+    tier: secondary
+    tickets: [MUT-2539]
+    steps:
+      - Open Income and press From another program
+      - Open the address Books check links to and press Undo
+    expect:
+      - Only the invoice issued in another program shows, with its number
+      - The amount reads Written off, and Undo sends it back
+  - id: income-bulk
+    title: Documents not sent are picked and sent together
+    tier: secondary
+    tickets: [MUT-2539]
+    steps:
+      - Open Income and press Not sent
+      - Pick them all and send
+    expect:
+      - Only documents not sent yet show
+      - The bar offers Send and Download, and one send goes out for all of them
