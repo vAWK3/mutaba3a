@@ -312,6 +312,8 @@ const ISSUING_OPERATIONS = [
   'GET /v1/profile/fiscal-year', 'PUT /v1/profile/fiscal-year', 'GET /v1/budgets', 'POST /v1/budgets', 'GET /v1/budgets/suggestions', 'GET /v1/budgets/question-sets', 'GET /v1/budgets/glimpse',
   'GET /v1/budgets/{budgetId}', 'DELETE /v1/budgets/{budgetId}', 'POST /v1/budgets/{budgetId}/approve', 'POST /v1/budgets/{budgetId}/unapprove', 'POST /v1/budgets/{budgetId}/lines', 'GET /v1/budgets/{budgetId}/month/{month}',
   'GET /v1/budget-lines/{lineId}', 'PATCH /v1/budget-lines/{lineId}', 'POST /v1/budget-lines/remove', 'POST /v1/budget-lines/restore',
+  // MUT-2452 (ADR-750 d5): Pay yourself, read from the business or from You (OWN_WITHDRAWALS).
+  'GET /v1/own-withdrawals', 'POST /v1/own-withdrawals', 'GET /v1/own-withdrawals/{withdrawalId}', 'PATCH /v1/own-withdrawals/{withdrawalId}', 'DELETE /v1/own-withdrawals/{withdrawalId}',
   // MUT-2007 (ADR-649): saved items, per profile (SAVED_ITEMS).
   'GET /v1/saved-items', 'POST /v1/saved-items', 'PATCH /v1/saved-items/{itemId}', 'POST /v1/saved-items/{itemId}/archive', 'POST /v1/saved-items/{itemId}/restore',
   // MUT-2006 (ADR-630 d7): customer reminders (CUSTOMER_REMINDERS).
@@ -1115,6 +1117,8 @@ beforeAll(async () => {
     cheques: true,
     // MUT-2456: a person's goals mounted, so a key's 404 is the route's own answer and not the switch's.
     savingsGoals: true,
+    // MUT-2452: Pay yourself mounted, so its routes are walked too (dark they answer 404 before authentication).
+    ownWithdrawals: true,
     // MUT-1800: supplier credits mounted, so their routes are walked too (dark they answer 404 before authentication).
     supplierCredits: true,
     // MUT-1164: the accounting export's card map mounted, so its routes are walked too.

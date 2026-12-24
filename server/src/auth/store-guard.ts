@@ -656,6 +656,17 @@ export const STORE_ACCESS: StoreAccess = {
     buy: 'sessionOnly',
     unbuy: 'sessionOnly',
   },
+  // MUT-2452 (ADR-750 d5): what owners took from the business, read by whoever reads its budget. Writing is the person's own
+  // (the routes: an owner, for themselves), so an office with a writing grant is refused there.
+  ownWithdrawals: {
+    listByBusiness: { read: 'budgets' },
+    // An accountant whose old grant is on You reads its totals, this income among them.
+    listByPerson: { read: 'budgets' },
+    getById: { read: 'budgets' },
+    create: { write: 'budgets' },
+    update: { write: 'budgets' },
+    remove: { write: 'budgets' },
+  },
   // MUT-1515 (ADR-743): who may write a profile's budgets writes them (an accountant with a writing grant too); approving is the owners' (the route).
   budgets: {
     fiscalStartOf: { read: 'budgets' },

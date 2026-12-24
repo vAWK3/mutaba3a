@@ -177,7 +177,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.565.0-mut2456
+  version: 1.566.0-mut2452
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -12179,6 +12179,291 @@ components:
         - CHEQUE
         - OTHER
       description: How money moved. CARD and CHEQUE since 1.330.0-mut1448; OTHER (e.g. Bit; an issued document's payment line names it in `reference`) since 1.408.0-mut1481; readers accept values they do not know.
+    PersonEntryPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            anyOf:
+              - type: object
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                      - expense
+                  openInquiry:
+                    $ref: "#/components/schemas/OpenInquiry"
+                  profileId:
+                    type: string
+                    format: uuid
+                  createdAt:
+                    type: string
+                    format: date-time
+                  createdBy:
+                    $ref: "#/components/schemas/OfficeWriter"
+                  createdByUserId:
+                    type: string
+                    nullable: true
+                    format: uuid
+                    description: Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.
+                  expense:
+                    allOf:
+                      - $ref: "#/components/schemas/Expense"
+                      - type: object
+                        properties:
+                          receiptCount:
+                            type: integer
+                            minimum: 0
+                            description: READY receipts attached
+                        required:
+                          - receiptCount
+                required:
+                  - kind
+                  - profileId
+                  - createdAt
+                  - createdByUserId
+                  - expense
+              - type: object
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                      - received
+                  openInquiry:
+                    $ref: "#/components/schemas/OpenInquiry"
+                  profileId:
+                    type: string
+                    format: uuid
+                  createdAt:
+                    type: string
+                    format: date-time
+                  createdBy:
+                    $ref: "#/components/schemas/OfficeWriter"
+                  createdByUserId:
+                    type: string
+                    nullable: true
+                    format: uuid
+                  origin:
+                    type: string
+                    enum:
+                      - capture
+                      - integration
+                      - issued_document
+                  settlesOwedId:
+                    type: string
+                    nullable: true
+                    format: uuid
+                  settlesOwedIds:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+                    description: "MUT-85: every Owed entry this payment paid toward: one for a settle, several for a lump sum (then settlesOwedId is null), none otherwise. Since 1.234.0-mut85."
+                  replacesPaymentId:
+                    type: string
+                    nullable: true
+                    format: uuid
+                  income:
+                    $ref: "#/components/schemas/IncomeResponse"
+                  backing:
+                    $ref: "#/components/schemas/IncomeBacking"
+                required:
+                  - kind
+                  - profileId
+                  - createdAt
+                  - createdByUserId
+                  - origin
+                  - settlesOwedId
+                  - settlesOwedIds
+                  - replacesPaymentId
+                  - income
+              - type: object
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                      - owed
+                  openInquiry:
+                    $ref: "#/components/schemas/OpenInquiry"
+                  profileId:
+                    type: string
+                    format: uuid
+                  createdAt:
+                    type: string
+                    format: date-time
+                  createdBy:
+                    $ref: "#/components/schemas/OfficeWriter"
+                  createdByUserId:
+                    type: string
+                    nullable: true
+                    format: uuid
+                  income:
+                    $ref: "#/components/schemas/IncomeResponse"
+                  backing:
+                    $ref: "#/components/schemas/IncomeBacking"
+                required:
+                  - kind
+                  - profileId
+                  - createdAt
+                  - createdByUserId
+                  - income
+              - type: object
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                      - conversion
+                  openInquiry:
+                    $ref: "#/components/schemas/OpenInquiry"
+                  profileId:
+                    type: string
+                    format: uuid
+                  createdAt:
+                    type: string
+                    format: date-time
+                  createdBy:
+                    $ref: "#/components/schemas/OfficeWriter"
+                  createdByUserId:
+                    type: string
+                    nullable: true
+                    format: uuid
+                    description: Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.
+                  conversion:
+                    $ref: "#/components/schemas/Conversion"
+                required:
+                  - kind
+                  - profileId
+                  - createdAt
+                  - createdByUserId
+                  - conversion
+              - $ref: "#/components/schemas/OwnWithdrawalEntry"
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - items
+        - nextCursor
+    OpenInquiry:
+      type: object
+      properties:
+        threadId:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+            - open
+            - answered
+          description: "open: waiting for the client; answered: the client wrote last."
+      required:
+        - threadId
+        - state
+      description: The open question about this record (GET /v1/inquiries, GET /v1/clients/{profileId}/inquiries). Absent when none. Since 1.562.0-mut1563.
+    Conversion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        occurredOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        currency:
+          $ref: "#/components/schemas/Currency"
+        toAmount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        toCurrency:
+          $ref: "#/components/schemas/Currency"
+        notes:
+          type: string
+          nullable: true
+        createdByUserId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.
+        version:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - occurredOn
+        - amount
+        - currency
+        - toAmount
+        - toCurrency
+        - notes
+        - createdByUserId
+        - version
+        - createdAt
+        - updatedAt
+    OwnWithdrawalEntry:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - own_withdrawal
+        profileId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        withdrawal:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            businessId:
+              type: string
+              format: uuid
+            businessName:
+              type: string
+              nullable: true
+            amount:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            currency:
+              $ref: "#/components/schemas/Currency"
+            occurredOn:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            note:
+              type: string
+              nullable: true
+            version:
+              type: integer
+          required:
+            - id
+            - businessId
+            - businessName
+            - amount
+            - currency
+            - occurredOn
+            - note
+            - version
+      required:
+        - kind
+        - profileId
+        - createdAt
+        - withdrawal
     EntryPage:
       type: object
       properties:
@@ -12345,72 +12630,6 @@ components:
             - createdAt
             - createdByUserId
             - conversion
-    OpenInquiry:
-      type: object
-      properties:
-        threadId:
-          type: string
-          format: uuid
-        state:
-          type: string
-          enum:
-            - open
-            - answered
-          description: "open: waiting for the client; answered: the client wrote last."
-      required:
-        - threadId
-        - state
-      description: The open question about this record (GET /v1/inquiries, GET /v1/clients/{profileId}/inquiries). Absent when none. Since 1.562.0-mut1563.
-    Conversion:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        occurredOn:
-          type: string
-          pattern: ^\d{4}-\d{2}-\d{2}$
-          description: Calendar date in the organization timezone, YYYY-MM-DD
-        amount:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
-        currency:
-          $ref: "#/components/schemas/Currency"
-        toAmount:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
-        toCurrency:
-          $ref: "#/components/schemas/Currency"
-        notes:
-          type: string
-          nullable: true
-        createdByUserId:
-          type: string
-          nullable: true
-          format: uuid
-          description: Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.
-        version:
-          type: integer
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-      required:
-        - id
-        - occurredOn
-        - amount
-        - currency
-        - toAmount
-        - toCurrency
-        - notes
-        - createdByUserId
-        - version
-        - createdAt
-        - updatedAt
     NeedsReceiptPage:
       type: object
       properties:
@@ -27246,7 +27465,7 @@ components:
                 type: string
                 nullable: true
                 pattern: ^-?\d+(\.\d+)?$
-                description: Null on a transfer.
+                description: "On a transfer to the owner’s own You: what they paid themselves that month (GET /v1/own-withdrawals). Null on any other transfer. A transfer is in no total."
               remaining:
                 type: string
                 nullable: true
@@ -27900,6 +28119,188 @@ components:
       required:
         - expenseId
       additionalProperties: false
+    OwnWithdrawalList:
+      type: object
+      properties:
+        from:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        to:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OwnWithdrawal"
+        totals:
+          type: array
+          items:
+            type: object
+            properties:
+              currency:
+                $ref: "#/components/schemas/Currency"
+              total:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            required:
+              - currency
+              - total
+      required:
+        - from
+        - to
+        - items
+        - totals
+    OwnWithdrawal:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        business:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+              nullable: true
+          required:
+            - id
+            - name
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        currency:
+          $ref: "#/components/schemas/Currency"
+        occurredOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        by:
+          type: object
+          properties:
+            name:
+              type: string
+              nullable: true
+              description: Null once that person has deleted their account.
+            you:
+              type: boolean
+          required:
+            - name
+            - you
+        note:
+          type: string
+          nullable: true
+          description: The person who took the money always sees theirs. Everyone else sees one written on the business, and never one written on You.
+        noteShared:
+          type: boolean
+          nullable: true
+          description: "For the person who wrote it: whether the business’s other readers see the note. Null without a note, and for anyone else."
+        canEdit:
+          type: boolean
+          description: Only the person who took the money, while they still own the business.
+        createdAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+      required:
+        - id
+        - business
+        - amount
+        - currency
+        - occurredOn
+        - by
+        - note
+        - noteShared
+        - canEdit
+        - createdAt
+        - version
+    OwnWithdrawalMade:
+      type: object
+      properties:
+        withdrawal:
+          $ref: "#/components/schemas/OwnWithdrawal"
+        similar:
+          type: array
+          items:
+            type: object
+            properties:
+              kind:
+                type: string
+                enum:
+                  - received
+                  - own_withdrawal
+              id:
+                type: string
+                format: uuid
+              occurredOn:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+                description: Calendar date in the organization timezone, YYYY-MM-DD
+            required:
+              - kind
+              - id
+              - occurredOn
+          description: "Income already on You with the same amount and currency within 3 days, nearest first: it may be the same money logged by hand. Nothing is changed or merged."
+      required:
+        - withdrawal
+        - similar
+    NewOwnWithdrawal:
+      type: object
+      properties:
+        businessId:
+          type: string
+          format: uuid
+          description: The business the money left. Needed from You; from the business it is the profile in the header.
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Above 0.
+        currency:
+          $ref: "#/components/schemas/Currency"
+        occurredOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Default today.
+        note:
+          type: string
+          nullable: true
+          maxLength: 500
+      required:
+        - amount
+        - currency
+      additionalProperties: false
+    OwnWithdrawalPatch:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        occurredOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        note:
+          type: string
+          nullable: true
+          maxLength: 500
+      additionalProperties: false
+      description: "The business and the currency stay: undo the withdrawal and record another."
+    OwnWithdrawalUndone:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+      required:
+        - id
     CreateProfileRequest:
       type: object
       properties:
@@ -63967,13 +64368,22 @@ paths:
           description: Logged at or after this instant (ISO 8601, Z or an offset), at most 31 days back. Default order only (422 otherwise).
           name: loggedSince
           in: query
+        - schema:
+            type: string
+            enum:
+              - own_withdrawals
+            description: "MUT-2452: `own_withdrawals` adds what you paid yourself, as entries of your You (`kind: own_withdrawal`), when the feed covers it. Ask only with `own_withdrawals` in /v1/me features; without it nothing is added."
+          required: false
+          description: "MUT-2452: `own_withdrawals` adds what you paid yourself, as entries of your You (`kind: own_withdrawal`), when the feed covers it. Ask only with `own_withdrawals` in /v1/me features; without it nothing is added."
+          name: include
+          in: query
       responses:
         "200":
           description: A page
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/EntryPage"
+                $ref: "#/components/schemas/PersonEntryPage"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:
@@ -68212,7 +68622,7 @@ paths:
       tags:
         - Summaries
       summary: Received and spent per day or month over a range, per currency, with a 12-month history and days to get paid (portal Reports)
-      description: "MUT-175. Received = POSTED payments by receivedOn; spent = expenses by occurredOn. One block per currency — never summed across currencies. The read window runs from `from` (or the first of the 12 calendar months ending with `to`’s month, if earlier) through the last day of `to`’s month, so `history` holds whole months and `dataSince` comes from the same rows; the period figures and buckets cover `from`–`to` only. `daysToPaid` is over Owed entries paid in full, measured to their last payment read in the window; null below 3. MUT-1810 (since 1.405.0-mut1810): a supplier credit applied to an expense comes off spent on the credit note's date, under the expense's category; a month or category can read negative."
+      description: "MUT-175. Received = POSTED payments by receivedOn; spent = expenses by occurredOn. One block per currency — never summed across currencies. The read window runs from `from` (or the first of the 12 calendar months ending with `to`’s month, if earlier) through the last day of `to`’s month, so `history` holds whole months and `dataSince` comes from the same rows; the period figures and buckets cover `from`–`to` only. `daysToPaid` is over Owed entries paid in full, measured to their last payment read in the window; null below 3. MUT-1810 (since 1.405.0-mut1810): a supplier credit applied to an expense comes off spent on the credit note's date, under the expense's category; a month or category can read negative. MUT-2452: on your own You, received holds what you paid yourself (GET /v1/own-withdrawals), with no client; the verdict never does."
       security:
         - session: []
         - deviceSession: []
@@ -80141,6 +80551,336 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SavingsGoalAnswer"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/own-withdrawals:
+    get:
+      tags:
+        - Pay yourself
+      summary: Money taken out of the business, or what you paid yourself (MUT-2452)
+      description: "On a business: what each owner took, for its owners, its accountant and its bookkeeper. On your own You: what you took from every business of yours, which is income there. Newest first; totals per currency, never summed across currencies."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Default the first day of the month 12 months back.
+          required: false
+          description: Default the first day of the month 12 months back.
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Default tomorrow, the latest day one may have. At most 36 months after `from`.
+          required: false
+          description: Default tomorrow, the latest day one may have. At most 36 months after `from`.
+          name: to
+          in: query
+      responses:
+        "200":
+          description: The withdrawals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnWithdrawalList"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Pay yourself
+      summary: Pay yourself (MUT-2452)
+      description: "An owner or co-owner, for themselves only, from the business or from their You. One record: money taken out there, income here. 403 NOT_OWNER. 409: BUSINESS_TYPE_MISSING (ask for the type first), NOT_SOLE_TRADER (a company, a partnership or a nonprofit; `details.businessType`), NOT_A_BUSINESS. `similar` names income on You that may be the same money; the record is made either way."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewOwnWithdrawal"
+      responses:
+        "201":
+          description: The withdrawal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnWithdrawalMade"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/own-withdrawals/{withdrawalId}:
+    get:
+      tags:
+        - Pay yourself
+      summary: One withdrawal (MUT-2452)
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: withdrawalId
+          in: path
+      responses:
+        "200":
+          description: The withdrawal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnWithdrawal"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Pay yourself
+      summary: Correct a withdrawal of yours (MUT-2452, If-Match)
+      description: "From either side; both follow. Allowed after the business’s type changed. A note belongs to the side it was last written on. 403: NOT_YOURS, or NOT_OWNER once you no longer own the business."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: withdrawalId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnWithdrawalPatch"
+      responses:
+        "200":
+          description: The withdrawal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnWithdrawal"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Pay yourself
+      summary: Undo a withdrawal of yours (MUT-2452, If-Match)
+      description: "From either side; it goes from both. 403: NOT_YOURS, or NOT_OWNER once you no longer own the business."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: withdrawalId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      responses:
+        "200":
+          description: Undone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnWithdrawalUndone"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:

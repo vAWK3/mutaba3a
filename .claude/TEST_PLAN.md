@@ -1,3 +1,7 @@
+## Pay yourself (MUT-2452, ADR-750)
+- Routes (`routes-own-withdrawals.test.ts`): sole traders only, own records only, nothing of You on the business, the business's figures unchanged, You's income, the verdict and the monthly summary unchanged, both budgets, look-alike income.
+- Store contract (`store-contract-own-withdrawals.ts`), memory and Postgres: both sides, versions, export, account deletion. Signed out: `src/hosted/local/__tests__/ownWithdrawals.test.ts`.
+
 ## Savings goals (MUT-2456, ADR-750)
 - Pure (`server/src/savings-goals/__tests__/plan.test.ts`): monthly amount and finish, expected and behind, the split across goals, what remains and why it isn't known.
 - Store contract (`store-contract-savings-goals.ts`), memory and Postgres: order, versions, one MONTH entry per month under a race, never below zero, one goal per expense, account deletion.

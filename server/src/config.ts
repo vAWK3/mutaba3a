@@ -711,6 +711,12 @@ const envSchema = z.object({
    */
   SAVINGS_GOALS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2452 (epic MUT-2445, ADR-750 d5): Pay yourself: what a sole trader takes from their business, income on their You.
+   * Off (the default): `own_withdrawals` is absent from /v1/me, the routes answer 404, and no total or budget reads one.
+   * Needs migration mut2452. The business type it asks for is given in Business details, so it wants CLIENT_IDENTITY.
+   */
+  OWN_WITHDRAWALS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
    * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before
    * authentication and removes the feature from /v1/me, so the portal and the phone hide every write-off surface.

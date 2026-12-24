@@ -504,6 +504,11 @@ function addSavingsGoals(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, savingsGoals: new Map(), savingsGoalEntries: new Map() } };
 }
 
+/** MUT-2452 (ADR-750), 48 → 49: what the person took from their businesses, none on a device yet. */
+function addOwnWithdrawals(snapshot: StoredSnapshot): StoredSnapshot {
+  return { ...snapshot, maps: { ...snapshot.maps, ownWithdrawals: new Map() } };
+}
+
 /**
  * Ordered `(from → to)` migrations run in sequence when a loaded snapshot's
  * `formatVersion` is older than `LOCAL_FORMAT_VERSION` (D1, brief §2.5). A
@@ -558,6 +563,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 45, to: 46, migrate: addGroupProjects },
   { from: 46, to: 47, migrate: addBudgets },
   { from: 47, to: 48, migrate: addSavingsGoals },
+  { from: 48, to: 49, migrate: addOwnWithdrawals },
 ];
 
 /**

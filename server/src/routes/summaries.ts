@@ -23,6 +23,7 @@ import { ledgerEntries } from '../statements/lines.js';
 import { summarizePeriod } from '../statements/period.js';
 import { listAll } from '../repositories/list-all.js';
 import { readActivityWindow, readProfileFigures } from '../summaries/profile-figures.js';
+import { paidToYouIn } from '../own-withdrawals/income.js';
 import { serializePeriodSummary } from '../statements/serialize.js';
 import { serializeFeeProposalSummary } from '../serializers.js';
 import { summarizeActivity, writtenOffIn } from '../summaries/activity.js';
@@ -290,7 +291,7 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
       tags: ['Summaries'],
       summary: 'Received and spent per day or month over a range, per currency, with a 12-month history and days to get paid (portal Reports)',
       description:
-        'MUT-175. Received = POSTED payments by receivedOn; spent = expenses by occurredOn. One block per currency — never summed across currencies. The read window runs from `from` (or the first of the 12 calendar months ending with `to`’s month, if earlier) through the last day of `to`’s month, so `history` holds whole months and `dataSince` comes from the same rows; the period figures and buckets cover `from`–`to` only. `daysToPaid` is over Owed entries paid in full, measured to their last payment read in the window; null below 3. MUT-1810 (since 1.405.0-mut1810): a supplier credit applied to an expense comes off spent on the credit note\'s date, under the expense\'s category; a month or category can read negative.',
+        'MUT-175. Received = POSTED payments by receivedOn; spent = expenses by occurredOn. One block per currency — never summed across currencies. The read window runs from `from` (or the first of the 12 calendar months ending with `to`’s month, if earlier) through the last day of `to`’s month, so `history` holds whole months and `dataSince` comes from the same rows; the period figures and buckets cover `from`–`to` only. `daysToPaid` is over Owed entries paid in full, measured to their last payment read in the window; null below 3. MUT-1810 (since 1.405.0-mut1810): a supplier credit applied to an expense comes off spent on the credit note\'s date, under the expense\'s category; a month or category can read negative. MUT-2452: on your own You, received holds what you paid yourself (GET /v1/own-withdrawals), with no client; the verdict never does.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('summaries:read'), requireScope('expenses:read')] as const,
       request: { query: ActivitySummaryQuerySchema },
@@ -305,11 +306,14 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
       const { payments, expenses, refunds, expenseCredits, earlierData } = await readActivityWindow(store, organization.id, from, to);
       const allocations = await store.payments.listAllocationsFor(organization.id, payments.map((p) => p.id));
       const receivables = await store.receivables.getByIds(organization.id, [...new Set(allocations.map((a) => a.receivableId))]);
-      const summary = summarizeActivity({ payments, expenses, expenseCredits, allocations, receivables, refunds, from, to, bucket });
+      // MUT-2452 (ADR-750 d5): on a person's You, what they paid themselves came in. Here only, never in readActivityWindow:
+      // the verdict and the monthly summary add profiles together, and the business's income already holds this money.
+      const ownPay = c.get('ownWithdrawals') ? await paidToYouIn(store, organization, from, to) : { rows: [], earlier: false };
+      const summary = summarizeActivity({ payments: [...payments, ...ownPay.rows], expenses, expenseCredits, allocations, receivables, refunds, from, to, bucket });
       // MUT-660: invoicing profiles only; every other profile's answer is unchanged.
       const split = await invoiceSplitOf(store, organization, payments, refunds, { from, to }, c.get('invoicingForAll'), c.get('malafatFirmIssuing'));
       const writtenOff = writtenOffIn(await store.receivables.listWrittenOff(organization.id), from, to);
-      return c.json({ from, to, bucket, asOf: today, earlierData, ...summary, ...(writtenOff.length > 0 ? { writtenOff } : {}), ...(split ? { invoiceSplit: serializeInvoiceSplit(split) } : {}) }, 200);
+      return c.json({ from, to, bucket, asOf: today, earlierData: earlierData || ownPay.earlier, ...summary, ...(writtenOff.length > 0 ? { writtenOff } : {}), ...(split ? { invoiceSplit: serializeInvoiceSplit(split) } : {}) }, 200);
     },
   );
 

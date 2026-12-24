@@ -4202,6 +4202,8 @@ export interface LedgerStore {
   budgets: BudgetRepository;
   /** MUT-2456 (epic MUT-2446, ADR-750): what a person saves for, on their You profile only, and the money set aside. */
   savingsGoals: SavingsGoalRepository;
+  /** MUT-2452 (epic MUT-2445, ADR-750 d5): what sole traders took from their businesses. Domain `budgets`. */
+  ownWithdrawals: OwnWithdrawalRepository;
   /** MUT-1483: cheques that arrived by email, waiting to be confirmed. Domain `payments`. */
   chequeIntakes: ChequeIntakeRepository;
   expenseReceipts: ExpenseReceiptRepository;
@@ -8547,6 +8549,11 @@ export interface ProfileExportRecords {
   /** MUT-2456 (format 48): goals and the money set aside for them. */
   savingsGoals: SavingsGoalRecord;
   savingsGoalEntries: SavingsGoalEntryRecord;
+  /**
+   * MUT-2452 (format 49): a business's file has what its owners took (never a note written on You); a person's You has what
+   * they took from every business.
+   */
+  ownWithdrawals: OwnWithdrawalRecord;
 }
 
 export type ProfileExportField = keyof ProfileExportRecords;
@@ -13480,4 +13487,53 @@ export interface SavingsGoalRepository {
   buy(organizationId: string, id: string, expectedVersion: number, expense: { expenseId: string; rate: SavingsGoalRate | null }, at: Date): Promise<BuySavingsGoalResult>;
   /** Undoes `buy`: the link goes and the goal is ACTIVE again, last in the order. */
   unbuy(organizationId: string, id: string, expectedVersion: number, at: Date): Promise<UpdateResult<SavingsGoalRecord>>;
+}
+
+// ---- MUT-2452 (epic MUT-2445, ADR-750 d5): Pay yourself ------------------------------------------------------------
+
+/** The side a note was written on. One written on YOU is never shown on the business. */
+export type WithdrawalWrittenOn = 'BUSINESS' | 'YOU';
+
+/**
+ * Money a sole trader took from their business: one row, money taken out there and income on their You. Never an expense
+ * and never a payment, so no total of the business's, and no view across profiles, reads it.
+ */
+export interface OwnWithdrawalRecord {
+  id: string;
+  /** The business the money left. */
+  organizationId: string;
+  /** Who took it; null once their account is deleted (the business keeps the row). */
+  personUserId: string | null;
+  amountMinor: bigint;
+  currency: string;
+  occurredOn: IsoDate;
+  note: string | null;
+  /** Null exactly when there is no note. */
+  noteFrom: WithdrawalWrittenOn | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type NewOwnWithdrawal = Omit<OwnWithdrawalRecord, 'id' | 'personUserId' | 'version' | 'createdAt' | 'updatedAt'> & { personUserId: string };
+export type OwnWithdrawalPatch = Partial<Pick<OwnWithdrawalRecord, 'amountMinor' | 'occurredOn' | 'note' | 'noteFrom'>>;
+/** Where a record is looked for: on the business, or among the person's own. */
+export type WithdrawalSide = { organizationId: string } | { personUserId: string };
+/** Both days included; absent = no bound. */
+export interface WithdrawalRange {
+  from?: IsoDate;
+  to?: IsoDate;
+}
+
+/** The routes decide who may write and what each side is shown; the store only keeps a record inside its side. */
+export interface OwnWithdrawalRepository {
+  /** Newest first, every owner's. */
+  listByBusiness(organizationId: string, range: WithdrawalRange): Promise<OwnWithdrawalRecord[]>;
+  /** Newest first, from every business. */
+  listByPerson(personUserId: string, range: WithdrawalRange): Promise<OwnWithdrawalRecord[]>;
+  getById(side: WithdrawalSide, id: string): Promise<OwnWithdrawalRecord | null>;
+  create(input: NewOwnWithdrawal, at: Date): Promise<OwnWithdrawalRecord>;
+  update(side: WithdrawalSide, id: string, expectedVersion: number, patch: OwnWithdrawalPatch, at: Date): Promise<UpdateResult<OwnWithdrawalRecord>>;
+  /** The Undo: for good, from both sides. */
+  remove(side: WithdrawalSide, id: string, expectedVersion: number): Promise<{ kind: 'removed' } | { kind: 'not_found' } | { kind: 'stale'; record: OwnWithdrawalRecord }>;
 }

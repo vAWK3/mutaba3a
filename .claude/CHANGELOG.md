@@ -1,3 +1,14 @@
+## 2026-12-24 - Server and local store (MUT-2452, epic MUT-2445, ADR-750): Pay yourself, dark
+- Why: a sole trader's personal income is what they take from the business, and nothing recorded it.
+- Added: `/v1/own-withdrawals` (list, record, read, correct, undo), behind `OWN_WITHDRAWALS` (Terraform `own_withdrawals`, off by default; `VITE_OWN_WITHDRAWALS` signed out). API 1.566.0-mut2452, `own_withdrawals` in `/v1/me`. ⚠️ Migration `20261224130000_mut2452_own_withdrawals`: one new table.
+- One record, two sides: money taken out on the business, income on the person's You (activity summary, the goals' month, and `GET /v1/entries?include=own_withdrawals`). Never an expense, never in the business's profit or VAT, and nothing in the verdict or the monthly summary.
+- Sole traders only: LICENSED or EXEMPT. Another type is 409 `NOT_SOLE_TRADER`; none given yet is 409 `BUSINESS_TYPE_MISSING`.
+- Only an owner, for themselves. The business's other readers see amount, date and who; never You, and never a note written there.
+- The planned transfer to You now has an actual in both budgets (`GET /v1/budgets/{id}/month/{month}`), still outside the totals.
+- In the records export (format 49). When the person's account goes, the business keeps the amount and the date without them. Not posted to the general ledger.
+- Files: server/src/own-withdrawals/**, server/src/routes/{own-withdrawals,summaries,savings-goals,budgets,entries,portal-routes,me}.ts, server/src/entries/feed-page.ts, server/src/budgets/vs-actual.ts, server/src/repositories/{ports,memory,memory-own-withdrawals,prisma,prisma-own-withdrawals,prisma-records-export,prisma-purge-tables}.ts, server/src/{app,app-shell,config,index,schemas}.ts, server/src/auth/{middleware,store-guard}.ts, server/src/records-file/codec.ts, server/src/env/prod-flags.ts, server/prisma/**, server/infrastructure/terraform/**, server/scripts/deploy.sh, src/hosted/local/{createLocalApp,index,migrations/index}.ts.
+- Tests: own-withdrawals/access, routes-own-withdrawals, the store contract on memory and Postgres, vs-actual, tenant isolation, export parity, local ownWithdrawals.
+
 ## 2026-12-24 - Server and local store (MUT-2456, epic MUT-2446, ADR-750): goals and the money set aside, dark
 - Why: nothing could hold a goal or money set aside.
 - Added: `/v1/savings-goals` (list, set, read, change, delete; `/entries` add and undo; `/bought` and its undo), behind `SAVINGS_GOALS` (Terraform `savings_goals`, off by default; `VITE_SAVINGS_GOALS` signed out). API 1.565.0-mut2456, `savings_goals` in `/v1/me`. ⚠️ Migration `20261224120000_mut2456_savings_goals`: two new tables.

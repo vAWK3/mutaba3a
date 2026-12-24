@@ -26,13 +26,26 @@ export interface ReceivedRow {
   refund?: boolean;
 }
 
+/** MUT-2452: money an owner took from a business to their You. */
+export interface PaidRow {
+  /** The business. */
+  organizationId: string;
+  /** The owner's You. */
+  toProfileId: string;
+  currency: string;
+  amountMinor: bigint;
+}
+
 export type LineGroup = 'income' | 'everyMonth' | 'someMonths' | 'transfers';
 
 export interface LineVsActual {
   line: BudgetLineRecord;
   group: LineGroup;
   budgetedMinor: bigint;
-  /** Null on a transfer: money between a person's own profiles is never income or cost, so nothing is matched to it. */
+  /**
+   * On a transfer to the owner's You: what they paid themselves (MUT-2452). Null on any other transfer, and while Pay
+   * yourself is off: nothing records that money. A transfer is never income or cost, so it is in no total either way.
+   */
   actualMinor: bigint | null;
 }
 
@@ -77,7 +90,7 @@ function inLineFor(lines: readonly BudgetLineRecord[], row: ReceivedRow): Budget
   );
 }
 
-export function monthVsActual(input: { lines: readonly BudgetLineRecord[]; month: IsoMonth; months: readonly IsoMonth[]; spent: readonly SpentRow[]; received: readonly ReceivedRow[] }): MonthVsActual {
+export function monthVsActual(input: { lines: readonly BudgetLineRecord[]; month: IsoMonth; months: readonly IsoMonth[]; spent: readonly SpentRow[]; received: readonly ReceivedRow[]; /** `yous`: the profiles a transfer has an actual for. */ paid?: { rows: readonly PaidRow[]; yous: ReadonlySet<string> } }): MonthVsActual {
   const { month, months } = input;
   // A line shows only in a month it plans something for: the yearly insurance is not in March.
   const present = input.lines.filter((l) => amountIn(l, month) > 0n).sort(byCreation);
@@ -92,11 +105,18 @@ export function monthVsActual(input: { lines: readonly BudgetLineRecord[]; month
   for (const row of input.spent) place(outLineFor(present, row), row.amountMinor, !row.credit, { direction: 'OUT', currency: row.currency, categoryId: row.categoryId, customerId: null });
   for (const row of input.received) place(inLineFor(present, row), row.amountMinor, !row.refund, { direction: 'IN', currency: row.currency, categoryId: null, customerId: row.customerId });
 
+  // Each withdrawal is on one line, the first that plans it; one nobody planned is on none (the list has it).
+  for (const row of input.paid?.rows ?? []) {
+    const line = present.find((l) => l.direction === 'TRANSFER' && l.organizationId === row.organizationId && l.transferProfileId === row.toProfileId && l.currency === row.currency);
+    if (line) actual.set(line.id, actual.get(line.id)! + row.amountMinor);
+  }
+  const hasActual = (line: BudgetLineRecord) => line.direction !== 'TRANSFER' || (input.paid?.yous.has(line.transferProfileId!) ?? false);
+
   const lines = present.map((line): LineVsActual => ({
     line,
     group: line.direction === 'TRANSFER' ? 'transfers' : line.direction === 'IN' ? 'income' : isEveryMonth(line.amounts, months) ? 'everyMonth' : 'someMonths',
     budgetedMinor: amountIn(line, month),
-    actualMinor: line.direction === 'TRANSFER' ? null : actual.get(line.id)!,
+    actualMinor: hasActual(line) ? actual.get(line.id)! : null,
   }));
   return { lines, notBudgeted: [...loose.values()].sort(byDirectionThenSize), totals: totalsOf(lines) };
 }

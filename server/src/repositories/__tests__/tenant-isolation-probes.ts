@@ -292,6 +292,16 @@ write('savingsGoals.removeEntry', ({ s, org, w }) => s.savingsGoals.removeEntry(
 write('savingsGoals.buy', ({ s, org, w }) => s.savingsGoals.buy(org, w.goal.id, w.goal.version, { expenseId: w.bareExpense.id, rate: null }, at(20)));
 write('savingsGoals.unbuy', ({ s, org, w }) => s.savingsGoals.unbuy(org, w.boughtGoal.id, w.boughtGoal.version, at(20)));
 
+// Pay yourself, by the business and by the person
+read('ownWithdrawals.listByBusiness', ({ s, org }) => s.ownWithdrawals.listByBusiness(org, {}));
+read('ownWithdrawals.listByPerson', ({ s, user }) => s.ownWithdrawals.listByPerson(user, {}));
+read('ownWithdrawals.getById', ({ s, org, w }) => s.ownWithdrawals.getById({ organizationId: org }, w.withdrawal.id));
+write('ownWithdrawals.create', ({ s, org, user }) => s.ownWithdrawals.create({ organizationId: org, personUserId: user, amountMinor: 1n, currency: 'ILS', occurredOn: TODAY, note: null, noteFrom: null }, at(20)));
+write('ownWithdrawals.update', ({ s, org, w }) => s.ownWithdrawals.update({ organizationId: org }, w.withdrawal.id, w.withdrawal.version, { amountMinor: 2n }, at(20)));
+write('ownWithdrawals.update', ({ s, user, w }) => s.ownWithdrawals.update({ personUserId: user }, w.withdrawal.id, w.withdrawal.version, { amountMinor: 3n }, at(20)), 'from You');
+write('ownWithdrawals.remove', ({ s, org, w }) => s.ownWithdrawals.remove({ organizationId: org }, w.withdrawal.id, w.withdrawal.version));
+write('ownWithdrawals.remove', ({ s, user, w }) => s.ownWithdrawals.remove({ personUserId: user }, w.withdrawal.id, w.withdrawal.version), 'from You');
+
 // Bank statements
 const entries = (w: World): StatementConfirmEntry[] => [{ kind: 'link', rowKeySha256: 'c'.repeat(64), expenseId: w.bareExpense.id }];
 write('bankStatementReads.create', ({ s, org, user, w }) => {

@@ -13035,6 +13035,17 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **Bought it** links one expense of You, once. What the goal covers is the smaller of the saved amount and the expense, worked out on each read; it is taken off the person's usual spending and off nothing else.
 - **Another currency** is converted at the day's ECB reference rate and kept with the typed amount, the rate, its source and date. With no rate it is refused (503), never guessed.
 
+**Build notes, MUT-2452 (2026-12-24).**
+- **Sole traders only** (Basel, 2026-12-24): the business type is LICENSED or EXEMPT. COMPANY, PARTNERSHIP and NONPROFIT are refused with 409 `NOT_SOLE_TRADER`: a company pays its owner a salary, a dividend or a loan, and we don't go into those yet. With no type given the reason is `BUSINESS_TYPE_MISSING`, so the app can ask. If the type changes later, old records stay and can be corrected or undone; no new ones.
+- The type is the tax identity's. A profile's issuing details alone don't count: they show a partnership as a licensed dealer.
+- **Not posted to the general ledger.** A business with books open has withdrawals its books don't show, until the tech-debt ticket posts them to the owner's drawings account.
+- **The record is on its own table, not a payment or an expense**, so the business's totals leave it out without being told to. What reads it is named: `own-withdrawals/income.ts` for You, `budgets/vs-actual.ts` for the plan.
+- **Views across profiles count it as nothing.** `readActivityWindow` and `readProfileFigures`, which the verdict and the monthly summary read, never see it. The feed across profiles shows it once, on You, and only when asked (`include=own_withdrawals`), so older apps meet no kind they don't know.
+- **A note belongs to the side it was last written on.** One written on You is shown to its writer only, left out of the business's export, and erased with the account.
+- **Only the person changes their record, while they own the business.** An owner who left can't alter what the business shows; the record stays on both sides.
+- **A payroll salary and Pay yourself:** a sole trader is not their own employee, so the two don't meet on a business this allows. Money logged on You by hand within 3 days, same amount and currency, is named in the answer (`similar`), never merged.
+- The planned transfer to You shows the withdrawals as its actual. One nobody planned is on the list only, on no budget line.
+
 ## ADR-751: The sign-in lockout is counted in Upstash, so it holds across instances; an outage falls back to each instance's own count (MUT-1898, epic MUT-804; replaces ADR-697 "not built" point 1, builds on ADR-550), 2026-12-24
 
 **Status:** Accepted (technical, MUT-1898). The number is re-checked at merge.

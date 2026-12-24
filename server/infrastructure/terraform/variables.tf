@@ -979,6 +979,12 @@ variable "savings_goals" {
   default     = false
 }
 
+variable "own_withdrawals" {
+  description = "MUT-2452 (epic MUT-2445, ADR-750): sets OWN_WITHDRAWALS=true: `own_withdrawals` in /v1/me and /v1/own-withdrawals, Pay yourself for sole traders. Needs migration mut2452, and client_identity for the business type. false (default) = the routes answer 404 and no total reads a withdrawal. The signed-out portal follows this line (deploy.sh). Turn on only with the phone build that has MUT-2453."
+  type        = bool
+  default     = false
+}
+
 variable "how_to_pay" {
   description = "MUT-2274 (epic MUT-2005): sets HOW_TO_PAY=true: ways to pay for everyone (`how_to_pay` in /v1/me, /v1/pay-methods, a customer's choice, `pay` on the public statement page and its beacon). false (default) = only profiles whose owner holds the operator's `how_to_pay` grant."
   type        = bool

@@ -12,6 +12,7 @@ import { readRates, type RatesReading } from '../fx-reading.js';
 import { identityIdempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { currencyExponent, formatMoney, MoneyParseError, parseMoney, type Currency } from '../money.js';
+import { paidToYouByMonth } from '../own-withdrawals/income.js';
 import { isYou, memberProfilesOf } from '../personal-profile.js';
 import { SAVINGS_GOAL_KINDS, type JsonObject, type LedgerStore, type NewSavingsGoalEntry, type Organization, type SavingsGoalEntryRecord, type SavingsGoalPatch, type SavingsGoalRate, type SavingsGoalRecord } from '../repositories/ports.js';
 import { GOAL_ENTRY_KINDS, monthOutlook, OUTLOOK_REASONS, planGoal, shareLeft, USUAL_MONTHS, type Flow, type GoalPlan, type GoalShare, type MonthFlow, type MonthOutlook } from '../savings-goals/plan.js';
@@ -203,12 +204,14 @@ export function savingsGoalRoutes(store: LedgerStore, deps: SavingsGoalRouteDeps
     const you = youOf(c);
     const base = you.defaultCurrency as Currency;
     const month = monthOf(today(c));
-    const [list, entries, money, budget] = await Promise.all([
+    const [list, entries, money, budget, ownPay] = await Promise.all([
       goals.list(you.id),
       goals.entriesOf(you.id),
       // Read to the end of today only: what is dated later hasn't happened.
       readMoney(store, you.id, lookbackStart(month, USUAL_MONTHS), today(c)),
       budgetedIn(you.id, month),
+      // MUT-2452: what they paid themselves is their income.
+      c.get('ownWithdrawals') ? paidToYouByMonth(store, c.get('identity').user.id, lookbackStart(month, USUAL_MONTHS), today(c)) : [],
     ]);
     const readings: Reading[] = await Promise.all(
       list.map(async (goal) => {
@@ -218,7 +221,7 @@ export function savingsGoalRoutes(store: LedgerStore, deps: SavingsGoalRouteDeps
       }),
     );
 
-    const income: MonthFlow[] = money.received.map((r) => ({ month: monthOf(r.receivedOn), currency: r.currency, amountMinor: r.amountMinor }));
+    const income: MonthFlow[] = [...money.received.map((r) => ({ month: monthOf(r.receivedOn), currency: r.currency, amountMinor: r.amountMinor })), ...ownPay];
     const firstMonth = monthOf(lookbackStart(month, USUAL_MONTHS));
     const covered = readings.flatMap((r) => (r.covered && r.covered.month >= firstMonth ? [{ month: r.covered.month, currency: r.covered.currency, amountMinor: r.covered.minor }] : []));
     // A purchase its goal paid for was put aside before: it is no part of a usual month's spending.

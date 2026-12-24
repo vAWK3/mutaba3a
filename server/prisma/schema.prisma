@@ -299,6 +299,7 @@ model Organization {
   budgetLineChanges     BudgetLineChange[]
   savingsGoals          SavingsGoal[]
   savingsGoalEntries    SavingsGoalEntry[]
+  ownWithdrawals        OwnWithdrawal[]
   expenseReceipts       ExpenseReceipt[]
   conversions           Conversion[]
   /// MUT-267: expense groups (trips) and their keep/leave-out marks.
@@ -7487,6 +7488,29 @@ model MailClick {
 
   @@id([sendId, linkId])
   @@map("mail_clicks")
+}
+
+/// MUT-2452 (epic MUT-2445, ADR-750): what a sole trader took from their business; the business and the person's You read this one row.
+model OwnWithdrawal {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// A plain id, nulled when the person's account goes.
+  personUserId   String?      @db.Uuid
+  amountMinor    BigInt
+  currency       String       @db.VarChar(3)
+  /// YYYY-MM-DD.
+  occurredOn     String       @db.VarChar(10)
+  note           String?      @db.VarChar(500)
+  /// BUSINESS or YOU: the side the note was written on; null without one.
+  noteFrom       String?      @db.VarChar(8)
+  version        Int          @default(1)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId, occurredOn(sort: Desc)])
+  @@index([personUserId, occurredOn(sort: Desc)])
+  @@map("own_withdrawals")
 }
 
 /// MUT-2456 (epic MUT-2446, ADR-750): one thing a person saves for, on their You profile. What is saved is openingMinor plus the entries.

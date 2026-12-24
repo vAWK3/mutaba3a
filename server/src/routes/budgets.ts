@@ -9,7 +9,7 @@ import { fiscalMonths, fiscalYearOf } from '../budgets/months.js';
 import { OPEN_WHEN_THIN, questionSetsFor } from '../budgets/question-sets.js';
 import { lookbackStart, monthRange, readAgreedIncome, readMoney } from '../budgets/read.js';
 import { LOOKBACK_MONTHS, suggestBudget } from '../budgets/suggest.js';
-import { categoryGlimpses, monthVsActual, type CurrencyTotals } from '../budgets/vs-actual.js';
+import { categoryGlimpses, monthVsActual, type CurrencyTotals, type PaidRow } from '../budgets/vs-actual.js';
 import { isIsoMonth, monthOf, type IsoMonth } from '../dates.js';
 import { ApiError } from '../errors.js';
 import { displayCategoryNames, presetKeyForName } from '../expenses/presets.js';
@@ -132,7 +132,7 @@ const MonthSchema = z
         lineId: z.string().uuid(),
         group: z.enum(['income', 'everyMonth', 'someMonths', 'transfers']),
         budgeted: AmountSchema,
-        actual: AmountSchema.nullable().openapi({ description: 'Null on a transfer.' }),
+        actual: AmountSchema.nullable().openapi({ description: 'On a transfer to the owner’s own You: what they paid themselves that month (GET /v1/own-withdrawals). Null on any other transfer. A transfer is in no total.' }),
         remaining: AmountSchema.nullable().openapi({ description: 'budgeted − actual; negative when over.' }),
         over: z.boolean().openapi({ description: 'Spent more than budgeted. Never true for income.' }),
       }),
@@ -704,6 +704,21 @@ export function budgetRoutes(store: LedgerStore, deps: BudgetRouteDeps): OpenAPI
 
   // ---- a month against what happened -----------------------------------------
 
+  /** MUT-2452 (ADR-750 d5): what owners paid themselves in the range, for the planned transfers it is the actual of. Null while OWN_WITHDRAWALS is off. */
+  async function paidToYous(c: Context<AppEnv>, lines: readonly BudgetLineRecord[], from: string, to: string): Promise<{ rows: PaidRow[]; yous: Set<string> } | null> {
+    if (!c.get('ownWithdrawals')) return null;
+    const { organization } = sessionAuth(c);
+    const targets = await store.organizations.getByIds([...new Set(lines.flatMap((l) => (l.transferProfileId ? [l.transferProfileId] : [])))]);
+    const youOf = new Map(targets.flatMap((o) => (o.personalOwnerUserId ? [[o.personalOwnerUserId, o.id] as const] : [])));
+    if (youOf.size === 0) return { rows: [], yous: new Set() };
+    const withdrawals = organization.personalOwnerUserId ? await store.ownWithdrawals.listByPerson(organization.personalOwnerUserId, { from, to }) : await store.ownWithdrawals.listByBusiness(organization.id, { from, to });
+    const rows = withdrawals.flatMap((w): PaidRow[] => {
+      const toProfileId = w.personUserId ? youOf.get(w.personUserId) : undefined;
+      return toProfileId ? [{ organizationId: w.organizationId, toProfileId, currency: w.currency, amountMinor: w.amountMinor }] : [];
+    });
+    return { rows, yous: new Set(youOf.values()) };
+  }
+
   app.openapi(
     createRoute({
       method: 'get', path: '/v1/budgets/{budgetId}/month/{month}', tags: TAGS, summary: 'A month of the budget against what was spent and received (MUT-1517)',
@@ -720,7 +735,8 @@ export function budgetRoutes(store: LedgerStore, deps: BudgetRouteDeps): OpenAPI
       if (!months.includes(month)) throw validationError('MONTH_OUTSIDE_YEAR', 'The month is outside the budget’s financial year', { field: 'month' });
       const { from, to } = monthRange(month);
       const [lines, money] = await Promise.all([store.budgets.linesOf(budget), readMoney(store, organization.id, from, to)]);
-      const view = monthVsActual({ lines, month, months, ...money });
+      const paid = await paidToYous(c, lines, from, to);
+      const view = monthVsActual({ lines, month, months, ...money, ...(paid ? { paid } : {}) });
       const base = organization.defaultCurrency as Currency;
       const reading = view.totals.some((t) => t.currency !== base) ? await readRates(deps.fxRates, base, c.get('reportError')) : null;
       return c.json({

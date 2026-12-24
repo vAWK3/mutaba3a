@@ -237,6 +237,11 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   const boughtGoal = await store.savingsGoals.create(org, { ...goal, targetDate: null, monthlyMinor: 5_000n }, LATER);
   await store.savingsGoals.buy(org, boughtGoal.id, 1, { expenseId: expense.id, rate: goalRate }, LATER);
 
+  // ownWithdrawals (MUT-2452, format 49): one with a note written on You, one with none
+  const withdrawal = { organizationId: org, personUserId: user.id, amountMinor: 1_000_000n, currency: 'ILS', occurredOn: '2026-10-01', note: 'October', noteFrom: 'YOU' as const };
+  await store.ownWithdrawals.create(withdrawal, AT);
+  await store.ownWithdrawals.create({ ...withdrawal, note: null, noteFrom: null }, LATER);
+
   // convs: a conversion
   await store.conversions.create({ organizationId: org, occurredOn: '2026-10-03', amountMinor: 10_000n, currency: 'USD', toAmountMinor: 36_500n, toCurrency: 'ILS', notes: null, createdByUserId: user.id }, AT);
 

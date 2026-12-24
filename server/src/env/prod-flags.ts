@@ -199,6 +199,7 @@ export const PORTAL_BUILD_FLAGS: Record<string, string> = {
   PROJECTS_V2: 'VITE_PROJECTS_V2',
   BUDGET: 'VITE_BUDGET',
   SAVINGS_GOALS: 'VITE_SAVINGS_GOALS',
+  OWN_WITHDRAWALS: 'VITE_OWN_WITHDRAWALS',
 };
 
 export const PORTAL_SECTION = '# --- portal build flags';

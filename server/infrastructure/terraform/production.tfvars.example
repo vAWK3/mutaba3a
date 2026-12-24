@@ -87,6 +87,7 @@ live_label          = false
 # one_profile = false            # MUT-2314 (epic MUT-2310, ADR-726): the phone's one current profile; on only with the phone build that has MUT-2313
 # personal_you = false           # MUT-2449 (epic MUT-2445, ADR-750): the built-in Personal is You; on only with the phone build that has MUT-2450
 # savings_goals = false          # MUT-2456 (epic MUT-2446, ADR-750): a person's goals; needs migration mut2456 and the privacy policy that names goals (MUT-2460)
+# own_withdrawals = false        # MUT-2452 (epic MUT-2445, ADR-750): Pay yourself; needs migration mut2452 and client_identity; on only with the phone build that has MUT-2453
 # collections = false            # MUT-2322 (epic MUT-2321): Collections; goes on in the release that carries MUT-2324 and MUT-2325 (docs/operations/before-release.md)
 # customer_reminders = false          # MUT-2006 (epic MUT-2005): `customer_reminders` in /v1/me and its routes; off until the UI tickets ship
 # saved_items = false          # MUT-2007 (epic MUT-2005): `saved_items` in /v1/me and its routes; off until the UI tickets ship

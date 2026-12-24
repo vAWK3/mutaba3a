@@ -1,5 +1,7 @@
-import type { Prisma, PrismaClient, SavingsGoal, SavingsGoalEntry } from '@prisma/client';
+import type { OwnWithdrawal, Prisma, PrismaClient, SavingsGoal, SavingsGoalEntry } from '@prisma/client';
 import { amountsIn } from './prisma-budgets.js';
+import { withoutYouNote } from '../own-withdrawals/note.js';
+import { toOwnWithdrawal } from './prisma-own-withdrawals.js';
 import { toSavingsGoal, toSavingsGoalEntry } from './prisma-savings-goals.js';
 import { RECEIVABLE_NUMBER_PREFIX, receivableCounterKey } from '../payments/numbering.js';
 import type {
@@ -7,6 +9,7 @@ import type {
   BudgetLineChangeRecord,
   BudgetLineRecord,
   BudgetRecord,
+  OwnWithdrawalRecord,
   VendorRecord,
   VendorNameRecord,
   AllocationRecord,
@@ -178,6 +181,8 @@ const SAVINGS_GOAL: Record<keyof SavingsGoal, true> = {
 const SAVINGS_GOAL_ENTRY: Record<keyof SavingsGoalEntry, true> = {
   id: true, goalId: true, organizationId: true, kind: true, amountMinor: true, occurredOn: true, originalCurrency: true, originalMinor: true, rate: true, rateDate: true, createdAt: true,
 };
+// MUT-2452 (ADR-750 d5): Pay yourself.
+const OWN_WITHDRAWAL: Record<keyof OwnWithdrawal, true> = { id: true, organizationId: true, personUserId: true, amountMinor: true, currency: true, occurredOn: true, note: true, noteFrom: true, version: true, createdAt: true, updatedAt: true };
 const VENDOR_NAME = cols<VendorNameRecord>()({ id: true, organizationId: true, vendorId: true, name: true, nameKey: true, createdAt: true });
 const INBOX_ENTRY = cols<InboxEntryRecord>()({ id: true, userId: true, kind: true, amountMinor: true, currency: true, occurredOn: true, note: true, captureSource: true, version: true, createdAt: true, updatedAt: true });
 
@@ -194,6 +199,7 @@ export const EXPORT_COLUMNS: ReadonlyArray<{ model: string; select: Record<strin
   { model: 'Cheque', select: CHEQUE },
   { model: 'Budget', select: BUDGET }, { model: 'BudgetLine', select: BUDGET_LINE }, { model: 'BudgetLineChange', select: BUDGET_LINE_CHANGE },
   { model: 'SavingsGoal', select: SAVINGS_GOAL }, { model: 'SavingsGoalEntry', select: SAVINGS_GOAL_ENTRY },
+  { model: 'OwnWithdrawal', select: OWN_WITHDRAWAL },
 ];
 
 /** The rows one Prisma delegate returns for `findMany`: what every id-keyed export read needs from it. */
@@ -233,6 +239,7 @@ function idKeyed(prisma: PrismaClient): { [F in Exclude<ProfileExportField, 'cou
     budgetLineChanges: { delegate: d(prisma.budgetLineChange), select: BUDGET_LINE_CHANGE },
     savingsGoals: { delegate: d(prisma.savingsGoal), select: SAVINGS_GOAL },
     savingsGoalEntries: { delegate: d(prisma.savingsGoalEntry), select: SAVINGS_GOAL_ENTRY },
+    ownWithdrawals: { delegate: d(prisma.ownWithdrawal), select: OWN_WITHDRAWAL },
   };
 }
 
@@ -279,12 +286,23 @@ export function prismaRecordsExport(client: () => PrismaClient): RecordsExportRe
     return { entries: row ? [[organizationId, { organizationId, fiscalYearStartMonth: row.fiscalYearStartMonth }]] : [], nextKey: null };
   }
 
+  /** MUT-2452: on a person's You, what they took from every business; on a business, what its owners took, without a note written on You. */
+  async function ownWithdrawalPage(organizationId: string, afterKey: string | null, limit: number): Promise<ExportPage<OwnWithdrawalRecord>> {
+    const you = (await client().organization.findUnique({ where: { id: organizationId }, select: { personalOwnerUserId: true } }))?.personalOwnerUserId ?? null;
+    const where = you === null ? { organizationId } : { OR: [{ organizationId }, { personUserId: you }] };
+    const page = await idPage<OwnWithdrawal>(client().ownWithdrawal as unknown as IdKeyedDelegate, OWN_WITHDRAWAL, where, afterKey, limit);
+    const entries = page.entries.map(([id, row]): [string, OwnWithdrawalRecord] => [id, toOwnWithdrawal(row)]);
+    if (you === null) for (const [, row] of entries) withoutYouNote(row);
+    return { ...page, entries };
+  }
+
   return {
     snapshot: () => openExportSnapshot(client()),
     profilePage: async <F extends ProfileExportField>(organizationId: string, field: F, afterKey: string | null, limit: number): Promise<ExportPage<ProfileExportRecords[F]>> => {
       if (field === 'counters') return (await counterPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
       if (field === 'groupMarks') return (await groupMarkPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
       if (field === 'groupProjects') return (await groupProjectPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
+      if (field === 'ownWithdrawals') return (await ownWithdrawalPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
       if (field === 'budgetSettings') return (await budgetSettingsPage(organizationId, afterKey)) as ExportPage<ProfileExportRecords[F]>;
       const { delegate, select } = idKeyed(client())[field as Exclude<ProfileExportField, 'counters' | 'groupMarks' | 'groupProjects' | 'budgetSettings'>];
       const page = await idPage<ProfileExportRecords[F]>(delegate, select, field === 'allocs' ? { organizationId, releasedAt: null } : { organizationId }, afterKey, limit);

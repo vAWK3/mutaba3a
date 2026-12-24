@@ -1507,6 +1507,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2452 (epic MUT-2445, ADR-750): Pay yourself; on only with the phone build that has MUT-2453.
+        dynamic "env" {
+          for_each = var.own_withdrawals ? { OWN_WITHDRAWALS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2006 (epic MUT-2005): customer_reminders
         dynamic "env" {
           for_each = var.customer_reminders ? { CUSTOMER_REMINDERS = "true" } : {}

@@ -16704,6 +16704,8 @@ export interface paths {
                     occurredBefore?: string;
                     /** @description Logged at or after this instant (ISO 8601, Z or an offset), at most 31 days back. Default order only (422 otherwise). */
                     loggedSince?: string;
+                    /** @description MUT-2452: `own_withdrawals` adds what you paid yourself, as entries of your You (`kind: own_withdrawal`), when the feed covers it. Ask only with `own_withdrawals` in /v1/me features; without it nothing is added. */
+                    include?: "own_withdrawals";
                 };
                 header?: never;
                 path?: never;
@@ -16717,7 +16719,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["EntryPage"];
+                        "application/json": components["schemas"]["PersonEntryPage"];
                     };
                 };
                 /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
@@ -22275,7 +22277,7 @@ export interface paths {
         };
         /**
          * Received and spent per day or month over a range, per currency, with a 12-month history and days to get paid (portal Reports)
-         * @description MUT-175. Received = POSTED payments by receivedOn; spent = expenses by occurredOn. One block per currency — never summed across currencies. The read window runs from `from` (or the first of the 12 calendar months ending with `to`’s month, if earlier) through the last day of `to`’s month, so `history` holds whole months and `dataSince` comes from the same rows; the period figures and buckets cover `from`–`to` only. `daysToPaid` is over Owed entries paid in full, measured to their last payment read in the window; null below 3. MUT-1810 (since 1.405.0-mut1810): a supplier credit applied to an expense comes off spent on the credit note's date, under the expense's category; a month or category can read negative.
+         * @description MUT-175. Received = POSTED payments by receivedOn; spent = expenses by occurredOn. One block per currency — never summed across currencies. The read window runs from `from` (or the first of the 12 calendar months ending with `to`’s month, if earlier) through the last day of `to`’s month, so `history` holds whole months and `dataSince` comes from the same rows; the period figures and buckets cover `from`–`to` only. `daysToPaid` is over Owed entries paid in full, measured to their last payment read in the window; null below 3. MUT-1810 (since 1.405.0-mut1810): a supplier credit applied to an expense comes off spent on the credit note's date, under the expense's category; a month or category can read negative. MUT-2452: on your own You, received holds what you paid yourself (GET /v1/own-withdrawals), with no client; the verdict never does.
          */
         get: {
             parameters: {
@@ -38713,6 +38715,425 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/own-withdrawals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Money taken out of the business, or what you paid yourself (MUT-2452)
+         * @description On a business: what each owner took, for its owners, its accountant and its bookkeeper. On your own You: what you took from every business of yours, which is income there. Newest first; totals per currency, never summed across currencies.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Default the first day of the month 12 months back. */
+                    from?: string;
+                    /** @description Default tomorrow, the latest day one may have. At most 36 months after `from`. */
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The withdrawals */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnWithdrawalList"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Pay yourself (MUT-2452)
+         * @description An owner or co-owner, for themselves only, from the business or from their You. One record: money taken out there, income here. 403 NOT_OWNER. 409: BUSINESS_TYPE_MISSING (ask for the type first), NOT_SOLE_TRADER (a company, a partnership or a nonprofit; `details.businessType`), NOT_A_BUSINESS. `similar` names income on You that may be the same money; the record is made either way.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewOwnWithdrawal"];
+                };
+            };
+            responses: {
+                /** @description The withdrawal */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnWithdrawalMade"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/own-withdrawals/{withdrawalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One withdrawal (MUT-2452) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    withdrawalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The withdrawal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnWithdrawal"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Undo a withdrawal of yours (MUT-2452, If-Match)
+         * @description From either side; it goes from both. 403: NOT_YOURS, or NOT_OWNER once you no longer own the business.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    withdrawalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Undone */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnWithdrawalUndone"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Correct a withdrawal of yours (MUT-2452, If-Match)
+         * @description From either side; both follow. Allowed after the business’s type changed. A note belongs to the side it was last written on. 403: NOT_YOURS, or NOT_OWNER once you no longer own the business.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    withdrawalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OwnWithdrawalPatch"];
+                };
+            };
+            responses: {
+                /** @description The withdrawal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnWithdrawal"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/v1/profiles": {
@@ -91475,6 +91896,132 @@ export interface components {
          * @enum {string}
          */
         PaymentMethod: "CASH" | "BANK" | "CARD" | "CHEQUE" | "OTHER";
+        PersonEntryPage: {
+            items: ({
+                /** @enum {string} */
+                kind: "expense";
+                openInquiry?: components["schemas"]["OpenInquiry"];
+                /** Format: uuid */
+                profileId: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy?: components["schemas"]["OfficeWriter"];
+                /**
+                 * Format: uuid
+                 * @description Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.
+                 */
+                createdByUserId: string | null;
+                expense: components["schemas"]["Expense"] & {
+                    /** @description READY receipts attached */
+                    receiptCount: number;
+                };
+            } | {
+                /** @enum {string} */
+                kind: "received";
+                openInquiry?: components["schemas"]["OpenInquiry"];
+                /** Format: uuid */
+                profileId: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy?: components["schemas"]["OfficeWriter"];
+                /** Format: uuid */
+                createdByUserId: string | null;
+                /** @enum {string} */
+                origin: "capture" | "integration" | "issued_document";
+                /** Format: uuid */
+                settlesOwedId: string | null;
+                /** @description MUT-85: every Owed entry this payment paid toward: one for a settle, several for a lump sum (then settlesOwedId is null), none otherwise. Since 1.234.0-mut85. */
+                settlesOwedIds: string[];
+                /** Format: uuid */
+                replacesPaymentId: string | null;
+                income: components["schemas"]["IncomeResponse"];
+                backing?: components["schemas"]["IncomeBacking"];
+            } | {
+                /** @enum {string} */
+                kind: "owed";
+                openInquiry?: components["schemas"]["OpenInquiry"];
+                /** Format: uuid */
+                profileId: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy?: components["schemas"]["OfficeWriter"];
+                /** Format: uuid */
+                createdByUserId: string | null;
+                income: components["schemas"]["IncomeResponse"];
+                backing?: components["schemas"]["IncomeBacking"];
+            } | {
+                /** @enum {string} */
+                kind: "conversion";
+                openInquiry?: components["schemas"]["OpenInquiry"];
+                /** Format: uuid */
+                profileId: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy?: components["schemas"]["OfficeWriter"];
+                /**
+                 * Format: uuid
+                 * @description Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.
+                 */
+                createdByUserId: string | null;
+                conversion: components["schemas"]["Conversion"];
+            } | components["schemas"]["OwnWithdrawalEntry"])[];
+            nextCursor: string | null;
+        };
+        /** @description The open question about this record (GET /v1/inquiries, GET /v1/clients/{profileId}/inquiries). Absent when none. Since 1.562.0-mut1563. */
+        OpenInquiry: {
+            /** Format: uuid */
+            threadId: string;
+            /**
+             * @description open: waiting for the client; answered: the client wrote last.
+             * @enum {string}
+             */
+            state: "open" | "answered";
+        };
+        Conversion: {
+            /** Format: uuid */
+            id: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            occurredOn: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            toAmount: string;
+            toCurrency: components["schemas"]["Currency"];
+            notes: string | null;
+            /**
+             * Format: uuid
+             * @description Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.
+             */
+            createdByUserId: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        OwnWithdrawalEntry: {
+            /** @enum {string} */
+            kind: "own_withdrawal";
+            /** Format: uuid */
+            profileId: string;
+            /** Format: date-time */
+            createdAt: string;
+            withdrawal: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                businessId: string;
+                businessName: string | null;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+                currency: components["schemas"]["Currency"];
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                occurredOn: string;
+                note: string | null;
+                version: number;
+            };
+        };
         EntryPage: {
             items: components["schemas"]["Entry"][];
             nextCursor: string | null;
@@ -91546,39 +92093,6 @@ export interface components {
              */
             createdByUserId: string | null;
             conversion: components["schemas"]["Conversion"];
-        };
-        /** @description The open question about this record (GET /v1/inquiries, GET /v1/clients/{profileId}/inquiries). Absent when none. Since 1.562.0-mut1563. */
-        OpenInquiry: {
-            /** Format: uuid */
-            threadId: string;
-            /**
-             * @description open: waiting for the client; answered: the client wrote last.
-             * @enum {string}
-             */
-            state: "open" | "answered";
-        };
-        Conversion: {
-            /** Format: uuid */
-            id: string;
-            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-            occurredOn: string;
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            amount: string;
-            currency: components["schemas"]["Currency"];
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            toAmount: string;
-            toCurrency: components["schemas"]["Currency"];
-            notes: string | null;
-            /**
-             * Format: uuid
-             * @description Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.
-             */
-            createdByUserId: string | null;
-            version: number;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
         };
         NeedsReceiptPage: {
             /** @description Newest month first; within one, newest date first. A month may continue on the next page. */
@@ -97670,7 +98184,7 @@ export interface components {
                 group: "income" | "everyMonth" | "someMonths" | "transfers";
                 /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
                 budgeted: string;
-                /** @description Null on a transfer. */
+                /** @description On a transfer to the owner’s own You: what they paid themselves that month (GET /v1/own-withdrawals). Null on any other transfer. A transfer is in no total. */
                 actual: string | null;
                 /** @description budgeted − actual; negative when over. */
                 remaining: string | null;
@@ -97927,6 +98441,83 @@ export interface components {
         BuySavingsGoalRequest: {
             /** Format: uuid */
             expenseId: string;
+        };
+        OwnWithdrawalList: {
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            from: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            to: string;
+            items: components["schemas"]["OwnWithdrawal"][];
+            totals: {
+                currency: components["schemas"]["Currency"];
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                total: string;
+            }[];
+        };
+        OwnWithdrawal: {
+            /** Format: uuid */
+            id: string;
+            business: {
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+            };
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            occurredOn: string;
+            by: {
+                /** @description Null once that person has deleted their account. */
+                name: string | null;
+                you: boolean;
+            };
+            /** @description The person who took the money always sees theirs. Everyone else sees one written on the business, and never one written on You. */
+            note: string | null;
+            /** @description For the person who wrote it: whether the business’s other readers see the note. Null without a note, and for anyone else. */
+            noteShared: boolean | null;
+            /** @description Only the person who took the money, while they still own the business. */
+            canEdit: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        OwnWithdrawalMade: {
+            withdrawal: components["schemas"]["OwnWithdrawal"];
+            /** @description Income already on You with the same amount and currency within 3 days, nearest first: it may be the same money logged by hand. Nothing is changed or merged. */
+            similar: {
+                /** @enum {string} */
+                kind: "received" | "own_withdrawal";
+                /** Format: uuid */
+                id: string;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                occurredOn: string;
+            }[];
+        };
+        NewOwnWithdrawal: {
+            /**
+             * Format: uuid
+             * @description The business the money left. Needed from You; from the business it is the profile in the header.
+             */
+            businessId?: string;
+            /** @description Above 0. */
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /** @description Default today. */
+            occurredOn?: string;
+            note?: string | null;
+        };
+        /** @description The business and the currency stay: undo the withdrawal and record another. */
+        OwnWithdrawalPatch: {
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount?: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            occurredOn?: string;
+            note?: string | null;
+        };
+        OwnWithdrawalUndone: {
+            /** Format: uuid */
+            id: string;
         };
         CreateProfileRequest: {
             name: string;

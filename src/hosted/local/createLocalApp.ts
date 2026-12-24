@@ -40,6 +40,8 @@ export interface CreateLocalAppOptions {
   budget?: boolean;
   /** MUT-2456 (ADR-750): the person's goals signed out, kept on this device. Absent = off, as the server's SAVINGS_GOALS. */
   savingsGoals?: boolean;
+  /** MUT-2452 (ADR-750): Pay yourself signed out, kept on this device. Absent = off, as the server's OWN_WITHDRAWALS. */
+  ownWithdrawals?: boolean;
 }
 
 /**
@@ -89,8 +91,8 @@ export function consoleLogger(): Logger {
  * `ATTACHMENTS_NOT_CONFIGURED` / 503 `FX_RATES_UNAVAILABLE`).
  */
 export function createLocalApp(options: CreateLocalAppOptions): LocalApp {
-  const { store, now, attachments = null, fxRates = null, rateLimitPerMinute = LOCAL_RATE_LIMIT_PER_MINUTE, businessDetails = false, cheques = false, paymentLines = false, taxDetailsRequired = false, projectsV2 = false, budget = false, savingsGoals = false } = options;
-  const { app } = createApiShell({ now, logger: consoleLogger(), businessDetails, cheques, paymentLines, taxDetailsRequired, projectsV2, budget, savingsGoals });
+  const { store, now, attachments = null, fxRates = null, rateLimitPerMinute = LOCAL_RATE_LIMIT_PER_MINUTE, businessDetails = false, cheques = false, paymentLines = false, taxDetailsRequired = false, projectsV2 = false, budget = false, savingsGoals = false, ownWithdrawals = false } = options;
+  const { app } = createApiShell({ now, logger: consoleLogger(), businessDetails, cheques, paymentLines, taxDetailsRequired, projectsV2, budget, savingsGoals, ownWithdrawals });
 
   const scopedStore = requestScopedStore(store);
   const rateLimiter = new SlidingWindowRateLimiter(rateLimitPerMinute);

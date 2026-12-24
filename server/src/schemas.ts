@@ -7674,6 +7674,7 @@ export const ListEntriesQuerySchema = z.object({
   occurredFrom: IsoDateSchema.optional().openapi({ description: 'Money date on or after this day. `order=occurredOn` only (422 otherwise).' }),
   occurredBefore: IsoDateSchema.optional().openapi({ description: 'Money date before this day. With `order=occurredOn`, or with the default order together with `loggedSince` (422 otherwise).' }),
   loggedSince: z.string().datetime({ offset: true }).optional().openapi({ description: 'Logged at or after this instant (ISO 8601, Z or an offset), at most 31 days back. Default order only (422 otherwise).' }),
+  include: z.enum(['own_withdrawals']).optional().openapi({ description: 'MUT-2452: `own_withdrawals` adds what you paid yourself, as entries of your You (`kind: own_withdrawal`), when the feed covers it. Ask only with `own_withdrawals` in /v1/me features; without it nothing is added.' }),
 });
 
 /** MUT-575 (ADR-249): one profile's feed, named by X-Mutaba3a-Profile; always by money date. */
@@ -7737,6 +7738,18 @@ export const EntrySchema = z
     }),
   ])
   .openapi('Entry');
+
+/** MUT-2452 (ADR-750 d5): what the person paid themselves, an entry of their own You. Only on GET /v1/entries, only when asked for. */
+const OwnWithdrawalEntrySchema = z
+  .object({
+    kind: z.literal('own_withdrawal'),
+    profileId: uuid,
+    createdAt: z.string().datetime(),
+    withdrawal: z.object({ id: uuid, businessId: uuid, businessName: z.string().nullable(), amount: AmountSchema, currency: CurrencySchema, occurredOn: IsoDateSchema, note: z.string().nullable(), version: z.number().int() }),
+  })
+  .openapi('OwnWithdrawalEntry');
+
+export const PersonEntryPageSchema = z.object({ items: z.array(z.union([EntrySchema, OwnWithdrawalEntrySchema])), nextCursor: z.string().nullable() }).openapi('PersonEntryPage');
 
 export const EntryPageSchema = z.object({ items: z.array(EntrySchema), nextCursor: z.string().nullable() }).openapi('EntryPage');
 

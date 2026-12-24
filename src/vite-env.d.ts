@@ -18,6 +18,8 @@ interface ImportMetaEnv {
   readonly VITE_BUDGET?: string;
   /** MUT-2456: 'true' turns goals on in the portal's signed-out mode (the server's SAVINGS_GOALS decides signed in). */
   readonly VITE_SAVINGS_GOALS?: string;
+  /** MUT-2452: 'true' turns Pay yourself on in the portal's signed-out mode (the server's OWN_WITHDRAWALS decides signed in). */
+  readonly VITE_OWN_WITHDRAWALS?: string;
   /** MUT-1213: "israel" shows the privacy policy's staged me-west1 wording before the live switch flips (builds and QA only). */
   readonly VITE_PRIVACY_HOSTING?: string;
 }

@@ -191,6 +191,8 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-2456: goals and the money set aside (also ON DELETE CASCADE).
   'savings_goal_entries',
   'savings_goals',
+  // MUT-2452: what the deleted business's owners took (also ON DELETE CASCADE).
+  'own_withdrawals',
   // MUT-1072: receipts-by-email senders pointing to the deleted profile, whoever's (also ON DELETE CASCADE).
   'receipt_email_senders',
   // MUT-1073: forwarded emails (after expense_receipts, which point at them; also ON DELETE CASCADE; their .eml files
@@ -497,6 +499,8 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'payment_accounts.createdByUserId',
   // MUT-2007: who saved an item; a plain id.
   'saved_items.createdByUserId',
+  // MUT-2452: who took the money; a plain id. The business keeps the amount and the date.
+  'own_withdrawals.personUserId',
   // MUT-1515: who approved, prepared, added or changed a budget; plain ids (the figures stay).
   'budgets.approvedByUserId',
   'budgets.preparedByUserId',
