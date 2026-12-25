@@ -119,7 +119,7 @@ export default {
           { path: '/ready', status: 200, text: '"database":"ok"' },
           { path: '/v1/me', status: 401, text: 'UNAUTHENTICATED' },
           // The published contract.
-          { path: '/openapi.json', status: 404 }, // closed through the front door since api 0.39.0 (MUT-2404)
+          { path: '/openapi.json', status: 404, live: true }, // closed at the front door only (MUT-2404), so checked on the public address after the switch, not on the rc URL
         ],
       },
     },
