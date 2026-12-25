@@ -30,9 +30,10 @@
 .hp-topbar .hp-bell, .hp-topbar .hp-island { position: relative; inset: auto; flex: none; }
 .hp-topbar .hp-glass { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .hp-topbar :is(.hp-bell, .hp-profile-chip, .hp-topbar-button):hover { background: var(--surface-hover); }
-.hp-topbar .hp-profile-chip { max-width: min(40vw, 320px); font-weight: var(--weight-semibold); }
+/* The chip gives way first: on the narrowest phone the rest of the bar keeps its size */
+.hp-topbar .hp-profile-chip { flex: 0 1 auto; min-width: 0; max-width: min(40vw, 320px); font-weight: var(--weight-semibold); }
 .hp-topbar .hp-profile-chip[aria-expanded='true'] { background: var(--surface-2); color: var(--text); }
-.hp-topbar .hp-island:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-topbar :is(.hp-island, .hp-profile-chip, .hp-bell):focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-topbar-button { position: relative; flex: none; display: grid; place-items: center; width: var(--hp-chrome-object); height: var(--hp-chrome-object); border-radius: var(--radius-pill); color: var(--text); text-decoration: none; }
 .hp-topbar-button .hp-count-badge { position: absolute; inset-block-start: 0; inset-inline-end: 0; margin: 0; }
 
