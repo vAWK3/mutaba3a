@@ -261,9 +261,9 @@ describe('AC8 and the list', () => {
     expect(await ids('')).toEqual([m.id]);
     expect(await ids('?kind=all')).toEqual([trip.id, m.id].sort());
     expect(await ids('?kind=no-customer')).toEqual([trip.id]);
-    // Malafat's key reads the matters it always read.
+    // MUT-2612: Malafat's key reads matters only; a person's project with a customer is not one.
     const byKey = await read(await t.app.request('/v1/projects', { headers: t.keyAuth }));
-    expect(byKey.items.map((p: Loose) => p.id)).toEqual([m.id]);
+    expect(byKey.items).toEqual([]);
   });
 });
 
@@ -336,10 +336,10 @@ describe('PROJECTS_V2 off: projects act exactly as before', () => {
     const c = await t.customer();
     const m = await t.newProject({ customerId: c.id, currency: 'ILS' });
     await t.store.projects.create({ organizationId: t.org.id, customerId: null, name: 'Jordan trip', currency: null }, new Date('2026-12-08T09:00:00Z'));
-    for (const headers of [t.as(), t.keyAuth]) {
-      const page = await read(await t.app.request('/v1/projects?kind=all', { headers }));
-      expect(page.items.map((p: Loose) => p.id)).toEqual([m.id]);
-    }
+    const ids = async (headers: Record<string, string>) => (await read(await t.app.request('/v1/projects?kind=all', { headers }))).items.map((p: Loose) => p.id);
+    expect(await ids(t.as())).toEqual([m.id]);
+    // MUT-2612: the key lists matters only, and this profile's project is not one.
+    expect(await ids(t.keyAuth)).toEqual([]);
   });
 
   it('needs a customer and a currency, keeps PATCH and archive for the key, hides the new routes and byCurrency', async () => {

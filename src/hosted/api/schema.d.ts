@@ -12839,6 +12839,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/integration/matter-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say where one of your matters opens (MUT-2612)
+         * @description ADR-791. MTB3A shows "Open in Malafat" on a matter only once this is set. Idempotent; audited. Since 1.626.0-mut2612.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MatterLinkRequest"];
+                };
+            };
+            responses: {
+                /** @description Kept */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MatterLinkResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope; CAPABILITY_NOT_ALLOWED (the operation is not part of the key’s app); PRINCIPAL_NOT_ACCEPTED reason KEY_OF_ANOTHER_APP */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description This organization is not connected to Malafat */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/integration/brand-pack": {
         parameters: {
             query?: never;
@@ -19494,8 +19582,8 @@ export interface paths {
                     /** @description Opaque `nextCursor` from the previous page. */
                     cursor?: string;
                     status?: components["schemas"]["EntityStatus"];
-                    /** @description MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. Additive since 1.329.0-mut1456. */
-                    kind?: "matters" | "all" | "no-customer";
+                    /** @description MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. MUT-2612 (since 1.626.0-mut2612): projects = not a Malafat matter; malafat = Malafat matters. Malafat's key only ever lists matters. */
+                    kind?: "matters" | "all" | "no-customer" | "projects" | "malafat";
                     customerId?: string;
                     currency?: components["schemas"]["Currency"];
                     provider?: components["schemas"]["Provider"];
@@ -20082,6 +20170,72 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/matters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Malafat matters with their fee, collected, to collect and expenses
+         * @description MUT-2612 (ADR-791). Every matter of the profile (active and archived) with its figures per currency, never summed. `state` null = this profile has no matters and the list is empty. `url` opens the matter in Malafat: only while connected, on a matter Malafat has, once Malafat sent its address. Since 1.626.0-mut2612.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The matters */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MatterList"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -91915,6 +92069,15 @@ export interface components {
             business: boolean;
             managedInMalafat: boolean;
             moneyInMtb3a: boolean;
+            /** @description MUT-2612. Additive since 1.626.0-mut2612. */
+            matters: {
+                /** @enum {string} */
+                state: "CONNECTED" | "DISCONNECTED";
+                /** @description YYYY-MM-DD, the profile’s day; null while connected. Disconnected matters stay readable and are not offered on new entries. */
+                disconnectedOn: string | null;
+                /** @description A new matter may be made here (POST /v1/projects with isMatter). */
+                canCreate: boolean;
+            } | null;
             role: components["schemas"]["MembershipRole"];
             requireApproval: boolean;
             closedThroughMonth: string | null;
@@ -94711,6 +94874,13 @@ export interface components {
             jwk: {
                 [key: string]: unknown;
             };
+        };
+        MatterLinkResponse: {
+            template: string | null;
+        };
+        MatterLinkRequest: {
+            /** @description https, with `{id}` where your own matter id (the project’s externalReference.externalId) goes; null removes it. */
+            template: string | null;
         };
         DisconnectIntegrationResponse: {
             integration: components["schemas"]["Integration"];
@@ -97913,6 +98083,8 @@ export interface components {
             endOn: string | null;
             /** @description MUT-1456. Additive since 1.329.0-mut1456. */
             notes: string | null;
+            /** @description MUT-2612 (ADR-791): a Malafat matter; false = a project. A matter with no MALAFAT externalReference is not in Malafat yet. Additive since 1.626.0-mut2612. */
+            isMatter: boolean;
             externalReference: components["schemas"]["ExternalReference"];
             version: number;
             /** Format: date-time */
@@ -97932,6 +98104,7 @@ export interface components {
             endOn?: string;
             notes?: string;
             externalReference?: components["schemas"]["ExternalReference"];
+            isMatter?: boolean;
             /** Format: uuid */
             linkTo?: string;
         };
@@ -97948,6 +98121,32 @@ export interface components {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             endOn?: string | null;
             notes?: string | null;
+        };
+        MatterList: {
+            asOf: string;
+            /** @enum {string|null} */
+            state: "CONNECTED" | "DISCONNECTED" | null;
+            disconnectedOn: string | null;
+            items: components["schemas"]["Matter"][];
+        };
+        Matter: components["schemas"]["Project"] & {
+            customerName: string | null;
+            /** @description false = made here and Malafat has not linked it yet. */
+            inMalafat: boolean;
+            /** @description Opens the matter in Malafat; null = no link to show. */
+            url: string | null;
+            byCurrency: {
+                currency: components["schemas"]["Currency"];
+                /** @description The agreed fee, or the monthly fee; null = none (show a dash, never zero). */
+                fee: {
+                    amount: string;
+                    monthly: boolean;
+                } | null;
+                collected: string;
+                /** @description On a fixed fee the fee less collected; otherwise billed and unpaid; null = nothing billed. */
+                toCollect: string | null;
+                expenses: string;
+            }[];
         };
         ProjectEntriesAdded: {
             /** @description Entries that joined the project (moved ones included); entries already on it are not counted. */
@@ -112987,7 +113186,7 @@ export interface components {
         };
         SearchGroup: {
             /** @enum {string} */
-            kind: "customers" | "suppliers" | "quotes" | "documents" | "expenses" | "bills" | "cheques" | "projects";
+            kind: "customers" | "suppliers" | "quotes" | "documents" | "expenses" | "bills" | "cheques" | "projects" | "matters";
             items: components["schemas"]["SearchItem"][];
             more: boolean;
         };
@@ -113033,7 +113232,7 @@ export interface components {
              * @description That group alone, up to 25 rows.
              * @enum {string}
              */
-            kind?: "customers" | "suppliers" | "quotes" | "documents" | "expenses" | "bills" | "cheques" | "projects";
+            kind?: "customers" | "suppliers" | "quotes" | "documents" | "expenses" | "bills" | "cheques" | "projects" | "matters";
         };
         ClientsSearchResults: {
             clients: components["schemas"]["ClientSearchMatch"][];

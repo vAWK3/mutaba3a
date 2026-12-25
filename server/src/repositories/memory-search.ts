@@ -61,7 +61,12 @@ export function memorySearch(maps: SearchedMaps): SearchRepository {
         .slice(0, limit);
     },
     projects: async (scopes, term, limit) =>
-      inScopes(maps.projects.values(), scopes, (p) => textFound(term, [p.name]))
+      inScopes(maps.projects.values(), scopes, (p) => !p.isMatter && textFound(term, [p.name]))
+        .map((p): SearchHit => ({ ...EMPTY, organizationId: p.organizationId, id: p.id, name: p.name, detail: p.customerId ? (maps.customers.get(p.customerId)?.name ?? null) : null }))
+        .sort(compareNamed(term))
+        .slice(0, limit),
+    matters: async (scopes, term, limit) =>
+      inScopes(maps.projects.values(), scopes, (p) => p.isMatter && textFound(term, [p.name]))
         .map((p): SearchHit => ({ ...EMPTY, organizationId: p.organizationId, id: p.id, name: p.name, detail: p.customerId ? (maps.customers.get(p.customerId)?.name ?? null) : null }))
         .sort(compareNamed(term))
         .slice(0, limit),

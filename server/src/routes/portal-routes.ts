@@ -1,3 +1,4 @@
+import { matterRoutes } from './matters.js';
 import { ownWithdrawalRoutes } from './own-withdrawals.js';
 import { savingsGoalRoutes } from './savings-goals.js';
 import { regularItemRoutes } from './regular-items.js';
@@ -122,6 +123,8 @@ export interface PortalRouteDependencies {
 export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => OpenAPIHono<AppEnv>> = [
   (deps) => customerRoutes(deps.store, deps.serverEvents),
   (deps) => projectRoutes(deps.store),
+  // MUT-2612 (ADR-791): Malafat's matters, apart from projects.
+  (deps) => matterRoutes(deps.store),
   // MUT-1456 (ADR-475): put entries on a project, or take them off.
   (deps) => projectEntryRoutes(deps.store),
   (deps) => receivableRoutes(deps.store),

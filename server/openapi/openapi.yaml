@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.625.0-mut2619
+  version: 1.626.0-mut2612
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -1130,6 +1130,27 @@ components:
           type: boolean
         moneyInMtb3a:
           type: boolean
+        matters:
+          type: object
+          nullable: true
+          properties:
+            state:
+              type: string
+              enum:
+                - CONNECTED
+                - DISCONNECTED
+            disconnectedOn:
+              type: string
+              nullable: true
+              description: YYYY-MM-DD, the profile’s day; null while connected. Disconnected matters stay readable and are not offered on new entries.
+            canCreate:
+              type: boolean
+              description: A new matter may be made here (POST /v1/projects with isMatter).
+          required:
+            - state
+            - disconnectedOn
+            - canCreate
+          description: MUT-2612. Additive since 1.626.0-mut2612.
         role:
           $ref: "#/components/schemas/MembershipRole"
         requireApproval:
@@ -1271,6 +1292,7 @@ components:
         - business
         - managedInMalafat
         - moneyInMtb3a
+        - matters
         - role
         - requireApproval
         - closedThroughMonth
@@ -8212,6 +8234,24 @@ components:
           description: "A public EC P-256 JWK: `kty` EC, `crv` P-256, `x`, `y` (base64url, 43 characters) and a `kid` (1-128 characters). A private key (`d`) or another curve is 422."
       required:
         - jwk
+    MatterLinkResponse:
+      type: object
+      properties:
+        template:
+          type: string
+          nullable: true
+      required:
+        - template
+    MatterLinkRequest:
+      type: object
+      properties:
+        template:
+          type: string
+          nullable: true
+          maxLength: 2048
+          description: https, with `{id}` where your own matter id (the project’s externalReference.externalId) goes; null removes it.
+      required:
+        - template
     DisconnectIntegrationResponse:
       type: object
       properties:
@@ -16275,6 +16315,9 @@ components:
           type: string
           nullable: true
           description: MUT-1456. Additive since 1.329.0-mut1456.
+        isMatter:
+          type: boolean
+          description: "MUT-2612 (ADR-791): a Malafat matter; false = a project. A matter with no MALAFAT externalReference is not in Malafat yet. Additive since 1.626.0-mut2612."
         externalReference:
           $ref: "#/components/schemas/ExternalReference"
         version:
@@ -16297,6 +16340,7 @@ components:
         - startOn
         - endOn
         - notes
+        - isMatter
         - externalReference
         - version
         - createdAt
@@ -16328,6 +16372,8 @@ components:
           maxLength: 2000
         externalReference:
           $ref: "#/components/schemas/ExternalReference"
+        isMatter:
+          type: boolean
         linkTo:
           type: string
           format: uuid
@@ -16376,6 +16422,83 @@ components:
           nullable: true
           maxLength: 2000
       additionalProperties: false
+    MatterList:
+      type: object
+      properties:
+        asOf:
+          type: string
+        state:
+          type: string
+          nullable: true
+          enum:
+            - CONNECTED
+            - DISCONNECTED
+            - null
+        disconnectedOn:
+          type: string
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Matter"
+      required:
+        - asOf
+        - state
+        - disconnectedOn
+        - items
+    Matter:
+      allOf:
+        - $ref: "#/components/schemas/Project"
+        - type: object
+          properties:
+            customerName:
+              type: string
+              nullable: true
+            inMalafat:
+              type: boolean
+              description: false = made here and Malafat has not linked it yet.
+            url:
+              type: string
+              nullable: true
+              description: Opens the matter in Malafat; null = no link to show.
+            byCurrency:
+              type: array
+              items:
+                type: object
+                properties:
+                  currency:
+                    $ref: "#/components/schemas/Currency"
+                  fee:
+                    type: object
+                    nullable: true
+                    properties:
+                      amount:
+                        type: string
+                      monthly:
+                        type: boolean
+                    required:
+                      - amount
+                      - monthly
+                    description: The agreed fee, or the monthly fee; null = none (show a dash, never zero).
+                  collected:
+                    type: string
+                  toCollect:
+                    type: string
+                    nullable: true
+                    description: On a fixed fee the fee less collected; otherwise billed and unpaid; null = nothing billed.
+                  expenses:
+                    type: string
+                required:
+                  - currency
+                  - fee
+                  - collected
+                  - toCollect
+                  - expenses
+          required:
+            - customerName
+            - inMalafat
+            - url
+            - byCurrency
     ProjectEntriesAdded:
       type: object
       properties:
@@ -54133,6 +54256,7 @@ components:
             - bills
             - cheques
             - projects
+            - matters
         items:
           type: array
           items:
@@ -54249,6 +54373,7 @@ components:
             - bills
             - cheques
             - projects
+            - matters
           description: That group alone, up to 25 rows.
       required:
         - q
@@ -65489,6 +65614,57 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/integration/matter-link:
+    put:
+      tags:
+        - Integration
+      summary: Say where one of your matters opens (MUT-2612)
+      description: ADR-791. MTB3A shows "Open in Malafat" on a matter only once this is set. Idempotent; audited. Since 1.626.0-mut2612.
+      security:
+        - apiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MatterLinkRequest"
+      responses:
+        "200":
+          description: Kept
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatterLinkResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope; CAPABILITY_NOT_ALLOWED (the operation is not part of the key’s app); PRINCIPAL_NOT_ACCEPTED reason KEY_OF_ANOTHER_APP
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: This organization is not connected to Malafat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/integration/brand-pack:
     put:
       tags:
@@ -70467,10 +70643,12 @@ paths:
               - matters
               - all
               - no-customer
+              - projects
+              - malafat
             default: matters
-            description: "MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. Additive since 1.329.0-mut1456."
+            description: "MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. MUT-2612 (since 1.626.0-mut2612): projects = not a Malafat matter; malafat = Malafat matters. Malafat's key only ever lists matters."
           required: false
-          description: "MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. Additive since 1.329.0-mut1456."
+          description: "MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. MUT-2612 (since 1.626.0-mut2612): projects = not a Malafat matter; malafat = Malafat matters. Malafat's key only ever lists matters."
           name: kind
           in: query
         - schema:
@@ -70833,6 +71011,40 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/matters:
+    get:
+      tags:
+        - Matters
+      summary: Malafat matters with their fee, collected, to collect and expenses
+      description: "MUT-2612 (ADR-791). Every matter of the profile (active and archived) with its figures per currency, never summed. `state` null = this profile has no matters and the list is empty. `url` opens the matter in Malafat: only while connected, on a matter Malafat has, once Malafat sent its address. Since 1.626.0-mut2612."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The matters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatterList"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
           content:
             application/json:
               schema:

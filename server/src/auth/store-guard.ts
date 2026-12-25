@@ -413,6 +413,8 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1883: issuing reads Malafat's link templates for its missing items; only the import script keeps them.
     fixLinksOf: 'read',
     setFixLinks: 'operator',
+    matterLinkOf: 'read',
+    setMatterLink: { write: 'integration' },
   },
   // MUT-1738 (ADR-513 d3): Malafat registers its step-up key with the firm's key; a delegated issuing call reads the keys
   // and spends its assertion id (bookkeeping of the check, like idempotency claims).
@@ -469,6 +471,7 @@ export const STORE_ACCESS: StoreAccess = {
     update: { write: 'projects' },
     archive: { write: 'projects' },
     countActiveByCustomer: 'read',
+    hasMatters: 'read',
     hasPostedActivity: 'read',
     // MUT-1456 (ADR-475)
     findActiveByName: 'read',
@@ -1584,6 +1587,7 @@ export const STORE_ACCESS: StoreAccess = {
     customers: { read: 'customers' },
     suppliers: { read: 'expenses' },
     projects: { read: 'projects' },
+    matters: { read: 'projects' },
     quotes: { read: 'issuing' },
     // A quote not sent yet, as `quoteDrafts`: no accountant's.
     quoteDrafts: 'sessionOnly',

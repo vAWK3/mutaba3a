@@ -1,3 +1,4 @@
+import type { MattersView } from './matters/view.js';
 import { isWalkInSalesCustomer } from './customers/walk-in.js';
 import type { RankedVendorSuggestion } from './vendors/suggest.js';
 import { outstandingMinorOf } from './money/outstanding.js';
@@ -180,6 +181,8 @@ export function hostedProfileFor(
     business: isBusinessProfile(organization),
     managedInMalafat: organization.memberSyncAt !== null,
     moneyInMtb3a: organization.memberSyncAt !== null && organization.moneyOwnerMtb3aAt !== null,
+    // MUT-2612: set by the caller, which has the Malafat connection at hand (matters/view.ts).
+    matters: null as MattersView | null,
     // MUT-305 (R1): wherever roles apply, a Malafat-synced firm included (MUT-300 published it on firms only).
     role,
     // MUT-307: whether a submitter's expense waits for approval here.
@@ -306,6 +309,7 @@ export function serializeProject(p: ProjectRecord, reference?: ExternalReference
     startOn: p.startOn,
     endOn: p.endOn,
     notes: p.notes,
+    isMatter: p.isMatter,
     externalReference: serializeReference(reference),
     version: p.version,
     createdAt: p.createdAt.toISOString(),

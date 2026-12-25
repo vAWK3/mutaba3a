@@ -27,6 +27,7 @@ import { resolveTrialPrompt } from '../billing/trial-prompt.js';
 import { passkeyPromptView } from '../auth/passkey-prompt.js';
 import { termsAccepted, type CurrentTerms } from '../legal.js';
 import { resolveMalafatSuggestions } from '../malafat-suggestions.js';
+import { mattersViews } from '../matters/view.js';
 import { SUPPORTED_CURRENCIES } from '../money.js';
 import type { LedgerStore, Organization, OwnerInviteRecord, ProfileOwnerEntry, SecurityAlertRecord, UserRecord } from '../repositories/ports.js';
 import { ownerInviteStateOf } from '../co-owner-invites.js';
@@ -405,12 +406,25 @@ export async function buildMe(
   const teamOrganizations = new Map((await withOwnerTeamAccess(store, loaded.map(({ organization }) => organization))).map((o) => [o.id, o]));
   // MUT-2028: the VAT choice each profile's Owed opens on (null = not asked), two reads for every profile.
   const owedVatDefaults = await owedVatDefaultsOf(store, loaded.map(({ organization }) => organization), (billingAt ?? new Date()).toISOString().slice(0, 10));
-  const profiles = loaded.map(({ organization: row, membership, malafatConnected }) => {
+  const hosted = new Map(
+    loaded.map(({ organization: row, membership, malafatConnected }) => {
+      const organization = teamOrganizations.get(row.id) ?? row;
+      return [organization.id, hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatConnected ? malafatOwnerCap : planOwnerCap)] as const;
+    }),
+  );
+  // MUT-2612: where each profile has Malafat's matters, the connections read once.
+  const matters = await mattersViews(
+    store,
+    loaded.map(({ organization, membership }) => ({ organization, membershipRole: membership.role })),
+    planAt,
+  );
+  const profiles = loaded.map(({ organization: row, membership }) => {
     const organization = teamOrganizations.get(row.id) ?? row;
     const entitlement = entitlements?.get(organization.id);
     const coverage = organization.ownerUserId ? coverageByCreator.get(organization.ownerUserId) : null;
     return {
-      ...withOwedVatDefault(hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatConnected ? malafatOwnerCap : planOwnerCap), owedVatDefaults.get(organization.id)),
+      ...withOwedVatDefault(hosted.get(organization.id)!, owedVatDefaults.get(organization.id)),
+      matters: matters.get(organization.id) ?? null,
       billing: entitlement ? serializeEntitlement(entitlement) : null,
       ...(taxStates && isBusinessProfile(organization) ? { taxIdentityState: taxIdentityStateOf(taxStates.get(organization.id)) } : {}),
       ...(businessDetailsOn ? { customersPayByTransfer: customersPayByTransferOf(organization) } : {}),

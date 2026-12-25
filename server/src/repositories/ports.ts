@@ -504,6 +504,9 @@ export interface IntegrationRepository {
   fixLinksOf(organizationId: string, provider: IntegrationProvider): Promise<FixLinkTemplates | null>;
   /** MUT-1883: the import script keeps a pack's link templates on the connection before it deletes the pack. */
   setFixLinks(input: { id: string; links: FixLinkTemplates; at: Date }): Promise<boolean>;
+  /** MUT-2612: the provider's address template of one matter; null = none sent. */
+  matterLinkOf(organizationId: string, provider: IntegrationProvider): Promise<string | null>;
+  setMatterLink(input: { organizationId: string; id: string; template: string | null; at: Date }): Promise<boolean>;
 }
 
 /** MUT-1740: Malafat's link templates for "Fix in Malafat": https URLs with `{tab}` and `{field}` filled in. */
@@ -1255,12 +1258,16 @@ export interface ProjectRecord {
   startOn: IsoDate | null;
   endOn: IsoDate | null;
   notes: string | null;
+  /** MUT-2612 (ADR-791): a Malafat matter, never a project of the person's. Set at creation. */
+  isMatter: boolean;
   version: number;
   createdAt: Date;
   updatedAt: Date;
 }
 
 export interface CreateProjectInput {
+  /** MUT-2612: default false. */
+  isMatter?: boolean;
   organizationId: string;
   customerId: string | null;
   name: string;
@@ -1356,9 +1363,12 @@ export interface ProjectFilter extends CustomerFilter {
    * and a currency; 'all' = every project; 'no-customer' = only projects with no customer.
    */
   kind?: ProjectListKind;
+  /** MUT-2612: matters only, whatever `kind` says (what Malafat's key reads). */
+  mattersOnly?: boolean;
 }
 
-export type ProjectListKind = 'matters' | 'all' | 'no-customer';
+/** MUT-2612: `projects` = not a matter, `malafat` = matters (`matters` keeps its older meaning). */
+export type ProjectListKind = 'matters' | 'all' | 'no-customer' | 'projects' | 'malafat';
 
 export type UpdateResult<T> = { kind: 'updated'; record: T } | { kind: 'stale'; record: T } | { kind: 'not_found' };
 
@@ -1420,6 +1430,8 @@ export interface ProjectRepository {
   update(organizationId: string, id: string, expectedVersion: number, patch: UpdateProjectPatch, at: Date): Promise<UpdateResult<ProjectRecord>>;
   archive(organizationId: string, id: string, at: Date): Promise<ProjectRecord | null>;
   countActiveByCustomer(organizationId: string, customerId: string): Promise<number>;
+  /** MUT-2612: whether the profile holds any matter (what stays readable after a disconnect). */
+  hasMatters(organizationId: string): Promise<boolean>;
   /** True once the project has an agreement (M3 brief, decision 3): the currency is then locked. */
   hasPostedActivity(organizationId: string, id: string): Promise<boolean>;
   /** MUT-1456: the active project of this profile and customer (null = no customer) with this name, case-insensitive. */
