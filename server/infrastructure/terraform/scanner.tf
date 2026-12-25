@@ -305,6 +305,8 @@ resource "google_monitoring_alert_policy" "clamav_mirror_stale" {
       aggregations {
         alignment_period   = "3600s"
         per_series_aligner = "ALIGN_SUM"
+        # One series for the whole service: per revision, every deploy's replaced revision went absent and alerted.
+        cross_series_reducer = "REDUCE_SUM"
       }
     }
   }
