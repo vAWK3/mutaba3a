@@ -24,9 +24,8 @@ test('every row on the You page opens its drawer over the page, and Back closes 
     await expect(page.getByTestId('settings')).toBeVisible();
   });
 
-  // MUT-1577: each row sits in its Settings group: Billing in Plan, Your data in Privacy & data, Change password in Sign-in & security.
+  // MUT-1577: each row sits in its Settings group: Your data in Privacy & data, Change password in Sign-in & security.
   for (const [group, row, key, dialog] of [
-    ['plan', 'Billing', 'billing', 'Billing'],
     ['privacy', 'Your data', 'yourData', 'Your data'],
     ['security', 'Change password', 'changePassword', 'Change password'],
   ] as const) {

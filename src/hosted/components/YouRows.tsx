@@ -63,10 +63,11 @@ export function RowButton({ label, sub, lead, tail, onClick, disabled, inert, cu
 }
 
 /** A link out (Terms, Malafat, the stores): always a new tab, and says so to a screen reader. */
-export function RowLink({ label, sub, href }: { label: ReactNode; sub?: ReactNode; href: string }) {
+export function RowLink({ label, sub, href, lead }: { label: ReactNode; sub?: ReactNode; href: string; lead?: ReactNode }) {
   const t = useT();
   return (
     <a className="hp-you-row press" href={href} target="_blank" rel="noopener noreferrer">
+      {lead}
       <RowText label={label} sub={sub} />
       <span className="sr-only">{t('common.opensInNewTab')}</span>
       <span className="hp-you-row-tail" aria-hidden="true">
@@ -80,7 +81,7 @@ export function RowLink({ label, sub, href }: { label: ReactNode; sub?: ReactNod
  * A switch row. MUT-462 (15A): `sub` is the one-line description under the label; `busy` keeps the row in place while a
  * change saves (aria-busy, no second tap); `inert` shows it as unavailable, with `sub` saying why.
  */
-export function RowSwitch({ label, sub, on, onToggle, busy, inert }: { label: string; sub?: ReactNode; on: boolean; onToggle: () => void; busy?: boolean; inert?: boolean }) {
+export function RowSwitch({ label, sub, lead, on, onToggle, busy, inert }: { label: string; sub?: ReactNode; lead?: ReactNode; on: boolean; onToggle: () => void; busy?: boolean; inert?: boolean }) {
   return (
     <button
       type="button"
@@ -93,6 +94,7 @@ export function RowSwitch({ label, sub, on, onToggle, busy, inert }: { label: st
         if (!busy && !inert) onToggle();
       }}
     >
+      {lead}
       <RowText label={label} sub={sub} />
       <span className="hp-you-switch" aria-hidden="true" />
     </button>
@@ -118,9 +120,10 @@ export function RowNavLink({ label, sub, to, search, lead, current, dot }: { lab
 }
 
 /** A row that names something not yet actionable (an app with no store listing yet). */
-export function RowNote({ label }: { label: ReactNode }) {
+export function RowNote({ label, lead }: { label: ReactNode; lead?: ReactNode }) {
   return (
     <p className="hp-you-row hp-you-row--note">
+      {lead}
       <RowText label={label} />
     </p>
   );

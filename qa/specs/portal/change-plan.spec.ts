@@ -2,7 +2,7 @@ import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A, OFFICE_B, office, type StubProfile } from '../../support/portal';
 import { FakeApi } from '../../support/portalApi';
-import { openYou, youRow } from '../../support/you';
+import { openYou } from '../../support/you';
 
 /**
  * MUT-734 (wireframe mut-734 A): Change plan from Billing on the FakeApi's `paid` seed, which answers the preview, the
@@ -14,7 +14,6 @@ const PRINT = '55555555-5555-4555-8555-555555555553';
 
 async function openBilling(page: import('@playwright/test').Page) {
   await openYou(page, 'plan');
-  await youRow(page, 'Billing').click();
   return page.getByRole('dialog', { name: 'Billing' });
 }
 

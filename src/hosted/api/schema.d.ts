@@ -76780,6 +76780,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/business-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Apps connected to the businesses you own (MUT-2620)
+         * @description Owners only: another member or an accountant of a business gets nothing for it. Since 1.624.0-mut2620.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Connected apps, each with its businesses */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessAppList"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or ACCOUNT_CLOSING */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/team/confirm/start": {
         parameters: {
             query?: never;
@@ -111756,6 +111813,25 @@ export interface components {
             connectedAt: string;
             /** Format: date-time */
             lastUsedAt: string | null;
+        };
+        BusinessAppList: {
+            items: {
+                /** @enum {string} */
+                app: "MALAFAT" | "MTHOOL" | "SONDOK" | "DOCS";
+                businesses: {
+                    /** Format: uuid */
+                    profileId: string;
+                    name: string;
+                    /** Format: date-time */
+                    connectedAt: string;
+                }[];
+                /** @description What the app can do in those businesses; `write` false: read only. */
+                access: {
+                    /** @enum {string} */
+                    area: "clients" | "matters" | "agreements" | "payments" | "attachments" | "reports" | "activity" | "expenses" | "employees" | "business" | "plan" | "books" | "hours";
+                    write: boolean;
+                }[];
+            }[];
         };
         TeamConfirmStarted: {
             /** Format: uri */

@@ -231,6 +231,8 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   // MUT-593: seeing and revoking Malafat's access writes no record; a lapsed person can always revoke it.
   'GET /v1/me/connected-apps': 'open',
   'DELETE /v1/me/connected-apps/:grantId': 'open',
+  // MUT-2620: reading which apps are connected to your businesses writes nothing.
+  'GET /v1/me/business-apps': 'open',
   // D6: leaving a co-owned profile, or its creator removing someone, adds no record.
   'DELETE /v1/profiles/:profileId/owners/:userId': 'open',
   // D4: the person's own captures and their cross-profile feed, and a new profile of their own.

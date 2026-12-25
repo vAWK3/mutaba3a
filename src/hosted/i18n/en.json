@@ -5865,7 +5865,35 @@
       "keep": "Keep",
       "disconnected": "Malafat is disconnected from {firm}.",
       "unknownFirm": "an office no longer connected",
-      "empty": "No apps act for you."
+      "empty": "No connected apps.",
+      "acting": "Acting in your name",
+      "business": "Connected to a business",
+      "sees": "Sees: {list}",
+      "changes": "Changes: {list}",
+      "readsAndChanges": "Reads and changes",
+      "readsOnly": "Reads only",
+      "stops": "Malafat stops acting for you in {firm}.",
+      "app": {
+        "MALAFAT": "Malafat",
+        "MTHOOL": "Mthool",
+        "SONDOK": "Sondok",
+        "DOCS": "Makhzan"
+      },
+      "area": {
+        "clients": "clients",
+        "matters": "matters",
+        "agreements": "agreements",
+        "payments": "payments",
+        "attachments": "attachments",
+        "reports": "reports",
+        "activity": "activity",
+        "expenses": "expenses",
+        "employees": "employees",
+        "business": "business details",
+        "plan": "plan",
+        "books": "books",
+        "hours": "work hours"
+      }
     },
     "members": {
       "title": "Members",

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { ReceiptIcon } from '../../components/icons/generated';
 import { useLanguage } from '../../lib/i18n/core';
 import { api } from '../api/client';
 import { isAgreementRefusal, useReceiptAiAgreement } from '../consent/useReceiptAiAgreement';
@@ -9,6 +10,7 @@ import { trackAiConsentAnswered } from '../analytics/portalAnalytics';
 import { useMe } from '../session/me';
 import { InfoToggleHint } from './InfoToggleHint';
 import { trackSettingInfoOpened } from '../analytics/settingsAnalytics';
+import { RowIcon } from './RowIcon';
 import { RowSwitch } from './YouRows';
 
 /**
@@ -57,6 +59,7 @@ export function ReceiptAiSwitchRow() {
     <>
       <InfoToggleHint line={t('hosted.settings.info.receiptAi')} label={t('hosted.settings.info.a11y')} onOpen={() => trackSettingInfoOpened('receipt_ai')}>
         <RowSwitch
+          lead={<RowIcon icon={ReceiptIcon} />}
           label={t('hosted.receiptAi.toggle')}
           sub={capLine ?? undefined}
           on={on}

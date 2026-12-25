@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.623.0-mut2616
+  version: 1.624.0-mut2620
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -51240,6 +51240,71 @@ components:
         - scopes
         - connectedAt
         - lastUsedAt
+    BusinessAppList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              app:
+                type: string
+                enum:
+                  - MALAFAT
+                  - MTHOOL
+                  - SONDOK
+                  - DOCS
+              businesses:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    profileId:
+                      type: string
+                      format: uuid
+                    name:
+                      type: string
+                    connectedAt:
+                      type: string
+                      format: date-time
+                  required:
+                    - profileId
+                    - name
+                    - connectedAt
+              access:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    area:
+                      type: string
+                      enum:
+                        - clients
+                        - matters
+                        - agreements
+                        - payments
+                        - attachments
+                        - reports
+                        - activity
+                        - expenses
+                        - employees
+                        - business
+                        - plan
+                        - books
+                        - hours
+                    write:
+                      type: boolean
+                  required:
+                    - area
+                    - write
+                description: "What the app can do in those businesses; `write` false: read only."
+            required:
+              - app
+              - businesses
+              - access
+      required:
+        - items
     TeamConfirmStarted:
       type: object
       properties:
@@ -109559,6 +109624,34 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: NOT_FOUND — no such live connection of yours, or Malafat access is switched off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/business-apps:
+    get:
+      tags:
+        - Account
+      summary: Apps connected to the businesses you own (MUT-2620)
+      description: "Owners only: another member or an accountant of a business gets nothing for it. Since 1.624.0-mut2620."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: Connected apps, each with its businesses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessAppList"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED or ACCOUNT_CLOSING
           content:
             application/json:
               schema:

@@ -1,7 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, OFFICE_B, office } from '../../support/portal';
 import { FakeApi, expense } from '../../support/portalApi';
-import { openYou, youRow } from '../../support/you';
+import { openYou } from '../../support/you';
 import { attachScreenshot } from '../../support/brand';
 
 /**
@@ -34,7 +34,6 @@ test('Before Stripe or the GA prices are set, Billing says subscriptions open so
 
   const drawer = await step('Open Billing from Settings › Plan', async () => {
     await openYou(page, 'plan');
-    await youRow(page, 'Billing').click();
     return page.getByRole('dialog', { name: 'Billing' });
   });
   await step('See the trial first, and that subscriptions open soon', async () => {

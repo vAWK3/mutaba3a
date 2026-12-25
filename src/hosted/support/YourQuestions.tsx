@@ -1,7 +1,8 @@
 import { Button } from '../../components/ui/Button';
-import { ErrorIcon, HelpArIcon, HelpIcon } from '../../components/icons/generated';
+import { ErrorIcon, HelpArIcon, HelpIcon, MessagesIcon } from '../../components/icons/generated';
 import { useLanguage, useT } from '../../lib/i18n/core';
 import { Skeleton } from '../components/QueryView';
+import { RowIcon } from '../components/RowIcon';
 import { RowButton, RowGroup } from '../components/YouRows';
 import type { SupportThreadRow } from './supportApi';
 import { useSupportThreads } from './useSupport';
@@ -58,7 +59,7 @@ export function YourQuestions() {
       {threads.map((thread) => (
         <QuestionRow key={thread.id} thread={thread} onOpen={() => drawers.openThread(thread.id)} />
       ))}
-      {query.hasNextPage && <RowButton label={t('hosted.support.questions.more')} disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()} />}
+      {query.hasNextPage && <RowButton lead={<RowIcon icon={MessagesIcon} />} label={t('hosted.support.questions.more')} disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()} />}
     </RowGroup>
   );
 }
@@ -74,6 +75,7 @@ function QuestionRow({ thread, onOpen }: { thread: SupportThreadRow; onOpen: () 
         : t('hosted.support.received.replyBy', { when: when.replyBy(thread.replyBy) });
   return (
     <RowButton
+        lead={<RowIcon icon={MessagesIcon} />}
         label={t(`hosted.support.cat.${thread.category}`)}
         sub={
           <>

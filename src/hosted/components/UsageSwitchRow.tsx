@@ -1,7 +1,9 @@
+import { InsightsIcon } from '../../components/icons/generated';
 import { useT } from '../../lib/i18n/core';
 import { choosePortalUsage, usePortalUsage } from '../analytics/portalAnalytics';
 import { InfoToggleHint } from './InfoToggleHint';
 import { trackSettingInfoOpened } from '../analytics/settingsAnalytics';
+import { RowIcon } from './RowIcon';
 import { RowSwitch } from './YouRows';
 
 /**
@@ -15,7 +17,7 @@ export function UsageSwitchRow() {
   const on = choice === 'on';
   return (
     <InfoToggleHint line={t('hosted.settings.info.usage')} label={t('hosted.settings.info.a11y')} onOpen={() => trackSettingInfoOpened('usage')}>
-      <RowSwitch label={t('hosted.usage.toggle')} on={on} onToggle={() => void choosePortalUsage(on ? 'off' : 'on', 'settings')} />
+      <RowSwitch lead={<RowIcon icon={InsightsIcon} />} label={t('hosted.usage.toggle')} on={on} onToggle={() => void choosePortalUsage(on ? 'off' : 'on', 'settings')} />
     </InfoToggleHint>
   );
 }

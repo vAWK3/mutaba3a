@@ -1,3 +1,7 @@
+import { BankIcon, CalendarIcon, PendingIcon, ReceiptIcon, TipIcon } from '../../components/icons/generated';
+import type { IconProps } from '../../components/icons/generated/types';
+import type { ComponentType } from 'react';
+import { RowIcon } from './RowIcon';
 import { useId } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
@@ -12,6 +16,9 @@ import { trackSettingInfoOpened } from '../analytics/settingsAnalytics';
 import { RowGroup, RowSwitch } from './YouRows';
 
 const KINDS = ['period', 'receipts', 'bankTexts', 'quietDays', 'owed'] as const;
+/** MUT-2620: the kinds that have an icon of their own in the set (quiet days has none yet). */
+const KIND_ICON: Partial<Record<(typeof KINDS)[number], ComponentType<IconProps>>> = { period: CalendarIcon, receipts: ReceiptIcon, bankTexts: BankIcon, owed: PendingIcon };
+
 const KIND_LABEL: Record<(typeof KINDS)[number], string> = {
   period: 'periodDate',
   receipts: 'receiptsRead',
@@ -55,6 +62,7 @@ function TipsLevelRow({ prefs }: { prefs: ReminderPrefs }) {
       <InfoToggleHint line={t('hosted.settings.info.tips')} label={t('hosted.settings.info.a11y')} onOpen={() => trackSettingInfoOpened('tips')}>
         {(info) => (
           <div className="hp-you-row hp-you-row--static hp-you-row--control hp-tips-level">
+            <RowIcon icon={TipIcon} />
             <span className="hp-you-row-text">
               <span className="hp-you-row-label" id={labelId}>
                 {t('hosted.reminders.settings.tips')}
@@ -97,7 +105,8 @@ export function PhoneRemindersGroup() {
   return (
     <RowGroup label={t('hosted.reminders.settings.phoneGroup')}>
       {KINDS.map((kind) => {
-        const row = <RowSwitch key={kind} label={t(`hosted.reminders.settings.kind.${KIND_LABEL[kind]}`)} on={data.kinds[kind]} busy={update.isPending} onToggle={() => update.mutate({ kinds: { [kind]: !data.kinds[kind] } })} />;
+        const Mark = KIND_ICON[kind];
+        const row = <RowSwitch key={kind} lead={Mark ? <RowIcon icon={Mark} /> : undefined} label={t(`hosted.reminders.settings.kind.${KIND_LABEL[kind]}`)} on={data.kinds[kind]} busy={update.isPending} onToggle={() => update.mutate({ kinds: { [kind]: !data.kinds[kind] } })} />;
         // MUT-1577: Quiet days carries the one-line (i) (MUT-1578 pattern).
         return kind === 'quietDays' ? (
           <InfoToggleHint key={kind} line={t('hosted.settings.info.quietDays')} label={t('hosted.settings.info.a11y')} onOpen={() => trackSettingInfoOpened('quiet_days')}>

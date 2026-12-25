@@ -5985,7 +5985,35 @@
       "keep": "השארה",
       "disconnected": "Malafat נותק מ-{firm}.",
       "unknownFirm": "עסק שכבר אינו מחובר",
-      "empty": "אין אפליקציות הפועלות בשמכם."
+      "empty": "אין אפליקציות מחוברות.",
+      "acting": "פועלות בשמכם",
+      "business": "מחוברות לעסק",
+      "sees": "צפייה: {list}",
+      "changes": "שינוי: {list}",
+      "readsAndChanges": "צפייה ושינוי",
+      "readsOnly": "צפייה בלבד",
+      "stops": "Malafat יפסיק לפעול בשמכם ב-{firm}.",
+      "app": {
+        "MALAFAT": "Malafat",
+        "MTHOOL": "Mthool",
+        "SONDOK": "Sondok",
+        "DOCS": "מחסן"
+      },
+      "area": {
+        "clients": "לקוחות",
+        "matters": "עניינים",
+        "agreements": "הסכמים",
+        "payments": "תשלומים",
+        "attachments": "קבצים מצורפים",
+        "reports": "דוחות",
+        "activity": "פעילות",
+        "expenses": "הוצאות",
+        "employees": "עובדים",
+        "business": "פרטי העסק",
+        "plan": "המינוי",
+        "books": "ספרים",
+        "hours": "שעות עבודה"
+      }
     },
     "members": {
       "title": "חברים",
