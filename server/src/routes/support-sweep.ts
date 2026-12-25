@@ -3,6 +3,7 @@ import { setupLinkOrigin } from '../auth/account-setup.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import type { Mailer } from '../email/ports.js';
+import type { FeatureSwitches } from '../features.js';
 import type { Logger } from '../logger.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, SupportSweepSummarySchema } from '../schemas.js';
@@ -22,7 +23,7 @@ import { runReviewNotices } from '../reviews/notify.js';
  * MUT-2259 (epic MUT-2250): and the review desk's daily mail to each reviewer (reviews/notify.ts), 08:00 Jerusalem, the
  * same way; it fails alone.
  */
-export function supportSweepRoutes(options: { store: LedgerStore; notifier: SupportNotifier; mailer: Mailer; settings: SessionSettings; logger: Logger; enabled: boolean }): OpenAPIHono<AppEnv> {
+export function supportSweepRoutes(options: { store: LedgerStore; notifier: SupportNotifier; mailer: Mailer; settings: SessionSettings; logger: Logger; enabled: boolean; switches: FeatureSwitches }): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   app.openapi(
     createRoute({
@@ -82,7 +83,7 @@ export function supportSweepRoutes(options: { store: LedgerStore; notifier: Supp
     }),
     async (c) => {
       if (!options.enabled) throw new ApiError('NOT_FOUND', 'Not found');
-      return c.json(await runSupportWeekly({ store: options.store, mailer: options.mailer, logger: options.logger, now: c.get('now')() }), 200);
+      return c.json(await runSupportWeekly({ store: options.store, mailer: options.mailer, logger: options.logger, now: c.get('now')(), switches: options.switches }), 200);
     },
   );
   return app;

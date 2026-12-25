@@ -1,3 +1,4 @@
+import type { Feature } from '../features.js';
 import type { InquiryLabel, InquiryReason } from '../support/records.js';
 import type { GuideId } from '../weekly-guide/catalog.js';
 import type { IssuedDocType } from '../issuing/types.js';
@@ -318,6 +319,14 @@ export interface SupportAlertMailVars {
  * MUT-1246 (ADR-478): one week's support numbers in the Monday mail. Counts, percentages and minutes; never a text, a name or an
  * address. `null` = nothing to measure that week.
  */
+export interface KeptOffMailRow {
+  feature: Feature;
+  by: string;
+  why: string | null;
+  since: CalendarDay;
+  days: number;
+}
+
 export interface SupportWeeklyNumbers {
   opened: number;
   withinPromisePercent: number | null;
@@ -338,7 +347,8 @@ export interface TemplateVars {
   /** MUT-1246: last week (Monday to Sunday, Jerusalem days) against the week before. */
   /** To an operator at the start of the working day: threads waiting for a reply, how many are late and P1, and the console link. Counts only. */
   'support-digest': { waiting: number; late: number; p1: number; link: string };
-  'support-weekly': { from: CalendarDay; to: CalendarDay; last: SupportWeeklyNumbers; before: SupportWeeklyNumbers };
+  /** `keptOff` (MUT-2621): features kept off for everyone for seven days or more; absent when there is none. */
+  'support-weekly': { from: CalendarDay; to: CalendarDay; last: SupportWeeklyNumbers; before: SupportWeeklyNumbers; keptOff?: KeptOffMailRow[] };
   /** MUT-1245 (ADR-500): to an operator: the call's kind, its time (the desk's clock) and the console link. Never the phone, never a text. */
   'support-call-booked': SupportCallMailVars;
   'support-call-reminder': SupportCallMailVars;
