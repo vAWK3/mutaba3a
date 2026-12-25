@@ -14,7 +14,7 @@ Passkeys under `brmajiyat.com` cannot run on `app.mtb3a.com`, so an app sends th
 - `locale`: first language to show; the page is Arabic first, right to left, otherwise.
 
 ## Page to app (fragment on `return`)
-- Success: `#idToken=<Firebase ID token>&state=<echo>`. The token is a normal Firebase ID token of project `barmajiyat-identity` (issuer `https://securetoken.google.com/barmajiyat-identity`, audience `barmajiyat-identity`), minted **right after** a real sign-in, so `auth_time` is fresh (the app and the passkey service require <= 10 minutes). A passkey sign-in yields it through the passkey service's custom token (`auth_method: passkey` claim).
+- Success: `#idToken=<Firebase ID token>&state=<echo>`. The token is a normal Firebase ID token of project `barmajiyat-identity` (issuer `https://securetoken.google.com/barmajiyat-identity`, audience `barmajiyat-identity`), minted **right after** a real sign-in, so `auth_time` is fresh (the app and the passkey service require <= 10 minutes; MTB3A's API enforces it since MUT-1753, with 30 minutes to connect an existing account: 401 `TOKEN_STALE`, start again). A passkey sign-in yields it through the passkey service's custom token (`auth_method: passkey` claim).
 - Failure or back: `#error=<cancelled|failed>&state=<echo>`.
 - The app: refuses a missing or different `state`; removes the fragment immediately; keeps the token in memory only (never `localStorage`), sends it once to `POST /v1/auth/identity`, and, when it then offers a passkey, to the passkey service.
 

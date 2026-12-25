@@ -414,7 +414,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-538 | A statement row may link to a To-review receipt: Confirm approves it as the row's expense, Undo puts it back (MUT-1831, epic MUT-1369; builds on ADR-504, ADR-536), 2026-12-12 | Active. (Cleanup 2026-12-15.) | 2026-12-12 |
 | ADR-539 | Connecting your own AI is on for everyone; the person's own switch is the only gate (MUT-1158, epic MUT-432; overrides ADR-196 for `agent_access` only; builds on ADR-197), 2026-12-12 | Active (Basel, 2026-12-03); overrides ADR-196 for `agent_access` only. (Cleanup 2026-12-15.) | 2026-12-12 |
 | ADR-540 | The earlier accounts get one script-sent mail, split by real sign-in data; the welcome one is an advertisement (MUT-1852, epic MUT-466; builds on ADR-527), 2026-12-12 | Active (one-off script mail, gated by `EARLIER_MAIL_APPROVED`). (Cleanup 2026-12-15.) | 2026-12-12 |
-| ADR-541 | Barmajiyat Identity is the one sign-in for every app; MTB3A is a relying party and the core, not the identity provider; passkeys run in their own service under two RP IDs, then one (overrides ADR-514 d5), 2026-12-12 | Amended (see below); amended 2026-12-19 by ADR-711 (BAR-38: d2 link rule, d4 and d5 passkeys, Team service, dual-run); Accepted (Basel, 2026-12-12). (Cleanup 2… | 2026-12-12 |
+| ADR-541 | Barmajiyat Identity is the one sign-in for every app; MTB3A is a relying party and the core, not the identity provider; passkeys run in their own service under two RP IDs, then one (overrides ADR-514 d5), 2026-12-12 | Amended (see below); amended 2026-12-19 by ADR-711 (BAR-38: d2 link rule, d4 and d5 passkeys, Team service, dual-run); amended 2026-12-25 by ADR-782 (when a co… | 2026-12-12 |
 | ADR-542 | The firm's identity lives once on the platform business (the MTB3A profile): trading and legal name per language, logo and brand pack, address, tax ID, languages. It is edited in MTB3A only, read by every app, with no per-app overrides (twin of Malafat ADR-290; DRAFT), 2026-12-13 | Built by ADR-634 (MUT-1883, 2026-12-17). Partly superseded by ADR-557 (d2 and d3: partner apps read and write through the business-identity door, not `firm:rea… | 2026-12-13 |
 | ADR-543 | MTB3A is the mandatory core: every business in any app has an MTB3A profile; "standalone" Malafat or Mthool is a limited experience over MTB3A, not an app without it (amends ADR-514, ADR-515, ADR-516; Mthool ADR 0001 d4), 2026-12-13 | Accepted (Basel, 2026-12-13). | 2026-12-13 |
 | ADR-544 | Issued documents in a foreign currency carry a frozen rate and shekel figures; the Israel pack lists the foreign currencies (MUT-667, epic MUT-566; overrides ADR-260 d7 for the IL pack, builds on ADR-287 d2 and ADR-004) | Accepted (Basel, 2026-11-22: in v1 of issuing, export included; 2026-12-10: the Bank of Israel representative rate published on or before the document date, fr… | 2026-12-12 |
@@ -561,6 +561,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-776 | Goals on the portal is one page on You; the server keeps the plan, the page only previews it (MUT-2461, epic MUT-2445; builds on ADR-750, ADR-775), 2026-12-25 | Accepted (Basel, 2026-12-25: the page as drawn with Home A). Behind `portal_nav` and `savings_goals`. New Arabic and Hebrew words are drafts until he approves … | 2026-12-25 |
 | ADR-780 | An approved month of hours is filed to one accountant's access, sealed, and never shown to the business (MUT-2431, epic MUT-1747; builds on ADR-395, ADR-396, ADR-518, ADR-547, ADR-565, ADR-628), 2026-12-25 | Accepted (Basel, 2026-12-25). The server is built behind `PAYROLL_HOURS`, off. The number is re-checked at merge. | 2026-12-25 |
 | ADR-781 | Invoice copies are their own source on Waiting for you, and their owners are told once a batch (MUT-2523, epic MUT-2509; amends ADR-758 and ADR-531), 2026-12-25 | Accepted (planner's plan on MUT-2523). Server part built. The notice's text is a draft for Basel. Number re-checked at merge. | 2026-12-25 |
+| ADR-782 | A Barmajiyat account is connected in one attempt with the second step, on a recent sign-in, and the person is told (MUT-1753, MUT-2584, epic MUT-1747; amends ADR-541 and ADR-719; builds on ADR-711 d5, ADR-720, ADR-421), 2026-12-25 | Accepted (planner's plan on MUT-1753). Built. Basel approved the notice's texts (en, ar, he) on 2026-12-25. Number re-checked at merge. | 2026-12-25 |
 <!-- index:end -->
 
 ---
@@ -10902,7 +10903,7 @@ Wireframe https://claude.ai/artifact/JQcu5vEdELCqoBMDxp7b2E (MUT-1817), approved
 - **Contract:** API 1.419.0-mut1853 (additive; `missing` gains a value only when the flag is on), analytics 2.140.0, `COUNTED_REFUSALS` gains `CUSTOMER_TAX_ID_REQUIRED`.
 ## ADR-541: Barmajiyat Identity is the one sign-in for every app; MTB3A is a relying party and the core, not the identity provider; passkeys run in their own service under two RP IDs, then one (overrides ADR-514 d5), 2026-12-12
 
-**Status:** Amended (see below); **amended 2026-12-19 by ADR-711 (BAR-38: d2 link rule, d4 and d5 passkeys, Team service, dual-run)**; Accepted (Basel, 2026-12-12). (Cleanup 2026-12-15.) Earlier: **Amended 2026-12-13 (Basel): Mthool has no live users or data, so it moves to `barmajiyat-identity` with no uid migration (its test accounts are deleted and recreated). "Sign in with Barmajiyat" is the one sign-in in every app. Mthool ADR 0001 naming `mtb3a-barmajiyat` is amended to match.** Accepted (Basel, 2026-12-12: Identity separate from MTB3A; passkey plan "both, then retire"). Design brief: `.claude/designs/barmajiyat-identity.md` (draft, build not started).
+**Status:** Amended (see below); **amended 2026-12-19 by ADR-711 (BAR-38: d2 link rule, d4 and d5 passkeys, Team service, dual-run)**; **amended 2026-12-25 by ADR-782 (when a connection is written, how recent the sign-in must be)**; Accepted (Basel, 2026-12-12). (Cleanup 2026-12-15.) Earlier: **Amended 2026-12-13 (Basel): Mthool has no live users or data, so it moves to `barmajiyat-identity` with no uid migration (its test accounts are deleted and recreated). "Sign in with Barmajiyat" is the one sign-in in every app. Mthool ADR 0001 naming `mtb3a-barmajiyat` is amended to match.** Accepted (Basel, 2026-12-12: Identity separate from MTB3A; passkey plan "both, then retire"). Design brief: `.claude/designs/barmajiyat-identity.md` (draft, build not started).
 
 **Context.** ADR-514 d5 made MTB3A the identity provider and retired Malafat's provider role. Basel rules that identity belongs to Barmajiyat, not to one product: every app, MTB3A included, signs in with the same account, and MTB3A stays the core that holds ledger, entitlements and billing for the add-ons (Malafat, Sondok, Mthool, HR). Firebase Auth has no documented passkey or WebAuthn sign-in or MFA (checked 2026-12-12: no docs page, no release-note entry through JS SDK 13.4.0, the 2019 feature request still open; a 2024 private-preview mention is unconfirmed), and a WebAuthn credential is bound to its RP ID for life (ADR-190).
 
@@ -12624,6 +12625,8 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 
 ## ADR-719 (2026-12-20): Identity sign-in is a token exchange, linked in its own table
+**Status:** Accepted; amended 2026-12-25 by ADR-782 (d3: the connection is written with the session, after the second step).
+
 **Decision.** 1. MTB3A verifies the Identity ID token (issuer and audience `barmajiyat-identity`) and issues its own session, so every downstream check is unchanged; it never accepts the Identity token as a bearer. 2. The link lives in `barmajiyat_identities` (not `ExternalIdentity`, which is Malafat-seat specific, and not a `User` column). 3. Linking needs proof of control (ADR-711 d5). 4. The Team service lives in `barmajiyat-platform/services/team` (BAR-41's repo), not a separate `barmajiyat-team` repo; Basel chose "new repo" before that repo's existence was known, to be confirmed. 5. The Team service holds a per-business `source` (MIRROR or TEAM); while MIRROR, only the service key writes (seed, mirror, flip) and people's edits are refused with NOT_AUTHORITATIVE.
 **Why.** Keeps MTB3A the core (ADR-541) and the cutover per-business and reversible (ADR-711 d3).
 
@@ -13562,3 +13565,22 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 5. Not behind `PHONE_NAV` (the ticket: with the flag off, only this changes), and no flag of its own. A phone gets the bell row only with `X-Mutaba3a-Notices: invoices`; its target is `receipts`.
 
 **Override log.** **ADR-531** (one push a day): `invoices_arrived` passes a spent limit. *Why:* the ticket's "the new one replaces the last with the new count" cannot work if the second push is dropped.
+
+## ADR-782: A Barmajiyat account is connected in one attempt with the second step, on a recent sign-in, and the person is told (MUT-1753, MUT-2584, epic MUT-1747; amends ADR-541 and ADR-719; builds on ADR-711 d5, ADR-720, ADR-421), 2026-12-25
+
+**Status:** Accepted (planner's plan on MUT-1753). Built. Basel approved the notice's texts (en, ar, he) on 2026-12-25. Number re-checked at merge.
+
+**Context.** Sign in with Barmajiyat is live (ADR-719). A connection was written before the account's second step, nothing told the person, and a password reset left it in place.
+
+**Decision.**
+1. A connection is written only after everything the account asks for has passed, its second step included, in the transaction that makes the session. Until then it is held on the two-step challenge. If either side was connected elsewhere meanwhile: 409, no session.
+2. The Barmajiyat sign-in (`auth_time`) is at most 10 minutes old for a session or a new account, 30 for a connection: 401 `TOKEN_STALE`. A key set that can't be read is 503, never 401. RS256 only.
+3. A new account from Barmajiyat follows `POST /v1/signups`: the same switch, address screen and review, through the same sign-up transaction, saved with its connection or not at all. One that waits for review keeps its connection and gets no session until it is approved.
+4. Closed, disabled and password-less accounts, and an operator's, answer as a wrong password; the authentication log has the reason. Waiting for review has its own answer, after the proof. An operator is connected by the operator script only.
+5. The person is told when an existing account is connected by password or mailed code: the security alert `identity_linked`, by mail and in the app. Not for an account that starts from Barmajiyat, nor for the operator's batch.
+6. Setting a password through a reset link removes a connection the password proved, in the same transaction. One proved by a mailed code or by the operator stays, and a change in settings removes nothing. `npm run identity:unlink` is the operator's way.
+7. At most 10 tries an hour to connect per Barmajiyat account. The limiter's key is an HMAC of its id, because the shared limiter's store is another company's.
+
+**Alternatives rejected.** *Write the connection first and remove it when the step fails:* an abandoned step would leave it. *One age limit for both:* 10 minutes is too short for someone looking for a password, 30 too long for a bare sign-in.
+
+**Consequences.** No migration. An owner's business shows `OWNER_CHANGED` in the reconciler between a reset and connecting again. Barmajiyat's own second step doesn't replace MTB3A's at sign-in until MUT-2063; it counts for team changes (`TEAM_CONFIRM_STRONG`).

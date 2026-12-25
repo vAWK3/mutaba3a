@@ -49,7 +49,7 @@ export const OPERATOR_ONLY: readonly Listed[] = [
   },
   {
     reason: 'Sign-in: keyed by the identity provider’s uid.',
-    methods: ['barmajiyatIdentities.findByUid', 'barmajiyatIdentities.link'],
+    methods: ['barmajiyatIdentities.findByUid', 'barmajiyatIdentities.link', 'barmajiyatIdentities.unlink'],
   },
   {
     reason: 'The malware scan worker: a queue across organizations, by file id.',

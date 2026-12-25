@@ -11,16 +11,28 @@ import { passkeySupport } from '../../../passkeys/webauthn';
 import { firstRunPath } from '../../../session/firstRun';
 import { ME_KEY } from '../../../session/me';
 import { safeNext } from '../../../session/safeNext';
-import { selfServiceQuery } from '../../../session/selfServiceDoors';
+import { selfServiceQuery, useSelfServiceDoors } from '../../../session/selfServiceDoors';
 import { TwoFactorStep } from '../../../twoFactor/TwoFactorStep';
 import { twoFactorChallengeOf, type TwoFactorAnswer } from '../../../twoFactor/twoFactor';
 import { AuthLayout } from '../AuthLayout';
 import { CheckingSession } from '../BootScreens';
 import { CODE_LENGTH, codeDigits } from '../signInCode';
-import { EMAIL_SHAPE } from '../selfService';
+import { EMAIL_SHAPE, selfServiceFailure } from '../selfService';
+import { UnderReviewNotice } from '../UnderReviewNotice';
 import { goToIdentityPage, identityReturnOf, maskEmail, passkeyOffer, type IdentityReturn } from './identityPage';
 
-type Failure = 'cancelled' | 'failed' | 'state_invalid' | 'unreachable' | 'rateLimited';
+const FAILURE_TEXT = {
+  cancelled: 'hosted.barmajiyat.error.cancelled',
+  failed: 'hosted.barmajiyat.error.failed',
+  state_invalid: 'hosted.barmajiyat.error.state_invalid',
+  unreachable: 'hosted.barmajiyat.error.unreachable',
+  rateLimited: 'hosted.barmajiyat.error.rateLimited',
+  alreadyLinked: 'hosted.barmajiyat.error.alreadyLinked',
+  disposable: 'hosted.selfService.refused.disposable',
+  'no-mail': 'hosted.selfService.refused.noMail',
+  other: 'hosted.selfService.refused.other',
+} as const;
+type Failure = keyof typeof FAILURE_TEXT;
 interface Facts {
   email: string | null;
   verified: boolean;
@@ -29,6 +41,8 @@ interface Facts {
 type Step =
   | { kind: 'exchanging' }
   | { kind: 'failed'; failure: Failure }
+  /** MUT-1753: the account waits for the operator's review; said only after the proof. */
+  | { kind: 'underReview' }
   /** "Link or start": a verified address with no MTB3A account. */
   | { kind: 'choose'; token: string; facts: Facts }
   /** 3a and 3b: the same verified address on both sides, proved by a mailed code. */
@@ -39,11 +53,16 @@ type Step =
   | { kind: 'offer'; next?: string | undefined };
 
 const failureOf = (error: unknown): Failure => {
+  const refused = selfServiceFailure(error);
+  if (refused.kind === 'notAccepted') return refused.reason;
+  if (error instanceof ApiError && error.status === 409) return 'alreadyLinked';
   if (error instanceof ApiError && (error.status === 401 || error.status === 404)) return 'state_invalid';
   if (error instanceof ApiError && error.status === 429) return 'rateLimited';
   return 'unreachable';
 };
 const reasonOf = (error: unknown): string | undefined => (error instanceof ApiError ? (error.details as { reason?: string } | null)?.reason : undefined);
+/** The Barmajiyat sign-in itself is refused (unreadable, or too old: MUT-1753), whatever was typed here. */
+const tokenRefused = (error: unknown): boolean => ['TOKEN_INVALID', 'TOKEN_STALE'].includes(reasonOf(error) ?? '');
 
 /**
  * `/identity/return` (BAR-38, ADR-720): where the Barmajiyat page sends the person back, with `#idToken=` and `#state=`
@@ -62,6 +81,8 @@ export function IdentityReturnPage() {
   const [step, setStep] = useState<Step>({ kind: 'exchanging' });
   const started = useRef(false);
   const next = incoming.kind === 'error' ? undefined : incoming.next;
+  // Starting an account follows the server's sign-up switch (MUT-1753).
+  const signupOpen = useSelfServiceDoors().signup;
 
   // The token leaves the address bar at once, and no history entry keeps it.
   useEffect(() => {
@@ -88,7 +109,7 @@ export function IdentityReturnPage() {
       const codeDoor = (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.barmajiyatLinkCode === true;
       return setStep(codeDoor ? { kind: 'code', token, facts, sent: false } : { kind: 'password', token, facts, email: facts.email ?? '' });
     }
-    if (facts.verified) return setStep({ kind: 'choose', token, facts });
+    if (facts.verified && (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.signup) return setStep({ kind: 'choose', token, facts });
     setStep({ kind: 'password', token, facts, email: '' });
   }
 
@@ -99,6 +120,7 @@ export function IdentityReturnPage() {
     } catch (error) {
       const challenge = twoFactorChallengeOf(error);
       if (challenge) return setStep({ kind: 'twoFactor', challenge, next });
+      if (error instanceof ApiError && error.code === 'ACCOUNT_UNDER_REVIEW') return setStep({ kind: 'underReview' });
       onRefused(error);
     }
   }
@@ -121,8 +143,17 @@ export function IdentityReturnPage() {
 
   if (step.kind === 'exchanging') return <CheckingSession />;
   if (step.kind === 'failed') return <Failed failure={step.failure} />;
+  if (step.kind === 'underReview') return <UnderReviewNotice onLeave={() => void navigate({ to: '/sign-in', replace: true })} />;
   if (step.kind === 'twoFactor') {
-    const finish = async (answer: TwoFactorAnswer) => signedIn(await api.finishTwoFactorSignIn({ challengeToken: step.challenge.challengeToken, ...answer }));
+    const finish = async (answer: TwoFactorAnswer) => {
+      try {
+        signedIn(await api.finishTwoFactorSignIn({ challengeToken: step.challenge.challengeToken, ...answer }));
+      } catch (error) {
+        // Connected elsewhere while the code was typed: the try is over.
+        if (error instanceof ApiError && error.status === 409) return setStep({ kind: 'failed', failure: 'alreadyLinked' });
+        throw error;
+      }
+    };
     return (
       <AuthLayout>
         <TwoFactorStep challenge={step.challenge} submit={finish} onRestart={() => void navigate({ to: '/sign-in', replace: true })} restartLabel={t('hosted.twoFactor.backToSignIn')} />
@@ -155,7 +186,7 @@ export function IdentityReturnPage() {
       facts={step.facts}
       initialEmail={step.email}
       link={(email, password) => settle(api.identityLink({ idToken: token, email, password }), token, (e) => { throw e; })}
-      onNoAccount={step.facts.verified && !step.facts.exists ? () => setStep({ kind: 'choose', token, facts: step.facts }) : undefined}
+      onNoAccount={signupOpen && step.facts.verified && !step.facts.exists ? () => setStep({ kind: 'choose', token, facts: step.facts }) : undefined}
       onFailed={fail}
     />
   );
@@ -171,7 +202,7 @@ function Failed({ failure }: { failure: Failure }) {
         <h1>{t('hosted.barmajiyat.title')}</h1>
         <div className="hp-banner hp-banner-error" role="alert">
           <ErrorIcon className="hp-banner-icon" />
-          <span>{t(`hosted.barmajiyat.error.${failure}`)}</span>
+          <span>{t(FAILURE_TEXT[failure])}</span>
         </div>
         <Link to="/sign-in" className="btn btn-secondary btn-md hp-block">
           {t('hosted.barmajiyat.back')}
@@ -236,6 +267,7 @@ function CodeLink({ facts, sent, onSent, onUsePassword, send, link, onFailed }: 
       setUntil(Date.now() + sentNow.resendAfterSeconds * 1000);
       onSent();
     } catch (e) {
+      if (tokenRefused(e)) return onFailed(e);
       setError(e instanceof ApiError && e.status === 429 ? 'cooldown' : 'unreachable');
     } finally {
       setPending(false);
@@ -336,7 +368,7 @@ function PasswordLink({ facts, initialEmail, link, onNoAccount, onFailed }: { fa
       await link(email.trim(), password);
     } catch (e) {
       setPending(false);
-      if (e instanceof ApiError && e.status === 401 && reasonOf(e) !== 'TOKEN_INVALID') return void (setError('wrongPassword'), setPassword(''));
+      if (e instanceof ApiError && e.status === 401 && !tokenRefused(e)) return void (setError('wrongPassword'), setPassword(''));
       if (e instanceof ApiError && e.status === 409) return setError('alreadyLinked');
       if (e instanceof ApiError && e.status === 429) return setError('rateLimited');
       onFailed(e);

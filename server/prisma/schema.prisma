@@ -6249,7 +6249,7 @@ model SecurityAlert {
   userId    String    @db.Uuid
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// locked_out | two_factor_failed | new_device | two_factor_off | two_factor_reset | tax_authority_connected |
-  /// tax_authority_disconnected | tax_authority_refresh_refused
+  /// tax_authority_disconnected | tax_authority_refresh_refused | identity_linked
   kind      String    @db.VarChar(40)
   /// The profile a Tax Authority alert is about (a plain id: the alert is the person's, deleted with them).
   profileId String?   @db.Uuid

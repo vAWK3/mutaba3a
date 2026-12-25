@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import { isAccountGone } from '../accounts/closure.js';
 import { ApiError } from '../errors.js';
 import { ForeignKeyViolation, StateConflict } from '../repositories/memory.js';
-import type { LedgerStore, SessionRecord, UserRecord } from '../repositories/ports.js';
+import type { AuditEventInput, LedgerStore, PendingIdentityLink, SessionRecord, UserRecord } from '../repositories/ports.js';
 import type { AppEnv } from './middleware.js';
 import { emitSignedIn } from '../analytics/sign-in-events.js';
 import { generateDeviceSessionToken, generateSessionToken, sessionDigest, SIGN_IN_POLICY, type SessionKind } from './sessions.js';
@@ -236,8 +236,14 @@ export function invalidCredentials(): ApiError {
   return new ApiError('INVALID_CREDENTIALS', 'That email and password do not match');
 }
 
-function underReview(): ApiError {
+export function underReview(): ApiError {
   return new ApiError('ACCOUNT_UNDER_REVIEW', 'Your account is waiting for our review; we’ll email you when it’s ready');
+}
+
+/** A refusal's short reason for the authentication log: its published reason, else its code. */
+export function linkOutcomeOf(err: ApiError): string {
+  const reason = (err.details as { reason?: unknown } | undefined)?.reason;
+  return (typeof reason === 'string' ? reason : err.code).toLowerCase();
 }
 
 /** Locked by the counter every instance shares (MUT-1898) or by the person's stored lockout. */
@@ -286,19 +292,21 @@ export interface PassedSecondStep {
  * caller gets 403 TWO_FACTOR_REQUIRED { challengeToken, method, expiresAt, emailHint? }; finishTwoFactor issues the
  * session. D6: with the email method an emailed sign-in code is one factor twice, so it is refused (said only to the
  * person who just proved the mailbox).
+ * MUT-1753 (ADR-782): `link` is a Barmajiyat account this attempt proved and connects. It is written with the session,
+ * so with two-step on it waits in the challenge and is saved only once the second step passes.
  */
-export async function beginOrIssue(c: Context<AppEnv>, deps: SignInDeps, user: UserRecord, audit: SignInAudit, lifetime: SignInLifetime, passed?: PassedSecondStep): Promise<SignInResult> {
+export async function beginOrIssue(c: Context<AppEnv>, deps: SignInDeps, user: UserRecord, audit: SignInAudit, lifetime: SignInLifetime, passed?: PassedSecondStep, link?: PendingIdentityLink): Promise<SignInResult> {
   if (user.passwordHash === null) throw invalidCredentials();
   const state = await deps.twoFactor.stateOf(deps.store, user.id);
   if (!state) {
     await deps.throttle.clear(normalizeEmail(user.email));
-    return issueSession(c, deps, user, audit, lifetime);
+    return issueSession(c, deps, user, audit, lifetime, undefined, link);
   }
   // MUT-835 (ADR-421): this same attempt already passed the person's second step (Malafat's link proof), so the
   // session carries it instead of asking again.
   if (passed) {
     await deps.throttle.clear(normalizeEmail(user.email));
-    return issueSession(c, deps, user, { ...audit, twoFactor: passed.used }, lifetime, passed.at);
+    return issueSession(c, deps, user, { ...audit, twoFactor: passed.used }, lifetime, passed.at, link);
   }
   if (audit.method === 'email-code' && state.method === 'email') {
     throw new ApiError('TWO_FACTOR_USE_PASSWORD', 'Sign in with your password; your second step is a code by email');
@@ -306,7 +314,12 @@ export async function beginOrIssue(c: Context<AppEnv>, deps: SignInDeps, user: U
   const issued = await deps.twoFactor.challenge(c, deps.store, user, state, {
     purpose: 'sign_in',
     sessionKind: audit.sessionKind,
-    firstStep: { method: audit.method, ...(audit.passkeyId === undefined ? {} : { passkeyId: audit.passkeyId }) },
+    firstStep: {
+      method: audit.method,
+      ...(audit.passkeyId === undefined ? {} : { passkeyId: audit.passkeyId }),
+      ...(audit.identityPasskey ? { identityPasskey: true as const } : {}),
+      ...(link ? { identityLink: { uid: link.uid, proof: link.proof } } : {}),
+    },
   });
   throw twoFactorRequired(issued);
 }
@@ -322,13 +335,49 @@ export async function finishTwoFactor(c: Context<AppEnv>, deps: SignInDeps, pres
   const { challenge } = verified;
   const now = c.get('now')();
   const user = await deps.store.users.getById(challenge.userId);
-  if (!user || user.status !== 'ACTIVE' || isAccountGone(user.closure, now) || user.passwordHash === null) throw invalidCredentials();
-  if ((user.passwordChangedAt?.getTime() ?? null) !== (challenge.passwordChangedAt?.getTime() ?? null)) throw challengeExpired();
+  const link = challenge.firstStep?.identityLink;
+  const refuseLink = (outcome: string) => link && logLinkRefused(c, deps, challenge.userId, sessionKind, outcome);
+  if (!user || user.status !== 'ACTIVE' || isAccountGone(user.closure, now) || user.passwordHash === null) {
+    refuseLink('account_changed');
+    throw invalidCredentials();
+  }
+  // MUT-1753: made an operator between the two steps: only the operator script connects them.
+  if (link && user.operatorAt !== null) {
+    refuseLink('operator');
+    throw invalidCredentials();
+  }
+  if ((user.passwordChangedAt?.getTime() ?? null) !== (challenge.passwordChangedAt?.getTime() ?? null)) {
+    refuseLink('password_changed');
+    throw challengeExpired();
+  }
   if (verified.used === 'recovery_code') await auditToMembers(c, deps.store, user, 'user.two_factor_recovery_code_used', { sessionKind, method: challenge.firstStep?.method ?? 'password', codesLeft: verified.recoveryCodesLeft ?? 0 });
   await deps.throttle.clear(normalizeEmail(user.email));
   const first = challenge.firstStep ?? { method: 'password' as const };
-  const audit: SignInAudit = { sessionKind, method: first.method, ...(first.passkeyId === undefined ? {} : { passkeyId: first.passkeyId }), twoFactor: verified.used };
-  return issueSession(c, deps, user, audit, lifetime, now);
+  const audit: SignInAudit = { sessionKind, method: first.method, ...(first.passkeyId === undefined ? {} : { passkeyId: first.passkeyId }), ...(first.identityPasskey ? { identityPasskey: true } : {}), twoFactor: verified.used };
+  return issueSession(c, deps, user, audit, lifetime, now, link);
+}
+
+/** MUT-1753 (AC12): a connection refused, with the person where known and a short reason; never the address or the Barmajiyat id. */
+export function logLinkRefused(c: Context<AppEnv>, deps: Pick<SignInDeps, 'twoFactor'>, userId: string | null, sessionKind: SessionKind, outcome: string): void {
+  deps.twoFactor.log(c, 'identity.link_refused', userId, { method: 'identity', sessionKind, outcome });
+}
+
+const loggedRefusals = new WeakSet<ApiError>();
+/** A conflict met while writing is logged here, for the first step and the second alike; the route doesn't log it again. */
+export const isLinkRefusalLogged = (err: ApiError): boolean => loggedRefusals.has(err);
+
+/** MUT-1753: the uid or the account was connected elsewhere, before or during this attempt. */
+export function identityLinkConflict(reason: string): ApiError {
+  return reason === 'UID_TAKEN'
+    ? new ApiError('CONFLICT', 'This Barmajiyat account is already connected to another MTB3A account', { reason: 'IDENTITY_UID_TAKEN' })
+    : new ApiError('CONFLICT', 'This MTB3A account is already connected to another Barmajiyat account', { reason: 'ACCOUNT_ALREADY_LINKED' });
+}
+
+/** The connection's audit row, on the person's own profile. */
+async function identityLinkedAudit(c: Context<AppEnv>, store: LedgerStore, userId: string, proof: PendingIdentityLink['proof']): Promise<AuditEventInput[]> {
+  const personal = (await store.memberships.listByUser(userId))[0];
+  if (!personal) return [];
+  return [{ organizationId: personal.organizationId, actorType: 'USER', actorId: userId, action: 'user.identity_linked', entityType: 'user', entityId: userId, metadata: { proof }, requestId: c.get('requestId') }];
 }
 
 /**
@@ -336,13 +385,13 @@ export async function finishTwoFactor(c: Context<AppEnv>, deps: SignInDeps, pres
  * review): an operator --lock, a setup-link redeem or a disable that commits meanwhile wins, and the sign-in gets the
  * usual 401. A passkey sign-in binds to the same hash (MUT-115 D6), so a person with no password can't sign in at all.
  */
-async function issueSession(c: Context<AppEnv>, deps: SignInDeps, user: UserRecord, audit: SignInAudit, lifetime: SignInLifetime, twoFactorAt?: Date): Promise<SignInResult> {
+async function issueSession(c: Context<AppEnv>, deps: SignInDeps, user: UserRecord, audit: SignInAudit, lifetime: SignInLifetime, twoFactorAt?: Date, link?: PendingIdentityLink): Promise<SignInResult> {
   const { store, pepper } = deps;
   const now = c.get('now')();
   if (user.passwordHash === null) throw invalidCredentials();
   const token = audit.sessionKind === 'device' ? generateDeviceSessionToken() : generateSessionToken();
   const absoluteExpiresAt = new Date(now.getTime() + lifetime.absoluteMs);
-  let session: SessionRecord;
+  let session: SessionRecord & { identityLinked?: true };
   try {
     session = await store.sessions.create({
       userId: user.id,
@@ -355,8 +404,16 @@ async function issueSession(c: Context<AppEnv>, deps: SignInDeps, user: UserReco
       verifiedPasswordHash: user.passwordHash,
       ...(audit.passkeyId === undefined ? {} : { passkeyId: audit.passkeyId }),
       ...(twoFactorAt ? { twoFactorAt } : {}),
+      ...(link ? { identityLink: { ...link, audit: await identityLinkedAudit(c, store, user.id, link.proof) } } : {}),
     });
   } catch (err) {
+    // MUT-1753: the session and the connection are one write: connected elsewhere meanwhile, there is neither.
+    if (link && err instanceof StateConflict && err.entity === 'barmajiyat_identity') {
+      const conflict = identityLinkConflict(err.reason);
+      logLinkRefused(c, deps, user.id, audit.sessionKind, linkOutcomeOf(conflict));
+      loggedRefusals.add(conflict);
+      throw conflict;
+    }
     // MUT-710: a passkey removed between the first and second step is the usual refusal too.
     if (err instanceof StateConflict || err instanceof ForeignKeyViolation) throw invalidCredentials();
     throw err;
@@ -364,6 +421,11 @@ async function issueSession(c: Context<AppEnv>, deps: SignInDeps, user: UserReco
   const signedIn = (await store.users.recordSignIn(user.id, now)) ?? user;
   await auditToMembers(c, store, signedIn, 'user.signed_in', audit);
   deps.twoFactor.log(c, 'sign_in.succeeded', user.id, { method: audit.method, sessionKind: audit.sessionKind, ...(audit.twoFactor ? { outcome: `two_factor:${audit.twoFactor}` } : {}) });
+  // MUT-2584: only a new connection; signing in again with the same account is no news.
+  if (link && session.identityLinked) {
+    deps.twoFactor.log(c, 'identity.linked', user.id, { method: link.proof.toLowerCase(), sessionKind: audit.sessionKind });
+    await deps.twoFactor.alerts?.identityLinked(c, user);
+  }
   // MUT-1151 (ADR-420): a device this account hasn't used before is told to the person.
   await deps.twoFactor.alerts?.signedIn(c, user, audit.sessionKind);
   emitSignedIn(c, audit);

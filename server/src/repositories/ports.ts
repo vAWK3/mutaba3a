@@ -687,6 +687,10 @@ export interface TwoFactorRecord {
 export interface TwoFactorFirstStep {
   method: 'password' | 'passkey' | 'malafat' | 'email-code' | 'identity';
   passkeyId?: string;
+  /** BAR-77: the Barmajiyat sign-in came from a passkey; only for analytics. */
+  identityPasskey?: true;
+  /** MUT-1753 (ADR-782): a Barmajiyat account waiting to be connected: written with the session, once this step passes. */
+  identityLink?: PendingIdentityLink;
 }
 
 export interface TwoFactorChallengeRecord {
@@ -801,7 +805,9 @@ export type SecurityAlertKind =
   | 'two_factor_reset'
   | 'tax_authority_connected'
   | 'tax_authority_disconnected'
-  | 'tax_authority_refresh_refused';
+  | 'tax_authority_refresh_refused'
+  /** MUT-2584: a Barmajiyat account was connected to this account. */
+  | 'identity_linked';
 
 export interface SecurityAlertRecord {
   id: string;
@@ -906,12 +912,19 @@ export interface BarmajiyatIdentityRecord {
   proof: IdentityProof;
   linkedAt: Date;
 }
+/** MUT-1753 (ADR-782): a proved connection not written yet. It is saved with the session or the account it belongs to. */
+export type PendingIdentityLink = {
+  uid: string;
+  proof: IdentityProof;
+};
 export type LinkIdentityOutcome = { linked: true; identity: BarmajiyatIdentityRecord } | { linked: false; reason: 'UID_TAKEN' | 'USER_LINKED' };
 export interface BarmajiyatIdentityRepository {
   findByUid(uid: string): Promise<BarmajiyatIdentityRecord | null>;
   findByUser(userId: string): Promise<BarmajiyatIdentityRecord | null>;
   /** One conditional write: refused when the uid belongs to another person or the person already has another uid. Same pair again = linked, nothing changed. `audit` is written only on a new link. */
   link(input: { uid: string; userId: string; proof: IdentityProof; at: Date; audit: AuditEventInput[] }): Promise<LinkIdentityOutcome>;
+  /** MUT-2584: the operator's way to remove a person's connection, `audit` in the same transaction. Null when there is none. */
+  unlink(input: { userId: string; at: Date; audit: AuditEventInput[] }): Promise<BarmajiyatIdentityRecord | null>;
 }
 
 export interface MalafatSignInRepository {
@@ -3066,11 +3079,17 @@ export interface CreateSessionInput {
   passkeyId?: string;
   /** MUT-710: set when the sign-in passed the second step. */
   twoFactorAt?: Date;
+  /**
+   * MUT-1753 (ADR-782): the Barmajiyat account this sign-in connects, written in the session's transaction; `audit`
+   * only when the connection is new. Connected elsewhere: StateConflict('barmajiyat_identity', 'UID_TAKEN' |
+   * 'USER_LINKED') and nothing is written, the session included.
+   */
+  identityLink?: PendingIdentityLink & { audit: AuditEventInput[] };
 }
 
 export interface SessionRepository {
   /** UniqueViolation on a duplicate digest; ForeignKeyViolation on an unknown user. */
-  create(input: CreateSessionInput): Promise<SessionRecord>;
+  create(input: CreateSessionInput): Promise<SessionRecord & { identityLinked?: true }>;
   findByDigest(tokenDigest: string): Promise<SessionRecord | null>;
   /** MUT-314: a session by its id (the period download's ticket names the session that minted it). */
   getById(id: string): Promise<SessionRecord | null>;
@@ -3302,6 +3321,8 @@ export interface RedeemSetupLinkInput {
   termsAudit: AuditEventInput[];
   /** MUT-2377 (ADR-728): the person's own marketing_email answer from the setup page, in the same transaction. Absent = none. */
   consentChange?: Omit<ConsentEventRecord, 'userId'> | null;
+  /** MUT-2584: written only when the redeem removed a Barmajiyat connection. */
+  unlinkAudit?: AuditEventInput[];
 }
 
 /** MUT-366: a SIGNUP link for an address. */
@@ -3359,6 +3380,8 @@ export interface RedeemSignupLinkInput {
   auditFor(created: { userId: string; personalOrganizationId: string }): AuditEventInput[];
   /** MUT-580: the new account's referral, written in the same transaction. Absent or null = none. */
   referral?: ReferralDraft | null;
+  /** MUT-1753: the Barmajiyat account it starts from, in the same transaction. Connected elsewhere: StateConflict('barmajiyat_identity', 'UID_TAKEN') and no account. */
+  identityLink?: PendingIdentityLink;
   /**
    * MUT-2318 (ADR-724): the new account's marketing_email answer and its first history row, written in the same
    * transaction (`userId` is the new account's). Absent = none (no answer reads as no marketing mail).
@@ -3380,9 +3403,10 @@ export interface AccountSetupRepository {
    * revokes every session ('password_set') and appends `audit`; a mailed link also stamps `emailVerifiedAt`. Null when the claim loses
    * (a SIGNUP link never matches here) — nothing is written; the caller reads the link again to say why.
    * Of two concurrent redeems of one link, exactly one wins. MUT-2377: `consentChanged` is set when `consentChange`
-   * was a change (recordWithHistory's rule).
+   * was a change (recordWithHistory's rule). MUT-2584: a Barmajiyat connection proved by the password goes with that
+   * password (`identityUnlinked`); one proved by the mailbox or made by the operator stays.
    */
-  redeem(input: RedeemSetupLinkInput): Promise<(UserRecord & { consentChanged?: true }) | null>;
+  redeem(input: RedeemSetupLinkInput): Promise<(UserRecord & { consentChanged?: true; identityUnlinked?: true }) | null>;
   /**
    * MUT-366 (D12): one transaction, serialised per address: cancels the address's open SIGNUP links, then creates
    * this one. UniqueViolation on a duplicate digest.

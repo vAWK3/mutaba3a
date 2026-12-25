@@ -3855,7 +3855,7 @@ export interface paths {
                         "application/json": components["schemas"]["IdentitySignInState"];
                     };
                 };
-                /** @description UNAUTHENTICATED reason TOKEN_INVALID, or INVALID_CREDENTIALS: the linked account can no longer sign in */
+                /** @description UNAUTHENTICATED reason TOKEN_INVALID or TOKEN_STALE (the Barmajiyat sign-in is over 10 minutes old), or INVALID_CREDENTIALS: the linked account can no longer sign in */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -3864,7 +3864,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description TWO_FACTOR_REQUIRED: finish with POST /v1/sessions/two-factor (web) or /v1/device-sessions/two-factor (app) */
+                /** @description TWO_FACTOR_REQUIRED: finish with POST /v1/sessions/two-factor (web) or /v1/device-sessions/two-factor (app). ACCOUNT_UNDER_REVIEW */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3875,6 +3875,15 @@ export interface paths {
                 };
                 /** @description RATE_LIMITED */
                 429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE: the token could not be checked; try again */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3925,7 +3934,7 @@ export interface paths {
                         "application/json": components["schemas"]["IdentitySignInState"];
                     };
                 };
-                /** @description UNAUTHENTICATED reason TOKEN_INVALID, or INVALID_CREDENTIALS: the proof failed */
+                /** @description UNAUTHENTICATED reason TOKEN_INVALID or TOKEN_STALE (the Barmajiyat sign-in is over 30 minutes old), or INVALID_CREDENTIALS: the proof failed, or this account cannot be connected here */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -3934,7 +3943,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description TWO_FACTOR_REQUIRED */
+                /** @description TWO_FACTOR_REQUIRED: nothing is connected until the second step passes; finishing it may answer the 409 below. ACCOUNT_UNDER_REVIEW */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3952,8 +3961,17 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description RATE_LIMITED */
+                /** @description RATE_LIMITED: also after 10 tries an hour with one Barmajiyat account */
                 429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE: the token or the code could not be checked; try again */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4004,7 +4022,7 @@ export interface paths {
                         "application/json": components["schemas"]["IdentityLinkCodeSent"];
                     };
                 };
-                /** @description UNAUTHENTICATED reason TOKEN_INVALID, or INVALID_CREDENTIALS: the addresses do not match or are not verified */
+                /** @description UNAUTHENTICATED reason TOKEN_INVALID or TOKEN_STALE (over 30 minutes old), or INVALID_CREDENTIALS: the addresses do not match or are not verified */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -4059,7 +4077,7 @@ export interface paths {
         put?: never;
         /**
          * Start an MTB3A account from a Barmajiyat account (BAR-38, ADR-720 d5)
-         * @description A Barmajiyat account opens any Barmajiyat product; MTB3A makes the person an ordinary ACTIVE account from the address Identity verified (no password anyone holds, the normal trial or Starter, the personal profile) and signs them in. Refused when Identity did not verify the address, when an MTB3A account already has it (link instead) or when the Barmajiyat account is already linked.
+         * @description A Barmajiyat account opens any Barmajiyat product; MTB3A makes the person an ordinary account from the address Identity verified (no password anyone holds, the normal trial, the personal profile), under the rules of POST /v1/signups, and signs them in. The account and its connection are saved together or not at all. An address that needs review opens an account that waits for it, with no session (403 ACCOUNT_UNDER_REVIEW). Refused when Identity did not verify the address, when an MTB3A account already has it (link instead) or when the Barmajiyat account is already linked.
          */
         post: {
             parameters: {
@@ -4083,7 +4101,16 @@ export interface paths {
                         "application/json": components["schemas"]["IdentitySignInState"];
                     };
                 };
-                /** @description UNAUTHENTICATED reason TOKEN_INVALID or EMAIL_NOT_VERIFIED */
+                /** @description EMAIL_NOT_ACCEPTED: details.reason is disposable or no-mail, as POST /v1/signups */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description UNAUTHENTICATED reason TOKEN_INVALID, TOKEN_STALE (over 10 minutes old) or EMAIL_NOT_VERIFIED */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -4092,8 +4119,17 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description TWO_FACTOR_REQUIRED (never on a new account), CROSS_SITE_REQUEST */
+                /** @description ACCOUNT_UNDER_REVIEW: the account was made and waits for review; CROSS_SITE_REQUEST */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: signup is not open on this server */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4121,6 +4157,15 @@ export interface paths {
                 };
                 /** @description RATE_LIMITED */
                 429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE: the token could not be checked; try again */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -91304,7 +91349,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description locked_out, two_factor_failed, new_device, two_factor_off, two_factor_reset, tax_authority_connected, tax_authority_disconnected, tax_authority_refresh_refused
+             * @description locked_out, two_factor_failed, new_device, two_factor_off, two_factor_reset, tax_authority_connected, tax_authority_disconnected, tax_authority_refresh_refused, identity_linked (since 1.617.0-mut1753: a Barmajiyat account was connected)
              * @example new_device
              */
             kind: string;
@@ -91915,7 +91960,7 @@ export interface components {
             email: string;
             /** @description The six-digit code mailed by POST /v1/auth/identity/link/code: the mailbox proof (needs the same verified address on both sides). */
             code?: string;
-            /** @description That account’s password. Omit to prove it by the mailbox instead: Identity must have verified the same address in the last 10 minutes and MTB3A must have verified it too. */
+            /** @description That account’s password. Omit to prove it by the mailbox instead: Identity must have verified the same address and MTB3A must have verified it too. */
             password?: string;
         };
         IdentityLinkCodeSent: {

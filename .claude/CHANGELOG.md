@@ -1,3 +1,12 @@
+## 2026-12-25 - Connecting a Barmajiyat account is safe, and the person is told (MUT-1753, MUT-2584, ADR-782)
+- Why: a connection was saved before the account's second step, and nobody was told about it.
+- Changed: the connection is saved with the session, after the second step. The Barmajiyat sign-in must be recent (10 minutes, 30 to connect). Unreadable keys answer 503. Starting an account follows the sign-up rules. An operator is connected by script only. 10 tries an hour per Barmajiyat account.
+- Added: security alert `identity_linked` (mail and in-app line in en, ar, he, approved by Basel 2026-12-25). A password reset removes a connection made with the password. Scripts `identity:links-check` (read-only) and `identity:unlink` (dry run unless `--apply`).
+- Portal: Start with MTB3A is hidden while sign-up is off; the return page says when to start again, and shows the review screen.
+- API 1.617.0-mut1753. No migration, no flag. Nothing new in analytics.
+- QA: `portal.barmajiyat-sign-in.{door-and-link,connected-notice}` on the server's own app and a local key set.
+- Files: `server/src/{auth,identity,routes,repositories,security,scripts}/**`, `src/hosted/pages/auth/identity/**`, `qa/**`.
+
 ## 2026-12-25 - The phone navigation words are approved; `road` icon mirrored (MUT-2510, epic MUT-2509)
 - Why: Basel approved the words with the recommended choices (inbox `mut-2510-1224191323`), acceptance criterion 5.
 - Glossary: the phone navigation rows are approved; `your-year` in Hebrew is השנה שלי.

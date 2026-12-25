@@ -170,7 +170,7 @@ import { adminAuth, adminRoutes, BAD_ADMIN_TOKENS_PER_MINUTE, jobAuth, MALAFAT_D
 import { adminOAuthClientRoutes } from './routes/admin-oauth-clients.js';
 import { MALAFAT_SIGN_IN_ENDPOINTS, malafatSignInRoutes } from './routes/malafat-sign-in.js';
 import type { EmailCodeClient } from './identity/email-code-client.js';
-import { IDENTITY_SIGN_IN_ENDPOINTS, identitySignInRoutes } from './routes/identity-sign-in.js';
+import { IDENTITY_SIGN_IN_ENDPOINTS, identitySignInRoutes, IDENTITY_LINK_TRIES_PER_HOUR } from './routes/identity-sign-in.js';
 import { TEAM_CONFIRM_ENDPOINTS, TEAM_CONFIRM_ORGANIZATION_INDEPENDENT_ROUTES, teamConfirmRoutes } from './routes/team-confirm.js';
 import type { TeamConfirm } from './identity/team-confirm.js';
 import type { IdentityVerifier } from './identity/token.js';
@@ -258,7 +258,7 @@ import { SHARE_LINK_ENDPOINTS, SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, share
 import { SHARE_LINK_CREATE_POLICY, SHARE_LINK_SUMMARY_POLICY, SHARE_LINK_VIEW_IP_POLICY, SHARE_LINK_VIEW_POLICY, SHARE_LINKS_PER_PROFILE_DEFAULT, shareLinkUnavailable } from './share-links/links.js';
 import { createWelcomeMail, loggedWelcomeEvents, type WelcomeStores } from './email/welcome.js';
 import { SUPPORT_ADDRESS } from './support/inbound-address.js';
-import { defaultSelfServiceOptions, deviceSignupOpen, selfServiceRoutes, type SelfServiceOptions } from './routes/self-service.js';
+import { defaultSelfServiceOptions, deviceSignupOpen, selfServiceRoutes, type SelfServiceOptions, domainScreenOf } from './routes/self-service.js';
 import { adminSignupReviewRoutes } from './routes/admin-signup-reviews.js';
 import { MALAFAT_DELEGATION_OPERATOR_ENDPOINTS, OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, operatorRoutes } from './routes/operator.js';
 import { CONNECTED_APPS_ENDPOINTS, CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, connectedAppRoutes } from './routes/connected-apps.js';
@@ -1119,7 +1119,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.615.0-mut2527';
+export const API_VERSION = '1.617.0-mut1753';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1516,7 +1516,11 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   {
     // Always mounted so the dark-launch gate can answer 404 while off; the stub is never reached then.
     const offVerifier: IdentityVerifier = { verify: async () => { throw new ApiError('NOT_FOUND', 'Not found'); } };
-    app.route('/', identitySignInRoutes({ store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, twoFactor, verifier: deps.identityVerifier ?? offVerifier, emailCode: deps.emailCode ?? null, partnerProgram }));
+    app.route('/', identitySignInRoutes({
+      store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, twoFactor, verifier: deps.identityVerifier ?? offVerifier, emailCode: deps.emailCode ?? null, partnerProgram,
+      linkLimiter: limiterFor('identityLink', IDENTITY_LINK_TRIES_PER_HOUR, 3_600_000),
+      signup: { enabled: selfService.signupEnabled, openSignup, domainScreen: domainScreenOf(selfService, { now, logger: deps.logger }), mailer, logger: deps.logger, reviewDigest: signupReview.digest, trialEvents },
+    }));
   }
   // MUT-1727: what billing an office's clients needs; the fee routes and the desk (MUT-1779) share it.
   const officeFees = { store: deps.store, events: deps.clientFeeEvents ?? loggedClientFeeEvents(deps.logger) };

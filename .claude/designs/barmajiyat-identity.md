@@ -1,6 +1,6 @@
 # Barmajiyat Identity: one sign-in for MTB3A, Malafat, Sondok and Mthool
 
-Status: DRAFT for Basel's approval (2026-12-12). No code written.
+Status: accepted as ADR-541 (2026-12-12), amended by ADR-711, ADR-719, ADR-720 and ADR-782; Sign in with Barmajiyat is live in MTB3A. Text below is the 2026-12-12 proposal.
 Overrides: ADR-514 d5 ("MTB3A is the identity provider") and its follow-ups MUT-1753 and MAL-1691. Keeps the rest of ADR-514 (providers, scopes, entitlement catalog, billing).
 Touches: ADR-037 (sign-in methods, no self-registration), ADR-190 (passkeys, RP ID on the apex), ADR-254 (delegated OAuth, stays), ADR-024 (data residency).
 

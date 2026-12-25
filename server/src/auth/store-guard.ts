@@ -397,7 +397,7 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-595: Sign in with Malafat runs on public routes, unguarded, like sign-in.
   // BAR-38: sign-in plumbing on the raw store, like malafatSignIns.
-  barmajiyatIdentities: { findByUid: 'operator', findByUser: 'sessionOnly', link: 'operator' },
+  barmajiyatIdentities: { findByUid: 'operator', findByUser: 'sessionOnly', link: 'operator', unlink: 'operator' },
   malafatSignIns: { create: 'operator', claimCallback: 'operator', recordResult: 'operator', claimResult: 'operator', issueTicket: 'operator', findByTicket: 'operator', proveLink: 'operator', claimCompletion: 'operator' },
   integrations: {
     findByOrganizationAndProvider: 'read',
