@@ -574,6 +574,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-790 | The bell may name amounts, worked out per reader; lock screens still carry none (MUT-2619, epic MUT-2445; amends ADR-631), 2026-12-25 | Accepted (Basel's decision, 2026-12-25). | 2026-12-25 |
 | ADR-791 | A feature is turned off for one person by a `<feature>_off` row (MUT-2621), 2026-12-26 |  | 2026-12-26 |
 | ADR-792 | Every firm has one owner; a firm nobody created gets a named owner (MUT-2651), 2026-12-26 | Accepted (Basel, 2026-12-26). The hand-over rule below is the builder's proposal, built, and put to Basel as a decision. | 2026-12-26 |
+| ADR-793 | Malafat's matters have their own place; they are never projects (MUT-2612, overrides the "one Project" part of ADR-475), 2026-12-26 | Active | 2026-12-26 |
 <!-- index:end -->
 
 ---
@@ -13824,3 +13825,19 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Team mirror (BAR-46).** `team-backfill/plan.ts` takes the first `OWNER` by user id and does not read `firmOwnerUserId`; its reconciler answers `OWNER_CHANGED` for a mirrored business whose owner differs. The dry run lists those picks; the mirror side is separate work.
 
 **`/v1/me`.** The named owner of a Malafat firm reads `creator: true` and sees the other partners; other partners see only the named owner, so no new Leave or co-owner action appears on the phone. Additive `keptOnAccountClose` says the firm is not deleted with the account (the phone does not read it yet).
+
+## ADR-793: Malafat's matters have their own place; they are never projects (MUT-2612, overrides the "one Project" part of ADR-475), 2026-12-26
+
+**Status:** Active
+
+**Context.** ADR-475 made a matter and a project one record with one screen. A person's project with a customer was announced to Malafat as `matter.created`, and Malafat's matters filled the person's Projects. Basel picked "own place" (2026-12-25).
+
+**Decisions.**
+1. `projects.isMatter` says which it is, set at creation and never changed. Backfill: a MALAFAT reference, or an earlier `matter.created` announcement. The row stays in `projects`; no amount moves.
+2. A matter is what Malafat's key makes, or what a person makes where Malafat is connected and MTB3A holds the money. Only a matter is announced. Malafat's key lists matters only and cannot adopt a project.
+3. `GET /v1/matters` returns fee, collected, to collect and expenses per currency. `/v1/me` `profiles[].matters` says where the word may show; null = nowhere.
+4. After a disconnect matters stay readable; no new one, no link, not offered on new entries.
+5. "Open in Malafat" shows only once Malafat sends its address (`PUT /v1/integration/matter-link`). A matter Malafat has is renamed there.
+
+**Consequences.** Reports are unchanged. With `PROJECTS_V2` off, the portal's older Matter screens stay as they were. Malafat must send the link template.
+

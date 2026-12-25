@@ -34,6 +34,7 @@ read('projects.list', ({ s, org, w }) => s.projects.list(org, { customerId: w.cu
 write('projects.update', ({ s, org, w }) => s.projects.update(org, w.project.id, w.project.version, { name: 'Changed' }, at(20)));
 write('projects.archive', ({ s, org, w }) => s.projects.archive(org, w.project.id, at(20)));
 read('projects.countActiveByCustomer', ({ s, org, w }) => s.projects.countActiveByCustomer(org, w.customer.id));
+read('projects.hasMatters', ({ s, org }) => s.projects.hasMatters(org));
 read('projects.hasPostedActivity', ({ s, org, w }) => s.projects.hasPostedActivity(org, w.project.id));
 read('projects.findActiveByName', ({ s, org, w }) => s.projects.findActiveByName(org, w.customer.id, MARK));
 write('projects.unarchive', ({ s, org, w }) => s.projects.unarchive(org, w.archivedProject.id, at(20), { noCustomerCap: 100 }));

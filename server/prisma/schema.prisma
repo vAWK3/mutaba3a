@@ -1344,6 +1344,8 @@ model Integration {
   updatedAt           DateTime               @updatedAt
   /// MUT-726 (ADR-513 d5): the Malafat origins a Tax Authority connect started from Malafat may return to (operator set).
   returnHosts         String[]               @default([])
+  /// MUT-2612 (ADR-793): Malafat's address of one matter, https with `{id}` (its own matter id); null = no link shown.
+  matterUrlTemplate   String?                @db.VarChar(2048)
   /// MUT-1738 (ADR-513 d3): the public keys Malafat signs its step-up assertions with.
   stepUpKeys          IntegrationStepUpKey[]
   /// MUT-1883: Malafat's "Fix in Malafat" link templates ({brand, invoicing}, `{tab}` and `{field}` filled in), kept
@@ -1539,6 +1541,8 @@ model Project {
   /// MUT-1780: the client book an accountant office keeps this fee matter for; null on every other project. The list
   /// leaves these out. Not on ProjectRecord: an office's download and a device's store don't carry it.
   officeClientId String?       @db.Uuid
+  /// MUT-2612 (ADR-793): a Malafat matter, never a project of the person's. Set at creation, never changed.
+  isMatter       Boolean       @default(false)
   version        Int           @default(1)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @default(now())

@@ -216,7 +216,10 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
       if (!customer) throw new ApiError('NOT_FOUND', 'No such customer');
       const posting = lazyPostingOf(c, store);
       await postDueItems(posting.store, organization, today, now, posting.actor);
-      const projects = await listAll((cursor) => store.projects.list(organization.id, { customerId, kind: 'all' }, { limit: 200, cursor }));
+      // MUT-2612: Malafat's key lists matters only; an Owed on a project still counts, as one with no matter does.
+      const auth = c.get('auth');
+      const mattersOnly = auth.kind === 'apiKey' && auth.apiKey.provider === 'MALAFAT';
+      const projects = await listAll((cursor) => store.projects.list(organization.id, { customerId, kind: 'all', ...(mattersOnly ? { mattersOnly } : {}) }, { limit: 200, cursor }));
       const receivables = await listAll((cursor) => store.receivables.list(organization.id, { customerId }, { limit: 200, cursor }));
       const payments = await listAll((cursor) => store.payments.list(organization.id, { customerId, status: 'POSTED' }, { limit: 200, cursor }));
       const figures = new Map<string, ProjectView>();

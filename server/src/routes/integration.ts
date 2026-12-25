@@ -21,6 +21,8 @@ import {
   ErrorEnvelopeSchema,
   IntegrationProviderSchema,
   IntegrationStatusResponseSchema,
+  MatterLinkRequestSchema,
+  MatterLinkResponseSchema,
 } from '../schemas.js';
 import { serializeApiKey, serializeIntegration, serializeOrganization } from '../serializers.js';
 
@@ -264,6 +266,34 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
       if (result.kind === 'kid_taken') throw new ApiError('CONFLICT', 'This kid already names another key; register the new key under a new kid', { field: 'jwk.kid', reason: 'KID_TAKEN' });
       const replaced = result.kind === 'created' && before.some((k) => k.retiredAt === null);
       return c.json({ kid: parsed.kid, created: result.kind === 'created', previousValidUntil: replaced ? retiresAt.toISOString() : null }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/integration/matter-link',
+      tags: ['Integration'],
+      summary: 'Say where one of your matters opens (MUT-2612)',
+      description: 'ADR-793. MTB3A shows "Open in Malafat" on a matter only once this is set. Idempotent; audited. Since 1.628.0-mut2612.',
+      security: [{ apiKey: [] }],
+      middleware: [requireScope('integration:write')] as const,
+      request: { body: { required: true, content: { 'application/json': { schema: MatterLinkRequestSchema } } } },
+      responses: {
+        200: { description: 'Kept', content: { 'application/json': { schema: MatterLinkResponseSchema } } },
+        404: { description: 'This organization is not connected to Malafat', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        422: { description: 'Validation', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        ...errorResponses,
+      },
+    }),
+    async (c) => {
+      const { organization, apiKey } = keyAuth(c);
+      const { template } = c.req.valid('json');
+      const integration = apiKey.provider === 'MALAFAT' ? await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT') : null;
+      if (!integration || integration.status !== 'CONNECTED') throw new ApiError('NOT_FOUND', 'This organization is not connected to Malafat');
+      await store.integrations.setMatterLink({ organizationId: organization.id, id: integration.id, template, at: c.get('now')() });
+      await store.audit.append({ organizationId: organization.id, actorType: 'API_KEY', actorId: apiKey.id, action: 'integration.matter_link_set', entityType: 'integration', entityId: integration.id, requestId: c.get('requestId') });
+      return c.json({ template }, 200);
     },
   );
 

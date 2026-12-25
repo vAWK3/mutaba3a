@@ -172,3 +172,16 @@ describe('the registry', () => {
     for (const { label } of Object.values(PLACES)) for (const dictionary of [ar, en, he]) expect(read(dictionary, label), label).toEqual(expect.any(String));
   });
 });
+
+describe('MUT-2612: Matters', () => {
+  const matters = { state: 'CONNECTED', disconnectedOn: null, canCreate: true } as const;
+  it('shows before Projects only where the profile has Malafat matters, never to a submitter', () => {
+    expect(ids(facts({ role: 'OWNER' }))).not.toContain('matters');
+    const shown = ids(facts({ role: 'OWNER', matters }));
+    expect(shown.indexOf('matters')).toBeLessThan(shown.indexOf('projects'));
+    expect(ids(facts({ role: 'SUBMITTER', matters }))).not.toContain('matters');
+  });
+  it('lights its own place', () => {
+    expect(placeOf('/p/x/matters')).toBe('matters');
+  });
+});

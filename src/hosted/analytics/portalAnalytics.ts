@@ -56,7 +56,7 @@ export type PortalEvent = GoalEvent | NavEvent | SearchEvent | NoteMarkEvent | Q
 /** MUT-1457 (epic MUT-1462, ADR-475): projects. Never a name, a date, an amount or an id. */
 /** MUT-2472 (MUT-2470, contract 2.259.0): events (the expense groups). Never a name, a date or an id. */
 export type ExpenseEventEvent = 'expense_event_created' | 'expense_event_viewed' | 'expense_event_entry_marked';
-export type ProjectEvent = 'project_created' | 'project_entry_added';
+export type ProjectEvent = 'project_created' | 'project_entry_added' | 'matter_created' | 'matters_opened';
 /** MUT-2415 (contract 2.245.0, epic MUT-2343): a saved change to a bill, or its deletion. */
 export type BillChangeEvent = 'bill_edited' | 'bill_deleted';
 /** MUT-2415: the Tax Authority connection (taxAuthorityAnalytics.ts). */

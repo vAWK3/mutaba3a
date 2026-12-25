@@ -5409,7 +5409,19 @@ export class MemoryLedgerStore implements LedgerStore {
       this.fixLinkMap.set(id, { ...links });
       return true;
     },
+    matterLinkOf: async (organizationId, provider) => {
+      for (const i of this.ints.values()) if (i.organizationId === organizationId && i.provider === provider) return this.matterLinkMap.get(i.id) ?? null;
+      return null;
+    },
+    setMatterLink: async ({ organizationId, id, template }) => {
+      if (this.ints.get(id)?.organizationId !== organizationId) return false;
+      if (template === null) this.matterLinkMap.delete(id);
+      else this.matterLinkMap.set(id, template);
+      return true;
+    },
   };
+  /** MUT-2612: the `matterUrlTemplate` column, by integration id. */
+  private readonly matterLinkMap = new Map<string, string>();
   /** MUT-1883: Malafat's link templates, by integration id (the `malafatFixLinks` column). */
   private readonly fixLinkMap = new Map<string, FixLinkTemplates>();
 
@@ -6256,6 +6268,7 @@ export class MemoryLedgerStore implements LedgerStore {
         startOn: input.startOn ?? null,
         endOn: input.endOn ?? null,
         notes: input.notes ?? null,
+        isMatter: input.isMatter ?? false,
         version: 1,
         createdAt: at,
         updatedAt: at,
@@ -6280,7 +6293,7 @@ export class MemoryLedgerStore implements LedgerStore {
         return { ...found };
       }
       if (this.custs.get(input.customerId)?.organizationId !== input.organizationId) throw new ForeignKeyViolation('projects.customerId');
-      const record: ProjectRecord = { id: randomUUID(), organizationId: input.organizationId, customerId: input.customerId, name: input.name, currency: input.currency, vatTreatment: null, status: 'ACTIVE', archivedAt: null, startOn: null, endOn: null, notes: null, version: 1, createdAt: at, updatedAt: at };
+      const record: ProjectRecord = { id: randomUUID(), organizationId: input.organizationId, customerId: input.customerId, name: input.name, currency: input.currency, vatTreatment: null, status: 'ACTIVE', archivedAt: null, startOn: null, endOn: null, notes: null, isMatter: false, version: 1, createdAt: at, updatedAt: at };
       this.projs.set(record.id, record);
       this.officeMatters.set(record.id, { organizationId: input.organizationId, officeClientId: input.officeClientId });
       return { ...record };
@@ -6292,6 +6305,7 @@ export class MemoryLedgerStore implements LedgerStore {
           p.organizationId === organizationId &&
           !this.officeMatters.has(p.id) &&
           projectKindMatches(p, filter.kind ?? 'matters') &&
+          (!filter.mattersOnly || p.isMatter) &&
           (!filter.status || p.status === filter.status) &&
           (!filter.customerId || p.customerId === filter.customerId) &&
           (!filter.currency || p.currency === filter.currency) &&
@@ -6331,6 +6345,7 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       return { ...p };
     },
+    hasMatters: async (organizationId) => [...this.projs.values()].some((p) => p.organizationId === organizationId && p.isMatter),
     countActiveByCustomer: async (organizationId, customerId) =>
       [...this.projs.values()].filter((p) => p.organizationId === organizationId && p.customerId === customerId && p.status === 'ACTIVE').length,
     hasPostedActivity: async (organizationId, id) =>
@@ -11923,8 +11938,10 @@ export function bestVendorSuggestions(names: readonly VendorNameRecord[], vendor
 
 /** `target.clear()` then repopulate from `source` — `target` is a `private readonly` field, so it is mutated in place, never reassigned. */
 /** MUT-1456: the list's `kind` (ports.ts ProjectListKind); 'matters' is what clients before projects read. */
-export function projectKindMatches(p: Pick<ProjectRecord, 'customerId' | 'currency'>, kind: ProjectListKind): boolean {
+export function projectKindMatches(p: Pick<ProjectRecord, 'customerId' | 'currency' | 'isMatter'>, kind: ProjectListKind): boolean {
   if (kind === 'all') return true;
+  if (kind === 'malafat') return p.isMatter;
+  if (kind === 'projects') return !p.isMatter;
   if (kind === 'no-customer') return p.customerId === null;
   return p.customerId !== null && p.currency !== null;
 }

@@ -151,7 +151,7 @@ class ImportExecutor {
     if (!customerId) return { ...base, outcome: 'failed', reason: 'UNKNOWN_CUSTOMER' };
     try {
       const created = await this.store.projects.create(
-        { organizationId: this.organizationId, customerId, name: input.name.trim(), currency: input.currency },
+        { organizationId: this.organizationId, customerId, name: input.name.trim(), currency: input.currency, isMatter: this.provider === 'MALAFAT' },
         this.now,
         { provider: this.provider, externalId: row.externalId },
       );
