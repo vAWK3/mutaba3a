@@ -3,7 +3,7 @@
 - Added: "Clients' payroll" on each staff member's row of the office's Team page, off until an owner turns it on. `PUT /v1/accountant-office/members/{userId}/scope` takes `payroll`; `GET /v1/members` gives an office owner `clientPayroll` per staff member. Audited `office.member_payroll_changed`, ids and on/off.
 - Changed: without it, staff get 404 on every `/v1/clients/{id}/payroll/*` route, and no payslip counts, `payroll` feature, Form 101 in Waiting, Form 101 push, or R15/R16 in the client's Books check. A month of hours can be filed only to an access where somebody may open payroll.
 - The rule is `opensPayrollThrough` in `server/src/payroll/access.ts`. Office owners and an accountant without an office are unchanged. No flag: staff lose payroll at the release until an owner allows it.
-- Migration `20261225030000_mut2574_staff_payroll`, additive. API 1.617.0-mut2574. Analytics 2.293.0: `office_payroll_access_changed {on}`.
+- Migration `20261225030000_mut2574_staff_payroll`, additive. API 1.617.0-mut2574. Analytics 2.294.0: `office_payroll_access_changed {on}`.
 - QA `portal.accountant-desk.staff-payroll` written, not run.
 - Files: server/src/payroll/{access,hours/readers}.ts, server/src/accountants/office.ts, server/src/books-check/{payroll-findings,apply}.ts, server/src/routes/{accountant-office,members,payroll,payroll-form101,waiting,me,books-check}.ts, server/src/repositories/**, src/hosted/pages/members/**, src/hosted/data/memberQueries.ts, qa/**.
 

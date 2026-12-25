@@ -579,7 +579,7 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-2527: the waiting filters vat and clients, across an accountant's clients.
   '2.292.0': 'c5159349e18e5fc199c2ddf1994428564e7d12ec9b4683f076e28ebd938f2e08',
   // MUT-2574: office_payroll_access_changed (on), portal only.
-  '2.293.0': 'f175d44f6a39cedd2decfade853d89013b6b5ccc7d9c16941e3535fd624901ac',
+  '2.294.0': 'd637e6048f7ea6e4a1b8ff41acebf67efd4002468720b09b5b5b0484b18eb862',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

@@ -1,5 +1,5 @@
 {
-  "version": "2.293.0",
+  "version": "2.294.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
