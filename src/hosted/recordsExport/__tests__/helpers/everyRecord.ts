@@ -240,6 +240,12 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   const boughtGoal = await store.savingsGoals.create(org, { ...goal, targetDate: null, monthlyMinor: 5_000n }, LATER);
   await store.savingsGoals.buy(org, boughtGoal.id, 1, { expenseId: expense.id, rate: goalRate }, LATER);
 
+  // regularItems (MUT-2462, format 51): a range recognised by everything it can be, and a cost with nothing but its rhythm
+  const regular = { currency: 'ILS', startMonth: '2026-10', categoryId: null, vendorId: null, customerId: null } as const;
+  const anId = '00000000-0000-4000-8000-000000000001';
+  await store.regularItems.create(org, { ...regular, kind: 'INCOME', name: 'Work', amountMinor: 0n, upToMinor: 900_000n, intervalMonths: 1, endMonth: '2027-10', categoryId: anId, vendorId: anId, customerId: anId, suggestionKey: 'income:other:ILS' }, AT);
+  await store.regularItems.create(org, { ...regular, kind: 'COST', name: null, amountMinor: null, upToMinor: null, intervalMonths: 12, endMonth: null, suggestionKey: null }, LATER);
+
   // ownWithdrawals (MUT-2452, format 49): one with a note written on You, one with none
   const withdrawal = { organizationId: org, personUserId: user.id, amountMinor: 1_000_000n, currency: 'ILS', occurredOn: '2026-10-01', note: 'October', noteFrom: 'YOU' as const };
   await store.ownWithdrawals.create(withdrawal, AT);

@@ -101,6 +101,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/settings/SettingsPage.tsx': { ltr: 1, auto: 1 }, // MUT-425: the account's email; the person's name (D)
   'src/hosted/pages/home/HomeInOut.tsx': { auto: 1 }, // MUT-657: a category's name (D)
   'src/hosted/pages/home/OverdueGroup.tsx': { auto: 1 }, // MUT-657: a client's name (D)
+  'src/hosted/pages/home/you/YouHome.tsx': { auto: 2 }, // MUT-2455: a goal's name, twice (D)
   'src/hosted/pages/budget/BudgetBuilderDrawer.tsx': { auto: 2, ltr: 1 }, // MUT-1518: a category's or customer's name; an amount
   'src/hosted/pages/budget/BudgetLineDrawer.tsx': { ltr: 2 }, // MUT-1518: amounts
   'src/hosted/pages/budget/BudgetMonthView.tsx': { auto: 2 }, // MUT-1519: a line's name

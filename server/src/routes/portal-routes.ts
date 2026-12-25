@@ -1,5 +1,7 @@
 import { ownWithdrawalRoutes } from './own-withdrawals.js';
 import { savingsGoalRoutes } from './savings-goals.js';
+import { regularItemRoutes } from './regular-items.js';
+import { yearOutlookRoutes } from './year-outlook.js';
 /** The goals' routes name no profile, so the signed-out app lists them beside the other person-level ones. */
 export { SAVINGS_GOAL_ENDPOINTS } from '../savings-goals/access.js';
 import { budgetRoutes, type BudgetRouteDeps } from './budgets.js';
@@ -154,6 +156,8 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => budgetRoutes(deps.store, { fxRates: deps.fxRates, budgetReady: deps.budgetReady, officeName: deps.budgetOfficeName }),
   // MUT-2456 (epic MUT-2446, ADR-750): a person's goals, behind SAVINGS_GOALS.
   (deps) => savingsGoalRoutes(deps.store, { fxRates: deps.fxRates }),
+  (deps) => regularItemRoutes(deps.store),
+  (deps) => yearOutlookRoutes(deps.store, { fxRates: deps.fxRates }),
   // MUT-2452 (epic MUT-2445, ADR-750): Pay yourself, behind OWN_WITHDRAWALS.
   (deps) => ownWithdrawalRoutes(deps.store),
   (deps) => profileRoutes(deps.store),

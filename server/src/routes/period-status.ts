@@ -64,7 +64,7 @@ export function periodStatusRoutes(options: { store: LedgerStore; reminders?: Re
         store.accountantGrants.listByOrganization(organization.id),
         store.reminders.profilePromptsOf(organization.id),
         store.reminders.unsortedCount(user.id),
-        store.expenseReceipts.countByFilingStatus(organization.id),
+        store.expenseReceipts.countByFilingStatus(organization.id, { unknown: false }),
         store.reminders.overdueCustomerCount(organization.id, today),
         session?.kind === 'device' ? store.reminders.latestDeviceSessionId(user.id, now) : Promise.resolve(null),
       ]);

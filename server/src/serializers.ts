@@ -837,6 +837,7 @@ export function serializeExpenseReceipt(r: ExpenseReceiptRecord) {
     status: r.status,
     ...(r.scanStatus && scanReporting() ? { scanStatus: r.scanStatus } : {}),
     filingStatus: r.filingStatus,
+    ...(r.filingStatus === 'TO_REVIEW' && r.unknownAt ? { unassigned: true as const } : {}),
     receivedOn: r.receivedOn,
     suggested: r.suggested,
     approved: r.approved,

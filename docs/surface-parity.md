@@ -323,6 +323,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | You and goals | Set, edit, pause or delete a goal; choose the main one | none | Goals (MUT-2461), behind `portal_nav` and `savings_goals` | portal built, dark | Phone MUT-2457 | MUT-2457, MUT-2461 |
 | You and goals | Set aside, change or skip the month's amount; add or take out money | none | Goals (MUT-2461), behind `portal_nav` and `savings_goals` | portal built, dark | Phone MUT-2458 | MUT-2458, MUT-2461 |
 | You and goals | Mark a goal bought and link the expense | none | Goals (MUT-2461), behind `portal_nav` and `savings_goals` | portal built, dark | Phone MUT-2458 | MUT-2458, MUT-2461 |
+| You and your year | See, add, change or remove a regular income or cost; add or put away a suggestion | none | none yet (MUT-2466), API `/v1/regular-items` behind `your_year` | API built, dark | Phone after the portal | MUT-2462, MUT-2466 |
 | You and goals | Answer whether the money is still set aside | none | Goals (MUT-2461), behind `portal_nav` and `savings_goals` | portal built, dark | Phone MUT-2458 | MUT-2458, MUT-2461 |
 | You and goals | Turn goal reminders off | none | none | not built | Phone MUT-2459, portal MUT-2461 | MUT-2459, MUT-2461 |
 | You and goals | Confirm regular income and costs for the year | none | none | not built | Phone MUT-2464, portal MUT-2466 | MUT-2464, MUT-2466 |

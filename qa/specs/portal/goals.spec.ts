@@ -50,3 +50,29 @@ test('Goals reads right in Arabic on a phone', { tag: '@portal.goals.arabic' }, 
     await attachScreenshot(page, 'portal-goals-ar');
   });
 });
+
+test('Home opens on the goal, and the month’s amounts stay hidden until asked for', { tag: '@portal.goals.home' }, async ({ page, step }) => {
+  const api = world();
+  const stub = new GoalsStub();
+  stub.goals = [aGoal()];
+  await stub.install(api);
+  await step('Open Home on You', async () => {
+    await api.open(page, `/p/${OFFICE_B}`);
+    await expect(page.getByTestId('you-goal').getByText('8 months to go')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'This month' })).not.toContainText('12,000');
+    await attachScreenshot(page, 'portal-home-you');
+  });
+  await step('Press Set aside, then Show', async () => {
+    await page.getByRole('button', { name: /^Set aside ₪450 for/ }).click();
+    await expect(page.getByText(/^Done for/)).toBeVisible();
+    const month = page.getByRole('region', { name: 'This month' });
+    await month.getByRole('button', { name: 'Show' }).click();
+    await expect(month.getByRole('group', { name: 'Left' })).toContainText('6,660');
+  });
+  await step('Home in Arabic at 375 px', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await api.open(page, `/p/${OFFICE_B}`, 'ar');
+    await expect(page.getByTestId('you-goal')).toBeVisible();
+    await expectNoHorizontalOverflow(page, "You's Home, Arabic, 375");
+  });
+});

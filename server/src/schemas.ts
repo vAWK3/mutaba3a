@@ -6524,6 +6524,7 @@ export const ExpenseReceiptSchema = z
     status: AttachmentStatusSchema,
     scanStatus: ScanStatusSchema.optional(),
     filingStatus: ReceiptFilingStatusSchema,
+    unassigned: z.literal(true).optional().openapi({ description: 'MUT-2547: set while the person has said they don’t know whose file this is. It is on Unassigned and not To review, though `filingStatus` stays TO_REVIEW. Since 1.613.0-mut2455.' }),
     receivedOn: IsoDateSchema,
     suggested: ReceiptSuggestionSchema.nullable(),
     approved: ApprovedReceiptFieldsSchema.nullable(),

@@ -299,6 +299,23 @@ describe('what remains of the month', () => {
     expect((await w.list()).month).toMatchObject({ basis: 'history', reason: null, monthsUsed: 3, income: '10000.00', spending: '8000.00', setAside: '0.00', left: '2000.00', rates: null });
     expect((await w.setAside(id)).month).toMatchObject({ setAside: '450.00', left: '1550.00' });
   });
+  it('what came in, was spent and set aside so far, per currency, only when asked for (MUT-2455)', async () => {
+    const w = await world();
+    const { id } = await w.goal();
+    await w.received('2026-11-20', '999.00');
+    await w.received('2026-12-01', '5000.00');
+    await w.received('2026-12-02', '200.00', 'USD');
+    await w.expense('2026-12-03', '1200.00');
+    const hotel = await w.expense('2026-12-04', '3000.00');
+    await w.setAside(id);
+    expect(await w.list()).not.toHaveProperty('soFar');
+    const soFar = async () => (await w.ok('GET', '/v1/savings-goals?soFar=true')).soFar;
+    const usd = { currency: 'USD', cameIn: '200.00', spent: '0.00', setAside: '0.00', left: '200.00' };
+    expect(await soFar()).toEqual([{ currency: 'ILS', cameIn: '5000.00', spent: '4200.00', setAside: '450.00', left: '350.00' }, usd]);
+    // The goal paid for the hotel with money set aside before: it isn't taken from what is left a second time.
+    await w.ok('POST', `/v1/savings-goals/${id}/bought`, { expenseId: hotel }, 1);
+    expect(await soFar()).toEqual([{ currency: 'ILS', cameIn: '5000.00', spent: '1200.00', setAside: '450.00', left: '3350.00' }, usd]);
+  });
   it('several goals together never pass it: the main one is filled first', async () => {
     const w = await world();
     await w.history('9400.00');

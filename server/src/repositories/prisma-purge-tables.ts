@@ -204,6 +204,9 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-2456: goals and the money set aside (also ON DELETE CASCADE).
   'savings_goal_entries',
   'savings_goals',
+  // MUT-2462: what is regular, and the suggestions put away (also ON DELETE CASCADE).
+  'regular_items',
+  'regular_dismissals',
   // MUT-2452: what the deleted business's owners took (also ON DELETE CASCADE).
   'own_withdrawals',
   // MUT-1072: receipts-by-email senders pointing to the deleted profile, whoever's (also ON DELETE CASCADE).

@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.615.0-mut2527
+  version: 1.616.0-mut2463
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -19197,6 +19197,11 @@ components:
           $ref: "#/components/schemas/ScanStatus"
         filingStatus:
           $ref: "#/components/schemas/ReceiptFilingStatus"
+        unassigned:
+          type: boolean
+          enum:
+            - true
+          description: "MUT-2547: set while the person has said they don’t know whose file this is. It is on Unassigned and not To review, though `filingStatus` stays TO_REVIEW. Since 1.613.0-mut2455."
         receivedOn:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
@@ -28057,6 +28062,11 @@ components:
             $ref: "#/components/schemas/SavingsGoal"
         month:
           $ref: "#/components/schemas/SavingsMonth"
+        soFar:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavingsMonthSoFar"
+          description: Only with `soFar=true`. Actual figures up to today, one row per currency, You’s own first; never converted.
       required:
         - goals
         - month
@@ -28332,6 +28342,33 @@ components:
         - left
         - paidFromGoals
         - rates
+    SavingsMonthSoFar:
+      type: object
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        cameIn:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        spent:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "Without what goals paid for: that money was set aside before."
+        setAside:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Net, over the goals in this currency.
+        left:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: cameIn − spent − setAside; may be negative.
+      required:
+        - currency
+        - cameIn
+        - spent
+        - setAside
+        - left
     SavingsGoalAnswer:
       type: object
       properties:
@@ -28547,6 +28584,555 @@ components:
       required:
         - expenseId
       additionalProperties: false
+    RegularItems:
+      type: object
+      properties:
+        month:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+          description: Calendar month, YYYY-MM
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegularItem"
+        suggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegularSuggestion"
+          description: From full months only, neither added nor put away.
+        yearly:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              name:
+                type: string
+            required:
+              - key
+              - name
+          description: "Costs many people have once a year, to tick. No amounts: nothing is known about them."
+      required:
+        - month
+        - items
+        - suggestions
+        - yearly
+    RegularItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - COST
+            - INCOME
+            - PAY_YOURSELF
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amount:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: "Null: not given yet. With `upTo`, the least of the range, which may be 0."
+        upTo:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: The most, for income that changes from month to month; null for a single amount.
+        intervalMonths:
+          type: integer
+          enum:
+            - 1
+            - 2
+            - 3
+            - 4
+            - 6
+            - 12
+          description: "Months between two turns: 1 monthly, 2 every two months, 12 once a year."
+        startMonth:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+          description: A month it falls in; the others follow from `intervalMonths`.
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+        vendorId:
+          type: string
+          nullable: true
+          format: uuid
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+        name:
+          type: string
+          nullable: true
+          description: As typed, else its supplier’s, category’s or customer’s; null when it has none.
+        endMonth:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}$
+          description: The last month it may fall in.
+        nextMonth:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}$
+          description: The next month it falls in, this one included; null once it ended.
+        thisMonth:
+          type: object
+          nullable: true
+          properties:
+            logged:
+              type: string
+              nullable: true
+              pattern: ^-?\d+(\.\d+)?$
+              description: What was really logged for it; null when nothing was yet. Count this in place of `amount`, never both.
+          required:
+            - logged
+          description: Null in a month it does not fall in.
+        version:
+          type: integer
+      required:
+        - id
+        - kind
+        - currency
+        - amount
+        - upTo
+        - intervalMonths
+        - startMonth
+        - categoryId
+        - vendorId
+        - customerId
+        - name
+        - endMonth
+        - nextMonth
+        - thisMonth
+        - version
+    RegularSuggestion:
+      type: object
+      properties:
+        key:
+          type: string
+        kind:
+          type: string
+          enum:
+            - COST
+            - INCOME
+            - PAY_YOURSELF
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amount:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: "Null: not given yet. With `upTo`, the least of the range, which may be 0."
+        upTo:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: The most, for income that changes from month to month; null for a single amount.
+        intervalMonths:
+          type: integer
+          enum:
+            - 1
+            - 2
+            - 3
+            - 4
+            - 6
+            - 12
+          description: "Months between two turns: 1 monthly, 2 every two months, 12 once a year."
+        startMonth:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+          description: A month it falls in; the others follow from `intervalMonths`.
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+        vendorId:
+          type: string
+          nullable: true
+          format: uuid
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+        name:
+          type: string
+          nullable: true
+        basedOn:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - SUPPLIER
+                - CATEGORY
+                - CUSTOMER
+                - RECEIVED
+                - PAY_YOURSELF
+            months:
+              type: array
+              items:
+                type: string
+                pattern: ^\d{4}-\d{2}$
+                description: Calendar month, YYYY-MM
+          required:
+            - kind
+            - months
+      required:
+        - key
+        - kind
+        - currency
+        - amount
+        - upTo
+        - intervalMonths
+        - startMonth
+        - categoryId
+        - vendorId
+        - customerId
+        - name
+        - basedOn
+    NewRegularItem:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - COST
+            - INCOME
+            - PAY_YOURSELF
+        name:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 80
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amount:
+          type: string
+          nullable: true
+          description: A cost may be added without one.
+        upTo:
+          type: string
+          nullable: true
+        intervalMonths:
+          type: integer
+          enum:
+            - 1
+            - 2
+            - 3
+            - 4
+            - 6
+            - 12
+          description: "Months between two turns: 1 monthly, 2 every two months, 12 once a year."
+        startMonth:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+          description: Calendar month, YYYY-MM
+        endMonth:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}$
+          description: Calendar month, YYYY-MM
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+        vendorId:
+          type: string
+          nullable: true
+          format: uuid
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+        suggestionKey:
+          type: string
+          nullable: true
+          maxLength: 120
+          pattern: ^(cost|income|pay|yearly):[A-Za-z0-9_:-]+$
+          description: The suggestion or yearly cost it is added from.
+      required:
+        - kind
+        - currency
+        - intervalMonths
+        - startMonth
+      additionalProperties: false
+    RegularItemPatch:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 80
+        amount:
+          type: string
+          nullable: true
+        upTo:
+          type: string
+          nullable: true
+        intervalMonths:
+          type: integer
+          enum:
+            - 1
+            - 2
+            - 3
+            - 4
+            - 6
+            - 12
+          description: "Months between two turns: 1 monthly, 2 every two months, 12 once a year."
+        startMonth:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+          description: Calendar month, YYYY-MM
+        endMonth:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}$
+          description: Calendar month, YYYY-MM
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+      additionalProperties: false
+    RegularItemRemoved:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+      required:
+        - id
+    RegularDismissal:
+      type: object
+      properties:
+        key:
+          type: string
+          maxLength: 120
+          pattern: ^(cost|income|pay|yearly):[A-Za-z0-9_:-]+$
+        dismissed:
+          type: boolean
+      required:
+        - key
+        - dismissed
+      additionalProperties: false
+    YearOutlook:
+      type: object
+      properties:
+        currency:
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+            - description: "You’s own: the currency of every `base`, and of `payYourself`."
+        reasons:
+          type: array
+          items:
+            type: string
+            enum:
+              - NO_HISTORY
+              - THIN_HISTORY
+              - IRREGULAR_SPENDING
+              - IRREGULAR_INCOME
+              - NO_INCOME
+              - UNCONFIRMED
+              - NO_AMOUNT
+              - NO_RATE
+          description: "Why figures are ranges or missing. Empty: every figure is one number."
+        monthsUsed:
+          type: integer
+          description: Full months behind everyday spending, 6 at most.
+        months:
+          type: array
+          items:
+            type: object
+            properties:
+              month:
+                type: string
+                pattern: ^\d{4}-\d{2}$
+                description: Calendar month, YYYY-MM
+              currencies:
+                type: array
+                items:
+                  $ref: "#/components/schemas/YearMonthParts"
+              base:
+                allOf:
+                  - $ref: "#/components/schemas/YearMonthParts"
+                  - nullable: true
+                    description: Every currency in You’s own, at `rates`; null when a rate is missing.
+              costs:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    itemId:
+                      type: string
+                      nullable: true
+                      format: uuid
+                    suggestionKey:
+                      type: string
+                      nullable: true
+                    currency:
+                      $ref: "#/components/schemas/Currency"
+                    amount:
+                      type: string
+                      nullable: true
+                      pattern: ^-?\d+(\.\d+)?$
+                      description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                    paid:
+                      type: boolean
+                  required:
+                    - itemId
+                    - suggestionKey
+                    - currency
+                    - amount
+                    - paid
+                description: "What comes less often than every month and falls here, by its regular item or, when not added yet, its suggestion. `paid`: already logged, so it is in no figure."
+              goalsDue:
+                type: array
+                items:
+                  type: string
+                  format: uuid
+              tight:
+                type: boolean
+                description: More may go out than comes in. `costs` say why; without any, it is every month’s spending.
+            required:
+              - month
+              - currencies
+              - base
+              - costs
+              - goalsDue
+              - tight
+        needed:
+          type: object
+          properties:
+            currencies:
+              type: array
+              items:
+                $ref: "#/components/schemas/YearParts"
+            base:
+              allOf:
+                - $ref: "#/components/schemas/YearParts"
+                - nullable: true
+            month:
+              allOf:
+                - $ref: "#/components/schemas/AmountRange"
+                - nullable: true
+                  description: "`base.total` ÷ 12, rounded up to 10 units."
+          required:
+            - currencies
+            - base
+            - month
+          description: The income the 12 months need.
+        payYourself:
+          type: object
+          nullable: true
+          properties:
+            needed:
+              $ref: "#/components/schemas/AmountRange"
+            usual:
+              $ref: "#/components/schemas/AmountRange"
+          required:
+            - needed
+            - usual
+          description: "For an owner: what to take from the business each month to cover the year after other income, and what they take now. The business’s profit is never read. Null for anyone else, or without a rate."
+        rates:
+          allOf:
+            - $ref: "#/components/schemas/BudgetRates"
+            - description: Behind every `base`; null when there is one currency only, or no rate could be read.
+      required:
+        - currency
+        - reasons
+        - monthsUsed
+        - months
+        - needed
+        - payYourself
+        - rates
+    YearMonthParts:
+      type: object
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        everyday:
+          $ref: "#/components/schemas/AmountRange"
+        yearly:
+          allOf:
+            - $ref: "#/components/schemas/AmountRange"
+            - description: What comes less often than every month.
+        goals:
+          $ref: "#/components/schemas/AmountRange"
+        total:
+          $ref: "#/components/schemas/AmountRange"
+        comesIn:
+          allOf:
+            - $ref: "#/components/schemas/AmountRange"
+            - nullable: true
+              description: "Null: nothing says what comes in."
+        left:
+          type: object
+          nullable: true
+          properties:
+            from:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            to:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+          required:
+            - from
+            - to
+          description: "`comesIn` less `total`, its least first; below 0 when more goes out."
+      required:
+        - currency
+        - everyday
+        - yearly
+        - goals
+        - total
+        - comesIn
+        - left
+    AmountRange:
+      type: object
+      properties:
+        from:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        to:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: "The same as `from` when the figure is known; null when there is no top: at least `from`."
+      required:
+        - from
+        - to
+      description: Everyday spending, and what is paid every month.
+    YearParts:
+      type: object
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        everyday:
+          $ref: "#/components/schemas/AmountRange"
+        yearly:
+          allOf:
+            - $ref: "#/components/schemas/AmountRange"
+            - description: What comes less often than every month.
+        goals:
+          $ref: "#/components/schemas/AmountRange"
+        total:
+          $ref: "#/components/schemas/AmountRange"
+      required:
+        - currency
+        - everyday
+        - yearly
+        - goals
+        - total
     OwnWithdrawalList:
       type: object
       properties:
@@ -83457,6 +84043,16 @@ paths:
       security:
         - session: []
         - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - "true"
+            description: "MUT-2455: also what came in, was spent and set aside this month. Home asks for it only when the person shows the amounts."
+          required: false
+          description: "MUT-2455: also what came in, was spent and set aside this month. Home asks for it only when the person shows the amounts."
+          name: soFar
+          in: query
       responses:
         "200":
           description: The goals
@@ -84048,6 +84644,385 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/regular-items:
+    get:
+      tags:
+        - Your year
+      summary: What comes in and goes out regularly, and what to add (MUT-2462)
+      description: On the caller’s own You; for anyone else, and for any other credential, 404. Names follow Accept-Language.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The items and suggestions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegularItems"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Your year
+      summary: Add a regular income or cost (MUT-2462)
+      description: No limit on how many, whatever the plan. 409 ALREADY_ADDED (`details.itemId`) when its suggestion was added before.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewRegularItem"
+      responses:
+        "201":
+          description: The item
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item:
+                    $ref: "#/components/schemas/RegularItem"
+                required:
+                  - item
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/regular-items/{itemId}:
+    patch:
+      tags:
+        - Your year
+      summary: Change a regular income or cost (MUT-2462, If-Match)
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: itemId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegularItemPatch"
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item:
+                    $ref: "#/components/schemas/RegularItem"
+                required:
+                  - item
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Your year
+      summary: Remove a regular income or cost (MUT-2462, If-Match)
+      description: The suggestion it was added from is put away with it. What was logged stays as it is.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: itemId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegularItemRemoved"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/regular-items/dismissed:
+    put:
+      tags:
+        - Your year
+      summary: Put a suggestion away, or bring it back (MUT-2462)
+      description: By a suggestion’s or a yearly cost’s `key`. Repeating it changes nothing.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegularDismissal"
+      responses:
+        "200":
+          description: As it is now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegularDismissal"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/year-outlook:
+    get:
+      tags:
+        - Your year
+      summary: The next 12 months, and the income they need (MUT-2463)
+      description: From the month after this one, across financial years. Computed from what is logged now; nothing is stored. With too little to go on it answers 200 with a reason. On the caller’s own You; for anyone else, and for any other credential, 404.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The outlook
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/YearOutlook"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:

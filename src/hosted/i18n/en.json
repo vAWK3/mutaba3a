@@ -6834,6 +6834,7 @@
       "issue": { "why": "A quote, invoice or receipt for a customer" },
       "recent": { "documents": "Recent documents", "customers": "Recent customers", "fromSupplier": "From a supplier" },
       "month": { "title": "This month", "private": "Hidden so people near you don't see it" },
+      "you": {"cameIn": "Came in", "spent": "Spent", "setAside": "Set aside", "left": "Left", "otherGoals": "Other goals"},
       "failed": "Couldn't load",
       "retry": "Try again",
       "toReview": {

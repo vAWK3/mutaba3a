@@ -666,6 +666,8 @@ export const STORE_ACCESS: StoreAccess = {
     buy: 'sessionOnly',
     unbuy: 'sessionOnly',
   },
+  // MUT-2462 (ADR-777): what is regular on a person's You; reached as goals are.
+  regularItems: { list: 'sessionOnly', getById: 'sessionOnly', create: 'sessionOnly', update: 'sessionOnly', remove: 'sessionOnly', dismissed: 'sessionOnly', setDismissed: 'sessionOnly' },
   // MUT-2452 (ADR-750 d5): what owners took from the business, read by whoever reads its budget. Writing is the person's own
   // (the routes: an owner, for themselves), so an office with a writing grant is refused there.
   ownWithdrawals: {
