@@ -1,5 +1,5 @@
 import type { HostedProfile } from '../api/client';
-import { destinationsFor, isSubmitter, maySeeTeamPage } from '../data/roleAccess';
+import { destinationsFor, isSubmitter, maySeeTeam } from '../data/roleAccess';
 import { destinationOf } from './destinations';
 
 /**
@@ -30,6 +30,6 @@ export function switchTarget(pathname: string, targetId: string, target: Pick<Ho
 /** MUT-1430: Reports, Currency exchange (✦ menu) and Firm (chip sheet) light no destination but each has its own rule. */
 function isOffered(section: string, target: Pick<HostedProfile, 'role'> & Partial<Pick<HostedProfile, 'team' | 'owned'>>): boolean {
   if (section === REPORTS || section === CONVERSIONS) return !isSubmitter(target);
-  if (section === FIRM) return maySeeTeamPage(target);
+  if (section === FIRM) return maySeeTeam(target);
   return destinationsFor(target).some((d) => d.key === destinationOf(`/p/_/${section}`));
 }

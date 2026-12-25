@@ -47,10 +47,24 @@ describe('profilePageRows (MUT-1657, ux §1.2)', () => {
     expect(rows(profile({ owned: false, role: 'SUBMITTER' }))).toEqual(['details']);
   });
 
-  it('a firm owner Malafat manages sees Firm and Members', () => {
+  it('MUT-2618: a firm owner Malafat manages sees one Team row, and no Members', () => {
     const list = rows(profile({ role: 'OWNER', managedInMalafat: true }));
-    expect(list.slice(-2)).toEqual(['firm', 'members']);
+    expect(list.slice(-1)).toEqual(['firm']);
+    expect(list).not.toContain('members');
     expect(list).not.toContain('owners');
+  });
+
+  it('MUT-2618: whoever had Team or Members before has the one Team row', () => {
+    for (const role of ['OWNER', 'BOOKKEEPER', 'SUBMITTER', null] as const)
+      for (const owned of [true, false])
+        for (const team of [true, false])
+          for (const managedInMalafat of [true, false]) {
+            const p = profile({ role, owned, team, managedInMalafat } as Partial<HostedProfile>);
+            // The two rules as they stood: Team, and the read-only Members section of a Malafat firm
+            const hadTeam = role === 'OWNER' || role === 'BOOKKEEPER' || (team && owned);
+            const hadMembers = managedInMalafat && role !== 'SUBMITTER';
+            expect(rows(p).filter((id) => id === 'firm'), JSON.stringify({ role, owned, team, managedInMalafat })).toHaveLength(hadTeam || hadMembers ? 1 : 0);
+          }
   });
 
   it('hides what the server does not offer', () => {

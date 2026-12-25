@@ -57,6 +57,10 @@ export function MemberRow({ member, editable, lastOwner, failure, clientCount, o
           {name}
           {member.you && <span className="hp-pill-open hp-member-you">{t('hosted.members.you')}</span>}
         </span>
+        {/* MUT-2618: a team Malafat manages names each seat's role there, and who hasn't signed in yet (no role here) */}
+        {member.malafatRole && (
+          <span className="hp-option-sub">{[t(`hosted.members.role.${member.malafatRole}`), member.pending && t('hosted.members.pending')].filter(Boolean).join(' · ')}</span>
+        )}
         {invited && <span className="hp-option-sub">{isExpired(member) ? t('hosted.members.invitedExpired') : t('hosted.members.invitedUntil', { date: expires })}</span>}
         {lastOwner && <span className="hp-option-sub">{t('hosted.members.lastOwner')}</span>}
         {clientCount != null && !invited && <span className="hp-option-sub" data-testid="member-client-count">{tp('hosted.office.clients', clientCount)}</span>}

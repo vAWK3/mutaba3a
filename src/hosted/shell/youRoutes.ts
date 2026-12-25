@@ -128,10 +128,15 @@ export function islandTarget(profileId: string | null, search: YouSearch): strin
  * work profile (where the chrome returns), `:profileId` the profile whose settings these are; opening another profile's
  * page never switches the work profile (MUT-1530 D6). The chip is hidden here (`isProfilePagePath`). MUT-1883: `brand`, the business's branding.
  */
-export const PROFILE_SECTIONS = ['details', 'business', 'papers', 'brand', 'owners', 'accountant', 'invoicing', 'employees', 'categories', 'accounts', 'import', 'export', 'members'] as const;
+export const PROFILE_SECTIONS = ['details', 'business', 'papers', 'brand', 'owners', 'accountant', 'invoicing', 'employees', 'categories', 'accounts', 'import', 'export'] as const;
 export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
 export const isProfileSection = (value: unknown): value is ProfileSection => typeof value === 'string' && (PROFILE_SECTIONS as readonly string[]).includes(value);
 const PROFILE_PAGE_SEGMENT = 'profiles';
+
+/** MUT-2618: the Members section became the Team page; its old address opens Team of that profile. */
+export function movedSectionPath(profileId: string, segment: string | undefined): string | null {
+  return segment === 'members' ? `/p/${profileId}/firm` : null;
+}
 
 export function profilePagePath(workId: string, profileId: string, section?: ProfileSection | null): string {
   const base = `/p/${workId}/${PROFILE_PAGE_SEGMENT}/${profileId}`;

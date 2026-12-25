@@ -730,7 +730,6 @@
         "accounts": "אמצעי תשלום",
         "import": "ייבוא מקובץ",
         "export": "ייצוא",
-        "members": "חברים",
         "firm": "צוות"
       },
       "ownersCount": {
@@ -739,6 +738,8 @@
         "other": "{count} בעלים"
       },
       "back": "חזרה",
+      "employeesSub": "מקבלי שכר",
+      "accountantSub": "רואה חשבון חיצוני",
       "managedByFirm": "מחובר ל-Malafat",
       "gone": "הפרופיל הזה כבר לא שלך",
       "offline": "לא מחובר",
@@ -5997,11 +5998,6 @@
         "OFFICE_ADMIN": "מנהל העסק",
         "ASSOCIATE": "עמית",
         "INTERN": "מתמחה"
-      },
-      "access": {
-        "OWNER": "בעלים",
-        "BOOKKEEPER": "מנהל את הספרים",
-        "SUBMITTER": "מגיש הוצאות"
       },
       "firmRole": {
         "OWNER": "בעלים",

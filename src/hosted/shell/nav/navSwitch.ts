@@ -1,5 +1,5 @@
 import type { HostedProfile } from '../../api/client';
-import { maySeeTeamPage } from '../../data/roleAccess';
+import { maySeeTeam } from '../../data/roleAccess';
 import { placeOf, placePath, placesFor, navKindOf } from '../places';
 
 /**
@@ -22,7 +22,7 @@ export function navSwitchTarget(pathname: string, target: Target, features: read
   if (id === null) return home;
   const place = placesFor({ profile: target, features }).flatMap((section) => section.places).find((candidate) => candidate.id === id);
   if (!place) return home;
-  if (rest[0] === 'firm') return maySeeTeamPage(target) ? `${home}/${rest.join('/')}` : placePath(target.id, place);
+  if (rest[0] === 'firm') return maySeeTeam(target) ? `${home}/${rest.join('/')}` : placePath(target.id, place);
   // The same page of the other business's own settings; it says so itself when that business has no such section
   if (rest[0] === 'profiles' && navKindOf(target) === 'business') return [home, 'profiles', target.id, ...rest.slice(2, 3)].join('/');
   if (inProfile && SAME_PAGE.has(rest[0] ?? '') && rest.length === 1) return `${home}/${rest[0]}`;

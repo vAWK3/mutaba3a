@@ -23,6 +23,9 @@ export function useProfileRows(profile: HostedProfile): { rows: ProfilePageRow[]
   const taxMissing = useTaxDetailsMissing(profile);
   const valueOf = (id: ProfileSection): string | undefined => {
     if (id === 'details') return `${t(isBusinessProfile(profile) ? 'hosted.profiles.kind.business' : 'hosted.profiles.kind.personal')} · ${profile.defaultCurrency}`;
+    // MUT-2618: who each is for, beside Team, which is who signs in
+    if (id === 'employees') return t('hosted.profilePage.employeesSub');
+    if (id === 'accountant') return t('hosted.profilePage.accountantSub');
     if (id === 'owners') return tp('hosted.profilePage.ownersCount', Math.max(profile.owners?.length ?? 1, 1));
     if (id === 'invoicing') return invoicing.value ? t(invoicing.value) : undefined;
     return undefined;

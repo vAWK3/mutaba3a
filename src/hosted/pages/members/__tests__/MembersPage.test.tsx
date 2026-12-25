@@ -59,6 +59,7 @@ describe('who gets the page', () => {
     expect(screen.queryByRole('button', { name: 'Invite' })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/managed in Malafat/)).not.toBeInTheDocument();
     expect(within(row('Lina Nasser')).getByText('Bookkeeper')).toBeInTheDocument();
     expect(await firmRow(user, /^Profile:/, 'Profiles', /^Team/)).toBeInTheDocument();
   });
@@ -73,6 +74,42 @@ describe('who gets the page', () => {
     const { router, user } = portal(null, []);
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}`));
     expect(await firmRow(user, /^Profile:/, 'Profiles', /^Team/)).toBeNull();
+  });
+});
+
+describe('a team Malafat manages (MUT-2618)', () => {
+  const PARTNER = person({ name: 'Rana Haddad', role: 'OWNER', malafatRole: 'PARTNER' });
+  const INTERN = person({ name: 'omar@haddad.law', role: null, malafatRole: 'INTERN', pending: true, you: false, userId: null });
+  const managed = (role: HostedProfile['role'], path = `/p/${ORG_A}/firm`) => {
+    const synced = profile({ id: ORG_A, name: 'Haddad & Partners', owned: false, writerOfRecord: null, firm: true, role, team: true, managedInMalafat: true });
+    stubApi({ ...emptyProfileRoutes(), 'GET /v1/me': () => ok(me([synced])), 'GET /v1/billing': () => ok({ configured: false }), 'GET /v1/members': () => ok({ managedInMalafat: true, items: [PARTNER, INTERN] }) });
+    return renderPortal(path);
+  };
+
+  it('says where it is managed, with each seat’s role there, and nothing to press', async () => {
+    managed('OWNER');
+    await screen.findByText('omar@haddad.law');
+    expect(screen.getByText('This office\'s name and members are managed in Malafat.')).toBeInTheDocument();
+    expect(within(row('Rana Haddad')).getByText('Partner')).toBeInTheDocument();
+    expect(within(row('Rana Haddad')).getByText('Owner')).toBeInTheDocument();
+    expect(within(row('omar@haddad.law')).getByText('Intern · hasn\'t signed in yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Invite' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+    // No address for Malafat's team page exists yet, so no link is offered
+    expect(screen.queryByRole('link', { name: /Malafat/ })).not.toBeInTheDocument();
+  });
+
+  it('is open to someone with no MTB3A role there, who could read the Members list', async () => {
+    const { router } = managed(null);
+    await screen.findByText('omar@haddad.law');
+    expect(locationOf(router)).toBe(`/p/${ORG_A}/firm`);
+  });
+
+  it('the old Members address opens Team', async () => {
+    const { router } = managed('BOOKKEEPER', `/p/${ORG_A}/profiles/${ORG_A}/members`);
+    await screen.findByText('omar@haddad.law');
+    expect(locationOf(router)).toBe(`/p/${ORG_A}/firm`);
   });
 });
 

@@ -1,6 +1,6 @@
 import type { HostedProfile, Me } from '../../api/client';
 import { ownersSectionVisible } from '../../data/profileRules';
-import { isSubmitter, maySeeTeamPage, maySeeMembers } from '../../data/roleAccess';
+import { isSubmitter, maySeeTeam } from '../../data/roleAccess';
 import { papersOn } from '../../data/paperRules';
 import { businessDetailsOpen } from '../../data/taxIdentityRules';
 import { isBusinessProfile } from '../../data/profileKind';
@@ -13,8 +13,8 @@ import { mayAskOnMalafatFirm } from '../../data/malafatFirm';
 
 /**
  * MUT-1657 (You area, ux §1.2 + R1): the rows of one profile's settings page, in order. Who and what it is, who can see
- * it, then what it does: Details · Business details · Business papers · Owners · Accountant · Invoicing · Employees · Categories · Firm ·
- * Members. Firm is a work page, so its row leaves the settings page (`kind: 'team'`). Pure: every role is a unit test.
+ * it, then what it does: Details · Business details · Business papers · Owners · Accountant · Invoicing · Employees · Categories · Team.
+ * Team is a work page, so its row leaves the settings page (`kind: 'team'`). Pure: every role is a unit test.
  * MUT-1883: Branding follows Business details, on a business profile whose issuing answers, for its owners and a Malafat
  * firm's Partners and Bookkeepers (a Bookkeeper reads it).
  *
@@ -55,8 +55,8 @@ export function profilePageRows(me: Me, profile: HostedProfile, gates: ProfileSe
   // MUT-2222: Import from file and Export, two sections (final-w3 = B), each only where its server flag is on.
   section('import', !personal && owner && gates.writable && !isSubmitter(profile) && featureOn(me, 'contact_import'));
   section('export', !personal && !isSubmitter(profile) && featureOn(me, 'list_export'));
-  if (maySeeTeamPage(profile)) rows.push({ kind: 'team' });
-  section('members', profile.managedInMalafat === true && maySeeMembers(profile));
+  // MUT-2618: one Team row, a team Malafat manages included
+  if (maySeeTeam(profile)) rows.push({ kind: 'team' });
   return rows;
 }
 
