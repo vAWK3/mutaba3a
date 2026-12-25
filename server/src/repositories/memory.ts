@@ -914,7 +914,7 @@ export class MemoryLedgerStore implements LedgerStore {
         throw new StateConflict('organizations', 'the built-in personal profile is always PERSONAL');
       }
       // MUT-2301: a Malafat firm has no stored type, yet the server counts it as a business (`isBusinessProfile`).
-      const from = profileTypeOf(org) ?? (isBusinessProfile(org) ? 'BUSINESS' : null);
+      const from = profileTypeOf(org);
       const retype = patch.profileType !== undefined && patch.profileType !== from;
       // MUT-373 (OV3): a shared profile stays BUSINESS.
       if (retype && patch.profileType === 'PERSONAL' && [...this.members.values()].filter((m) => m.organizationId === id && m.role === 'OWNER').length > 1) {

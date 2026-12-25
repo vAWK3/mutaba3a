@@ -1,3 +1,8 @@
+## 2026-12-25 - An untyped business profile is a business; unread news marks the phone's bell (MUT-2592, MUT-2492)
+- Why: operator and Malafat profiles with no stored type read as neither kind, so the phone skipped its Business pages. With `phone_nav` on, an unread notification left no mark on the bell, and accountants had no News.
+- Changed: `profileTypeOf` answers BUSINESS for an untyped non-personal profile; no stored data changes. Phone: nothing waiting and unread news puts a dot on the bell, which opens News; accountants' News also lists receipts that came in (wireframe approved by Basel 2026-12-25).
+- Files: `server/src/personal-profile.ts`; phone `lib/presentation/{providers,screens/{home,waiting,client_books}}/**`, `qa/**`.
+
 ## 2026-12-25 - The "malware signatures are stale" alert stops firing after every deploy
 - Why: the alert watched each Cloud Run revision on its own, so each revision a release replaced went absent 6 hours later and alerted, then "recovered" about 7 days on. 17 false alerts since 2026-12-06; the updates themselves succeeded every 2 hours.
 - Fixed: the alert sums all revisions into one series, so it fires only when the whole scanner has had no update for 6 hours. Terraform only, live after the next `terraform apply`.
