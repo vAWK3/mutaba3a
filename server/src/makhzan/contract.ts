@@ -69,6 +69,16 @@ export type MakhzanLink = z.infer<typeof MakhzanLinkSchema>;
 export const MakhzanTypeSchema = z.object({ id: z.string().uuid(), name: z.string().min(1).max(200), removed: z.boolean() });
 export const MakhzanTypesSchema = z.object({ types: z.array(MakhzanTypeSchema).max(500), manageUrl: z.string().url().max(2000).nullable() });
 
+/** MUT-2591: the business's requests this month. `limit` null: Makhzan refuses nobody by number. */
+export const MakhzanUsageSchema = z.object({
+  used: z.number().int().min(0),
+  limit: z.number().int().min(0).nullable(),
+  nextMonthStartsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** Its plan page for this business. An address we can't use never makes the number unusable. */
+  planUrl: z.string().max(2000).nullish().catch(null),
+});
+export type MakhzanUsage = z.infer<typeof MakhzanUsageSchema>;
+
 /** What a webhook says. Unknown types are let through, to be answered and forgotten. */
 export const MakhzanEventSchema = z.object({
   id: z.string().uuid(),

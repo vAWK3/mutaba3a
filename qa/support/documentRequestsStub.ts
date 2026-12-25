@@ -4,6 +4,7 @@
  */
 export const MAKHZAN_LINK = 'https://makhzan.example.test/r#qa-link';
 export const MAKHZAN_CODE = '482913';
+export const MAKHZAN_PLAN = 'https://makhzan.example.test/app/o/1/plan';
 
 type Status = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 export interface StubDocument {
@@ -36,6 +37,8 @@ const json = (body: unknown, status = 200) => ({ status, contentType: 'applicati
 
 export class DocumentRequestsStub {
   readonly requests: StubRequest[];
+  /** MUT-2591: Makhzan's month. Null: nobody is limited. */
+  month: { used: number; limit: number; mayChange: boolean } | null = null;
   #next = 100;
   constructor(private readonly clientId: string, seeded: StubRequest[] = [], private readonly canSend = true) {
     this.requests = seeded;
@@ -67,11 +70,14 @@ export class DocumentRequestsStub {
     const rest = path.slice(base.length).split('/').filter(Boolean);
     if (rest.length === 0 && method === 'GET') return json({ requests: this.requests.map((r) => this.summary(r)) });
     if (rest.length === 0) {
+      if (this.month && this.month.used >= this.month.limit) return json({ error: { code: 'CONFLICT', message: 'Used up', details: { reason: 'MONTHLY_LIMIT', used: this.month.used, limit: this.month.limit, nextMonthStartsOn: '2027-01-01' }, requestId: 'qa' } }, 409);
+      if (this.month) this.month.used += 1;
       const input = body as { documents: { documentType?: string; typeId?: string; name?: string }[]; recipient: { email?: string }; dueOn?: string };
       const made: StubRequest = { id: uid(this.#next++), status: 'PENDING', delivery: input.recipient.email ? 'EMAIL' : 'LINK', dueOn: input.dueOn ?? null, documents: input.documents.map((d) => ({ id: uid(this.#next++), documentType: d.documentType ?? 'custom', name: d.name ?? (d.typeId ? 'Lease' : null), status: 'PENDING', current: null, added: false })) };
       this.requests.unshift(made);
       return json(this.view(made), 201);
     }
+    if (rest[0] === 'usage') return this.month ? json({ ...this.month, nextMonthStartsOn: '2027-01-01', planUrl: this.month.mayChange ? MAKHZAN_PLAN : null }) : { status: 204, contentType: 'application/json', body: '' };
     if (rest[0] === 'options') {
       return json({
         canSend: this.canSend, language: 'ar', manageUrl: null, types: [{ id: uid(1), name: 'Lease' }],

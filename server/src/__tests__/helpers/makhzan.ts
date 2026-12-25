@@ -10,6 +10,7 @@ export const MAKHZAN_KEY = 'mtb3a.not-a-real-key-for-tests';
 export const HOOK_SECRET = 'not-a-real-webhook-secret-for-tests';
 export const LINK = 'https://makhzan.example.test/r#SECRET-LINK-PART';
 export const CODE = '482913';
+export const NEXT_MONTH = '2026-12-01';
 export const PDF = new TextEncoder().encode('%PDF-1.4 a made-up document');
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -26,6 +27,8 @@ export class FakeMakhzan {
   readonly calls: Array<{ method: string; path: string; body: Loose; key: string | null }> = [];
   readonly #replies = new Map<string, { body: string; status: number; reply: string }>();
   manageUrl: string | null = null;
+  /** MUT-2591: this month's requests, every business's alike. Null: a Makhzan from before the usage route. */
+  month: { used: number; limit: number | null; planUrl?: unknown } | null = null;
   /** Set: every call fails this way. */
   down: 'unreachable' | 'slow' | 500 | 401 | null = null;
   /** Runs before a call is answered. */
@@ -51,7 +54,8 @@ export class FakeMakhzan {
     const asked = `${pathname}\n${init.body as string}`;
     if (seen) return seen.body === asked ? new Response(seen.reply, { status: seen.status }) : no(409, 'IDEMPOTENCY_CONFLICT');
     const res = this.#answer(init.method ?? 'GET', pathname.split('/').slice(3), body);
-    if (key) this.#replies.set(key, { body: asked, status: res.status, reply: await res.clone().text() });
+    // Refused for the month: nothing was made, and the same key works once there is room.
+    if (key && !(res.status === 409 && (await res.clone().text()).includes('MONTHLY_LIMIT'))) this.#replies.set(key, { body: asked, status: res.status, reply: await res.clone().text() });
     if (this.loseNextAnswer) {
       this.loseNextAnswer = false;
       throw new TypeError('socket hang up');
@@ -74,6 +78,7 @@ export class FakeMakhzan {
       list.push(made);
       return yes(made, 201);
     }
+    if (what === 'usage' && this.month) return yes({ ...this.month, nextMonthStartsOn: NEXT_MONTH, plan: null });
     if (method === 'POST' && !id) return this.#create(orgId!, body);
     const held = this.requests.get(id!);
     if (!held || held.orgId !== orgId) return no(404, 'NOT_FOUND');
@@ -105,6 +110,11 @@ export class FakeMakhzan {
   #create(orgId: string, body: Loose): Response {
     const types = this.types.get(orgId) ?? [];
     for (const i of body.items) if (i.typeId && !types.some((t) => t.id === i.typeId && !t.removed)) return no(409, 'TYPE_NOT_OFFERED');
+    if (this.month) {
+      const { used, limit } = this.month;
+      if (limit !== null && used >= limit) return no(409, 'MONTHLY_LIMIT', { used, limit, nextMonthStartsOn: NEXT_MONTH });
+      this.month.used += 1;
+    }
     const id = randomUUID();
     const view = {
       id, status: 'PENDING', ref: body.ref, sentBy: body.sentBy, business: body.business, language: body.language, recipient: body.recipient, dueOn: body.dueOn ?? null, linkExpiresAt: '2027-01-24T10:00:00.000Z',

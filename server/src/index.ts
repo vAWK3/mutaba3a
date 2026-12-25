@@ -552,7 +552,7 @@ const app = createApp({
   // MUT-2012: dark unless BUSINESS_PAPERS.
   businessPapers: config.BUSINESS_PAPERS,
   // MUT-2400: the stand-in only, until MUT-2398 connects Makhzan.
-  makhzan: config.MAKHZAN_URL && config.MAKHZAN_SERVICE_KEY && config.MAKHZAN_WEBHOOK_SECRET ? { client: createMakhzanClient({ baseUrl: config.MAKHZAN_URL, serviceKey: config.MAKHZAN_SERVICE_KEY }), webhookSecret: config.MAKHZAN_WEBHOOK_SECRET } : null,
+  makhzan: config.MAKHZAN_URL && config.MAKHZAN_SERVICE_KEY && config.MAKHZAN_WEBHOOK_SECRET ? { client: createMakhzanClient({ baseUrl: config.MAKHZAN_URL, serviceKey: config.MAKHZAN_SERVICE_KEY, pagesUrl: config.MAKHZAN_PAGES_URL }), webhookSecret: config.MAKHZAN_WEBHOOK_SECRET } : null,
   makhzanWebhookIpLimiter,
   ...(config.DOCUMENT_TYPES_STAND_IN ? { documentTypes: new MemoryDocumentTypeLibrary() } : {}),
   // MUT-2010: dark unless QUOTE_ACCEPT.

@@ -1,4 +1,4 @@
-import { ApiError, apiErrorReason, type DocumentRequest, type DocumentRequestOptions, type DocumentRequestSummary, type NewDocumentRequest, type RequestedDocument } from '../../../api/client';
+import { ApiError, apiErrorReason, type DocumentRequest, type DocumentRequestOptions, type DocumentRequestSummary, type DocumentRequestUsage, type NewDocumentRequest, type RequestedDocument } from '../../../api/client';
 import type { BadgeVariant } from '../../../../components/ui/Badge';
 
 /** MUT-1850 (server MUT-2398): the rules of asking a client for documents, with no React. */
@@ -133,6 +133,27 @@ const PROBLEMS: Record<string, string> = {
   MAKHZAN_BUSY: 'unavailable',
   ACCOUNTANT_READ_ONLY: 'readOnly',
 };
+
+/** MUT-2591: null while there is nothing to say about the month. */
+export type Month = DocumentRequestUsage | null | undefined;
+export const usedUp = (month: Month): month is DocumentRequestUsage => month != null && month.used >= month.limit;
+export const leftThisMonth = (month: DocumentRequestUsage) => Math.max(0, month.limit - month.used);
+/** The way to a bigger plan: only for who may change it, and only when Makhzan named a page. */
+export const biggerPlanUrl = (month: Month) => (usedUp(month) && month.mayChange ? month.planUrl : null);
+
+export interface MonthRefusal {
+  used: number | null;
+  limit: number | null;
+  nextMonthStartsOn: string | null;
+}
+
+/** What Makhzan said when it refused a request because the month's are used up; null for any other failure. */
+export function monthRefusal(error: unknown): MonthRefusal | null {
+  if (!(error instanceof ApiError) || apiErrorReason(error) !== 'MONTHLY_LIMIT') return null;
+  const { used, limit, nextMonthStartsOn } = error.details as Record<string, unknown>;
+  const count = (value: unknown) => (typeof value === 'number' ? value : null);
+  return { used: count(used), limit: count(limit), nextMonthStartsOn: typeof nextMonthStartsOn === 'string' ? nextMonthStartsOn : null };
+}
 
 /** The message key for a refused or failed call, under `hosted.docRequests.problem`. */
 export function requestProblem(error: unknown): string {

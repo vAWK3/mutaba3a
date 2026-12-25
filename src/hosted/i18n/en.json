@@ -112,6 +112,13 @@
         "notDelivered": "Not delivered: {n}",
         "label": "Document requests"
       },
+      "month": {
+        "left": "Requests left this month: {n}",
+        "usedUp": "This month’s Makhzan requests are used up",
+        "next": "Next month starts {date}",
+        "notSent": "Request not sent",
+        "bigger": "Choose a bigger Makhzan plan"
+      },
       "problem": {
         "off": "Document requests aren’t available",
         "typeGone": "A saved type was removed. Choose again.",

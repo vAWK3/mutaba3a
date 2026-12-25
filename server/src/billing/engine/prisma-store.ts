@@ -2,7 +2,7 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { SENTRY_RULES } from '../../observability/sentry-rules.js';
 import type { Month } from './contract/calendar.js';
 import type { BillTo, PaymentMethod, WantedLine } from './contract/engine/types.js';
-import { chargeKey, emptyState, type Account, type DueStatus, type OrgState, type OwnCharge, type OwnDocument, type State } from './ledger.js';
+import { chargeKey, emptyOrg, emptyState, type Account, type DueStatus, type OrgState, type OwnCharge, type OwnDocument, type State } from './ledger.js';
 import type { Answer, EngineStore, EngineTx, Payment, PaymentLine, QueuedEvent, Scope, StoredCommand } from './store.js';
 
 /** One lock for every write of the engine: it writes a few rows, and never while Stripe is asked. */
@@ -165,7 +165,7 @@ async function load(db: Db, scope: Scope): Promise<State> {
   return s;
 }
 
-const orgOf = (o: Prisma.SuiteOrgGetPayload<object>): OrgState => ({ ...(o.state as unknown as OrgState), covered: [], granted: [], day: o.day, version: o.version });
+const orgOf = (o: Prisma.SuiteOrgGetPayload<object>): OrgState => ({ ...emptyOrg(o.day), ...(o.state as unknown as OrgState), covered: [], granted: [], day: o.day, version: o.version });
 
 function chargeOf(c: Prisma.SuiteChargeGetPayload<object>): OwnCharge {
   return {
