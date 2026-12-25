@@ -43,9 +43,16 @@ function sceneProblems(at: string, raw: unknown): string[] {
   return isLine(raw) ? [] : [`${at}: needs a scene name`];
 }
 
-function stepProblems(at: string, raw: unknown): string[] {
+/** MUT-2608: a phone-only guide may leave a picture out until it is drawn; the portal and the web pages always show one. */
+const isPhoneOnly = (surfaces: unknown): boolean => Array.isArray(surfaces) && surfaces.length === 1 && surfaces[0] === 'phone';
+
+function pictureProblems(at: string, raw: unknown, optional: boolean): string[] {
+  return optional && raw === undefined ? [] : sceneProblems(at, raw);
+}
+
+function stepProblems(at: string, raw: unknown, pictureOptional: boolean): string[] {
   if (!isObject(raw)) return [`${at}: needs { text, scene }`];
-  return [...unknownKeys(at, raw, STEP_KEYS), ...textProblems(`${at}.text`, raw.text), ...sceneProblems(`${at}.scene`, raw.scene)];
+  return [...unknownKeys(at, raw, STEP_KEYS), ...textProblems(`${at}.text`, raw.text), ...pictureProblems(`${at}.scene`, raw.scene, pictureOptional)];
 }
 
 function isHttps(url: unknown): boolean {
@@ -109,9 +116,9 @@ function problemsOf(raw: unknown, fileId: string): string[] {
   const problems = unknownKeys('guide', raw, GUIDE_KEYS);
   if (!GUIDE_ID_SHAPE.test(fileId)) problems.push(`id: the file name "${fileId}" is not a lower-case slug (a-z, 0-9, -, up to 40)`);
   if (raw.id !== fileId) problems.push(`id: "${String(raw.id)}" must equal the file name "${fileId}"`);
-  problems.push(...surfaceProblems(raw.surfaces), ...textProblems('title', raw.title), ...textProblems('lead', raw.lead), ...sceneProblems('hero', raw.hero));
+  problems.push(...surfaceProblems(raw.surfaces), ...textProblems('title', raw.title), ...textProblems('lead', raw.lead), ...pictureProblems('hero', raw.hero, isPhoneOnly(raw.surfaces)));
   if (!Array.isArray(raw.steps) || raw.steps.length === 0) problems.push('steps: needs at least one step');
-  else raw.steps.forEach((step, i) => problems.push(...stepProblems(`steps[${i}]`, step)));
+  else raw.steps.forEach((step, i) => problems.push(...stepProblems(`steps[${i}]`, step, isPhoneOnly(raw.surfaces))));
   if (raw.features !== undefined) problems.push(...featureProblems(raw.features));
   if (raw.note !== undefined) problems.push(...textProblems('note', raw.note));
   if (raw.ifStuck !== undefined) problems.push(...textProblems('ifStuck', raw.ifStuck));

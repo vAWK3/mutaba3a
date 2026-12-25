@@ -574,6 +574,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-790 | The bell may name amounts, worked out per reader; lock screens still carry none (MUT-2619, epic MUT-2445; amends ADR-631), 2026-12-25 | Accepted (Basel's decision, 2026-12-25). | 2026-12-25 |
 | ADR-791 | A feature is turned off for one person by a `<feature>_off` row (MUT-2621), 2026-12-26 |  | 2026-12-26 |
 | ADR-792 | Every firm has one owner; a firm nobody created gets a named owner (MUT-2651), 2026-12-26 | Accepted (Basel, 2026-12-26). The hand-over rule below is the builder's proposal, built, and put to Basel as a decision. | 2026-12-26 |
+| ADR-793 | Malafat's matters have their own place; they are never projects (MUT-2612, overrides the "one Project" part of ADR-475), 2026-12-26 | Active | 2026-12-26 |
 <!-- index:end -->
 
 ---
@@ -9758,7 +9759,7 @@ Basel, 2026-12-04 (MUT-1260). Overrides the owner-only gate on issuing writes. `
 
 ## ADR-475: Projects replace expense groups and matters: one Project, the customer optional, figures per currency (MUT-1456, epic MUT-1404; overrides ADR-094 and ADR-095, amends ADR-218, ADR-021 and ADR-034), 2026-12-08
 
-**Status (2026-12-24):** Built, dark behind `PROJECTS_V2` (off). **d7 and the 410 of d8 are overridden by ADR-749** (MUT-2470): groups stay, as events beside projects, and `projects:migrate-groups` is deleted. ADR-218 d1 stays in force until the switch; ADR-094 and ADR-095 stay in force for good. On 2026-12-08 the first part was merged without the nullable customer and the groups step; MUT-1456 finished both on 2026-12-23.
+**Status (2026-12-26):** **The "one Project" part is overridden by ADR-793** (MUT-2612): Malafat's matters have their own place and are not projects. Built, dark behind `PROJECTS_V2` (off). **d7 and the 410 of d8 are overridden by ADR-749** (MUT-2470): groups stay, as events beside projects, and `projects:migrate-groups` is deleted. ADR-218 d1 stays in force until the switch; ADR-094 and ADR-095 stay in force for good. On 2026-12-08 the first part was merged without the nullable customer and the groups step; MUT-1456 finished both on 2026-12-23.
 Basel, 2026-12-08 09:51: model A (one Project; matters and groups merge; the customer optional), name مشروع / Project / פרויקט (replaces «ملف» for matters); the project-summary API change is approved if additive only. Plan `.claude/designs/mut-1404/projects-plan.md` §1–2 and the MUT-1456 plan comments (review fixes: names unique per profile and customer; the cap counts no-customer projects only). Open inbox item `mut-1431-1208095139` built with its recommended answers (firm submitters only on no-customer projects; Left = billed − expenses).
 
 1. **One Project.** `projects.customerId` and `currency` become nullable; `startOn`, `endOn` (informational, end ≥ start, no entry joins by date) and `notes` are added. A project with no customer holds expenses and Received only: an Owed needs a project with its own customer (422 `PROJECT_CUSTOMER_MISMATCH`), and agreements and fee proposals need a customer and a currency (422 `PROJECT_NEEDS_CUSTOMER`, `projects/rules.ts` `assertFeeProject`). An expense or Received on a no-customer project keeps its own customer. The API key (Malafat) still sends a customer and a currency (422 `CUSTOMER_REQUIRED` / `CURRENCY_REQUIRED`), and so does a person on a profile Malafat writes.
@@ -13825,3 +13826,19 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Team mirror (BAR-46).** `team-backfill/plan.ts` takes the first `OWNER` by user id and does not read `firmOwnerUserId`; its reconciler answers `OWNER_CHANGED` for a mirrored business whose owner differs. The dry run lists those picks; the mirror side is separate work.
 
 **`/v1/me`.** The named owner of a Malafat firm reads `creator: true` and sees the other partners; other partners see only the named owner, so no new Leave or co-owner action appears on the phone. Additive `keptOnAccountClose` says the firm is not deleted with the account (the phone does not read it yet).
+
+## ADR-793: Malafat's matters have their own place; they are never projects (MUT-2612, overrides the "one Project" part of ADR-475), 2026-12-26
+
+**Status:** Active
+
+**Context.** ADR-475 made a matter and a project one record with one screen. A person's project with a customer was announced to Malafat as `matter.created`, and Malafat's matters filled the person's Projects. Basel picked "own place" (2026-12-25).
+
+**Decisions.**
+1. `projects.isMatter` says which it is, set at creation and never changed. Backfill: a MALAFAT reference, or an earlier `matter.created` announcement. The row stays in `projects`; no amount moves.
+2. A matter is what Malafat's key makes, or what a person makes where Malafat is connected and MTB3A holds the money. Only a matter is announced. Malafat's key lists matters only and cannot adopt a project.
+3. `GET /v1/matters` returns fee, collected, to collect and expenses per currency. `/v1/me` `profiles[].matters` says where the word may show; null = nowhere.
+4. After a disconnect matters stay readable; no new one, no link, not offered on new entries.
+5. "Open in Malafat" shows only once Malafat sends its address (`PUT /v1/integration/matter-link`). A matter Malafat has is renamed there.
+
+**Consequences.** Reports are unchanged. With `PROJECTS_V2` off, the portal's older Matter screens stay as they were. Malafat must send the link template.
+

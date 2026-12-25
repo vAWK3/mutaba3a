@@ -80,6 +80,7 @@ async function kindsOn(store: LedgerStore, facts: ProfileAccessFacts, flags: Sea
     'bills',
     ...(flags.cheques ? (['cheques'] as const) : []),
     ...(flags.projectsV2 ? (['projects'] as const) : []),
+    'matters',
   ];
 }
 

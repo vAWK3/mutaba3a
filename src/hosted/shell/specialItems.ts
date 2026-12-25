@@ -12,16 +12,16 @@ import { EXPENSE_EVENTS_FEATURE, PROJECTS_FEATURE } from '../session/features';
  * address is `/reports`. MUT-1935 (option A): the rows lost their sub-lines, and the Add tiles above them
  * (`quickEntries.ts`) are the entries, the allocation number check among them.
  */
-export type SpecialItemId = 'reports' | 'budget' | 'ledger' | 'exchange' | 'groups' | 'projects' | 'events';
+export type SpecialItemId = 'reports' | 'budget' | 'ledger' | 'exchange' | 'groups' | 'matters' | 'projects' | 'events';
 
 export interface SpecialItem {
   id: SpecialItemId;
   icon: 'insights' | 'budget' | 'ledger' | 'convert' | 'trip' | 'matter';
 }
 
-const SPECIAL_PATH: Record<SpecialItemId, string> = { reports: '/reports', budget: '/budget', ledger: '/ledger', exchange: '/conversions', groups: '/expenses/groups', projects: '/projects', events: '/events' };
+const SPECIAL_PATH: Record<SpecialItemId, string> = { reports: '/reports', budget: '/budget', ledger: '/ledger', exchange: '/conversions', groups: '/expenses/groups', matters: '/matters', projects: '/projects', events: '/events' };
 
-export function specialItems(profile: Pick<HostedProfile, 'role'>, features: readonly string[] = []): SpecialItem[] {
+export function specialItems(profile: Pick<HostedProfile, 'role'> & Partial<Pick<HostedProfile, 'matters'>>, features: readonly string[] = []): SpecialItem[] {
   // A firm submitter's portal is Expenses only (DR2): no exchange, and Groups total everyone's spending (D6)
   const items: SpecialItem[] = [{ id: 'reports', icon: 'insights' }];
   // MUT-1518 (ADR-743): budgets, for everyone who reads the profile's money
@@ -29,6 +29,8 @@ export function specialItems(profile: Pick<HostedProfile, 'role'>, features: rea
   // MUT-1288: the firm's books are its Bookkeeper's; an owner is never shown them (ADR-564 G3)
   if (profile.role === 'BOOKKEEPER' && features.includes(LEDGER_FEATURE)) items.push({ id: 'ledger', icon: 'ledger' });
   if (!isSubmitter(profile)) items.push({ id: 'exchange', icon: 'convert' });
+  // MUT-2612 (ADR-793): Malafat's matters, only where the profile has them
+  if (profile.matters && !isSubmitter(profile)) items.push({ id: 'matters', icon: 'matter' });
   // MUT-1457 (ADR-475): with projects_v2 on, Projects (the matter folder icon) takes a row of its own
   if (features.includes(PROJECTS_FEATURE) && maySeeProjects(profile)) items.push({ id: 'projects', icon: 'matter' });
   // MUT-2472 (MUT-2470): Events, after Projects, or where Groups was with projects_v2 off. An older server names no

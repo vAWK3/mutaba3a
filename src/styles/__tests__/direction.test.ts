@@ -61,6 +61,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/inquiries/RecordQuestionSection.tsx': { auto: 3 }, // MUT-1564 / MUT-2439: typed lines and a file name (D)
   'src/hosted/pages/client-books/IncomeQuestionPane.tsx': { auto: 1 }, // MUT-1564: the entry's title (D)
   'src/hosted/components/AddEntriesDrawer.tsx': { auto: 1 }, // MUT-1457: an entry's title (D)
+  'src/hosted/pages/views/ClientOfficeMatters.tsx': { auto: 1 }, // MUT-2612: a matter's name (D)
+  'src/hosted/pages/views/MattersPage.tsx': { auto: 3 }, // MUT-2612: a matter's and a customer's name, an entry's title (D)
   'src/hosted/pages/views/ClientProjects.tsx': { auto: 1 }, // MUT-1457: a project's name (D)
   'src/hosted/pages/views/ProjectPage.tsx': { auto: 1 }, // MUT-1457: a project's name (D)
   'src/hosted/pages/views/ProjectsList.tsx': { auto: 1 }, // MUT-1457: a project's name (D)

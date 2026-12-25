@@ -322,6 +322,18 @@ export const parseProjectPage = (raw: Raw): { from?: 'customer'; edit?: true; ad
   };
 };
 
+/** MUT-2612: the Matters page: the open matter, its chips and the drawers over it. */
+export const parseMattersPage = (raw: Raw): { matter?: string; filter?: 'to-collect' | 'waiting'; show?: 'income' | 'expenses'; newMatter?: true } & ExpenseDrawerSearch & IncomeDrawerSearch => {
+  const expense = parseExpenseDrawer(raw);
+  const income = parseIncomeDrawer(raw);
+  return {
+    ...expense,
+    ...income,
+    ...compact({ forProject: expense.forProject ?? income.forProject }),
+    ...compact({ matter: typeof raw.matter === 'string' && raw.matter ? raw.matter : undefined, filter: oneOf(raw.filter, ['to-collect', 'waiting'] as const), show: oneOf(raw.show, ['income', 'expenses'] as const), newMatter: one(raw.newMatter) }),
+  };
+};
+
 /**
  * One group's page: the currency tab (5A), the category filter (13A; `none` is
  * Uncategorized, 23A) and its drawers, `?editGroup=1` and `?addToGroup=1`.
@@ -631,7 +643,7 @@ export interface DocumentFilters {
 export const parseDocuments = (raw: Raw): DocumentFilters => compact({ customerId: id(raw.customerId), kind: oneOf(raw.kind, DOCUMENT_KINDS) });
 
 /** MUT-664: Ledger card (the default) | Documents | Details, as on the approved board. MUT-2253 (pick A): Matters, read-only. */
-export const CLIENT_TABS = ['ledger', 'documents', 'matters', 'details'] as const;
+export const CLIENT_TABS = ['ledger', 'documents', 'matters', 'malafat', 'details'] as const;
 export type ClientTab = (typeof CLIENT_TABS)[number];
 /** Links from before MUT-664 keep working: the receivables and payments tabs folded into the ledger card, summary is Details. */
 const LEGACY_CLIENT_TABS: Record<string, ClientTab> = { summary: 'details', receivables: 'ledger', payments: 'ledger' };

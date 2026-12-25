@@ -1,4 +1,5 @@
 import { useId, useMemo, type ReactNode } from 'react';
+import { useMattersOn } from '../session/mattersOn';
 import { useLanguage, useT } from '../../lib/i18n/core';
 import { Select } from '../../components/ui/Input';
 import type { Customer, Project } from '../api/client';
@@ -63,7 +64,9 @@ export function ClientFilter(props: Omit<EntitySelectProps<Customer>, 'label'>) 
 }
 
 export function MatterFilter(props: Omit<EntitySelectProps<Project>, 'label'>) {
-  return <EntitySelect label={useT()('hosted.filters.matter')} {...props} />;
+  const t = useT();
+  const either = useMattersOn();
+  return <EntitySelect label={t(either ? 'hosted.mattersPage.either' : 'hosted.filters.matter')} {...props} />;
 }
 
 export function CategoryFilter(props: Omit<EntitySelectProps<{ id: string; name: string }>, 'label'>) {

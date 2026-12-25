@@ -1,0 +1,59 @@
+{
+  "id": "what-an-event-costs",
+  "surfaces": [
+    "phone"
+  ],
+  "features": [
+    "events"
+  ],
+  "title": {
+    "ar": "تكلفة المناسبة",
+    "en": "What an event costs",
+    "he": "כמה עולה אירוע"
+  },
+  "lead": {
+    "ar": "تجمع المناسبة مصاريف رحلة أو عرس أو غيرهما بين تاريخين.",
+    "en": "An event gathers the expenses of a trip, a wedding or the like between two dates.",
+    "he": "אירוע מרכז את ההוצאות של טיול, חתונה וכדומה בין שני תאריכים."
+  },
+  "steps": [
+    {
+      "text": {
+        "ar": "في «المناسبات» اضغط «مناسبة جديدة».",
+        "en": "In Events, press New event.",
+        "he": "ב«אירועים» לחצו «אירוע חדש»."
+      }
+    },
+    {
+      "text": {
+        "ar": "اكتب الاسم واختر تاريخَي «من» و«إلى»، أو أبقِ «مستمرة».",
+        "en": "Enter a name and the From and To dates, or keep Still going.",
+        "he": "הזינו שם ותאריכי «מ־» ו«עד», או השאירו «עדיין נמשכת»."
+      }
+    },
+    {
+      "text": {
+        "ar": "اضغط «التالي».",
+        "en": "Press Next.",
+        "he": "לחצו «הבא»."
+      }
+    },
+    {
+      "text": {
+        "ar": "افتح المناسبة لترى مجموعها ومصاريفها.",
+        "en": "Open the event to see its total and its expenses.",
+        "he": "פתחו את האירוע כדי לראות את הסכום הכולל ואת ההוצאות."
+      }
+    }
+  ],
+  "note": {
+    "ar": "إن كانت في هذه التواريخ مصاريف مسجّلة فأبقِ المناسب منها محددًا ثم اضغط «أضف».",
+    "en": "If expenses are already logged on those dates, keep the ones you want ticked and press Add.",
+    "he": "אם כבר רשומות הוצאות בתאריכים האלה, השאירו מסומנות את המתאימות ולחצו «הוספה»."
+  },
+  "ifStuck": {
+    "ar": "لإضافة مصروف أو إخراجه من المناسبة افتحها.",
+    "en": "To add an expense or take one out, open the event.",
+    "he": "כדי להוסיף הוצאה או להוציא אחת, פתחו את האירוע."
+  }
+}

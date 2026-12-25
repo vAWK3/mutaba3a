@@ -9,7 +9,7 @@ import { asciiDigits, foldNumber, foldText, numberQueryOf, phoneDigits } from '.
  * holds the SQL to these). A name matches anywhere, folded (text/search-fold.ts). An amount and a document's number
  * match exactly; a cheque's number, a phone and a registration number from their first digits typed.
  */
-export const SEARCH_KINDS = ['customers', 'suppliers', 'quotes', 'documents', 'expenses', 'bills', 'cheques', 'projects'] as const;
+export const SEARCH_KINDS = ['customers', 'suppliers', 'quotes', 'documents', 'expenses', 'bills', 'cheques', 'projects', 'matters'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 
 export const SEARCH_MAX_QUERY = 80;
@@ -133,7 +133,10 @@ export const shownNumber = (hit: Pick<SearchHit, 'docType' | 'number'>): string 
 export interface SearchRepository {
   customers(scopes: readonly SearchScope[], term: SearchTerm, limit: number): Promise<SearchHit[]>;
   suppliers(scopes: readonly SearchScope[], term: SearchTerm, limit: number): Promise<SearchHit[]>;
+  /** Not Malafat's matters. */
   projects(scopes: readonly SearchScope[], term: SearchTerm, limit: number): Promise<SearchHit[]>;
+  /** MUT-2612: Malafat's matters, their own group. */
+  matters(scopes: readonly SearchScope[], term: SearchTerm, limit: number): Promise<SearchHit[]>;
   /** One per negotiation: its latest round, found by any round's number. */
   quotes(scopes: readonly SearchScope[], term: SearchTerm, limit: number): Promise<SearchHit[]>;
   /** Quotes not sent yet: asked only for a person who may issue. `on` is null. Last saved first. */

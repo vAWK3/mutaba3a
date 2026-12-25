@@ -55,7 +55,7 @@ function Article({ page, language }: { page: HelpPage; language: HelpLanguage })
               </h1>
               <p className="help-lead">{t(page.lead, language)}</p>
             </div>
-            {page.howto && <GuideScene name={page.howto.hero} size={160} className="help-article-art" />}
+            {page.howto?.hero && <GuideScene name={page.howto.hero} size={160} className="help-article-art" />}
             {page.type === 'explainer' && <HelpScene scene={{ kind: 'explainer', cluster: page.cluster }} size={160} className="help-article-art" />}
           </header>
 
@@ -139,7 +139,7 @@ function HowTo({ howto }: { howto: HelpHowTo }) {
       <ol className="help-steps">
         {howto.steps.map((step, i) => (
           <li key={i} className="help-step">
-            <GuideScene name={step.scene} size={96} className="help-step-art" />
+            {step.scene && <GuideScene name={step.scene} size={96} className="help-step-art" />}
             <p>{t(step.text, language)}</p>
           </li>
         ))}

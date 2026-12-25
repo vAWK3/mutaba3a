@@ -109,7 +109,14 @@ export const SEARCH_SQL: Readonly<Record<Kind, Build>> = {
     const match = textIn(term, sql`p."name"`);
     return (
       match &&
-      named(scopes, limit, term, sql`x."name"`, sql`SELECT p."organizationId", p."id", p."name", c."name" AS "detail" FROM "projects" p LEFT JOIN "customers" c ON c."id" = p."customerId" WHERE p."organizationId" = o."id" AND ${match}`)
+      named(scopes, limit, term, sql`x."name"`, sql`SELECT p."organizationId", p."id", p."name", c."name" AS "detail" FROM "projects" p LEFT JOIN "customers" c ON c."id" = p."customerId" WHERE p."organizationId" = o."id" AND NOT p."isMatter" AND ${match}`)
+    );
+  },
+  matters: (scopes, term, limit) => {
+    const match = textIn(term, sql`p."name"`);
+    return (
+      match &&
+      named(scopes, limit, term, sql`x."name"`, sql`SELECT p."organizationId", p."id", p."name", c."name" AS "detail" FROM "projects" p LEFT JOIN "customers" c ON c."id" = p."customerId" WHERE p."organizationId" = o."id" AND p."isMatter" AND ${match}`)
     );
   },
   quotes: (scopes, term, limit) => {
@@ -235,6 +242,7 @@ export function prismaSearch(db: () => PrismaClient): SearchRepository {
     customers: run('customers'),
     suppliers: run('suppliers'),
     projects: run('projects'),
+    matters: run('matters'),
     quotes: run('quotes'),
     quoteDrafts: run('quoteDrafts'),
     documents: run('documents'),
