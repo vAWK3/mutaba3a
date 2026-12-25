@@ -1,9 +1,9 @@
-import { FEATURE_REGISTRY, featureOfOffKey, SELF_GRANTED_BY, type Feature, type FeatureEntry } from '../features.js';
+import { FEATURE_REGISTRY, featureOfOffKey, openToEveryone, SELF_GRANTED_BY, type Feature, type FeatureEntry, type FeatureSwitches } from '../features.js';
 import type { LedgerStore } from '../repositories/ports.js';
 
 /**
  * MUT-2621: what is kept off, and when Basel is due a reminder to turn it on: seven days after it went off, and every
- * seven days after that until he decides. Nothing sends yet: where the reminder goes is his to choose.
+ * seven days after that until he decides. It arrives in Monday's support-numbers mail (support/weekly.ts; Basel, 2026-12-26).
  */
 export const KEPT_OFF_REMINDER_DAYS = 7;
 
@@ -20,7 +20,7 @@ export interface KeptOffHold {
 }
 
 export interface DueReminder extends KeptOffHold {
-  /** 1 on the 7th day, 2 on the 14th, ...: a sender sends when this passes the last one it sent. */
+  /** 1 on the 7th day, 2 on the 14th, ... */
   number: number;
 }
 
@@ -40,6 +40,14 @@ export function registryHolds(registry: Readonly<Partial<Record<Feature, Feature
       ? [{ feature, userId: null, by: entry.keptOff.by, why: entry.keptOff.why, since: new Date(entry.keptOff.since), decidedAt: entry.keptOff.decided ? new Date(entry.keptOff.decided) : null }]
       : [],
   );
+}
+
+/**
+ * What Monday's mail reminds of: features kept off for everyone and due. One a server switch has since opened to everyone is
+ * turned on, so it is left out. Turning a feature off for one person is not kept off (AC5/AC6 are about everyone).
+ */
+export function offForEveryoneDue(switches: FeatureSwitches, now: Date, registry: Readonly<Partial<Record<Feature, FeatureEntry>>> = FEATURE_REGISTRY): DueReminder[] {
+  return dueReminders(registryHolds(registry), now).filter((h) => !openToEveryone(h.feature, switches, registry[h.feature]!));
 }
 
 /** Everything due now: the registry's and each person an operator turned something off for (their own switch isn't ours to remind of). */

@@ -1,3 +1,4 @@
+import type { Feature } from '../../features.js';
 import type { UserLocale } from '../../repositories/ports.js';
 import type { SupportCategory } from '../../support/priority.js';
 import type { SupportAlertMailVars, SupportCallMailVars, SupportReplyBy, SupportWeeklyNumbers, TemplateVars } from '../ports.js';
@@ -99,6 +100,28 @@ const WEEKLY_WORDS = {
   he: { title: 'מספרי התמיכה', was: 'קודם', opened: 'פניות חדשות', within: 'בתוך המועד', p1: 'חציון מענה ראשון P1', perCustomer: 'פניות ללקוח פעיל', cost: 'עלות ללקוח פעיל', outcomes: 'תיקון · מדריך · תשובה', min: 'דק׳' },
 } as const;
 
+/** MUT-2621: the features' names as the operator console says them (a test keeps the two in step). */
+export const KEPT_OFF_FEATURE_NAMES: Readonly<Record<UserLocale, Partial<Record<Feature, string>>>> = {
+  ar: { agent_access: 'ربط Claude', accountant_access: 'وصول المحاسب', invoicing: 'الفوترة', email_receipts: 'الإيصالات بالبريد الإلكتروني', invoice_inbox: 'صندوق الفواتير', team_access: 'الفريق', issuing_foreign_currency: 'مستندات بعملة أجنبية', saved_items: 'البنود المحفوظة', customer_reminders: 'تذكير الزبائن', quote_accept: 'قبول عرض السعر', business_papers: 'أوراق المصلحة', repeat_documents: 'المستندات المتكررة', contact_import: 'استيراد الزبائن والموردين', list_export: 'تصدير القوائم', issued_iqr: 'رمز iQR على المستندات', iqr_reader: 'قراءة رمز iQR', how_to_pay: 'طرق الدفع', budget: 'الموازنة', portal_nav: 'القائمة الجانبية' },
+  en: { agent_access: 'Connect Claude', accountant_access: 'Accountant access', invoicing: 'Invoicing', email_receipts: 'Receipts by email', invoice_inbox: 'Invoice inbox', team_access: 'Team', issuing_foreign_currency: 'Foreign currency documents', saved_items: 'Saved items', customer_reminders: 'Customer reminders', quote_accept: 'Quote acceptance', business_papers: 'Business papers', repeat_documents: 'Repeat documents', contact_import: 'Contact import', list_export: 'List export', issued_iqr: 'iQR on documents', iqr_reader: 'iQR reading', how_to_pay: 'Ways to pay', budget: 'Budget', portal_nav: 'Sidebar' },
+  he: { agent_access: 'חיבור Claude', accountant_access: 'גישה לרואה חשבון', invoicing: 'הפקת מסמכים', email_receipts: 'קבלות בדוא״ל', invoice_inbox: 'תיבת חשבוניות', team_access: 'צוות', issuing_foreign_currency: 'מסמכים במט״ח', saved_items: 'פריטים שמורים', customer_reminders: 'תזכורות ללקוחות', quote_accept: 'אישור הצעת מחיר', business_papers: 'מסמכי העסק', repeat_documents: 'מסמכים חוזרים', contact_import: 'ייבוא לקוחות וספקים', list_export: 'ייצוא רשימות', issued_iqr: 'קוד iQR במסמכים', iqr_reader: 'קריאת iQR', how_to_pay: 'דרכי תשלום', budget: 'תקציב', portal_nav: 'תפריט צד' },
+};
+
+const KEPT_OFF_WORDS = {
+  ar: { title: 'ميزة مغلقة للجميع', by: 'أغلقها', why: 'السبب', since: 'منذ', days: 'عدد الأيام' },
+  en: { title: 'Off for everyone', by: 'Turned off by', why: 'Why', since: 'Since', days: 'Days' },
+  he: { title: 'תכונה כבויה לכולם', by: 'כובתה על ידי', why: 'סיבה', since: 'מאז', days: 'מספר הימים' },
+} as const;
+
+/** MUT-2621: one panel per feature kept off for everyone: who, why (as recorded), since when and for how long. */
+function keptOffPanels(rows: NonNullable<TemplateVars['support-weekly']['keptOff']>, locale: UserLocale): NonNullable<CustomerMailBody['sections']> {
+  const w = KEPT_OFF_WORDS[locale];
+  return rows.map((r) => ({
+    title: `${w.title}: ${KEPT_OFF_FEATURE_NAMES[locale][r.feature] ?? r.feature}`,
+    rows: [{ label: w.by, value: r.by }, ...(r.why ? [{ label: w.why, value: r.why }] : []), { label: w.since, value: mailDay(r.since, locale) }, { label: w.days, value: String(r.days) }],
+  }));
+}
+
 const NO_VALUE = '–';
 const number = (n: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(n);
 
@@ -125,6 +148,7 @@ export function supportWeeklyBody(v: TemplateVars['support-weekly'], locale: Use
       weeklyRow(w.cost, (n) => shekels(n.costPerCustomerMinor), v, locale),
       weeklyRow(w.outcomes, (n) => `${n.outcomes.product_fix} · ${n.outcomes.guide} · ${n.outcomes.answer}`, v, locale),
     ],
+    ...(v.keptOff?.length ? { sections: keptOffPanels(v.keptOff, locale), sectionsLast: true } : {}),
   };
 }
 

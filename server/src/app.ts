@@ -2465,7 +2465,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     }),
   );
   // MUT-1374 (ADR-476): the reply-clock sweep, every ten minutes; 404 while the desk is off.
-  app.route('/', supportSweepRoutes({ store: deps.store, notifier: supportNotifier, mailer, settings: sessions, logger: deps.logger, enabled: deps.supportDesk ?? false }));
+  app.route('/', supportSweepRoutes({ store: deps.store, notifier: supportNotifier, mailer, settings: sessions, logger: deps.logger, enabled: deps.supportDesk ?? false, switches: featureBoard.everyone }));
   app.route(
     '/',
     operatorSupportRoutes({

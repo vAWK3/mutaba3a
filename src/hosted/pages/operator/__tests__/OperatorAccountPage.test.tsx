@@ -586,6 +586,16 @@ describe('feature flags (MUT-462, design 15A)', () => {
     expect(screen.queryByRole('textbox', { name: 'Reason' })).toBeNull();
   });
 
+  it('a feature the server has off altogether reads “Off for everyone” and cannot be changed, grant or not', async () => {
+    const { user } = portal({ view: account({ features: ['accountant_access'], featureStates: [state('accountant_access', 'unavailable')] }) });
+    const row = (await features()).getByRole('switch', { name: /Accountant access/ });
+    expect(row).toHaveTextContent('Off for everyone');
+    expect(row).toHaveAttribute('aria-checked', 'false');
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    await user.click(row);
+    expect(screen.queryByRole('textbox', { name: 'Reason' })).toBeNull();
+  });
+
   it('a refusal the server explains shows in the row, and the switch stays off', async () => {
     const { user } = portal({
       view: account({ status: 'PENDING_REVIEW' }),

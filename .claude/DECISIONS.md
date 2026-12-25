@@ -13805,6 +13805,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **Decision:** off is its own row in `user_feature_grants`, not the revocation of anything, so it beats the server switch and any grant, and lifting it restores what was there. `FEATURE_REGISTRY` must name every feature (the type enforces it): `launch`, `per_person`, `deny` or `paid_add_on`; a `launch` feature with no switch and no `keptOff` is on.
 - **Why:** `invoice_inbox_off` and `agent_access_off` already worked this way, so people turned off through them stay off with no data migration.
 - **Consequence:** every gate asks `onFor` / `holdsFeature` (not the switch alone, not `activeFor().includes`). Turning an owner's feature off also closes the public links that resolve on the owner (quote acceptance, business papers, ways to pay).
+- **Reminder (Basel, 2026-12-26: "reminder in Monday's mail"):** Monday's support-numbers mail (ADR-478) carries a panel per feature kept off **for everyone** for seven days or more (name, who, why, since, days), every Monday until a server switch opens it, the registry drops `keptOff` or `decided` is set. Nothing due adds nothing. A person's off row is not a kept-off feature and is not listed. No new mail, no push.
 
 ## ADR-792: Every firm has one owner; a firm nobody created gets a named owner (MUT-2651), 2026-12-26
 
