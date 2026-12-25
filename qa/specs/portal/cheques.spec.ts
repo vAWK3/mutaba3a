@@ -500,6 +500,7 @@ test('a bill paid by cheque: the photo is read in place, the one Check this is f
 
   await step('Press Record payment', async () => {
     await pane.getByRole('button', { name: 'Record payment' }).click();
+    await expect.poll(() => api.last('POST', '/v1/bill-payments')).toBeTruthy();
     const post = api.last('POST', '/v1/bill-payments');
     expect(post?.body).toMatchObject({ method: 'CHEQUE', amount: '1170.00', cheques: [{ number: '004811', branch: '600', payeeName: 'Al-Quds Office Supplies', amount: '1170.00' }] });
   });
