@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { BellIcon } from '../../components/icons/generated';
 import { useT } from '../../lib/i18n/core';
-import { trackBellOpened } from '../analytics/bellAnalytics';
-import { useNotifications, useBellOn, useUnreadDot } from '../notifications/notificationQueries';
+import { trackBellMarkedAllRead, trackBellOpened } from '../analytics/bellAnalytics';
+import { useMarkAllNotificationsRead, useNotifications, useBellOn, useUnreadDot } from '../notifications/notificationQueries';
 import type { NotificationItem } from '../notifications/notificationRules';
 import { useNotificationTitle } from '../notifications/useNotificationTitle';
 import { useOpenNotification } from '../notifications/useOpenNotification';
@@ -13,7 +13,8 @@ import { keepTabInside } from './focusLoop';
  * The notification bell (MUT-2084, epic MUT-2041): in the header between ✦ and the You island, signed in and behind
  * BUSINESS_HOME. A dot while anything is unread (never a count); a press opens one list, a popover on a desktop and a
  * bottom sheet on a narrow screen (one DOM, CSS decides). A row opens its target on its own profile and is marked read,
- * which asks `/v1/me` again, so the dot clears when nothing is left. Escape, a tap outside and Tab close it, focus back on the bell.
+ * which asks `/v1/me` again, so the dot clears when nothing is left. "Mark all read" shows while something is unread
+ * (MUT-2619). Escape, a tap outside and Tab close it, focus back on the bell.
  */
 export const BELL_ID = 'hp-bell';
 const PANEL_ID = 'hp-bell-panel';
@@ -68,6 +69,9 @@ function BellPanel({ onClose }: { onClose: () => void }) {
   const titleOf = useNotificationTitle();
   const panelRef = useRef<HTMLDivElement>(null);
   const items = list.data?.items ?? [];
+  const markAll = useMarkAllNotificationsRead();
+  const dot = useUnreadDot();
+  const anyUnread = list.isSuccess && (dot || items.some((item) => !item.read));
 
   // Focus moves into the panel so the keyboard continues in the list
   useEffect(() => {
@@ -99,7 +103,23 @@ function BellPanel({ onClose }: { onClose: () => void }) {
           }
         }}
       >
-        <h2 className="hp-bell-title">{t('hosted.notifications.title')}</h2>
+        <div className="hp-bell-head">
+          <h2 className="hp-bell-title">{t('hosted.notifications.title')}</h2>
+          {anyUnread && (
+            <button
+              type="button"
+              className="hp-bell-markall press"
+              disabled={markAll.isPending}
+              onClick={() => {
+                trackBellMarkedAllRead();
+                markAll.mutate();
+                panelRef.current?.focus();
+              }}
+            >
+              {t('hosted.notifications.markAllRead')}
+            </button>
+          )}
+        </div>
         {list.isPending && <p className="hp-bell-note" role="status">{t('hosted.states.loading')}</p>}
         {list.isError && (
           <button type="button" className="hp-bell-retry press" onClick={() => void list.refetch()}>

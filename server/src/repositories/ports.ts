@@ -2391,6 +2391,12 @@ export interface PaymentRepository {
    * transaction, in the order given (each stamped 1 ms after the one before). All or nothing, with `create`'s throws.
    */
   createMany(inputs: readonly CreatePaymentInput[], at: Date): Promise<Array<{ payment: PaymentRecord; allocations: AllocationRecord[] }>>;
+  /**
+   * MUT-2619: the bell's "money received": posted payments on these profiles created after `since` that someone other
+   * than `userId` recorded, or Malafat did; a bank statement's batch is left out. Newest first, at most `limit`. The
+   * caller passes only profiles where the person reads payments.
+   */
+  recentReceivedFromOthers(organizationIds: readonly string[], userId: string, since: Date, limit: number): Promise<PaymentRecord[]>;
   getById(organizationId: string, id: string): Promise<PaymentRecord | null>;
   list(organizationId: string, filter: PaymentFilter, page: PageRequest): Promise<Page<PaymentRecord>>;
   listAllocations(organizationId: string, paymentId: string): Promise<AllocationRecord[]>;
@@ -8405,6 +8411,16 @@ export interface BellReceipt {
   deleted: boolean;
   /** Live receipts of its upload batch still to review on its profile, itself included; 0 without a batch. */
   waitingInBatch: number;
+  /** MUT-2619: what the bell folds rows by and words their money from. */
+  uploadBatchId: string | null;
+  uploadedByUserId: string | null;
+  filingStatus: ReceiptFilingStatus;
+  expenseId: string | null;
+  billId: string | null;
+  supplierCreditId: string | null;
+  suggested: ReceiptSuggestion | null;
+  aiReadStatus: ReceiptReadStatus;
+  unknownAt: Date | null;
 }
 
 export interface ExpenseReceiptRepository {
@@ -13590,7 +13606,9 @@ export interface NotificationRepository {
   hasUnread(userId: string, since: Date): Promise<boolean>;
   /** Marks the person's own event read (first read wins). False when it is not theirs or does not exist. */
   markRead(userId: string, id: string, at: Date): Promise<boolean>;
-  /** Stores the person's read of a request, keyed by the request id and its change stamp (a resend is unread again). */
+  /** MUT-2619: marks every unread event of the person's read; nobody else's. */
+  markAllRead(userId: string, at: Date): Promise<void>;
+  /** Stores the person's read of a request, keyed by the request id and its change stamp (a resend is unread again). MUT-2619: and of a `money:<paymentId>` row. */
   markRequestRead(input: { userId: string; requestKey: string; at: Date }): Promise<void>;
   /** Which of these request keys the person has read. */
   readRequestKeys(userId: string, requestKeys: readonly string[]): Promise<Set<string>>;

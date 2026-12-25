@@ -361,7 +361,7 @@ export async function buildMe(
   /** MUT-2525 (APPROVAL_NOTICES, ADR-767): `approval_notices` in features. */
   approvalNoticesOn = false,
   /** MUT-2525, MUT-2528: the bell rows this client can word, so they count in its dot. */
-  notices: ClientNotices = { approvalNotices: true, joinNotices: true, takenNotices: true, invoiceNotices: true },
+  notices: ClientNotices = { approvalNotices: true, joinNotices: true, takenNotices: true, invoiceNotices: true, moneyNotices: true },
   /** MUT-2462 (YOUR_YEAR, ADR-777): `your_year` in features. */
   yourYearOn = false,
 ) {

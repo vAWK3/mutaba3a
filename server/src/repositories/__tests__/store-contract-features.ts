@@ -119,7 +119,7 @@ export function describeLedgerStoreFeaturesContract(name: string, makeStore: () 
       expect(await store.features.offs(user.id)).toEqual([{ userId: user.id, feature: 'agent_access_off', by: 'operator', reason: 'Misused', since: at(2) }]);
 
       // Their own switch going on doesn't lift the operator's off.
-      await store.features.setAgentAccess({ userId: user.id, on: true, at: at(3), audit: [] });
+      await store.features.setAgentAccess({ userId: user.id, on: true, at: at(3), audit: [], agentGrants: { audit: [] } });
       expect(await store.features.offs(user.id)).toHaveLength(1);
 
       await store.features.revoke({ ...revokeOf(personal.id, user.id, 4), feature: 'agent_access_off' });

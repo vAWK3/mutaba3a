@@ -72,7 +72,9 @@ describe('STORE_ACCESS', () => {
     // methods, which only /jobs and the operator's grant reach, on the unguarded store.
     const crossProfile = new Set(['expenseReceipts.editRates', 'expenseReceipts.unfinishedUploadsBefore', 'expenseReceipts.dropUnfinishedUpload', 'expenseReceipts.claimRead', 'expenseReceipts.releaseRead', 'expenseReceipts.releaseMovedRead', 'expenseReceipts.setContentHash', 'expenseReceipts.setThumbnail', 'expenseReceipts.listThumbnailBacklog', 'expenseReceipts.listUnhashed', 'expenseReceipts.getForJob', 'expenseReceipts.existingContentHashes', 'expenseReceipts.setFingerprint', 'expenseReceipts.findApprovedByFingerprint', 'expenseReceipts.finishRead', 'expenseReceipts.listPendingForSweep', 'expenseReceipts.markBacklogPending', 'expenseReceipts.listServerReadToReview', 'expenseReceipts.resetForReread', 'expenseReceipts.getUploadedBy', 'expenseReceipts.listAiBackfillCandidates', 'expenseReceipts.markAiPending', 'expenseReceipts.claimAiRead', 'expenseReceipts.releaseAiRead', 'expenseReceipts.finishAiRead', 'expenseReceipts.listAiPendingForSweep',
       // MUT-1647: the Home ask's count reads the person's own uploads across their profiles (sessionOnly, the session's own id).
-      'expenseReceipts.uploadedSuggestionsSince']);
+      'expenseReceipts.uploadedSuggestionsSince',
+      // MUT-2606: the person's own bell reads its receipts by event key, on any profile (sessionOnly).
+      'expenseReceipts.forBell']);
     const methods = entries.filter(([repo, method]) => expenseRepos.includes(repo) && !crossProfile.has(`${repo}.${method}`));
     expect(new Set(methods.map(([repo]) => repo))).toEqual(new Set(expenseRepos));
     for (const [repo, method, access] of methods) {

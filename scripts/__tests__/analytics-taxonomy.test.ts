@@ -582,6 +582,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.293.0': '01d207fd0e7a5d77d07af76a674add9c09ef39a44d676f3be51c903684307fbb',
   // MUT-2574: office_payroll_access_changed (on), portal only.
   '2.294.0': '33df2f41a401a46ba333349a80786ca72b7b0ce9bfeefe5d54af9bc6a3714712',
+  // MUT-2619: bell_marked_all_read.
+  '2.295.0': '2ba319e71b2c05f314258b18424ac8947f9d7223b83ef877115c735d40bd22eb',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1297,6 +1299,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       home_statement_tapped: ['ios', 'android'],
       bell_opened: ['portal', 'ios', 'android'],
       bell_item_opened: ['portal', 'ios', 'android'],
+      bell_marked_all_read: ['portal', 'ios', 'android'],
       // MUT-2005 integration: the epic's events (customer reminders, saved items, quote links, business papers, repeat schedules, phone picks).
       saved_item_picked: ['portal', 'ios', 'android'],
       cheque_bounce_sheet_opened: ['ios', 'android'],

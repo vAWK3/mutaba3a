@@ -10122,8 +10122,55 @@
       "bell": "התראות",
       "bellUnread": "התראות, יש חדש",
       "message": "הודעה מ־{accountant}",
-      "inquiry": "שאלה מ־{accountant} על מסמך",
+      "inquiry": "שאלה מ־{accountant}",
       "receiptDeleted": "הקבלה נמחקה",
+      "markAllRead": "סימון הכל כנקרא",
+      "money": {
+        "spent": {
+          "full": "הוצאה של {amount} אצל {party}",
+          "amount": "הוצאה של {amount}"
+        },
+        "bill": {
+          "full": "חשבונית ספק מ־{party}: {amount}",
+          "amount": "חשבונית ספק: {amount}"
+        },
+        "credit": {
+          "full": "חשבונית מס זיכוי מ־{party}: {amount}",
+          "amount": "חשבונית מס זיכוי: {amount}"
+        },
+        "toCheck": {
+          "full": "לבדיקה: {amount} אצל {party}",
+          "amount": "לבדיקה: {amount}",
+          "party": "מסמך מ־{party} לבדיקה",
+          "bare": "מסמך לבדיקה"
+        },
+        "awaiting": {
+          "full": "ממתין לאישור: {amount} אצל {party}",
+          "amount": "ממתין לאישור: {amount}"
+        },
+        "approved": {
+          "full": "אושרה: {amount} אצל {party}",
+          "amount": "אושרה: {amount}"
+        },
+        "returned": {
+          "full": "הוחזרה לתיקון: {amount} אצל {party}",
+          "amount": "הוחזרה לתיקון: {amount}"
+        },
+        "received": {
+          "full": "התקבלו {amount} מ־{party}",
+          "amount": "התקבלו {amount}"
+        },
+        "toReviewCount": {
+          "one": "מסמך אחד לבדיקה",
+          "two": "{count} מסמכים לבדיקה",
+          "other": "{count} מסמכים לבדיקה"
+        },
+        "readCount": {
+          "one": "קבלה אחת נקראה",
+          "two": "{count} קבלות נקראו",
+          "other": "{count} קבלות נקראו"
+        }
+      },
       "reminder": {
         "receipts_ready": "הקבלות נקראו",
         "receipts_asked": "התבקשו קבלות",

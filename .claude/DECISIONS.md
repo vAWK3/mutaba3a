@@ -13767,7 +13767,33 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** The documents are read through `issuing.list` page by page, so no new SQL can drift from the list, at a cost that grows with the matching documents (a row on MUT-2475). Under All and Written off a written-off invoice adds its whole amount, as its row shows it.
 
-## ADR-790: A feature is turned off for one person by a `<feature>_off` row (MUT-2621), 2026-12-26
+## ADR-790: The bell may name amounts, worked out per reader; lock screens still carry none (MUT-2619, epic MUT-2445; amends ADR-631), 2026-12-25
+
+**Status:** Accepted (Basel's decision, 2026-12-25).
+
+**Override log.** *What is replaced:* ADR-631 decision 4, "an item carries a name or a period key, never an amount", and the same line in ADR-788's rows. *Why:* Basel, 2026-12-25: the bell was a column of identical "Receipts read" rows; titles should be about the money. *What replaces it:* the table below.
+
+**Where an amount may appear**
+
+| Place | Amount and supplier or payer |
+|---|---|
+| `GET /v1/me/notifications` read by a signed-in person's session, and the bell, News and Waiting rows drawn from it | Allowed, in `money` only |
+| Push title, body and data, and anything a lock screen or widget shows | Never |
+| The stored `notification_events` row | Never |
+| Analytics, logs, Sentry | Never |
+| Accountant messages, inquiries and requests | Never (no message text either) |
+
+**Decisions.**
+1. **Decided per reader at read time**, with the role matrix that guards the record (`notifications/money.ts`): a SUBMITTER gets it only for their own expense or upload, never for a bill or a credit; someone who left the business gets no row; an accountant only while the grant is live.
+2. **Read from the live entry** (expense, bill, supplier credit, payment), so a correction shows corrected and a deleted entry is not stated. A receipt still to review is "to review", with an amount only when the reading is sure (OCR total at or above `RECEIPT_AI_RECHECK_THRESHOLD`, no AI read pending). An expense waiting for approval or refused is never "spent".
+3. **One shared rule.** The server sends the headline; portal and phone only word and format it (`moneyTitleKey`).
+4. **Receipts of one upload batch are one row** with `count` and no amount; reading it reads all of them.
+5. **Money received** is derived, not stored: posted payments on a business whose payments the person's role reads, recorded by someone else or by Malafat, not from a bank-statement Confirm, since they joined. Bell only, no push. Accountants and submitters get none. Old phones get it only with `X-Mutaba3a-Notices: money`. Read marks reuse the request read-receipt row (`money:<paymentId>`).
+6. **`POST /v1/me/notifications/read-all`** marks the caller's own: reminder rows, pending requests, money rows, and every unread accountant thread that lights the dot (the same mark Messages writes).
+
+**Consequences.** Building the list reads one record per row (at most 50), as approval rows already did; the dot on `/v1/me` adds one payments query. A money row is not pushed, so it is noticed when the app is open.
+
+## ADR-791: A feature is turned off for one person by a `<feature>_off` row (MUT-2621), 2026-12-26
 
 - **Decision:** off is its own row in `user_feature_grants`, not the revocation of anything, so it beats the server switch and any grant, and lifting it restores what was there. `FEATURE_REGISTRY` must name every feature (the type enforces it): `launch`, `per_person`, `deny` or `paid_add_on`; a `launch` feature with no switch and no `keptOff` is on.
 - **Why:** `invoice_inbox_off` and `agent_access_off` already worked this way, so people turned off through them stay off with no data migration.

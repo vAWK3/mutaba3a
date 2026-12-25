@@ -1,12 +1,20 @@
-import { useT } from '../../lib/i18n/core';
+import { useLanguage, useT } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { isolate } from '../pages/sharing/sharingRules';
-import { isReminderKind, type NotificationItem } from './notificationRules';
+import { isolateAmount } from '../../lib/utils';
+import type { Currency } from '../api/client';
+import { formatDecimal } from '../format/DecimalAmount';
+import { minorStringToDecimal } from '../format/minor';
+import { isReminderKind, moneyTitleKey, type NotificationItem } from './notificationRules';
 
-/** The row lines Basel approved (MUT-2061 copy, 2026-12-16); the accountant's name is the only data in them. The bell and News (MUT-2542) say the same. */
+/**
+ * The row lines Basel approved (MUT-2061 copy, 2026-12-16), and since MUT-2619 the ones that name the money. The bell and
+ * News (MUT-2542) say the same.
+ */
 export function useNotificationTitle(): (item: NotificationItem) => string {
   const t = useT();
   const tp = useTp();
+  const { language } = useLanguage();
   return (item) => {
     const accountant = isolate(item.subject ?? '');
     if (item.kind === 'request') return t('hosted.invites.request.title', { name: accountant }).trim();
@@ -14,6 +22,14 @@ export function useNotificationTitle(): (item: NotificationItem) => string {
     if (item.kind === 'inquiry') return t('hosted.notifications.inquiry', { accountant });
     // MUT-2606: the receipt behind a "Receipts read" row is gone
     if (item.target.deleted) return t('hosted.notifications.receiptDeleted');
+    // MUT-2619: several receipts read together say how many, never one of their amounts
+    if (item.reminderKind === 'receipts_ready' && (item.count ?? 1) > 1) return tp(`hosted.notifications.money.${item.money ? 'toReviewCount' : 'readCount'}`, item.count!);
+    const moneyKey = item.money ? moneyTitleKey(item.money) : null;
+    if (item.money && moneyKey) {
+      const { amountMinor, currency, party } = item.money;
+      const amount = amountMinor !== null && currency !== null ? isolateAmount(formatDecimal(minorStringToDecimal(amountMinor, currency as Currency), currency as Currency, language)) : '';
+      return t(moneyKey, { amount, party: isolate(party ?? '') });
+    }
     // MUT-2525: counts only; never an amount or the reason
     if (item.reminderKind === 'approvals_waiting') return tp('hosted.notifications.reminder.approvals_waiting', item.count ?? 1);
     if (item.reminderKind === 'expense_decided') return item.decision === 'REJECTED' ? t('hosted.notifications.reminder.expense_returned') : tp('hosted.notifications.reminder.expense_approved', item.count ?? 1);
