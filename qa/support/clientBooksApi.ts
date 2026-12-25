@@ -6,6 +6,7 @@ import { STORAGE } from './portalApi';
 import type { MessagesStub } from './messagesStub';
 import type { ConversationsStub } from './conversationsStub';
 import type { ReviewsStub } from './reviewsStub';
+import { waitingBody } from './waitingStub';
 
 /**
  * MUT-562: an in-memory API for the accountant's side of sharing (MUT-559/560/575's routes): the Client books desk,
@@ -412,6 +413,8 @@ export class ClientBooksApi {
     if (path.startsWith('/v1/clients/requests') || path.startsWith('/v1/clients/invites/') || path.startsWith('/v1/me/accountant-requests') || (this.options.requests && /^\/v1\/profiles\/[\w-]+\/accountants$/.test(path))) {
       return this.options.requests?.answer(method, path, body) ?? error(404, 'NOT_FOUND');
     }
+    // MUT-2542: nothing waits unless a spec brings its own answer (`extend`)
+    if (key === 'GET /v1/clients/waiting' || key === 'GET /v1/waiting') return json(waitingBody([]));
     if (key === 'GET /v1/operator/signup-reviews' && this.options.operator) return json({ data: [], nextCursor: null, stepUpUntil: null });
     // MUT-1385: the layout counts the support queue
     if (key === 'GET /v1/operator/support/threads' && this.options.operator) return json({ threads: [], nextCursor: null });

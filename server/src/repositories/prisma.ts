@@ -492,7 +492,7 @@ import { lockedShareOf, quoteFacts, QUOTE_STATUS_OF_FILTER, type QuoteStateFilte
 import { blocksCancel, isLive, paymentRequestFacts, referringToRequest, requestCoverRefusal, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePaymentInput, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
-import { acceptRefusal, changeRequestRefusal, roundRefusal, type QuoteRoundRow, type SentQuoteState } from '../issuing/quote-rounds.js';
+import { acceptRefusal, afterLast, changeRequestRefusal, roundRefusal, type QuoteRoundRow, type SentQuoteState } from '../issuing/quote-rounds.js';
 import { DOC_TYPE_RANK, NO_MONEY_DOC_TYPES, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { NO_SIGNALS, parseSwitches, withSwitches } from '../issuing/document-switches.js';
 import { subscriptionChangeAudit, subscriptionChanged } from './billing-audit.js';
@@ -3386,7 +3386,7 @@ export class PrismaLedgerStore implements LedgerStore {
         const accepted = (await tx.quoteAcceptance.count({ where: { quoteId: input.quoteId } })) > 0;
         const refused = changeRequestRefusal({ ...quote, accepted, requests: before.length });
         if (refused) return { kind: 'refused' as const, reason: refused };
-        return { kind: 'created' as const, request: await tx.quoteChangeRequest.create({ data: { ...input } }) };
+        return { kind: 'created' as const, request: await tx.quoteChangeRequest.create({ data: { ...input, createdAt: afterLast(before, input.createdAt) } }) };
       }),
     changeRequestsOf: async (organizationId, quoteIds) => {
       const out = new Map<string, QuoteChangeRequestRecord[]>();
