@@ -1,3 +1,9 @@
+## 2026-12-25 - Makhzan's plans are on sale from today, not 1 March 2027 (MUT-2571, BAR-207)
+- Why: Basel, 2026-12-25: sell immediately. The March day was a holding date while the prices could still change.
+- Changed: the engine's vendored catalog (2026-12-25.3). Prices are the same. Nothing can be bought until `BILLING_ENGINE` is on.
+- `before-release.md` gains the engine's own entry, with what turning it on needs; the Hebrew of MUT-2591 is approved.
+- Files: server/src/billing/engine/contract/{catalog,vendored}.json, docs/operations/before-release.md.
+
 ## 2026-12-25 - Settings rows: icons, no empty step, and a business's connected apps (MUT-2620)
 - Why: two rows had icons, Plan opened a page with one row, and Connected apps said nothing was connected while a business had Malafat, Mthool and Makhzan.
 - Changed: Settings rows carry icons from the product's set (not yet: Connect Claude and the quiet-days reminder, no icon fits). Plan opens the subscription (`/settings/plan` redirects to `?billing=true`); with the sidebar on, Close my account opens from the list. Connected apps lists apps acting in your name and apps connected to a business you own, with what each sees and changes.
