@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { ORG_A, emptyProfileRoutes, me, ok, profile, renderPortal, stubApi } from '../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 
@@ -66,6 +67,18 @@ describe('Matters', () => {
     expect(screen.queryByRole('button', { name: 'New matter' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add expense' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Open in Malafat' })).not.toBeInTheDocument();
+  });
+
+  it('an expense added from a matter carries it, and the picker heads Matters and Projects', async () => {
+    const user = userEvent.setup();
+    portal(`/p/${ORG_A}/matters?matter=${M1}`);
+    await user.click(await screen.findByRole('button', { name: 'Add expense' }));
+    const picker = await screen.findByRole('combobox', { name: 'Matter or project' });
+    await waitFor(() => expect(picker).toHaveValue('Matter: Second branch lease'));
+    await user.clear(picker);
+    const list = await screen.findByRole('listbox');
+    expect(within(list).getByRole('group', { name: 'Matters' })).toHaveTextContent('Second branch lease');
+    expect(within(list).getByRole('group', { name: 'Projects' })).toHaveTextContent('Office move');
   });
 
   it('keeps matters out of Projects', async () => {
