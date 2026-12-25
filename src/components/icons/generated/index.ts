@@ -130,6 +130,7 @@ export { TableIcon } from './TableIcon';
 export { TagIcon } from './TagIcon';
 export { TaxInvoiceIcon } from './TaxInvoiceIcon';
 export { TaxInvoiceReceiptIcon } from './TaxInvoiceReceiptIcon';
+export { TermsIcon } from './TermsIcon';
 export { ThemeDarkIcon } from './ThemeDarkIcon';
 export { ThemeLightIcon } from './ThemeLightIcon';
 export { ThemeSystemIcon } from './ThemeSystemIcon';

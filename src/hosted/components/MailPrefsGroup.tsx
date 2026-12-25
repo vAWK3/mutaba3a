@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { EmailIcon } from '../../components/icons/generated';
 import { useT } from '../../lib/i18n/core';
 import { trackMailPrefChanged } from '../analytics/mailAnalytics';
 import { trackSettingInfoOpened } from '../analytics/settingsAnalytics';
 import { api, type MailCategory } from '../api/client';
 import { InfoToggleHint } from './InfoToggleHint';
 import { MonthlySummaryRows } from './MonthlySummarySwitchRow';
+import { RowIcon } from './RowIcon';
 import { Unfold } from './Unfold';
 import { RowGroup, RowSwitch } from './YouRows';
 
@@ -50,13 +52,13 @@ export function MailPrefsGroup() {
       {ROWS.map(({ category, label }) => {
         const pending = change.isPending && change.variables?.category === category;
         const on = pending ? change.variables.on : prefs[category].on;
-        return <RowSwitch key={category} label={t(label)} sub={on ? undefined : t('hosted.mailPrefs.unsubscribed')} on={on} busy={pending} onToggle={() => change.mutate({ category, on: !prefs[category].on })} />;
+        return <RowSwitch key={category} lead={<RowIcon icon={EmailIcon} />} label={t(label)} sub={on ? undefined : t('hosted.mailPrefs.unsubscribed')} on={on} busy={pending} onToggle={() => change.mutate({ category, on: !prefs[category].on })} />;
       })}
       <MonthlySummaryRows />
       {weekly ? (
         <>
           <InfoToggleHint line={t('hosted.mailPrefs.info.marketingEmail')} label={t('hosted.settings.info.a11y')} onOpen={() => trackSettingInfoOpened('marketing_email')}>
-            <RowSwitch label={t('hosted.mailPrefs.kind.marketingEmail')} sub={productNewsOn ? undefined : t('hosted.mailPrefs.unsubscribed')} on={productNewsOn} busy={productNewsPending} onToggle={toggleProductNews} />
+            <RowSwitch lead={<RowIcon icon={EmailIcon} />} label={t('hosted.mailPrefs.kind.marketingEmail')} sub={productNewsOn ? undefined : t('hosted.mailPrefs.unsubscribed')} on={productNewsOn} busy={productNewsPending} onToggle={toggleProductNews} />
           </InfoToggleHint>
           <Unfold open={productNewsOn}>
             <div className="hp-you-child">
@@ -74,6 +76,7 @@ export function MailPrefsGroup() {
         </>
       ) : (
         <RowSwitch
+          lead={<RowIcon icon={EmailIcon} />}
           label={t('hosted.mailPrefs.kind.productNews')}
           sub={productNewsOn ? t('hosted.mailPrefs.productNewsSub') : t('hosted.mailPrefs.unsubscribed')}
           on={productNewsOn}

@@ -1,30 +1,34 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
 import { useLanguage, useT } from '../../lib/i18n/core';
-import { api, type ConnectedApp } from '../api/client';
-import { CONNECTED_APPS_KEY } from '../data/oauthQueries';
+import { api, ApiError, type BusinessApp, type ConnectedApp } from '../api/client';
+import { BUSINESS_APPS_KEY, CONNECTED_APPS_KEY } from '../data/oauthQueries';
 import { formatInstant } from '../format/dates';
-import { ErrorIcon } from '../../components/icons/generated';
+import { ErrorIcon, LinkIcon } from '../../components/icons/generated';
 import { Drawer } from './Drawer';
 import { MalafatMark } from './MalafatMark';
 import { QueryView } from './QueryView';
 import { useToast } from './Toast';
 
 /**
- * You › Account › Connected apps (MUT-596, ADR-254 D9): Malafat acting for the person, one row per firm, each with an
- * in-row Disconnect confirm (ConnectClaudeDrawer's pattern; no window.confirm). Disconnecting ends that firm's
- * connection at once; what Malafat recorded stays. AI agents stay in Connect Claude.
+ * Settings › Sign-in & security › Connected apps: two lists, told apart (MUT-2620). Apps acting in the person's name
+ * (MUT-596, ADR-254 D9: Malafat, one row per firm, each with an in-row Disconnect confirm, no window.confirm;
+ * disconnecting ends that firm's connection at once and what Malafat recorded stays), and apps connected to a business
+ * the person owns, each with those businesses and what it can do (read only: no session route ends one). AI agents stay
+ * in Connect Claude. The empty line shows only when both lists are empty.
  */
 export function ConnectedAppsDrawer({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const apps = useQuery({ queryKey: CONNECTED_APPS_KEY, queryFn: ({ signal }) => api.listConnectedApps(signal), retry: false });
+  const acting = useQuery({ queryKey: CONNECTED_APPS_KEY, queryFn: ({ signal }) => noneWhereOff(api.listConnectedApps(signal)), retry: false });
+  const business = useQuery({ queryKey: BUSINESS_APPS_KEY, queryFn: ({ signal }) => noneWhereOff(api.listBusinessApps(signal)), retry: false });
   const [failed, setFailed] = useState(false);
+  const data = acting.data && business.data ? { acting: acting.data.items, business: business.data.items } : undefined;
 
   return (
     <Drawer title={t('hosted.connectedApps.title')} onClose={onClose} closeLabel={t('common.close')}>
-      <QueryView queries={[apps]} data={apps.data}>
-        {(data) => (
+      <QueryView queries={[acting, business]} data={data}>
+        {(lists) => (
           <>
             {failed && (
               <div className="hp-banner hp-banner-error" role="alert">
@@ -32,19 +36,68 @@ export function ConnectedAppsDrawer({ onClose }: { onClose: () => void }) {
                 <span>{t('hosted.connect.revokeFailed')}</span>
               </div>
             )}
-            {data.items.length === 0 ? (
-              <p className="hp-muted">{t('hosted.connectedApps.empty')}</p>
-            ) : (
-              <ul className="hp-passkey-list">
-                {data.items.map((app) => (
-                  <ConnectedAppRow key={app.grantId} app={app} onFailed={setFailed} />
-                ))}
-              </ul>
+            {lists.acting.length === 0 && lists.business.length === 0 && <p className="hp-muted">{t('hosted.connectedApps.empty')}</p>}
+            {lists.acting.length > 0 && (
+              <section aria-label={t('hosted.connectedApps.acting')}>
+                <h3 className="hp-you-group-label">{t('hosted.connectedApps.acting')}</h3>
+                <ul className="hp-passkey-list">
+                  {lists.acting.map((app) => (
+                    <ConnectedAppRow key={app.grantId} app={app} onFailed={setFailed} />
+                  ))}
+                </ul>
+              </section>
+            )}
+            {lists.business.length > 0 && (
+              <section aria-label={t('hosted.connectedApps.business')}>
+                <h3 className="hp-you-group-label">{t('hosted.connectedApps.business')}</h3>
+                <ul className="hp-passkey-list">
+                  {lists.business.map((app) => (
+                    <BusinessAppRow key={app.app} app={app} />
+                  ))}
+                </ul>
+              </section>
             )}
           </>
         )}
       </QueryView>
     </Drawer>
+  );
+}
+
+/** A 404 is a server without that list (Malafat access switched off, or older): nothing to show from it. */
+async function noneWhereOff<T extends { items: unknown[] }>(list: Promise<T>): Promise<T | { items: [] }> {
+  try {
+    return await list;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return { items: [] };
+    throw error;
+  }
+}
+
+function BusinessAppRow({ app }: { app: BusinessApp }) {
+  const t = useT();
+  const { language } = useLanguage();
+  const list = new Intl.ListFormat(language, { style: 'short', type: 'conjunction' });
+  const areas = (write: boolean) => app.access.filter((a) => a.write === write).map((a) => t(`hosted.connectedApps.area.${a.area}`));
+  const sees = areas(false);
+  const changes = areas(true);
+  return (
+    <li className="hp-passkey-row">
+      {app.app === 'MALAFAT' ? <MalafatMark size={28} /> : <LinkIcon size={28} />}
+      <span className="hp-passkey-text">
+        <span className="hp-passkey-name">{t(`hosted.connectedApps.app.${app.app}`)}</span>
+        <span className="hp-option-sub">
+          {app.businesses.map((b, i) => (
+            <Fragment key={b.profileId}>
+              {i > 0 && ' · '}
+              <bdi dir="auto">{b.name}</bdi>
+            </Fragment>
+          ))}
+        </span>
+        {sees.length > 0 && <span className="hp-option-sub">{t('hosted.connectedApps.sees', { list: list.format(sees) })}</span>}
+        {changes.length > 0 && <span className="hp-option-sub">{t('hosted.connectedApps.changes', { list: list.format(changes) })}</span>}
+      </span>
+    </li>
   );
 }
 
@@ -99,6 +152,7 @@ function ConnectedAppRow({ app, onFailed }: { app: ConnectedApp; onFailed: (fail
       {confirming ? (
         <div className="hp-passkey-confirm" role="group" aria-labelledby={`${ids}-confirm`}>
           <p id={`${ids}-confirm`}>{t('hosted.connectedApps.confirm', { firm })}</p>
+          <p className="hp-muted">{t('hosted.connectedApps.stops', { firm })}</p>
           <div className="hp-passkey-actions">
             <Button ref={cancelRef} type="button" variant="secondary" size="sm" onClick={cancel}>
               {t('hosted.connectedApps.keep')}
@@ -115,6 +169,7 @@ function ConnectedAppRow({ app, onFailed }: { app: ConnectedApp; onFailed: (fail
             <span className="hp-passkey-name">
               {app.clientName} · <bdi dir="auto">{firm}</bdi>
             </span>
+            <span className="hp-option-sub">{t(app.scopes.includes('write') ? 'hosted.connectedApps.readsAndChanges' : 'hosted.connectedApps.readsOnly')}</span>
             <span className="hp-option-sub">{meta}</span>
           </span>
           <span className="hp-passkey-actions">

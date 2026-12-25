@@ -18,7 +18,7 @@ describe('hosted i18n', () => {
   });
 
   it('leaves no string in English: one with no Hebrew letter holds only names, units and codes that stay Latin', () => {
-    const LATIN_OK = /\{\w+\}|MTB3A|Malafat|Barmajiyat|WhatsApp|Claude|iPhone|Android|PDF|CSV|Excel|IBAN|English|Freelancer|Starter|Solo|Firm|p95|ms|LinkedIn|Instagram|Facebook|^X$|^A4$|^Letter$|^pt$/g;
+    const LATIN_OK = /\{\w+\}|MTB3A|Malafat|Mthool|Sondok|Barmajiyat|WhatsApp|Claude|iPhone|Android|PDF|CSV|Excel|IBAN|English|Freelancer|Starter|Solo|Firm|p95|ms|LinkedIn|Instagram|Facebook|^X$|^A4$|^Letter$|^pt$/g;
     const untranslated: string[] = [];
     const walk = (node: unknown, path: string) => {
       if (typeof node === 'string') {

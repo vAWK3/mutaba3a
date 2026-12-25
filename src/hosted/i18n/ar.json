@@ -6244,7 +6244,35 @@
       "keep": "إبقاء",
       "disconnected": "فُصل Malafat عن {firm}.",
       "unknownFirm": "مكتب لم يعد متصلًا",
-      "empty": "لا توجد تطبيقات تعمل باسمك."
+      "empty": "لا توجد تطبيقات متصلة.",
+      "acting": "تعمل باسمك",
+      "business": "متصلة بالمصلحة",
+      "sees": "يطّلع على: {list}",
+      "changes": "يعدّل: {list}",
+      "readsAndChanges": "يطّلع ويعدّل",
+      "readsOnly": "يطّلع فقط",
+      "stops": "يتوقف Malafat عن التصرف باسمك في {firm}.",
+      "app": {
+        "MALAFAT": "Malafat",
+        "MTHOOL": "Mthool",
+        "SONDOK": "Sondok",
+        "DOCS": "مخزن"
+      },
+      "area": {
+        "clients": "الزبائن",
+        "matters": "الملفات",
+        "agreements": "الاتفاقيات",
+        "payments": "الدفعات",
+        "attachments": "المرفقات",
+        "reports": "التقارير",
+        "activity": "النشاط",
+        "expenses": "المصاريف",
+        "employees": "الموظفين",
+        "business": "بيانات المصلحة",
+        "plan": "الاشتراك",
+        "books": "الدفاتر",
+        "hours": "ساعات الدوام"
+      }
     },
     "members": {
       "title": "الأعضاء",

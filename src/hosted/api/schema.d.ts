@@ -11632,7 +11632,7 @@ export interface paths {
         put?: never;
         /**
          * Mark all read (MUT-2619)
-         * @description BUSINESS_HOME only (404 off). Marks read everything that lights your dot: your reminder rows, requests, money received and unread accountant threads. Nobody else’s. Idempotent. Since 1.624.0-mut2619.
+         * @description BUSINESS_HOME only (404 off). Marks read everything that lights your dot: your reminder rows, requests, money received and unread accountant threads. Nobody else’s. Idempotent. Since 1.625.0-mut2619.
          */
         post: {
             parameters: {
@@ -76835,6 +76835,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/business-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Apps connected to the businesses you own (MUT-2620)
+         * @description Owners only: another member or an accountant of a business gets nothing for it. Since 1.624.0-mut2620.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Connected apps, each with its businesses */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessAppList"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or ACCOUNT_CLOSING */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/team/confirm/start": {
         parameters: {
             query?: never;
@@ -94181,7 +94238,7 @@ export interface components {
             /** @enum {string} */
             kind: "message" | "inquiry" | "request" | "reminder";
             /**
-             * @description MUT-2619: `money_received` (id `money:<paymentId>`; `money`; target `payment`) since 1.624.0-mut2619, left out for a phone that does not send `X-Mutaba3a-Notices: money`. MUT-2523: `invoices_arrived` (subject null; `count`; target `receipts`) since 1.614.0-mut2523, left out for a phone that does not send `X-Mutaba3a-Notices: invoices`. MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
+             * @description MUT-2619: `money_received` (id `money:<paymentId>`; `money`; target `payment`) since 1.625.0-mut2619, left out for a phone that does not send `X-Mutaba3a-Notices: money`. MUT-2523: `invoices_arrived` (subject null; `count`; target `receipts`) since 1.614.0-mut2523, left out for a phone that does not send `X-Mutaba3a-Notices: invoices`. MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
              * @enum {string|null}
              */
             reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | "member_joined" | "period_taken" | "invoices_arrived" | "money_received" | null;
@@ -94190,7 +94247,7 @@ export interface components {
             profileName: string | null;
             /** @description An accountant’s name (message, inquiry, request, and since MUT-2084 the `accountant_accepted` reminder) or a period key (`period_ready`, `receipts_asked`). Never an amount or a document’s text. */
             subject: string | null;
-            /** @description MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.605.0-mut2525. MUT-2523: how many invoices (`invoices_arrived`), since 1.614.0-mut2523. MUT-2619: how many receipts of one upload batch a `receipts_ready` row stands for (2 or more; absent for one), since 1.624.0-mut2619. */
+            /** @description MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.605.0-mut2525. MUT-2523: how many invoices (`invoices_arrived`), since 1.614.0-mut2523. MUT-2619: how many receipts of one upload batch a `receipts_ready` row stands for (2 or more; absent for one), since 1.625.0-mut2619. */
             count?: number;
             money?: components["schemas"]["NotificationMoney"];
             /**
@@ -94203,7 +94260,7 @@ export interface components {
             read: boolean;
             target: components["schemas"]["NotificationTarget"];
         };
-        /** @description MUT-2619: what the title says about money, worked out for this reader as the list is built. Absent: the plain title. Since 1.624.0-mut2619. */
+        /** @description MUT-2619: what the title says about money, worked out for this reader as the list is built. Absent: the plain title. Since 1.625.0-mut2619. */
         NotificationMoney: {
             /**
              * @description What the title says. `TO_CHECK` is a reading that is not recorded yet; `AWAITING_APPROVAL` and `RETURNED` are not in the books.
@@ -94218,7 +94275,7 @@ export interface components {
         };
         NotificationTarget: {
             /**
-             * @description MUT-2619: `payment` (with `profileId` and `paymentId`) for `money_received`, since 1.624.0-mut2619. MUT-2528: `people` (with `profileId`) for `member_joined`, since 1.606.0-mut2528: the business’s people. MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525.
+             * @description MUT-2619: `payment` (with `profileId` and `paymentId`) for `money_received`, since 1.625.0-mut2619. MUT-2528: `people` (with `profileId`) for `member_joined`, since 1.606.0-mut2528: the business’s people. MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525.
              * @enum {string}
              */
             type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers" | "budget" | "quote" | "expense" | "expense_queue" | "people" | "payment";
@@ -94242,7 +94299,7 @@ export interface components {
             deleted?: boolean;
             /**
              * Format: uuid
-             * @description MUT-2619: the payment of a `money_received` row. Since 1.624.0-mut2619.
+             * @description MUT-2619: the payment of a `money_received` row. Since 1.625.0-mut2619.
              */
             paymentId?: string;
         };
@@ -111830,6 +111887,25 @@ export interface components {
             connectedAt: string;
             /** Format: date-time */
             lastUsedAt: string | null;
+        };
+        BusinessAppList: {
+            items: {
+                /** @enum {string} */
+                app: "MALAFAT" | "MTHOOL" | "SONDOK" | "DOCS";
+                businesses: {
+                    /** Format: uuid */
+                    profileId: string;
+                    name: string;
+                    /** Format: date-time */
+                    connectedAt: string;
+                }[];
+                /** @description What the app can do in those businesses; `write` false: read only. */
+                access: {
+                    /** @enum {string} */
+                    area: "clients" | "matters" | "agreements" | "payments" | "attachments" | "reports" | "activity" | "expenses" | "employees" | "business" | "plan" | "books" | "hours";
+                    write: boolean;
+                }[];
+            }[];
         };
         TeamConfirmStarted: {
             /** Format: uri */

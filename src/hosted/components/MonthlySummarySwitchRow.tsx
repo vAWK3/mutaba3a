@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useT } from '../../lib/i18n/core';
 import { api } from '../api/client';
+import { EmailIcon } from '../../components/icons/generated';
+import { RowIcon } from './RowIcon';
 import { RowGroup, RowSwitch } from './YouRows';
 
 export const MONTHLY_SUMMARY_KEY = ['monthly-summary-mail'] as const;
@@ -40,7 +42,7 @@ export function MonthlySummaryRows() {
   const on = change.isPending && change.variables !== undefined ? change.variables : state.data.on;
   return (
     <>
-      <RowSwitch label={t('hosted.monthlySummary.row')} sub={t('hosted.monthlySummary.rowSub')} on={on} busy={change.isPending} onToggle={() => change.mutate(!state.data.on)} />
+      <RowSwitch lead={<RowIcon icon={EmailIcon} />} label={t('hosted.monthlySummary.row')} sub={t('hosted.monthlySummary.rowSub')} on={on} busy={change.isPending} onToggle={() => change.mutate(!state.data.on)} />
       {change.isError && (
         <p role="status" className="hp-you-row-note">
           {t('hosted.monthlySummary.saveFailed')}

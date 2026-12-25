@@ -2,7 +2,7 @@ import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A, OFFICE_B, office, type StubProfile } from '../../support/portal';
 import { FakeApi } from '../../support/portalApi';
-import { openYou, youRow } from '../../support/you';
+import { openYou } from '../../support/you';
 
 /**
  * MUT-702 Part B (ADR-288, wireframes v3): Subscribe with Solo, Business and Firm on sale, on the FakeApi's Starter seed
@@ -14,7 +14,6 @@ const CHECKOUT = /^\/v1\/billing\/checkout-session$/;
 
 async function seePlans(page: import('@playwright/test').Page, language: 'en' | 'ar' = 'en') {
   await openYou(page, 'plan');
-  await youRow(page, language === 'ar' ? 'الاشتراك' : 'Billing').click();
   await page.getByRole('button', { name: language === 'ar' ? 'اطّلع على برامج الاشتراك' : 'See plans' }).click();
   return page.getByRole('dialog', { name: language === 'ar' ? 'اشترك' : 'Subscribe' });
 }
@@ -107,7 +106,6 @@ const FIFTH = '55555555-5555-4555-8555-555555555555';
 
 async function openBilling(page: import('@playwright/test').Page, language: 'en' | 'ar' = 'en') {
   await openYou(page, 'plan');
-  await youRow(page, language === 'ar' ? 'الاشتراك' : 'Billing').click();
   return page.getByRole('dialog', { name: language === 'ar' ? 'الاشتراك' : 'Billing' });
 }
 

@@ -45,6 +45,12 @@ export async function openYou(page: Page, part: YouPart = 'account'): Promise<vo
   if ((await island.getAttribute('aria-current')) === 'page' && !(await list.isVisible())) await page.goto(page.url().replace(/\/settings\/.*$/, '/settings'));
   await expect(list).toBeVisible();
   const group = PART_GROUP[part];
+  // MUT-2620: Plan is the one row of the list that is a button: it opens the subscription over Settings.
+  if (part === 'plan') {
+    await list.getByRole('button', { name: /^(Plan|الاشتراك|מינוי)/ }).click();
+    await expect(page).toHaveURL(/[?&]billing=true/);
+    return;
+  }
   if (group) {
     const row = list.locator(`a[href*="/settings/${group}"]`);
     await row.click();
@@ -58,7 +64,10 @@ export async function openYou(page: Page, part: YouPart = 'account'): Promise<vo
  */
 export async function openYouEnd(page: Page): Promise<void> {
   await openYou(page, 'app');
-  await page.locator('nav.hp-settings-list a[href*="/settings/end"]').click();
+  // MUT-2620: with the sidebar on, Sign out and Close my account are on the list itself; nothing to open.
+  const row = page.locator('nav.hp-settings-list a[href*="/settings/end"]');
+  if (!(await row.count())) return;
+  await row.click();
   await expect(page).toHaveURL(/\/settings\/end/);
 }
 
