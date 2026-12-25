@@ -4,7 +4,7 @@
 - Added: suggestions from three full months of logged entries, each with what it is based on; costs once a year to tick, by country, without amounts. One put away, or whose item was removed, stays away.
 - Added: `thisMonth.logged`, what was really logged for an item this month, so a plan never counts both.
 - Added (MUT-2463, ADR-778): `GET /v1/year-outlook`: the 12 months after this one, what each needs and leaves, the income the year needs, tight months with their causes, what an owner should take each month, and ranges with reasons where history is short or patchy.
-- Setting: `YOUR_YEAR` / Terraform `your_year`, false; `your_year` in `/v1/me`. Migration `20261225050000_mut2462_regular_items`, additive. API 1.614.0-mut2463. Records file format 51.
+- Setting: `YOUR_YEAR` / Terraform `your_year`, false; `your_year` in `/v1/me`. Migration `20261225050000_mut2462_regular_items`, additive. API 1.615.0-mut2463. Records file format 51.
 - Files: server/src/regular-items/**, server/src/routes/{regular-items,own-you,savings-goals}.ts, server/src/repositories/{memory,prisma}-regular-items.ts, server/src/budgets/{suggest,read}.ts.
 
 ## 2026-12-25 - You's Home opens on the goal (MUT-2455 piece 3, epic MUT-2445, ADR-775), behind `portal_nav` and `savings_goals`
@@ -24,6 +24,12 @@
 - Analytics 2.289.0: the portal emits the eight goal events; `more_item_opened` gains `goal` and `set_aside`, `quick_entry_completed` gains `set_aside`.
 - No API change, no migration. QA `portal.goals.{set-aside,arabic}` written, not run.
 - Files: src/hosted/pages/goals/**, src/hosted/components/goals/**, src/hosted/data/goal*.ts, src/hosted/router.tsx, src/hosted/shell/**, docs/analytics/events.json, qa/**.
+
+## 2026-12-25: MUT-2523, invoice copies arrive and are told once (server part, epic MUT-2509, ADR-781)
+- `GET /v1/waiting` has `invoice_copy` as its own source under Check; the portal shows it as the Invoices group.
+- Owners get `invoices_arrived` (push and bell) once a batch when copies arrive by email; silent, 15-minute grouping, draft words in ar, en, he.
+- API 1.614.0-mut2523, analytics 2.290.0, moments 1.21.0. No migration, no flag.
+- Why: a business that issues elsewhere closes the month in one list. Files: `server/src/income-invoices/arrival-notice.ts`, `server/src/waiting/profile-sources.ts`, `server/src/push/*`, `src/hosted/pages/waiting/*`, `src/hosted/notifications/*`.
 
 ## 2026-12-25 - An HR app files approved months of hours to the accountant (MUT-2431 server part, epic MUT-1747, ADR-780), off
 - Why: Mthool's approved month has to reach the business's accountant (MTHOOL-38), and Mthool has to hear when the payslip is filed and paid, without the business reading a figure.

@@ -10037,7 +10037,12 @@
         },
         "expense_returned": "ההוצאה הוחזרה לתיקון",
         "member_joined": "מישהו הצטרף אל {client}",
-        "period_taken": "התקבל אצל רואה החשבון"
+        "period_taken": "התקבל אצל רואה החשבון",
+        "invoices_arrived": {
+          "one": "התקבלה חשבונית",
+          "two": "התקבלו {count} חשבוניות",
+          "other": "התקבלו {count} חשבוניות"
+        }
       }
     },
     "budget": {

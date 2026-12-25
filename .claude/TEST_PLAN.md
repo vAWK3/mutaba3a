@@ -7327,3 +7327,8 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - `requests/__tests__/requestRules.test.ts` (names, body, what a document offers, WhatsApp without a code, every 409 reason) and `Requests.test.tsx` (tab hidden where off, ask, link and code kept nowhere, replace warning, add all, send back, cancel, new link, read-only, the desk).
 - `server/src/__tests__/routes-document-requests.test.ts`: `doc_request_sent` once, `doc_request_completed` on the webhook, on opening, and after a lost answer.
 - release-qa: `portal.document-requests.ask-email|ask-link|follow|desk`, on `qa/support/documentRequestsStub.ts`.
+
+## MUT-2523: invoice copies arrive, server part (2026-12-25, ADR-781)
+- `server/src/__tests__/routes-invoice-arrivals.test.ts`: ten mails in a minute are one notification and one row, an hour apart two, nothing for an upload, the phone's `invoices` header, the three languages, the `invoice_copy` source with `/v1/review` unchanged.
+- Portal: `WaitingPage.test.tsx` (the Invoices group opens in To review), `notificationRules.test.ts`.
+- release-qa: `portal.waiting.invoice-copies`, written, not run.

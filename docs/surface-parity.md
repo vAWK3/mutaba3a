@@ -18,6 +18,7 @@ How to read this file:
 - **Approval notices (MUT-2525, ADR-767):** with `approval_notices` on, both bells get the two rows and the push reaches phones; the phone opens them and offers the switch from MUT-2526 (`gap: phone` until then). The portal has no web push.
 - **Someone joined (MUT-2528, ADR-771):** the portal’s bell shows the row and the phone gets the push; the phone shows the row, the welcome after accepting and the firm invite link from MUT-2528’s phone part (`gap: phone` until then). The portal has no web push.
 - **Books by month (MUT-2519, ADR-773):** a phone screen (`gap: phone` until its phone part); the portal has no such page and is not planned to by this ticket. The portal’s bell shows “Taken by your accountant”; the phone gets the push, and the row from its phone part.
+- **Invoices from another program (MUT-2523, ADR-781):** Waiting for you shows invoice copies as their own group, Invoices, under Check on both surfaces’ server answer; the phone draws them under Documents, with the one-by-one run, from its phone part (`gap: phone` for the run until then; the portal reviews them in To review as before). The notice that copies arrived is the phone’s push and, on both, the bell’s row.
 - Decision: ADR-744 in `.claude/DECISIONS.md`.
 - Confluence copy (summary, every gap, the both-surface actions, open questions): https://barmajiyat.atlassian.net/wiki/spaces/MTB3A/pages/46792705 . Update it in the same change as this file.
 

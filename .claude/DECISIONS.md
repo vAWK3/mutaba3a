@@ -557,11 +557,12 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-772 | A push makes a sound only when a person is waiting; several of one kind arrive as one (MUT-2514, epic MUT-2509; amends ADR-350 and ADR-559), 2026-12-25 | Accepted (planner's plan and correction on MUT-2514). Server part built. For everyone, no flag. Number re-checked at merge. | 2026-12-25 |
 | ADR-773 | Books by month is today's period record; any ended month can be handed over, and the owner hears when it is taken (MUT-2519, epic MUT-2509; amends ADR-343), 2026-12-25 | Accepted (planner's plan on MUT-2519). Server part built. The notice's text is a draft for Basel. Number re-checked at merge. | 2026-12-25 |
 | ADR-774 | Documents asked for through Makhzan: the client's rows, the office's to see; a webhook only leaves work for a sweep (MUT-2398, epic MUT-1840; completes ADR-766), 2026-12-25 | Accepted (build plan in Makhzan's `docs/build/release-1.md` section 5; Basel, 2026-12-22 and 2026-12-24). Server part built, off without its settings. Number r… | 2026-12-25 |
-| ADR-775 | You is a sidebar of its own, always in the switcher; Goals and the new Home come before Your year (MUT-2455, epic MUT-2445; amends ADR-638 d4 and ADR-757) | Accepted (Basel, 2026-12-25) | 2026-12-25 |
-| ADR-776 | Goals on the portal is one page on You; the server keeps the plan, the page only previews it (MUT-2461, epic MUT-2445; builds on ADR-750, ADR-775) | Accepted (Basel, 2026-12-25) | 2026-12-25 |
+| ADR-775 | You is a sidebar of its own, always in the switcher; Goals and the new Home come before Your year (MUT-2455, epic MUT-2445; amends ADR-638 d4 and ADR-757), 2026-12-25 | Accepted (Basel, 2026-12-25). Behind `portal_nav`. | 2026-12-25 |
+| ADR-776 | Goals on the portal is one page on You; the server keeps the plan, the page only previews it (MUT-2461, epic MUT-2445; builds on ADR-750, ADR-775), 2026-12-25 | Accepted (Basel, 2026-12-25: the page as drawn with Home A). Behind `portal_nav` and `savings_goals`. New Arabic and Hebrew words are drafts until he approves … | 2026-12-25 |
 | ADR-777 | What is regular on You has its own small table; suggestions are read, not stored (MUT-2462, epic MUT-2447; overrides ADR-748 d9 on You) | Accepted for the server, off | 2026-12-25 |
 | ADR-778 | The next 12 months are computed on read, and what isn't known is a range with its reason (MUT-2463, epic MUT-2447; builds on ADR-750, ADR-777) | Accepted for the server, off | 2026-12-25 |
-| ADR-780 | An approved month of hours is filed to one accountant's access, sealed, and never shown to the business (MUT-2431, epic MUT-1747; builds on ADR-395, ADR-396, ADR-518, ADR-547, ADR-565, ADR-628), 2026-12-25 | Accepted (Basel's decisions of 2026-12-25; server built, off). The number is re-checked at merge. | 2026-12-25 |
+| ADR-780 | An approved month of hours is filed to one accountant's access, sealed, and never shown to the business (MUT-2431, epic MUT-1747; builds on ADR-395, ADR-396, ADR-518, ADR-547, ADR-565, ADR-628), 2026-12-25 | Accepted (Basel, 2026-12-25). The server is built behind `PAYROLL_HOURS`, off. The number is re-checked at merge. | 2026-12-25 |
+| ADR-781 | Invoice copies are their own source on Waiting for you, and their owners are told once a batch (MUT-2523, epic MUT-2509; amends ADR-758 and ADR-531), 2026-12-25 | Accepted (planner's plan on MUT-2523). Server part built. The notice's text is a draft for Basel. Number re-checked at merge. | 2026-12-25 |
 <!-- index:end -->
 
 ---
@@ -13580,3 +13581,16 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - A month sent to another accountant carries no earlier figures: the new one never saw them.
 - The digest is keyed from `PAYROLL_PII_KEY`, like the seal. Changing that key makes filed months unreadable and the same figures read as other ones, so months must be filed again under a higher version.
 - The repository is refused to every principal by the store guard (`operator`), figures included; `payroll/hours/` runs beneath it and holds the readers' rule itself (`readers.ts`), which MUT-2575 uses.
+
+## ADR-781: Invoice copies are their own source on Waiting for you, and their owners are told once a batch (MUT-2523, epic MUT-2509; amends ADR-758 and ADR-531), 2026-12-25
+
+**Status:** Accepted (planner's plan on MUT-2523). Server part built. The notice's text is a draft for Basel. Number re-checked at merge.
+
+**Decision.**
+1. `GET /v1/waiting` lists invoice copies as the source `invoice_copy`, filter Check, apart from `review`. The total, `/v1/review` and its counts do not change. A row's id is `invoice_copy:<id>` and opens the same `invoice:<id>` item.
+2. Copies filed from an email (the copies address, held mail released by the sweep, a mail's body filed as one item) tell every owner: the kind `invoices_arrived`, push and bell, silent, with a count and nothing else. A file the person adds sends nothing.
+3. Grouped as questions about a document are: the count is the emailed copies of the last 15 minutes still to review, the phone's notification is replaced, the bell keeps one row per batch.
+4. It is **not stopped** by the one-a-day push limit (the new count must land, and a later batch is new), but is **counted** in it, as a document question is. Quiet hours, the document-notices switch and the operator's moment switch stop the push; the bell row is kept.
+5. Not behind `PHONE_NAV` (the ticket: with the flag off, only this changes), and no flag of its own. A phone gets the bell row only with `X-Mutaba3a-Notices: invoices`; its target is `receipts`.
+
+**Override log.** **ADR-531** (one push a day): `invoices_arrived` passes a spent limit. *Why:* the ticket's "the new one replaces the last with the new count" cannot work if the second push is dropped.

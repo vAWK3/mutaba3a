@@ -16,7 +16,7 @@ export type WaitingFilter = (typeof WAITING_FILTERS)[number];
 
 /** Every source, in the order its group is drawn inside its filter. */
 export const WAITING_SOURCES = [
-  'review', 'sent_back', 'cheque_intake', 'form_101', 'books_check',
+  'review', 'invoice_copy', 'sent_back', 'cheque_intake', 'form_101', 'books_check',
   'expense_approval', 'handover', 'accountant_request', 'budget',
   'vat_period', 'period_request', 'to_issue', 'to_attach', 'quote_changes_asked', 'quote_accepted', 'allocation_hold', 'needs_receipt', 'month_not_closed',
   'bill', 'cheque_out', 'cheque_in',
