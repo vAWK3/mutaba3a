@@ -17,11 +17,12 @@ npm run prisma:migrate:deploy
 npm run dev                     # http://localhost:8787
 ```
 
-Provision a firm and its first key (the secret prints once):
+Provision a firm and its first key (the secret prints once). Every firm has one owner (MUT-2651), so make that
+person's account first (`provision:user`, below):
 
 ```bash
 MUTABA3A_ADMIN_TOKEN=$(grep MUTABA3A_ADMIN_TOKEN .env | cut -d= -f2) \
-  npm run provision -- --name "Sader Law Firm" --currency ILS --timezone Asia/Jerusalem
+  npm run provision -- --name "Sader Law Firm" --owner nour@firm.ps --currency ILS --timezone Asia/Jerusalem
 ```
 
 Then from Malafat, Settings › Money & Mutaba3a › Connect, paste the secret.

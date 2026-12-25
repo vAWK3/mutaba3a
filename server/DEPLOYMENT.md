@@ -401,10 +401,11 @@ or chat.
 
 ```bash
 npm run provision -- --url "$URL" \
-  --name "Sader Law Firm" --currency ILS --timezone Asia/Jerusalem --key-name "Malafat"
+  --name "Sader Law Firm" --owner nour@firm.ps --currency ILS --timezone Asia/Jerusalem --key-name "Malafat"
 ```
 
-Output: `organization sader-law-firm = <uuid>` and the key
+`--owner` is the firm's owner (MUT-2651): an account that already exists (§5 `provision:user`, without
+`--organization-id`). Output: `organization sader-law-firm = <uuid>` and the key
 `mut_live_<prefix>_<secret>`. The key carries every scope Malafat needs;
 `GET /v1/integration` will report `missingScopes: []`.
 
@@ -470,7 +471,7 @@ the rest, shows a summary and confirms before calling the API:
 
 ```bash
 make create user        # a person with their personal profile; may join an existing firm
-make create business    # a new firm (§4, key optional: `provision --no-key`), then its first person
+make create business    # its owner, then the new firm (§4, key optional: `provision --no-key`)
 ```
 
 Both are `server/scripts/provision-account.sh user|business`.

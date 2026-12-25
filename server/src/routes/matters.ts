@@ -11,7 +11,7 @@ import { errorResponses } from './shared.js';
 
 const PERSON_ONLY = [{ session: [] }, { deviceSession: [] }];
 
-/** GET /v1/matters (MUT-2612, ADR-792): Malafat's matters, apart from projects, with their money. */
+/** GET /v1/matters (MUT-2612, ADR-793): Malafat's matters, apart from projects, with their money. */
 export function matterRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   app.openapi(
@@ -21,7 +21,7 @@ export function matterRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Matters'],
       summary: 'Malafat matters with their fee, collected, to collect and expenses',
       description:
-        'MUT-2612 (ADR-792). Every matter of the profile (active and archived) with its figures per currency, never summed. `state` null = this profile has no matters and the list is empty. `url` opens the matter in Malafat: only while connected, on a matter Malafat has, once Malafat sent its address. Since 1.627.0-mut2612.',
+        'MUT-2612 (ADR-793). Every matter of the profile (active and archived) with its figures per currency, never summed. `state` null = this profile has no matters and the list is empty. `url` opens the matter in Malafat: only while connected, on a matter Malafat has, once Malafat sent its address. Since 1.628.0-mut2612.',
       security: PERSON_ONLY,
       middleware: [requireScope('projects:read'), requireScope('summaries:read'), requireScope('expenses:read')] as const,
       responses: { 200: { description: 'The matters', content: { 'application/json': { schema: MatterListSchema } } }, ...errorResponses },

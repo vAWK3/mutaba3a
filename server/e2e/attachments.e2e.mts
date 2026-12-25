@@ -21,7 +21,7 @@ if (!DATABASE_URL) {
 }
 const store = PrismaLedgerStore.connect(DATABASE_URL);
 const storage = new MemoryAttachmentStorage();
-const app = createApp({ store, logger: createLogger('silent'), rateLimiter: new SlidingWindowRateLimiter(1000), adminToken: ADMIN, keyEnvironment: 'test', version: 'e2e-attachments', attachments: storage, attachmentUrlTtlSeconds: 120 });
+const app = createApp({ store, logger: createLogger('silent'), rateLimiter: new SlidingWindowRateLimiter(1000), adminToken: ADMIN, keyEnvironment: 'test', version: 'e2e-attachments', requireFirmOwner: false, attachments: storage, attachmentUrlTtlSeconds: 120 });
 
 let passed = 0; const failures: string[] = [];
 const check = (name: string, ok: boolean, detail?: unknown) => { if (ok) { passed++; console.log(`PASS  ${name}`); } else { failures.push(name); console.log(`FAIL  ${name} — ${JSON.stringify(detail)}`); } };

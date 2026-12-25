@@ -11,7 +11,7 @@ import { Drawer } from './Drawer';
 import { usePendingPicks } from './usePendingPicks';
 
 /**
- * MUT-2612 (ADR-792, ux.md A): New matter asks its name and customer. With `matter`, it renames one Malafat doesn't have
+ * MUT-2612 (ADR-793, ux.md A): New matter asks its name and customer. With `matter`, it renames one Malafat doesn't have
  * yet (the server refuses one it has).
  */
 export function MatterFormDrawer({ profileId, matter, onClose, onSaved }: { profileId: string; matter?: Project; onClose: () => void; onSaved: (matter: Project) => void }) {

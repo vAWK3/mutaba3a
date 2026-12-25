@@ -7,7 +7,7 @@ import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useMatters } from '../../data/projectQueries';
 import { DecimalAmount } from '../../format/DecimalAmount';
 
-/** MUT-2612 (ADR-792): the customer's own matters; a row opens it on the Matters page. */
+/** MUT-2612 (ADR-793): the customer's own matters; a row opens it on the Matters page. */
 export function ClientOfficeMatters({ profileId, customerId }: { profileId: string; customerId: string }) {
   const { t } = useLanguage();
   const navigate = useNavigate();

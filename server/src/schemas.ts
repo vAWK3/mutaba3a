@@ -95,7 +95,10 @@ export const OrganizationSchema = z
   .openapi('Organization');
 
 /** MUT-300 (ADR-099): the organization as the admin routes answer it. MUT-960 removed its firm block (the flag is retired). */
-export const AdminOrganizationSchema = OrganizationSchema.extend({}).openapi('AdminOrganization');
+export const AdminOrganizationSchema = OrganizationSchema.extend({
+  /** MUT-2651 (ADR-792): the named owner of a firm nobody created; null on every profile a person created, and on a firm still without one. */
+  firmOwnerUserId: z.string().uuid().nullable(),
+}).openapi('AdminOrganization');
 
 /** MUT-300 (ADR-099): a member's role in a firm. Read only while the organization's firm features are on. */
 export const MembershipRoleSchema = z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']).openapi('MembershipRole');
@@ -188,7 +191,7 @@ export const BindIntegrationResponseSchema = z
   })
   .openapi('BindIntegrationResponse');
 
-/** MUT-2612 (ADR-792): where one matter opens in Malafat. */
+/** MUT-2612 (ADR-793): where one matter opens in Malafat. */
 export const MatterLinkRequestSchema = z
   .object({
     template: z
@@ -263,6 +266,7 @@ export const CreateOrganizationRequestSchema = z
       .optional(),
     defaultCurrency: CurrencySchema,
     timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }),
+    ownerEmail: z.string().email().optional().openapi({ description: 'MUT-2651 (ADR-792): the active account that owns the new firm. Required: without it 422 reason OWNER_REQUIRED, and an address with no active account is 422 reason OWNER_NOT_FOUND. The person joins as OWNER. Since 1.627.0-mut2651.' }),
   })
   .openapi('CreateOrganizationRequest');
 
@@ -1706,6 +1710,11 @@ export const HostedProfileSchema = z
       .array(z.object({ userId: z.string().uuid(), name: z.string().nullable(), email: z.string(), creator: z.boolean() }).openapi('ProfileOwner'))
       .nullable(),
     /**
+     * MUT-2651 (ADR-792): sent (true) to the owners of a firm nobody created in MTB3A, where `creator` marks its named
+     * owner. Closing that owner's account never deletes it. Additive since 1.627.0-mut2651.
+     */
+    keptOnAccountClose: z.boolean().optional(),
+    /**
      * MUT-1098 (ADR-387): the profile's owner invites, oldest first, listed to every owner; only the main owner (`creator`)
      * invites, cancels or dismisses. `pending` holds a seat; `declined` and `ended` (expired) hold none and stay until
      * dismissed. Null on a profile you don't own, one that can't be co-owned, and while the server's OWNER_INVITES is
@@ -1734,7 +1743,7 @@ export const HostedProfileSchema = z
     managedInMalafat: z.boolean(),
     /** MUT-1899 (ADR-662): a Malafat-synced profile whose money MTB3A owns (the operator's per-profile switch): the portal offers income, clients and matters reads there. Additive since 1.479.0-mut1899. */
     moneyInMtb3a: z.boolean(),
-    /** MUT-2612 (ADR-792): Malafat's matters on this profile; null = none, and the client never says "matter" for them. */
+    /** MUT-2612 (ADR-793): Malafat's matters on this profile; null = none, and the client never says "matter" for them. */
     matters: z
       .object({
         state: z.enum(['CONNECTED', 'DISCONNECTED']),
@@ -1742,7 +1751,7 @@ export const HostedProfileSchema = z
         canCreate: z.boolean().openapi({ description: 'A new matter may be made here (POST /v1/projects with isMatter).' }),
       })
       .nullable()
-      .openapi({ description: 'MUT-2612. Additive since 1.627.0-mut2612.' }),
+      .openapi({ description: 'MUT-2612. Additive since 1.628.0-mut2612.' }),
     /** MUT-300: the caller's role while `firm` is true; null otherwise. Additive since 1.41.0-mut300. MUT-305 (R1): also on a firm whose members Malafat syncs, since roles apply there. */
     role: MembershipRoleSchema.nullable(),
     /** MUT-307: a submitter's expense waits for approval here (the owner's switch; MUT-960: a per-profile setting). Additive since 1.290.0-mut307. */
@@ -4118,7 +4127,7 @@ export const ProjectSchema = z
     startOn: IsoDateSchema.nullable().openapi({ description: 'MUT-1456: informational; no entry joins by date. Additive since 1.329.0-mut1456.' }),
     endOn: IsoDateSchema.nullable().openapi({ description: 'MUT-1456: informational, never before startOn. Additive since 1.329.0-mut1456.' }),
     notes: z.string().nullable().openapi({ description: 'MUT-1456. Additive since 1.329.0-mut1456.' }),
-    isMatter: z.boolean().openapi({ description: "MUT-2612 (ADR-792): a Malafat matter; false = a project. A matter with no MALAFAT externalReference is not in Malafat yet. Additive since 1.627.0-mut2612." }),
+    isMatter: z.boolean().openapi({ description: "MUT-2612 (ADR-793): a Malafat matter; false = a project. A matter with no MALAFAT externalReference is not in Malafat yet. Additive since 1.628.0-mut2612." }),
     externalReference: ExternalReferenceSchema.nullable(),
     version: z.number().int().min(1),
     createdAt: z.string().datetime(),
@@ -4140,7 +4149,7 @@ export const CreateProjectRequestSchema = z
     endOn: IsoDateSchema.optional(),
     notes: projectNotes.optional(),
     externalReference: ExternalReferenceSchema.optional(),
-    /** MUT-2612 (ADR-792): a person makes a matter for Malafat (needs a customer; a profile connected to Malafat whose money MTB3A owns, else 422 MATTERS_UNAVAILABLE). Malafat's key always makes matters. Since 1.627.0-mut2612. */
+    /** MUT-2612 (ADR-793): a person makes a matter for Malafat (needs a customer; a profile connected to Malafat whose money MTB3A owns, else 422 MATTERS_UNAVAILABLE). Malafat's key always makes matters. Since 1.628.0-mut2612. */
     isMatter: z.boolean().optional(),
     /** MUT-1899 (ADR-662 d3): with `externalReference`, on a profile whose money MTB3A owns: adopt this existing entity instead of creating one (409 ALREADY_LINKED when it has a Malafat reference; 422 LINK_NOT_ALLOWED elsewhere). An API key only. Since 1.480.0-mut1899. */
     linkTo: z.string().uuid().optional(),
@@ -4220,14 +4229,14 @@ export const ListProjectsQuerySchema = z.object({
    * MUT-1456 (ADR-475): matters (default) = projects with a customer and a currency, the list Malafat and phone builds
    * before projects read; all = every project; no-customer = only projects with no customer.
    */
-  kind: z.enum(['matters', 'all', 'no-customer', 'projects', 'malafat']).default('matters').openapi({ description: "MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. MUT-2612 (since 1.627.0-mut2612): projects = not a Malafat matter; malafat = Malafat matters. Malafat's key only ever lists matters." }),
+  kind: z.enum(['matters', 'all', 'no-customer', 'projects', 'malafat']).default('matters').openapi({ description: "MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. MUT-2612 (since 1.628.0-mut2612): projects = not a Malafat matter; malafat = Malafat matters. Malafat's key only ever lists matters." }),
   customerId: uuid.optional(),
   currency: CurrencySchema.optional(),
   provider: ProviderSchema.default('MALAFAT'),
   externalId: z.string().min(1).max(128).optional(),
 });
 
-/** MUT-2612 (ADR-792): a matter with its money. */
+/** MUT-2612 (ADR-793): a matter with its money. */
 export const MatterSchema = ProjectSchema.extend({
   customerName: z.string().nullable(),
   inMalafat: z.boolean().openapi({ description: 'false = made here and Malafat has not linked it yet.' }),

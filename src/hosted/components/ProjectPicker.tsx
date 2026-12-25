@@ -60,7 +60,7 @@ export function ProjectPicker({ profileId, customerId, value, onChange, placehol
   const createProject = useCreateProject(profileId);
   const [inputValue, setInputValue] = useState('');
   const prevValue = useRef(value);
-  // MUT-2612 (ADR-792): where the profile has Malafat's matters, the list is two headed groups and the pick says which
+  // MUT-2612 (ADR-793): where the profile has Malafat's matters, the list is two headed groups and the pick says which
   const matters = v2 ? (openProfile?.matters ?? null) : null;
   const shown = useCallback((project: Project) => (matters ? t(project.isMatter ? 'hosted.mattersPage.picked' : 'hosted.mattersPage.pickedProject', { name: project.name }) : project.name), [matters, t]);
 

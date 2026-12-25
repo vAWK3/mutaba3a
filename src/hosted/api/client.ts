@@ -1600,7 +1600,7 @@ export const api = {
     request<DigitalConsents>('GET', '/v1/issuing/document-consents', { profileId, query: { email } }),
   customer: (profileId: string, customerId: string) =>
     request<Get<'/v1/customers/{customerId}'>>('GET', `/v1/customers/${encodeURIComponent(customerId)}`, { profileId }),
-  /** MUT-2612 (ADR-792): Malafat's matters, apart from projects. */
+  /** MUT-2612 (ADR-793): Malafat's matters, apart from projects. */
   matters: (profileId: string) => request<Get<'/v1/matters'>>('GET', '/v1/matters', { profileId }),
   projects: (profileId: string, query: Query<'/v1/projects'> = {}) =>
     request<Get<'/v1/projects'>>('GET', '/v1/projects', { profileId, query }),

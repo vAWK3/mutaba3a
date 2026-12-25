@@ -7,7 +7,7 @@ import { spendCreditsBetween, withSpendCredits } from '../summaries/spend-credit
 import { matterFigures, type MatterCurrencyFigures } from './figures.js';
 
 /**
- * MUT-2612 (ADR-792): every matter of a profile with its figures, in one call. The profile's Owed, agreements and
+ * MUT-2612 (ADR-793): every matter of a profile with its figures, in one call. The profile's Owed, agreements and
  * expenses are read once and shared out; only Received and a fee's parts are read per matter.
  */
 export async function listMatters(store: LedgerStore, organization: Organization, today: string) {

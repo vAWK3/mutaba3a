@@ -1,3 +1,9 @@
+## 2026-12-26 - Every firm has one owner (MUT-2651, ADR-792)
+- Why: firms made by an operator or Malafat had no owner, so nobody could be told apart from the other partners.
+- Changed: `firmOwnerUserId`, kept by a database trigger; operator creation needs an owner; `npm run owners:assign` (dry run by default) names one on older firms. API 1.627.0-mut2651: `ownerEmail` on admin create, `firmOwnerUserId` on admin organizations, `keptOnAccountClose` on profiles.
+- Migration `20261226000000_mut2651_firm_owner` (additive). The script has not run anywhere but a local test database.
+- Files: server/{prisma,src/{firm-owner.ts,co-owners.ts,routes/admin*,repositories/**,scripts/{assign-firm-owners,provision}.ts}}, src/hosted/data/closeAccount.ts, docs
+
 ## 2026-12-26 - One list of a person's features, off per person with why, and kept-off records (MUT-2621)
 - Why: Basel, 2026-12-25: features are on by default, can be turned off for one person, and what is left off reminds after 7 days.
 - Changed: `FEATURE_REGISTRY` (server/src/features.ts) says what each name is; a `<feature>_off` row turns a feature off for one person and every gate reads it (the old `invoice_inbox_off` / `agent_access_off` rows already had this shape). The operator list shows whether each is really on and why, and asks a reason both ways. No data is deleted.
@@ -11,9 +17,9 @@
 - QA `portal.notifications.money-titles` written, not run.
 - Files: server/src/{notifications/**,routes/notifications.ts,repositories/**,auth/store-guard.ts,receipts/bell-target.ts}, src/hosted/{notifications/**,shell/NotificationBell.tsx,i18n/*.json}, docs/**, qa/**.
 
-## Unreleased: Matters apart from Projects (MUT-2612, ADR-792)
+## Unreleased: Matters apart from Projects (MUT-2612, ADR-793)
 
-- Server (API 1.627.0-mut2612, migration `20261226010000_mut2612_project_is_matter`, safe to run twice): `Project.isMatter`, `GET /v1/matters`, `/v1/me` `profiles[].matters`, `PUT /v1/integration/matter-link`, search group `matters`. Only a matter is announced to Malafat.
+- Server (API 1.628.0-mut2612, migration `20261226010000_mut2612_project_is_matter`, safe to run twice): `Project.isMatter`, `GET /v1/matters`, `/v1/me` `profiles[].matters`, `PUT /v1/integration/matter-link`, search group `matters`. Only a matter is announced to Malafat.
 - Portal: a Matters page and place, matters out of Projects, "Matter or project" in the pickers, a Matters tab on a linked customer.
 
 ## 2026-12-25 - Makhzan's plans are on sale from today, not 1 March 2027 (MUT-2571, BAR-207)

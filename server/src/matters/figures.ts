@@ -4,7 +4,7 @@ import type { AgreementRecord, InstallmentRecord, PaymentRecord, ReceivableRecor
 import { bucketize, countsOn, projectFigures, unallocatedOf } from '../summaries/compute.js';
 
 /**
- * MUT-2612 (ADR-792): one matter's figures per currency, never summed (ADR-004).
+ * MUT-2612 (ADR-793): one matter's figures per currency, never summed (ADR-004).
  * - fee: the agreed fixed total, or the monthly amount of a running monthly fee; null with no fee;
  * - collected: paid on its Owed, plus the part of its Received no Owed holds;
  * - to collect: on a fixed fee, the fee less collected and credited (never below zero); otherwise what was billed and

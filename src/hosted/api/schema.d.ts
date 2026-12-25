@@ -12849,7 +12849,7 @@ export interface paths {
         get?: never;
         /**
          * Say where one of your matters opens (MUT-2612)
-         * @description ADR-792. MTB3A shows "Open in Malafat" on a matter only once this is set. Idempotent; audited. Since 1.627.0-mut2612.
+         * @description ADR-793. MTB3A shows "Open in Malafat" on a matter only once this is set. Idempotent; audited. Since 1.628.0-mut2612.
          */
         put: {
             parameters: {
@@ -19582,7 +19582,7 @@ export interface paths {
                     /** @description Opaque `nextCursor` from the previous page. */
                     cursor?: string;
                     status?: components["schemas"]["EntityStatus"];
-                    /** @description MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. MUT-2612 (since 1.627.0-mut2612): projects = not a Malafat matter; malafat = Malafat matters. Malafat's key only ever lists matters. */
+                    /** @description MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. MUT-2612 (since 1.628.0-mut2612): projects = not a Malafat matter; malafat = Malafat matters. Malafat's key only ever lists matters. */
                     kind?: "matters" | "all" | "no-customer" | "projects" | "malafat";
                     customerId?: string;
                     currency?: components["schemas"]["Currency"];
@@ -20185,7 +20185,7 @@ export interface paths {
         };
         /**
          * Malafat matters with their fee, collected, to collect and expenses
-         * @description MUT-2612 (ADR-792). Every matter of the profile (active and archived) with its figures per currency, never summed. `state` null = this profile has no matters and the list is empty. `url` opens the matter in Malafat: only while connected, on a matter Malafat has, once Malafat sent its address. Since 1.627.0-mut2612.
+         * @description MUT-2612 (ADR-793). Every matter of the profile (active and archived) with its figures per currency, never summed. `state` null = this profile has no matters and the list is empty. `url` opens the matter in Malafat: only while connected, on a matter Malafat has, once Malafat sent its address. Since 1.628.0-mut2612.
          */
         get: {
             parameters: {
@@ -61000,7 +61000,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description The organization is a profile this user owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE) */
+                /** @description The organization is a profile this user owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE), or a firm nobody created whose only member they are (LAST_OWNER, since 1.627.0-mut2651) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -91998,6 +91998,7 @@ export interface components {
             isPersonalDefault: boolean;
             owned: boolean;
             owners: components["schemas"]["ProfileOwner"][] | null;
+            keptOnAccountClose?: boolean;
             ownerInvites: components["schemas"]["OwnerInvite"][] | null;
             ownerLimit: number;
             /** @enum {string|null} */
@@ -92008,7 +92009,7 @@ export interface components {
             business: boolean;
             managedInMalafat: boolean;
             moneyInMtb3a: boolean;
-            /** @description MUT-2612. Additive since 1.627.0-mut2612. */
+            /** @description MUT-2612. Additive since 1.628.0-mut2612. */
             matters: {
                 /** @enum {string} */
                 state: "CONNECTED" | "DISCONNECTED";
@@ -98022,7 +98023,7 @@ export interface components {
             endOn: string | null;
             /** @description MUT-1456. Additive since 1.329.0-mut1456. */
             notes: string | null;
-            /** @description MUT-2612 (ADR-792): a Malafat matter; false = a project. A matter with no MALAFAT externalReference is not in Malafat yet. Additive since 1.627.0-mut2612. */
+            /** @description MUT-2612 (ADR-793): a Malafat matter; false = a project. A matter with no MALAFAT externalReference is not in Malafat yet. Additive since 1.628.0-mut2612. */
             isMatter: boolean;
             externalReference: components["schemas"]["ExternalReference"];
             version: number;
@@ -108092,12 +108093,20 @@ export interface components {
              */
             source: "live" | "stale";
         };
-        AdminOrganization: components["schemas"]["Organization"] & Record<string, never>;
+        AdminOrganization: components["schemas"]["Organization"] & {
+            /** Format: uuid */
+            firmOwnerUserId: string | null;
+        };
         CreateOrganizationRequest: {
             name: string;
             slug?: string;
             defaultCurrency: components["schemas"]["Currency"];
             timezone: string;
+            /**
+             * Format: email
+             * @description MUT-2651 (ADR-792): the active account that owns the new firm. Required: without it 422 reason OWNER_REQUIRED, and an address with no active account is 422 reason OWNER_NOT_FOUND. The person joins as OWNER. Since 1.627.0-mut2651.
+             */
+            ownerEmail?: string;
         };
         OrganizationDetail: {
             organization: components["schemas"]["AdminOrganization"];

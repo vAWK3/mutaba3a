@@ -213,6 +213,13 @@ model Organization {
   owner                   User?        @relation("OwnedProfiles", fields: [ownerUserId], references: [id], onDelete: Restrict)
   /// MUT-182: set exactly when ownerUserId is (CHECK); picks the expense preset.
   profileType             ProfileType?
+  /// MUT-2651 (ADR-792): the named owner of a firm nobody created (both owner columns above null). Says who the owner
+  /// is, grants nothing. Kept by the `memberships` constraint trigger (migration mut2651_firm_owner).
+  firmOwnerUserId         String?      @db.Uuid
+  firmOwner               User?        @relation("NamedFirmOwners", fields: [firmOwnerUserId], references: [id], onDelete: SetNull)
+  /// MUT-2651: name an owner as soon as the firm has a member. False only on a firm that had members and no owner
+  /// when the migration ran: the one-time script names those, after Basel reads its dry run.
+  firmOwnerAuto           Boolean      @default(true)
   /// MUT-182: If-Match for PATCH /v1/profiles/{id}.
   version                 Int          @default(1)
   /// MUT-300 (ADR-099): firm features are on from this instant; null = off. Set only by an
@@ -413,6 +420,7 @@ model Organization {
   supportThreads             SupportThread[]
 
   @@index([ownerUserId])
+  @@index([firmOwnerUserId])
   @@map("organizations")
 }
 
@@ -692,6 +700,7 @@ model User {
   personalProfile  Organization?       @relation("PersonalProfile")
   /// MUT-182: every profile this user owns, the personal one included.
   ownedProfiles    Organization[]      @relation("OwnedProfiles")
+  namedFirms       Organization[]      @relation("NamedFirmOwners")
   /// MUT-300: firm-feature requests this user made (MUT-333: SET NULL when the account is deleted).
   firmRequests     Organization[]      @relation("FirmRequests")
   /// MUT-763: the accounts this person (an approved accountant) created for customers.
@@ -1335,7 +1344,7 @@ model Integration {
   updatedAt           DateTime               @updatedAt
   /// MUT-726 (ADR-513 d5): the Malafat origins a Tax Authority connect started from Malafat may return to (operator set).
   returnHosts         String[]               @default([])
-  /// MUT-2612 (ADR-792): Malafat's address of one matter, https with `{id}` (its own matter id); null = no link shown.
+  /// MUT-2612 (ADR-793): Malafat's address of one matter, https with `{id}` (its own matter id); null = no link shown.
   matterUrlTemplate   String?                @db.VarChar(2048)
   /// MUT-1738 (ADR-513 d3): the public keys Malafat signs its step-up assertions with.
   stepUpKeys          IntegrationStepUpKey[]
@@ -1532,7 +1541,7 @@ model Project {
   /// MUT-1780: the client book an accountant office keeps this fee matter for; null on every other project. The list
   /// leaves these out. Not on ProjectRecord: an office's download and a device's store don't carry it.
   officeClientId String?       @db.Uuid
-  /// MUT-2612 (ADR-792): a Malafat matter, never a project of the person's. Set at creation, never changed.
+  /// MUT-2612 (ADR-793): a Malafat matter, never a project of the person's. Set at creation, never changed.
   isMatter       Boolean       @default(false)
   version        Int           @default(1)
   createdAt      DateTime      @default(now())

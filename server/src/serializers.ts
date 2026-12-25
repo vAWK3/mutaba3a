@@ -118,7 +118,7 @@ export function serializeOrganization(o: Organization) {
 
 /** MUT-300: the operator's view of an organization. MUT-960 retired its firm switch (ADR-512), so it is the plain one. */
 export function serializeAdminOrganization(o: Organization) {
-  return serializeOrganization(o);
+  return { ...serializeOrganization(o), firmOwnerUserId: o.firmOwnerUserId ?? null };
 }
 
 /**
@@ -144,7 +144,7 @@ export function hostedProfileFor(
   const owned = ownsProfile(organization, userId, membership?.role ?? null);
   // MUT-305 (R1): the role that applies here (firm features on, or members synced by Malafat), else null.
   const role = firmRoleOf(organization, membership?.role ?? null);
-  const owners = owned ? profileOwnersOf(organization, ownerEntries.filter((e) => e.organizationId === organization.id)) : null;
+  const owners = owned ? profileOwnersOf(organization, ownerEntries.filter((e) => e.organizationId === organization.id), userId) : null;
   return {
     id: organization.id,
     name: organization.name,
@@ -166,6 +166,8 @@ export function hostedProfileFor(
     // ownsProfile / profileTypeOf: an unstamped MUT-120 profile the old revision wrote is still the caller's, PERSONAL (qa-reconcile D1).
     owned,
     owners,
+    // MUT-2651: nobody created this firm, so closing the owner's account passes it on or leaves it, never deletes it.
+    ...(owned && profileOwnerOf(organization) === null && organization.firmOwnerUserId ? { keptOnAccountClose: true as const } : {}),
     // MUT-1098 (ux A1): every owner sees the invites (the main owner acts on them); null off a profile you own, on one
     // that can't be co-owned, and while OWNER_INVITES is off (clients hide Invite then).
     ownerInvites: owned && invites && canCoOwn(organization) ? ownerInvitesOf(organization.id, invites.rows, invites.at) : null,

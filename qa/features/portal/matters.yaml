@@ -2,7 +2,7 @@ app: portal
 area: matters
 title: Malafat matters, apart from projects
 tier: secondary
-# MUT-2612 (ADR-792). Written, never run.
+# MUT-2612 (ADR-793). Written, never run.
 paths:
   - src/hosted/pages/views/MattersPage.tsx
   - src/hosted/pages/views/ClientOfficeMatters.tsx

@@ -5,7 +5,7 @@ import { moneyInMtb3a } from '../malafat/two-way.js';
 import type { IntegrationRecord, LedgerStore, MembershipRole, Organization } from '../repositories/ports.js';
 
 /**
- * MUT-2612 (ADR-792): where a profile has matters. They are Malafat's: a profile connected to it, or one that was and
+ * MUT-2612 (ADR-793): where a profile has matters. They are Malafat's: a profile connected to it, or one that was and
  * still holds some (read-only then). Any other profile never hears of them.
  */
 export interface MattersView {

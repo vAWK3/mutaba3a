@@ -573,7 +573,8 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-789 | Income's total is the table's first row, added up from the list's own filter (MUT-2616; amends ADR-763), 2026-12-25 | Accepted. | 2026-12-25 |
 | ADR-790 | The bell may name amounts, worked out per reader; lock screens still carry none (MUT-2619, epic MUT-2445; amends ADR-631), 2026-12-25 | Accepted (Basel's decision, 2026-12-25). | 2026-12-25 |
 | ADR-791 | A feature is turned off for one person by a `<feature>_off` row (MUT-2621), 2026-12-26 |  | 2026-12-26 |
-| ADR-792 | Malafat's matters have their own place; they are never projects (MUT-2612, overrides the "one Project" part of ADR-475), 2026-12-26 | Active | 2026-12-26 |
+| ADR-792 | Every firm has one owner; a firm nobody created gets a named owner (MUT-2651), 2026-12-26 | Accepted (Basel, 2026-12-26). The hand-over rule below is the builder's proposal, built, and put to Basel as a decision. | 2026-12-26 |
+| ADR-793 | Malafat's matters have their own place; they are never projects (MUT-2612, overrides the "one Project" part of ADR-475), 2026-12-26 | Active | 2026-12-26 |
 <!-- index:end -->
 
 ---
@@ -13805,7 +13806,27 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **Why:** `invoice_inbox_off` and `agent_access_off` already worked this way, so people turned off through them stay off with no data migration.
 - **Consequence:** every gate asks `onFor` / `holdsFeature` (not the switch alone, not `activeFor().includes`). Turning an owner's feature off also closes the public links that resolve on the owner (quote acceptance, business papers, ways to pay).
 
-## ADR-792: Malafat's matters have their own place; they are never projects (MUT-2612, overrides the "one Project" part of ADR-475), 2026-12-26
+## ADR-792: Every firm has one owner; a firm nobody created gets a named owner (MUT-2651), 2026-12-26
+
+**Status:** Accepted (Basel, 2026-12-26). The hand-over rule below is the builder's proposal, built, and put to Basel as a decision.
+
+**Context.** A business made in MTB3A has `ownerUserId`. A firm made by an operator, a partner app or Malafat had none: every Malafat Partner read as `OWNER` and `/v1/me` `owners` was empty. Basel: a firm nobody created goes to its earliest-created user, by a one-time script, and no organization may be owner-less after it.
+
+**Decision**
+
+1. **A new column, `organizations.firmOwnerUserId`, not `ownerUserId`.** `ownerUserId` drives billing, plan caps, account deletion, team gating and database checks. The named owner only says who the owner is (`/v1/me` `owners[].creator`); what a person may do stays with their membership role.
+2. **Who.** Partners (`OWNER` members) before other members, active and not closing before the rest, then the earliest-created **account** (not membership), then the id. "Partners first" and "no partner: earliest member" are readings of Basel's "first user"; the script's dry run flags every pick that is not a partner and every near tie.
+3. **Hand-over.** The named owner stays while they are a member, and is a partner whenever the firm has one. Otherwise ownership moves by the order of 2: the owner closes their account, is removed or re-roled in Malafat, is demoted or removed. With nobody left the firm is kept (today's firm closure rule) without an owner, and the next person to join is named. A business a person created follows the existing close-account rules.
+4. **Guard.** A deferred constraint trigger on `memberships` (`settle_firm_owner`) covers every writer: routes, jobs, sync, purge; the memory store does the same. The operator create route requires `ownerEmail` (422 `OWNER_REQUIRED` / `OWNER_NOT_FOUND`) and refuses revoking a firm's only member (409 `LAST_OWNER`).
+5. **No `NOT NULL` or `CHECK`.** Today's owner-less rows stay valid, so no release order can fail on them. `firmOwnerAuto = false` marks the firms that had people when the migration ran: the trigger leaves them to the script (`npm run owners:assign`), which runs after the release on Basel's command.
+
+**One exception, temporary: it ends with MUT-2554.** `POST /partner/v1/{provider}/profiles` still creates a profile with no person (partner apps call it with none; refusing it would break a live contract). It gets its owner when the first person joins. MUT-2554 (Basel, 2026-12-26: the person makes their account and business during setup) must remove the exception, including for any call it still leaves without a person. Separately, a firm whose last member left has no owner until the next one joins.
+
+**Team mirror (BAR-46).** `team-backfill/plan.ts` takes the first `OWNER` by user id and does not read `firmOwnerUserId`; its reconciler answers `OWNER_CHANGED` for a mirrored business whose owner differs. The dry run lists those picks; the mirror side is separate work.
+
+**`/v1/me`.** The named owner of a Malafat firm reads `creator: true` and sees the other partners; other partners see only the named owner, so no new Leave or co-owner action appears on the phone. Additive `keptOnAccountClose` says the firm is not deleted with the account (the phone does not read it yet).
+
+## ADR-793: Malafat's matters have their own place; they are never projects (MUT-2612, overrides the "one Project" part of ADR-475), 2026-12-26
 
 **Status:** Active
 
