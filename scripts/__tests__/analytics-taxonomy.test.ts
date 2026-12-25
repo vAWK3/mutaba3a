@@ -1349,7 +1349,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   it('MUT-309: bill_payment_recorded carries the currency, whether it paid in full, which payment it is and where; never the amount or the vendor', () => {
     const props = contract.events?.bill_payment_recorded?.properties ?? {};
     const shape = Object.fromEntries(Object.entries(props).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
-    expect(shape).toEqual({ currency: 'currency', paid_in_full: 'boolean', part_number: 'integer', place: ['drawer'] });
+    expect(shape).toEqual({ currency: 'currency', paid_in_full: 'boolean', part_number: 'integer', place: ['drawer', 'to_pay'] });
   });
 
   it('MUT-575: the accountant and share-link events carry exactly their agreed properties', () => {
