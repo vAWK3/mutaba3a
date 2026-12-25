@@ -1,3 +1,10 @@
+## 2026-12-25 - A month handed over late reaches the accountant's lists (MUT-2527 server part, epic MUT-2509)
+- Why: the accountant's lists showed only each client's latest period, so an older month handed over late (MUT-2519) reached them by mail and push only.
+- Added: `GET /v1/clients/vat-periods` items gain `handedOver` (every earlier period waiting to be taken, oldest first); `GET /v1/clients/waiting` `vat_ready` lists each period handed over, first sent first; `canRecordIncome` on the client rows (`/v1/me`, `GET /v1/clients`): false for a book Malafat feeds.
+- Portal: a client's book shows an older handed-over period first; its strip, drawer and Confirm use that period's key.
+- API 1.615.0-mut2527, additive. No migration, no flag, no analytics change.
+- Files: `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/routes/vat-periods.ts`, `server/src/waiting/desk-sources.ts`, `server/src/accountants/grants.ts`, `src/hosted/pages/client-books/*`.
+
 ## 2026-12-25 - Two endings for the phone's approval loop (MUT-2526 server part, epic MUT-2509)
 - Why: the phone ends Send for approval and a cleared approval run with a short line, counted as moments.
 - Added: catalog 1.22.0 `notice.expense_sent`, `notice.approvals_cleared` (phone, in the sheet, never interrupting). Analytics 2.291.0: both ids on `moment_shown` and `moment_answered`.

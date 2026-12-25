@@ -78,6 +78,7 @@ write('taxIdentities.claimOwnerReminder', ({ s, org }) => s.taxIdentities.claimO
 read('vatPeriods.settingOf', ({ s, org }) => s.vatPeriods.settingOf(org));
 read('vatPeriods.rhythmOf', ({ s, org }) => s.vatPeriods.rhythmOf(org));
 read('vatPeriods.recordsOf', ({ s, org }) => s.vatPeriods.recordsOf(org));
+read('vatPeriods.handedOverOf', ({ s, org }) => s.vatPeriods.handedOverOf([org]));
 write('vatPeriods.setOwnerRhythm', ({ s, org, user }) => s.vatPeriods.setOwnerRhythm({ organizationId: org, kind: 'BIMONTHLY', setBy: 'OWNER', recordsDueDay: null, userId: user, at: at(20) }));
 write('vatPeriods.setKind', ({ s, org, user }) => s.vatPeriods.setKind({ organizationId: org, kind: 'YEARLY', userId: user, at: at(21) }));
 

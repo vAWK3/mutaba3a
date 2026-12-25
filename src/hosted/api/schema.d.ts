@@ -7399,7 +7399,7 @@ export interface paths {
         };
         /**
          * Your active clients: how often each files VAT, and where its latest period stands
-         * @description MUT-782 (ADR-343). One read for the whole desk (three queries however many clients). Ended and closing clients, and those past the free client books of a lapsed Accountant plan (ADR-251), are not listed. Additive since 1.215.0-mut782.
+         * @description MUT-782 (ADR-343). One read for the whole desk (a fixed number of queries however many clients). MUT-2527 (since 1.615.0-mut2527): `handedOver` lists the earlier periods a client handed over that you have not taken. Ended and closing clients, and those past the free client books of a lapsed Accountant plan (ADR-251), are not listed. Additive since 1.215.0-mut782.
          */
         get: {
             parameters: {
@@ -91232,6 +91232,7 @@ export interface components {
             endedAt: string | null;
             needsPlan: boolean;
             canWrite?: boolean;
+            canRecordIncome?: boolean;
         };
         HandoverOffer: {
             /** Format: uuid */
@@ -92529,6 +92530,7 @@ export interface components {
                 setBy: "ACCOUNTANT" | "OWNER" | "OWNER_UNSURE" | null;
                 recordsDueDay: number | null;
                 period: components["schemas"]["VatPeriodView"] & unknown;
+                handedOver?: components["schemas"]["VatPeriodView"][];
                 vatDetailed?: components["schemas"]["VatDetailedPeriod"];
             }[];
         };

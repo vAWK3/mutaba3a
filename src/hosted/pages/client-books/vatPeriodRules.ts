@@ -67,6 +67,12 @@ export function deskStatusOf(state: VatState): DeskVatStatus {
   return state === 'CONFIRMED' ? 'filed' : 'waiting';
 }
 
+/** MUT-2527: the client's book shows what was handed over first: an older month sent late before the latest period. */
+export function toTakeFirst<T extends Pick<ClientVat, 'period' | 'handedOver'>>(item: T): T {
+  const late = item.handedOver?.[0];
+  return late ? { ...item, period: late } : item;
+}
+
 export type VatFilter = 'all' | DeskVatStatus;
 export const VAT_FILTERS: readonly VatFilter[] = ['all', ...DESK_VAT_STATUSES];
 
