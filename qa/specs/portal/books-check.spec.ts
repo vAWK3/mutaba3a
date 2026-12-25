@@ -2,6 +2,7 @@ import { test, expect } from '../../support/qa';
 import { OFFICE_A, office, type StubProfile } from '../../support/portal';
 import { FakeApi, category, expense, libraryReceipt, type FakeApiSeed } from '../../support/portalApi';
 import { BC, booksCheckR8World, booksCheckReviewWorld, booksCheckWorld, type BooksCheckSeed, type StubFinding } from '../../support/booksCheckStub';
+import { pickCategory } from '../../support/categoryPicker';
 
 /**
  * Books check on the portal (MUT-1062, layout A): the report, the batch banner, Fix all, one-tap fixes with Undo, Not a
@@ -204,7 +205,7 @@ test('A matched receipt asks «Is it this expense?» first: Yes files it with Un
     await question.getByRole('button', { name: 'No, new expense' }).click();
     await expect(page.getByTestId('review-match-recall')).toBeVisible();
     await page.getByLabel('Amount').fill('111.52');
-    await page.getByLabel('Category').selectOption(groceries.id);
+    await pickCategory(page.getByLabel('Category'), groceries.name);
     await page.getByRole('button', { name: 'Approve and file' }).click();
     await expect.poll(() => api.calls('POST', new RegExp(`^/v1/receipts/${BC.r(1)}/approve$`))).toHaveLength(1);
     expect(applyCalls(api, BC.aws)).toHaveLength(1);
@@ -252,7 +253,7 @@ test('Copies and invoice + receipt pairs are flagged in the library and in revie
     await expect(question.getByText('Same number · UESWCH-00020')).toBeVisible();
     await question.getByRole('button', { name: 'Record as one expense' }).click();
     await page.getByLabel('Amount').fill('19.00');
-    await page.getByLabel('Category').selectOption(groceries.id);
+    await pickCategory(page.getByLabel('Category'), groceries.name);
   });
 
   await step('Approve files both onto one expense (fileWith) and the toast has Undo', async () => {

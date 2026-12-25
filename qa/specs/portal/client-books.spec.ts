@@ -4,6 +4,7 @@ import { OFFICE_A } from '../../support/portal';
 import { BAKERY, ClientBooksApi, OFFICE_PROFILE, RANA, RENT, STUDIO, type StubClient, type StubInvoice } from '../../support/clientBooksApi';
 import { OfficeWritesStub } from '../../support/officeWritesStub';
 import { RequestsStub, inviteRow } from '../../support/requestsStub';
+import { pickCategory } from '../../support/categoryPicker';
 
 /**
  * MUT-562 (layout C): the accountant's Client books desk on MUT-575's routes, over an in-memory API. The list, the
@@ -630,7 +631,7 @@ test('The office records an expense in a client book and amends it', { tag: '@po
     const drawer = page.getByRole('dialog');
     await drawer.getByLabel(/^Amount/).fill('120');
     await drawer.getByLabel(/^Title/).fill('Printer paper');
-    await drawer.getByLabel(/^Category/).selectOption({ label: 'Rent' });
+    await pickCategory(drawer.getByLabel(/^Category/), 'Rent');
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const row = page.getByRole('table', { name: 'Entries' }).getByRole('row').filter({ hasText: 'Printer paper' });

@@ -5,6 +5,7 @@ import { RequestsStub } from '../../support/requestsStub';
 import { PROFILE as VAT_PROFILE, VatAtRiskApi } from '../../support/vatAtRiskApi';
 import { REVIEW, ReviewApi } from '../../support/reviewApi';
 import { FakeApi, category, currencyBlock, expense, libraryReceipt, payment, todayInJerusalem, type FakeApiSeed } from '../../support/portalApi';
+import { pickCategory } from '../../support/categoryPicker';
 
 /**
  * Home (MUT-657, "Two lanes"): the bare /p/:id, where every signed-in visit and profile switch lands. Receipts &
@@ -273,7 +274,7 @@ test('Save an expense: the scan tip arrives as a card after Done, not a dialog, 
   await step('Fill an amount and a category, then save', async () => {
     const drawer = page.getByRole('dialog', { name: 'Record expense' });
     await drawer.getByLabel('Amount').fill('12.50');
-    await drawer.getByLabel('Category').selectOption({ label: 'Food' });
+    await pickCategory(drawer.getByLabel('Category'), 'Food');
     await drawer.getByRole('button', { name: 'Save' }).click();
   });
 

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page, Request, Route } from '@playwright/test';
 import type { RequestsStub } from './requestsStub';
 import { OFFICE_A, QA_TERMS_VERSION, QA_USER_ID, meBody, office, openSignedInPortal, type StubProfile, type StubRoles } from './portal';
-import { STORAGE } from './portalApi';
+import { STORAGE, category } from './portalApi';
 import type { MessagesStub } from './messagesStub';
 import type { ConversationsStub } from './conversationsStub';
 import type { ReviewsStub } from './reviewsStub';
@@ -683,7 +683,7 @@ export class ClientBooksApi {
       if (type === 'documents' && this.options.zipTooLarge) return error(422, 'VALIDATION_FAILED', { reason: 'PERIOD_TOO_LARGE', type, limit: 1, estimate: 2 });
       return this.ticket(type);
     }
-    if (key === 'GET /v1/expense-categories') return json({ items: [{ id: 'c0000001-0000-4000-8000-000000000000', name: 'Rent' }] });
+    if (key === 'GET /v1/expense-categories') return json({ items: [{ ...category(1, 'Rent'), id: 'c0000001-0000-4000-8000-000000000000' }] });
     if (key === `GET /v1/expenses/${RENT}`) return json({ ...clientEntries()[0]!.expense, receipts: [{ id: RENT_RECEIPT, filename: 'rent.png', mimeType: 'image/png', status: 'READY', sizeBytes: 68 }] });
     if (key === `GET /v1/expenses/${RENT}/receipts/${RENT_RECEIPT}/download`) {
       const disposition = url.searchParams.get('disposition') === 'inline' ? 'inline' : 'attachment';

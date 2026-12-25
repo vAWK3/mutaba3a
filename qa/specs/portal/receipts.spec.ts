@@ -5,6 +5,7 @@ import { test, expect } from '../../support/qa';
 import { OFFICE_A, OFFICE_B, office, GRID_VIEWPORT } from '../../support/portal';
 import { openYou } from '../../support/you';
 import { FakeApi, STORAGE, category, expense, libraryReceipt } from '../../support/portalApi';
+import { pickCategory } from '../../support/categoryPicker';
 
 /**
  * Expenses › Receipts (MUT-260, layout B): the receipts library's gallery, upload, the review page with its prefilled
@@ -183,7 +184,7 @@ test('An emailed receipt is marked by a small email icon whose words show only o
   });
 
   await step('Approve the first emailed receipt: the toast just says Filed, with no icon', async () => {
-    await page.getByLabel('Category').selectOption(groceries.id);
+    await pickCategory(page.getByLabel('Category'), groceries.name);
     await page.getByRole('button', { name: 'Approve and file' }).click();
     await expect(page).toHaveURL(new RegExp(`/receipts/${libraryReceipt(2).id}$`));
     await expect(toast).toHaveText('Filed');
@@ -219,7 +220,7 @@ test('Review a receipt beside the prefilled form, use the vendor typeahead, and 
     await expect.poll(() => api.last('GET', /^\/v1\/vendors$/)?.query.get('q')).toBe('yel');
     await page.getByRole('option', { name: 'Yellow Cab', exact: true }).click();
     await expect(vendor).toHaveValue('Yellow Cab');
-    await expect(page.getByLabel('Category')).toHaveValue(travel.id);
+    await expect(page.getByLabel('Category')).toHaveValue(travel.name);
   });
 
   await step('AC3: Approve and file sends the expense, keyed, without the suggestion, and opens the next receipt', async () => {
@@ -234,7 +235,7 @@ test('Review a receipt beside the prefilled form, use the vendor typeahead, and 
 
   await step('AC3: the last receipt filed goes back to the gallery, where it is gone from To review', async () => {
     await page.getByLabel('Amount').fill('99');
-    await page.getByLabel('Category').selectOption({ label: 'Groceries' });
+    await pickCategory(page.getByLabel('Category'), 'Groceries');
     await page.getByRole('button', { name: 'Approve and file' }).click();
     await expect(page).toHaveURL(new RegExp(`${BASE}\\?view=receipts&layout=grid$`));
     await expect(page.getByRole('heading', { name: 'Nothing to review' })).toBeVisible();
@@ -500,7 +501,7 @@ test('On a firm, a receipt read with a 17 % rate opens the VAT row prefilled, an
   });
 
   await step('Approve and file sends the treatment and rate', async () => {
-    await page.getByLabel('Category').selectOption({ label: 'Groceries' });
+    await pickCategory(page.getByLabel('Category'), 'Groceries');
     await page.getByRole('button', { name: 'Approve and file' }).click();
     await expect(page).toHaveURL(new RegExp(`${BASE}\\?view=receipts&layout=grid$`));
     expect(api.last('POST', new RegExp(`^/v1/receipts/${first}/approve$`))?.body).toMatchObject({ amount: '117.00', vat: { treatment: 'STANDARD_RATED', rateBasisPoints: 1700 } });
@@ -531,7 +532,7 @@ test('On a firm, a receipt that read a known vendor opens in its currency and VA
 
   await step('Approve and file sends EUR and the 16 % rate', async () => {
     await page.getByLabel('Amount').fill('116');
-    await page.getByLabel('Category').selectOption({ label: 'Groceries' });
+    await pickCategory(page.getByLabel('Category'), 'Groceries');
     await page.getByRole('button', { name: 'Approve and file' }).click();
     await expect(page).toHaveURL(new RegExp(`${BASE}\\?view=receipts&layout=grid$`));
     expect(api.last('POST', new RegExp(`^/v1/receipts/${first}/approve$`))?.body).toMatchObject({ currency: 'EUR', vat: { treatment: 'STANDARD_RATED', rateBasisPoints: 1600 } });
@@ -551,7 +552,7 @@ test('A receipt from a known vendor opens with its last category filled in, unde
   await step('Open a receipt from the vendor Egged, last filed under Travel', async () => {
     await api.open(page, `${BASE}/receipts`);
     await page.getByRole('link', { name: 'Open egged.jpg' }).click();
-    await expect(page.getByLabel('Category')).toHaveValue(travel.id);
+    await expect(page.getByLabel('Category')).toHaveValue(travel.name);
     await expect(page.getByText('Last used for this supplier')).toBeVisible();
     await expect(page.locator('.hp-autofill-scope[data-autofill="category"]')).toHaveCount(1);
   });
@@ -568,10 +569,10 @@ test('A receipt from a known vendor opens with its last category filled in, unde
     await api.open(page, `${BASE}/receipts`, 'ar');
     await page.getByRole('link', { name: /egged-2\.jpg/ }).click();
     const category = page.getByLabel(/التصنيف/);
-    await expect(category).toHaveValue(travel.id);
+    await expect(category).toHaveValue(travel.name);
     await expect(page.getByText('آخر فئة لهذا المورّد')).toBeVisible();
-    await category.selectOption(groceries.id);
-    await expect(category).toHaveValue(groceries.id);
+    await pickCategory(category, groceries.name);
+    await expect(category).toHaveValue(groceries.name);
     await expect(page.getByText('آخر فئة لهذا المورّد')).toHaveCount(0);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   });
@@ -604,7 +605,7 @@ test('A receipt in a currency MTB3A doesn\'t take says so, and Approve is refuse
 
   await step('Approve and file is refused until the currency is picked', async () => {
     await page.getByLabel('Amount').fill('0.18');
-    await page.getByLabel('Category').selectOption({ label: 'Travel' });
+    await pickCategory(page.getByLabel('Category'), 'Travel');
     await page.getByRole('button', { name: 'Approve and file' }).click();
     await expect(page.getByRole('alert')).toContainText('Pick the currency of this document');
     expect(api.last('POST', approve)).toBeUndefined();
@@ -666,7 +667,7 @@ test('AI reading: Read on a half-empty receipt fills the gaps, marked to check, 
     await expect(page.getByLabel('Supplier')).toHaveValue('Cafe Yafa');
     await expect(page.getByLabel('Amount')).toHaveValue('42.00');
     await expect(page.getByLabel(/^Currency/)).toHaveValue('ILS');
-    await expect(page.getByLabel('Category')).toHaveValue(groceries.id);
+    await expect(page.getByLabel('Category')).toHaveValue(groceries.name);
     for (const field of ['vendor', 'amount']) await expect(page.locator(`[data-hint-for="${field}"]`)).toHaveText('From the document — check it');
     await expect(offer).toBeHidden();
   });

@@ -1,5 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { ARCHIVED_ID, OTHER_PROFILE, PAYMENT_B, PROFILE, READ_ID, RECEIPT_ID, StatementsApi } from '../../support/statementsApi';
+import { pickCategory } from '../../support/categoryPicker';
 
 /**
  * Spent › Statements (MUT-793, layout A "Review table in Spent, one Confirm") and Needs receipt (MUT-794), over MUT-791,
@@ -30,7 +31,7 @@ test('Review a statement in one table and Confirm once, then Undo and Confirm ag
   await step('Choose Income for the unsure row and change a category: saved per row, nothing written yet', async () => {
     await page.getByRole('region', { name: 'To decide' }).getByRole('combobox', { name: 'Choice' }).selectOption('INCOME');
     await expect(page.getByTestId('statement-counts')).toHaveText('1 expenses · 1 income · 1 linked · 1 skipped');
-    await page.getByRole('region', { name: 'To add' }).getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Travel' });
+    await pickCategory(page.getByRole('region', { name: 'To add' }).getByRole('combobox', { name: 'Category' }), 'Travel');
     await expect.poll(() => api.calls('PUT', /\/choices$/).length).toBe(2);
     expect(api.calls('POST', /\/confirm$/)).toHaveLength(0);
   });
@@ -242,7 +243,7 @@ test('A statement the AI read shows its vendor, and a Check mark on each value i
   });
 
   await step('Change the category: its Check goes, the vendor keeps its Check', async () => {
-    await toAdd().getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Travel' });
+    await pickCategory(toAdd().getByRole('combobox', { name: 'Category' }), 'Travel');
     await expect(toAdd().getByText('Check')).toHaveCount(1);
     await expect(page.getByTestId('statement-vendor').getByText('Check')).toBeVisible();
   });

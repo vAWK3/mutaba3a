@@ -2,6 +2,7 @@ import { test, expect } from '../../support/qa';
 import { FIRM, OFFICE_A, OFFICE_B, QA_TERMS_VERSION, QA_USER_ID, customer, malafatFirm, office, type StubOwner, type StubProfile } from '../../support/portal';
 import { FakeApi, apiError, category, receivable, todayInJerusalem, uid, dmy } from '../../support/portalApi';
 import { youRow, openProfileSheet } from '../../support/you';
+import { pickCategory } from '../../support/categoryPicker';
 
 /**
  * Hosted profiles (MUT-183): New profile and Manage profiles, both drawers on
@@ -419,7 +420,7 @@ test('A co-owner adds a client, records a payment and an expense, and renames th
     await page.getByRole('button', { name: 'Record expense' }).first().click();
     const drawer = page.getByRole('dialog', { name: 'Record expense' });
     await drawer.getByLabel('Amount').fill('12.50');
-    await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
+    await pickCategory(drawer.getByLabel('Category'), 'Office supplies');
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer).toHaveCount(0);
     expect(asShared('POST', /^\/v1\/expenses$/)).toBe(OFFICE_A);

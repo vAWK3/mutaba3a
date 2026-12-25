@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type Step } from '../../support/qa';
 import { OFFICE_A, office, type StubProfile } from '../../support/portal';
 import { FakeApi, category } from '../../support/portalApi';
+import { pickCategory } from '../../support/categoryPicker';
 
 /**
  * The portal's save confirmation (MUT-628): after Save on a new expense or income the create is held for 6 s behind the
@@ -28,7 +29,7 @@ async function startExpense(page: Page, step: Step, profile: StubProfile = offic
 async function fillAndSave(page: Page, step: Step, drawer: ReturnType<Page['getByRole']>, language: 'en' | 'ar' = 'en') {
   await step('Fill an amount and a category, then save', async () => {
     await drawer.getByLabel(language === 'en' ? 'Amount' : 'المبلغ').fill('12.50');
-    await drawer.getByLabel(language === 'en' ? 'Category' : 'التصنيف').selectOption({ label: 'Office supplies' });
+    await pickCategory(drawer.getByLabel(language === 'en' ? 'Category' : 'التصنيف'), 'Office supplies');
     await drawer.getByRole('button', { name: language === 'en' ? 'Save' : 'حفظ' }).click();
   });
 }

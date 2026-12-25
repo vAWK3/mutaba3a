@@ -1,6 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, category, customerSummary, expense, project, receivable, todayInJerusalem } from '../../support/portalApi';
+import { pickCategory } from '../../support/categoryPicker';
 
 /**
  * Projects in the portal (MUT-1457, on MUT-1456's API; epic MUT-1462, ADR-475): `projects_v2` among the world's features
@@ -63,7 +64,7 @@ test('Log an expense from a project’s page: the project is filled and the entr
 
   await step('Enter an amount and save', async () => {
     await drawer.getByLabel('Amount').fill('40.00');
-    await drawer.getByLabel('Category').selectOption({ label: 'Travel' });
+    await pickCategory(drawer.getByLabel('Category'), 'Travel');
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer).toHaveCount(0);
     expect(api.last('POST', /^\/v1\/expenses$/)?.body).toMatchObject({ amount: '40.00', projectId: jordan.id });

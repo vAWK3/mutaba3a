@@ -1,6 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, office } from '../../support/portal';
 import { FakeApi, category, expense, splitExpenseVat, stampAllocationNumber } from '../../support/portalApi';
+import { pickCategory } from '../../support/categoryPicker';
 
 /**
  * MUT-574 (MUT-1943 + phase 2): the allocation number check in the portal. The fake Tax Authority
@@ -147,7 +148,7 @@ test('A number the Tax Authority does not know says Couldn\'t check, and saving 
   });
   await step('Fill in an amount and press Save', async () => {
     await drawer.getByLabel('Amount').fill('120');
-    await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
+    await pickCategory(drawer.getByLabel('Category'), 'Office supplies');
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer).toHaveCount(0);
     expect(api.last('POST', /^\/v1\/expenses$/)?.body).toMatchObject({ allocationNumber: '111111111' });

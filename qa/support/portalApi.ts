@@ -259,7 +259,7 @@ export function attachment(n: number, a: { filename: string; kind?: 'INVOICE' | 
  */
 export function category(n: number, name: string, seeded?: { presetKey: string; ar: string; he?: string; group?: CategoryGroupSeed }) {
   const group = seeded?.group ?? CATEGORY_GROUPS.other;
-  return { id: uid(0xf, n), name, presetKey: seeded?.presetKey ?? null, color: null, archived: false, group: { key: group.key, order: group.order, name: group.name }, icon: group.icon, version: 1, createdAt: STAMP, updatedAt: STAMP, ...(seeded ? { nameAr: seeded.ar, nameHe: seeded.he ?? seeded.ar } : {}) };
+  return { id: uid(0xf, n), name, presetKey: seeded?.presetKey ?? null, color: null, archived: false, group: { key: group.key, order: group.order, name: group.name }, icon: group.icon, otherNames: [] as string[], version: 1, createdAt: STAMP, updatedAt: STAMP, ...(seeded ? { nameAr: seeded.ar, nameHe: seeded.he ?? seeded.ar } : {}) };
 }
 
 /** MUT-2138: a category group as the API answers it (`group`, and its header `icon`); `Other` is the default. */
@@ -2840,6 +2840,7 @@ export class FakeApi {
       return notFound();
     }
     // MUT-2139: the offers, the Suggested block's apply and the review (one write); the review ticks Get started.
+    if (resource === 'expense-categories' && id === 'offers' && !this.categoryOffers) return json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404);
     if (resource === 'expense-categories' && id === 'offers' && this.categoryOffers) {
       if (method === 'GET') return json({ reviewedAt: null, ...this.categoryOffers });
       const asked = ((e.body ?? {}) as { entries?: string[] }).entries ?? [];

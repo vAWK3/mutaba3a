@@ -5,6 +5,7 @@ import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, attachment, category, customerSummary, daysAfter, expense, libraryReceipt, payment, receivable, todayInJerusalem } from '../../support/portalApi';
 import { stubBill } from '../../support/billsApi';
 import type { StubCheque, StubChequeRead } from '../../support/chequesStub';
+import { pickCategory } from '../../support/categoryPicker';
 
 /**
  * Cheques received on the portal (MUT-1415, epic MUT-1401): photo first, read in place, typed last; one cheque rides
@@ -547,7 +548,7 @@ test('an expense paid by cheque: Type it under the answer, saved with its cheque
     await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`);
     const drawer = dialogOf(page, 'Record expense');
     await drawer.getByPlaceholder('0.00').fill('480');
-    await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
+    await pickCategory(drawer.getByLabel('Category'), 'Office supplies');
     await drawer.getByLabel(/^Supplier(?!['’])/).fill('Al-Quds Office Supplies');
   });
 
@@ -582,7 +583,7 @@ test('an expense paid by cheque: Type it under the answer, saved with its cheque
   await step('Open a receipt waiting To review, choose Cheque and Type it, then Approve and file', async () => {
     await page.goto(`/p/${OFFICE_A}/expenses/receipts/${toReview.id}`);
     await page.getByLabel('Amount').fill('90');
-    await page.getByLabel('Category').selectOption(supplies.id);
+    await pickCategory(page.getByLabel('Category'), supplies.name);
     await page.getByRole('group', { name: 'How was it paid?' }).getByRole('button', { name: 'Cheque' }).click();
     await page.getByTestId('cheque-type-it').click();
     const line = page.getByTestId('cheque-line-0');
