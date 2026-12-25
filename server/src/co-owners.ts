@@ -66,13 +66,21 @@ export function ownerRemovedAudit(input: RemoveOwnerInput, reason: 'left' | 'rem
   };
 }
 
-/** One profile's owners as the profile responses publish them: the creator first, then co-owners in the order they joined. */
-export function profileOwnersOf(organization: CoOwnable, entries: readonly ProfileOwnerEntry[]) {
+/**
+ * One profile's owners as the profile responses publish them: the creator first, then co-owners in the order they joined.
+ * MUT-2651 (ADR-792): on a firm nobody created, the named owner takes the creator's place. That owner reads the other
+ * partners too (closing their account passes the firm on to one); everyone else reads only the named owner, so a
+ * partner gains no co-owner row, and with it no Leave the apps offer co-owners.
+ */
+export function profileOwnersOf(organization: CoOwnable & Pick<Organization, 'firmOwnerUserId'>, entries: readonly ProfileOwnerEntry[], viewerId: string) {
   const creator = profileOwnerOf(organization);
-  const owners = entries.filter((e) => e.userId === creator || canCoOwn(organization));
-  const ordered = [...owners].sort((a, b) => Number(b.userId === creator) - Number(a.userId === creator) || a.createdAt.getTime() - b.createdAt.getTime());
+  const named = creator ? null : (organization.firmOwnerUserId ?? null);
+  const main = creator ?? named;
+  const all = named !== null && viewerId === named;
+  const owners = entries.filter((e) => e.userId === main || all || canCoOwn(organization));
+  const ordered = [...owners].sort((a, b) => Number(b.userId === main) - Number(a.userId === main) || a.createdAt.getTime() - b.createdAt.getTime());
   // Design review DR10: a person with no display name is shown by their email, so the name is null rather than blank.
-  return ordered.map((e) => ({ userId: e.userId, name: e.displayName.trim() || null, email: e.email, creator: e.userId === creator }));
+  return ordered.map((e) => ({ userId: e.userId, name: e.displayName.trim() || null, email: e.email, creator: e.userId === main }));
 }
 
 // ---- MUT-834 (ADR-387 amendment, epic MUT-1097): the main owner hands the profile over to a co-owner ------------------

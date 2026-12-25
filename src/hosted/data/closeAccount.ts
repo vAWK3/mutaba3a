@@ -8,6 +8,7 @@ import type { Language } from '../../lib/i18n/types';
  *
  *   a profile they created, owned by them alone ─► deleted with everything in it
  *   a profile they created and share ────────────► passes to the co-owner(s)
+ *   a firm nobody created that they own (MUT-2651) ► never deleted: passes to a partner, else kept
  *   anything else (a firm, Malafat, a co-owned one they didn't create) ─► kept; their records stay, without their name
  */
 export interface CloseAccountImpact {
@@ -27,6 +28,7 @@ export function closeAccountImpactOf(me: Pick<Me, 'user' | 'profiles'>): CloseAc
     }
     const others = owners.filter((o) => o.userId !== me.user.id);
     if (!profile.isPersonalDefault && others.length > 0) impact.passesOn.push({ profile: profile.name, people: others.map((o) => o.name ?? o.email) });
+    else if (profile.keptOnAccountClose) impact.leaves.push(profile.name);
     else impact.deletes.push(profile.name);
   }
   return impact;

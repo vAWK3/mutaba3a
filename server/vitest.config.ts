@@ -14,6 +14,8 @@ export default defineConfig({
     execArgv: ['--max-old-space-size=7168'],
     include: ['src/**/*.{test,spec}.ts'],
     env: { TZ },
+    // MUT-2651: suites make bare firms as fixtures; the owner tests ask for the guard themselves.
+    setupFiles: ['src/test/bare-firm-fixtures.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

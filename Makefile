@@ -199,7 +199,7 @@ help:
 	@printf '  $(C_GREEN)make rollback-web [DEPLOY=<id>]$(C_OFF)   publish the website deploy the last release replaced\n'
 	@printf '\n$(C_BOLD)Accounts$(C_OFF) $(C_DIM)(live admin API of $(ENVIRONMENT); prompts, then confirms)$(C_OFF)\n'
 	@printf '  $(C_GREEN)make create user$(C_OFF)       a person with their personal profile (optionally joining an existing firm)\n'
-	@printf '  $(C_GREEN)make create business$(C_OFF)   a new firm, then its first person (personal profile + the firm'"'"'s)\n'
+	@printf '  $(C_GREEN)make create business$(C_OFF)   its owner (personal profile), then the new firm\n'
 	@printf '\n$(C_BOLD)GitHub Actions CI$(C_OFF) $(C_DIM)(manual only)$(C_OFF)\n'
 	@printf '  make ci [web|server|contracts|all]   start CI on origin/$(RELEASE_BRANCH) (default: all)\n'
 	@printf '\n$(C_BOLD)Checks only — change nothing$(C_OFF)\n'

@@ -95,7 +95,10 @@ export const OrganizationSchema = z
   .openapi('Organization');
 
 /** MUT-300 (ADR-099): the organization as the admin routes answer it. MUT-960 removed its firm block (the flag is retired). */
-export const AdminOrganizationSchema = OrganizationSchema.extend({}).openapi('AdminOrganization');
+export const AdminOrganizationSchema = OrganizationSchema.extend({
+  /** MUT-2651 (ADR-792): the named owner of a firm nobody created; null on every profile a person created, and on a firm still without one. */
+  firmOwnerUserId: z.string().uuid().nullable(),
+}).openapi('AdminOrganization');
 
 /** MUT-300 (ADR-099): a member's role in a firm. Read only while the organization's firm features are on. */
 export const MembershipRoleSchema = z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']).openapi('MembershipRole');
@@ -250,6 +253,7 @@ export const CreateOrganizationRequestSchema = z
       .optional(),
     defaultCurrency: CurrencySchema,
     timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }),
+    ownerEmail: z.string().email().optional().openapi({ description: 'MUT-2651 (ADR-792): the active account that owns the new firm. Required: without it 422 reason OWNER_REQUIRED, and an address with no active account is 422 reason OWNER_NOT_FOUND. The person joins as OWNER. Since 1.627.0-mut2651.' }),
   })
   .openapi('CreateOrganizationRequest');
 
@@ -1692,6 +1696,11 @@ export const HostedProfileSchema = z
     owners: z
       .array(z.object({ userId: z.string().uuid(), name: z.string().nullable(), email: z.string(), creator: z.boolean() }).openapi('ProfileOwner'))
       .nullable(),
+    /**
+     * MUT-2651 (ADR-792): sent (true) to the owners of a firm nobody created in MTB3A, where `creator` marks its named
+     * owner. Closing that owner's account never deletes it. Additive since 1.627.0-mut2651.
+     */
+    keptOnAccountClose: z.boolean().optional(),
     /**
      * MUT-1098 (ADR-387): the profile's owner invites, oldest first, listed to every owner; only the main owner (`creator`)
      * invites, cancels or dismisses. `pending` holds a seat; `declined` and `ended` (expired) hold none and stay until

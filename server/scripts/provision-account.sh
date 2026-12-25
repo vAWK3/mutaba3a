@@ -4,7 +4,7 @@
 # "test" mode, it calls the live admin API directly).
 #
 #   ./scripts/provision-account.sh user       a person with their personal profile
-#   ./scripts/provision-account.sh business   a new firm, then a person in it
+#   ./scripts/provision-account.sh business   a person, then the new firm they own
 #                                             (personal profile + the firm's)
 #
 # From the repo root the same two flows are `make create user` and
@@ -144,27 +144,8 @@ if [[ "$confirm" != "y" && "$confirm" != "Y" ]]; then
 fi
 echo
 
-# --- create the firm first, keep its id ----------------------------------------
-if [[ "$mode" == business ]]; then
-  org_args=(--url "$url" --name "$firm_name" --currency "$currency" --timezone "$timezone")
-  if [[ "$issue_key" =~ ^[yY]$ ]]; then
-    org_args+=(--key-name "Malafat")
-  else
-    org_args+=(--no-key)
-  fi
-  # `tee` shows the output (the key secret, if any, is shown once) while we
-  # pick the organization id out of the "organization <slug> = <uuid>" line.
-  org_out="$(npm run --silent provision -- "${org_args[@]}" | tee /dev/stderr)"
-  org_id="$(sed -n 's/^organization .* = \([0-9a-f-]\{36\}\)$/\1/p' <<<"$org_out" | head -1)"
-  if [[ -z "$org_id" ]]; then
-    echo "Could not read the new organization's id from the output above — the user was NOT created." >&2
-    echo "Create them with: ./scripts/provision-account.sh user  (paste the organization id)" >&2
-    exit 1
-  fi
-  echo
-fi
-
-# --- create the person ---------------------------------------------------------
+# --- create the person -----------------------------------------------------------
+# MUT-2651: every firm has an owner, so in business mode the person is made first.
 args=(--url "$url" --email "$email" --name "$name" --locale "$locale")
 if [[ -n "$org_id" ]]; then
   args+=(--organization-id "$org_id")
@@ -172,3 +153,19 @@ else
   args+=(--currency "$currency" --timezone "$timezone")
 fi
 npm run --silent provision:user -- "${args[@]}"
+
+# --- then the firm they own ------------------------------------------------------
+if [[ "$mode" == business ]]; then
+  echo
+  org_args=(--url "$url" --name "$firm_name" --owner "$email" --currency "$currency" --timezone "$timezone")
+  if [[ "$issue_key" =~ ^[yY]$ ]]; then
+    org_args+=(--key-name "Malafat")
+  else
+    org_args+=(--no-key)
+  fi
+  # The key secret, if any, is shown once.
+  if ! npm run --silent provision -- "${org_args[@]}"; then
+    echo "The person was created, the firm was not. Create it with: npm run provision -- --url $url --name <firm> --owner $email" >&2
+    exit 1
+  fi
+fi

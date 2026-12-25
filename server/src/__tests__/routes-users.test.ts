@@ -207,6 +207,8 @@ describe('personal profile (MUT-120)', () => {
     expect(res.status).toBe(409);
     expect((await read(res)).error).toMatchObject({ code: 'CONFLICT', details: { reason: 'PERSONAL_PROFILE' } });
     expect(await h.store.memberships.find(user.id, personalProfile.id)).not.toBeNull();
+    // MUT-2651: a firm keeps a person, so it needs a second one before the first can be taken out.
+    await createUser(h, org.id, 'second@firm.ps');
     expect((await h.app.request(`/admin/v1/users/${user.id}/memberships/${org.id}`, send('DELETE'))).status).toBe(200);
   });
 
@@ -315,6 +317,7 @@ describe('memberships', () => {
     const a = await organization(h);
     const b = await organization(h);
     const { user } = await createUser(h, a.id);
+    await createUser(h, b.id, 'second@firm.ps');
     await h.app.request(`/admin/v1/users/${user.id}/memberships`, send('POST', { organizationId: b.id }));
     const first = await h.app.request(`/admin/v1/users/${user.id}/memberships/${b.id}`, send('DELETE'));
     expect(first.status).toBe(200);
@@ -432,6 +435,7 @@ describe('audit', () => {
     const a = await organization(h);
     const b = await organization(h);
     const { user } = await createUser(h, a.id);
+    await createUser(h, b.id, 'second@firm.ps');
     await h.app.request(`/admin/v1/users/${user.id}/memberships`, send('POST', { organizationId: b.id }));
     await h.app.request(`/admin/v1/users/${user.id}/setup-link`, send('POST', {}));
     await h.app.request(`/admin/v1/users/${user.id}/disable`, send('POST'));
@@ -469,6 +473,7 @@ describe('audit', () => {
     const h = harness();
     const org = await organization(h);
     const { user, personalProfile } = await createUser(h, org.id);
+    await createUser(h, org.id, 'second@firm.ps');
     // MUT-120: the personal membership has to go too before the user has none. The admin API refuses
     // that revoke, so the no-membership state is reached at the store, as an operator repair would.
     await h.app.request(`/admin/v1/users/${user.id}/memberships/${org.id}`, send('DELETE'));

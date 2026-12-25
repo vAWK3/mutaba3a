@@ -1,3 +1,9 @@
+## 2026-12-26 - Every firm has one owner (MUT-2651, ADR-792)
+- Why: firms made by an operator or Malafat had no owner, so nobody could be told apart from the other partners.
+- Changed: `firmOwnerUserId`, kept by a database trigger; operator creation needs an owner; `npm run owners:assign` (dry run by default) names one on older firms. API 1.627.0-mut2651: `ownerEmail` on admin create, `firmOwnerUserId` on admin organizations, `keptOnAccountClose` on profiles.
+- Migration `20261226000000_mut2651_firm_owner` (additive). The script has not run anywhere but a local test database.
+- Files: server/{prisma,src/{firm-owner.ts,co-owners.ts,routes/admin*,repositories/**,scripts/{assign-firm-owners,provision}.ts}}, src/hosted/data/closeAccount.ts, docs
+
 ## 2026-12-26 - One list of a person's features, off per person with why, and kept-off records (MUT-2621)
 - Why: Basel, 2026-12-25: features are on by default, can be turned off for one person, and what is left off reminds after 7 days.
 - Changed: `FEATURE_REGISTRY` (server/src/features.ts) says what each name is; a `<feature>_off` row turns a feature off for one person and every gate reads it (the old `invoice_inbox_off` / `agent_access_off` rows already had this shape). The operator list shows whether each is really on and why, and asks a reason both ways. No data is deleted.

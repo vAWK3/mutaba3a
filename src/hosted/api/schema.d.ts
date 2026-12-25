@@ -60846,7 +60846,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description The organization is a profile this user owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE) */
+                /** @description The organization is a profile this user owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE), or a firm nobody created whose only member they are (LAST_OWNER, since 1.627.0-mut2651) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -91844,6 +91844,7 @@ export interface components {
             isPersonalDefault: boolean;
             owned: boolean;
             owners: components["schemas"]["ProfileOwner"][] | null;
+            keptOnAccountClose?: boolean;
             ownerInvites: components["schemas"]["OwnerInvite"][] | null;
             ownerLimit: number;
             /** @enum {string|null} */
@@ -107893,12 +107894,20 @@ export interface components {
              */
             source: "live" | "stale";
         };
-        AdminOrganization: components["schemas"]["Organization"] & Record<string, never>;
+        AdminOrganization: components["schemas"]["Organization"] & {
+            /** Format: uuid */
+            firmOwnerUserId: string | null;
+        };
         CreateOrganizationRequest: {
             name: string;
             slug?: string;
             defaultCurrency: components["schemas"]["Currency"];
             timezone: string;
+            /**
+             * Format: email
+             * @description MUT-2651 (ADR-792): the active account that owns the new firm. Required: without it 422 reason OWNER_REQUIRED, and an address with no active account is 422 reason OWNER_NOT_FOUND. The person joins as OWNER. Since 1.627.0-mut2651.
+             */
+            ownerEmail?: string;
         };
         OrganizationDetail: {
             organization: components["schemas"]["AdminOrganization"];
