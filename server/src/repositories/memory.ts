@@ -1,3 +1,4 @@
+import type { OrganizationLineFact } from '../billing/entitlement.js';
 import { isWalkInSalesCustomer, walkInSalesCustomer, walkInSalesCustomerIdOf } from '../customers/walk-in.js';
 import { linesOfDocument } from '../issuing/payment-lines.js';
 import { dayCloseFigures, dayCloseWindow, type DayCloseCash, type DayCloseDocument } from '../issuing/day-close.js';
@@ -622,6 +623,9 @@ export class MemoryLedgerStore implements LedgerStore {
     if (options.paidBusinessCaps) this.setPaidBusinessCaps(true);
     if (options.paidHardCaps) this.setPaidHardCaps(true);
   }
+
+  /** MUT-2571: the plans organizations have by their own line; null, as with BILLING_ENGINE off, adds no fact. */
+  organizationLines: ((organizationIds: readonly string[]) => Promise<OrganizationLineFact[]>) | null = null;
 
   /** MUT-733: turns PAID_HARD_CAPS on or off for this store. */
   setPaidHardCaps(on: boolean): void {
@@ -10961,7 +10965,8 @@ export class MemoryLedgerStore implements LedgerStore {
       const trialStarts = new Map(known.map((id) => [id, this.trialStarts.get(id) ?? null] as const));
       const starterChosen = new Map(known.map((id) => [id, this.starterChoices.get(id) ?? null] as const));
       const activeBusinesses = new Map<string, string[]>(known.map((id) => [id, [...(this.activeBusinessChoices.get(id) ?? [])]]));
-      return { subscriptions, grants, trialStarts, starterChosen, activeBusinesses };
+      const lines = await this.organizationLines?.(organizationIds);
+      return { subscriptions, grants, trialStarts, starterChosen, activeBusinesses, ...(lines ? { lines } : {}) };
     },
     ownedBusinessesOf: async (ownerUserIds) => {
       const owners = new Set(ownerUserIds);

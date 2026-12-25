@@ -65,6 +65,8 @@ export const CATALOG: Readonly<Record<string, CatalogItem>> = {
   /** MUT-1843: Makhzan's document requests and signatures. Only MTB3A sells them: Makhzan cannot switch itself on. */
   'docs.requests': { app: 'DOCS', kind: 'feature', limits: [], sellers: ['MTB3A'] },
   'docs.signatures': { app: 'DOCS', kind: 'feature', limits: [], sellers: ['MTB3A'] },
+  /** BAR-207: how many requests a month a Makhzan plan has. Without it Makhzan gives its own free ones. */
+  'docs.requests_per_month': { app: 'DOCS', kind: 'limit', limits: ['max'], sellers: ['MTB3A'] },
 };
 
 export const CATALOG_KEYS: readonly string[] = Object.keys(CATALOG);

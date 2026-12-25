@@ -7934,3 +7934,186 @@ model BudgetLineChange {
   @@index([lineId, at(sort: Desc)])
   @@map("budget_line_changes")
 }
+
+// ─── MUT-2571: Barmajiyat's billing engine (billing/engine, docs in .claude/designs/mut-2571-billing-engine.md) ───
+// Who pays for an organization's apps and what was charged. Apart from the person plans above (billing_*), which stay as
+// they are. `orgId` is the Team service's organization and `uid` the Barmajiyat Identity uid: neither has to exist here, so
+// there is no foreign key to organizations or users. Days are YYYY-MM-DD and months YYYY-MM in Asia/Jerusalem.
+
+/// A payer: a person's, not an organization's.
+model SuiteAccount {
+  id               String   @id @db.VarChar(64)
+  name             String   @db.VarChar(200)
+  billTo           Json
+  currency         String   @db.VarChar(3)
+  ownerUid         String   @db.VarChar(128)
+  managers         String[] @default([])
+  /// Brand, last four digits and expiry, for show. The card itself is Stripe's.
+  paymentMethod    Json?
+  stripeCustomerId String?  @unique @db.VarChar(64)
+  createdAt        DateTime @default(now())
+  /// The order they were made in.
+  seq              Int      @default(autoincrement())
+
+  invites   SuiteManagerInvite[]
+  documents SuiteDocument[]
+
+  @@index([ownerUid])
+  @@map("suite_accounts")
+}
+
+model SuiteManagerInvite {
+  id        String       @id @db.VarChar(64)
+  accountId String       @db.VarChar(64)
+  account   SuiteAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  email     String       @db.VarChar(320)
+  expiresOn String       @db.VarChar(10)
+  /// The order they were made in.
+  seq       Int          @default(autoincrement())
+
+  @@index([accountId])
+  @@index([email])
+  @@map("suite_manager_invites")
+}
+
+/// The verified email a person last came with.
+model SuitePerson {
+  uid   String @id @db.VarChar(128)
+  email String @unique @db.VarChar(320)
+
+  @@map("suite_people")
+}
+
+/// One organization's rules state (billing/engine/ledger.ts `OrgState`): payer links, lines, trials, counts, a claim.
+model SuiteOrg {
+  orgId      String   @id @db.Uuid
+  /// The last day whose work is done.
+  day        String   @db.VarChar(10)
+  state      Json
+  /// Every account in its payer links, to find the organizations an account pays for.
+  accountIds String[] @default([])
+  /// It has, or had, a line counted by unit.
+  counted    Boolean  @default(false)
+  version    Int      @default(0)
+  updatedAt  DateTime @updatedAt
+
+  @@index([day])
+  @@index([accountIds], type: Gin)
+  @@map("suite_orgs")
+}
+
+model SuitePayerRequest {
+  id        String   @id @db.VarChar(64)
+  orgId     String   @db.Uuid
+  email     String   @db.VarChar(320)
+  lines     Json
+  askedBy   String   @db.VarChar(128)
+  expiresAt DateTime
+  /// The order they were made in.
+  seq       Int      @default(autoincrement())
+
+  @@index([orgId])
+  @@index([email])
+  @@map("suite_payer_requests")
+}
+
+/// One line of one month of one organization. The key is the rule: there is never a second, whoever pays.
+model SuiteCharge {
+  orgId       String  @db.Uuid
+  line        String  @db.VarChar(80)
+  month       String  @db.VarChar(7)
+  accountId   String? @db.VarChar(64)
+  currency    String  @db.VarChar(3)
+  amountMinor Int
+  taxMinor    Int
+  totalMinor  Int
+  quantity    Int?
+  unitMinor   Int?
+  fromDay     String? @db.VarChar(10)
+  toDay       String? @db.VarChar(10)
+  through     String? @db.VarChar(10)
+  /// due (no card tried yet) | open (refused, or nobody pays) | paid
+  status      String  @db.VarChar(8)
+  invoiceId   String? @db.VarChar(64)
+
+  @@id([orgId, line, month])
+  @@index([invoiceId])
+  @@index([accountId, status])
+  @@map("suite_charges")
+}
+
+/// One document for one account and day; a firm's clients share the firm's (`group`).
+model SuiteDocument {
+  id              String       @id @db.VarChar(64)
+  accountId       String       @db.VarChar(64)
+  account         SuiteAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  group           String?      @db.VarChar(128)
+  period          String       @db.VarChar(7)
+  issuedOn        String       @db.VarChar(10)
+  currency        String       @db.VarChar(3)
+  amountMinor     Int
+  taxMinor        Int
+  totalMinor      Int
+  /// due | open | paid | void
+  status          String       @db.VarChar(8)
+  issuer          String       @db.VarChar(8)
+  lines           Json
+  /// The payment trying it now.
+  paymentId       String?      @db.VarChar(64)
+  tryOn           String?      @db.VarChar(10)
+  stripeInvoiceId String?      @unique @db.VarChar(64)
+
+  @@index([accountId, period])
+  @@index([status])
+  @@map("suite_documents")
+}
+
+/// One try of one card. Written before Stripe is asked, so a crash between the two is finished later and never paid twice.
+model SuitePayment {
+  id              String    @id @db.VarChar(64)
+  /// step (a person waits; `command` runs when it is paid) | document
+  kind            String    @db.VarChar(8)
+  accountId       String    @db.VarChar(64)
+  orgIds          String[]
+  documentId      String?   @db.VarChar(64)
+  command         Json?
+  currency        String    @db.VarChar(3)
+  lines           Json
+  taxMinor        Int
+  totalMinor      Int
+  /// pending | paid | declined | held (needs the operator)
+  status          String    @db.VarChar(8)
+  stripeInvoiceId String?   @db.VarChar(64)
+  createdAt       DateTime
+  finishedAt      DateTime?
+
+  @@index([status])
+  @@map("suite_payments")
+}
+
+/// The first answer to a write, given again for the same Idempotency-Key. Kept 30 days.
+model SuiteAnswer {
+  key       String   @id @db.VarChar(255)
+  hash      String   @db.VarChar(64)
+  status    Int
+  body      Json
+  createdAt DateTime
+
+  @@index([createdAt])
+  @@map("suite_answers")
+}
+
+/// What the billing service is told, written with the change and sent after it.
+model SuiteEvent {
+  id      String    @id @db.VarChar(64)
+  orgId   String    @db.Uuid
+  type    String    @db.VarChar(64)
+  version Int
+  at      DateTime
+  sentAt  DateTime?
+  tries   Int       @default(0)
+  nextAt  DateTime
+
+  @@index([sentAt, nextAt])
+  @@map("suite_events")
+}

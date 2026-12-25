@@ -2,6 +2,7 @@ import type Stripe from 'stripe';
 import type { Logger } from '../../logger.js';
 import type { LedgerStore, PaidInvoiceInput } from '../../repositories/ports.js';
 import { StripeGatewayError } from './errors.js';
+import { ENGINE_PAYMENT_KEY } from './engine-keys.js';
 import type { StripeGateway } from './gateway.js';
 import { customerIdOf, subscriptionIdOfInvoice } from './mirror.js';
 
@@ -17,6 +18,8 @@ const DAY_MS = 86_400_000;
  * month or year, when it was paid, its subscription and its payer. Null for an invoice with nothing paid ($0).
  */
 export function paidInvoiceFields(invoice: Stripe.Invoice): Omit<PaidInvoiceInput, 'userId' | 'cardFingerprint' | 'providerChargeId' | 'providerPaymentIntentId'> | null {
+  // MUT-2571: the billing engine keeps its own invoices (billing/engine); they are no person's plan.
+  if (invoice.metadata?.[ENGINE_PAYMENT_KEY]) return null;
   const paid = invoice.amount_paid ?? 0;
   if (!invoice.id || paid <= 0) return null;
   const taxes = (invoice as unknown as { total_taxes?: Array<{ amount?: number }> | null }).total_taxes;

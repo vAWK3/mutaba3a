@@ -565,6 +565,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-781 | Invoice copies are their own source on Waiting for you, and their owners are told once a batch (MUT-2523, epic MUT-2509; amends ADR-758 and ADR-531), 2026-12-25 | Accepted (planner's plan on MUT-2523). Server part built. The notice's text is a draft for Basel. Number re-checked at merge. | 2026-12-25 |
 | ADR-782 | A Barmajiyat account is connected in one attempt with the second step, on a recent sign-in, and the person is told (MUT-1753, MUT-2584, epic MUT-1747; amends ADR-541 and ADR-719; builds on ADR-711 d5, ADR-720, ADR-421), 2026-12-25 | Accepted (planner's plan on MUT-1753). Built. Basel approved the notice's texts (en, ar, he) on 2026-12-25. Number re-checked at merge. | 2026-12-25 |
 | ADR-783 | The sender's SPF result is the one naming `smtp.mailfrom`; an HTML page attached to a forward files as a text PDF (MUT-2593; amends ADR-390 d2 and ADR-734), 2026-12-25 | Accepted (Basel, 2026-12-25: "Fix both"). | 2026-12-25 |
+| ADR-784 | Barmajiyat's billing engine is a ledger of our own inside MTB3A's server; an organization pays for its lines, and Stripe only takes the money (MUT-2571; amends ADR-160 D2, ADR-514 d4, ADR-519 and ADR-604 d1 and d3), 2026-12-25 | Accepted (plan BAR-123; built 2026-12-25). Off until `BILLING_ENGINE`. | 2026-12-25 |
 <!-- index:end -->
 
 ---
@@ -4986,7 +4987,7 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 - Build stories MUT-359, MUT-366..371 (brief §12).
 ## ADR-160: Billing Is Stripe Billing + Stripe Tax; the Person Pays and Each Profile Is Entitled; Unpaid Trials Lock, Paid Lapses Stay Read-Only (MUT-332)
 
-**Status**: Partly superseded — point 2's tiers by ADR-275 (Solo, Business, Firm; Freelancer is legacy); point 3 (trial, then lock) by ADR-284 (Starter is the fallback; an unpaid trial no longer locks while STARTER_PLAN is on); trial length 14 → 30 days by the MUT-1721 addendum (under ADR-511); decision 8 (prices stay off the site) by ADR-467; the VAT wording by ADR-286; the profile binding and "never capped" by ADR-512 (MUT-962, MUT-1722). Rest Active (spike decision; built by MUT-358, MUT-360…365). (Cleanup 2026-12-15.)
+**Status**: Partly superseded — point 2's tiers by ADR-275 (Solo, Business, Firm; Freelancer is legacy); point 3 (trial, then lock) by ADR-284 (Starter is the fallback; an unpaid trial no longer locks while STARTER_PLAN is on); trial length 14 → 30 days by the MUT-1721 addendum (under ADR-511); decision 8 (prices stay off the site) by ADR-467; the VAT wording by ADR-286; the profile binding and "never capped" by ADR-512 (MUT-962, MUT-1722). Rest Active (spike decision; built by MUT-358, MUT-360…365). (Cleanup 2026-12-15.) D2 amended by ADR-784 (2026-12-25): an organization can also have a plan by its own line.
 **Date**: 2026-10-20
 **Context**: GA gate (MUT-322). People must be able to pay without the operator. The seller is Barmajiyat Ltd (UK), and the pilot is already billed with Stripe subscriptions made by hand in the dashboard. Malafat firms pay through Malafat (MAL-870). The full comparison, costs and sources are in `docs/commercial/billing-spike.md`.
 **Decision** (Basel, 2026-10-20):
@@ -10539,7 +10540,7 @@ MUT-721's "only Firm profiles bind to Malafat" is overridden: Malafat binds to a
 
 ## ADR-514: MTB3A is the suite's core: it hosts partner apps (Malafat, Sondok, HR) through one provider list, one scope model, one add-on catalog, one sign-in and one billing (suite plan, epics MUT-1747 and MUT-1748), 2026-12-12
 
-**Status:** Amended: d2 by ADR-557; d5 overridden by ADR-541 (Barmajiyat Identity); d6 confirmed by ADR-604; d1 names SONDOK and HR, but Mthool is the provider (ADR-547 d1). (Cleanup 2026-12-15.) Earlier: **Amended 2026-12-14 by ADR-557 (MUT-1970): one business identity across the suite; partner apps read and write business details only through MTB3A (`business:read`, `business:write`), and every change reaches each connected app through a pull outbox (`business_identity.changed`).** Accepted (Basel, 2026-12-12). Plan page: Confluence MTB3A "Suite plan: MTB3A as the core, with Malafat, Sondok and HR as partner apps (2026-12-12)".
+**Status:** Amended: d2 by ADR-557; d5 overridden by ADR-541 (Barmajiyat Identity); d6 confirmed by ADR-604; d1 names SONDOK and HR, but Mthool is the provider (ADR-547 d1). (Cleanup 2026-12-15.) Earlier: **Amended 2026-12-14 by ADR-557 (MUT-1970): one business identity across the suite; partner apps read and write business details only through MTB3A (`business:read`, `business:write`), and every change reaches each connected app through a pull outbox (`business_identity.changed`).** Accepted (Basel, 2026-12-12). Plan page: Confluence MTB3A "Suite plan: MTB3A as the core, with Malafat, Sondok and HR as partner apps (2026-12-12)". d4 amended by ADR-784 (2026-12-25): what a sold line switches on comes from the platform’s vendored catalog.
 
 **Context.** MTB3A already serves Malafat as a partner (integration bind, delegated OAuth ADR-254, vendored contract). Sondok (POS) and an HR app are next. Each partner so far brought its own add-ons (Malafat `ADDON_REGISTRY` in Firestore, MTB3A `PLAN_FEATURES` / `UserFeatureGrant` / `EntitlementGrant`), its own sign-in direction (Malafat is the OIDC provider for MTB3A, MAL-1539) and its own billing. Basel: MTB3A is the financial backbone of every product, and the apps must play nicely together.
 
@@ -11530,7 +11531,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 ## ADR-604: One checkout for the suite: one Stripe account, Barmajiyat Ltd sells, MTB3A's billing is the suite checkout (overrides ADR-547 d12; confirms ADR-514 d6 and ADR-543 d2), 2026-12-15
 
-**Status:** Accepted (Basel, 2026-12-15, ADR review D7). Not built.
+**Status:** Accepted (Basel, 2026-12-15, ADR review D7). Not built. d1 and d3 amended by ADR-784 (2026-12-25): the checkout is the billing service’s page over the engine here; a line is a row of our ledger.
 
 **Override log.**
 - *What changes:* ADR-547 d12 ("Mthool's own subscription never meets an MTB3A plan"; a Mthool sign-up is on the free Starter plan and its limits never touch Mthool's per-employee subscription). *What replaces it:* d3 below. *Why:* one checkout for every product. *Who/when:* Basel, 2026-12-15.
@@ -12040,7 +12041,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 ## ADR-519: One add-on catalog and per-profile entitlements in MTB3A; existing plans and grants are derived, not migrated; connected apps read `GET /v1/entitlements`, may grant only what they sell, and are poked by signed webhooks (MUT-1751, MUT-1782, MUT-1783; implements ADR-514 item 4; amends ADR-160 rule 1 and ADR-281 by extension), 2026-12-12
 
-**Status:** Accepted; items 1 to 5 built by MUT-1751 (2026-12-23). As built: the catalog is `server/src/platform/entitlements/catalog.ts`; the version is a counter in `entitlement_versions` moved by comparing each reading with the last, not by a call in every writer; `mtb3a.*` items are never stored (the plan and the owner's grants decide them); the partner read by service token carries the same answer, because a profile a person owns holds no API key.
+**Status:** Accepted; items 1 to 5 built by MUT-1751 (2026-12-23). As built: the catalog is `server/src/platform/entitlements/catalog.ts`; the version is a counter in `entitlement_versions` moved by comparing each reading with the last, not by a call in every writer; `mtb3a.*` items are never stored (the plan and the owner's grants decide them); the partner read by service token carries the same answer, because a profile a person owns holds no API key. Amended by ADR-784 (2026-12-25): the billing engine’s lines are a second source beside plans and grants.
 
 **Decision.**
 1. **Catalog** = `server/src/catalog/catalog.ts` (code, reviewed like plans.ts): items keyed `<namespace>.<feature>` (`mtb3a.*`, `legal.*`, `pos.*`, `hr.*`), each `{ key, app, kind: 'feature' | 'limit', limits?, sellers: Provider[] | ['MTB3A'] }`. Prices are not here (MUT-1748). An unknown key grants nothing.
@@ -13635,3 +13636,30 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Consequences.** Gmail automatic forwards use the same SPF result and are read correctly too. A page that builds its content with a script has no text and is still skipped.
 
 **Alternatives rejected.** *A headless browser:* keeps the look, but runs a stranger's page on our server and grows the image. *Storing the .htm:* no viewer on the portal or the phone, and it would have to be sandboxed.
+
+## ADR-784: Barmajiyat's billing engine is a ledger of our own inside MTB3A's server; an organization pays for its lines, and Stripe only takes the money (MUT-2571; amends ADR-160 D2, ADR-514 d4, ADR-519 and ADR-604 d1 and d3), 2026-12-25
+
+**Status:** Accepted (plan BAR-123, barmajiyat-platform `docs/bar-123/plan.md`; Basel, 2026-12-25: build it end to end). Off until `BILLING_ENGINE=true`.
+
+**Context.** One organization can buy MTB3A, Malafat, Mthool and Makhzan, somebody else may pay for it, and a firm may pay for its clients on one document. Barmajiyat's billing service (barmajiyat-platform `services/billing`, "the door") is what every app asks. It needs an engine behind a fixed contract (`engine.openapi.yaml`). The Stripe account and its code are here.
+
+**Override log.**
+- ADR-160 D2 (the person pays and their profiles are covered): stands for every plan a person has today. A line of an organization's own is a second way to a plan.
+- ADR-514 d4 and ADR-519 (one catalog in MTB3A): what a sold line switches on comes from the platform's `catalog.json`, vendored; every key it grants must be in `platform/entitlements/catalog.ts` (a test says so).
+- ADR-604 d1 and d3 (MTB3A's billing is the suite checkout; Mthool's price is a quantity on the same subscription): still one Stripe account and one seller. The checkout is the door's page, and a line is a row of our ledger, not a Stripe Subscription item.
+
+**Decision.**
+1. **A ledger of our own** (`billing/engine/ledger.ts`): pure rules, no clock, no database, no Stripe. A Stripe Subscription can't say "one charge per organization, line and month, whoever pays".
+2. **A charge's key is `(orgId, line, month)`.** Postgres refuses a second one.
+3. **Stripe is never asked inside a transaction.** The payment is written first, then asked for, then the step is written with the answer. A crash or a timeout leaves a `pending` payment that the job, or the next call, finishes. Its invoice is found by the payment's id, so the money is taken once.
+4. **A Stripe invoice is one try.** Our amounts and our VAT are on it line by line. It is finalized only when its total equals ours to the agora, and voided when the card is refused.
+5. **A payment Stripe will never take, or whose purchase no longer fits, is `held`**: nothing more is charged for that organization, and Sentry gets `billing_engine_payment_held`. The operator either sets the row back to `pending` (the job reads the invoice again) or refunds it in Stripe and sets it to `declined`.
+6. **What a person's plan already covers is read, never copied**, on each call. A paid plan covers MTB3A and is not charged again. A grant or a trial only turns things on.
+7. **MTB3A's gates** read an organization's `mtb3a.*` line as one more source (`ORGANIZATION`, sent as `STRIPE`), only while the engine is on. It never lowers what the person's plan gives.
+8. **One lock for every engine write.** It holds for milliseconds; about 100 writes a second is the ceiling.
+9. **The port has a key of its own**, is closed at the public front door, and uses the store's own connections: the database has few.
+10. **Events** (`entitlements.changed` and the rest) are written with the change, signed, and sent at least once.
+
+**Consequences.** Nothing changes until the switch is on, and turning it off again gives each person's plan as before; lines already bought then give nothing, so it is not a way to pause. An owner's allowances follow their best plan across profiles, so a line one organization bought also raises the owner's allowances elsewhere; accepted for now. Refunds are made in Stripe's dashboard. Israeli collection is MUT-2183. Today's subscribers are moved by BAR-152, not here.
+
+**Alternatives rejected.** *Stripe Subscriptions:* above. *An engine of its own service now:* two servers on one Stripe account and today's plans read over the network; the contract lets it move later. *An engine in each app:* a firm's one document and one charge a month could not hold.

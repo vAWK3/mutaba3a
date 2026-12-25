@@ -1005,6 +1005,17 @@ const envSchema = z.object({
    */
   TEAM_RECONCILER_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2571: this server is Barmajiyat's billing engine (`/engine/v1/**`, called by barmajiyat-platform `services/billing` alone).
+   * Off (the default) every route and the job answer 404 and nobody's plan is read from it. On needs Stripe, the Identity project, and:
+   * BILLING_ENGINE_TOKEN, the billing service's key here; BILLING_SERVICE_URL and BILLING_EVENTS_SECRET, where and how it is told of
+   * changes. BILLING_ENGINE_OPERATOR_TOKEN opens the list of who pays today (BAR-152) and nothing else.
+   */
+  BILLING_ENGINE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  BILLING_ENGINE_TOKEN: z.string().min(32).optional(),
+  BILLING_ENGINE_OPERATOR_TOKEN: z.string().min(32).optional(),
+  BILLING_SERVICE_URL: z.string().url().optional(),
+  BILLING_EVENTS_SECRET: z.string().min(32).optional(),
+  /**
    * BAR-69 (ADR-711 d10): /v1/me's profile list follows the Team service for a person linked to Identity: removed from a
    * TEAM business = gone within a minute, a TEAM business without an MTB3A role listed as `teamNoAccess`. Off (the
    * default) = the list is MTB3A's own. On needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET.
@@ -1469,6 +1480,10 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (makhzan.some(Boolean) && !makhzan.every(Boolean)) refuse('MAKHZAN_URL', 'Makhzan needs MAKHZAN_URL, MAKHZAN_SERVICE_KEY and MAKHZAN_WEBHOOK_SECRET, or none of them');
   if (deployedEnv && config.MAKHZAN_URL && !config.MAKHZAN_URL.startsWith('https://')) refuse('MAKHZAN_URL', `the key and clients' documents travel to it: https only on ${config.NODE_ENV}`);
   if (Boolean(config.PASSKEY_SERVICE_URL) !== Boolean(config.PASSKEY_SERVICE_SECRET)) refuse('PASSKEY_SERVICE_URL', 'the passkey service needs both PASSKEY_SERVICE_URL and PASSKEY_SERVICE_SECRET, or neither');
+  if (config.BILLING_ENGINE) {
+    for (const name of ['STRIPE_SECRET_KEY', 'IDENTITY_PROJECT_ID', 'BILLING_ENGINE_TOKEN', 'BILLING_SERVICE_URL', 'BILLING_EVENTS_SECRET'] as const) if (!config[name]) refuse(name, 'BILLING_ENGINE needs it');
+    if (config.BILLING_ENGINE_OPERATOR_TOKEN !== undefined && config.BILLING_ENGINE_OPERATOR_TOKEN === config.BILLING_ENGINE_TOKEN) refuse('BILLING_ENGINE_OPERATOR_TOKEN', 'the operator has a key of their own');
+  }
   if (config.TEAM_RECONCILER_ENABLED && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_RECONCILER_ENABLED', 'the reconciler needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
   if (config.TEAM_PROFILE_LIST && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_PROFILE_LIST', 'the Team profile list needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
   if (config.TEAM_CONFIRM && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET && config.IDENTITY_PROJECT_ID && config.IDENTITY_RETURN_URL)) refuse('TEAM_CONFIRM', 'team changes need TEAM_SERVICE_URL, TEAM_SERVICE_SECRET, IDENTITY_PROJECT_ID and IDENTITY_RETURN_URL');

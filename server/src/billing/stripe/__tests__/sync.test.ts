@@ -14,7 +14,7 @@ const NOW = new Date('2026-11-01T09:00:00.000Z');
 let n = 0;
 const unique = () => `${Date.now().toString(36)}${(n++).toString(36)}`;
 
-function harness(options: { reconcileGateway?: StripeGateway; reconcileTimeBudgetMs?: number; logs?: string[]; onInvoicePaid?: (invoice: Stripe.Invoice) => Promise<unknown> } = {}) {
+function harness(options: { reconcileGateway?: StripeGateway; reconcileTimeBudgetMs?: number; logs?: string[]; onInvoicePaid?: (invoice: Stripe.Invoice) => Promise<unknown>; onCardPage?: (id: string) => Promise<boolean> } = {}) {
   const store = new MemoryLedgerStore();
   const clock = { now: NOW };
   const stripe = new FakeStripeGateway(() => clock.now);
@@ -30,6 +30,7 @@ function harness(options: { reconcileGateway?: StripeGateway; reconcileTimeBudge
     customerEmails: checkoutGateway,
     ...(options.reconcileTimeBudgetMs !== undefined ? { reconcileTimeBudgetMs: options.reconcileTimeBudgetMs } : {}),
     ...(options.onInvoicePaid ? { onInvoicePaid: options.onInvoicePaid } : {}),
+    ...(options.onCardPage ? { onCardPage: options.onCardPage } : {}),
     logger: options.logs ? pino({ level: 'info' }, { write: (line: string) => void options.logs!.push(line) }) : pino({ level: 'silent' }),
     now: () => clock.now,
   });
@@ -606,5 +607,26 @@ describe('Stripe sync (MUT-360)', () => {
     h.stripe.subscriptions.set('sub_p', stripeObjects.subscription({ id: 'sub_p', customer: 'cus_p', product: 'prod_SOLO', lookupKey: 'solo_list_monthly_ils' }));
     await h.sync.handleEvent(h.event('customer.subscription.created', { id: 'sub_p' }), 'req-p');
     expect((await h.store.billing.paidTrialOf(u.userId))?.usedAt).toBeNull();
+  });
+});
+
+describe('MUT-2571: what the billing engine makes in Stripe', () => {
+  const page = { id: 'cs_1', mode: 'setup', metadata: { barmajiyat_account: 'acc_1' } };
+  it('hands its finished card page on, and nobody else’s', async () => {
+    const pages: string[] = [];
+    const h = harness({ onCardPage: async (id) => { pages.push(id); return true; } });
+    expect(await h.sync.handleEvent(h.event('checkout.session.completed', page), null)).toMatchObject({ status: 200, result: 'processed' });
+    await h.sync.handleEvent(h.event('checkout.session.completed', { ...page, id: 'cs_2', metadata: {} }), null);
+    expect(pages).toEqual(['cs_1']);
+  });
+  it('leaves the page alone while the engine is off', async () => {
+    const h = harness();
+    expect(await h.sync.handleEvent(h.event('checkout.session.completed', page), null)).toMatchObject({ status: 200, result: 'noop' });
+  });
+  it('its paid invoice is nobody’s plan: no mirror and no mail', async () => {
+    const told: string[] = [];
+    const h = harness({ onInvoicePaid: async (i) => { told.push(i.id!); } });
+    expect(await h.sync.handleEvent(h.event('invoice.paid', { id: 'in_1', parent: null, metadata: { barmajiyat_payment: 'pay_1' } }), null)).toMatchObject({ status: 200, result: 'noop' });
+    expect(told).toEqual([]);
   });
 });

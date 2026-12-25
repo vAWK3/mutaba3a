@@ -64,6 +64,7 @@ import { createArgon2Hasher } from './auth/users.js';
 import { CachedFxRates, FrankfurterSource } from './fx-rates.js';
 import { PUBLIC_FX_POLICY } from './routes/fx-rates.js';
 import { createStripeGateway, RECONCILE_BUDGET, WEBHOOK_BUDGET } from './billing/stripe/gateway.js';
+import { startBillingEngine } from './billing/engine/start.js';
 import { CHECKOUT_BUDGET, createCheckoutGateway } from './billing/stripe/checkout-gateway.js';
 import { createPlanGateway } from './billing/stripe/plan-gateway.js';
 import { offersFor } from './billing/offer.js';
@@ -120,7 +121,7 @@ const serverEvents = posthogEnabled && posthogKey ? posthogServerEvents({ key: p
 // MUT-731 (ADR-284): STARTER_PLAN is the store's, so every entitlement reader (routes and jobs) resolves the same way.
 // MUT-1102 (ADR-388): PILOT_END likewise, so the pilot grace resolves the same in every reader.
 // MUT-1282 (epic MUT-1277): with GENERAL_LEDGER on, every money write posts to the profile's books; off, the store is as before.
-const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, pilotEnd: config.PILOT_END, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values'), ...(config.GENERAL_LEDGER ? { posting: prismaPosting, postWrites: { onPosted: (_organizationId, result) => reportPosted(result, serverEvents, logger) } } : {}) });
+const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, pilotEnd: config.PILOT_END, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, billingEngine: config.BILLING_ENGINE, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values'), ...(config.GENERAL_LEDGER ? { posting: prismaPosting, postWrites: { onPosted: (_organizationId, result) => reportPosted(result, serverEvents, logger) } } : {}) });
 // MUT-872 (ADR-550): every budget below is counted in Upstash when it is configured (always, on production and staging),
 // so the limits hold across Cloud Run instances; it is installed before the first limiter is built.
 /** BAR-66/BAR-69: the membership cache in Upstash when configured (shared by every instance), this process as the fallback. */
@@ -624,6 +625,15 @@ const app = createApp({
     : null,
   teamReconciler: config.TEAM_RECONCILER_ENABLED && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET
     ? createTeamReconciler({ load: prismaTeamSnapshotLoader(config.DATABASE_URL), client: new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }), now: () => new Date() })
+    : null,
+  billingEngine: store.billingEngine
+    ? startBillingEngine({
+        store,
+        engineStore: store.billingEngine,
+        // config refuses BILLING_ENGINE without each of these.
+        stripeKey: config.STRIPE_SECRET_KEY!, token: config.BILLING_ENGINE_TOKEN!, ...(config.BILLING_ENGINE_OPERATOR_TOKEN ? { operatorToken: config.BILLING_ENGINE_OPERATOR_TOKEN } : {}),
+        serviceUrl: config.BILLING_SERVICE_URL!, eventsSecret: config.BILLING_EVENTS_SECRET!, verifier: createIdentityVerifier({ projectId: config.IDENTITY_PROJECT_ID! }), logger, reporter,
+      })
     : null,
   identityVerifier: config.IDENTITY_PROJECT_ID ? createIdentityVerifier({ projectId: config.IDENTITY_PROJECT_ID }) : null,
   malafatSignIn: config.MALAFAT_SIGN_IN ? { originTemplate: config.MALAFAT_ORIGIN_TEMPLATE, clientId: config.MALAFAT_SIGN_IN_CLIENT_ID } : null,

@@ -9,7 +9,7 @@ import { isViaFrontDoor } from '../auth/sessions.js';
  * Operators, Cloud Scheduler and Cloud Tasks call the service directly (no front-door token), so they are untouched.
  * Keep in step with server/infrastructure/frontdoor/worker/front-door.js.
  */
-const CLOSED_PATH = /^\/(?:admin|jobs)(?:\/|$)|^\/openapi\.json\/?$/;
+const CLOSED_PATH = /^\/(?:admin|jobs|engine)(?:\/|$)|^\/openapi\.json\/?$/;
 
 export function isClosedToPublic(pathname: string): boolean {
   let path: string;

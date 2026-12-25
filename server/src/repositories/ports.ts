@@ -1,4 +1,5 @@
 import type { DocumentRequestRepository } from '../document-requests/records.js';
+import type { OrganizationLineFact } from '../billing/entitlement.js';
 import type { DeliveryNoteRefusal } from '../issuing/delivery-note-invoice.js';
 import type { DocumentSearch } from '../accountants/document-search.js';
 import type { RegularFacts } from '../regular-items/rules.js';
@@ -3571,6 +3572,8 @@ export interface BillingFactsRecord {
   starterChosen?: Map<string, Date | null>;
   /** MUT-731: owner id → the businesses they keep active on Starter (empty: not chosen). Same read. */
   activeBusinesses?: Map<string, string[]>;
+  /** MUT-2571: the plans the profiles have by their own line (billing/engine). Absent: BILLING_ENGINE is off. */
+  lines?: OrganizationLineFact[];
 }
 
 /** MUT-731 (ADR-284): one business profile a person created (never their built-in personal one), for the business cap. */

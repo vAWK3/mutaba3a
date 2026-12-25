@@ -7339,3 +7339,9 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - release-qa: `portal.waiting.invoice-copies`, written, not run.
 - `server/src/email/inbound/__tests__/attribute-exchange.test.ts` (MUT-2593, ADR-783): Cloudflare's two-result SPF header files; another domain, a HELO-only pass, a pass inside a comment or a quoted address, and two claimed senders do not.
 - `server/src/email/inbound/__tests__/html-attachment.test.ts` (MUT-2593, ADR-783): HTML receipts as PDFs, charsets, duplicates, the per-email cap, hostile pages (nothing fetched or linked) and linear time on 5 MB inputs.
+
+## MUT-2571: Barmajiyat's billing engine (2026-12-25, ADR-784)
+- `server/src/billing/engine/contract/__tests__/conformance.ts` is the platform's own suite, vendored: it runs over HTTP on the memory store (`conformance.test.ts`) and on Postgres (`prisma-engine.test.ts`, `test:db`).
+- `service.test.ts`: a lost answer, a crash after the money was taken, a held bill, a refused card, keys, another customer's card page. `stripe-collector.test.ts`: Stripe's SDK over a fake network; a lost answer at each step still pays once. `events.test.ts`: signature, retry, a service that is down. `facts.test.ts`: what a person's plan covers, and MTB3A's gates.
+- `server/src/__tests__/routes-billing-engine.test.ts`: the switch off and on, the job, the front door, the catalog's keys.
+- Not covered: Stripe itself (test mode, before the switch is turned on).

@@ -1,0 +1,1692 @@
+openapi: 3.1.0
+info:
+  title: Barmajiyat billing engine port
+  version: 0.6.0
+  description: |
+    What a billing engine serves and the billing door (`services/billing`) calls (BAR-143, docs/bar-123/plan.md §4.2). MTB3A's
+    server serves it; `src/engine/reference.ts` is a stand-in for tests. An engine must pass `src/engine/conformance.ts`.
+
+    - Every call carries the door's key in `x-service-key`. Calls about a person's accounts also carry that person's
+      Identity token, and the engine checks their role on the account again: it owns the accounts. The door vouches for the
+      person's role in the organization (it reads it from the Team service).
+    - Every write takes an `Idempotency-Key`. The same key and request get the first answer again; the same key with another
+      request is `409 IDEMPOTENCY_CONFLICT`. A refusal is not kept.
+    - Amounts are integer minor units before VAT, with the VAT beside them as `taxMinor` and their sum as `totalMinor`: the
+      engine adds them, nobody else does. Days are `YYYY-MM-DD` and months `YYYY-MM` in Asia/Jerusalem. "Ends on" days are
+      the last day included.
+    - The engine says every date and amount a page shows before a person decides (0.5.0): the door and the pages work out
+      none.
+    - An organization is charged once a month, on the 4th: this month's flat lines and last month's counts, on one invoice.
+      `(orgId, line, month)` is charged at most once, whoever pays.
+    - After it commits a change, the engine posts an `EngineEvent` to the door's `/internal/engine-events`, with
+      `x-engine-timestamp` (Unix seconds) and `x-engine-signature`: hex HMAC-SHA256 of `<timestamp>.<raw body>` with the shared
+      secret. Anything but a 200 is sent again with the same `id`, a new timestamp and a new signature.
+x-service: billing-engine
+security:
+  - doorKey: []
+paths:
+  /engine/v1/people/{uid}/accounts:
+    parameters:
+      - $ref: '#/components/parameters/Uid'
+    get:
+      summary: The accounts the person owns or manages
+      security:
+        - doorKey: []
+          person: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccountView'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/people/{uid}/payer-requests:
+    parameters:
+      - $ref: '#/components/parameters/Uid'
+    get:
+      summary: Requests to pay sent to the person's verified email, still waiting
+      security:
+        - doorKey: []
+          person: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PayerRequestView'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/people/{uid}/manager-invites/take-up:
+    parameters:
+      - $ref: '#/components/parameters/Uid'
+    post:
+      summary: Makes the person a manager wherever their verified email was invited
+      description: "The email is the one in the person's token, and only when it is verified: without one nothing happens. Always the same answer, which says nothing about any account"
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/people/{uid}/holds:
+    parameters:
+      - $ref: '#/components/parameters/Uid'
+    get:
+      summary: The accounts the person owns that pay for an organization with a line. Asked before a person is deleted, with the door's key alone
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Holds'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/accounts:
+    post:
+      summary: Make a billing account
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAccount'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountView'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/accounts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: One account (owner, manager)
+      security:
+        - doorKey: []
+          person: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountView'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      summary: Change its name or bill-to details (owner)
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditAccount'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountView'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/accounts/{id}/managers:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      summary: Ask someone by email to be a manager (owner)
+      description: "The same answer for any address, whether or not somebody has it, and nobody is a manager yet. The invite can be taken up through `expiresOn`, 14 days after it was made. Asked again while one waits, the answer is that one, with the same day. The address (in any case) of the owner or a manager gets the same answer, and nothing is kept"
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Email'
+      responses:
+        '202':
+          description: Asked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerAsked'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/accounts/{id}/managers/invites/{inviteId}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/InviteId'
+    delete:
+      summary: Take back an invite that waits (owner)
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ACCOUNT_NOT_FOUND, REQUEST_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/accounts/{id}/managers/{uid}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/Uid'
+    put:
+      summary: Add a manager (owner)
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountView'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      summary: Remove a manager (owner)
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountView'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/accounts/{id}/owner:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Hand the account to one of its managers (owner). The old owner stays as a manager
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewOwner'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountView'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT, NOT_A_MANAGER
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/accounts/{id}/payment-method/session:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: The engine's hosted page for the card (owner, manager)
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/accounts/{id}/invoices:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Its invoices, newest first, 24 a page (owner, manager)
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoicePage'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/accounts/{id}/charges:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: What the account was charged in a month, by organization and line (owner, manager)
+      description: The charges on that month's documents, so a flat line is for this month and a count for the one before. The door makes the firm's statement from it
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/MonthQuery'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountCharges'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/accounts/{id}/statements:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: The months the account has a statement for, newest first (owner, manager)
+      description: Every month it has a document in, and this month while it pays for an organization with a line. `final` is false until the month is over
+      security:
+        - doorKey: []
+          person: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatementMonths'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/payer:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    get:
+      summary: Who pays, and what is about to change
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payer'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      summary: Choose who pays. Takes effect at once when nobody pays or the period is unpaid, else at the month end
+      description: "By email: `202` with the same answer for any address, whether or not somebody has it. The engine keeps the request for whoever proves that address and tells the asker nothing else. One open request for an organization: a new one replaces the old"
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayerChoice'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayerChange'
+        '202':
+          description: Waiting for the person asked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayerAsked'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ACCOUNT_NOT_FOUND, LINE_UNKNOWN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT, NO_PAYMENT_METHOD, NO_PRICE, PAYER_ENDING, PAYMENT_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      summary: Stop paying (the account's owner), at the first month start at least 30 days ahead
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayerChange'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: PAYER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/payer/preview:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    post:
+      summary: What choosing the account would do, and when. Changes nothing
+      description: The answer `PUT /engine/v1/orgs/{orgId}/payer` would give for the same account, without a card on it yet. `now` is what the account would be charged at once, when the month is unpaid
+      security:
+        - doorKey: []
+          person: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accountId]
+              properties: { accountId: { type: string }, group: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayerPreview'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: NO_PRICE, PAYER_ENDING
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/payer/keep:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    put:
+      summary: Take a stop back before it takes effect (the account's owner)
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayerChange'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: PAYER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT, NOTHING_TO_KEEP
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/payer/requests/{id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Pay with one of your accounts. Sets the payer and adds the waiting lines, or does neither
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Approval'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayerChange'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: REQUEST_NOT_FOUND, ACCOUNT_NOT_FOUND, LINE_UNKNOWN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT, LINE_REQUIRES, LINE_COVERED, INTERVAL_KEPT, NO_PAYMENT_METHOD, NO_PRICE, PAYMENT_FAILED, PAYER_ENDING, PAUSED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/payer/requests/{id}/deny:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Refuse to pay
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: REQUEST_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/payer/requests/{id}:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - $ref: '#/components/parameters/Id'
+    delete:
+      summary: Withdraw a request
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: REQUEST_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/payer/handover:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    post:
+      summary: The client has claimed the organization. The payer pays the claim month; a 14-day grace follows
+      description: Refused unless the previous owner owns the account that pays. The same claim again gets the same answer, also after the month ended or the client chose who pays
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Claim'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Handover'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT, NO_PAYER, PAYER_NOT_PREVIOUS_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/subscription:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    get:
+      summary: The lines, what is covered, the status and the next charge
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/lines/{line}:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - $ref: '#/components/parameters/LineId'
+    put:
+      summary: Add a line, change to it from the app's other plan, or take its ending back
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LineChoice'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: LINE_UNKNOWN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT, LINE_REQUIRES, LINE_COVERED, INTERVAL_KEPT, NO_PAYER, NO_PAYMENT_METHOD, NO_PRICE, PAYMENT_FAILED, PAUSED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      summary: End a line at its period end. A second call changes nothing
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: LINE_UNKNOWN, LINE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/lines/{line}/preview:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - $ref: '#/components/parameters/LineId'
+    post:
+      summary: What adding the line would charge first. Changes nothing
+      description: "With nobody paying, send `currency`: the answer is that currency's price before VAT, with no `taxMinor` or `totalMinor` (no invoice address yet). Without it, `409 NO_PAYER`. With a payer, `currency` is not read"
+      security:
+        - doorKey: []
+          person: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/LineChoice'
+                - { type: object, properties: { currency: { $ref: '#/components/schemas/Currency' } } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinePreview'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: LINE_UNKNOWN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: LINE_REQUIRES, LINE_COVERED, INTERVAL_KEPT, NO_PAYER, NO_PAYMENT_METHOD, NO_PRICE, PAYMENT_FAILED, PAUSED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/lines/{line}/quantity/{month}:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - $ref: '#/components/parameters/LineId'
+      - $ref: '#/components/parameters/MonthPath'
+    put:
+      summary: A closed month's count, from the 4th of the next month. The same digest again changes nothing
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Quantity'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuantityAnswer'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: LINE_UNKNOWN, LINE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT, PERIOD_OPEN, ALREADY_CHARGED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/entitlements:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    get:
+      summary: What is on. An organization never heard of has nothing on
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entitlements'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/charges:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    get:
+      summary: A month's charges, for checks
+      parameters:
+        - $ref: '#/components/parameters/MonthQuery'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Charge'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/invoices:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    get:
+      summary: The organization's invoices on accounts the person is on, newest first, 24 a page
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoicePage'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs:
+    get:
+      summary: Every organization with a covered app, a line or a grant, and who pays for it today
+      description: |
+        For the operator's move report. Takes the operator's own key and never the door's, and that key opens nothing else.
+        Ordered by organization id. Ids only: no person's name, email or account name.
+      security:
+        - operatorKey: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgTodayPage'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/lines:
+    get:
+      summary: Every organization with a line counted by this unit that was on in the month, ended lines included
+      description: The door counts the days from `from` to `to`, or to `through`, and sends the count from the 4th. A line stays listed after its count arrived
+      parameters:
+        - { name: unit, in: query, required: true, schema: { type: string, enum: [employees, users] } }
+        - $ref: '#/components/parameters/MonthQuery'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CountedLinePage'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/invoices/{id}/file:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: A link to the document that lasts 5 minutes (owner, manager of its account)
+      security:
+        - doorKey: []
+          person: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: INVOICE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    doorKey: { type: apiKey, in: header, name: x-service-key, description: "The door's key" }
+    operatorKey: { type: apiKey, in: header, name: x-service-key, description: "The operator's key, for GET /engine/v1/orgs only" }
+    person: { type: http, scheme: bearer, bearerFormat: JWT, description: "The person's Barmajiyat Identity token, forwarded by the door" }
+  parameters:
+    OrgId: { name: orgId, in: path, required: true, schema: { type: string } }
+    Id: { name: id, in: path, required: true, schema: { type: string } }
+    InviteId: { name: inviteId, in: path, required: true, schema: { type: string } }
+    Uid: { name: uid, in: path, required: true, description: Barmajiyat Identity uid, schema: { type: string } }
+    LineId: { name: line, in: path, required: true, description: "A line of the catalog, e.g. `mthool.employees`", schema: { type: string } }
+    MonthPath: { name: month, in: path, required: true, schema: { $ref: '#/components/schemas/Month' } }
+    MonthQuery: { name: month, in: query, required: true, schema: { $ref: '#/components/schemas/Month' } }
+    Cursor: { name: cursor, in: query, schema: { type: string } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+  schemas:
+    Day: { type: string, format: date }
+    Month: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+    Minor: { type: integer, minimum: 0, description: Minor units of the currency beside it }
+    Currency: { type: string, pattern: '^[A-Z]{3}$' }
+    Interval: { type: string, enum: [month, year] }
+    Ok: { type: object, required: [ok], properties: { ok: { const: true } } }
+    Link: { type: object, required: [url, expiresAt], properties: { url: { type: string, format: uri }, expiresAt: { type: string, format: date-time } } }
+    BillTo:
+      type: object
+      required: [legalName, email, address]
+      properties:
+        legalName: { type: string }
+        taxNumber: { type: string }
+        email: { type: string, format: email }
+        address:
+          type: object
+          required: [country]
+          properties: { country: { type: string, pattern: '^[A-Z]{2}$', description: Decides the VAT and who issues the invoice }, line1: { type: string }, city: { type: string }, postalCode: { type: string } }
+    NewAccount:
+      type: object
+      required: [name, currency, billTo]
+      properties: { name: { type: string }, currency: { $ref: '#/components/schemas/Currency' }, billTo: { $ref: '#/components/schemas/BillTo' } }
+    EditAccount:
+      type: object
+      properties: { name: { type: string }, billTo: { $ref: '#/components/schemas/BillTo' } }
+    NewOwner: { type: object, required: [uid], properties: { uid: { type: string } } }
+    SessionRequest: { type: object, required: [returnTo], properties: { returnTo: { type: string, format: uri } } }
+    Email: { type: object, additionalProperties: false, required: [email], properties: { email: { type: string, format: email } } }
+    ManagerInvite: { type: object, required: [id, email, expiresOn], properties: { id: { type: string }, email: { type: string, format: email, description: In lower case }, expiresOn: { $ref: '#/components/schemas/Day', description: The last day it can be taken up } } }
+    ManagerAsked: { type: object, required: [invite], properties: { invite: { $ref: '#/components/schemas/ManagerInvite' } } }
+    AccountView:
+      type: object
+      required: [id, name, billTo, currency, ownerUid, managers, paymentMethod, role, paysFor]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        billTo: { $ref: '#/components/schemas/BillTo' }
+        currency: { $ref: '#/components/schemas/Currency' }
+        ownerUid: { type: string }
+        managers: { type: array, items: { type: string } }
+        invites: { type: array, description: Invites that wait. In the owner's view only; one past its day isn't listed, items: { $ref: '#/components/schemas/ManagerInvite' } }
+        paymentMethod:
+          type: [object, 'null']
+          required: [brand, last4, expMonth, expYear]
+          properties: { brand: { type: string }, last4: { type: string }, expMonth: { type: integer }, expYear: { type: integer } }
+        role: { type: string, enum: [owner, manager] }
+        paysFor:
+          type: array
+          items:
+            type: object
+            required: [orgId, from, live, status]
+            properties:
+              orgId: { type: string }
+              from: { $ref: '#/components/schemas/Day' }
+              to: { $ref: '#/components/schemas/Day' }
+              live: { type: boolean, description: The organization has a line }
+              status: { type: string, enum: [paying, until, failed], description: "`until`: it stops on `to`. `failed`: a charge for it is unpaid" }
+              canStopOn: { $ref: '#/components/schemas/Day', description: "The last day it would pay for if it stopped today. Absent once it has a `to`" }
+        unpaid: { $ref: '#/components/schemas/Unpaid', description: What it owes across the organizations it pays for }
+    Unpaid: { type: object, required: [currency, since, amountMinor, taxMinor, totalMinor], properties: { currency: { $ref: '#/components/schemas/Currency' }, since: { $ref: '#/components/schemas/Day' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
+    LineStart: { type: object, required: [line, from], properties: { line: { type: string }, from: { $ref: '#/components/schemas/Day' } } }
+    LastRequest: { type: object, description: "How the last request to pay ended. Gone once a payer is chosen, a new request is sent, or the asker withdraws", required: [status, 'on'], properties: { status: { type: string, enum: [denied, expired] }, 'on': { $ref: '#/components/schemas/Day' } } }
+    Holds: { type: object, required: [accounts], properties: { accounts: { type: array, items: { type: object, required: [id, paysFor], properties: { id: { type: string }, paysFor: { type: integer, minimum: 1 } } } } } }
+    WantedLine:
+      type: object
+      required: [line]
+      properties: { line: { type: string }, plan: { type: string }, interval: { $ref: '#/components/schemas/Interval' } }
+    LineChoice:
+      type: object
+      description: "`plan`, when given, must be the line's own. `interval` is for a new line (default month); a change keeps it"
+      properties: { plan: { type: string }, interval: { $ref: '#/components/schemas/Interval' } }
+    PayerChoice:
+      oneOf:
+        - type: object
+          description: An account the person is on
+          required: [accountId]
+          properties: { accountId: { type: string }, group: { type: string, description: "The paying firm's organization: its clients share one document" } }
+        - type: object
+          description: Someone else, by email. The lines wait for their answer
+          required: [email]
+          properties: { email: { type: string, format: email }, lines: { type: array, items: { $ref: '#/components/schemas/WantedLine' } } }
+    PayerAsked: { type: object, required: [request], properties: { request: { type: object, required: [id, expiresAt], properties: { id: { type: string }, expiresAt: { type: string, format: date-time } } } } }
+    PayerChange:
+      type: object
+      required: [effectiveFrom]
+      properties:
+        effectiveFrom: { $ref: '#/components/schemas/Day' }
+        lines:
+          type: array
+          description: Lines that change on another day (a yearly line, at its renewal)
+          items: { $ref: '#/components/schemas/LineStart' }
+    PayerPreview:
+      type: object
+      required: [effectiveFrom, lines]
+      properties:
+        effectiveFrom: { $ref: '#/components/schemas/Day' }
+        lines: { type: array, description: Lines that change on another day, items: { $ref: '#/components/schemas/LineStart' } }
+        now: { type: object, description: Charged to the account at once, required: [currency, amountMinor, taxMinor, totalMinor], properties: { currency: { $ref: '#/components/schemas/Currency' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
+    Approval: { type: object, required: [accountId], properties: { accountId: { type: string } } }
+    PayerRequestView:
+      type: object
+      required: [id, orgId, askedBy, expiresAt, lines, first]
+      properties:
+        id: { type: string }
+        orgId: { type: string }
+        askedBy: { type: string, description: The uid of who asked. The door turns it into a name }
+        expiresAt: { type: string, format: date-time }
+        lines:
+          type: array
+          items: { type: object, required: [line, kind], properties: { line: { type: string }, plan: { type: string }, kind: { type: string, enum: [flat, per_unit] }, quantity: { type: integer } } }
+        first:
+          type: array
+          description: What approving would charge at once, for each account the person owns that could pay
+          items: { type: object, required: [accountId, currency, amountMinor, taxMinor, totalMinor], properties: { accountId: { type: string }, currency: { $ref: '#/components/schemas/Currency' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
+    PayerNow: { type: object, required: [accountId, name], properties: { accountId: { type: string }, name: { type: string }, from: { $ref: '#/components/schemas/Day' }, endsOn: { $ref: '#/components/schemas/Day' }, group: { type: string } } }
+    PayerNext: { type: object, required: [accountId, name, from, lines], properties: { accountId: { type: string }, name: { type: string }, from: { $ref: '#/components/schemas/Day' }, lines: { type: array, description: Lines that change on another day, items: { $ref: '#/components/schemas/LineStart' } } } }
+    PayerPending: { type: object, required: [id, expiresAt, lines], properties: { id: { type: string }, expiresAt: { type: string, format: date-time }, lines: { type: array, items: { $ref: '#/components/schemas/WantedLine' } } } }
+    Payer:
+      type: object
+      properties:
+        payer: { $ref: '#/components/schemas/PayerNow' }
+        nextPayer: { $ref: '#/components/schemas/PayerNext' }
+        handover: { type: object, required: [claimedOn, graceEndsOn], properties: { claimedOn: { $ref: '#/components/schemas/Day' }, graceEndsOn: { $ref: '#/components/schemas/Day' } } }
+        request: { $ref: '#/components/schemas/PayerPending' }
+        lastRequest: { $ref: '#/components/schemas/LastRequest' }
+    Claim: { type: object, required: [previousOwner], properties: { claimedOn: { $ref: '#/components/schemas/Day', description: "In this month, or yesterday; default today" }, previousOwner: { type: string, description: Barmajiyat Identity uid } } }
+    Handover: { type: object, required: [payerEndsOn, graceEndsOn], properties: { payerEndsOn: { $ref: '#/components/schemas/Day' }, graceEndsOn: { $ref: '#/components/schemas/Day' } } }
+    Line:
+      type: object
+      required: [line, app, kind, interval, status, since, amountMinor, taxMinor, totalMinor, currency]
+      properties:
+        line: { type: string }
+        app: { type: string, enum: [mtb3a, malafat, mthool, makhzan] }
+        plan: { type: string }
+        kind: { type: string, enum: [flat, per_unit] }
+        unit: { type: string, enum: [employees, users] }
+        interval: { $ref: '#/components/schemas/Interval' }
+        status: { type: string, enum: [trialing, active, scheduled] }
+        since: { $ref: '#/components/schemas/Day' }
+        trialEndsOn: { $ref: '#/components/schemas/Day' }
+        endsAt: { $ref: '#/components/schemas/Day', description: The last day it is on }
+        canEndOn: { $ref: '#/components/schemas/Day', description: "The last day it would be on if ended today. Absent once it has an `endsAt`, and before it starts" }
+        quantity: { type: integer, description: "The last closed month's count" }
+        amountMinor: { $ref: '#/components/schemas/Minor', description: "The price: of the interval for a flat line, of one unit for a per-unit line" }
+        taxMinor: { $ref: '#/components/schemas/Minor' }
+        totalMinor: { $ref: '#/components/schemas/Minor' }
+        currency: { $ref: '#/components/schemas/Currency' }
+    Subscription:
+      type: object
+      required: [orgId, status, lines, covered]
+      properties:
+        orgId: { type: string }
+        status: { type: string, enum: [none, trialing, active, past_due, paused, ended] }
+        reason: { const: handover }
+        payer: { $ref: '#/components/schemas/PayerNow' }
+        nextPayer: { $ref: '#/components/schemas/PayerNext' }
+        graceEndsOn: { $ref: '#/components/schemas/Day' }
+        readOnlyFrom: { $ref: '#/components/schemas/Day', description: The first day paid features are off if nothing is paid }
+        unpaid: { $ref: '#/components/schemas/Unpaid' }
+        lines: { type: array, items: { $ref: '#/components/schemas/Line' } }
+        covered: { type: array, items: { type: object, required: [app, plan, coveredBy], properties: { app: { type: string }, plan: { type: string }, coveredBy: { const: person-plan } } } }
+        nextCharge:
+          type: object
+          required: [on, currency, countedLines, amountMinor, taxMinor, totalMinor]
+          properties: { on: { $ref: '#/components/schemas/Day' }, currency: { $ref: '#/components/schemas/Currency' }, countedLines: { type: boolean, description: Per-unit lines come on top }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } }
+        request: { $ref: '#/components/schemas/PayerPending' }
+        lastRequest: { $ref: '#/components/schemas/LastRequest' }
+    PersonCover:
+      type: object
+      required: [app, plan, planRef, interval, currency, paidThrough, renews]
+      properties:
+        app: { type: string, enum: [mtb3a, malafat, mthool, makhzan] }
+        plan: { type: string }
+        planRef: { type: string, description: "Names the person's plan and not the person. Every organization the plan covers has the same one" }
+        interval: { $ref: '#/components/schemas/Interval' }
+        currency: { $ref: '#/components/schemas/Currency' }
+        paidThrough: { $ref: '#/components/schemas/Day', description: "The last day the plan is paid for, or on trial" }
+        renews: { type: boolean, description: False when it ends on paidThrough }
+    OrgToday:
+      type: object
+      required: [orgId, status, lines, covers, grants, trialsUsed]
+      properties:
+        orgId: { type: string }
+        status: { type: string, enum: [none, trialing, active, past_due, paused, ended] }
+        payerAccountId: { type: string }
+        lines: { type: array, items: { $ref: '#/components/schemas/Line' } }
+        nextCharge: { type: object, required: [on, currency, countedLines, amountMinor, taxMinor, totalMinor], properties: { on: { $ref: '#/components/schemas/Day' }, currency: { $ref: '#/components/schemas/Currency' }, countedLines: { type: boolean }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
+        covers: { type: array, items: { $ref: '#/components/schemas/PersonCover' } }
+        grants: { type: array, items: { type: string }, description: Keys that are on without anyone paying }
+        trialsUsed: { type: array, items: { type: string, enum: [mtb3a, malafat, mthool, makhzan] }, description: "Apps whose plan starts with no trial here. An app a person's plan covers is one: they had the trial on their own plan" }
+    OrgTodayPage: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/OrgToday' } }, nextCursor: { type: string } } }
+    LinePreview:
+      type: object
+      description: "`taxMinor` and `totalMinor` are there, here and in `nextFull`, whenever someone pays; absent only for an organization nobody pays for"
+      required: [currency, chargedOn, amountMinor, nextFull]
+      properties:
+        currency: { $ref: '#/components/schemas/Currency' }
+        chargedOn: { $ref: '#/components/schemas/Day', description: "Today, or the day after the trial" }
+        amountMinor: { $ref: '#/components/schemas/Minor' }
+        taxMinor: { $ref: '#/components/schemas/Minor' }
+        totalMinor: { $ref: '#/components/schemas/Minor' }
+        nextFull: { type: object, required: [on, amountMinor], properties: { on: { $ref: '#/components/schemas/Day' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
+    Quantity:
+      type: object
+      required: [quantity, digest]
+      properties:
+        quantity: { type: integer, minimum: 0 }
+        digest: { type: string, maxLength: 128, description: Names the days the count was made from }
+        through: { $ref: '#/components/schemas/Day', description: "Counted only up to this day: a claimed organization's last month with the firm" }
+    CountedLine:
+      type: object
+      required: [orgId, line, from, to]
+      properties:
+        orgId: { type: string }
+        line: { type: string }
+        from: { $ref: '#/components/schemas/Day', description: The first day of the month the line was on }
+        to: { $ref: '#/components/schemas/Day', description: The last one }
+        through: { $ref: '#/components/schemas/Day', description: The day a client claimed the organization in this month. Send it back with the count }
+    CountedLinePage: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/CountedLine' } }, nextCursor: { type: string } } }
+    QuantityAnswer: { type: object, required: [line, month, quantity, charged], properties: { line: { type: string }, month: { $ref: '#/components/schemas/Month' }, quantity: { type: integer }, charged: { type: boolean, description: False when nothing is above what the plan includes, or the service was off all month } } }
+    Entitlements:
+      type: object
+      required: [orgId, version, items]
+      properties:
+        orgId: { type: string }
+        version: { type: integer, description: Grows with every change }
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, 'on', limits, sources]
+            properties:
+              key: { type: string }
+              'on': { type: boolean, description: Nothing is on unless this is true }
+              limits: { type: object, additionalProperties: { type: integer } }
+              sources: { type: array, items: { type: object, required: [type], properties: { type: { type: string, enum: [person-plan, line, grant] }, plan: { type: string }, line: { type: string } } } }
+        nextChangeAt: { type: string, format: date-time }
+    Charge:
+      type: object
+      required: [line, month, accountId, currency, amountMinor, taxMinor, totalMinor, status, invoiceId]
+      properties:
+        line: { type: string }
+        month: { $ref: '#/components/schemas/Month' }
+        accountId: { type: [string, 'null'], description: Null when nobody pays }
+        currency: { $ref: '#/components/schemas/Currency' }
+        amountMinor: { $ref: '#/components/schemas/Minor' }
+        taxMinor: { $ref: '#/components/schemas/Minor' }
+        totalMinor: { $ref: '#/components/schemas/Minor' }
+        quantity: { type: integer, description: "A per-unit line only, like the four below: the units charged" }
+        unitMinor: { $ref: '#/components/schemas/Minor', description: The price of one }
+        from: { $ref: '#/components/schemas/Day', description: The first day of the month the line was on }
+        to: { $ref: '#/components/schemas/Day', description: The last one }
+        through: { $ref: '#/components/schemas/Day', description: Counted only up to this day }
+        status: { type: string, enum: [paid, open] }
+        invoiceId: { type: [string, 'null'] }
+    AccountCharge:
+      allOf:
+        - $ref: '#/components/schemas/Charge'
+        - { type: object, required: [orgId], properties: { orgId: { type: string }, group: { type: string, description: "The document's group, when a firm's clients share it" } } }
+    AccountCharges:
+      type: object
+      description: The amounts are the documents' own sums
+      required: [currency, amountMinor, taxMinor, totalMinor, items, final, ended]
+      properties:
+        currency: { $ref: '#/components/schemas/Currency' }
+        amountMinor: { $ref: '#/components/schemas/Minor' }
+        taxMinor: { $ref: '#/components/schemas/Minor' }
+        totalMinor: { $ref: '#/components/schemas/Minor' }
+        items: { type: array, items: { $ref: '#/components/schemas/AccountCharge' } }
+        final: { type: boolean, description: The month is over. Until then more can be charged into it }
+        ended: { type: array, description: "Organizations on these documents that a client claimed, and the day", items: { type: object, required: [orgId, 'on'], properties: { orgId: { type: string }, 'on': { $ref: '#/components/schemas/Day' } } } }
+    StatementMonths: { type: object, required: [items], properties: { items: { type: array, items: { type: object, required: [month, final], properties: { month: { $ref: '#/components/schemas/Month' }, final: { type: boolean } } } } } }
+    Invoice:
+      type: object
+      required: [id, accountId, period, issuedOn, currency, amountMinor, taxMinor, totalMinor, status, issuer, lines]
+      properties:
+        id: { type: string }
+        accountId: { type: string }
+        group: { type: string }
+        period: { $ref: '#/components/schemas/Month' }
+        issuedOn: { $ref: '#/components/schemas/Day' }
+        currency: { $ref: '#/components/schemas/Currency' }
+        amountMinor: { $ref: '#/components/schemas/Minor' }
+        taxMinor: { $ref: '#/components/schemas/Minor' }
+        totalMinor: { $ref: '#/components/schemas/Minor', description: With VAT }
+        status: { type: string, enum: [paid, open, void] }
+        issuer: { type: string, enum: [stripe, mtb3a] }
+        lines: { type: array, items: { type: object, required: [orgId, line, month, amountMinor, taxMinor, totalMinor], properties: { orgId: { type: string }, line: { type: string }, month: { $ref: '#/components/schemas/Month' }, quantity: { type: integer }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } } }
+    InvoicePage: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Invoice' } }, nextCursor: { type: string } } }
+    EngineEvent:
+      type: object
+      description: Posted to the door after a commit. A repeat has the same id
+      required: [id, type, orgId, version, at]
+      properties: { id: { type: string }, type: { const: entitlements.changed }, orgId: { type: string }, version: { type: integer }, at: { type: string, format: date-time } }
+    Error:
+      type: object
+      required: [error]
+      properties: { error: { type: object, required: [code], properties: { code: { type: string }, fields: { type: array, items: { type: string } }, line: { type: string }, lines: { type: array, items: { type: string } } } } }

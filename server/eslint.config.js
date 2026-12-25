@@ -16,7 +16,7 @@ const DATE_LOCALE_SYNTAX = [
 ];
 
 export default defineConfig([
-  globalIgnores(['dist', 'node_modules', 'prisma/generated']),
+  globalIgnores(['dist', 'node_modules', 'prisma/generated', 'src/billing/engine/contract']), // the contract is barmajiyat-platform's, byte for byte (npm run billing:check)
   {
     files: ['**/*.ts'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
@@ -28,6 +28,11 @@ export default defineConfig([
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/consistent-type-imports': 'error',
     },
+  },
+  {
+    // MUT-2571: `{ secret: _, ...rest }` is how the engine leaves a field out.
+    files: ['src/billing/engine/**/*.ts'],
+    rules: { '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }] },
   },
   {
     files: ['src/**/*.ts'],

@@ -51,6 +51,7 @@ import { CHEQUE_READ_ENDPOINTS, chequeReadRoutes } from './routes/cheque-read.js
 import { businessBrandRoutes } from './routes/business-brand.js';
 import { businessIdentityJobRoutes } from './routes/business-identity.js';
 import { teamReconcileJobRoutes } from './routes/team-reconcile.js';
+import { billingEngineJobRoutes } from './routes/billing-engine-job.js';
 import type { TeamReconciler } from './identity/team-reconciler.js';
 import { TAX_IDENTITY_ENDPOINTS, TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, taxIdentityJobRoutes, taxIdentityRoutes } from './routes/tax-identity.js';
 import { profileIdVault, type SealedIdVault } from './pii/sealed-id.js';
@@ -212,6 +213,7 @@ import type { StripeGateway } from './billing/stripe/gateway.js';
 import type { CheckoutGateway } from './billing/stripe/checkout-gateway.js';
 import { BILLING_COUNTRIES, israelVatPercent, type BillingCountries } from './billing/checkout.js';
 import { createTaxFollowsAddress } from './billing/stripe/retax.js';
+import type { RunningBillingEngine } from './billing/engine/start.js';
 import { createStripeSync } from './billing/stripe/sync.js';
 import { BILLING_ORGANIZATION_INDEPENDENT_ROUTES, BILLING_SESSION_POLICY, billingRoutes } from './routes/billing.js';
 import { BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, billingPlanRoutes } from './routes/billing-plan.js';
@@ -979,6 +981,8 @@ export interface AppDependencies {
   passkeyService?: PasskeyServiceClient | null;
   /** BAR-78: the MIRROR reconciler the 5-minute job runs. Null or absent = POST /jobs/v1/team-reconcile answers 404. */
   teamReconciler?: TeamReconciler | null;
+  /** MUT-2571: Barmajiyat's billing engine (BILLING_ENGINE). Null or absent = /engine/v1/** and POST /jobs/v1/billing-engine answer 404. */
+  billingEngine?: RunningBillingEngine | null;
   /** MUT-559: ACCOUNTANTS_PER_PROFILE_MAX. Default ACCOUNTANTS_PER_PROFILE_DEFAULT (5). */
   accountantsPerProfileMax?: number;
   /** MUT-559: invites per owner per hour. Defaults to ACCOUNTANT_INVITE_POLICY. */
@@ -1123,7 +1127,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.618.0-mut1753';
+export const API_VERSION = '1.619.0-mut2571';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -2213,6 +2217,12 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', businessIdentityJobRoutes({ store: deps.store, vault: clientIdentityVault, logger: deps.logger, enabled: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), reconcile: Boolean(deps.clientIdentity) }));
   // BAR-78 (BAR-46): the MIRROR reconciler on the scheduler, every 5 minutes; TEAM_RECONCILER_ENABLED off answers 404 after the job token.
   app.route('/', teamReconcileJobRoutes({ reconciler: deps.teamReconciler ?? null, logger: deps.logger, reporter }));
+  // MUT-2571: Barmajiyat's billing engine, for its billing service alone. Its own app, called whole: its key check covers nothing of ours.
+  app.route('/', billingEngineJobRoutes({ engine: deps.billingEngine ?? null, logger: deps.logger }));
+  if (deps.billingEngine) {
+    const { routes } = deps.billingEngine;
+    app.all('/engine/v1/*', (c) => routes.fetch(c.req.raw));
+  }
   // MUT-1002 (ADR-385): the daily check-in, every 15 minutes.
   app.route(
     '/',
@@ -2268,6 +2278,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
           ...(checkoutDoor && cardTrialManageLink
             ? { onInvoicePaid: async (invoice) => (await import('./billing/card-trial-mail.js')).sendCardTrialCharged({ store: deps.store, mailer, logger: deps.logger, stripe: checkoutDoor, manageLink: cardTrialManageLink, events: cardTrialMailEvents }, invoice) }
             : {}),
+          ...(deps.billingEngine ? { onCardPage: (sessionId: string) => deps.billingEngine!.cardPageDone(sessionId) } : {}),
           logger: deps.logger, now }),
       }
     : null;
