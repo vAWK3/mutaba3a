@@ -360,7 +360,7 @@ export async function buildMe(
   /** MUT-2525 (APPROVAL_NOTICES, ADR-767): `approval_notices` in features. */
   approvalNoticesOn = false,
   /** MUT-2525, MUT-2528: the bell rows this client can word, so they count in its dot. */
-  notices: ClientNotices = { approvalNotices: true, joinNotices: true, takenNotices: true },
+  notices: ClientNotices = { approvalNotices: true, joinNotices: true, takenNotices: true, invoiceNotices: true },
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);

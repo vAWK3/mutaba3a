@@ -326,6 +326,7 @@ import { bankStatementRoutes, STATEMENT_READ_JOB_PATH } from './routes/bank-stat
 import { createInvoiceReader, type InvoiceReader } from './income-invoices/reading/job.js';
 import { INCOME_INVOICE_READ_JOB_PATH, incomeInvoiceRoutes } from './routes/income-invoices.js';
 import { invoiceCopiesRoutes } from './routes/invoice-copies.js';
+import { createArrivalNotice } from './income-invoices/arrival-notice.js';
 import { invoiceCopiesUpkeep, type InvoiceCopiesDeps } from './email/inbound/invoice-copies.js';
 import { needsReceiptRoutes } from './routes/needs-receipt.js';
 import type { VatAtRiskRates } from './expenses/vat-at-risk-load.js';
@@ -1118,7 +1119,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.612.0-mut2431';
+export const API_VERSION = '1.614.0-mut2523';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1998,6 +1999,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       return reader ? (record) => reader.requested(record) : null;
     },
     mailer,
+    arrived: createArrivalNotice({ store: deps.store, eventPush, logger: deps.logger }),
     plansLink: inboundPipeline.plansLink,
     logger: deps.logger,
     reportError: inboundPipeline.reportError,

@@ -9,6 +9,9 @@ import { documentNumberLabel } from '../issuing/labels.js';
 import type { PeriodView } from '../reminders/period-view.js';
 import type { ExpenseRecord } from '../repositories/ports.js';
 import { countReview, listReview } from '../review/merge.js';
+import { REVIEW_SOURCES_REGISTRY } from '../review/sources/index.js';
+import { invoiceSource } from '../review/sources/income-invoices.js';
+import type { ReviewSource } from '../review/types.js';
 import { IN_SIDE, LIST_LIMIT as INTAKE_LIMIT } from '../routes/cheque-intake.js';
 import { APPROVAL_QUEUE_LIMIT } from '../home/sources/firm.js';
 import { form101Items } from './form-101.js';
@@ -25,18 +28,24 @@ const all = { limit: WAITING_READ, cursor: null };
 const expenseFacts = (e: ExpenseRecord): Partial<WaitingItem> => ({ party: e.vendor ?? e.title, amountMinor: e.amountMinor.toString(), currency: e.currency, at: e.createdAt.toISOString() });
 const periodFacts = (p: PeriodView): WaitingPeriod => ({ key: p.key, kind: p.kind, year: p.year, firstMonth: p.firstMonth, lastMonth: p.lastMonth });
 
-const review: WaitingSource<Ctx> = {
-  id: 'review',
+/** A part of To review: the same rows and counts, from the adapters it names (`review/sources`). */
+const reviewPart = (id: 'review' | 'invoice_copy', sources: readonly ReviewSource[]): WaitingSource<Ctx> => ({
+  id,
   filter: 'CHECK',
   open: (ctx) => ctx.review !== null && ctx.role !== 'SUBMITTER',
   async find(ctx) {
-    const [counts, page] = await Promise.all([countReview(ctx.review!), listReview(ctx.review!, { filter: {}, limit: WAITING_ITEMS, cursor: null })]);
+    const [counts, page] = await Promise.all([countReview(ctx.review!, sources), listReview(ctx.review!, { filter: {}, limit: WAITING_ITEMS, cursor: null }, sources)]);
     return {
       count: counts.total,
-      items: page.items.map((i) => item({ id: `review:${i.id}`, action: 'CHECK', opens: { kind: 'REVIEW_ITEM', id: i.id, params: { source: i.source, kind: i.kind, direction: i.direction } }, party: i.read.party, amountMinor: i.read.amountMinor, currency: i.read.currency, at: i.arrivedAt, count: i.rows })),
+      // `review:<adapter>:<id>` as before; an invoice copy is `invoice_copy:<id>` and opens the same record.
+      items: page.items.map((i) => item({ id: id === 'review' ? `review:${i.id}` : `${id}:${i.opens.id}`, action: 'CHECK', opens: { kind: 'REVIEW_ITEM', id: i.id, params: { source: i.source, kind: i.kind, direction: i.direction } }, party: i.read.party, amountMinor: i.read.amountMinor, currency: i.read.currency, at: i.arrivedAt, count: i.rows })),
     };
   },
-};
+});
+
+const review = reviewPart('review', REVIEW_SOURCES_REGISTRY.filter((s) => s !== invoiceSource));
+/** MUT-2523: invoice copies from another program, apart from the rest of To review: the phone shows them under Documents. */
+const invoiceCopies = reviewPart('invoice_copy', [invoiceSource]);
 
 /** An expense the person sent that came back with a reason: theirs to fix and send again. */
 const sentBack: WaitingSource<Ctx> = {
@@ -278,7 +287,7 @@ const threads = (id: 'conversation' | 'inquiry', kind: 'accountant' | 'document_
 });
 
 export const PROFILE_WAITING_SOURCES: readonly WaitingSource<Ctx>[] = [
-  review, sentBack, chequeIntake, form101, booksCheck,
+  review, invoiceCopies, sentBack, chequeIntake, form101, booksCheck,
   expenseApproval, handover, accountantRequest, budget,
   vatPeriod, periodRequest, dueEntries('to_issue', 'ISSUE'), dueEntries('to_attach', 'ATTACH'), quoteChangesAsked, quoteAccepted, needsReceipt, monthOpen,
   bill, cheques('cheque_out', 'ISSUED'), cheques('cheque_in', 'RECEIVED'),
