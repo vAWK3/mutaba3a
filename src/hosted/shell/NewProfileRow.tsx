@@ -6,6 +6,7 @@ import { RowButton } from '../components/YouRows';
 import { atProfileCap, businessLimitOf, canCreateProfile } from '../data/profileRules';
 import { nextPlanOf } from '../data/planUsage';
 import { formatInstant } from '../format/dates';
+import { usePortalNav } from '../session/features';
 import { useMe } from '../session/me';
 import { useAccountDrawers } from './AccountDrawers';
 import { useProfileDrawers } from './ProfileDrawers';
@@ -20,6 +21,7 @@ export function NewProfileRow() {
   const { language } = useLanguage();
   const tp = useTp();
   const me = useMe();
+  const nav = usePortalNav();
   const drawers = useProfileDrawers();
   const account = useAccountDrawers();
   const limit = businessLimitOf(me);
@@ -41,7 +43,7 @@ export function NewProfileRow() {
           ? t('hosted.billing.gate.newProfileBlockedPaused', { date: formatInstant(pausedUntil, language) })
           : t('hosted.billing.gate.newProfileBlocked')
         : undefined;
-  const row = <RowButton tone="action" inert={!canCreate} label={t('hosted.shell.switcher.newProfile')} sub={sub} onClick={drawers.openNew} />;
+  const row = <RowButton tone="action" inert={!canCreate} label={t(nav ? 'hosted.nav.addBusiness' : 'hosted.shell.switcher.newProfile')} sub={sub} onClick={drawers.openNew} />;
   if (!limit || !next) return row;
 
   const changePlan = () => {

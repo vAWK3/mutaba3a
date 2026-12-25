@@ -10312,6 +10312,9 @@
         "issuing": "Issuing"
       },
       "allBusinesses": "All my businesses",
+      "you": "You",
+      "businesses": "Businesses",
+      "addBusiness": "Add a business",
       "create": {
         "issue_document": "Invoice or receipt",
         "quote": "Quote",

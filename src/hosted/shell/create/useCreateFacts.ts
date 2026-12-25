@@ -7,6 +7,7 @@ import { useIssuingRules } from '../../data/issuingRules';
 import { quoteIssuable, quotesOn } from '../../data/quotes';
 import { useReceiptsAvailability } from '../../data/receiptQueries';
 import { maySeeProjects } from '../../data/roleAccess';
+import { useYouRecords } from '../../data/youRecords';
 import { employeesOpen } from '../../pages/employees/employeeRules';
 import { PROJECTS_FEATURE } from '../../session/features';
 import { useMe, useWritableFor } from '../../session/me';
@@ -23,8 +24,11 @@ export function useCreateFacts(profile: HostedProfile): CreateFacts {
   const dealer = useIssuer(profile.id, quick.issues).data?.dealerType;
   const receipts = useReceiptsAvailability(profile.id).availability === 'on';
   const income = incomeAffordancesFor(profile, writable).kinds;
+  const kind = navKindOf(profile);
+  const records = useYouRecords(profile.id, kind === 'you');
   return {
-    kind: navKindOf(profile),
+    kind,
+    records,
     writable,
     issues: quick.issues,
     quotes: quotesOn(me.user.features) && quoteIssuable(rules, dealer),
