@@ -8859,6 +8859,15 @@ export class MemoryLedgerStore implements LedgerStore {
       const r = this.expReceipts.get(id);
       return r ? { ...r } : null;
     },
+    forBell: async (ids) => {
+      const all = [...this.expReceipts.values()];
+      return [...new Set(ids)].flatMap((id) => {
+        const r = this.expReceipts.get(id);
+        if (!r) return [];
+        const waitingInBatch = r.uploadBatchId ? all.filter((o) => o.organizationId === r.organizationId && o.uploadBatchId === r.uploadBatchId && o.filingStatus === 'TO_REVIEW' && !o.deletedAt && !o.unknownAt).length : 0;
+        return [{ id, organizationId: r.organizationId, deleted: Boolean(r.deletedAt), waitingInBatch }];
+      });
+    },
     profilesHoldingHashes: async (organizationIds, hashes) => {
       const orgs = new Set(organizationIds);
       const wanted = new Set(hashes);

@@ -7520,6 +7520,21 @@ export class PrismaLedgerStore implements LedgerStore {
       return (rows[0]?.approved as ApprovedReceiptFields | undefined) ?? null;
     },
     getForJob: async (id) => toExpenseReceiptOrNull(await this.prisma.expenseReceipt.findUnique({ where: { id } })),
+    forBell: async (ids) => {
+      const known = [...new Set(ids)].filter((id) => UUID_RE.test(id));
+      if (known.length === 0) return [];
+      const rows = await this.prisma.expenseReceipt.findMany({ where: { id: { in: known } }, select: { id: true, organizationId: true, uploadBatchId: true, deletedAt: true } });
+      const batchIds = [...new Set(rows.map((r) => r.uploadBatchId).filter((b): b is string => b !== null))];
+      const waiting = batchIds.length
+        ? await this.prisma.expenseReceipt.groupBy({ by: ['organizationId', 'uploadBatchId'], where: { uploadBatchId: { in: batchIds }, filingStatus: 'TO_REVIEW', deletedAt: null, unknownAt: null }, _count: { _all: true } })
+        : [];
+      return rows.map((r) => ({
+        id: r.id,
+        organizationId: r.organizationId,
+        deleted: r.deletedAt !== null,
+        waitingInBatch: waiting.find((w) => w.organizationId === r.organizationId && w.uploadBatchId === r.uploadBatchId)?._count._all ?? 0,
+      }));
+    },
     existingContentHashes: async (organizationId, hashes, since) => {
       if (hashes.length === 0) return new Set<string>();
       const rows = await this.prisma.expenseReceipt.findMany({

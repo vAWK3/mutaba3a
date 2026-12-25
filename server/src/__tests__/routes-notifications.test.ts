@@ -161,6 +161,41 @@ describe('reminders', () => {
     expect((await me(h, owner)).notificationsUnread).toBe(false);
   });
 
+  it('a "Receipts read" row opens its receipt on its business, a batch the list, a deleted one says so (MUT-2606)', async () => {
+    const { h, owner, profileId } = await setup();
+    const batch = '00000000-0000-4000-8000-0000000026a6';
+    const receipt = async (uploadBatchId: string | null = null) =>
+      (await h.store.expenseReceipts.create({ organizationId: profileId, expenseId: null, filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2026-11-06', uploadedByUserId: owner.userId, requestId: null, uploadBatchId }, h.now())).id;
+    // As the rows already in the bell were stored: the receipt's id, and no profile.
+    let ago = 0;
+    const stored = (eventKey: string) => h.store.notifications.record({ userId: owner.userId, profileId: null, kind: 'receipts_ready', eventKey, subjectRef: null, at: new Date(h.now().getTime() - 1000 * ++ago) });
+    const alone = await receipt();
+    const [first, second] = [await receipt(batch), await receipt(batch)];
+    const deleted = await receipt();
+    await h.store.expenseReceipts.softDelete(profileId, deleted, h.now());
+    const removed = '00000000-0000-4000-8000-000000000000';
+    for (const id of [alone, first, deleted, removed]) await stored(id);
+    const items = await itemsOf(h, owner);
+    expect(items.map((i) => i.target)).toEqual([
+      { type: 'receipts', profileId, receiptId: alone },
+      { type: 'receipts', profileId },
+      { type: 'receipts', profileId, deleted: true },
+      { type: 'receipts', deleted: true },
+    ]);
+    expect(items[0]).toMatchObject({ profileId, profileName: 'Café Nour' });
+    await h.store.expenseReceipts.softDelete(profileId, second, h.now());
+    expect((await itemsOf(h, owner))[1]!.target).toEqual({ type: 'receipts', profileId, receiptId: first });
+  });
+
+  it('leaves out a "Receipts read" row whose receipt is on a business the person cannot see (MUT-2606)', async () => {
+    const { h, owner } = await setup();
+    const stranger = await person(h);
+    const foreign = await businessOf(h, stranger, 'Not mine');
+    const { id } = await h.store.expenseReceipts.create({ organizationId: foreign, expenseId: null, filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2026-11-06', uploadedByUserId: owner.userId, requestId: null }, h.now());
+    await h.store.notifications.record({ userId: owner.userId, profileId: null, kind: 'receipts_ready', eventKey: id, subjectRef: null, at: h.now() });
+    expect(await itemsOf(h, owner)).toEqual([]);
+  });
+
   it('names the accountant on an accepted invite (MUT-2084), looked up from the grant; left out once the grant is gone', async () => {
     const { h, owner, profileId } = await setup();
     await shared(h, owner, profileId);

@@ -13,8 +13,23 @@ describe('where a notification row leads', () => {
   it('a thread opens the conversations of its own profile', () => {
     expect(destinationOf(item({ kind: 'message', target: { type: 'thread', threadId: 't1', profileId: P } }))).toEqual({ kind: 'page', to: `/p/${P}`, search: { talks: P } });
   });
-  it('receipts open that profile’s Expenses', () => {
-    expect(destinationOf(item({ reminderKind: 'receipts_ready', target: { type: 'receipts', profileId: P } }))).toEqual({ kind: 'page', to: `/p/${P}/expenses` });
+  it('"Receipts read" opens that receipt; several, or a deleted one, the list of them (MUT-2606)', () => {
+    const read = (target: Partial<NotificationItem['target']>) => item({ reminderKind: 'receipts_ready', target: { type: 'receipts', profileId: P, ...target } });
+    for (const waiting of [false, true]) expect(destinationOf(read({ receiptId: 'r1' }), waiting)).toEqual({ kind: 'page', to: `/p/${P}/expenses/receipts/r1` });
+    for (const several of [read({}), read({ deleted: true })]) {
+      expect(destinationOf(several)).toEqual({ kind: 'page', to: `/p/${P}/expenses/receipts` });
+      expect(destinationOf(several, true)).toEqual({ kind: 'page', to: `/p/${P}/waiting`, search: { filter: 'check' } });
+    }
+  });
+  // MUT-2606: every kind the server sends, with a profile, leads somewhere. The record makes a new kind fail to compile until it is listed.
+  it('every reminder kind with its profile has somewhere to go (MUT-2606)', () => {
+    const types: Record<NonNullable<NotificationItem['reminderKind']>, NotificationItem['target']['type']> = {
+      receipts_ready: 'receipts', receipts_asked: 'period', period_ready: 'period', accountant_accepted: 'accountant', quote_accepted: 'document', quote_changes_asked: 'quote', business_paper_expiring: 'business_papers',
+      budget_ready: 'budget', approvals_waiting: 'expense_queue', expense_decided: 'expense', member_joined: 'people', period_taken: 'period', invoices_arrived: 'receipts',
+    };
+    for (const [reminderKind, type] of Object.entries(types)) {
+      for (const waiting of [false, true]) expect(destinationOf(item({ reminderKind: reminderKind as never, target: { type, profileId: P } }), waiting), reminderKind).not.toBeNull();
+    }
   });
   it('a period sent by a client opens the client’s book; an accountant’s ask opens the profile', () => {
     expect(destinationOf(item({ reminderKind: 'period_ready', target: { type: 'period', profileId: P, periodKey: '2026-10' } }))).toEqual({ kind: 'page', to: `/client-books/${P}` });

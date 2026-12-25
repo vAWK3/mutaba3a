@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.620.0-mut2601
+  version: 1.621.0-mut2606
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -7056,6 +7056,13 @@ components:
         expenseId:
           type: string
           format: uuid
+        receiptId:
+          type: string
+          format: uuid
+          description: "MUT-2606: the receipt a `receipts_ready` row opens. Absent when several receipts of its upload batch still wait (open the list) and when it was deleted. Since 1.621.0-mut2606."
+        deleted:
+          type: boolean
+          description: "MUT-2606: the receipt of a `receipts_ready` row was deleted. Since 1.621.0-mut2606."
       required:
         - type
     PeriodStatusResponse:

@@ -96,7 +96,8 @@ describe('the notification bell', () => {
     const { user, router, read } = portal(person());
     await user.click(await screen.findByRole('button', { name: 'Notifications, new' }));
     await user.click(await screen.findByRole('button', { name: /Receipts read/ }));
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/expenses`));
+    // MUT-2606: several (no receipt named) open the list of them
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/expenses?view=receipts&layout=grid`));
     await waitFor(() => expect(read).toEqual([REMINDER]));
     await user.click(await screen.findByRole('button', { name: 'Notifications, new' }));
     await user.click(await screen.findByRole('button', { name: /Message from .Samir Accounting/ }));
@@ -122,6 +123,12 @@ describe('the notification bell', () => {
     expect(within(panel).getByText('Receipts requested')).toBeInTheDocument();
     expect(within(panel).getByText(/^.Nour Studio.: period ready for review$/)).toBeInTheDocument();
     expect(within(panel).getByText(/^Connection request from .Samir Accounting.$/)).toBeInTheDocument();
+  });
+
+  it('says a deleted receipt is deleted (MUT-2606)', async () => {
+    const { user } = portal(person(), () => ok({ items: [{ ...items()[1], target: { type: 'receipts', profileId: ORG_A, deleted: true } }] }));
+    await user.click(await screen.findByRole('button', { name: 'Notifications, new' }));
+    expect(await screen.findByRole('button', { name: /Receipt deleted/ })).toBeInTheDocument();
   });
 
   it('says Nothing new when the list is empty', async () => {

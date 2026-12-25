@@ -1,3 +1,9 @@
+## 2026-12-25 - "Receipts read" opens the receipt (MUT-2606, ADR-788)
+- Why: every "Receipts read" row in the bell closed the panel and did nothing: the push was sent with no profile, so the row had nowhere to go.
+- Fixed: the push names the profile (and the receipt). The bell resolves each row from its event key when read, so rows already stored work too: one receipt opens it, several waiting of an upload batch open the list, a deleted one reads "Receipt deleted". Additive `target.receiptId` / `target.deleted`. API 1.621.0-mut2606. No migration.
+- QA `portal.notifications.receipts-read` written, not run.
+- Files: server/src/{receipts/{bell-target,receipts-ready}.ts,notifications/**,repositories/**,app.ts}, src/hosted/{notifications/**,i18n/*.json}, qa/**.
+
 ## 2026-12-25 - Starting numbers saved from Malafat count as the numbering answer (MUT-2601, ADR-787)
 - Why: Malafat's Numbering card saves through `starting-numbers`, which never set `numberingAnsweredAt`, so the portal and phone said the numbering was missing and issuing was refused.
 - Fixed: a saved starting number (changed or the same) sets the mark. Migration `20261225070000_mut2601_numbering_answered` sets it for firms that already saved one; no number changes. API 1.620.0-mut2601.

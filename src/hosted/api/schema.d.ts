@@ -94105,6 +94105,13 @@ export interface components {
             documentId?: string;
             /** Format: uuid */
             expenseId?: string;
+            /**
+             * Format: uuid
+             * @description MUT-2606: the receipt a `receipts_ready` row opens. Absent when several receipts of its upload batch still wait (open the list) and when it was deleted. Since 1.621.0-mut2606.
+             */
+            receiptId?: string;
+            /** @description MUT-2606: the receipt of a `receipts_ready` row was deleted. Since 1.621.0-mut2606. */
+            deleted?: boolean;
         };
         PeriodStatusResponse: {
             /** Format: uuid */

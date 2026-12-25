@@ -1,5 +1,6 @@
 import { firmRoleOf } from '../../auth/firm-roles.js';
 import { officeNameFor } from '../../budgets/office-name.js';
+import { receiptBellTarget } from '../../receipts/bell-target.js';
 import { mayApprove } from '../../expenses/approval.js';
 import { approvedCountOf, idOfRef, RETURNED_PREFIX } from '../../expenses/approval-notices.js';
 import { APPROVAL_QUEUE_LIMIT } from '../../home/sources/firm.js';
@@ -97,6 +98,8 @@ async function approvalRow(ctx: NotificationContext, r: NotificationEventRecord,
   return { count: returned ? 1 : approvedCountOf(r.subjectRef), decision: returned ? 'REJECTED' : 'APPROVED', target: { type: 'expense', profileId, ...(expenseId ? { expenseId } : {}) } };
 }
 
+const RECEIPT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * The reminders the server pushes (ADR-531: receipts_ready, receipts_asked, period_ready, accountant_accepted), from the
  * bell events `EventPush.send` stores. An event whose profile the person can no longer see is left out. `subject` is the
@@ -105,10 +108,18 @@ async function approvalRow(ctx: NotificationContext, r: NotificationEventRecord,
 export async function reminderItems(ctx: NotificationContext): Promise<NotificationItem[]> {
   const all = await ctx.store.notifications.recentOf(ctx.userId, windowStart(ctx.now), NOTIFICATION_LIMIT);
   const rows = all.filter((r) => (ctx.approvalNotices || (r.kind !== 'approvals_waiting' && r.kind !== 'expense_decided')) && (ctx.joinNotices || r.kind !== 'member_joined') && (ctx.takenNotices || r.kind !== 'period_taken') && (ctx.invoiceNotices || r.kind !== 'invoices_arrived'));
+  // MUT-2606: a "Receipts read" row is resolved from its event key, the receipt's id, when it is read: rows stored
+  // with no profile work too, and a receipt that moved opens where it is now.
+  const receipts = new Map((await ctx.store.expenseReceipts.forBell(rows.filter((r) => r.kind === 'receipts_ready').map((r) => r.eventKey))).map((r) => [r.id, r]));
   const names = new Map<string, Promise<string | null>>();
   const nameOf = (id: string) => (names.has(id) ? names.get(id)! : (names.set(id, profileNameFor(ctx, id)), names.get(id)!));
   const items = await Promise.all(
-    rows.map(async (r): Promise<NotificationItem | null> => {
+    rows.map(async (row): Promise<NotificationItem | null> => {
+      const receipt = row.kind === 'receipts_ready' ? receipts.get(row.eventKey) : undefined;
+      const found = receipt ? receiptBellTarget(receipt) : null;
+      // A receipt id with no receipt behind it is one that is gone.
+      const gone = row.kind === 'receipts_ready' && !receipt && RECEIPT_ID.test(row.eventKey);
+      const r = found ? { ...row, profileId: found.profileId } : row;
       const profileName = r.profileId ? await nameOf(r.profileId) : null;
       if (r.profileId && profileName === null) return null;
       const base = { id: `reminder:${r.id}`, kind: 'reminder' as const, reminderKind: r.kind, profileId: r.profileId, profileName, at: r.createdAt.toISOString(), read: r.readAt !== null };
@@ -128,7 +139,8 @@ export async function reminderItems(ctx: NotificationContext): Promise<Notificat
         if (waiting === null) return null;
         subject = waiting.preparedBy;
       }
-      return { ...base, subject, target: targetOf(r.kind, r.profileId, r.subjectRef, r.eventKey) };
+      const target = targetOf(r.kind, r.profileId, r.subjectRef, r.eventKey);
+      return { ...base, subject, target: { ...target, ...(found ?? {}), ...(gone ? { deleted: true } : {}) } };
     }),
   );
   return items.filter((i): i is NotificationItem => i !== null);
