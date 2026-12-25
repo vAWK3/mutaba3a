@@ -408,7 +408,7 @@ export function HostedExpenseFields({ expenseForm, eventLine, profileId, timezon
             {formState.errors.clientId && <p className="form-error">{formState.errors.clientId.message}</p>}
           </>
         }
-        projectField={projectFieldNode}
+        projectField={<>{projectFieldNode}{eventLine}</>}
       />
       </div>
       {paidHow && (
