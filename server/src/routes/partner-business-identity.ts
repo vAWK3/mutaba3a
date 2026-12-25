@@ -64,6 +64,8 @@ export interface PartnerBusinessIdentityOptions {
   bearer: PartnerBearerOptions;
   /** Whether the PDF engine can draw a logo (checked at upload, as PUT /v1/issuer/logo does); none in tests without one. */
   logoPrints?: ((bytes: Uint8Array) => Promise<boolean>) | null;
+  /** MUT-2431: records what changed on the app's filed months before the feed answers. Absent while PAYROLL_HOURS is off. */
+  beforeFeed?: ((provider: IntegrationProvider, at: Date) => Promise<unknown>) | undefined;
 }
 
 export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOptions): OpenAPIHono<AppEnv> {
@@ -334,7 +336,9 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
       const { provider } = c.req.valid('param');
       if (!partnerMayHold(provider, 'service', 'business:read')) throw new ApiError('INSUFFICIENT_SCOPE', 'This operation requires the "business:read" scope', { required: 'business:read' });
       const { after, limit } = c.req.valid('query');
-      const rows = await store.partnerEvents.feed(provider, { afterSeq: after, limit, at: c.get('now')() });
+      const at = c.get('now')();
+      await options.beforeFeed?.(provider, at);
+      const rows = await store.partnerEvents.feed(provider, { afterSeq: after, limit, at });
       const items = rows.map((r) => ({ seq: r.seq, type: r.type, profileId: r.organizationId, entityId: r.entityId, version: r.version, occurredAt: r.createdAt.toISOString() }));
       return c.json({ items, next: items.at(-1)?.seq ?? after }, 200);
     },

@@ -51,6 +51,8 @@ export interface PartnerWebhookOptions {
   on: boolean;
   /** ENTITLEMENTS_API's service: each run reads every connected profile, so a change nobody wrote (a trial that ended) is told too. Null while off. */
   entitlements: EntitlementService | null;
+  /** MUT-2431: records what changed on filed months (an expense, a scan) since the last run. Absent while PAYROLL_HOURS is off. */
+  payrollHours?: ((at: Date, goOn: () => boolean) => Promise<unknown>) | undefined;
   logger: Pick<Logger, 'info' | 'warn'>;
 }
 
@@ -152,7 +154,7 @@ export function partnerWebhookRoutes(options: PartnerWebhookOptions): OpenAPIHon
       path: PARTNER_WEBHOOK_JOB_PATH,
       tags: ['Jobs'],
       summary: 'Tell connected apps what changed (MUT-1783, every minute)',
-      description: 'Reads every connected profile’s entitlements, so a change nobody wrote is recorded, then sends what is due. Two runs at once send each event once. PARTNER_WEBHOOKS off: does nothing and answers zeros.',
+      description: 'Reads every connected profile’s entitlements, so a change nobody wrote is recorded, and compares every filed month of hours with what its app was told (MUT-2431), then sends what is due. Two runs at once send each event once. PARTNER_WEBHOOKS off: does nothing and answers zeros.',
       security: [{ jobToken: [] }],
       responses: { 200: { description: 'What the run did', content: { 'application/json': { schema: JobSchema } } }, 401: errorResponse('JOB_UNAUTHORIZED') },
     }),
@@ -170,6 +172,11 @@ export function partnerWebhookRoutes(options: PartnerWebhookOptions): OpenAPIHon
             if (read) counts.profilesChanged += 1;
           }
         }
+      }
+      try {
+        await options.payrollHours?.(now(), () => now() < until);
+      } catch (err) {
+        logger.warn({ err, job: 'partner-events-deliver' }, 'partner webhooks: filed hours could not be compared; the next run tries again');
       }
       Object.assign(counts, await delivery.run({ until }));
       if (counts.failed > 0 || counts.dead > 0) logger.warn({ job: 'partner-events-deliver', ...counts }, 'partner webhooks: some events did not arrive');

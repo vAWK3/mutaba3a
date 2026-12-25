@@ -16,6 +16,7 @@ import type { TaxIdentityPlainValues } from '../tax-identity/plan-write.js';
 import type { TaxIdentityRecord } from '../tax-identity/records.js';
 import type { RankRow } from '../vendors/ranking.js';
 import type { Form101Repository } from '../payroll/form101/repository.js';
+import type { PayrollHoursRepository } from '../payroll/hours/records.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import type { SupportRepository } from '../support/records.js';
 import type { ReviewRepository } from '../reviews/records.js';
@@ -4340,6 +4341,11 @@ export interface LedgerStore {
    * accountant's doors check who may act before any call.
    */
   payroll: PayrollRepository;
+  /**
+   * MUT-2431 (ADR-780): months of hours an HR app filed to an accountant's access, sealed. Only payroll/hours/ calls it, on
+   * the store beneath the guard: the business may never read a figure, and nothing else has a reason to.
+   */
+  payrollHours: PayrollHoursRepository;
   /** MUT-1882 (ADR-543): the people directory (platform module), reached by a partner app's key with `people:*` scopes. */
   directory: PeopleRepository;
   /**
@@ -12494,7 +12500,7 @@ export interface PayrollFileRecord extends ScanState {
 /** MUT-1899 (ADR-662 d5): `customer.changed` and `matter.created` go to Malafat only, for a profile whose money MTB3A owns. */
 /** MUT-1783: `entitlements.changed` carries the version of the profile's entitlements (GET /v1/entitlements). */
 /** MUT-1290 (ADR-565 d9): `ledger_event.*` names an event the app itself posted (`entityId`) and carries its version. */
-export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created' | 'entitlements.changed' | 'ledger_event.posted' | 'ledger_event.held' | 'ledger_event.reversed' | 'employee.created' | 'employee.updated' | 'employee.ended';
+export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created' | 'entitlements.changed' | 'ledger_event.posted' | 'ledger_event.held' | 'ledger_event.reversed' | 'employee.created' | 'employee.updated' | 'employee.ended' | 'payroll.payslip_filed' | 'payroll.paid' | 'payroll.reverted';
 
 export interface PartnerEventRecord {
   /** Orders the feed, per server; an app keeps the last one it handled. */
@@ -12503,7 +12509,7 @@ export interface PartnerEventRecord {
   integrationId: string;
   organizationId: string;
   type: PartnerEventType;
-  /** The business identity's version the change produced; for an entity event, the entity's version; for `employee.*`, the change's `seq` in the directory's feed. */
+  /** The business identity's version the change produced; for an entity event, the entity's version; for `employee.*`, the change's `seq` in the directory's feed; for `payroll.*`, the filing's `stateVersion`. */
   version: number;
   /** MUT-1899: the customer or project an entity event names; null for `business_identity.changed`. */
   entityId: string | null;

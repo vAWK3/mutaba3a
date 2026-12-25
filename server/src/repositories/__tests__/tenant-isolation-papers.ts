@@ -1,3 +1,4 @@
+import type { FileHoursInput } from '../../payroll/hours/records.js';
 import { randomUUID } from 'node:crypto';
 import type { AuditEventInput, LedgerStore, NewChecklistItem, PayMethodInput, UsageStamp } from '../ports.js';
 import { EMPTY_SNAPSHOT, type RequestReading } from '../../document-requests/records.js';
@@ -44,6 +45,12 @@ export const allocationGrant = (organizationId: string) => ({ organizationId, re
 export const allocationHold = (organizationId: string, userId: string) => ({ organizationId, requestKey: 'shared', docType: 'TAX_INVOICE', currency: 'ILS', documentDate: TODAY, grossMinor: 1n, customerName: null, message: null, requestedByUserId: userId });
 export const consent = (userId: string) => ({ customerId: null, contactKind: 'EMAIL' as const, contact: 'client@example.test', state: 'GIVEN' as const, givenAt: at(1), method: 'WRITTEN' as const, wordingVersion: '1', source: 'test', recordedByUserId: userId, requestKey: 'k' });
 export const device = (organizationId: string, userId: string) => ({ id: randomUUID(), organizationId, app: 'MALAFAT' as const, name: 'Till', scopes: [], environment: 'test' as const, codeDigest: digest(), codeExpiresAt: at(9_999), pairedByUserId: userId, at: at(1), max: 10, audit: [] });
+/** MUT-2431: one employee's month of hours, filed to an accountant's access. */
+export const hoursCall = (organizationId: string, grantId: string, employeeId: string, month: string, version = 1): FileHoursInput => ({
+  organizationId, provider: 'MTHOOL', month, grantId, at: at(3),
+  entries: [{ employeeId, version, digest: `d${version}`.padEnd(64, '0'), seal: () => 'sealed' }],
+  auditFor: (f) => ({ organizationId, actorType: 'SYSTEM', actorId: null, action: `payroll.hours.${f.outcome}`, entityType: 'payroll_hours', entityId: f.filingId, metadata: {}, requestId: null }),
+});
 export const digest = () => randomUUID().replaceAll('-', '').padEnd(64, '0');
 
 const must = <T>(value: T | null, what: string): T => {
@@ -137,6 +144,8 @@ export async function seedPapers(store: LedgerStore, a: { org: string; user: str
   if (invited.kind !== 'created') throw new Error('seed: grant');
   const { user: accountant } = await store.users.create({ email: `${randomUUID()}@office.ps`, displayName: 'Accountant', passwordHash: null, locale: 'ar', personal: { name: 'Personal', slug: `p-${randomUUID()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(1) });
   await store.accountantGrants.accept({ tokenDigest: invited.grant.tokenDigest!, accountantUserId: accountant.id, at: at(2), auditFor: noAudit });
+  const hours = await store.payrollHours.file(hoursCall(org, invited.grant.id, staff.id, '2026-11'));
+  if (hours.kind !== 'ok') throw new Error(`seed: hours ${hours.kind}`);
   await store.integrations.connect({ organizationId: org, provider: 'MALAFAT', externalTenantId: `tenant-${org}`, displayName: MARK, connectedByApiKeyId: null, at: at(1) });
   await store.idempotency.claim({ organizationId: org, key: 'shared', operation: 'op', fingerprint: 'a-fingerprint', at: new Date() });
   await store.vatPeriods.setOwnerRhythm({ organizationId: org, kind: 'MONTHLY', setBy: 'OWNER', recordsDueDay: null, userId: user, at: at(1) });
@@ -166,6 +175,6 @@ export async function seedPapers(store: LedgerStore, a: { org: string; user: str
   return {
     uniform, logoId, signatureId, linked, pendingLinked, fixAll, dayClose: closed.close, device: paired, ownerInvite: coOwner.invite,
     staff, document, pendingSlip, payslip: slip.payslip, method: method!, statementLink: statementLink.link, revokedLink: revokedLink.link, shareLink: shareLink.link, quoteDraft: draft, repeat, note, sequence: started.record, reminder, evidence,
-    accountant: accountant.id, readyPaper, paper: put.paper, paperUpload, paperLink: paperLink.link, pendingPaper, requested, contacts, incomeInvoice, incomingPending: incomingPending!, proposal, grant: invited.grant,
+    accountant: accountant.id, readyPaper, paper: put.paper, paperUpload, paperLink: paperLink.link, pendingPaper, requested, contacts, incomeInvoice, incomingPending: incomingPending!, proposal, grant: invited.grant, hoursFilingId: hours.filed[0]!.filingId,
   };
 }

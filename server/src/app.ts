@@ -71,6 +71,8 @@ import { Form101Sealer } from './payroll/form101/seal.js';
 import { Form101ReviewService } from './payroll/form101/review.js';
 import type { Form101SignerKind } from './payroll/form101/signer.js';
 import { IdNumberVault } from './payroll/id-number.js';
+import { HoursSealer } from './payroll/hours/figures.js';
+import { PayrollHoursService } from './payroll/hours/service.js';
 import { REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, reportingRhythmRoutes } from './routes/reporting-rhythm.js';
 import { PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, periodStatusRoutes } from './routes/period-status.js';
 import { NOTIFICATION_ORGANIZATION_INDEPENDENT_ROUTES, notificationRoutes } from './routes/notifications.js';
@@ -161,6 +163,7 @@ import { DEVICE_CORS_PATH, DEVICE_ENDPOINTS, DEVICE_OWNER_ROUTES, deviceCors, pa
 import { partnerScopeTable } from './platform/partner-apps.js';
 import { partnerAppGate, partnerReadOnlyDoor, partnerProvisioningRoutes, partnerServiceAuth, partnerTenant, type PartnerServiceTokens } from './routes/partner-provisioning.js';
 import { PARTNER_LEDGER_ENDPOINTS, PARTNER_LEDGER_PATTERN, partnerLedgerRoutes } from './routes/partner-ledger.js';
+import { PARTNER_PAYROLL_ENDPOINTS, PARTNER_PAYROLL_PATTERN, partnerPayrollRoutes } from './routes/partner-payroll.js';
 import { LEDGER_EVENT_TYPE_CONTRACT } from './general-ledger/partner-events/schemas.js';
 import { PARTNER_BUSINESS_IDENTITY_PATTERN, partnerBusinessIdentityRoutes } from './routes/partner-business-identity.js';
 import { adminAuth, adminRoutes, BAD_ADMIN_TOKENS_PER_MINUTE, jobAuth, MALAFAT_DELEGATION_ADMIN_ENDPOINTS, tokenFailureGuard } from './routes/admin.js';
@@ -675,6 +678,12 @@ export interface AppDependencies {
     /** MUT-1903: how the employer signs (FORM_101_SIGNER) and the CAs an uploaded signature must chain to. Absent: upload, no anchors. */
     form101Signing?: { kind: Form101SignerKind; trustAnchors: Uint8Array[]; retryDelaysMs?: number[] };
   } | null;
+  /**
+   * MUT-2431 (PAYROLL_HOURS, ADR-780): months of hours an HR app files to the accountant's office. Absent, or without
+   * `payroll` = off: its routes answer 404 before any credential is read, and nothing is compared or told. `sealer` holds
+   * PAYROLL_PII_KEY (else derived from the pepper outside production and staging).
+   */
+  payrollHours?: { sealer: HoursSealer } | null;
   /** MUT-1902: the employee's one-time codes by SMS (the MUT-1436 transport); null = codes by e-mail only. */
   form101Sms?: { transport: SmsTransport; senderId: string } | null;
   /** MUT-1902: the employee's Form 101 events (server-side; PostHog behind the telemetry gate in index.ts, else logged). */
@@ -1109,7 +1118,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.611.0-mut2531';
+export const API_VERSION = '1.612.0-mut2431';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1289,6 +1298,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-559 (ADR-245), MUT-560 (ADR-247), MUT-314 (ADR-248): a feature that is switched off answers 404 on every route it adds, before
   // anything else looks at the request (the routes stay registered, so the published contract doesn't depend on the
   // switch). One table, one mechanism: each row is a route file's exported endpoint set, its switch and its 404.
+  const payrollHoursOn = Boolean(deps.payroll && deps.payrollHours);
   const darkLaunches: ReadonlyArray<{ endpoints: ReadonlySet<string>; on: boolean; refusal: () => ApiError }> = [
     { endpoints: ACCOUNTANT_ENDPOINTS, on: accountantAccess, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: CLIENTS_WAITING_ORGANIZATION_INDEPENDENT_ROUTES, on: accountantAccess, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
@@ -1309,6 +1319,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: ACCOUNTANT_THREAD_ENDPOINTS, on: accountantThreadsOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-992 (ADR-395): payroll, both doors.
     { endpoints: new Set([...PAYROLL_ENDPOINTS, ...UPLOAD_LINK_ENDPOINTS, ...PEOPLE_ENDPOINTS, ...PEOPLE_PARTNER_ENDPOINTS]), on: Boolean(deps.payroll), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-2431 (ADR-780): an HR app's months of hours (PAYROLL_HOURS, inside PAYROLL).
+    { endpoints: PARTNER_PAYROLL_ENDPOINTS, on: payrollHoursOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1902 (ADR-546): Form 101, the employee's door and the employer's invitations (FORM_101, inside PAYROLL).
     { endpoints: new Set([...FORM_101_PUBLIC_ENDPOINTS, ...FORM_101_EMPLOYER_ENDPOINTS]), on: Boolean(deps.payroll?.form101), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1406 (ADR-474): a business profile's tax identity.
@@ -1401,11 +1413,11 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   });
   app.use('/admin/*', adminAuth(deps.adminToken, tokenGuard));
   // MUT-1881: a partner app's backend, with its own service token (no person signs in on these).
-  // MUT-1970 (ADR-557), MUT-1290 (ADR-565): the business identity and ledger routes take any of the app's credentials and check them themselves.
+  // MUT-1970 (ADR-557), MUT-1290 (ADR-565), MUT-2431 (ADR-780): the business identity, ledger and payroll routes take any of the app's credentials and check them themselves.
   // MUT-1750: an app behind PARTNER_APPS is unknown here (404) while it is off, before any credential is read.
   app.use('/partner/v1/:provider/*', partnerAppGate(deps.partnerApps ?? false));
   const partnerServiceDoor = partnerServiceAuth(deps.partnerServiceTokens ?? {});
-  app.use('/partner/v1/:provider/*', (c, next) => (PARTNER_BUSINESS_IDENTITY_PATTERN.test(c.req.path) || PARTNER_LEDGER_PATTERN.test(c.req.path) ? next() : partnerServiceDoor(c, next)));
+  app.use('/partner/v1/:provider/*', (c, next) => (PARTNER_BUSINESS_IDENTITY_PATTERN.test(c.req.path) || PARTNER_LEDGER_PATTERN.test(c.req.path) || PARTNER_PAYROLL_PATTERN.test(c.req.path) ? next() : partnerServiceDoor(c, next)));
   // MUT-1843 (ADR-755): Makhzan's one door is the entitlements read, whatever a route itself checks.
   app.use('/partner/v1/:provider/*', partnerReadOnlyDoor);
   // MUT-1782: a dark feature's partner routes are dark too, once the app's token has been checked.
@@ -2106,15 +2118,26 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const webhooksOn = deps.partnerWebhooks?.on ?? false;
   const webhookSecrets = webhookBox(sessions.pepper);
   const webhooks = new WebhookDelivery({ store: deps.store, box: webhookSecrets, logger: deps.logger, now, ...(deps.partnerWebhooks?.post ? { post: deps.partnerWebhooks.post } : {}) });
-  app.route('/', partnerWebhookRoutes({ store: deps.store, box: webhookSecrets, delivery: webhooks, on: webhooksOn, entitlements: deps.entitlementsApi ? entitlements : null, logger: deps.logger }));
+  // MUT-2431 (ADR-780): months of hours from an HR app, on the store beneath the guard. Off, no route or job reaches it.
+  const payrollHours = new PayrollHoursService({
+    store: deps.store,
+    sealer: deps.payrollHours?.sealer ?? new HoursSealer(`pepper:${sessions.pepper}`),
+    officeOn: Boolean(deps.accountantOffice),
+    scanning: scanOn,
+    announce: webhooksOn ? (organizationId) => webhooks.soon(organizationId) : null,
+    logger: deps.logger,
+  });
+  app.route('/', partnerWebhookRoutes({ store: deps.store, box: webhookSecrets, delivery: webhooks, on: webhooksOn, entitlements: deps.entitlementsApi ? entitlements : null, payrollHours: payrollHoursOn ? (at, goOn) => payrollHours.tell({}, at, goOn) : undefined, logger: deps.logger }));
   // MUT-1782: an app switches on what it sells; the operator anything that is sold.
   app.route('/', entitlementGrantRoutes({ store, baseStore: deps.store, service: entitlements, announce: webhooksOn ? (organizationId) => webhooks.soon(organizationId) : null }));
   app.route('/', partnerEntitlementsRoutes(deps.store, deps.entitlementsApi ? entitlements : null));
   const partnerBearerOptions = { store: deps.store, environment: deps.keyEnvironment, rateLimiter: deps.rateLimiter, sessions, devices: partnerDevices, delegation: { service: oauthService, on: malafatDelegation } };
   // MUT-1970 (ADR-557): a connected profile's business identity, read and written by partner apps, and their change feed.
-  app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, bearer: partnerBearerOptions }));
+  app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, bearer: partnerBearerOptions, beforeFeed: payrollHoursOn ? (provider, at) => payrollHours.tell({ provider }, at) : undefined }));
   // MUT-1290 (ADR-565): partner apps post business events into a connected profile's books (GENERAL_LEDGER, 404 while off).
   app.route('/', partnerLedgerRoutes({ store: deps.store, tokens: deps.partnerServiceTokens ?? {}, bearer: partnerBearerOptions, announce: webhooksOn ? (organizationId) => webhooks.soon(organizationId) : null }));
+  // MUT-2431 (ADR-780): an HR app files months of hours to the accountant's office (PAYROLL_HOURS, 404 while off).
+  app.route('/', partnerPayrollRoutes({ store: deps.store, tokens: deps.partnerServiceTokens ?? {}, bearer: partnerBearerOptions, service: payrollHours, portalOrigin: sessions.portalOrigin }));
   app.route('/', operatorRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup, welcomeMail, webauthn: deps.webauthn ?? null, reporter, partnerProgram, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
   // MUT-735 (ADR-281): Operator › Usage, on the same unguarded store behind the same gate.
   app.route('/', operatorUsageRoutes(deps.store));
@@ -2504,6 +2527,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         scanning: scanOn,
         pepper: sessions.pepper,
       }),
+      payslipChanged: payrollHoursOn ? (organizationId, at) => payrollHours.payslipChanged(organizationId, at) : undefined,
     }),
   );
   // MUT-1882 (ADR-543, Mthool ADR 0001): the people directory for a partner app's key; the ID-number vault is payroll's,

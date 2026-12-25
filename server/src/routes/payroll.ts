@@ -107,6 +107,8 @@ export interface PayrollRouteOptions {
   baseStore: LedgerStore;
   service: PayrollService;
   accountantPlan?: AccountantPlanConfig;
+  /** MUT-2431: a payslip was filed, withdrawn or linked; never fails the request. Absent while PAYROLL_HOURS is off. */
+  payslipChanged?: ((organizationId: string, at: Date) => Promise<void>) | undefined;
 }
 
 export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv> {
@@ -120,6 +122,13 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
     const now = c.get('now')();
     const actor: PayrollActor = door === 'owner' ? await ownerDoor(store, user.id, profileId) : await clientDoor(store, baseStore, planConfig, user.id, profileId, now, c.get('accountantOffice'));
     return { actor, now, requestId: c.get('requestId'), principal: { kind: 'session', sessionKind: session?.kind ?? null, delegated: via != null }, planCheckout: c.get('planCheckout') ?? false };
+  }
+
+  /** The payslip write, then what it changed for the app that filed the month (MUT-2431). */
+  async function telling<T>(req: PayrollRequest, write: (req: PayrollRequest) => Promise<T>): Promise<T> {
+    const result = await write(req);
+    await options.payslipChanged?.(req.actor.organization.id, req.now);
+    return result;
   }
 
   const who = (door: PayrollDoor) => (door === 'owner' ? 'Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter).' : 'An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books).');
@@ -405,7 +414,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
       }),
       async (c) => {
         const { profileId, employeeId, payslipId } = c.req.valid('param');
-        return c.json(await payslips.complete(await requestOf(c, door, profileId), employeeId, payslipId, c.req.valid('json')), 200);
+        return c.json(await telling(await requestOf(c, door, profileId), (req) => payslips.complete(req, employeeId, payslipId, c.req.valid('json'))), 200);
       },
     );
 
@@ -422,7 +431,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
       }),
       async (c) => {
         const { profileId, employeeId, payslipId } = c.req.valid('param');
-        await payslips.withdraw(await requestOf(c, door, profileId), employeeId, payslipId);
+        await telling(await requestOf(c, door, profileId), (req) => payslips.withdraw(req, employeeId, payslipId));
         return c.body(null, 204);
       },
     );
@@ -490,7 +499,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
       }),
       async (c) => {
         const { profileId, employeeId, payslipId } = c.req.valid('param');
-        return c.json(await payslips.linkExpense(await requestOf(c, door, profileId), employeeId, payslipId, c.req.valid('json').expenseId), 200);
+        return c.json(await telling(await requestOf(c, door, profileId), (req) => payslips.linkExpense(req, employeeId, payslipId, c.req.valid('json').expenseId)), 200);
       },
     );
   }

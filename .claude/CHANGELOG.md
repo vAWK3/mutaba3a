@@ -1,3 +1,12 @@
+## 2026-12-25 - An HR app files approved months of hours to the accountant (MUT-2431 server part, epic MUT-1747, ADR-780), off
+- Why: Mthool's approved month has to reach the business's accountant (MTHOOL-38), and Mthool has to hear when the payslip is filed and paid, without the business reading a figure.
+- Added, under `/partner/v1/{provider}/profiles/{profileId}/payroll`: `GET /accountants`, `PUT` and `GET /hours/{month}`, `GET /filings/{filingId}`. The app's service token only, by a new scope no key can hold, `payroll:file`.
+- Added: `payroll.payslip_filed`, `payroll.paid` and `payroll.reverted` on the partner feed and webhook, found by comparing each filed month with its payslip and expense: after a payslip change, before a read or the feed, and in the minute's job.
+- The figures are one sealed value in `payroll_hours_filings`. No route shows them yet: that is MUT-2575 and MUT-2576.
+- Changed: `partnerLedgerCaller` is `partnerProfileCaller` (platform/partner-door.ts), used by both. The ledger's answers are the same.
+- Setting: `PAYROLL_HOURS` / Terraform `payroll_hours`, false; refused without `PAYROLL`. Migration `20261225020000_mut2431_payroll_hours`, additive. API 1.612.0-mut2431. Analytics 2.287.0: `payroll_hours_received`.
+- Files: server/src/payroll/hours/**, server/src/routes/{partner-payroll,partner-ledger,partner-business-identity,payroll,audit}.ts, server/src/repositories/{prisma,memory}-payroll-hours.ts, server/src/platform/{partner-door,partner-apps}.ts, server/src/platform/webhooks/**, server/src/auth/{scopes,store-guard}.ts, server/src/logger.ts.
+
 ## 2026-12-25 - Pay yourself posts to the general ledger (MUT-2531, epic MUT-2445, ADR-564 amendment)
 - Why: `own_withdrawals` recorded what a sole trader took, but open books didn't show it. Both switches are still off; this had to be in before both are on.
 - Added: source type `own_withdrawal`: debit 3200 Owner's drawings, credit the bank. Edit, undo, replay, books check, reports and the uniform file follow, since they read the same rules. In a company's or a nonprofit's books it goes to 2900 Suspense.

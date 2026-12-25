@@ -61908,7 +61908,7 @@ export interface paths {
         put?: never;
         /**
          * Tell connected apps what changed (MUT-1783, every minute)
-         * @description Reads every connected profile’s entitlements, so a change nobody wrote is recorded, then sends what is due. Two runs at once send each event once. PARTNER_WEBHOOKS off: does nothing and answers zeros.
+         * @description Reads every connected profile’s entitlements, so a change nobody wrote is recorded, and compares every filed month of hours with what its app was told (MUT-2431), then sends what is due. Two runs at once send each event once. PARTNER_WEBHOOKS off: does nothing and answers zeros.
          */
         post: {
             parameters: {
@@ -63532,6 +63532,402 @@ export interface paths {
                 };
                 /** @description VALIDATION_FAILED: a bad period, or details.reason CASH_ILS_ONLY */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/{provider}/profiles/{profileId}/payroll/accountants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who a month of hours can be filed to
+         * @description The accesses through which somebody with no role in the business reads its payroll. Show the name before the first filing and after a change: the business chooses its accountant. MUT-2431 (ADR-780). Since 1.612.0-mut2431.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                    /** @description The MTB3A profile the app maps its tenant to. */
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The accountants, oldest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayrollAccountantList"];
+                    };
+                };
+                /** @description UNAUTHENTICATED or SERVICE_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description INSUFFICIENT_SCOPE: not the service token of an app that may hold `payroll:file`; PRINCIPAL_NOT_ACCEPTED: a person’s token */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: not connected to this app, not a business, no such filing, or off on this server; all the same answer */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, and `details.issues` with a path, a code and a rule; never a value */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: 120 filings and 1200 reads an hour per profile (details.retryAfterSeconds) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/{provider}/profiles/{profileId}/payroll/hours/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where every employee filed for a month stands
+         * @description States, days and ids; never a figure. Empty when nothing was filed. MUT-2431 (ADR-780). Since 1.612.0-mut2431.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                    /** @description The MTB3A profile the app maps its tenant to. */
+                    profileId: string;
+                    /** @description YYYY-MM */
+                    month: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The month */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayrollHoursMonth"];
+                    };
+                };
+                /** @description UNAUTHENTICATED or SERVICE_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description INSUFFICIENT_SCOPE: not the service token of an app that may hold `payroll:file`; PRINCIPAL_NOT_ACCEPTED: a person’s token */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: not connected to this app, not a business, no such filing, or off on this server; all the same answer */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, and `details.issues` with a path, a code and a rule; never a value */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: 120 filings and 1200 reads an hour per profile (details.retryAfterSeconds) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * File or replace employees’ approved months of hours
+         * @description To one accountant’s access; nobody else reads the figures, the business included. All or nothing; employees left out are untouched. At most 300 employees and 1 MiB (413) a call: send a larger month in several.
+         *
+         *     `version` is the idempotency, so there is no Idempotency-Key: the same version with the same figures is `unchanged`, or `moved` when another accountant is named; a higher one is `replaced`. Send the same request again when an answer is lost. MUT-2431 (ADR-780). Since 1.612.0-mut2431.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                    /** @description The MTB3A profile the app maps its tenant to. */
+                    profileId: string;
+                    /** @description YYYY-MM */
+                    month: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FilePayrollHoursRequest"];
+                };
+            };
+            responses: {
+                /** @description Each employee’s outcome, in the order sent */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayrollHoursFiled"];
+                    };
+                };
+                /** @description UNAUTHENTICATED or SERVICE_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description INSUFFICIENT_SCOPE: not the service token of an app that may hold `payroll:file`; PRINCIPAL_NOT_ACCEPTED: a person’s token */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: not connected to this app, not a business, no such filing, or off on this server; all the same answer */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason: NO_ACCOUNTANT; ACCOUNTANT_CHANGED; VERSION_OLD or VERSION_REUSED (details.employeeIds, never which figure) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason: MONTH_IN_FUTURE; EMPLOYEE_UNKNOWN, EMPLOYEE_NOT_ACTIVE_IN_MONTH or DAY_TOO_LONG (details.employeeIds, never the day or the figure); or `details.field` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: 120 filings and 1200 reads an hour per profile (details.retryAfterSeconds) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/{provider}/profiles/{profileId}/payroll/filings/{filingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where one employee’s month stands
+         * @description Read it on a `payroll.*` event, whose `entityId` is the filing and `version` its `stateVersion`. MUT-2431 (ADR-780). Since 1.612.0-mut2431.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                    /** @description The MTB3A profile the app maps its tenant to. */
+                    profileId: string;
+                    filingId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The filing */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayrollHoursFiling"];
+                    };
+                };
+                /** @description UNAUTHENTICATED or SERVICE_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description INSUFFICIENT_SCOPE: not the service token of an app that may hold `payroll:file`; PRINCIPAL_NOT_ACCEPTED: a person’s token */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: not connected to this app, not a business, no such filing, or off on this server; all the same answer */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, and `details.issues` with a path, a code and a rule; never a value */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: 120 filings and 1200 reads an hour per profile (details.retryAfterSeconds) */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -90365,7 +90761,7 @@ export interface webhooks {
         put?: never;
         /**
          * Something changed on a connected profile (MUT-1783)
-         * @description Sent to the address the operator registered for the connection, soon after the change and at the latest within a minute. It says what changed, never the value: read again. `employee.created`, `employee.updated` and `employee.ended` (MUT-1822) go only to apps that may read the people directory: `entityId` is the employee, `version` the change’s `seq` in the directory’s own feed, and an app hears of its own writes too. Every notice is also in GET /partner/v1/{provider}/events, where `seq` is this `id`.
+         * @description Sent to the address the operator registered for the connection, soon after the change and at the latest within a minute. It says what changed, never the value: read again. `employee.created`, `employee.updated` and `employee.ended` (MUT-1822) go only to apps that may read the people directory: `entityId` is the employee, `version` the change’s `seq` in the directory’s own feed, and an app hears of its own writes too. `payroll.payslip_filed`, `payroll.paid` and `payroll.reverted` (MUT-2431) go only to apps that may file months of hours: `entityId` is the filing, `version` its `stateVersion`; set the state from what you read, not from the type. Every notice is also in GET /partner/v1/{provider}/events, where `seq` is this `id`.
          *
          *     Check it before anything else: `MTB3A-Signature: t=<unix seconds>,v1=<hex>` (two `v1` while a secret is being replaced).
          *     1. Take the raw body, byte for byte, before parsing it.
@@ -90393,7 +90789,7 @@ export interface webhooks {
                         version: number;
                         /**
                          * Format: uuid
-                         * @description The customer, matter, ledger event or employee of an entity event
+                         * @description The customer, matter, ledger event, employee or payroll filing of an entity event
                          */
                         entityId?: string;
                         /** Format: date-time */
@@ -107311,15 +107707,15 @@ export interface components {
             /** @description Orders the feed. Pass the last one you handled as `after`. */
             seq: number;
             /**
-             * @description MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. MUT-1822: `employee.*` (re-read GET /partner/v1/{provider}/people/employees/{entityId}) goes to apps that may read the people directory; `version` is the change’s `seq` in GET /partner/v1/{provider}/people/events. Since 1.602.0-mut1822. Ignore a type you do not know.
+             * @description MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. MUT-1822: `employee.*` (re-read GET /partner/v1/{provider}/people/employees/{entityId}) goes to apps that may read the people directory; `version` is the change’s `seq` in GET /partner/v1/{provider}/people/events. Since 1.602.0-mut1822. MUT-2431: `payroll.*` (re-read GET /partner/v1/{provider}/profiles/{profileId}/payroll/filings/{entityId}; `version` is that answer’s `stateVersion`) goes to apps that may file months of hours. Since 1.612.0-mut2431. Ignore a type you do not know.
              * @enum {string}
              */
-            type: "business_identity.changed" | "customer.changed" | "matter.created" | "entitlements.changed" | "ledger_event.posted" | "ledger_event.held" | "ledger_event.reversed" | "employee.created" | "employee.updated" | "employee.ended";
+            type: "business_identity.changed" | "customer.changed" | "matter.created" | "entitlements.changed" | "ledger_event.posted" | "ledger_event.held" | "ledger_event.reversed" | "employee.created" | "employee.updated" | "employee.ended" | "payroll.payslip_filed" | "payroll.paid" | "payroll.reverted";
             /** Format: uuid */
             profileId: string;
             /**
              * Format: uuid
-             * @description The customer, project, ledger event or employee of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.
+             * @description The customer, project, ledger event, employee or payroll filing of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.
              */
             entityId: string | null;
             /** @description The version the change produced; re-read when yours is older. */
@@ -107518,6 +107914,158 @@ export interface components {
             debit: string;
             credit: string;
             balance: string;
+        };
+        PayrollAccountantList: {
+            items: {
+                /**
+                 * Format: uuid
+                 * @description The access the business gave; ended and given again, it is a new id
+                 */
+                id: string;
+                /** @description The office’s, or the accountant’s own where there is no office */
+                name: string;
+                /** @example 2026-10-04 */
+                since: string;
+            }[];
+        };
+        PayrollHoursFiled: {
+            month: string;
+            items: {
+                /** Format: uuid */
+                employeeId: string;
+                /**
+                 * Format: uuid
+                 * @description Stays the same for the employee and month through every version
+                 */
+                filingId: string;
+                version: number;
+                /** @enum {string} */
+                outcome: "filed" | "unchanged" | "replaced" | "moved";
+                state: components["schemas"]["PayrollHoursState"];
+            }[];
+        };
+        /**
+         * @description `hours_filed`: no payslip yet. `payslip_filed`: a payslip whose file passed the scan. `paid`: that payslip’s expense says how it was paid.
+         * @enum {string}
+         */
+        PayrollHoursState: "hours_filed" | "payslip_filed" | "paid";
+        /** @description MUT-2431: approved months of hours for the accountant’s office. Unknown fields are refused, so a name, a reason or a salary can’t be sent by mistake. */
+        FilePayrollHoursRequest: {
+            /** @enum {number} */
+            schemaVersion: 3;
+            /**
+             * @description YYYY-MM
+             * @example 2026-11
+             */
+            month: string;
+            /**
+             * Format: uuid
+             * @description An `id` from GET …/payroll/accountants
+             */
+            accountantId: string;
+            employees: components["schemas"]["PayrollHoursEmployee"][];
+        };
+        PayrollHoursEmployee: {
+            /**
+             * Format: uuid
+             * @description The people directory’s id
+             */
+            employeeId: string;
+            /** @description Per employee and month */
+            version: number;
+            amended: boolean;
+            /** @description 0 to 31, at most two decimals */
+            days: number;
+            /** @description The figure that counts; `perDay` adds up to it */
+            minutes: number;
+            perDay: {
+                /**
+                 * @description YYYY-MM-DD
+                 * @example 2026-11-01
+                 */
+                date: string;
+                /** @description Up to 2880; more is 422 DAY_TOO_LONG */
+                minutes: number;
+                /** @description The shifts behind the day, in order; null = not known. Never checked against `minutes`. */
+                sessions: {
+                    /**
+                     * Format: date-time
+                     * @example 2026-11-01T08:02:00+02:00
+                     */
+                    start: string;
+                    /**
+                     * Format: date-time
+                     * @description After `start`; may be on the next day
+                     * @example 2026-11-01T16:02:00+02:00
+                     */
+                    end: string;
+                    /** @description Nobody checked out: the end is not a real check-out */
+                    autoClosed: boolean;
+                }[] | null;
+            }[];
+            /** @description Null = not known */
+            overtimeMinutes: {
+                band1: number;
+                band2: number;
+                rest: number;
+            } | null;
+            /** @description 0 to 31, at most two decimals */
+            vacationDays: number;
+            /** @description −999 to 999, at most two decimals; null = not known */
+            vacationLeft: number | null;
+            /** @description 0 to 31, at most two decimals */
+            sickDays: number;
+            /** @description −999 to 999, at most two decimals; null = not known */
+            sickLeft: number | null;
+            sickPeriods: {
+                /**
+                 * @description YYYY-MM-DD
+                 * @example 2026-11-01
+                 */
+                from: string;
+                /**
+                 * @description Null = goes on after the month
+                 * @example 2026-11-01
+                 */
+                to: string | null;
+                /** @description This month’s */
+                days: number;
+            }[];
+            /** @description 0 to 31, at most two decimals */
+            unpaidLeaveDays: number;
+            /** @description 0 to 31, at most two decimals */
+            otherLeaveDays: number;
+            /** @description Null = not known */
+            paidHolidayDays: number | null;
+        };
+        PayrollHoursMonth: {
+            month: string;
+            items: components["schemas"]["PayrollHoursFiling"][];
+        };
+        PayrollHoursFiling: {
+            /** Format: uuid */
+            filingId: string;
+            /** Format: uuid */
+            employeeId: string;
+            month: string;
+            /** @description The hours’ version */
+            version: number;
+            state: components["schemas"]["PayrollHoursState"];
+            /** @description Only rises: keep the highest seen and ignore a lower one */
+            stateVersion: number;
+            /** @description False: the accountant it was filed to no longer has access; file it again */
+            accountantCurrent: boolean;
+            /** Format: date-time */
+            payslipFiledAt: string | null;
+            /** @description The payslip is older than the hours */
+            payslipOutdated: boolean;
+            /**
+             * @description The day on the expense
+             * @example 2026-12-09
+             */
+            paidOn: string | null;
+            /** @description The employee in MTB3A, for somebody who may see payroll there */
+            url: string;
         };
         OperatorSignupReviewList: components["schemas"]["SignupReviewList"] & {
             /** Format: date-time */

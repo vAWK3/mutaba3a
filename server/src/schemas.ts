@@ -4330,11 +4330,20 @@ export const CONFLICT_REASONS = [
   'ALREADY_CONFIRMED',
   'STATEMENT_NOT_CONFIRMED',
   'UNDO_TOO_LATE',
+  // MUT-2431 (docs/contracts/payroll-hours.md): filing a month of hours. Nobody to file to; not a current access; a higher
+  // version is there, or the same one with other figures (details.employeeIds, never which figure).
+  'NO_ACCOUNTANT',
+  'ACCOUNTANT_CHANGED',
+  'VERSION_OLD',
+  'VERSION_REUSED',
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 
 /** Published `details.reason` values for 422 VALIDATION_FAILED responses raised by business rules (M3). */
 export const VALIDATION_REASONS = [
+  // MUT-2431: filing a month of hours; the employees are in details.employeeIds, never the day or the figure.
+  'EMPLOYEE_UNKNOWN',
+  'DAY_TOO_LONG',
   'PASSWORD_COMMON',
   'AMOUNT_INVALID',
   'VAT_RATE_MISSING',
