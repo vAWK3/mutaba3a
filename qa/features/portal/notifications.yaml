@@ -9,6 +9,9 @@ paths:
   - server/src/receipts/bell-target.ts
   - server/src/receipts/receipts-ready.ts
   - server/src/notifications/sources/reminders.ts
+  - server/src/notifications/sources/money.ts
+  - server/src/notifications/money.ts
+  - src/hosted/shell/NotificationBell.tsx
 features:
   - id: approvals
     title: A submitter sends an expense; the owner's bell has one row that opens To approve
@@ -65,6 +68,18 @@ features:
     expect:
       - The row reads "3 invoices arrived", with no supplier or amount
       - What waits to be checked opens
+  - id: money-titles
+    title: The bell's rows name the money, and Mark all read clears them
+    tier: secondary
+    tickets: [MUT-2619]
+    steps:
+      - As the owner, open Expenses with something new in the bell
+      - Press the bell
+      - Press "Mark all read"
+    expect:
+      - A recorded receipt reads its amount and supplier, money received its amount and who paid
+      - A reading still to check says so and is not stated as spent
+      - Mark all read goes, the dot goes, and no row has a button of its own
   - id: receipts-read
     title: The bell's "Receipts read" opens the receipt; a batch opens the list, a deleted one says so
     tier: secondary

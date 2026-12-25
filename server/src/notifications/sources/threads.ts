@@ -60,9 +60,18 @@ export async function threadItems(ctx: NotificationContext): Promise<Notificatio
   return [...messages, ...inquiries];
 }
 
-/** Whether any owned profile has an unread accountant message or inquiry; one query per profile, run together. */
-export async function threadsUnread(ctx: NotificationContext): Promise<boolean> {
+/** Every unread accountant message or inquiry thread on an owned profile; one query per profile, run together. */
+async function unreadThreads(ctx: NotificationContext): Promise<Array<{ threadId: string }>> {
   const owned = await visibleOwnedOf(ctx);
   const rows = await Promise.all(owned.map((organizationId) => ctx.store.support.unreadThreadsOf({ userId: ctx.userId, organizationId, kinds: ['accountant', 'document_inquiry'], authorKinds: ['accountant'] })));
-  return rows.some((r) => r.length > 0);
+  return rows.flat();
+}
+
+export async function threadsUnread(ctx: NotificationContext): Promise<boolean> {
+  return (await unreadThreads(ctx)).length > 0;
+}
+
+/** MUT-2619: the person's own read marks, on every thread that lights the dot, listed or older than the bell's window. */
+export async function markAllThreadsRead(ctx: NotificationContext): Promise<void> {
+  for (const { threadId } of await unreadThreads(ctx)) await ctx.store.support.markRead({ threadId, userId: ctx.userId, at: ctx.now });
 }

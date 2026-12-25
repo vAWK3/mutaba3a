@@ -1,5 +1,5 @@
 {
-  "version": "2.294.0",
+  "version": "2.295.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3697,6 +3697,11 @@
       "properties": {
         "kind": { "type": "enum", "values": ["message", "inquiry", "request", "reminder"], "description": "What the row was (the notifications list's `kind`). Contract 2.174.0 (MUT-2084): reworded so the website bundle carries no API path." }
       }
+    },
+    "bell_marked_all_read": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2619 (epic MUT-2445, ADR-790; contract 2.295.0): \"Mark all read\" was pressed on the Notifications list. Nothing about the rows.",
+      "properties": {}
     },
     "quote_link_created": {
       "emitters": ["portal", "ios", "android"],

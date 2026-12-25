@@ -9875,6 +9875,51 @@
       "message": "Message from {accountant}",
       "inquiry": "{accountant} asked about a document",
       "receiptDeleted": "Receipt deleted",
+      "markAllRead": "Mark all read",
+      "money": {
+        "spent": {
+          "full": "{amount} spent at {party}",
+          "amount": "{amount} spent"
+        },
+        "bill": {
+          "full": "Supplier bill from {party}: {amount}",
+          "amount": "Supplier bill: {amount}"
+        },
+        "credit": {
+          "full": "Credit note from {party}: {amount}",
+          "amount": "Credit note: {amount}"
+        },
+        "toCheck": {
+          "full": "To review: {amount} at {party}",
+          "amount": "To review: {amount}",
+          "party": "Document from {party} to review",
+          "bare": "Document to review"
+        },
+        "awaiting": {
+          "full": "Pending approval: {amount} at {party}",
+          "amount": "Pending approval: {amount}"
+        },
+        "approved": {
+          "full": "Approved: {amount} at {party}",
+          "amount": "Approved: {amount}"
+        },
+        "returned": {
+          "full": "Returned to fix: {amount} at {party}",
+          "amount": "Returned to fix: {amount}"
+        },
+        "received": {
+          "full": "{amount} collected from {party}",
+          "amount": "{amount} collected"
+        },
+        "toReviewCount": {
+          "one": "{count} document to review",
+          "other": "{count} documents to review"
+        },
+        "readCount": {
+          "one": "{count} receipt read",
+          "other": "{count} receipts read"
+        }
+      },
       "reminder": {
         "receipts_ready": "Receipts read",
         "receipts_asked": "Receipts requested",

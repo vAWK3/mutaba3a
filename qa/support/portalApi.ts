@@ -1334,16 +1334,18 @@ export interface StubStatementAccount {
 export interface StubNotification {
   id: string;
   kind: 'message' | 'inquiry' | 'request' | 'reminder';
-  reminderKind: 'receipts_ready' | 'receipts_asked' | 'period_ready' | 'accountant_accepted' | 'approvals_waiting' | 'expense_decided' | null;
+  reminderKind: 'receipts_ready' | 'receipts_asked' | 'period_ready' | 'accountant_accepted' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken' | 'invoices_arrived' | 'money_received' | null;
   profileId: string | null;
   profileName: string | null;
   subject: string | null;
   at: string;
   read: boolean;
-  target: { type: 'thread' | 'request' | 'receipts' | 'period' | 'accountant' | 'expense' | 'expense_queue'; threadId?: string; requestId?: string; profileId?: string; periodKey?: string; expenseId?: string };
+  target: { type: 'thread' | 'request' | 'receipts' | 'period' | 'accountant' | 'expense' | 'expense_queue' | 'people' | 'payment'; paymentId?: string; threadId?: string; requestId?: string; profileId?: string; periodKey?: string; expenseId?: string };
   /** MUT-2525: how many expenses, and what was decided. */
   count?: number;
   decision?: 'APPROVED' | 'REJECTED';
+  /** MUT-2619: what the title says about money. */
+  money?: { headline: string; amountMinor: string | null; currency: string | null; party: string | null };
 }
 
 export class FakeApi {

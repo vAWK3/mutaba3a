@@ -126,6 +126,11 @@ export class ApprovalApi {
     }
     if (bell && method === 'GET' && path === '/v1/me/notifications') return json({ items: bell });
     const readMark = bell && method === 'POST' ? /^\/v1\/me\/notifications\/([^/]+)\/read$/.exec(path) : null;
+    // MUT-2619: "Mark all read".
+    if (bell && method === 'POST' && path === '/v1/me/notifications/read-all') {
+      for (const row of bell) row.read = true;
+      return { status: 204, body: '' };
+    }
     if (readMark) {
       const row = bell!.find((n) => n.id === decodeURIComponent(readMark[1]!));
       if (row) row.read = true;

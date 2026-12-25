@@ -1,3 +1,10 @@
+## 2026-12-25 - The bell says what happened with the money, with Mark all read (MUT-2619, ADR-790)
+- Why: the bell was a column of identical "Receipts read" rows.
+- Changed: a receipt row names its amount and supplier, or says it is still to review; receipts read together are one row with a count; approval rows with one expense name it; money received that someone else (or Malafat) recorded is a new row (bell only, no push). "Mark all read" on the portal (phone: its own branch).
+- Amounts are worked out per reader when the list is read, never stored, never in a push. API 1.625.0-mut2619: additive `money`, `count` on receipt rows, `money_received`, `POST /v1/me/notifications/read-all`. No migration, no flag. Analytics 2.295.0 `bell_marked_all_read`.
+- QA `portal.notifications.money-titles` written, not run.
+- Files: server/src/{notifications/**,routes/notifications.ts,repositories/**,auth/store-guard.ts,receipts/bell-target.ts}, src/hosted/{notifications/**,shell/NotificationBell.tsx,i18n/*.json}, docs/**, qa/**.
+
 ## 2026-12-25 - Makhzan's plans are on sale from today, not 1 March 2027 (MUT-2571, BAR-207)
 - Why: Basel, 2026-12-25: sell immediately. The March day was a holding date while the prices could still change.
 - Changed: the engine's vendored catalog (2026-12-25.3). Prices are the same. Nothing can be bought until `BILLING_ENGINE` is on.

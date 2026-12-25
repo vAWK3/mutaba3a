@@ -1,3 +1,4 @@
+import { bellFieldsOf } from '../receipts/bell-target.js';
 import type { OrganizationLineFact } from '../billing/entitlement.js';
 import { isWalkInSalesCustomer, walkInSalesCustomer, walkInSalesCustomerIdOf } from '../customers/walk-in.js';
 import { linesOfDocument } from '../issuing/payment-lines.js';
@@ -6079,6 +6080,9 @@ export class MemoryLedgerStore implements LedgerStore {
       row.readAt ??= at;
       return true;
     },
+    markAllRead: async (userId, at) => {
+      for (const row of this.notificationRows.values()) if (row.userId === userId && row.rowKind !== 'request') row.readAt ??= at;
+    },
     markRequestRead: async ({ userId, requestKey, at }) => {
       const key = `${userId}:${requestKey}`;
       if (!this.notificationRows.has(key)) this.notificationRows.set(key, { id: randomUUID(), userId, profileId: null, kind: 'accountant_accepted', subjectRef: null, createdAt: at, readAt: at, eventKey: requestKey, rowKind: 'request' });
@@ -7119,6 +7123,12 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((a, b) => (a.receivedOn !== b.receivedOn ? (a.receivedOn < b.receivedOn ? 1 : -1) : a.id < b.id ? 1 : -1))
         .slice(0, limit)
         .map((p) => ({ payment: { ...p }, statementMonth: this.statementConfirmMap.get(p.statementConfirmId!)?.statementMonth ?? '' })),
+    recentReceivedFromOthers: async (organizationIds, userId, since, limit) =>
+      [...this.pays.values()]
+        .filter((p) => organizationIds.includes(p.organizationId) && p.status === 'POSTED' && p.createdAt.getTime() > since.getTime() && !p.statementConfirmId && (p.origin === 'INTEGRATION' || (p.createdByUserId !== null && p.createdByUserId !== userId)))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
+        .slice(0, limit)
+        .map((p) => ({ ...p })),
     listNotOnStatement: async (organizationId, range) =>
       [...this.pays.values()]
         .filter((p) => p.organizationId === organizationId && p.status === 'POSTED' && !p.statementConfirmId && !p.statementLinkConfirmId)
@@ -8865,7 +8875,7 @@ export class MemoryLedgerStore implements LedgerStore {
         const r = this.expReceipts.get(id);
         if (!r) return [];
         const waitingInBatch = r.uploadBatchId ? all.filter((o) => o.organizationId === r.organizationId && o.uploadBatchId === r.uploadBatchId && o.filingStatus === 'TO_REVIEW' && !o.deletedAt && !o.unknownAt).length : 0;
-        return [{ id, organizationId: r.organizationId, deleted: Boolean(r.deletedAt), waitingInBatch }];
+        return [{ id, organizationId: r.organizationId, deleted: Boolean(r.deletedAt), waitingInBatch, ...bellFieldsOf(r) }];
       });
     },
     profilesHoldingHashes: async (organizationIds, hashes) => {

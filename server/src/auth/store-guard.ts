@@ -459,7 +459,7 @@ export const STORE_ACCESS: StoreAccess = {
   collectionCases: { get: 'read', listOf: 'read', set: { write: 'customers' } },
   caseEvidence: { start: 'sessionOnly', get: { read: 'attachments' }, completeFile: 'sessionOnly', listOf: { read: 'attachments' }, remove: 'sessionOnly', purgeOld: 'operator' },
   // MUT-2083: the bell is the person's own; the routes are session-only and /v1/me reads the flag for any principal that may read it.
-  notifications: { record: 'sessionOnly', recentOf: 'sessionOnly', hasUnread: 'read', markRead: 'sessionOnly', markRequestRead: 'sessionOnly', readRequestKeys: 'sessionOnly' },
+  notifications: { record: 'sessionOnly', recentOf: 'sessionOnly', hasUnread: 'read', markRead: 'sessionOnly', markAllRead: 'sessionOnly', markRequestRead: 'sessionOnly', readRequestKeys: 'sessionOnly' },
   customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read', listRecent: 'read', withoutTaxId: 'read', collectionLevelOf: 'read', setCollectionLevel: { write: 'customers' } },
   projects: {
     create: { write: 'projects' },
@@ -547,6 +547,8 @@ export const STORE_ACCESS: StoreAccess = {
     findByClientRequestKey: 'read',
     // MUT-1135: Needs invoice (where invoicing is off) reads the statement's income.
     statementIncomeWithoutInvoice: 'read',
+    // MUT-2619: across profiles, for the person's own bell (the source narrows the profiles by role).
+    recentReceivedFromOthers: 'sessionOnly',
     statementIncomeWithoutInvoiceCounts: 'read',
     // MUT-2558: the income a statement's money in may already be.
     listNotOnStatement: 'read',

@@ -10575,6 +10575,59 @@
       "message": "رسالة من {accountant}",
       "inquiry": "سؤال من {accountant} عن مستند",
       "receiptDeleted": "حُذف الإيصال",
+      "markAllRead": "تعليم الكل كمقروء",
+      "money": {
+        "spent": {
+          "full": "مصروف {amount} لدى {party}",
+          "amount": "مصروف {amount}"
+        },
+        "bill": {
+          "full": "فاتورة مورّد من {party}: {amount}",
+          "amount": "فاتورة مورّد: {amount}"
+        },
+        "credit": {
+          "full": "إشعار دائن من {party}: {amount}",
+          "amount": "إشعار دائن: {amount}"
+        },
+        "toCheck": {
+          "full": "للمراجعة: {amount} لدى {party}",
+          "amount": "للمراجعة: {amount}",
+          "party": "مستند من {party} للمراجعة",
+          "bare": "مستند للمراجعة"
+        },
+        "awaiting": {
+          "full": "بانتظار الموافقة: {amount} لدى {party}",
+          "amount": "بانتظار الموافقة: {amount}"
+        },
+        "approved": {
+          "full": "اعتُمد مصروف {amount} لدى {party}",
+          "amount": "اعتُمد مصروف {amount}"
+        },
+        "returned": {
+          "full": "أُعيد للتصحيح: {amount} لدى {party}",
+          "amount": "أُعيد للتصحيح: {amount}"
+        },
+        "received": {
+          "full": "حُصّل {amount} من {party}",
+          "amount": "حُصّل {amount}"
+        },
+        "toReviewCount": {
+          "zero": "{count} مستندات للمراجعة",
+          "one": "مستند للمراجعة",
+          "two": "مستندان للمراجعة",
+          "few": "{count} مستندات للمراجعة",
+          "many": "{count} مستندًا للمراجعة",
+          "other": "{count} مستند للمراجعة"
+        },
+        "readCount": {
+          "zero": "قُرئت {count} إيصالات",
+          "one": "قُرئ إيصال",
+          "two": "قُرئ إيصالان",
+          "few": "قُرئت {count} إيصالات",
+          "many": "قُرئ {count} إيصالًا",
+          "other": "قُرئ {count} إيصال"
+        }
+      },
       "reminder": {
         "receipts_ready": "قُرئت الإيصالات",
         "receipts_asked": "طُلبت إيصالات",

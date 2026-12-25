@@ -1,5 +1,8 @@
+import ar from '../../i18n/ar.json';
+import en from '../../i18n/en.json';
+import he from '../../i18n/he.json';
 import { describe, expect, it } from 'vitest';
-import { destinationOf, isNews, isReminderKind, type NotificationItem } from '../notificationRules';
+import { destinationOf, isNews, isReminderKind, moneyTitleKey, type NotificationItem } from '../notificationRules';
 
 const P = '11111111-1111-4111-8111-111111111111';
 const item = (over: Partial<NotificationItem>): NotificationItem => ({
@@ -113,5 +116,31 @@ describe('invoice copies arrived (MUT-2523)', () => {
     expect(isNews(arrived, P)).toBe(false);
     expect(destinationOf(arrived, true)).toEqual({ kind: 'page', to: `/p/${P}/waiting`, search: { filter: 'check' } });
     expect(destinationOf(arrived, false)).toEqual({ kind: 'page', to: `/p/${P}/expenses` });
+  });
+});
+
+describe('titles that name the money (MUT-2619)', () => {
+  const money = (headline: string, amountMinor: string | null = '500', party: string | null = 'Aroma') => ({ headline, amountMinor, currency: amountMinor ? 'ILS' : null, party }) as NonNullable<NotificationItem['money']>;
+  const HEADLINES = ['SPENT', 'BILL', 'CREDIT', 'TO_CHECK', 'AWAITING_APPROVAL', 'APPROVED', 'RETURNED', 'RECEIVED'];
+
+  it('has a sentence in ar, en and he for every headline, with and without a name', () => {
+    for (const headline of HEADLINES) {
+      for (const [amount, party] of [['500', 'Aroma'], ['500', null]] as const) {
+        const key = moneyTitleKey(money(headline, amount, party))!;
+        for (const strings of [ar, en, he]) expect(key.split('.').reduce<unknown>((at, part) => (at as Record<string, unknown>)?.[part], strings), key).toContain('{amount}');
+      }
+    }
+  });
+
+  it('states no amount without one: only a reading still to check keeps a sentence', () => {
+    expect(moneyTitleKey(money('TO_CHECK', null))).toBe('hosted.notifications.money.toCheck.party');
+    expect(moneyTitleKey(money('TO_CHECK', null, null))).toBe('hosted.notifications.money.toCheck.bare');
+    for (const headline of HEADLINES.filter((h) => h !== 'TO_CHECK')) expect(moneyTitleKey(money(headline, null))).toBeNull();
+  });
+
+  it('money received is news, and opens that payment', () => {
+    const received = item({ reminderKind: 'money_received', target: { type: 'payment', profileId: P, paymentId: 'p1' } });
+    expect(isNews(received, P)).toBe(true);
+    expect(destinationOf(received, true)).toEqual({ kind: 'page', to: `/p/${P}/owed`, search: { view: 'received', payment: 'p1' } });
   });
 });

@@ -7,3 +7,6 @@ import { trackPortal } from './portalAnalytics';
  */
 export const trackBellOpened = (unread: boolean) => void trackPortal('bell_opened', { unread, opened_from: 'portal_header' });
 export const trackBellItemOpened = (kind: NotificationKind) => void trackPortal('bell_item_opened', { kind });
+
+/** MUT-2619: "Mark all read" pressed. */
+export const trackBellMarkedAllRead = () => void trackPortal('bell_marked_all_read', {});
