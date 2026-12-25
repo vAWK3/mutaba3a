@@ -67,6 +67,8 @@ import { PAYROLL_FEATURE, monthCount, monthName, paidCount } from '../employees/
 import { useMonthStatus } from '../../data/payrollQueries';
 import { isAccountantRole } from './clientBooksRules';
 import { DeskRowActions, HeldInvoices } from './DeskRowActions';
+import { DeskRequestCounts } from './requests/DeskRequests';
+import { useDeskRequests, type DeskRequests } from './requests/useDeskRequests';
 import { heldByClient } from './heldInvoices';
 import { useDeskWaitingList } from '../../data/waitingQueries';
 import { useDeskPlace, useKeepDeskTab, useKeptScroll } from './deskPlace';
@@ -187,6 +189,7 @@ export function ClientBooksPage() {
   // MUT-2543: held invoices per client, from the desk's own Waiting for you reading
   const waitingList = useDeskWaitingList(nav).data;
   const held = useMemo(() => heldByClient(waitingList), [waitingList]);
+  const requests = useDeskRequests(books.data?.items ?? []);
   // MUT-1838: the search also finds documents. Its clients are the desk's own matches, in the same My clients scope.
   const onClients = !partnerView && !feesView && !invitesView;
   const mine = managed && scope === 'mine';
@@ -298,6 +301,7 @@ export function ClientBooksPage() {
             isPhone={isPhone}
             nav={nav}
             held={held}
+            requests={requests}
             sort={place.sort ?? 'urgency'}
             onSort={(next) => setPlace({ sort: next === 'urgency' ? undefined : next })}
             now={today}
@@ -542,6 +546,8 @@ function ChangedDot({ label }: { label: string }) {
 const needsPlan = (row: AccountantClientWithStats | null) => (row as ClientRowWithPlan | null)?.needsPlan === true;
 
 interface TableProps {
+  /** MUT-1850. */
+  requests: DeskRequests;
   /** MUT-1412: CLIENT_IDENTITY is on: the No., Type, ID and Withholding columns and the client drawer. */
   identity: boolean;
   onClient: (row: DeskRow) => void;
@@ -603,7 +609,7 @@ function useDeskMatches(items: readonly DeskRow[], query: string) {
   return { online, idQuery, localHit, lookup, matchOf };
 }
 
-function ClientBooksTable({ identity, onClient, items, query, filter, manager, vatBy, vatFilter, filing, isPhone, nav, held, sort, onSort, now, onContact, onVat, onSubscribe, onOpen }: TableProps) {
+function ClientBooksTable({ identity, onClient, items, query, filter, manager, vatBy, vatFilter, filing, isPhone, nav, held, requests, sort, onSort, now, onContact, onVat, onSubscribe, onOpen }: TableProps) {
   const { t, language } = useLanguage();
   const tp = useTp();
   // MUT-1412: the table sorts by No. or Client name on a tap of the header; a second tap returns to the desk's own order.
@@ -697,6 +703,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
             {(row.client?.overdueBills ?? 0) > 0 && row.state !== 'ended' && <div className="hp-desk-cant">{tp('hosted.desk.overdueBills', row.client!.overdueBills!)}</div>}
             {(row.client?.writtenOffInvoiced ?? 0) > 0 && row.state !== 'ended' && <div className="hp-desk-cant">{t('hosted.desk.writtenOffInvoiced', { count: row.client!.writtenOffInvoiced! })}</div>}
             <HeldInvoices row={row} held={held} />
+            {row.client && row.state !== 'ended' && !needsPlan(row.client) && <DeskRequestCounts profileId={row.client.profileId} counts={requests.counts.get(row.client.profileId)} />}
           </>
         ),
       },
@@ -952,17 +959,17 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
         key: 'action',
         header: t('hosted.clientBooks.cols.action'),
         stickyEnd: true,
-        cell: (row) => <DeskRowActions row={row} all={nav} onOpen={onOpen} onSubscribe={onSubscribe} />,
+        cell: (row) => <DeskRowActions row={row} all={nav} onOpen={onOpen} onSubscribe={onSubscribe} canAsk={requests.canAsk} />,
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `tp` follows `t`; `itemOf` closes over `vatBy`
-    [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now, payslips, matchOf, searched, identity, onClient, sort, onSort, nav, held, manager, hasOfficeOwed],
+    [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now, payslips, matchOf, searched, identity, onClient, sort, onSort, nav, held, requests.counts, requests.canAsk, manager, hasOfficeOwed],
   );
   if (rows.length === 0) return <p className="hp-muted" role="status">{lookingUp ? t('hosted.desk.lookingUp') : idOffline ? t('hosted.taxIdentity.offline') : query.trim() ? t('hosted.clientBooks.searchEmpty', { query: query.trim() }) : t('hosted.desk.noMatch')}</p>;
   if (isPhone) return (
     <>
       {nav && identity && <DeskSortControl sort={sort} onSort={onSort} />}
-      <DeskList rows={rows} vatBy={vatBy} now={now} label={t('hosted.clientBooks.title')} onContact={onContact} payslips={payslips} managers={manager?.choices ?? null} hints={new Map(rows.map((row) => [row.key, searched ? hintOf(row, matchOf.get(row.key)) : null]))} more={nav ? { held, vat: vatBy !== null, identity, onClient, onVat, onOpen, onSubscribe } : null} />
+      <DeskList rows={rows} vatBy={vatBy} now={now} label={t('hosted.clientBooks.title')} onContact={onContact} payslips={payslips} managers={manager?.choices ?? null} requests={requests} hints={new Map(rows.map((row) => [row.key, searched ? hintOf(row, matchOf.get(row.key)) : null]))} more={nav ? { held, vat: vatBy !== null, identity, onClient, onVat, onOpen, onSubscribe } : null} />
     </>
   );
   return (

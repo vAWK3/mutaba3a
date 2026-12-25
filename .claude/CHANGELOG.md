@@ -4,8 +4,16 @@
 - Added: `payroll.payslip_filed`, `payroll.paid` and `payroll.reverted` on the partner feed and webhook, found by comparing each filed month with its payslip and expense: after a payslip change, before a read or the feed, and in the minute's job.
 - The figures are one sealed value in `payroll_hours_filings`. No route shows them yet: that is MUT-2575 and MUT-2576.
 - Changed: `partnerLedgerCaller` is `partnerProfileCaller` (platform/partner-door.ts), used by both. The ledger's answers are the same.
-- Setting: `PAYROLL_HOURS` / Terraform `payroll_hours`, false; refused without `PAYROLL`. Migration `20261225020000_mut2431_payroll_hours`, additive. API 1.612.0-mut2431. Analytics 2.287.0: `payroll_hours_received`.
+- Setting: `PAYROLL_HOURS` / Terraform `payroll_hours`, false; refused without `PAYROLL`. Migration `20261225020000_mut2431_payroll_hours`, additive. API 1.612.0-mut2431. Analytics 2.288.0: `payroll_hours_received`.
 - Files: server/src/payroll/hours/**, server/src/routes/{partner-payroll,partner-ledger,partner-business-identity,payroll,audit}.ts, server/src/repositories/{prisma,memory}-payroll-hours.ts, server/src/platform/{partner-door,partner-apps}.ts, server/src/platform/webhooks/**, server/src/auth/{scopes,store-guard}.ts, server/src/logger.ts.
+
+## 2026-12-25 - The accountant's screens for document requests (MUT-1850, epic MUT-1840)
+- Why: the server could ask a client for documents (MUT-2398) and nothing showed it. The next portal release waits for these screens.
+- Added: a Documents tab in a client's book (ask drawer, link and code shown once, request drawer with view, send back, add to business papers, add all, the replace warning, remind, cancel); the desk's counts under a client's name and Request documents on the row.
+- Added: server events `doc_request_sent`, `doc_request_completed {source_app}` (analytics contract 2.287.0).
+- Shows only where Makhzan is on for the office or a request exists. No migration, no flag, no new route.
+- QA `portal.document-requests.{ask-email,ask-link,follow,desk}` written.
+- Files: src/hosted/pages/client-books/requests/**, src/hosted/data/requestQueries.ts, src/hosted/api/client.ts, ClientBookPage/ClientBooksPage/DeskList/DeskRowActions/clientBooksRules, server/src/document-requests/service.ts, server/src/app.ts, qa/**.
 
 ## 2026-12-25 - Pay yourself posts to the general ledger (MUT-2531, epic MUT-2445, ADR-564 amendment)
 - Why: `own_withdrawals` recorded what a sole trader took, but open books didn't show it. Both switches are still off; this had to be in before both are on.

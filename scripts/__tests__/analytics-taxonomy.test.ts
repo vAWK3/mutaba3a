@@ -566,6 +566,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.285.0': '51ab22d45737c221dc060198b1555b690c92a897a350d1b4f1e999cfb7113cf0',
   // MUT-2531 (epic MUT-2445): gl_entry_posted.source_type gains own_withdrawal (a server event). The phone's fixture must carry the same bytes.
   '2.286.0': 'd0d4b8b50fda4689873ca7995ac3136cd03101f92e1924b6ebf409055fa0f61f',
+  // MUT-1850 (epic MUT-1840): serverEvents doc_request_sent and doc_request_completed {source_app}. The phone's fixture must carry the same bytes.
+  '2.287.0': 'b90108e1d0f56c95ce3a0100ed303710f77df2665b3c4fde6b4eef05771786ee',
+  // MUT-2431 (epic MUT-1747): serverEvents payroll_hours_received {provider, employees band, outcome}. The phone's fixture must carry the same bytes.
+  '2.288.0': '612a31305f44e400fcb04e722299cab6e07f53e3852ddde6dae42cc17716026b',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

@@ -935,6 +935,8 @@ A business profile keeps one current file per standard paper (the pack's kinds: 
 
 **Document requests through Makhzan (MUT-2398, ADR-774, server only, off without `MAKHZAN_*`):** an accountant's office asks a client for documents (`/v1/clients/{profileId}/document-requests`), Makhzan reaches the client and tells `POST /webhooks/makhzan`, and the every-minute sweep reads the request and fetches the files into MTB3A's own bucket, scanned. The office opens them and may add them to the client's business papers. `server/src/makhzan/` is the client, `server/src/document-requests/` the rest.
 
+**The accountant's screens (MUT-1850, `src/hosted/pages/client-books/requests/`):** a client's book has a Documents tab (`?view=documents&docRequest=new|<id>`) and the desk counts each client's requests; both show only where the server answers. The link and code live in component state only (`LinkAndCode`), never in the address, storage or a query or mutation cache.
+
 ## MUT-2008 — Repeat a document on a schedule (2026-12-18, ADR-657, epic MUT-2005, dark behind `REPEAT_DOCUMENTS`)
 A schedule keeps a document's lines (from an issued document or a draft) and repeats every 1, 2 or 12 months. It only proposes: each date is a To issue item (`origin: REPEAT`, counted on Home), issued by a person through issue-start and `fromRepeat` (one document per date, recorded in the issue's transaction) or skipped. Nothing is issued, numbered or sent by the schedule. `server/src/issuing/repeat.ts`, `server/src/routes/repeat-schedules.ts`.
 
