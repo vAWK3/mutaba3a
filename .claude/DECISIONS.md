@@ -13793,3 +13793,9 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** Building the list reads one record per row (at most 50), as approval rows already did; the dot on `/v1/me` adds one payments query. A money row is not pushed, so it is noticed when the app is open.
 
+## ADR-791: A feature is turned off for one person by a `<feature>_off` row (MUT-2621), 2026-12-26
+
+- **Decision:** off is its own row in `user_feature_grants`, not the revocation of anything, so it beats the server switch and any grant, and lifting it restores what was there. `FEATURE_REGISTRY` must name every feature (the type enforces it): `launch`, `per_person`, `deny` or `paid_add_on`; a `launch` feature with no switch and no `keptOff` is on.
+- **Why:** `invoice_inbox_off` and `agent_access_off` already worked this way, so people turned off through them stay off with no data migration.
+- **Consequence:** every gate asks `onFor` / `holdsFeature` (not the switch alone, not `activeFor().includes`). Turning an owner's feature off also closes the public links that resolve on the owner (quote acceptance, business papers, ways to pay).
+

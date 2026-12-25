@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.625.0-mut2619
+  version: 1.626.0-mut2621
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -44072,6 +44072,40 @@ components:
               type: array
               items:
                 type: string
+            featureStates:
+              type: array
+              items:
+                type: object
+                properties:
+                  feature:
+                    type: string
+                  on:
+                    type: boolean
+                  why:
+                    type: string
+                    enum:
+                      - everyone
+                      - them
+                      - turned_off
+                      - turned_off_by_them
+                      - not_given
+                      - unavailable
+                  everyone:
+                    type: boolean
+                  since:
+                    type: string
+                    nullable: true
+                    format: date-time
+                  reason:
+                    type: string
+                    nullable: true
+                required:
+                  - feature
+                  - on
+                  - why
+                  - everyone
+                  - since
+                  - reason
             profiles:
               type: array
               items:
@@ -44175,6 +44209,7 @@ components:
             - activeSessionCount
             - agentGrantCount
             - availableFeatures
+            - featureStates
             - profiles
             - signupDomain
             - acquisition
@@ -44408,6 +44443,32 @@ components:
       required:
         - grant
         - revoked
+    OperatorFeatureStateResponse:
+      type: object
+      properties:
+        feature:
+          type: string
+        on:
+          type: boolean
+        changed:
+          type: boolean
+      required:
+        - feature
+        - on
+        - changed
+    OperatorFeatureStateRequest:
+      type: object
+      properties:
+        on:
+          type: boolean
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Why, kept with the row and in the audit log.
+      required:
+        - on
+        - reason
     OperatorMoneyOwner:
       type: object
       properties:
@@ -103033,11 +103094,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-  /v1/operator/accounts/{userId}/features/{feature}:
+  /v1/operator/accounts/{userId}/features/{feature}/state:
     put:
       tags:
         - Operator
-      summary: Turn a feature on for the person, your own account included (idempotent; a second grant keeps the first grantedAt) (MUT-462, MUT-527)
+      summary: Turn a feature on or off for the person, with why, your own account included (MUT-462, MUT-527, MUT-2621)
+      description: "Off: where the feature is open to everyone, it is turned off for this person and every one of its routes answers them as if it were off; otherwise their grant is removed. On: lifts that, and grants it where it is not open to everyone. No data is deleted. Audited with the reason. Idempotent. Agent access off disconnects every agent."
       security:
         - session: []
       parameters:
@@ -103054,13 +103116,19 @@ paths:
           required: true
           name: feature
           in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorFeatureStateRequest"
       responses:
         "200":
-          description: The flag is on
+          description: The switch now; `changed` false when it already was
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/FeatureGrantResponse"
+                $ref: "#/components/schemas/OperatorFeatureStateResponse"
         "401":
           description: Not signed in
           content:
@@ -103080,64 +103148,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "CONFLICT: details.reason USER_PENDING_REVIEW (a flag for a waiting signup)"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "422":
-          description: Unknown feature (VALIDATION_FAILED, details.field feature)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-    delete:
-      tags:
-        - Operator
-      summary: Turn a feature off for the person, your own account included (idempotent); agent access off disconnects every agent (MUT-462, MUT-527)
-      security:
-        - session: []
-      parameters:
-        - schema:
-            type: string
-            format: uuid
-          required: true
-          name: userId
-          in: path
-        - schema:
-            type: string
-            maxLength: 64
-            example: agent_access
-          required: true
-          name: feature
-          in: path
-      responses:
-        "200":
-          description: The flag is off
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/FeatureRevokeResponse"
-        "401":
-          description: Not signed in
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: "Not an operator, or NOT_FOUND with details.reason ACCOUNT_NOT_FOUND: no such account"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "409":
-          description: "CONFLICT: details.reason USER_PENDING_REVIEW (a flag for a waiting signup)"
+          description: "CONFLICT: details.reason USER_PENDING_REVIEW (a waiting signup) or TURNED_OFF_BY_PERSON (their own Claude switch)"
           content:
             application/json:
               schema:

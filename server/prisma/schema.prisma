@@ -2943,6 +2943,8 @@ model UserFeatureGrant {
   grantedAt DateTime
   /// Set while the flag is off; null while it is on.
   revokedAt DateTime?
+  /// MUT-2621: why an operator set the row (a feature turned off, or given with a reason).
+  reason    String?   @db.VarChar(500)
 
   @@unique([userId, feature])
   @@index([feature])

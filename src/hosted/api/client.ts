@@ -1053,9 +1053,9 @@ export const api = {
     request<EntitlementGrant>('POST', `/v1/operator/accounts/${encodeURIComponent(userId)}/billing-grants`, { body }),
   revokeOperatorBillingGrant: (userId: string, grantId: string) =>
     request<Schemas['RevokeEntitlementGrantResponse']>('DELETE', `/v1/operator/accounts/${encodeURIComponent(userId)}/billing-grants/${encodeURIComponent(grantId)}`),
-  /** MUT-462: a feature flag on or off for the person (idempotent). */
-  setOperatorFeature: (userId: string, feature: string, on: boolean) =>
-    request<Schemas['FeatureGrantResponse'] | Schemas['FeatureRevokeResponse']>(on ? 'PUT' : 'DELETE', `/v1/operator/accounts/${encodeURIComponent(userId)}/features/${encodeURIComponent(feature)}`),
+  /** MUT-462, MUT-2621: a feature on or off for the person, with why (idempotent). */
+  setOperatorFeature: (userId: string, feature: string, on: boolean, reason: string) =>
+    request<Schemas['OperatorFeatureStateResponse']>('PUT', `/v1/operator/accounts/${encodeURIComponent(userId)}/features/${encodeURIComponent(feature)}/state`, { body: { on, reason } }),
   /** MUT-764: whether the person may create customer accounts, their two daily limits and today's counts. */
   operatorProvisioning: (userId: string, signal?: AbortSignal) =>
     request<OperatorProvisioningApproval>('GET', `/v1/operator/accounts/${encodeURIComponent(userId)}/accountant-provisioning`, { signal }),

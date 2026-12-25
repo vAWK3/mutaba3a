@@ -1,7 +1,7 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv, type InvoiceInboxDoor } from '../auth/middleware.js';
-import { hasFeature } from '../features.js';
+import { featureOnFor } from '../features.js';
 import { decodeReviewCursor } from '../review/cursor.js';
 import { countReview, listReview } from '../review/merge.js';
 import type { ReviewScope } from '../review/types.js';
@@ -45,8 +45,7 @@ const TAG = ['To review'];
  */
 export async function invoiceInboxOpenFor(store: Pick<LedgerStore, 'features'>, userId: string, door: InvoiceInboxDoor): Promise<boolean> {
   if (door === 'off') return false;
-  if (await hasFeature(store, userId, 'invoice_inbox_off')) return false;
-  return door === 'all' || hasFeature(store, userId, 'invoice_inbox');
+  return featureOnFor(store, userId, 'invoice_inbox', door === 'all');
 }
 
 /** The scope every adapter reads: who asks, on which profile, with what this deployment has on. */

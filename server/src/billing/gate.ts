@@ -126,8 +126,7 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'GET /v1/operator/accounts/:userId/billing-grants': 'open',
   'POST /v1/operator/accounts/:userId/billing-grants': 'open',
   'DELETE /v1/operator/accounts/:userId/billing-grants/:grantId': 'open',
-  'PUT /v1/operator/accounts/:userId/features/:feature': 'open',
-  'DELETE /v1/operator/accounts/:userId/features/:feature': 'open',
+  'PUT /v1/operator/accounts/:userId/features/:feature/state': 'open',
   // MUT-593: the per-firm Malafat switch.
   'POST /v1/operator/organizations/:organizationId/malafat-delegation': 'open',
   // MUT-1899: the per-profile "MTB3A owns the money" switch.

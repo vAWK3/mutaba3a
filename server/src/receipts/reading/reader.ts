@@ -275,9 +275,9 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
   }
 
   async function iqrReadingOn(organizationId: string): Promise<boolean> {
-    if (options.iqrReader === true) return true;
     const organization = await store.organizations.getById(organizationId);
-    return organization !== null && grantedOnProfile(store, organization, false, 'iqr_reader');
+    // MUT-2621: also asked while the reader is on for everyone, for an owner it was turned off for.
+    return organization !== null && grantedOnProfile(store, organization, options.iqrReader === true, 'iqr_reader');
   }
 
   async function readFile(receipt: ExpenseReceiptRecord): Promise<{ cheque: true; stats: FileStats } | { cheque?: false; read: ReceiptSuggestion; identifiers: ReadIdentifiers; stats: FileStats; text: string; layoutHash: string | null }> {

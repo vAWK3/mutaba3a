@@ -27,6 +27,10 @@ const operator = (locale: 'en' | 'ar' = 'en'): Me => {
 };
 const OPERATOR_ID = operator().user.id;
 
+/** MUT-2621: the account view's `featureStates`, from the features they hold. */
+const statesOf = (held: string[]) =>
+  ['agent_access', 'accountant_access', 'bank_feeds'].map((feature) => ({ feature, on: held.includes(feature), why: held.includes(feature) ? ('them' as const) : ('not_given' as const), everyone: false, since: null, reason: null }));
+
 const mine = (overrides: Partial<OperatorAccount> = {}): OperatorAccount => ({
   id: OPERATOR_ID,
   email: 'basel@studio.example',
@@ -48,6 +52,7 @@ const mine = (overrides: Partial<OperatorAccount> = {}): OperatorAccount => ({
   signupDomain: null,
   planHistory: [],
   profiles: [],
+  featureStates: statesOf(overrides.features ?? []),
   ...overrides,
 });
 
@@ -86,13 +91,11 @@ function portal({ who = operator(), own = mine(), people = PEOPLE, stepUpUntil =
     'GET /v1/operator/accounts': listHandler(people, stepUpUntil),
     [`GET /v1/operator/accounts/${OPERATOR_ID}`]: () => ok({ account: current, stepUpUntil }),
     [`GET /v1/operator/accounts/${OPERATOR_ID}/billing-grants`]: () => ok({ grants: [], stepUpUntil }),
-    [`PUT /v1/operator/accounts/${OPERATOR_ID}/features/accountant_access`]: () => {
-      current = { ...current, features: [...current.features, 'accountant_access'] };
-      return ok({ feature: 'accountant_access', grantedAt: NOW.toISOString(), granted: true });
-    },
-    [`DELETE /v1/operator/accounts/${OPERATOR_ID}/features/accountant_access`]: () => {
-      current = { ...current, features: current.features.filter((f) => f !== 'accountant_access') };
-      return ok({ feature: 'accountant_access', revoked: true });
+    [`PUT /v1/operator/accounts/${OPERATOR_ID}/features/accountant_access/state`]: () => {
+      const on = !current.features.includes('accountant_access');
+      const features = on ? [...current.features, 'accountant_access'] : current.features.filter((f) => f !== 'accountant_access');
+      current = { ...current, features, featureStates: statesOf(features) };
+      return ok({ feature: 'accountant_access', on, changed: true });
     },
     'POST /v1/operator/step-up/options': () => ok(CHALLENGE),
     'POST /v1/operator/step-up': () => ok({ stepUpUntil: FRESH }),
@@ -213,9 +216,11 @@ describe('Your settings (the You tab)', () => {
     const flag = yours.getByRole('switch', { name: /Accountant access/ });
     expect(flag).toHaveAttribute('aria-checked', 'false');
     await user.click(flag);
+    await user.type(screen.getByRole('textbox', { name: 'Reason' }), 'Trying it');
+    await user.click(screen.getByRole('button', { name: 'Turn on with passkey' }));
     await waitFor(() => expect(within(screen.getByRole('region', { name: 'Your features' })).getByRole('switch', { name: /Accountant access/ })).toHaveAttribute('aria-checked', 'true'));
     expect(browser.startAuthentication).toHaveBeenCalledTimes(1);
-    expect(api.count(`PUT /v1/operator/accounts/${OPERATOR_ID}/features/accountant_access`)).toBe(1);
+    expect(api.count(`PUT /v1/operator/accounts/${OPERATOR_ID}/features/accountant_access/state`)).toBe(1);
     expect(within(screen.getByRole('region', { name: 'Confirmation' })).getByText(/^Confirmed with your passkey until /)).toBeInTheDocument();
   });
 
@@ -223,14 +228,15 @@ describe('Your settings (the You tab)', () => {
     const { user, api } = portal({ path: '/operator/you', own: mine({ features: ['accountant_access'] }) });
     await user.click(within(await screen.findByRole('region', { name: 'Your features' })).getByRole('switch', { name: /Accountant access/ }));
     expect(screen.getByText((_, el) => el?.tagName === 'P' && plain(el.textContent) === "basel@studio.example can't invite accountants or make new links.")).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Reason' }), 'Done trying');
     await user.click(screen.getByRole('button', { name: 'Turn off' }));
-    await waitFor(() => expect(api.count(`DELETE /v1/operator/accounts/${OPERATOR_ID}/features/accountant_access`)).toBe(1));
+    await waitFor(() => expect(api.count(`PUT /v1/operator/accounts/${OPERATOR_ID}/features/accountant_access/state`)).toBe(1));
   });
 
   it('a flag the portal has no words for shows a humanised name, never its key', async () => {
     portal({ path: '/operator/you' });
     const yours = within(await screen.findByRole('region', { name: 'Your features' }));
-    expect(yours.getByRole('switch', { name: 'Bank feeds' })).toBeInTheDocument();
+    expect(yours.getByRole('switch', { name: /^Bank feeds/ })).toBeInTheDocument();
     expect(yours.queryByText('bank_feeds')).toBeNull();
   });
 

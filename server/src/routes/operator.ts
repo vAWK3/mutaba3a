@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import type { FeatureBoard } from '../features.js';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import type { Context } from 'hono';
 import { personSession, type AppEnv, type SessionSettings } from '../auth/middleware.js';
@@ -18,10 +19,10 @@ import { signupReviewActions, type SignupReviewActionOptions } from '../operator
 import {
   EntitlementGrantSchema,
   ErrorEnvelopeSchema,
-  FeatureGrantResponseSchema,
-  FeatureRevokeResponseSchema,
   IssueSetupLinkRequestSchema,
   OperatorBillingGrantListSchema,
+  OperatorFeatureStateRequestSchema,
+  OperatorFeatureStateResponseSchema,
   OperatorCreateBillingGrantRequestSchema,
   IntegrationProviderSchema,
   OperatorConnectPartnerRequestSchema,
@@ -76,7 +77,7 @@ import type { PartnerProgramConfig } from '../partners/program.js';
  * the step-up). MUT-960 retired the firm requests (ADR-512).
  *
  *   GET|POST /v1/operator/accounts/{userId}/billing-grants        DELETE …/billing-grants/{grantId}
- *   PUT|DELETE /v1/operator/accounts/{userId}/features/{feature}
+ *   PUT /v1/operator/accounts/{userId}/features/{feature}/state   MUT-2621: on or off for the person, with why
  */
 export interface OperatorRouteOptions extends SignupReviewActionOptions {
   webauthn: WebauthnConfig | null;
@@ -84,6 +85,8 @@ export interface OperatorRouteOptions extends SignupReviewActionOptions {
   settings: Pick<SessionSettings, 'portalOrigin' | 'pepper'>;
   /** MUT-434 (D14): forced agent disconnects are noted here. Absent = nowhere. */
   reporter?: ErrorReporter;
+  /** MUT-2621: what the running server's switches open. */
+  featureBoard: FeatureBoard;
   /** MUT-441 (R5): told after a feature is granted. No feature uses it since MUT-659 retired receipt_reading. */
   onGranted?: FeatureActionOptions['onGranted'];
   /** MUT-580: a pilot grant naming a partner makes the tester his referral. Absent = off. */
@@ -109,8 +112,7 @@ export const OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new
   'GET /v1/operator/accounts/:userId/billing-grants',
   'POST /v1/operator/accounts/:userId/billing-grants',
   'DELETE /v1/operator/accounts/:userId/billing-grants/:grantId',
-  'PUT /v1/operator/accounts/:userId/features/:feature',
-  'DELETE /v1/operator/accounts/:userId/features/:feature',
+  'PUT /v1/operator/accounts/:userId/features/:feature/state',
   'POST /v1/operator/organizations/:organizationId/malafat-delegation',
   // MUT-1899: the per-profile "MTB3A owns the money" switch.
   'POST /v1/operator/organizations/:organizationId/money-owner',
@@ -141,7 +143,7 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
   const actions = signupReviewActions(options);
   const { store, webauthn, logger, settings } = options;
   const accountOptions = { store, logger, sessions: settings, ...(options.reporter ? { reporter: options.reporter } : {}) };
-  const accounts = accountActions(accountOptions);
+  const accounts = accountActions({ ...accountOptions, featureBoard: options.featureBoard });
   const grants = billingGrantActions({ store, ...(options.partnerProgram ? { partners: { config: options.partnerProgram, pepper: settings.pepper } } : {}), ...(options.serverEvents ? { serverEvents: options.serverEvents } : {}) });
   const features = featureActions({ ...accountOptions, ...(options.onGranted ? { onGranted: options.onGranted } : {}) });
   const delegation = malafatDelegationActions({ store });
@@ -460,42 +462,31 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
   );
 
   // MUT-527 (E10 amendment, Basel 2026-10-31): features are the one thing an operator may switch on their own account
-  // here, behind the same step-up and audited the same way; no OWN_ACCOUNT check on these two routes.
+  // here, behind the same step-up and audited the same way; no OWN_ACCOUNT check on this route.
   const featureErrors = {
     ...accountErrors,
-    409: errorResponse('CONFLICT: details.reason USER_PENDING_REVIEW (a flag for a waiting signup)'),
+    409: errorResponse('CONFLICT: details.reason USER_PENDING_REVIEW (a waiting signup) or TURNED_OFF_BY_PERSON (their own Claude switch)'),
     422: errorResponse('Unknown feature (VALIDATION_FAILED, details.field feature)'),
   } as const;
 
   app.openapi(
     createRoute({
       method: 'put',
-      path: '/v1/operator/accounts/{userId}/features/{feature}',
+      path: '/v1/operator/accounts/{userId}/features/{feature}/state',
       tags: ['Operator'],
-      summary: 'Turn a feature on for the person, your own account included (idempotent; a second grant keeps the first grantedAt) (MUT-462, MUT-527)',
+      summary: 'Turn a feature on or off for the person, with why, your own account included (MUT-462, MUT-527, MUT-2621)',
+      description:
+        'Off: where the feature is open to everyone, it is turned off for this person and every one of its routes answers them as if it were off; otherwise their grant is removed. On: lifts that, and grants it where it is not open to everyone. No data is deleted. Audited with the reason. Idempotent. Agent access off disconnects every agent.',
       security: SESSION,
-      request: { params: FeatureParams },
-      responses: { 200: { description: 'The flag is on', content: { 'application/json': { schema: FeatureGrantResponseSchema } } }, ...featureErrors },
+      request: { params: FeatureParams, body: { required: true, content: { 'application/json': { schema: OperatorFeatureStateRequestSchema } } } },
+      responses: {
+        200: { description: 'The switch now; `changed` false when it already was', content: { 'application/json': { schema: OperatorFeatureStateResponseSchema } } },
+        ...featureErrors,
+      },
     }),
     async (c) => {
       const { userId, feature } = c.req.valid('param');
-      return c.json(await features.grant(userId, feature, contextOf(c)), 200);
-    },
-  );
-
-  app.openapi(
-    createRoute({
-      method: 'delete',
-      path: '/v1/operator/accounts/{userId}/features/{feature}',
-      tags: ['Operator'],
-      summary: 'Turn a feature off for the person, your own account included (idempotent); agent access off disconnects every agent (MUT-462, MUT-527)',
-      security: SESSION,
-      request: { params: FeatureParams },
-      responses: { 200: { description: 'The flag is off', content: { 'application/json': { schema: FeatureRevokeResponseSchema } } }, ...featureErrors },
-    }),
-    async (c) => {
-      const { userId, feature } = c.req.valid('param');
-      return c.json(await features.revoke(userId, feature, contextOf(c)), 200);
+      return c.json(await features.set(userId, feature, c.req.valid('json'), options.featureBoard, contextOf(c)), 200);
     },
   );
 

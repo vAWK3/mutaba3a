@@ -2634,6 +2634,14 @@ export const FeatureRevokeResponseSchema = z
   .object({ feature: z.string(), /** False when it was already off. */ revoked: z.boolean() })
   .openapi('FeatureRevokeResponse');
 
+export const OperatorFeatureStateRequestSchema = z
+  .object({ on: z.boolean(), reason: z.string().trim().min(1).max(500).openapi({ description: 'Why, kept with the row and in the audit log.' }) })
+  .openapi('OperatorFeatureStateRequest');
+
+export const OperatorFeatureStateResponseSchema = z
+  .object({ feature: z.string(), on: z.boolean(), changed: z.boolean() })
+  .openapi('OperatorFeatureStateResponse');
+
 export const FeatureHoldersSchema = z
   .object({
     feature: z.string(),
@@ -3588,6 +3596,18 @@ export const OperatorAccountSchema = UserSummarySchema.extend({
   agentGrantCount: z.number().int().min(0),
   /** MUT-462 (15A): every flag there is (features.ts), so the console lists them without a copy of its own. */
   availableFeatures: z.array(z.string()),
+  /** MUT-2621: each listed feature for this person: whether it is really on, and why. */
+  featureStates: z.array(
+    z.object({
+      feature: z.string(),
+      on: z.boolean(),
+      why: z.enum(['everyone', 'them', 'turned_off', 'turned_off_by_them', 'not_given', 'unavailable']),
+      everyone: z.boolean(),
+      /** When it was turned off for them. */
+      since: z.string().datetime().nullable(),
+      reason: z.string().nullable(),
+    }),
+  ),
   profiles: z.array(
     z.object({
       id: z.string().uuid(),

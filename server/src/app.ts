@@ -1,4 +1,5 @@
 import { collectionsPushRoutes } from './routes/collections-push.js';
+import type { Feature, FeatureBoard } from './features.js';
 import type { TeamProfilesView } from './identity/team-profiles.js';
 import { coverageEndingOf, warnCoOwners } from './billing/coverage-ending.js';
 import { uniformFileLedgerOf } from './general-ledger/reader.js';
@@ -1129,7 +1130,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.625.0-mut2619';
+export const API_VERSION = '1.626.0-mut2621';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -2156,7 +2157,36 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', partnerLedgerRoutes({ store: deps.store, tokens: deps.partnerServiceTokens ?? {}, bearer: partnerBearerOptions, announce: webhooksOn ? (organizationId) => webhooks.soon(organizationId) : null }));
   // MUT-2431 (ADR-780): an HR app files months of hours to the accountant's office (PAYROLL_HOURS, 404 while off).
   app.route('/', partnerPayrollRoutes({ store: deps.store, tokens: deps.partnerServiceTokens ?? {}, bearer: partnerBearerOptions, service: payrollHours, portalOrigin: sessions.portalOrigin }));
-  app.route('/', operatorRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup, welcomeMail, webauthn: deps.webauthn ?? null, reporter, partnerProgram, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
+  // MUT-2621: the switches the product's own gates read, for the operator's list: on for everyone, or not even by a grant.
+  const featureBoard: FeatureBoard = {
+    everyone: {
+      agent_access: deps.agentAccessForAll ?? false,
+      invoicing: deps.invoicingForAll ?? false,
+      email_receipts: emailReceipts.on && emailReceipts.allPaid,
+      invoice_inbox: invoiceInboxOn && (deps.invoiceInbox?.forAll ?? false),
+      saved_items: deps.savedItems ?? false,
+      customer_reminders: deps.customerReminders ?? false,
+      quote_accept: deps.quoteAccept ?? false,
+      business_papers: deps.businessPapers ?? false,
+      repeat_documents: deps.repeatDocuments ?? false,
+      contact_import: deps.contactImport ?? false,
+      list_export: deps.listExport ?? false,
+      issued_iqr: deps.issuedIqr ?? false,
+      iqr_reader: deps.iqrReader ?? false,
+      how_to_pay: deps.howToPay ?? false,
+      review_desk: deps.reviewDesk ?? false,
+      budget: deps.budget ?? false,
+      portal_nav: deps.portalNav ?? false,
+    },
+    unavailable: new Set<Feature>([
+      ...(accountantAccess ? [] : ['accountant_access' as const]),
+      ...(partnerProgram.on ? [] : ['partner_program' as const]),
+      ...(emailReceipts.on ? [] : ['email_receipts' as const]),
+      ...(invoiceInboxOn ? [] : ['invoice_inbox' as const]),
+      ...(deps.quotes ? [] : ['quote_accept' as const]),
+    ]),
+  };
+  app.route('/', operatorRoutes({ store: deps.store, featureBoard, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup, welcomeMail, webauthn: deps.webauthn ?? null, reporter, partnerProgram, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
   // MUT-735 (ADR-281): Operator › Usage, on the same unguarded store behind the same gate.
   app.route('/', operatorUsageRoutes(deps.store));
   // MUT-1108: Operator › Pilot ending.

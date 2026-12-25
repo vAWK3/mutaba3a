@@ -1,6 +1,6 @@
 import type { ServerEvents } from '../analytics/server-events.js';
 import { todayIn } from '../dates.js';
-import { hasFeature } from '../features.js';
+import { featureOnFor } from '../features.js';
 import type { PushService } from '../push/service.js';
 import { localClock } from '../reminders/local-time.js';
 import { resolveReminderPrefs } from '../reminders/prefs.js';
@@ -47,7 +47,7 @@ export async function runCollectionsPush(deps: { store: LedgerStore; push: PushS
       const user = await store.users.getById(userId);
       if (!user || user.status !== 'ACTIVE') continue;
       // Collections sends its steps through Remind: the person needs customer reminders (flag or their grant).
-      if (!deps.customerReminders && !(await hasFeature(store, userId, 'customer_reminders'))) continue;
+      if (!(await featureOnFor(store, userId, 'customer_reminders', deps.customerReminders === true))) continue;
       // The person's reminder switch for money owed to them, and their days off.
       const prefs = resolveReminderPrefs(await store.reminders.prefsOf(userId));
       if (!prefs.kinds.owed) continue;

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { AttachmentStorage } from '../../attachments/storage.js';
-import { hasFeature } from '../../features.js';
+import { featureOnFor } from '../../features.js';
 import { copiesLocalPartOf } from '../../income-invoices/copies-address.js';
 import type { ArrivalNotice } from '../../income-invoices/arrival-notice.js';
 import { fileCopyBody, fileCopyDocuments, type CopyDocument, type EmailIntakeDeps } from '../../income-invoices/email-intake.js';
@@ -120,8 +120,7 @@ async function doorOwner(deps: Pick<InvoiceCopiesDeps, 'store' | 'forAll'>, addr
   owner ??= profileOwnerOf(organization);
   if (!owner) return null;
   // MUT-1339: a person the operator switched off (`invoice_inbox_off`) has no door, with the inbox for everyone too.
-  if (await hasFeature(deps.store, owner, 'invoice_inbox_off')) return null;
-  if (!deps.forAll && !(await hasFeature(deps.store, owner, 'invoice_inbox'))) return null;
+  if (!(await featureOnFor(deps.store, owner, 'invoice_inbox', deps.forAll))) return null;
   return owner;
 }
 
