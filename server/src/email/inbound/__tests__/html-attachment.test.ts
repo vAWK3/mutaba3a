@@ -51,6 +51,10 @@ describe('htmlAttachmentText', () => {
     expect(htmlAttachmentText(bytes, charset)).toBe('שלום');
   });
 
+  it('leaves out rows the page has commented out', () => {
+    expect(htmlAttachmentText(html('<p>Total: 12.00</p><!-- <tr><td>Total: 99.00</td></tr> --><p>Paid</p>'))).toBe('Total: 12.00\nPaid');
+  });
+
   it('reads letters written as numeric entities', () => {
     expect(htmlAttachmentText(html('<p>&#x5E9;&#1500;&#x5D5;&#1501;</p>'))).toBe('שלום');
   });
@@ -116,7 +120,7 @@ describe('an HTML attachment', () => {
     fetched.mockRestore();
   });
 
-  it.each(['<', '<td', '</td ', '<script>', '<!--', '&#x', ' ', 'charset='])('reads 5 MB of %j in linear time', (piece) => {
+  it.each(['<', '<td', '</td ', '<script>', '<!--', '<!---->', '&#x', ' ', 'charset='])('reads 5 MB of %j in linear time', (piece) => {
     const bytes = Buffer.from(piece.repeat(Math.ceil((5 * 1024 * 1024) / piece.length)));
     const started = performance.now();
     htmlAttachmentText(bytes);

@@ -38,9 +38,24 @@ function decodePage(bytes: Uint8Array, charset: string | undefined): string {
   return decodeAs(bytes, named) ?? decodeAs(bytes, charset) ?? decodeAs(bytes, 'windows-1255') ?? '';
 }
 
+/** Without its comments, which may hold whole rows nobody was shown. One pass; an unclosed comment stays. */
+function withoutComments(page: string): string {
+  const out: string[] = [];
+  let from = 0;
+  for (;;) {
+    const open = page.indexOf('<!--', from);
+    const close = open === -1 ? -1 : page.indexOf('-->', open + 4);
+    if (close === -1) break;
+    out.push(page.slice(from, open));
+    from = close + 3;
+  }
+  out.push(page.slice(from));
+  return out.join('');
+}
+
 /** The page's words: a table row stays one line with its cells apart; the source's own line breaks mean nothing. */
 export function htmlAttachmentText(bytes: Uint8Array, charset?: string): string {
-  const page = decodePage(bytes, charset).replace(/\s+/g, ' ').replace(/<\/t[dh] ?>/gi, '   $&');
+  const page = withoutComments(decodePage(bytes, charset)).replace(/\s+/g, ' ').replace(/<\/t[dh] ?>/gi, '   $&');
   return htmlToText(page)
     .split('\n')
     .map((line) => line.trim().replace(/ {3,}/g, '   '))

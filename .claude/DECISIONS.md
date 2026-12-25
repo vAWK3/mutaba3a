@@ -13605,7 +13605,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Decision.**
 1. `cloudflareVerdict` drops the header's comments, splits it at semicolons outside quotes, and takes the one SPF result that names `smtp.mailfrom`. None, or more than one, is `none`: the envelope address is the sender's own text and must not be able to write a second result. Who may file does not change (ADR-734 stands).
 2. For receipts@, an attachment that is an HTML page by type or extension is a receipt when its text has at least 20 characters and a digit. Exchange's `ATT00001.htm` is skipped. It counts toward the 10 per email and the 10 MB cap.
-3. The page is flattened to text and drawn with the body's PDF renderer (pdfmake, first 60,000 characters). No script, style, image or link is run, fetched or kept. The page's own look is lost; the original email is kept.
+3. The page is flattened to text and drawn with the body's PDF renderer (pdfmake, first 60,000 characters). No script, style, image or link is run, fetched or kept. Rows the page has commented out are dropped: they may hold amounts nobody was shown. The page's own look is lost; the original email is kept.
 4. The receipt's `contentSha256` is the page's hash, not the PDF's: a drawn PDF differs each time, so its own hash would never find a duplicate.
 5. Invoice copies (`inv-…`) still ignore HTML attachments.
 
