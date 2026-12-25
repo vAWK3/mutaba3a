@@ -1,7 +1,7 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { ApiError } from './errors.js';
 import type { AppEnv } from './auth/middleware.js';
-import { hasFeature, type Feature } from './features.js';
+import { isOff, onFor, type Feature } from './features.js';
 import { profileOwnerOf } from './personal-profile.js';
 import type { LedgerStore, Organization } from './repositories/ports.js';
 
@@ -10,6 +10,8 @@ import type { LedgerStore, Organization } from './repositories/ports.js';
  * epic's features is on for a request when its server flag is on, or when the signed-in person holds the operator's
  * grant of the same name (features.ts, granted with PUT /admin/v1/users/{id}/features/{feature}). The same rule as
  * `agent_access` with AGENT_ACCESS_FOR_ALL (agentAccessOf): the flag opens it to everyone, the grant to one person.
+ *
+ * MUT-2621: an operator can turn a feature off for one person (`<feature>_off`), which wins over the flag.
  *
  * Read lazily, once per request (the grant list is memoised on the context), and only on the routes that ask, so a
  * request that never touches these features never reads the grants. A request without a person (an API key, a public
@@ -68,9 +70,13 @@ function grantsOf(c: Context<AppEnv>, store: Pick<LedgerStore, 'features'>): Pro
  * `quote_accept` also needs QUOTES on, grant or not (the app shell already folds QUOTES into the flag).
  */
 export async function featureOn(c: Context<AppEnv>, store: Pick<LedgerStore, 'features'>, feature: GrantableFeature): Promise<boolean> {
-  if (c.get(GRANTABLE_FLAGS[feature]) === true) return true;
+  const flagOn = c.get(GRANTABLE_FLAGS[feature]) === true;
+  // MUT-2621: a person's off row wins over the flag, so the grants are read either way.
+  const held = await grantsOf(c, store);
+  if (isOff(held, feature)) return false;
+  if (flagOn) return true;
   if (feature === 'quote_accept' && c.get('quotes') !== true) return false;
-  return (await grantsOf(c, store)).includes(feature);
+  return held.includes(feature);
 }
 
 /**
@@ -78,9 +84,9 @@ export async function featureOn(c: Context<AppEnv>, store: Pick<LedgerStore, 'fe
  * the profile's owner holds the grant (the person who made the link or the paper). Never on for a profile without an owner.
  */
 export async function grantedOnProfile(store: Pick<LedgerStore, 'features'>, organization: Pick<Organization, 'ownerUserId' | 'personalOwnerUserId'>, flagOn: boolean, feature: ProfileGrant): Promise<boolean> {
-  if (flagOn) return true;
   const owner = profileOwnerOf(organization);
-  return owner !== null && hasFeature(store, owner, feature);
+  if (owner === null) return flagOn;
+  return onFor(await store.features.activeFor(owner), feature, flagOn);
 }
 
 /**

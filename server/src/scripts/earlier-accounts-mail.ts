@@ -1,4 +1,5 @@
 import { pathToFileURL } from 'node:url';
+import { featureOnFor } from '../features.js';
 import { parseArgs } from 'node:util';
 import { generateSetupToken, setupUrl } from '../auth/account-setup.js';
 import { EARLIER_FEATURE, EARLIER_MAIL_APPROVED } from '../email/templates/copy.js';
@@ -249,7 +250,7 @@ async function main(argv: string[]): Promise<number> {
         },
         canEmailReceipts: async (person) => {
           if (env('EMAIL_RECEIPTS') !== 'true') return false;
-          if (env('EMAIL_RECEIPTS_ALL_PAID') !== 'true' && !(await ledger.features.activeFor(person.id)).includes('email_receipts')) return false;
+          if (!(await featureOnFor(ledger, person.id, 'email_receipts', env('EMAIL_RECEIPTS_ALL_PAID') === 'true'))) return false;
           const user = await ledger.users.getById(person.id);
           if (!user?.emailVerifiedAt) return false;
           const personal = (await ownedProfilesOf(ledger, person.id)).find((p) => p.personalOwnerUserId === person.id);

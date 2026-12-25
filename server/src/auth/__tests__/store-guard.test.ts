@@ -289,7 +289,9 @@ describe('STORE_ACCESS', () => {
       // MUT-433: per-user feature flags are written and listed by the operator only; /v1/me reads them sessionOnly.
       'features.grant',
       'features.holders',
+      'features.offs',
       'features.revoke',
+      'features.turnOff',
       // MUT-306: a firm invitation's public check and the new address's account from it, unguarded like the accountant invite.
       'firmInvitations.findByDigest',
       'firmInvitations.signup',

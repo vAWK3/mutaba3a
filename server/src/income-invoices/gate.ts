@@ -3,7 +3,7 @@ import { sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { accountantReadOnly, writeRefusal } from '../auth/writability.js';
 import { ApiError } from '../errors.js';
 import { isMalafatFirm, malafatBlocksMoney, notOwner, ownsProfile, profileTypeOf } from '../personal-profile.js';
-import { hasFeature } from '../features.js';
+import { hasFeature, isOff } from '../features.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 
 /** What kind of profile the inbox refused (PROFILE_KIND_NOT_ALLOWED's `details.profileKind`). */
@@ -44,7 +44,7 @@ export function invoiceInboxProfileOf(c: Context<AppEnv>, write: boolean): Organ
  */
 export function invoiceInboxDenied(store: LedgerStore): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    if (await hasFeature(store, sessionAuth(c).user.id, 'invoice_inbox_off')) throw new ApiError('NOT_FOUND', 'Not found');
+    if (isOff(await store.features.activeFor(sessionAuth(c).user.id), 'invoice_inbox')) throw new ApiError('NOT_FOUND', 'Not found');
     await next();
   };
 }

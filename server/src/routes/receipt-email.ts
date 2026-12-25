@@ -8,7 +8,7 @@ import { limitsOf } from '../billing/plan-limits-store.js';
 import { domainOf } from '../email/domains/screen.js';
 import type { Mailer } from '../email/ports.js';
 import { ApiError } from '../errors.js';
-import { hasFeature } from '../features.js';
+import { featureOnFor } from '../features.js';
 import { identityIdempotent } from '../idempotency.js';
 import type { Logger } from '../logger.js';
 import { ownedProfilesOf, ownsProfile } from '../personal-profile.js';
@@ -175,8 +175,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
 
   /** The person's door: the operator's grant (stage 2) or every account (stage 3); else the same 404 as the flag off. */
   async function requireDoor(user: UserRecord): Promise<void> {
-    if (config.allPaid) return;
-    if (!(await hasFeature(store, user.id, 'email_receipts'))) throw new ApiError('NOT_FOUND', 'Not found');
+    if (!(await featureOnFor(store, user.id, 'email_receipts', config.allPaid))) throw new ApiError('NOT_FOUND', 'Not found');
   }
 
   async function planFacts(organization: Organization, now: Date): Promise<{ plan: UsagePlan; used: number; cap: number }> {

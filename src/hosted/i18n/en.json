@@ -4535,7 +4535,6 @@
         "pendingRefused": "This signup is waiting for review. Approve it first.",
         "partnerTermsAccepted": "Partner terms accepted {date}",
         "partnerTermsNone": "Partner terms not accepted",
-        "tapAgain": "Tap again to confirm with your passkey.",
         "agent_access": {
           "label": "Connect Claude",
           "sub": "They can connect their own Claude to log receipts and statements",
@@ -4551,11 +4550,6 @@
           "sub": "They can record invoices issued in another system as income.",
           "confirmOff": "{email} can't add invoices from another system."
         },
-        "invoice_inbox_off": {
-          "label": "Invoice inbox off",
-          "sub": "Stays closed while it is on for everyone.",
-          "confirmOff": "{email} gets the invoice inbox back."
-        },
         "trial_cap_90": {
           "label": "Trial up to 90 days",
           "sub": "Their accountant can extend the trial to 90 days.",
@@ -4565,6 +4559,87 @@
           "label": "Team",
           "sub": "They can invite people to their businesses with a role.",
           "confirmOff": "{email} can't invite anyone new."
+        },
+        "invoicing": {
+          "label": "Invoicing",
+          "sub": "They can issue tax invoices and receipts."
+        },
+        "partner_program": {
+          "label": "Partner program",
+          "sub": "They have a partner link to invite others."
+        },
+        "email_receipts": {
+          "label": "Receipts by email",
+          "sub": "They can email receipts to have them recorded."
+        },
+        "issuing_foreign_currency": {
+          "label": "Foreign currency documents",
+          "sub": "Documents in USD, EUR or JOD."
+        },
+        "saved_items": {
+          "label": "Saved items",
+          "sub": "Reusable lines for documents."
+        },
+        "customer_reminders": {
+          "label": "Customer reminders",
+          "sub": "Reminders for amounts to collect."
+        },
+        "quote_accept": {
+          "label": "Quote acceptance",
+          "sub": "Customers accept a quote from its link."
+        },
+        "business_papers": {
+          "label": "Business papers",
+          "sub": "Keep business papers and share them by link."
+        },
+        "repeat_documents": {
+          "label": "Repeat documents",
+          "sub": "Issue the same document on a schedule."
+        },
+        "contact_import": {
+          "label": "Contact import",
+          "sub": "Customers and suppliers from a CSV or Excel file."
+        },
+        "list_export": {
+          "label": "List export",
+          "sub": "Download lists as CSV or Excel."
+        },
+        "issued_iqr": {
+          "label": "iQR on documents",
+          "sub": "Issued documents carry an iQR code."
+        },
+        "iqr_reader": {
+          "label": "iQR reading",
+          "sub": "Fills an expense from the iQR on a receipt."
+        },
+        "how_to_pay": {
+          "label": "Ways to pay",
+          "sub": "Shown to the customer with the statement."
+        },
+        "review_desk": {
+          "label": "Review desk",
+          "sub": "They review items as a reviewing accountant."
+        },
+        "budget": {
+          "label": "Budget",
+          "sub": "Plan a year and follow it."
+        },
+        "portal_nav": {
+          "label": "Sidebar",
+          "sub": "The portal’s new navigation."
+        },
+        "turnOn": "Turn on",
+        "turnOnWithPasskey": "Turn on with passkey",
+        "confirmOn": "{email} gets {feature}.",
+        "reason": "Reason",
+        "reasonMissing": "Enter the reason.",
+        "state": {
+          "everyone": "On for everyone",
+          "them": "On for them",
+          "turned_off": "Turned off",
+          "turned_off_by_them": "Turned off by them",
+          "not_given": "Off",
+          "unavailable": "Off for everyone"
         }
       },
       "you": {

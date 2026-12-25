@@ -444,7 +444,7 @@ import type {
   FixLinkTemplates,
 } from './ports.js';
 import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, MCP_CAPTURE_SOURCE, AGENT_REVIEW_MIME, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, pickFirstReceipts, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
-import { FEATURES, isFeature } from '../features.js';
+import { featureOfOffKey, GRANT_NAMES, isFeature, LISTED_FEATURES, SELF_GRANTED_BY } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment, splitPlan } from '../bills/allocate.js';
 import { postingFor } from '../bills/posting.js';
@@ -986,7 +986,7 @@ export class PrismaLedgerStore implements LedgerStore {
         orderBy: [{ lastSignInAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'desc' }],
         take: limit + 1,
         include: {
-          featureGrants: { where: { revokedAt: null, feature: { in: [...FEATURES] } }, select: { feature: true }, orderBy: { feature: 'asc' } },
+          featureGrants: { where: { revokedAt: null, feature: { in: [...LISTED_FEATURES] } }, select: { feature: true }, orderBy: { feature: 'asc' } },
           entitlementGrants: {
             where: pilotGrant,
             select: { cohort: true, createdAt: true, expiresAt: true, revokedAt: true, referredBy: { select: { id: true, email: true, displayName: true } } },
@@ -3667,15 +3667,16 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly features: FeaturesRepository = {
     // Review D2: only names the code knows; a retired name is simply off.
     activeFor: async (userId) =>
-      (await this.prisma.userFeatureGrant.findMany({ where: { userId, revokedAt: null, feature: { in: [...FEATURES] } }, select: { feature: true }, orderBy: { feature: 'asc' } })).map((r) => r.feature),
+      (await this.prisma.userFeatureGrant.findMany({ where: { userId, revokedAt: null, feature: { in: [...GRANT_NAMES] } }, select: { feature: true }, orderBy: { feature: 'asc' } })).map((r) => r.feature),
     grant: (input) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           const { userId, feature, grantedBy, at } = input;
+          const reason = input.reason ?? null;
           // Eng review C3: no exception path, because a unique violation aborts a Postgres transaction. ON CONFLICT DO
           // NOTHING creates the row, else a conditional update re-opens a revoked one; two racing grants change it once.
-          const created = await tx.userFeatureGrant.createMany({ data: [{ userId, feature, grantedBy, grantedAt: at }], skipDuplicates: true });
-          const reopened = created.count > 0 ? { count: 0 } : await tx.userFeatureGrant.updateMany({ where: { userId, feature, revokedAt: { not: null } }, data: { revokedAt: null, grantedAt: at, grantedBy } });
+          const created = await tx.userFeatureGrant.createMany({ data: [{ userId, feature, grantedBy, grantedAt: at, reason }], skipDuplicates: true });
+          const reopened = created.count > 0 ? { count: 0 } : await tx.userFeatureGrant.updateMany({ where: { userId, feature, revokedAt: { not: null } }, data: { revokedAt: null, grantedAt: at, grantedBy, reason } });
           const granted = created.count + reopened.count > 0;
           if (granted && input.audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(input.audit, at) });
           const row = await tx.userFeatureGrant.findUniqueOrThrow({ where: { userId_feature: { userId, feature } } });
@@ -3695,6 +3696,30 @@ export class PrismaLedgerStore implements LedgerStore {
           return { revoked: count > 0, agentGrantsRevoked };
         }),
       ),
+    turnOff: (input) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          const { userId, feature, by, reason, at } = input;
+          const created = await tx.userFeatureGrant.createMany({ data: [{ userId, feature, grantedBy: by, grantedAt: at, reason }], skipDuplicates: true });
+          // Re-opens a lifted row, and takes over one the person set with their own switch; an operator's stays as first set.
+          const taken = created.count > 0
+            ? { count: 0 }
+            : await tx.userFeatureGrant.updateMany({ where: { userId, feature, OR: [{ revokedAt: { not: null } }, { grantedBy: SELF_GRANTED_BY }] }, data: { revokedAt: null, grantedBy: by, grantedAt: at, reason } });
+          const changed = created.count + taken.count > 0;
+          if (changed && input.audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(input.audit, at) });
+          const agentGrantsRevoked = input.agentGrants
+            ? await revokeOAuthGrantsWhereInTx(tx, { userId, client: { kind: { not: 'CONFIDENTIAL' } } }, 'feature_revoked', at, input.agentGrants.audit)
+            : 0;
+          return { changed, agentGrantsRevoked };
+        }),
+      ),
+    offs: async (userId) => {
+      const rows = await this.prisma.userFeatureGrant.findMany({
+        where: { ...(userId ? { userId } : {}), revokedAt: null, feature: { in: GRANT_NAMES.filter((n) => featureOfOffKey(n) !== null) } },
+        orderBy: [{ grantedAt: 'asc' }, { feature: 'asc' }],
+      });
+      return rows.map((r) => ({ userId: r.userId, feature: r.feature, by: r.grantedBy, reason: r.reason, since: r.grantedAt }));
+    },
     setAgentAccess: (input) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
@@ -3702,10 +3727,11 @@ export class PrismaLedgerStore implements LedgerStore {
           const feature = 'agent_access_off';
           let changed: boolean;
           if (input.on) {
-            changed = (await tx.userFeatureGrant.updateMany({ where: { userId, feature, revokedAt: null }, data: { revokedAt: at } })).count > 0;
+            // MUT-2621: the person's switch lifts only what it set; an operator's off stays.
+            changed = (await tx.userFeatureGrant.updateMany({ where: { userId, feature, revokedAt: null, grantedBy: SELF_GRANTED_BY }, data: { revokedAt: at } })).count > 0;
           } else {
-            const created = await tx.userFeatureGrant.createMany({ data: [{ userId, feature, grantedBy: 'self', grantedAt: at }], skipDuplicates: true });
-            const reopened = created.count > 0 ? { count: 0 } : await tx.userFeatureGrant.updateMany({ where: { userId, feature, revokedAt: { not: null } }, data: { revokedAt: null, grantedAt: at, grantedBy: 'self' } });
+            const created = await tx.userFeatureGrant.createMany({ data: [{ userId, feature, grantedBy: SELF_GRANTED_BY, grantedAt: at }], skipDuplicates: true });
+            const reopened = created.count > 0 ? { count: 0 } : await tx.userFeatureGrant.updateMany({ where: { userId, feature, revokedAt: { not: null } }, data: { revokedAt: null, grantedAt: at, grantedBy: SELF_GRANTED_BY, reason: null } });
             changed = created.count + reopened.count > 0;
           }
           if (changed && input.audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(input.audit, at) });
@@ -9833,7 +9859,7 @@ async function assertOpenUnderOrgLock(tx: Tx, organizationId: string, dates: Rea
 async function teamOrganizationIn(tx: Tx, organizationId: string) {
   const organization = await tx.organization.findUnique({ where: { id: organizationId } });
   if (!organization) return null;
-  const features = { activeFor: async (userId: string) => (await tx.userFeatureGrant.findMany({ where: { userId, revokedAt: null, feature: { in: [...FEATURES] } }, select: { feature: true } })).map((r) => r.feature) };
+  const features = { activeFor: async (userId: string) => (await tx.userFeatureGrant.findMany({ where: { userId, revokedAt: null, feature: { in: [...GRANT_NAMES] } }, select: { feature: true } })).map((r) => r.feature) };
   return withOwnerTeamAccessOne({ features } as Pick<LedgerStore, 'features'>, organization);
 }
 

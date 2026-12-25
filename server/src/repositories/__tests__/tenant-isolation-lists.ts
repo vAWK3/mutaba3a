@@ -109,7 +109,7 @@ export const OPERATOR_ONLY: readonly Listed[] = [
   },
   {
     reason: 'The operator’s feature grants: keyed by person.',
-    methods: ['features.grant', 'features.revoke', 'features.holders'],
+    methods: ['features.grant', 'features.revoke', 'features.holders', 'features.turnOff', 'features.offs'],
   },
   {
     reason: 'The operator’s referral programme: keyed by partner or code.',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { provisionUser } from './helpers/provision.js';
-import { ADMIN, get, harness, minutes, operator, passwordSignIn, person, post, read, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
+import { ADMIN, get, harness, json, minutes, operator, passwordSignIn, person, post, read, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
 
 /**
  * MUT-527 (ADR-212 E10 amendment): the operator console lists every account (newest sign-in first, paged, `q` a partial
@@ -8,8 +8,8 @@ import { ADMIN, get, harness, minutes, operator, passwordSignIn, person, post, r
  * as anyone's. Everything else on their own account stays refused (409 OWN_ACCOUNT).
  */
 const LIST = '/v1/operator/accounts';
-const send = (h: Harness, method: string, path: string, token: string) => h.app.request(path, { method, headers: withSession(token) });
-const featurePath = (userId: string, feature: string) => `/v1/operator/accounts/${userId}/features/${feature}`;
+const featurePath = (userId: string, feature: string) => `/v1/operator/accounts/${userId}/features/${feature}/state`;
+const setFeature = (h: Harness, userId: string, feature: string, on: boolean, token: string) => h.app.request(featurePath(userId, feature), json({ on, reason: 'Trying it' }, withSession(token), 'PUT'));
 
 async function named(h: Harness, email: string, displayName: string) {
   const created = await provisionUser(h.app, { email, displayName, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
@@ -126,14 +126,14 @@ describe('MUT-527 the operator’s own features (E10 amendment)', () => {
   it('switches a feature on and off on their own account with the step-up, audited like anyone’s', async () => {
     const h = harness();
     const op = await operator(h);
-    const on = await send(h, 'PUT', featurePath(op.id, 'invoicing'), op.token);
+    const on = await setFeature(h, op.id, 'invoicing', true, op.token);
     expect(on.status).toBe(200);
-    expect(await read(on)).toMatchObject({ feature: 'invoicing', granted: true });
+    expect(await read(on)).toEqual({ feature: 'invoicing', on: true, changed: true });
     expect(await h.store.features.activeFor(op.id)).toEqual(['invoicing']);
 
-    const off = await send(h, 'DELETE', featurePath(op.id, 'invoicing'), op.token);
+    const off = await setFeature(h, op.id, 'invoicing', false, op.token);
     expect(off.status).toBe(200);
-    expect(await read(off)).toMatchObject({ feature: 'invoicing', revoked: true });
+    expect(await read(off)).toEqual({ feature: 'invoicing', on: false, changed: true });
     expect(await h.store.features.activeFor(op.id)).toEqual([]);
 
     const audit = (await h.store.audit.list(await personalOf(h, op.id), {}, { limit: 100, cursor: null })).items
@@ -141,17 +141,17 @@ describe('MUT-527 the operator’s own features (E10 amendment)', () => {
       .map((e) => [e.action, e.actorId, e.entityId, e.metadata])
       .sort();
     expect(audit).toEqual([
-      ['user.feature_granted', op.id, op.id, { feature: 'invoicing' }],
-      ['user.feature_revoked', op.id, op.id, { feature: 'invoicing' }],
+      ['user.feature_granted', op.id, op.id, { feature: 'invoicing', reason: 'Trying it' }],
+      ['user.feature_revoked', op.id, op.id, { feature: 'invoicing', reason: 'Trying it' }],
     ]);
   });
 
   it('refuses a self switch without a fresh step-up (403 RECENT_SIGN_IN_REQUIRED), and nothing changes', async () => {
     const h = harness();
     const op = await operator(h);
-    for (const method of ['PUT', 'DELETE']) {
-      const res = await send(h, method, featurePath(op.id, 'invoicing'), op.passwordToken);
-      expect([method, res.status, (await read(res)).error.code]).toEqual([method, 403, 'RECENT_SIGN_IN_REQUIRED']);
+    for (const on of [true, false]) {
+      const res = await setFeature(h, op.id, 'invoicing', on, op.passwordToken);
+      expect([on, res.status, (await read(res)).error.code]).toEqual([on, 403, 'RECENT_SIGN_IN_REQUIRED']);
     }
     expect(await h.store.features.activeFor(op.id)).toEqual([]);
   });

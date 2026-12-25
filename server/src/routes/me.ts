@@ -1,6 +1,6 @@
 import { hasUnreadNotifications } from '../notifications/index.js';
 import { clientNotices, type ClientNotices } from '../notifications/context.js';
-import { agentAccessOf } from '../features.js';
+import { agentAccessOf, visibleFeatures } from '../features.js';
 import { SERVER_ONLY_GRANTS } from '../feature-grants.js';
 import { owedVatDefaultsOf } from '../income/owed-vat.js';
 import { coverageEndingOf } from '../billing/coverage-ending.js';
@@ -428,7 +428,7 @@ export async function buildMe(
     store.organizations.countOwnedBy(user.id),
     terms && termsStatus(store, user.id, terms),
     passkeysAt ? store.passkeys.promptOf(user.id) : null,
-    store.features.activeFor(user.id).then((granted) => withInvoicingForAll(granted, invoicingForAll)),
+    store.features.activeFor(user.id),
     // MUT-559: the profiles shared with the person as an accountant; never part of `profiles`. MUT-575: ended ones too,
     // until removed, so the clients show the tab while any row is left. No stat queries here (GET /v1/clients has them).
     accountantAccess ? clientBooksOf(store, user.id, clientCapOf(plan, accountantPlan), undefined, undefined, false, accountantOfficeOn) : null,
@@ -444,6 +444,9 @@ export async function buildMe(
     // MUT-1151 (ADR-420): the newest unseen security alerts (one indexed read).
     store.security.unseenAlerts(user.id, SECURITY_ALERTS_SHOWN),
   ]);
+  // MUT-2621: the person's rows, off ones included; what they turned off is taken out of the answer at the end.
+  const held = [...features];
+  features.splice(0, features.length, ...withInvoicingForAll(held, invoicingForAll));
   const consents = consentStatesOf(consentAnswers);
   // MUT-2381: from the answers just read; costs a query only for a sign-up's no of the last days.
   const marketingAsk = askAt !== null && (await marketingAskDue(store, user.id, consentAnswers, askAt));
@@ -579,6 +582,7 @@ export async function buildMe(
   if (documentLookOn && !features.includes('document_look')) features.push('document_look');
   // MUT-1711 (ADR-508): accountant-client conversations, for everyone at once.
   if (accountantThreadsOn && !features.includes('accountant_threads')) features.push('accountant_threads');
+  features.splice(0, features.length, ...visibleFeatures(features, held));
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;

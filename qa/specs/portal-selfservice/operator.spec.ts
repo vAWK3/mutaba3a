@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import {
@@ -379,6 +379,13 @@ test('Send a reset link with the password locked; it is shown once', { tag: '@po
   });
 });
 
+/** MUT-2621: a feature switch asks why in the row; give it and confirm. */
+async function switchFeature(page: Page, flag: Locator, language: 'en' | 'ar' = 'en') {
+  await flag.click();
+  await page.getByRole('textbox', { name: language === 'ar' ? 'السبب' : 'Reason' }).fill('QA');
+  await page.getByRole('button', { name: language === 'ar' ? /^(تفعيل|إيقاف)/ : /^Turn (on|off)/ }).click();
+}
+
 // ---- MUT-462: billing grants and feature flags (MUT-960 retired the firm requests) ----------------------------------
 
 /** A person to act on, with their id (for the CLI's own reads). */
@@ -515,7 +522,7 @@ test('Turn Connect Claude on for a person, then off with a confirm', { tag: '@po
     await expect(flag()).toHaveAttribute('aria-checked', 'false');
   });
   await step('Turn it on, confirming with the passkey: it reads on, and the CLI lists them as a holder', async () => {
-    await flag().click();
+    await switchFeature(page, flag());
     await expect(flag()).toHaveAttribute('aria-checked', 'true');
     expect(await featureHolders()).toContain(person.id);
   });
@@ -524,34 +531,37 @@ test('Turn Connect Claude on for a person, then off with a confirm', { tag: '@po
     await expect.poll(() => confirmText(page)).toContain(`${person.email} loses Claude access, and any Claude they connected is disconnected now.`);
     expect(await featureHolders()).toContain(person.id);
     await expectNoHorizontalOverflow(page, 'the flag off confirm at 375 px');
+    await page.getByRole('textbox', { name: 'Reason' }).fill('QA');
     await page.getByRole('button', { name: 'Turn off' }).click();
     await expect(flag()).toHaveAttribute('aria-checked', 'false');
     expect(await featureHolders()).not.toContain(person.id);
   });
 });
 
-test('Switch one person\'s invoice inbox off, then back on', { tag: '@portal-selfservice.operator.invoice-inbox-off' }, async ({ page, step }) => {
+test('A person turned off the old way shows as turned off; turn them back on with a reason, then off again', { tag: '@portal-selfservice.operator.feature-switches' }, async ({ page, step }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await chooseLanguage(page, 'en');
   await operator(page);
   const person = await targetWithId('inboxoff');
-  const flag = () => page.getByRole('region', { name: 'Features' }).getByRole('switch', { name: /Invoice inbox off/ });
-  await step('Open their account: Features lists Invoice inbox off, off', async () => {
+  await grantFeature(person.id, 'invoice_inbox');
+  await grantFeature(person.id, 'invoice_inbox_off');
+  const features = () => page.getByRole('region', { name: 'Features' });
+  const flag = () => features().getByRole('switch', { name: /Invoice inbox/ });
+  await step('Open their account: one Invoice inbox row, off, reading Turned off; no “… off” row', async () => {
     await openAccount(page, person.email);
     await expect(flag()).toHaveAttribute('aria-checked', 'false');
+    await expect(flag()).toContainText('Turned off');
+    await expect(features().getByRole('switch', { name: /Invoice inbox off/ })).toHaveCount(0);
+    await expectNoHorizontalOverflow(page, 'the features list at 375 px');
   });
-  await step('Turn it on, confirming with the passkey: it reads on, and the CLI lists them as a holder', async () => {
-    await flag().click();
+  await step('Turn it on with a reason: it reads on', async () => {
+    await switchFeature(page, flag());
     await expect(flag()).toHaveAttribute('aria-checked', 'true');
-    expect(await featureHolders('invoice_inbox_off')).toContain(person.id);
-  });
-  await step('Turn it off: it asks first; confirm, and it reads off', async () => {
-    await flag().click();
-    await expect.poll(() => confirmText(page)).toContain(`${person.email} gets the invoice inbox back.`);
-    await expectNoHorizontalOverflow(page, 'the invoice inbox off confirm at 375 px');
-    await page.getByRole('button', { name: 'Turn off' }).click();
-    await expect(flag()).toHaveAttribute('aria-checked', 'false');
     expect(await featureHolders('invoice_inbox_off')).not.toContain(person.id);
+  });
+  await step('Turn it off again: confirm with a reason, and it reads off', async () => {
+    await switchFeature(page, flag());
+    await expect(flag()).toHaveAttribute('aria-checked', 'false');
   });
 });
 
@@ -641,7 +651,7 @@ test('Operator times are 24-hour: the passkey confirmation and a reset link’s 
   const person = await target('time24');
   await step('Your settings: turn Accountant access on for yourself; "Confirmed with your passkey until" ends in HH:mm', async () => {
     await page.goto('/operator/you');
-    await page.getByRole('region', { name: 'Your features' }).getByRole('switch', { name: /Accountant access/ }).click();
+    await switchFeature(page, page.getByRole('region', { name: 'Your features' }).getByRole('switch', { name: /Accountant access/ }));
     const confirmed = page.getByText(/^Confirmed with your passkey until /);
     await expect(confirmed).toBeVisible();
     await expect(confirmed).toHaveText(/until \d{2}:\d{2}$/);
@@ -727,7 +737,7 @@ test('Switch accountant access on your own account with the passkey; the blocked
   await step('Turn Accountant access on, confirming with the passkey: it reads on, and the CLI lists you', async () => {
     await expect(flag()).toContainText('They can invite an accountant and make share links.');
     await expect(flag()).toHaveAttribute('aria-checked', 'false');
-    await flag().click();
+    await switchFeature(page, flag());
     await expect(flag()).toHaveAttribute('aria-checked', 'true');
     expect(await featureHolders('accountant_access')).toContain(me.id);
   });
@@ -749,10 +759,11 @@ test('Accountant access shows its name and explanation in Arabic, and its own tu
     await expect(page.getByText('accountant_access')).toHaveCount(0);
   });
   await step('Turn it on with the passkey, then off: it asks first, in its own words', async () => {
-    await flag().click();
+    await switchFeature(page, flag(), 'ar');
     await expect(flag()).toHaveAttribute('aria-checked', 'true');
     await flag().click();
     await expect.poll(() => confirmText(page)).toContain(`لن يستطيع ${person.email} دعوة محاسبين أو إنشاء روابط جديدة.`);
+    await page.getByRole('textbox', { name: 'السبب' }).fill('QA');
     await page.getByRole('button', { name: 'إيقاف', exact: true }).click();
     await expect(flag()).toHaveAttribute('aria-checked', 'false');
     expect(await featureHolders('accountant_access')).not.toContain(person.id);
@@ -775,7 +786,7 @@ test('Your settings shows you’re an operator, your passkeys, the step-up, and 
     await expectNoHorizontalOverflow(page, 'Your settings at 375 px');
   });
   await step('Turn Accountant access on for yourself with the passkey: on, and confirmed until a time', async () => {
-    await flag().click();
+    await switchFeature(page, flag());
     await expect(flag()).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('region', { name: 'Confirmation' })).toContainText(/Confirmed with your passkey until \d{1,2}:\d{2}/);
   });

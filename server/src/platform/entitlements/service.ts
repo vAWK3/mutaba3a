@@ -1,6 +1,6 @@
 import { entitlementsFor } from '../../billing/coverage.js';
 import { limitsViewOf } from '../../billing/plan-limits-store.js';
-import { agentAccessOf } from '../../features.js';
+import { agentAccessOf, holdsFeature, isOff, onFor, type Feature } from '../../features.js';
 import { teamFeaturesOn, withOwnerTeamAccessOne } from '../../firm.js';
 import { invoicingOn } from '../../issuing/invoicing-on.js';
 import { taxAuthorityPlanFor } from '../../issuing/tax-authority-plan.js';
@@ -83,13 +83,13 @@ export class EntitlementService {
       withOwnerTeamAccessOne(store, organization),
       invoicingOn(store, organization, switches.invoicingForAll, switches.malafatFirmIssuing),
     ]);
-    const door = (state: 'off' | 'granted' | 'all', feature: string) => (state === 'all' ? ('EVERYONE' as const) : state === 'granted' && held.includes(feature) ? ('OPERATOR' as const) : null);
+    const door = (state: 'off' | 'granted' | 'all', feature: Feature) => (state === 'off' || !onFor(held, feature, state === 'all') ? null : state === 'all' ? ('EVERYONE' as const) : ('OPERATOR' as const));
     const grants: Record<keyof typeof GRANT_KEYS, 'EVERYONE' | 'OPERATOR' | null> = {
       invoicing: invoicing ? (switches.invoicingForAll ? 'EVERYONE' : 'OPERATOR') : null,
       team_access: teamFeaturesOn(team) ? 'OPERATOR' : null,
-      accountant_access: owner !== null && switches.accountantAccess && held.includes('accountant_access') ? 'OPERATOR' : null,
+      accountant_access: owner !== null && switches.accountantAccess && holdsFeature(held, 'accountant_access') ? 'OPERATOR' : null,
       email_receipts: owner === null ? null : door(switches.emailReceipts, 'email_receipts'),
-      invoice_inbox: owner === null || !isBusinessProfile(organization) || held.includes('invoice_inbox_off') ? null : door(switches.invoiceInbox, 'invoice_inbox'),
+      invoice_inbox: owner === null || !isBusinessProfile(organization) || isOff(held, 'invoice_inbox') ? null : door(switches.invoiceInbox, 'invoice_inbox'),
       agent_access: owner !== null && agentAccessOf(held, switches.agentAccessForAll) ? (switches.agentAccessForAll ? 'EVERYONE' : 'OPERATOR') : null,
     };
     return grants;

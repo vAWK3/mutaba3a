@@ -712,8 +712,7 @@ const OPERATOR_OPERATIONS = [
   'GET /v1/operator/accounts/{userId}/billing-grants',
   'POST /v1/operator/accounts/{userId}/billing-grants',
   'DELETE /v1/operator/accounts/{userId}/billing-grants/{grantId}',
-  'PUT /v1/operator/accounts/{userId}/features/{feature}',
-  'DELETE /v1/operator/accounts/{userId}/features/{feature}',
+  'PUT /v1/operator/accounts/{userId}/features/{feature}/state',
   // MUT-593: the per-firm Malafat switch.
   'POST /v1/operator/organizations/{organizationId}/integrations/{provider}/delegation',
   'POST /v1/operator/organizations/{organizationId}/malafat-delegation',

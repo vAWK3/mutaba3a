@@ -13766,3 +13766,10 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Decision.** `rowTotals=true` (with `list=full`) adds, on the first page only, one total per currency over every row the filters and the search keep. The server builds it from the same document filter and matched entries as the list. A row adds what it leads with: what is left to collect under To collect and Late, else its amount less the credit notes on it. The portal draws it as the first, sticky row. `totals` stays for older clients. Expenses is to get the same row under its own ticket.
 
 **Consequences.** The documents are read through `issuing.list` page by page, so no new SQL can drift from the list, at a cost that grows with the matching documents (a row on MUT-2475). Under All and Written off a written-off invoice adds its whole amount, as its row shows it.
+
+## ADR-790: A feature is turned off for one person by a `<feature>_off` row (MUT-2621), 2026-12-26
+
+- **Decision:** off is its own row in `user_feature_grants`, not the revocation of anything, so it beats the server switch and any grant, and lifting it restores what was there. `FEATURE_REGISTRY` must name every feature (the type enforces it): `launch`, `per_person`, `deny` or `paid_add_on`; a `launch` feature with no switch and no `keptOff` is on.
+- **Why:** `invoice_inbox_off` and `agent_access_off` already worked this way, so people turned off through them stay off with no data migration.
+- **Consequence:** every gate asks `onFor` / `holdsFeature` (not the switch alone, not `activeFor().includes`). Turning an owner's feature off also closes the public links that resolve on the owner (quote acceptance, business papers, ways to pay).
+

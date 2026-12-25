@@ -1,4 +1,4 @@
-import { hasFeature } from '../features.js';
+import { featureOnFor } from '../features.js';
 import { isMalafatFirm, profileOwnerOf, profileTypeOf } from '../personal-profile.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 
@@ -16,8 +16,9 @@ export async function invoicingOn(store: Pick<LedgerStore, 'features'>, organiza
   const owner = profileOwnerOf(organization);
   if (isMalafatFirm(organization)) {
     if (!malafatFirmIssuing) return false;
-    return forAll || (owner !== null && hasFeature(store, owner, 'invoicing'));
+    return owner === null ? forAll : featureOnFor(store, owner, 'invoicing', forAll);
   }
   if (!owner || profileTypeOf(organization) === 'PERSONAL') return false;
-  return forAll || hasFeature(store, owner, 'invoicing');
+  // MUT-2621: turned off for the owner wins over INVOICING_FOR_ALL.
+  return featureOnFor(store, owner, 'invoicing', forAll);
 }

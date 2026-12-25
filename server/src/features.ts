@@ -56,12 +56,170 @@ export function isFeature(name: string): name is Feature {
   return (FEATURES as readonly string[]).includes(name);
 }
 
+// ---- MUT-2621: features are on by default, turned off for one person, and anything left off is remembered ----------
+
+/** Why a feature is off for everyone: who kept it off, since when and why. `decided` ends the 7-day reminders. */
+export interface KeptOff {
+  by: string;
+  /** ISO date. */
+  since: string;
+  why: string;
+  /** ISO date Basel decided to leave it off. */
+  decided?: string;
+}
+
+/**
+ * What a name in FEATURES is. `launch`: a product feature, on for everyone once tested (its server switch), so one
+ * that is not must say who kept it off (`keptOff`). `per_person`: given to named people by its nature, never reminded.
+ * `deny`: a row that turns something off for a person, not a feature. `paid_add_on`: sold separately, has its own panel
+ * (none yet). Only `launch` and `per_person` are listed for the operator.
+ */
+export type FeatureEntry = { kind: 'launch'; keptOff?: KeptOff } | { kind: 'per_person' } | { kind: 'deny' } | { kind: 'paid_add_on' };
+
+const ON_BY_DEFAULT: FeatureEntry = { kind: 'launch' };
+const PER_PERSON: FeatureEntry = { kind: 'per_person' };
+/** The three that still need a grant for each person when the rule was made (Basel, 2026-12-25). */
+const needsGrant = (ticket: string): FeatureEntry => ({ kind: 'launch', keptOff: { by: 'Basel', since: '2026-12-25', why: `${ticket}: opens per person, by an operator grant` } });
+
+/** Every name in FEATURES, so a new one can't ship without saying what it is. A new feature is ON_BY_DEFAULT. */
+export const FEATURE_REGISTRY: Readonly<Record<Feature, FeatureEntry>> = {
+  agent_access: ON_BY_DEFAULT,
+  agent_access_off: { kind: 'deny' },
+  accountant_access: needsGrant('MUT-577'),
+  invoicing: ON_BY_DEFAULT,
+  partner_program: PER_PERSON,
+  email_receipts: ON_BY_DEFAULT,
+  invoice_inbox: ON_BY_DEFAULT,
+  invoice_inbox_off: { kind: 'deny' },
+  trial_cap_90: PER_PERSON,
+  team_access: needsGrant('MUT-959'),
+  issuing_foreign_currency: needsGrant('MUT-667'),
+  saved_items: ON_BY_DEFAULT,
+  customer_reminders: ON_BY_DEFAULT,
+  quote_accept: ON_BY_DEFAULT,
+  business_papers: ON_BY_DEFAULT,
+  repeat_documents: ON_BY_DEFAULT,
+  contact_import: ON_BY_DEFAULT,
+  list_export: ON_BY_DEFAULT,
+  issued_iqr: ON_BY_DEFAULT,
+  iqr_reader: ON_BY_DEFAULT,
+  how_to_pay: ON_BY_DEFAULT,
+  // Given with the accountant reviewer role; the role, not the flag, decides whose items a person sees (MUT-2257).
+  review_desk: PER_PERSON,
+  budget: ON_BY_DEFAULT,
+  portal_nav: ON_BY_DEFAULT,
+};
+
+/** The operator's list: never a deny row, never a paid add-on. */
+export function isListedEntry(entry: FeatureEntry): boolean {
+  return entry.kind === 'launch' || entry.kind === 'per_person';
+}
+
+export const LISTED_FEATURES: readonly Feature[] = FEATURES.filter((f) => isListedEntry(FEATURE_REGISTRY[f]));
+
+/** The server switches that open each launch feature to everyone, as this process reads them. */
+export type FeatureSwitches = Partial<Record<Feature, boolean>>;
+
+/** On for everyone: what its switch says; a feature with no switch is on unless the registry keeps it off. */
+export function openToEveryone(feature: Feature, switches: FeatureSwitches, entry: FeatureEntry = FEATURE_REGISTRY[feature]): boolean {
+  if (!isListedEntry(entry)) return false;
+  return switches[feature] ?? (entry.kind === 'launch' && entry.keptOff === undefined);
+}
+
+/** What the running server says of each feature: its switch, and the ones whose master switch is off (not even a grant opens them). */
+export interface FeatureBoard {
+  everyone: FeatureSwitches;
+  unavailable: ReadonlySet<Feature>;
+}
+
+export type FeatureWhy = 'everyone' | 'them' | 'turned_off' | 'turned_off_by_them' | 'not_given' | 'unavailable';
+
+export interface FeatureState {
+  feature: Feature;
+  on: boolean;
+  why: FeatureWhy;
+  /** Open to everyone: turning it off for the person is an off row, not the removal of a grant. */
+  everyone: boolean;
+  since: string | null;
+  reason: string | null;
+}
+
+/** Each listed feature for one person: whether it is really on, and why. `held` is `activeFor`, `offs` the person's off rows. */
+export function featureStates(board: FeatureBoard, held: readonly string[], offs: ReadonlyArray<{ feature: string; by: string; reason: string | null; since: Date }>): FeatureState[] {
+  return LISTED_FEATURES.map((feature) => {
+    const everyone = openToEveryone(feature, board.everyone);
+    const state = (on: boolean, why: FeatureWhy, since: string | null = null, reason: string | null = null): FeatureState => ({ feature, on, why, everyone, since, reason });
+    if (isOff(held, feature)) {
+      const row = offs.find((o) => o.feature === offKey(feature));
+      return state(false, row?.by === SELF_GRANTED_BY ? 'turned_off_by_them' : 'turned_off', row?.since.toISOString() ?? null, row?.reason ?? null);
+    }
+    if (board.unavailable.has(feature)) return state(false, 'unavailable');
+    if (everyone) return state(true, 'everyone');
+    return held.includes(feature) ? state(true, 'them') : state(false, 'not_given');
+  });
+}
+
+/** The row that turns a feature off for one person. `invoice_inbox_off` and `agent_access_off` already had this shape. */
+export function offKey(feature: Feature): string {
+  return `${feature}_off`;
+}
+
+const OFF_SUFFIX = '_off';
+
+/** The feature an `_off` row turns off, or null. */
+export function featureOfOffKey(name: string): Feature | null {
+  if (!name.endsWith(OFF_SUFFIX)) return null;
+  const feature = name.slice(0, -OFF_SUFFIX.length);
+  return isFeature(feature) && FEATURE_REGISTRY[feature].kind !== 'deny' ? feature : null;
+}
+
+/** The names a grant row may carry and be read back: every feature, and every feature turned off. */
+export const GRANT_NAMES: readonly string[] = [...new Set([...FEATURES, ...LISTED_FEATURES.map(offKey)])];
+
+export function isGrantName(name: string): boolean {
+  return GRANT_NAMES.includes(name);
+}
+
+/** `grantedBy` of the person's own Claude switch: theirs to lift, not the operator's (and an operator's off is not theirs). */
+export const SELF_GRANTED_BY = 'self';
+
+/** Turned off for the person, whatever the switch or their grant says. `held` is `features.activeFor`. */
+export function isOff(held: readonly string[], feature: Feature): boolean {
+  return held.includes(offKey(feature));
+}
+
+/** The person holds the grant and nothing turned it off. */
+export function holdsFeature(held: readonly string[], feature: Feature): boolean {
+  return !isOff(held, feature) && held.includes(feature);
+}
+
+/** On for the person: not turned off, and open to everyone or granted to them. */
+export function onFor(held: readonly string[], feature: Feature, forEveryone: boolean): boolean {
+  return !isOff(held, feature) && (forEveryone || held.includes(feature));
+}
+
+/** The person's feature names as a client reads them: without the off rows and without what they turned off. */
+export function visibleFeatures(names: readonly string[], held: readonly string[]): string[] {
+  const off = new Set(held.flatMap((n) => featureOfOffKey(n) ?? []));
+  // Collections rides on Remind (MUT-2322).
+  if (off.has('customer_reminders')) off.add('collections' as Feature);
+  return names.filter((n) => !off.has(n as Feature) && featureOfOffKey(n) === null);
+}
+
+/**
+ * Whether the feature is on for the person now, given whether it is open to everyone. Read from the store on every call,
+ * never cached, so a change is seen on the very next request.
+ */
+export async function featureOnFor(store: Pick<LedgerStore, 'features'>, userId: string, feature: Feature, forEveryone: boolean): Promise<boolean> {
+  return onFor(await store.features.activeFor(userId), feature, forEveryone);
+}
+
 /**
  * Whether the person holds the feature now. Read from the store on every call, never cached, so a revoke is seen on
  * the very next request (MUT-433 D6; MUT-434 enforces it on every MCP call).
  */
 export async function hasFeature(store: Pick<LedgerStore, 'features'>, userId: string, feature: Feature): Promise<boolean> {
-  return (await store.features.activeFor(userId)).includes(feature);
+  return holdsFeature(await store.features.activeFor(userId), feature);
 }
 
 /**
@@ -74,6 +232,6 @@ export async function hasAgentAccess(store: Pick<LedgerStore, 'features'>, userI
 
 /** The same rule over a feature list already read (`/v1/me`, Get started). */
 export function agentAccessOf(features: readonly string[], forAll: boolean): boolean {
-  return !features.includes('agent_access_off') && (forAll || features.includes('agent_access'));
+  return onFor(features, 'agent_access', forAll);
 }
 

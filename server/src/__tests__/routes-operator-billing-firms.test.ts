@@ -11,6 +11,7 @@ const UNKNOWN = '00000000-0000-4000-8000-000000000462';
 const accountPath = (userId: string, rest: string) => `/v1/operator/accounts/${userId}/${rest}`;
 const send = (h: Harness, method: string, path: string, token: string, body?: unknown) =>
   h.app.request(path, body === undefined ? { method, headers: withSession(token) } : json(body, withSession(token), method));
+const flag = (h: Harness, userId: string, feature: string, on: boolean, token: string) => send(h, 'PUT', accountPath(userId, `features/${feature}/state`), token, { on, reason: 'Trying it' });
 const adminSend = (h: Harness, method: string, path: string, body?: unknown) => h.app.request(path, body === undefined ? { method, headers: ADMIN } : json(body, ADMIN, method));
 const GRANT = { tier: 'FREELANCER', reason: 'Pilot comp' } as const;
 
@@ -129,29 +130,29 @@ describe('MUT-462 feature flags on an account', () => {
     const p = await person(h);
 
     const view = await read(await get(h, `/v1/operator/accounts/${p.id}`, op.token));
-    expect(view.account.availableFeatures).toEqual(['agent_access', 'agent_access_off', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access', 'issuing_foreign_currency',
+    expect(view.account.availableFeatures).toEqual(['agent_access', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'trial_cap_90', 'team_access', 'issuing_foreign_currency',
       // Epic MUT-2005 (saved_items, customer_reminders, quote_accept, business_papers, repeat_documents, contact_import, list_export), MUT-2057/MUT-2017 IQR (issued_iqr, iqr_reader) and MUT-2274 (how_to_pay): each flag an operator may grant.
       'saved_items', 'customer_reminders', 'quote_accept', 'business_papers', 'repeat_documents', 'contact_import', 'list_export', 'issued_iqr', 'iqr_reader', 'how_to_pay',
       // MUT-2257 (ADR-661): the review desk, granted with the reviewer role.
       'review_desk', 'budget', 'portal_nav',
     ]);
 
-    const on = await send(h, 'PUT', accountPath(p.id, 'features/agent_access'), op.token);
+    const on = await flag(h, p.id, 'agent_access', true, op.token);
     expect(on.status).toBe(200);
-    expect(await read(on)).toMatchObject({ feature: 'agent_access', granted: true });
-    expect(await read(await send(h, 'PUT', accountPath(p.id, 'features/agent_access'), op.token))).toMatchObject({ granted: false });
+    expect(await read(on)).toEqual({ feature: 'agent_access', on: true, changed: true });
+    expect(await read(await flag(h, p.id, 'agent_access', true, op.token))).toMatchObject({ changed: false });
     expect((await read(await get(h, `/v1/operator/accounts/${p.id}`, op.token))).account.features).toEqual(['agent_access']);
     expect((await h.store.features.holders('agent_access')).find((x) => x.userId === p.id)).toBeDefined();
 
-    expect(await read(await send(h, 'DELETE', accountPath(p.id, 'features/agent_access'), op.token))).toEqual({ feature: 'agent_access', revoked: true });
-    expect(await read(await send(h, 'DELETE', accountPath(p.id, 'features/agent_access'), op.token))).toEqual({ feature: 'agent_access', revoked: false });
+    expect(await read(await flag(h, p.id, 'agent_access', false, op.token))).toEqual({ feature: 'agent_access', on: false, changed: true });
+    expect(await read(await flag(h, p.id, 'agent_access', false, op.token))).toEqual({ feature: 'agent_access', on: false, changed: false });
 
     const rows = await auditOn(h, await personalOf(h, p.id), 'user.feature_');
     expect(rows.map((r) => [r.action, r.actorType, r.actorId])).toEqual([
       ['user.feature_granted', 'ADMIN', op.id],
       ['user.feature_revoked', 'ADMIN', op.id],
     ]);
-    expect(rows[0]?.metadata).toEqual({ feature: 'agent_access' });
+    expect(rows[0]?.metadata).toEqual({ feature: 'agent_access', reason: 'Trying it' });
     expect(await h.store.features.activeFor(p.id)).toEqual([]);
   });
 
@@ -159,11 +160,11 @@ describe('MUT-462 feature flags on an account', () => {
     const h = harness();
     const op = await operator(h);
     const p = await person(h);
-    const unknown = await send(h, 'PUT', accountPath(p.id, 'features/time_travel'), op.token);
+    const unknown = await flag(h, p.id, 'time_travel', true, op.token);
     expect(unknown.status).toBe(422);
     expect(await read(unknown)).toMatchObject({ error: { details: { field: 'feature' } } });
     const waiting = await pendingSignup(h);
-    const pending = await send(h, 'PUT', accountPath(waiting.userId, 'features/agent_access'), op.token);
+    const pending = await flag(h, waiting.userId, 'agent_access', true, op.token);
     expect(pending.status).toBe(409);
     expect(await read(pending)).toMatchObject({ error: { details: { reason: 'USER_PENDING_REVIEW' } } });
   });
@@ -179,8 +180,8 @@ describe('MUT-462 the console’s rules hold for every new route', () => {
     for (const [method, path, body] of [
       ['POST', accountPath(p.id, 'billing-grants'), GRANT],
       ['DELETE', accountPath(p.id, `billing-grants/${grant.id}`), undefined],
-      ['PUT', accountPath(p.id, 'features/agent_access'), undefined],
-      ['DELETE', accountPath(p.id, 'features/agent_access'), undefined],
+      ['PUT', accountPath(p.id, 'features/agent_access/state'), { on: true, reason: 'x' }],
+      ['PUT', accountPath(p.id, 'features/agent_access/state'), { on: false, reason: 'x' }],
     ] as const) {
       const res = await send(h, method, path, stale, body);
       expect(res.status, `${method} ${path}`).toBe(403);
@@ -223,7 +224,7 @@ describe('MUT-462 the console’s rules hold for every new route', () => {
     expect((await read(await get(h, '/v1/inbox', token))).error.code).toBe('SUBSCRIPTION_LAPSED');
     expect((await get(h, accountPath(p.id, 'billing-grants'), token)).status).toBe(200);
     expect((await post(h, accountPath(p.id, 'billing-grants'), token, GRANT)).status).toBe(201);
-    expect((await send(h, 'PUT', accountPath(p.id, 'features/agent_access'), token)).status).toBe(200);
+    expect((await flag(h, p.id, 'agent_access', true, token)).status).toBe(200);
   });
 });
 
@@ -272,15 +273,16 @@ describe('MUT-462 the same result as the CLI, the actor aside', () => {
     expect(await rows(viaOperator.id)).toEqual(await rows(viaAdmin.id));
   });
 
-  it('a flag on and off answers what /admin/v1/users/{id}/features answers', async () => {
+  it('a flag on and off leaves the account holding what /admin/v1/users/{id}/features leaves', async () => {
     const h = harness();
     const op = await operator(h);
     const viaAdmin = await person(h);
     const viaOperator = await person(h);
-    for (const method of ['PUT', 'PUT', 'DELETE', 'DELETE']) {
-      const admin = await read(await adminSend(h, method, `/admin/v1/users/${viaAdmin.id}/features/agent_access`));
-      const console = await read(await send(h, method, accountPath(viaOperator.id, 'features/agent_access'), op.token));
-      expect(console).toEqual(admin);
+    for (const [method, on] of [['PUT', true], ['PUT', true], ['DELETE', false], ['DELETE', false]] as const) {
+      expect((await adminSend(h, method, `/admin/v1/users/${viaAdmin.id}/features/agent_access`)).status).toBe(200);
+      const res = await h.app.request(accountPath(viaOperator.id, 'features/agent_access/state'), json({ on, reason: 'Parity' }, withSession(op.token), 'PUT'));
+      expect(res.status).toBe(200);
+      expect(await h.store.features.activeFor(viaOperator.id)).toEqual(await h.store.features.activeFor(viaAdmin.id));
     }
   });
 });
