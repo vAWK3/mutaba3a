@@ -1,3 +1,9 @@
+## 2026-12-25 - The phone navigation words are approved; `road` icon mirrored (MUT-2510, epic MUT-2509)
+- Why: Basel approved the words with the recommended choices (inbox `mut-2510-1224191323`), acceptance criterion 5.
+- Glossary: the phone navigation rows are approved; `your-year` in Hebrew is השנה שלי.
+- Added: the `road` icon (Your year on You's bar, MUT-2511), byte-identical from the phone repo.
+- Files: `docs/i18n/glossary.{md,json}`, `assets/icons/source/road.svg`, `src/components/icons/generated/{RoadIcon.tsx,index.ts}`.
+
 ## 2026-12-25 - A month handed over late reaches the accountant's lists (MUT-2527 server part, epic MUT-2509)
 - Why: the accountant's lists showed only each client's latest period, so an older month handed over late (MUT-2519) reached them by mail and push only.
 - Added: `GET /v1/clients/vat-periods` items gain `handedOver` (every earlier period waiting to be taken, oldest first); `GET /v1/clients/waiting` `vat_ready` lists each period handed over, first sent first; `canRecordIncome` on the client rows (`/v1/me`, `GET /v1/clients`): false for a book Malafat feeds.

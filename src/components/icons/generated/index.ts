@@ -108,6 +108,7 @@ export { RepeatIcon } from './RepeatIcon';
 export { RepeatRtlIcon } from './RepeatRtlIcon';
 export { ResumeIcon } from './ResumeIcon';
 export { ResumeRtlIcon } from './ResumeRtlIcon';
+export { RoadIcon } from './RoadIcon';
 export { ScanIcon } from './ScanIcon';
 export { ScheduleIcon } from './ScheduleIcon';
 export { SearchIcon } from './SearchIcon';

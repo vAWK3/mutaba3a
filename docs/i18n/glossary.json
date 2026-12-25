@@ -73,7 +73,7 @@
     },
     "section": "Brand and places",
     "personal": "shared",
-    "note": "Portal pill word and the phone's bar. The phone help says ראשי for the phone (MUT-2509; replaces its בית). Draft until Basel approves (inbox mut-2510-1224191323)."
+    "note": "Portal pill word and the phone's bar. The phone help says ראשי for the phone (MUT-2509; replaces its בית). Approved by Basel, 2026-12-25 (inbox mut-2510-1224191323)."
   },
   {
     "id": "needs-you",
@@ -93,7 +93,7 @@
       "he": []
     },
     "section": "Brand and places",
-    "note": "One name on the phone for Home's first section and the page behind the bell (MUT-2509): what only the person can move. Not Pending (someone else's answer) and not To-dos (MUT-2047, draft). Until `phone_nav` is on, the app says Needs you / يحتاجك. Draft until Basel approves (inbox mut-2510-1224191323)."
+    "note": "One name on the phone for Home's first section and the page behind the bell (MUT-2509): what only the person can move. Not Pending (someone else's answer) and not To-dos (MUT-2047, draft). Until `phone_nav` is on, the app says Needs you / يحتاجك. Approved by Basel, 2026-12-25 (inbox mut-2510-1224191323)."
   },
   {
     "id": "quick-actions",
@@ -7866,7 +7866,7 @@
     "id": "your-year",
     "en": "Your year",
     "ar": "سنتك",
-    "he": "השנה שלך",
+    "he": "השנה שלי",
     "register": "common",
     "official": "none: MUT-2445",
     "replaces": {
@@ -7881,7 +7881,7 @@
     },
     "section": "You and goals (MUT-2445)",
     "personal": "shared",
-    "note": "The next 12 months and the income that covers them. Approved by Basel, 2026-12-24. Open (MUT-2509): the phone's bar proposes השנה שלי in Hebrew (inbox mut-2510-1224191323)."
+    "note": "The next 12 months and the income that covers them. Approved by Basel, 2026-12-24. Hebrew is השנה שלי (was השנה שלך), approved by Basel, 2026-12-25 (inbox mut-2510-1224191323)."
   },
   {
     "id": "safety-cushion",
@@ -7922,7 +7922,7 @@
       "he": []
     },
     "section": "Phone navigation (MUT-2509)",
-    "note": "You's first place on the bar. Draft until Basel approves (inbox mut-2510-1224191323)."
+    "note": "You's first place on the bar. Approved by Basel, 2026-12-25 (inbox mut-2510-1224191323)."
   },
   {
     "id": "nav-events",
@@ -7942,7 +7942,7 @@
       "he": []
     },
     "section": "Phone navigation (MUT-2509)",
-    "note": "You's place on the bar; the plural of event. Draft until Basel approves (inbox mut-2510-1224191323)."
+    "note": "You's place on the bar; the plural of event. Approved by Basel, 2026-12-25 (inbox mut-2510-1224191323)."
   },
   {
     "id": "waiting-news",
@@ -7962,7 +7962,7 @@
       "he": []
     },
     "section": "Phone navigation (MUT-2509)",
-    "note": "The Waiting for you filter for what needs no answer. Draft until Basel approves (inbox mut-2510-1224191323)."
+    "note": "The Waiting for you filter for what needs no answer. Approved by Basel, 2026-12-25 (inbox mut-2510-1224191323)."
   },
   {
     "id": "add-scan-receipt",
@@ -7982,7 +7982,7 @@
       "he": []
     },
     "section": "Phone navigation (MUT-2509)",
-    "note": "On the + menu. Draft until Basel approves (inbox mut-2510-1224191323)."
+    "note": "On the + menu. Approved by Basel, 2026-12-25 (inbox mut-2510-1224191323)."
   },
   {
     "id": "add-record-by-hand",
@@ -8002,7 +8002,7 @@
       "he": []
     },
     "section": "Phone navigation (MUT-2509)",
-    "note": "On the + menu; holding + opens it. Draft until Basel approves (inbox mut-2510-1224191323)."
+    "note": "On the + menu; holding + opens it. Approved by Basel, 2026-12-25 (inbox mut-2510-1224191323)."
   },
   {
     "id": "add-goal",
@@ -8022,7 +8022,7 @@
       "he": []
     },
     "section": "Phone navigation (MUT-2509)",
-    "note": "On You's + menu. Draft until Basel approves (inbox mut-2510-1224191323)."
+    "note": "On You's + menu. Approved by Basel, 2026-12-25 (inbox mut-2510-1224191323)."
   },
   {
     "id": "business-books",
@@ -8042,7 +8042,7 @@
       "he": []
     },
     "section": "Phone navigation (MUT-2509)",
-    "note": "A row of the Business page. Books by month: الدفاتر حسب الشهر, ספרים לפי חודש. Draft until Basel approves (inbox mut-2510-1224191323)."
+    "note": "A row of the Business page. Books by month: الدفاتر حسب الشهر, ספרים לפי חודש. Approved by Basel, 2026-12-25 (inbox mut-2510-1224191323)."
   },
   {
     "id": "business-people",
@@ -8062,7 +8062,7 @@
       "he": []
     },
     "section": "Phone navigation (MUT-2509)",
-    "note": "A row of the Business page. Draft until Basel approves (inbox mut-2510-1224191323)."
+    "note": "A row of the Business page. Approved by Basel, 2026-12-25 (inbox mut-2510-1224191323)."
   },
   {
     "id": "business-set-up",
@@ -8082,7 +8082,7 @@
       "he": []
     },
     "section": "Phone navigation (MUT-2509)",
-    "note": "A group of the Business page. Draft until Basel approves (inbox mut-2510-1224191323)."
+    "note": "A group of the Business page. Approved by Basel, 2026-12-25 (inbox mut-2510-1224191323)."
   },
   {
     "id": "add-a-business",
@@ -8102,6 +8102,6 @@
       "he": []
     },
     "section": "Phone navigation (MUT-2509)",
-    "note": "In the switcher. The plural of business is مصالح, never الأعمال. Draft until Basel approves (inbox mut-2510-1224191323)."
+    "note": "In the switcher. The plural of business is مصالح, never الأعمال. Approved by Basel, 2026-12-25 (inbox mut-2510-1224191323)."
   }
 ]
