@@ -71,6 +71,12 @@ describe('moments catalog', () => {
     ]);
   });
 
+  it('MUT-2526: the approval loop’s two endings are phone-only, never interrupting, detected by the phone', () => {
+    for (const id of ['notice.expense_sent', 'notice.approvals_cleared']) {
+      expect(MOMENTS_CATALOG.moments.find((m) => m.id === id)).toMatchObject({ class: 'service', surfaces: ['phone'], interrupting: false, source: { kind: 'client' } });
+    }
+  });
+
   it('MUT-2381: the marketing-email ask is a consent moment of the sign-up flow, never decided by the server alone', () => {
     const entry = MOMENTS_CATALOG.moments.find((m) => m.id === 'ask.marketing_email')!;
     expect([entry.class, entry.surfaces, serverDecides(entry)]).toEqual(['consent', ['phone', 'portal'], false]);
