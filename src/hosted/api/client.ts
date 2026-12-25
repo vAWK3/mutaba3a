@@ -1599,8 +1599,8 @@ export const api = {
   project: (profileId: string, projectId: string) => request<Project>('GET', `/v1/projects/${encodeURIComponent(projectId)}`, { profileId }),
   updateProject: (profileId: string, projectId: string, body: UpdateProjectRequest, version: number) =>
     request<Project>('PATCH', `/v1/projects/${encodeURIComponent(projectId)}`, { profileId, body, ifMatchVersion: String(version) }),
-  archiveProject: (profileId: string, projectId: string) => request<Project>('POST', `/v1/projects/${encodeURIComponent(projectId)}/archive`, { profileId }),
-  unarchiveProject: (profileId: string, projectId: string) => request<Project>('POST', `/v1/projects/${encodeURIComponent(projectId)}/unarchive`, { profileId }),
+  archiveProject: (profileId: string, projectId: string, idempotencyKey: string) => request<Project>('POST', `/v1/projects/${encodeURIComponent(projectId)}/archive`, { profileId, idempotencyKey }),
+  unarchiveProject: (profileId: string, projectId: string, idempotencyKey: string) => request<Project>('POST', `/v1/projects/${encodeURIComponent(projectId)}/unarchive`, { profileId, idempotencyKey }),
   deleteProject: (profileId: string, projectId: string) => request<void>('DELETE', `/v1/projects/${encodeURIComponent(projectId)}`, { profileId }),
   projectSummary: (profileId: string, projectId: string) =>
     request<ProjectSummaryResponse>('GET', `/v1/summaries/projects/${encodeURIComponent(projectId)}`, { profileId }),
@@ -1916,7 +1916,8 @@ export const api = {
     request<StatementRead>('PUT', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/choices`, { profileId, body, ifMatchVersion: String(version) }),
   confirmStatement: (profileId: string, readId: string, idempotencyKey: string) =>
     request<StatementConfirmResult>('POST', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/confirm`, { profileId, idempotencyKey }),
-  undoStatement: (profileId: string, readId: string) => request<StatementRead>('POST', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/confirm/undo`, { profileId }),
+  undoStatement: (profileId: string, readId: string, idempotencyKey: string) =>
+    request<StatementRead>('POST', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/confirm/undo`, { profileId, idempotencyKey }),
   statementFile: (profileId: string, readId: string, disposition: 'inline' | 'attachment' = 'inline') =>
     request<StatementFileLink>('GET', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/file`, { profileId, query: { disposition } }),
   statementThumbnail: (profileId: string, readId: string) => request<StatementFileLink>('GET', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/thumbnail`, { profileId }),
@@ -1982,11 +1983,11 @@ export const api = {
   /** MUT-1424: a bill's payments with their cheques (reversed ones too, newest first). */
   billPaymentsOf: (profileId: string, billId: string, signal?: AbortSignal) => request<Get<'/v1/bill-payments'>>('GET', '/v1/bill-payments', { profileId, query: { billId, limit: 100 }, signal }),
   /** MUT-1623 G6: cheque details for a CHEQUE bill payment saved without them; If-Match is that bill payment's version. */
-  attachChequeToBillPayment: (profileId: string, body: ChequeInput, billPaymentId: string, version: number) =>
-    request<Cheque>('POST', '/v1/cheques', { profileId, body: { ...body, billPaymentId }, ifMatchVersion: String(version) }),
+  attachChequeToBillPayment: (profileId: string, body: ChequeInput, billPaymentId: string, version: number, idempotencyKey: string) =>
+    request<Cheque>('POST', '/v1/cheques', { profileId, body: { ...body, billPaymentId }, ifMatchVersion: String(version), idempotencyKey }),
   /** MUT-1827 (G6): cheque details for a CHEQUE expense saved without them; If-Match is that expense's version. */
-  attachChequeToExpense: (profileId: string, body: ChequeInput, expenseId: string, version: number) =>
-    request<Cheque>('POST', '/v1/cheques', { profileId, body: { ...body, expenseId }, ifMatchVersion: String(version) }),
+  attachChequeToExpense: (profileId: string, body: ChequeInput, expenseId: string, version: number, idempotencyKey: string) =>
+    request<Cheque>('POST', '/v1/cheques', { profileId, body: { ...body, expenseId }, ifMatchVersion: String(version), idempotencyKey }),
   payablesSummary: (profileId: string, query: Query<'/v1/summaries/payables'> = {}) => request<PayablesSummary>('GET', '/v1/summaries/payables', { profileId, query }),
 
   // Linked papers (MUT-2175, ADR-643): papers from outside MTB3A beside an issued document, a bill or an expense; 404 while LINKED_PAPERS is off.

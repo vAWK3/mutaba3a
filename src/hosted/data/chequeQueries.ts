@@ -1,3 +1,4 @@
+import { useAttemptKey } from './attemptKey';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type BillPayment, type BounceChequeRequest, type Cheque, type ChequeAction, type ChequeInput, type ChequeBundleRequest, type ChequeDirection, type ChequeIntake, type ChequeRow, type ConfirmChequeIntakeRequest } from '../api/client';
 import { useMeOrNull, profileKey } from '../session/me';
@@ -134,9 +135,11 @@ export function useBillPaymentCheques(profileId: string, billId: string, enabled
 /** "Add cheque details" on an older CHEQUE payment: records the cheque on it (the cheque lists and the bill refetch). */
 export function useAttachBillPaymentCheque(profileId: string) {
   const queryClient = useQueryClient();
+  const attempt = useAttemptKey();
   return useMutation({
-    mutationFn: ({ billPaymentId, cheque, version }: { billPaymentId: string; cheque: ChequeInput; version: number }): Promise<Cheque> => api.attachChequeToBillPayment(profileId, cheque, billPaymentId, version),
+    mutationFn: ({ billPaymentId, cheque, version }: { billPaymentId: string; cheque: ChequeInput; version: number }): Promise<Cheque> => api.attachChequeToBillPayment(profileId, cheque, billPaymentId, version, attempt.keyFor({ cheque, version })),
     onSuccess: () => {
+      attempt.succeeded();
       void queryClient.invalidateQueries({ queryKey: chequesKey(profileId) });
       void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'bills') });
       void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'bill') });
@@ -147,9 +150,11 @@ export function useAttachBillPaymentCheque(profileId: string) {
 /** MUT-1827: "Add cheque details" on an older CHEQUE expense (paid directly): records the cheque on it (the cheque lists and the expense refetch). */
 export function useAttachExpenseCheque(profileId: string) {
   const queryClient = useQueryClient();
+  const attempt = useAttemptKey();
   return useMutation({
-    mutationFn: ({ expenseId, cheque, version }: { expenseId: string; cheque: ChequeInput; version: number }): Promise<Cheque> => api.attachChequeToExpense(profileId, cheque, expenseId, version),
+    mutationFn: ({ expenseId, cheque, version }: { expenseId: string; cheque: ChequeInput; version: number }): Promise<Cheque> => api.attachChequeToExpense(profileId, cheque, expenseId, version, attempt.keyFor({ cheque, version })),
     onSuccess: () => {
+      attempt.succeeded();
       void queryClient.invalidateQueries({ queryKey: chequesKey(profileId) });
       void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'expense') });
       void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'expenses') });

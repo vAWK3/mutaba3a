@@ -6641,7 +6641,7 @@ model Form101Invitation {
   @@map("form101_invitations")
 }
 
-/// MUT-1060 (epic MUT-1055, ADR-432): one books-check run over one profile. `trigger` BATCH | ON_DEMAND | MONTH_CLOSE,
+/// MUT-1060 (epic MUT-1055, ADR-432): one books-check run over one profile. `trigger` BATCH | ON_DEMAND | MONTH_CLOSE | ON_FILING,
 /// `status` RUNNING | DONE | FAILED (closed in code). `counts` = `{ byRule, exact, suggested, fxSkipped }`: numbers only,
 /// never amounts or names. One run per upload batch: the partial unique index on (organizationId, uploadBatchId) WHERE
 /// uploadBatchId IS NOT NULL is raw SQL in the migration (Prisma can't express a partial index).

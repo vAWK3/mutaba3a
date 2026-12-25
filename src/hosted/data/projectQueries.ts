@@ -72,8 +72,8 @@ export function useSaveProject(profileId: string) {
 export function useProjectLifecycle(profileId: string) {
   const queryClient = useQueryClient();
   const done = () => invalidateProjects(queryClient, profileId);
-  const archive = useMutation({ mutationFn: (id: string) => api.archiveProject(profileId, id), onSuccess: done });
-  const unarchive = useMutation({ mutationFn: (id: string) => api.unarchiveProject(profileId, id), onSuccess: done });
+  const archive = useMutation({ mutationFn: (id: string) => api.archiveProject(profileId, id, crypto.randomUUID()), onSuccess: done });
+  const unarchive = useMutation({ mutationFn: (id: string) => api.unarchiveProject(profileId, id, crypto.randomUUID()), onSuccess: done });
   const remove = useMutation({ mutationFn: (id: string) => api.deleteProject(profileId, id), onSuccess: done });
   return { archive, unarchive, remove };
 }

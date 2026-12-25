@@ -188,7 +188,7 @@ export function useConfirmStatement(profileId: string, readId: string, fromClaud
 export function useUndoStatement(profileId: string, readId: string, fromClaude = false) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => api.undoStatement(profileId, readId),
+    mutationFn: () => api.undoStatement(profileId, readId, crypto.randomUUID()),
     onSuccess: (read) => {
       queryClient.setQueryData(statementsKey(profileId, 'one', readId), read);
       invalidateAfterBooksChange(queryClient, profileId);
