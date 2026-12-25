@@ -15,6 +15,7 @@ import { test as base, expect, type BrowserContext, type Page } from '@playwrigh
 import { interceptPosthog, type AnalyticsSpy } from './posthog';
 import { interceptSentry, type CrashReportSpy } from './sentry';
 import { answerLanding } from './landing';
+import { releaseSwitches } from './releaseSwitches';
 import { answerSignupDoor, type SignupDoor } from './signupDoor';
 import { answerPartnerTermsStatus, type PartnerTermsStatusStub } from './partnerTermsStatus';
 import { CURRENT_PARTNER_TERMS } from '../../server/src/partners/terms';
@@ -189,6 +190,23 @@ function clientIpFor(testId: string, retry: number): string {
   return `10.${(h >>> 16) & 255}.${(h >>> 8) & 255}.${(h & 253) + 1}`;
 }
 
+/** The stubbed portal's flows run with the features production will have after the release (releaseSwitches.ts). */
+const RELEASE_SWITCHES = releaseSwitches();
+
+/** Runs in the page: adds the features to every answered `GET` and `PATCH /v1/me`. */
+function turnOnSwitches(switches: string[]) {
+  const send = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const response = await send(input, init);
+    const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+    if (url.pathname !== '/v1/me' || !response.ok) return response;
+    const body = await response.clone().json().catch(() => null);
+    if (!Array.isArray(body?.user?.features)) return response;
+    body.user.features = [...new Set([...body.user.features, ...switches])];
+    return new Response(JSON.stringify(body), { status: response.status, headers: response.headers });
+  };
+}
+
 export const test = base.extend<{ persona: string | null; step: Step; analytics: AnalyticsSpy; crashReports: CrashReportSpy; signupDoor: SignupDoor | null; partnerTermsStatus: PartnerTermsStatusStub | null; landing: void }>({
   persona: [null, { option: true }],
 
@@ -248,11 +266,17 @@ export const test = base.extend<{ persona: string | null; step: Step; analytics:
 
   context: async ({ context, persona }, use, testInfo) => {
     await context.addInitScript(OVERLAY);
+    if (RELEASE_SWITCHES.length && appOfProject(testInfo.project.name) === 'portal') await context.addInitScript(turnOnSwitches, RELEASE_SWITCHES);
     if (persona) await restoreSessionStorage(context, appOfProject(testInfo.project.name), persona);
     await use(context);
   },
 
   page: async ({ page }, use, testInfo) => {
+    // QA_PAGE_ERRORS=1: print what the page threw, for finding why a flow met "This page stopped working".
+    if (process.env.QA_PAGE_ERRORS) {
+      page.on('pageerror', (error) => console.log(`[page error] ${testInfo.title}: ${error.stack ?? error.message}`));
+      page.on('console', (message) => message.type() === 'error' && console.log(`[page console] ${testInfo.title}: ${message.text().slice(0, 1200)}`));
+    }
     testInfo.annotations.push({ type: 'qa-video-start', description: String(Date.now()) });
     let current = '';
     page.on('load', () => {

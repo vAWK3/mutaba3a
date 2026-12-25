@@ -26,7 +26,7 @@ test('What waits for approval is one row that opens To approve', { tag: '@portal
 
   await step('Press the approval row', async () => {
     await page.getByRole('button', { name: /2 expenses wait for approval/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${FIRM}/expenses/approve$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${FIRM}/waiting\\?filter=approve$`));
     await expect(page.getByTestId('approval-row')).toHaveCount(2);
   });
 });

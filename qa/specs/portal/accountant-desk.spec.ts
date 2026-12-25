@@ -628,7 +628,7 @@ test('The office Team shows each member’s managed clients; staff see the list 
 
 /** MUT-2574 (ADR-395 d2): the owner's switch on the Team page, and what the staff member sees of a client's payroll before, with and after it. */
 test('Office staff open clients’ payroll only while an office owner allows it', { tag: '@portal.accountant-desk.staff-payroll' }, async ({ page, step }) => {
-  const OWNER_ID = '99999999-9999-4999-8999-999999999999';
+  const OWNER_ID = '99999999-9999-4999-8999-999999999998';
   const allowed = new Set<string>();
   const payroll = new PayrollApi({ employees: [SAMER] });
   payroll.clientId = RANA.profileId;
@@ -650,7 +650,7 @@ test('Office staff open clients’ payroll only while an office owner allows it'
     await expect(desk).toContainText(RANA.name);
     await expect(payslips).toHaveCount(0);
     await page.goto(`${book}?view=payroll`);
-    await expect(page.getByRole('radio', { name: 'Entries' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Entries' })).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Payroll' })).toHaveCount(0);
   });
 
@@ -693,7 +693,7 @@ test('Office staff open clients’ payroll only while an office owner allows it'
   await step('As staff, payroll is gone from the book', async () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await as('BOOKKEEPER').open(page, `${book}?view=payroll`, 'en');
-    await expect(page.getByRole('radio', { name: 'Entries' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Entries' })).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Payroll' })).toHaveCount(0);
   });
 });
