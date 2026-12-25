@@ -1939,6 +1939,8 @@ export const AccountantClientSchema = z
     needsPlan: z.boolean(),
     /** MUT-1725 (ADR-512 d5): the office records and amends in this client's books (the owner's switch in Sharing); false on an ended row. Present only while ACCOUNTANT_WRITE is on. Additive since 1.388.0-mut1725. */
     canWrite: z.boolean().optional(),
+    /** MUT-2527: money received may be recorded here with no client named: `canWrite`, and Malafat is not the writer of record. Present only while ACCOUNTANT_WRITE is on. Additive since 1.615.0-mut2527. */
+    canRecordIncome: z.boolean().optional(),
   })
   .openapi('AccountantClient');
 
@@ -6522,6 +6524,7 @@ export const ExpenseReceiptSchema = z
     status: AttachmentStatusSchema,
     scanStatus: ScanStatusSchema.optional(),
     filingStatus: ReceiptFilingStatusSchema,
+    unassigned: z.literal(true).optional().openapi({ description: 'MUT-2547: set while the person has said they don’t know whose file this is. It is on Unassigned and not To review, though `filingStatus` stays TO_REVIEW. Since 1.613.0-mut2455.' }),
     receivedOn: IsoDateSchema,
     suggested: ReceiptSuggestionSchema.nullable(),
     approved: ApprovedReceiptFieldsSchema.nullable(),
@@ -10131,6 +10134,8 @@ export const ClientVatPeriodsResponseSchema = z
         /** MUT-603: the owner's records day of the month after a period (1..28); null = 15. Additive since 1.244.0-mut603. */
         recordsDueDay: z.number().int().min(1).max(28).nullable(),
         period: VatPeriodViewSchema.nullable(),
+        /** MUT-2527: periods before `period` the client handed over and you have not taken, the oldest first; review each by its own key. Additive since 1.615.0-mut2527. */
+        handedOver: z.array(VatPeriodViewSchema).optional(),
         /** MUT-1323: the latest ended period whose detailed VAT report (PCN874) you may download for this client. Additive since 1.420.0-mut1323. */
         vatDetailed: VatDetailedPeriodSchema.nullable().optional(),
       }),

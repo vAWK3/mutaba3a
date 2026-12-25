@@ -15,6 +15,8 @@ export function useNotificationTitle(): (item: NotificationItem) => string {
     // MUT-2525: counts only; never an amount or the reason
     if (item.reminderKind === 'approvals_waiting') return tp('hosted.notifications.reminder.approvals_waiting', item.count ?? 1);
     if (item.reminderKind === 'expense_decided') return item.decision === 'REJECTED' ? t('hosted.notifications.reminder.expense_returned') : tp('hosted.notifications.reminder.expense_approved', item.count ?? 1);
+    // MUT-2523: how many arrived, never a supplier or an amount
+    if (item.reminderKind === 'invoices_arrived') return tp('hosted.notifications.reminder.invoices_arrived', item.count ?? 1);
     // period_ready goes to the accountant: the client is the row's profile (Basel's line, 2026-12-16)
     if (isReminderKind(item.reminderKind)) return t(`hosted.notifications.reminder.${item.reminderKind}`, { accountant, quote: accountant, client: isolate(item.profileName ?? '') });
     return '';

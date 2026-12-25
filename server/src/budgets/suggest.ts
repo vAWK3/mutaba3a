@@ -20,6 +20,8 @@ export const RICH_MONTHS = 3;
 const YEARLY_BY_NATURE: ReadonlySet<string> = new Set(['insurance', 'professional_liability_insurance', 'professional_association_fees']);
 
 export interface DatedSpent extends SpentRow {
+  /** The expense it is; a supplier credit has none. */
+  id?: string;
   occurredOn: string;
   vendorId: string | null;
 }
@@ -150,7 +152,7 @@ function intervalOf(paid: ReadonlyArray<[IsoMonth, bigint]>): number | null {
 }
 
 /** Every value within `percent` of the largest. */
-function alike(values: readonly bigint[], percent: number): boolean {
+export function alike(values: readonly bigint[], percent: number): boolean {
   const max = values.reduce((a, b) => (a > b ? a : b));
   return values.every((v) => v * 100n >= max * BigInt(100 - percent));
 }
@@ -177,19 +179,19 @@ export function repeatingCosts(spent: readonly DatedSpent[], currentMonth: IsoMo
   return out;
 }
 
-function grouped<T>(rows: readonly T[], key: (row: T) => string): T[][] {
+export function grouped<T>(rows: readonly T[], key: (row: T) => string): T[][] {
   const groups = new Map<string, T[]>();
   for (const row of rows) groups.set(key(row), [...(groups.get(key(row)) ?? []), row]);
   return [...groups.values()];
 }
 
-function byMonth<T extends { amountMinor: bigint }>(rows: readonly T[], date: (row: T) => string): Map<IsoMonth, bigint> {
+export function byMonth<T extends { amountMinor: bigint }>(rows: readonly T[], date: (row: T) => string): Map<IsoMonth, bigint> {
   const sums = new Map<IsoMonth, bigint>();
   for (const row of rows) sums.set(monthOf(date(row)), (sums.get(monthOf(date(row))) ?? 0n) + row.amountMinor);
   return sums;
 }
 
-function monthsBetween(from: IsoMonth, to: IsoMonth): number {
+export function monthsBetween(from: IsoMonth, to: IsoMonth): number {
   return (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
 }
 
@@ -199,7 +201,7 @@ function monthsSince(months: readonly IsoMonth[], currentMonth: IsoMonth): numbe
 }
 
 /** The `n` full months before `currentMonth`, oldest first. */
-function lastMonths(currentMonth: IsoMonth, n: number): IsoMonth[] {
+export function lastMonths(currentMonth: IsoMonth, n: number): IsoMonth[] {
   return Array.from({ length: n }, (_, i) => addMonths(currentMonth, i - n));
 }
 
@@ -210,7 +212,7 @@ export function median(values: readonly bigint[]): bigint {
 }
 
 /** The median as a person would say it: exact when every month is the same, else to the nearest 10 (1 below 100). */
-function rounded(values: readonly bigint[], currency: string): bigint {
+export function rounded(values: readonly bigint[], currency: string): bigint {
   const middle = median(values);
   if (values.every((v) => v === middle)) return middle;
   const unit = 10n ** BigInt(currencyExponent(currency as Currency));

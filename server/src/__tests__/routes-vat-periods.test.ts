@@ -208,7 +208,25 @@ describe('GET /v1/clients/vat-periods', () => {
     const one = body.items.find((i: { profileId: string }) => i.profileId === profileId);
     const two = body.items.find((i: { profileId: string }) => i.profileId === second);
     expect(one).toMatchObject({ kind: 'BIMONTHLY', chosenKind: 'BIMONTHLY', period: { periodKey: KEY, state: 'OPEN' } });
-    expect(two).toEqual({ profileId: second, kind: 'NONE', chosenKind: null, setBy: null, recordsDueDay: null, vatDetailed: null, period: null });
+    expect(two).toEqual({ profileId: second, kind: 'NONE', chosenKind: null, setBy: null, recordsDueDay: null, vatDetailed: null, period: null, handedOver: [] });
+  });
+
+  it('MUT-2527: earlier periods handed over are listed beside the latest one, the oldest first, until each is taken', async () => {
+    const { h, owner, profileId, accountant } = await setup();
+    for (const key of ['2026-B3', '2026-B4', '2026-B2']) {
+      await h.store.vatPeriods.announce({ organizationId: profileId, periodKey: key, at: new Date('2026-05-01T00:00:00Z'), followUpDueAt: null });
+    }
+    await announce(h, profileId);
+    for (const key of ['2026-B4', '2026-B3', KEY]) expect((await call(h, 'POST', `/v1/profiles/${profileId}/vat-periods/${key}/done`, owner, {})).status).toBe(200);
+    const item = async () => (await read(await call(h, 'GET', '/v1/clients/vat-periods', accountant))).items[0];
+    const first = await item();
+    expect(first.period).toMatchObject({ periodKey: KEY, state: 'CLIENT_DONE' });
+    expect(first.handedOver.map((p: { periodKey: string; state: string }) => [p.periodKey, p.state])).toEqual([
+      ['2026-B3', 'CLIENT_DONE'],
+      ['2026-B4', 'CLIENT_DONE'],
+    ]);
+    expect((await call(h, 'POST', `/v1/clients/${profileId}/vat-periods/2026-B3/review`, accountant, { decision: 'CONFIRMED' })).status).toBe(200);
+    expect((await item()).handedOver.map((p: { periodKey: string }) => p.periodKey)).toEqual(['2026-B4']);
   });
 
   it('lists only your own clients, and none once access ended', async () => {

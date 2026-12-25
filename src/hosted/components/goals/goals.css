@@ -1,0 +1,72 @@
+/* MUT-2461: goals. Tokens only; logical properties, so right-to-left mirrors. The pictures never mirror. */
+.hp-goals { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-areas: "main facts" "all facts"; grid-template-rows: auto 1fr; gap: var(--space-6); align-items: start; }
+.hp-goals-main { grid-area: main; }
+.hp-goals-facts { grid-area: facts; }
+.hp-goals-all { grid-area: all; }
+.hp-goals h2, .hp-goals h3 { margin: 0; }
+.hp-goals h3 { font-size: inherit; }
+.hp-goals section > h2 { margin-block: var(--space-4) var(--space-2); }
+.hp-goal-pic { display: block; position: relative; inline-size: 100%; }
+.hp-goal-art { display: block; position: relative; overflow: hidden; aspect-ratio: 320 / 200; border-radius: var(--radius-lg); }
+.hp-goal-art svg, .hp-goal-seal svg { display: block; inline-size: 100%; block-size: 100%; }
+.hp-goal-colour { position: absolute; inset: 0; clip-path: inset(calc(100% - var(--goal-level)) 0 0 0); }
+.hp-goal-expected { position: absolute; inset-inline: 0; inset-block-end: var(--goal-expected); border-block-end: 2px dashed var(--text); }
+.hp-goal-expected > span { position: absolute; inset-inline-start: var(--space-2); inset-block-end: var(--space-1); padding: var(--space-0-5) var(--space-2); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: var(--text-label); }
+.hp-goal-expected-under > span { inset-block: var(--space-1) auto; }
+/* The seal is drawn on a taller canvas (220 on 200), so it hangs over the picture's lower edge */
+.hp-goal-pic-reached { padding-block-end: 6.25%; }
+.hp-goal-seal { position: absolute; inset: 0; }
+.hp-goal-ask { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-goal-month, .hp-goal-reached, .hp-goal-still { display: grid; gap: var(--space-2); margin-block-start: var(--space-4); }
+.hp-goal-reached p, .hp-goal-still p { margin: 0; }
+.hp-goal-still { padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-2); }
+.hp-goal-behind { min-block-size: 44px; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-md); background: var(--warning-subtle); color: var(--warning); font: inherit; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+.hp-goal-answered { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0; min-block-size: 44px; }
+.hp-goals-main > .hp-goal-answered { margin-block-start: var(--space-4); }
+.hp-goal-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.hp-goal-head h2 { min-inline-size: 0; overflow-wrap: anywhere; }
+.hp-goal-state, .hp-goal-for, .hp-goal-takes { margin: var(--space-1) 0 var(--space-3); color: var(--muted); }
+.hp-goal-kv { margin: var(--space-3) 0; }
+.hp-goal-kv > div { display: flex; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-2); border-block-end: 1px solid var(--border); }
+.hp-goal-kv dt { color: var(--muted); }
+.hp-goal-kv dd { margin: 0; font-weight: var(--weight-medium); }
+.hp-goal-whatif { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-2) var(--space-3); margin-block: var(--space-5); }
+.hp-goal-whatif h3, .hp-goal-whatif output { grid-column: 1 / -1; }
+.hp-goal-whatif input { inline-size: 100%; min-block-size: 44px; accent-color: var(--accent); }
+.hp-goal-history { margin-block: var(--space-5) var(--space-4); }
+.hp-goal-history ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
+.hp-goal-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3); min-block-size: 44px; border-block-end: 1px solid var(--border); }
+.hp-goal-kinds { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--space-3); }
+.hp-goal-tile { display: grid; gap: var(--space-1); inline-size: 100%; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); font: inherit; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+.hp-goal-tile small { color: var(--muted); }
+.hp-goal-tile[aria-current] { border-color: var(--accent); }
+.hp-goal-ways { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-2); }
+.hp-goal-way { display: grid; gap: var(--space-1); inline-size: 100%; min-block-size: 44px; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.hp-goal-way b { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.hp-goal-way > span { color: var(--muted); }
+.hp-goal-expense { grid-template-columns: minmax(0, 1fr) auto; }
+.hp-goal-tile:hover, .hp-goal-way:hover { background: var(--surface-hover); }
+.hp-goal-tile:focus-visible, .hp-goal-way:focus-visible, .hp-goal-behind:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); }
+.hp-empty > .hp-goal-pic { max-inline-size: 20rem; margin-inline: auto; }
+.drawer-body .hp-goal-pic { margin-block-end: var(--space-1); }
+@media (max-width: 760px) {
+  .hp-goals { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "facts" "all"; grid-template-rows: none; gap: var(--space-5); }
+}
+
+/* MUT-2455: You's Home. Two equal columns, one where the page is narrow. */
+.hp-home-you { display: block; }
+.hp-home-you-col { display: flex; flex-direction: column; gap: var(--space-5); min-inline-size: 0; }
+.hp-home-you-col + .hp-home-you-col { margin-block-start: var(--space-5); }
+.hp-home-you-goal { display: grid; gap: var(--space-1); color: var(--text); text-decoration: none; border-radius: var(--radius-lg); }
+.hp-home-you-name { margin-block-start: var(--space-1); font-size: var(--text-title); font-weight: var(--weight-bold); overflow-wrap: anywhere; }
+.hp-home-you-state { color: var(--muted); }
+.hp-home-you-others { margin-block-start: var(--space-5); }
+.hp-home-you-others ul { list-style: none; margin: 0; }
+.hp-home-you-other { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-block-size: 44px; padding-block: var(--space-2); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.hp-home-you-goal:focus-visible, .hp-home-you-other:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); }
+.hp-home-you-first { display: grid; justify-items: start; gap: var(--space-3); }
+.hp-home-you-first > p { margin: 0; }
+@media (min-width: 1000px) {
+  .hp-home-you { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); align-items: start; }
+  .hp-home-you-col + .hp-home-you-col { margin-block-start: 0; }
+}

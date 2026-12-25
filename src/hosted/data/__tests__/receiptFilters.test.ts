@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseReceiptsPage } from '../filters';
-import { anyFilterProps, filterProps, hasAnyFilter, hasDateFilter, receiptListFilters, withoutFilters } from '../receiptFilters';
+import { anyFilterProps, filterProps, hasAnyFilter, hasDateFilter, receiptListFilters, receiptStatusKey, withoutFilters } from '../receiptFilters';
 
 /** MUT-1334: the Receipts page's URL model and its mapping to GET /v1/receipts' filters. */
 describe('parseReceiptsPage', () => {
@@ -48,4 +48,10 @@ describe('filter state helpers', () => {
   it('Clear filters keeps the tab and the open drawers', () => {
     expect(withoutFilters({ status: 'all', move: 'x', inv: 'none', added: 'thisYear', sort: 'invoice_asc', invFrom: '2026-01-01' })).toEqual({ status: 'all', move: 'x' });
   });
+});
+
+it('a file nobody recognised is Unassigned, not To review (MUT-2547)', () => {
+  expect(receiptStatusKey({ filingStatus: 'FILED' })).toBe('hosted.receipts.status.filed');
+  expect(receiptStatusKey({ filingStatus: 'TO_REVIEW' })).toBe('hosted.receipts.status.to_review');
+  expect(receiptStatusKey({ filingStatus: 'TO_REVIEW', unassigned: true })).toBe('hosted.nav.places.unassigned');
 });

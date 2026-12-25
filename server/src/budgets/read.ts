@@ -19,7 +19,7 @@ export async function readMoney(store: LedgerStore, organizationId: string, from
     store.refunds.list(organizationId, { from, to }),
   ]);
   return {
-    spent: withSpendCredits(expenses, credits).map((r) => ({ currency: r.currency, amountMinor: r.amountMinor, occurredOn: r.occurredOn, categoryId: r.categoryId, projectId: r.projectId, vendorId: r.vendorId, credit: 'credit' in r })),
+    spent: withSpendCredits(expenses, credits).map((r) => ({ ...('credit' in r ? {} : { id: r.id }), currency: r.currency, amountMinor: r.amountMinor, occurredOn: r.occurredOn, categoryId: r.categoryId, projectId: r.projectId, vendorId: r.vendorId, credit: 'credit' in r })),
     received: [
       ...payments.map((p) => ({ currency: p.currency, amountMinor: p.amountMinor, receivedOn: p.receivedOn, customerId: p.customerId, projectId: p.projectId })),
       ...refunds.map((r) => ({ currency: r.currency, amountMinor: -r.amountMinor, receivedOn: r.refundedOn, customerId: r.customerId, projectId: null, refund: true })),

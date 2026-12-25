@@ -101,6 +101,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/settings/SettingsPage.tsx': { ltr: 1, auto: 1 }, // MUT-425: the account's email; the person's name (D)
   'src/hosted/pages/home/HomeInOut.tsx': { auto: 1 }, // MUT-657: a category's name (D)
   'src/hosted/pages/home/OverdueGroup.tsx': { auto: 1 }, // MUT-657: a client's name (D)
+  'src/hosted/pages/home/you/YouHome.tsx': { auto: 2 }, // MUT-2455: a goal's name, twice (D)
   'src/hosted/pages/budget/BudgetBuilderDrawer.tsx': { auto: 2, ltr: 1 }, // MUT-1518: a category's or customer's name; an amount
   'src/hosted/pages/budget/BudgetLineDrawer.tsx': { ltr: 2 }, // MUT-1518: amounts
   'src/hosted/pages/budget/BudgetMonthView.tsx': { auto: 2 }, // MUT-1519: a line's name
@@ -301,6 +302,11 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/components/ui/DateField.tsx': { ltr: 1 }, // MUT-588: the typed day (24/11/2026, 2026-11-24) reads left to right in any language (A)
   'src/hosted/components/ExpenseDrawer.tsx': { auto: 1 }, // MUT-307: the rejection reason a submitter typed
   'src/hosted/components/IncomeCaptureDrawer.tsx': { ltr: 1 },
+  // MUT-2461: a goal's or an expense's own name (auto); amounts and the currency (ltr)
+  'src/hosted/components/goals/BoughtDrawer.tsx': { auto: 1 },
+  'src/hosted/components/goals/GoalAmountDrawer.tsx': { auto: 1, ltr: 1 },
+  'src/hosted/components/goals/GoalFormDrawer.tsx': { auto: 1, ltr: 3 },
+  'src/hosted/pages/goals/GoalsPage.tsx': { auto: 2 },
   'src/hosted/components/CategoriesDrawer.tsx': { auto: 3 },
   'src/hosted/components/ConversionDrawer.tsx': { ltr: 2 },
   'src/hosted/components/RecordPaymentDrawer.tsx': { ltr: 1 },

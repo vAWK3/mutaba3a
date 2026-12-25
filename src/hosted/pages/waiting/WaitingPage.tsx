@@ -31,10 +31,12 @@ import { OWN_PART, chipsOf, doorOf, filterKeyOf, groupPageOf, groupsOf } from '.
 
 type Raw = Record<string, unknown>;
 const REVIEW = 'review:';
+/** MUT-2523: invoice copies are their own group; they open in To review's part like the rest. */
+const COPY = 'invoice_copy:';
 const APPROVAL = 'expense_approval:';
 const INTAKE = 'cheque_intake:';
 /** A To review item keeps its own id in the address (`receipt:<uuid>`), as its old links have it. */
-const itemKeyOf = (item: string | undefined) => (item && /^(receipt|invoice|statement|inbox):/.test(item) ? `${REVIEW}${item}` : item);
+const itemKeyOf = (item: string | undefined) => (item?.startsWith('invoice:') ? `${COPY}${item.slice('invoice:'.length)}` : item && /^(receipt|statement|inbox):/.test(item) ? `${REVIEW}${item}` : item);
 
 export interface WaitingPageProps {
   search?: WaitingPageSearch;
@@ -94,7 +96,7 @@ function WaitingBody({ profile, search, setSearch }: { profile: HostedProfile; s
     noteOpened(profile.id, group, item.id);
     if (OWN_PART.has(group.source)) {
       const own = filterKeyOf(group.filter) as WaitingFilterKey;
-      const id = group.source === 'review' ? item.id.slice(REVIEW.length) : group.source === 'expense_approval' ? item.id : undefined;
+      const id = group.source === 'review' || group.source === 'invoice_copy' ? item.opens.id : group.source === 'expense_approval' ? item.id : undefined;
       return go({ filter: own, ...(id ? { item: id } : {}) });
     }
     const door = doorOf(group.source, item, profile.id);
@@ -115,13 +117,13 @@ function WaitingBody({ profile, search, setSearch }: { profile: HostedProfile; s
   const failed = (data?.failed ?? []).some((f) => !filter || filterKeyOf(f.filter) === filter);
   const groups = data ? groupsOf(data, filter) : [];
   const count = (source: WaitingGroup['source']) => data?.groups.find((g) => g.source === source)?.count ?? 0;
-  const reviewing = filter === 'check' && (count('review') > 0 || search.view !== undefined);
+  const reviewing = filter === 'check' && (count('review') + count('invoice_copy') > 0 || search.view !== undefined);
   const approving = filter === 'approve' && mayApproveExpenses(profile) && count('expense_approval') > 0;
   const confirming = filter === 'check' && writable && profile.access.capture === 'read-write' && count('cheque_intake') > 0;
   const period = filter === 'documents' && (count('vat_period') > 0 || count('period_request') > 0);
   /** Drawn by the part above the list, so not as plain rows too. */
   const drawn = (source: WaitingGroup['source']) =>
-    (reviewing && source === 'review') || (approving && source === 'expense_approval') || (confirming && source === 'cheque_intake') || (period && (source === 'vat_period' || source === 'period_request'));
+    (reviewing && (source === 'review' || source === 'invoice_copy')) || (approving && source === 'expense_approval') || (confirming && source === 'cheque_intake') || (period && (source === 'vat_period' || source === 'period_request'));
   const plain = groups.filter((group) => !drawn(group.source));
   const nothing = groups.length === 0 && !reviewing && !failed;
 
@@ -140,7 +142,7 @@ function WaitingBody({ profile, search, setSearch }: { profile: HostedProfile; s
               {reviewing && (
                 <ReviewPart
                   view={search.view ?? 'all'}
-                  open={itemKey?.startsWith(REVIEW) ? search.item : undefined}
+                  open={itemKey?.startsWith(REVIEW) || itemKey?.startsWith(COPY) ? search.item : undefined}
                   setView={(view) => go({ filter: 'check', ...(view !== 'all' ? { view } : {}) })}
                   setOpen={here}
                 />

@@ -39,7 +39,7 @@ const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const SINCE = ' MUT-1548 (ADR-512). Additive since 1.386.0-mut1548.';
 const SINCE_1549 = ' MUT-1549 (ADR-512 d4). Additive since 1.387.0-mut1549.';
-const SINCE_2574 = ' MUT-2574 (ADR-395 d2). Additive since 1.613.0-mut2574.';
+const SINCE_2574 = ' MUT-2574 (ADR-395 d2). Additive since 1.617.0-mut2574.';
 const SINCE_1726 = ' MUT-1726 (ADR-512, design §17.1). Additive since 1.389.0-mut1726.';
 
 const PickOfficeSchema = z.object({ profileId: z.string().uuid() }).strict();
@@ -65,7 +65,7 @@ export const ReassignManagerResultSchema = z.object({ moved: z.number().int() })
 export const OfficeMemberScopeRequestSchema = z
   .object({
     allClients: z.boolean().optional(),
-    payroll: z.boolean().optional().openapi({ description: 'Whether they open the payroll of the clients they work. Since 1.613.0-mut2574.' }),
+    payroll: z.boolean().optional().openapi({ description: 'Whether they open the payroll of the clients they work. Since 1.617.0-mut2574.' }),
   })
   .strict()
   .refine((b) => b.allClients !== undefined || b.payroll !== undefined, { message: 'name allClients or payroll' })

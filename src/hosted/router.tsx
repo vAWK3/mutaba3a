@@ -82,13 +82,16 @@ import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
 import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { QuoteLinkPage } from './pages/quote-link/QuoteLinkPage';
 import { BusinessPaperLinkPage } from './pages/business-paper-link/BusinessPaperLinkPage';
-import { isSubmitter, mayApproveExpenses } from './data/roleAccess';
+import { isSubmitter } from './data/roleAccess';
 import { useQuotesPlace } from './data/quotePlaceQueries';
 import { QuotesPage } from './pages/quotes/QuotesPage';
 import { parseQuotes, type QuotesSearch } from './pages/quotes/quotesRules';
 import { ChequesPage } from './pages/cheques/ChequesPage';
 import { parseCheques, type ChequesSearch } from './pages/cheques/chequesRules';
 import { useChequesPlace } from './pages/cheques/chequesPlace';
+import { GoalsPage } from './pages/goals/GoalsPage';
+import { parseGoals, type GoalsSearch } from './pages/goals/goalsSearch';
+import { useGoalsPlace } from './data/goalsPlace';
 import { BudgetPage } from './pages/budget/BudgetPage';
 import { BUDGET_FEATURE, parseBudgetSearch } from './pages/budget/budgetRules';
 import { BusinessPage } from './pages/business/BusinessPage';
@@ -495,6 +498,24 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /** MUT-2461 (ADR-776): Goals, on You where both switches are on; anywhere else the address opens the profile's home. */
+  const goalsRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/goals',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseGoals(raw) }),
+    component: function Goals() {
+      const profile = useProfile();
+      const me = useMeOrNull();
+      const place = useGoalsPlace(profile);
+      const setSearch = useReplaceSearch<GoalsSearch>();
+      const raw = goalsRoute.useSearch() as Raw;
+      if (!me) return null;
+      if (!place) return <Navigate to={`/p/${profile.id}`} replace />;
+      return <GoalsPage key={profile.id} profile={profile} search={parseGoals(raw)} setSearch={setSearch} />;
+    },
+  });
+
   /** MUT-1518 (ADR-743): the Budget page, from ✦ More. */
   const budgetRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -731,8 +752,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     path: '/expenses/approve',
     component: function Approve() {
       const profile = useProfile();
-      // MUT-2542: the queue is Waiting for you's Approve
-      return useWaitingOn() && mayApproveExpenses(profile) ? <Navigate to={`/p/${profile.id}/waiting`} search={{ filter: 'approve' }} replace /> : <ApprovalQueuePage />;
+      // MUT-2542: the queue is Waiting for you's Approve. An owner with no staff has no role, and their old link opens it too
+      return useWaitingOn() && !isSubmitter(profile) ? <Navigate to={`/p/${profile.id}/waiting`} search={{ filter: 'approve' }} replace /> : <ApprovalQueuePage />;
     },
   });
 
@@ -1479,6 +1500,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         approvalRoute,
         conversionsRoute,
         priceListRoute,
+    goalsRoute,
     budgetRoute,
     chequesRoute,
     quotesRoute,

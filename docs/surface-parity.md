@@ -18,6 +18,7 @@ How to read this file:
 - **Approval notices (MUT-2525, ADR-767):** with `approval_notices` on, both bells get the two rows and the push reaches phones; the phone opens them and offers the switch from MUT-2526 (`gap: phone` until then). The portal has no web push.
 - **Someone joined (MUT-2528, ADR-771):** the portal’s bell shows the row and the phone gets the push; the phone shows the row, the welcome after accepting and the firm invite link from MUT-2528’s phone part (`gap: phone` until then). The portal has no web push.
 - **Books by month (MUT-2519, ADR-773):** a phone screen (`gap: phone` until its phone part); the portal has no such page and is not planned to by this ticket. The portal’s bell shows “Taken by your accountant”; the phone gets the push, and the row from its phone part.
+- **Invoices from another program (MUT-2523, ADR-781):** Waiting for you shows invoice copies as their own group, Invoices, under Check on both surfaces’ server answer; the phone draws them under Documents, with the one-by-one run, from its phone part (`gap: phone` for the run until then; the portal reviews them in To review as before). The notice that copies arrived is the phone’s push and, on both, the bell’s row.
 - Decision: ADR-744 in `.claude/DECISIONS.md`.
 - Confluence copy (summary, every gap, the both-surface actions, open questions): https://barmajiyat.atlassian.net/wiki/spaces/MTB3A/pages/46792705 . Update it in the same change as this file.
 
@@ -319,10 +320,11 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | You and goals | Open You apart from the businesses | none | none | not built | Phone MUT-2450, portal MUT-2455 | MUT-2450, MUT-2455 |
 | You and goals | Choose whether an entry goes to You or a business | none | none | not built | Phone MUT-2451, portal MUT-2455 | MUT-2451, MUT-2455 |
 | You and goals | Pay yourself from a business: record, edit, undo | none | none | not built | Phone MUT-2453, portal MUT-2454 | MUT-2453, MUT-2454 |
-| You and goals | Set, edit, pause or delete a goal; choose the main one | none | none | not built | Phone MUT-2457, portal MUT-2461 | MUT-2457, MUT-2461 |
-| You and goals | Set aside, change or skip the month's amount; add or take out money | none | none | not built | Phone MUT-2458, portal MUT-2461 | MUT-2458, MUT-2461 |
-| You and goals | Mark a goal bought and link the expense | none | none | not built | Phone MUT-2458, portal MUT-2461 | MUT-2458, MUT-2461 |
-| You and goals | Answer whether the money is still set aside | none | none | not built | Phone MUT-2458, portal MUT-2461 | MUT-2458, MUT-2461 |
+| You and goals | Set, edit, pause or delete a goal; choose the main one | none | Goals (MUT-2461), behind `portal_nav` and `savings_goals` | portal built, dark | Phone MUT-2457 | MUT-2457, MUT-2461 |
+| You and goals | Set aside, change or skip the month's amount; add or take out money | none | Goals (MUT-2461), behind `portal_nav` and `savings_goals` | portal built, dark | Phone MUT-2458 | MUT-2458, MUT-2461 |
+| You and goals | Mark a goal bought and link the expense | none | Goals (MUT-2461), behind `portal_nav` and `savings_goals` | portal built, dark | Phone MUT-2458 | MUT-2458, MUT-2461 |
+| You and your year | See, add, change or remove a regular income or cost; add or put away a suggestion | none | none yet (MUT-2466), API `/v1/regular-items` behind `your_year` | API built, dark | Phone after the portal | MUT-2462, MUT-2466 |
+| You and goals | Answer whether the money is still set aside | none | Goals (MUT-2461), behind `portal_nav` and `savings_goals` | portal built, dark | Phone MUT-2458 | MUT-2458, MUT-2461 |
 | You and goals | Turn goal reminders off | none | none | not built | Phone MUT-2459, portal MUT-2461 | MUT-2459, MUT-2461 |
 | You and goals | Confirm regular income and costs for the year | none | none | not built | Phone MUT-2464, portal MUT-2466 | MUT-2464, MUT-2466 |
 | You and goals | See the next 12 months, a month's costs and the income needed | none | none | not built | Phone MUT-2465, portal MUT-2466 | MUT-2465, MUT-2466 |

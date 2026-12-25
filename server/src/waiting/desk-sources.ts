@@ -62,12 +62,12 @@ const conversations: WaitingSource<Ctx> = {
   },
 };
 
-interface LatestPeriod {
+interface ClientPeriod {
   profileId: string;
   record: VatPeriodRecord;
   view: VatClientView;
 }
-const latestIn = async (ctx: Ctx, wanted: (p: LatestPeriod) => boolean): Promise<LatestPeriod[]> => {
+const latestIn = async (ctx: Ctx, wanted: (p: ClientPeriod) => boolean): Promise<ClientPeriod[]> => {
   const views = await ctx.vatViews();
   return ctx.clients.flatMap((c) => {
     const view = views.get(c.profileId);
@@ -75,13 +75,13 @@ const latestIn = async (ctx: Ctx, wanted: (p: LatestPeriod) => boolean): Promise
     return latest && wanted(latest) ? [latest] : [];
   });
 };
-const periodOf = ({ record, view }: LatestPeriod) => vatPackFor(view.country).vat.periods.fromKey(record.periodKey);
-const dueOf = (p: LatestPeriod) => {
+const periodOf = ({ record, view }: ClientPeriod) => vatPackFor(view.country).vat.periods.fromKey(record.periodKey);
+const dueOf = (p: ClientPeriod) => {
   const period = periodOf(p);
   return period ? vatPackFor(p.view.country).vat.periods.dueDate(period) : null;
 };
 
-function periodItem(ctx: Ctx, source: 'vat_ready' | 'vat_missing', p: LatestPeriod, count: number | null): WaitingItem {
+function periodItem(ctx: Ctx, source: 'vat_ready' | 'vat_missing', p: ClientPeriod, count: number | null): WaitingItem {
   const period = periodOf(p);
   return item({
     id: `${source}:${p.profileId}:${p.record.periodKey}`,
@@ -95,13 +95,19 @@ function periodItem(ctx: Ctx, source: 'vat_ready' | 'vat_missing', p: LatestPeri
   });
 }
 
-/** The client says everything is in: the accountant's to look at. */
+/** The client says everything is in: the accountant's to look at. MUT-2527: every period handed over, an old month sent late too; the first sent first. */
 const vatReady: WaitingSource<Ctx> = {
   id: 'vat_ready',
   filter: 'VAT',
   open: (ctx) => ctx.on.vatPeriods && hasClients(ctx),
   async find(ctx) {
-    return found((await latestIn(ctx, (p) => p.record.state === 'CLIENT_DONE')).map((p) => periodItem(ctx, 'vat_ready', p, null)));
+    const [views, handedOver] = await Promise.all([ctx.vatViews(), ctx.store.vatPeriods.handedOverOf(ctx.clients.map((c) => c.profileId))]);
+    const sent = [...handedOver].flatMap(([profileId, records]) => {
+      const view = views.get(profileId);
+      return view ? records.map((record) => ({ profileId, record, view })) : [];
+    });
+    sent.sort((a, b) => (a.record.doneAt?.getTime() ?? 0) - (b.record.doneAt?.getTime() ?? 0) || a.record.periodKey.localeCompare(b.record.periodKey));
+    return found(sent.map((p) => periodItem(ctx, 'vat_ready', p, null)));
   },
 };
 

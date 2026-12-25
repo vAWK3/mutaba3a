@@ -9,6 +9,12 @@ import { rangeOf, type DateFilter, type VatRhythm } from '../lib/receiptDatePres
  */
 export type ReceiptListFilters = Pick<NonNullable<Parameters<typeof api.listReceipts>[1]>, 'invoiceFrom' | 'invoiceTo' | 'invoice' | 'uploadedFrom' | 'uploadedTo' | 'sort'>;
 
+/** The file's state in words. One nobody recognised is Unassigned everywhere, not To review (MUT-2547). */
+export function receiptStatusKey(item: Pick<ReceiptListItem, 'filingStatus' | 'unassigned'>): string {
+  if (item.filingStatus === 'FILED') return 'hosted.receipts.status.filed';
+  return item.unassigned ? 'hosted.nav.places.unassigned' : 'hosted.receipts.status.to_review';
+}
+
 export function receiptListFilters(search: ReceiptsPageSearch, today: string, vat: VatRhythm): ReceiptListFilters {
   const invoice =
     search.inv === 'none'

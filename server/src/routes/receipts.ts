@@ -332,7 +332,7 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
     async (c) => {
       storage();
       const { organization } = sessionAuth(c);
-      return c.json(await store.expenseReceipts.countByFilingStatus(organization.id), 200);
+      return c.json(await store.expenseReceipts.countByFilingStatus(organization.id, { unknown: false }), 200);
     },
   );
 

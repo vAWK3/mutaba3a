@@ -106,7 +106,12 @@ describe('MUT-2547: into Unassigned and back', () => {
     expect(body.items.map((i: Loose) => i.id).sort()).toEqual([receipt, invoice].sort());
     expect(body.items.find((i: Loose) => i.id === receipt)).toMatchObject({ source: 'UPLOAD', filename: 'r.pdf', read: { party: 'Shufersal', amountMinor: '4500', currency: 'ILS', date: '2026-11-05' }, none: 'NO_MATCH', suggestion: null });
 
+    // Every other place that names or counts it agrees
+    expect((await get(t, '/v1/receipts/counts')).toReview).toBe(0);
+    expect((await get(t, '/v1/receipts')).items.find((i: Loose) => `receipt:${i.id}` === receipt)).toMatchObject({ filingStatus: 'TO_REVIEW', unassigned: true });
+
     const back = await act(t, 'mark', [receipt], { unknown: false });
+    expect((await get(t, '/v1/receipts')).items.find((i: Loose) => `receipt:${i.id}` === receipt)).not.toHaveProperty('unassigned');
     expect(back.results[0]).toMatchObject({ status: 'done', version: await versionOf(t, receipt) });
     expect(await waitingTotal(t)).toBe(1);
   });

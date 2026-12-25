@@ -6,6 +6,7 @@ import { STORAGE } from './portalApi';
 import type { MessagesStub } from './messagesStub';
 import type { ConversationsStub } from './conversationsStub';
 import type { ReviewsStub } from './reviewsStub';
+import { waitingBody } from './waitingStub';
 
 /**
  * MUT-562: an in-memory API for the accountant's side of sharing (MUT-559/560/575's routes): the Client books desk,
@@ -156,7 +157,8 @@ function trialView(trial: NonNullable<StubCustomer['trial']>) {
 }
 
 export const CAFE_USER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-export const CAFE = '11111111-1111-4111-8111-111111111111';
+/** Never the signed-in person's own profile (OFFICE_A): its reads would skip `clientRead`. */
+export const CAFE = '12121212-1212-4212-8212-121212121212';
 export const CARD_USER = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 export const CARD_PROFILE = '33333333-3333-4333-8333-333333333333';
 export const NEW_CODE = '135790';
@@ -421,6 +423,8 @@ export class ClientBooksApi {
     if (path.startsWith('/v1/clients/requests') || path.startsWith('/v1/clients/invites/') || path.startsWith('/v1/me/accountant-requests') || (this.options.requests && /^\/v1\/profiles\/[\w-]+\/accountants$/.test(path))) {
       return this.options.requests?.answer(method, path, body) ?? error(404, 'NOT_FOUND');
     }
+    // MUT-2542: nothing waits unless a spec brings its own answer (`extend`)
+    if (key === 'GET /v1/clients/waiting' || key === 'GET /v1/waiting') return json(waitingBody([]));
     if (key === 'GET /v1/operator/signup-reviews' && this.options.operator) return json({ data: [], nextCursor: null, stepUpUntil: null });
     // MUT-1385: the layout counts the support queue
     if (key === 'GET /v1/operator/support/threads' && this.options.operator) return json({ threads: [], nextCursor: null });
@@ -447,6 +451,8 @@ export class ClientBooksApi {
     // MUT-768: the accountant's customers
     if (path.startsWith('/v1/accountant/customers')) return this.customerRoute(method, path, body);
     // MUT-783: the desk's VAT periods
+    // MUT-1850: Makhzan is off unless a spec brings its own answers (`extend`, documentRequestsStub.ts).
+    if (/^\/v1\/clients\/([\w-]+\/)?document-requests/.test(path)) return error(404, 'NOT_FOUND');
     if (path.startsWith('/v1/clients/') && path.includes('vat-period')) return this.vatRoute(method, path, body);
     // MUT-1412, MUT-1631: the desk's client-number ranges; saved: true keeps the "keep or edit" row off the desk
     if (key === 'GET /v1/clients/numbering') {

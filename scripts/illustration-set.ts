@@ -29,6 +29,9 @@ export const SCENE_PALETTE: Readonly<Record<string, string>> = {
   '#f6e8b3': 'var(--m-butter)',
   // MUT-1585 (documents-empty): the paper of the sheet and the tray's back, the brand surface, which has a dark value.
   '#fffcf7': 'var(--m-surface)',
+  // MUT-2461 (the goal pictures): clouds, sails and paper, and lit windows, lamps and coins. Both stay light in dark mode.
+  '#fdf8f0': 'var(--m-cloud)',
+  '#fbe7a1': 'var(--m-glow)',
 };
 
 const SCENE_ATTRS: ReadonlySet<string> = new Set([...ICON_ATTRS, 'stroke-dasharray', 'stroke-dashoffset', 'opacity', 'transform']);

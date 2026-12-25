@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useLanguage } from '../../lib/i18n/core';
 import type { ReceiptListItem } from '../api/client';
+import { receiptStatusKey } from '../data/receiptFilters';
 import { useReceiptDownload, useReceiptThumbnail } from '../data/receiptQueries';
 import { trackReceiptPreviewOpened } from '../analytics/portalAnalytics';
 import { DecimalAmount } from '../format/DecimalAmount';
@@ -127,7 +128,7 @@ export function ReceiptCard({ profileId, item, to, actions, leaving = false, sho
           <ImageThumb profileId={profileId} item={item} />
         )}
         <span className="hp-receipt-card-meta">
-          <span className={`hp-receipt-chip hp-receipt-chip-${status}`}>{t(`hosted.receipts.status.${status}`)}</span>
+          <span className={`hp-receipt-chip hp-receipt-chip-${status}`}>{t(receiptStatusKey(item))}</span>
           <span className="hp-receipt-card-day">{formatDay(item.receivedOn, language)}</span>
         </span>
         {flag && (

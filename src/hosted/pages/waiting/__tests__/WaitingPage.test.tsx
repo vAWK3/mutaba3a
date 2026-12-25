@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, never, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import type { Expense, HostedProfile } from '../../../api/client';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
@@ -78,6 +78,17 @@ describe('the page', () => {
     await user.click(within(bills).getByRole('button', { name: 'Show all: Bills due' }));
     await waitFor(() => expect(locationOf(router)).toBe(`${PAGE}?filter=pay`));
     expect(within(await screen.findByRole('region', { name: /Bills due/ })).getAllByRole('listitem')).toHaveLength(4);
+  });
+
+  it('shows invoice copies as their own group, and Check opens them in To review', async () => {
+    const copy = item('invoice_copy', ID(7), { action: 'CHECK', opens: { kind: 'REVIEW_ITEM', id: `invoice:${ID(7)}`, params: { source: 'POS', kind: 'INVOICE_COPY', direction: 'IN' } }, party: 'Cedar' });
+    const { user, router, api } = portal(PAGE, waiting([group('invoice_copy', 'CHECK', [copy])]));
+    const copies = await screen.findByRole('region', { name: /Invoices/ });
+    expect(await chips()).toEqual(['All', 'Check1']);
+    await user.click(within(copies).getByRole('button', { name: /Cedar/ }));
+    await waitFor(() => expect(locationOf(router)).toContain(`${PAGE}?filter=check&item=invoice%3A${ID(7)}`));
+    await waitFor(() => expect(api.count('GET /v1/review')).toBeGreaterThan(0));
+    expect(screen.queryByRole('region', { name: /^Invoices/ })).not.toBeInTheDocument();
   });
 
   it('says when nothing waits, and when the open filter is done', async () => {
@@ -209,6 +220,14 @@ describe('Approve', () => {
     await user.click(within(drawer).getByRole('button', { name: 'Reject' }));
     expect(await screen.findByRole('textbox', { name: /Reason/ })).toBeInTheDocument();
   });
+});
+
+it('/expenses/approve opens the page for an owner with no staff too, and a submitter’s expenses for a submitter', async () => {
+  const { router } = portal(`/p/${ORG_A}/expenses/approve`, waiting([]), { p: studio({ role: null }) });
+  await waitFor(() => expect(locationOf(router)).toBe(`${PAGE}?filter=approve`));
+  cleanup();
+  const theirs = portal(`/p/${ORG_A}/expenses/approve`, waiting([]), { p: studio({ role: 'SUBMITTER' }) });
+  await waitFor(() => expect(locationOf(theirs.router)).toBe(`/p/${ORG_A}/expenses`));
 });
 
 describe('a submitter', () => {

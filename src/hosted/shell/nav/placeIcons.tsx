@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import {
-  BriefcaseIcon, CalendarIcon, ChequeIcon, ClientBooksIcon, ConvertIcon, EmployeesIcon, ExpenseIcon, HomeIcon, InboxIcon, IncomeIcon,
-  InsightsIcon, MatterIcon, MessagesIcon, NeedsReviewIcon, PeopleIcon, PinIcon, StatementIcon, TripIcon,
+  BriefcaseIcon, CalendarIcon, ChequeIcon, ClientBooksIcon, ConvertIcon, EmployeesIcon, ExpenseIcon, GoalIcon, HomeIcon, InboxIcon, IncomeIcon,
+  InsightsIcon, MatterIcon, MessagesIcon, NeedsReviewIcon, PeopleIcon, StatementIcon, TripIcon,
 } from '../../../components/icons/generated';
 import type { IconProps } from '../../../components/icons/generated/types';
 import { BudgetGlyph, FeesGlyph, GeneralLedgerGlyph, MissingGlyph, QuoteGlyph, TruckGlyph } from '../../components/DirectionalIcons';
@@ -20,7 +20,7 @@ export const PLACE_ICONS: Record<PlaceIcon, ComponentType<IconProps>> = {
   convert: ConvertIcon,
   people: PeopleIcon,
   truck: TruckGlyph,
-  pin: PinIcon,
+  goal: GoalIcon,
   calendar: CalendarIcon,
   insights: InsightsIcon,
   ledger: GeneralLedgerGlyph,

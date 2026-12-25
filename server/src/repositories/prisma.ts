@@ -58,6 +58,7 @@ import { prismaOfficeEntries } from './prisma-office-entries.js';
 import { prismaBudgets } from './prisma-budgets.js';
 import { prismaOwnWithdrawals } from './prisma-own-withdrawals.js';
 import { prismaSavingsGoals } from './prisma-savings-goals.js';
+import { prismaRegularItems } from './prisma-regular-items.js';
 import { prismaDocumentNotes } from './prisma-document-notes.js';
 import { prismaAccountingExport } from './prisma-accounting-export.js';
 import { withPosting, type PostingOptions } from './prisma-gl-posting.js';
@@ -492,7 +493,7 @@ import { lockedShareOf, quoteFacts, QUOTE_STATUS_OF_FILTER, type QuoteStateFilte
 import { blocksCancel, isLive, paymentRequestFacts, referringToRequest, requestCoverRefusal, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePaymentInput, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
-import { acceptRefusal, changeRequestRefusal, roundRefusal, type QuoteRoundRow, type SentQuoteState } from '../issuing/quote-rounds.js';
+import { acceptRefusal, afterLast, changeRequestRefusal, roundRefusal, type QuoteRoundRow, type SentQuoteState } from '../issuing/quote-rounds.js';
 import { DOC_TYPE_RANK, NO_MONEY_DOC_TYPES, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { NO_SIGNALS, parseSwitches, withSwitches } from '../issuing/document-switches.js';
 import { subscriptionChangeAudit, subscriptionChanged } from './billing-audit.js';
@@ -1940,13 +1941,8 @@ export class PrismaLedgerStore implements LedgerStore {
         }),
       ),
     recordOf: async (organizationId, periodKey) => mapNullable(await this.prisma.vatPeriodRecord.findUnique({ where: { organizationId_periodKey: { organizationId, periodKey } } }), toVatPeriodRecord),
-    confirmedOf: async (organizationIds) => {
-      const out = new Map<string, VatPeriodRecord[]>();
-      if (organizationIds.length === 0) return out;
-      const rows = await this.prisma.vatPeriodRecord.findMany({ where: { organizationId: { in: [...organizationIds] }, state: 'CONFIRMED' } });
-      for (const row of rows) out.set(row.organizationId, [...(out.get(row.organizationId) ?? []), toVatPeriodRecord(row)]);
-      return out;
-    },
+    confirmedOf: (organizationIds) => this.vatRecordsIn(organizationIds, 'CONFIRMED'),
+    handedOverOf: (organizationIds) => this.vatRecordsIn(organizationIds, 'CLIENT_DONE'),
     recordsOf: async (organizationId) => (await this.prisma.vatPeriodRecord.findMany({ where: { organizationId } })).map(toVatPeriodRecord),
     latestOf: async (organizationIds, options) => {
       const out = new Map<string, VatPeriodRecord>();
@@ -3203,6 +3199,14 @@ export class PrismaLedgerStore implements LedgerStore {
    * them. Date sorts run on (documentDate, issuedAt, id) (index issued_documents_org_date_idx), amount sorts on
    * (currency, gross, id).
    */
+  private async vatRecordsIn(organizationIds: readonly string[], state: 'CONFIRMED' | 'CLIENT_DONE'): Promise<Map<string, VatPeriodRecord[]>> {
+    const out = new Map<string, VatPeriodRecord[]>();
+    if (organizationIds.length === 0) return out;
+    const rows = await this.prisma.vatPeriodRecord.findMany({ where: { organizationId: { in: [...organizationIds] }, state } });
+    for (const row of rows) out.set(row.organizationId, [...(out.get(row.organizationId) ?? []), toVatPeriodRecord(row)]);
+    return out;
+  }
+
   private async issuedList(organizationId: string, filter: IssuedDocumentFilter, page: PageRequest): Promise<Page<IssuedDocumentRecord>> {
     const status = filter.status;
     const sort = filter.sort ?? DEFAULT_ISSUED_SORT;
@@ -3387,7 +3391,7 @@ export class PrismaLedgerStore implements LedgerStore {
         const accepted = (await tx.quoteAcceptance.count({ where: { quoteId: input.quoteId } })) > 0;
         const refused = changeRequestRefusal({ ...quote, accepted, requests: before.length });
         if (refused) return { kind: 'refused' as const, reason: refused };
-        return { kind: 'created' as const, request: await tx.quoteChangeRequest.create({ data: { ...input } }) };
+        return { kind: 'created' as const, request: await tx.quoteChangeRequest.create({ data: { ...input, createdAt: afterLast(before, input.createdAt) } }) };
       }),
     changeRequestsOf: async (organizationId, quoteIds) => {
       const out = new Map<string, QuoteChangeRequestRecord[]>();
@@ -8073,6 +8077,7 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-1599: internal notes on issued documents. */
   readonly budgets = prismaBudgets(() => this.prisma);
   readonly savingsGoals = prismaSavingsGoals(() => this.prisma);
+  readonly regularItems = prismaRegularItems(() => this.prisma);
   readonly ownWithdrawals = prismaOwnWithdrawals(() => this.prisma, lockOpenPeriod);
   readonly documentNotes = prismaDocumentNotes(() => this.prisma);
   readonly moments = prismaMoments(() => this.prisma);

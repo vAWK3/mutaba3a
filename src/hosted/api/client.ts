@@ -2127,6 +2127,25 @@ export const api = {
   deleteConversion: (profileId: string, conversionId: string) =>
     request<void>('DELETE', `/v1/conversions/${encodeURIComponent(conversionId)}`, { profileId }),
 
+  // Goals (MUT-2456, MUT-2461): You's own, session-only. Every write takes an Idempotency-Key; a change also takes If-Match.
+  savingsGoals: (profileId: string, signal?: AbortSignal) => request<Schemas['SavingsGoalList']>('GET', '/v1/savings-goals', { profileId, signal }),
+  /** MUT-2455: the goals with this month's actual figures, for You's Home on Show. */
+  savingsMonthSoFar: (profileId: string) => request<Schemas['SavingsGoalList']>('GET', '/v1/savings-goals?soFar=true', { profileId }),
+  savingsGoal: (profileId: string, goalId: string, signal?: AbortSignal) => request<Schemas['SavingsGoalDetail']>('GET', `/v1/savings-goals/${encodeURIComponent(goalId)}`, { profileId, signal }),
+  createSavingsGoal: (profileId: string, body: Schemas['NewSavingsGoal'], idempotencyKey: string) => request<Schemas['SavingsGoalAnswer']>('POST', '/v1/savings-goals', { profileId, body, idempotencyKey }),
+  updateSavingsGoal: (profileId: string, goalId: string, version: number, body: Schemas['SavingsGoalPatch'], idempotencyKey: string) =>
+    request<Schemas['SavingsGoalAnswer']>('PATCH', `/v1/savings-goals/${encodeURIComponent(goalId)}`, { profileId, body, idempotencyKey, ifMatchVersion: String(version) }),
+  deleteSavingsGoal: (profileId: string, goalId: string, version: number, idempotencyKey: string, keepalive = false) =>
+    request<void>('DELETE', `/v1/savings-goals/${encodeURIComponent(goalId)}`, { profileId, idempotencyKey, ifMatchVersion: String(version), keepalive }),
+  addSavingsGoalEntry: (profileId: string, goalId: string, body: Schemas['NewSavingsGoalEntry'], idempotencyKey: string) =>
+    request<Schemas['SavingsGoalAnswer']>('POST', `/v1/savings-goals/${encodeURIComponent(goalId)}/entries`, { profileId, body, idempotencyKey }),
+  deleteSavingsGoalEntry: (profileId: string, goalId: string, entryId: string, idempotencyKey: string) =>
+    request<void>('DELETE', `/v1/savings-goals/${encodeURIComponent(goalId)}/entries/${encodeURIComponent(entryId)}`, { profileId, idempotencyKey }),
+  buySavingsGoal: (profileId: string, goalId: string, version: number, expenseId: string, idempotencyKey: string) =>
+    request<Schemas['SavingsGoalAnswer']>('POST', `/v1/savings-goals/${encodeURIComponent(goalId)}/bought`, { profileId, body: { expenseId }, idempotencyKey, ifMatchVersion: String(version) }),
+  unbuySavingsGoal: (profileId: string, goalId: string, version: number, idempotencyKey: string) =>
+    request<Schemas['SavingsGoalAnswer']>('DELETE', `/v1/savings-goals/${encodeURIComponent(goalId)}/bought`, { profileId, idempotencyKey, ifMatchVersion: String(version) }),
+
   // Expense groups (MUT-267/268): session-only, under the expenses scopes. Marks are idempotent PUT/DELETE with no
   // If-Match (last write wins, MUT-267 D6), so the portal orders them per expense itself (eng review R3).
   expenseGroups: (profileId: string, query: Query<'/v1/expense-groups'> = {}) =>

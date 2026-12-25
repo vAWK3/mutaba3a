@@ -557,7 +557,12 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-772 | A push makes a sound only when a person is waiting; several of one kind arrive as one (MUT-2514, epic MUT-2509; amends ADR-350 and ADR-559), 2026-12-25 | Accepted (planner's plan and correction on MUT-2514). Server part built. For everyone, no flag. Number re-checked at merge. | 2026-12-25 |
 | ADR-773 | Books by month is today's period record; any ended month can be handed over, and the owner hears when it is taken (MUT-2519, epic MUT-2509; amends ADR-343), 2026-12-25 | Accepted (planner's plan on MUT-2519). Server part built. The notice's text is a draft for Basel. Number re-checked at merge. | 2026-12-25 |
 | ADR-774 | Documents asked for through Makhzan: the client's rows, the office's to see; a webhook only leaves work for a sweep (MUT-2398, epic MUT-1840; completes ADR-766), 2026-12-25 | Accepted (build plan in Makhzan's `docs/build/release-1.md` section 5; Basel, 2026-12-22 and 2026-12-24). Server part built, off without its settings. Number r… | 2026-12-25 |
-| ADR-780 | An approved month of hours is filed to one accountant's access, sealed, and never shown to the business (MUT-2431, epic MUT-1747; builds on ADR-395, ADR-396, ADR-518, ADR-547, ADR-565, ADR-628), 2026-12-25 | Accepted (Basel's decisions of 2026-12-25; server built, off). The number is re-checked at merge. | 2026-12-25 |
+| ADR-775 | You is a sidebar of its own, always in the switcher; Goals and the new Home come before Your year (MUT-2455, epic MUT-2445; amends ADR-638 d4 and ADR-757), 2026-12-25 | Accepted (Basel, 2026-12-25). Behind `portal_nav`. | 2026-12-25 |
+| ADR-776 | Goals on the portal is one page on You; the server keeps the plan, the page only previews it (MUT-2461, epic MUT-2445; builds on ADR-750, ADR-775), 2026-12-25 | Accepted (Basel, 2026-12-25: the page as drawn with Home A). Behind `portal_nav` and `savings_goals`. New Arabic and Hebrew words are drafts until he approves … | 2026-12-25 |
+| ADR-777 | What is regular on You has its own small table; suggestions are read, not stored (MUT-2462, epic MUT-2447; overrides ADR-748 d9 on You) | Accepted for the server, off | 2026-12-25 |
+| ADR-778 | The next 12 months are computed on read, and what isn't known is a range with its reason (MUT-2463, epic MUT-2447; builds on ADR-750, ADR-777) | Accepted for the server, off | 2026-12-25 |
+| ADR-780 | An approved month of hours is filed to one accountant's access, sealed, and never shown to the business (MUT-2431, epic MUT-1747; builds on ADR-395, ADR-396, ADR-518, ADR-547, ADR-565, ADR-628), 2026-12-25 | Accepted (Basel, 2026-12-25). The server is built behind `PAYROLL_HOURS`, off. The number is re-checked at merge. | 2026-12-25 |
+| ADR-781 | Invoice copies are their own source on Waiting for you, and their owners are told once a batch (MUT-2523, epic MUT-2509; amends ADR-758 and ADR-531), 2026-12-25 | Accepted (planner's plan on MUT-2523). Server part built. The notice's text is a draft for Basel. Number re-checked at merge. | 2026-12-25 |
 <!-- index:end -->
 
 ---
@@ -9130,7 +9135,7 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 1. Payroll is session only; API keys, MCP agents and Malafat's keys never reach it. *As built (MUT-992):* not a row of the writability matrix and no `payroll:*` scope: the routes name their profile in the path (organization-independent, like ADR-343's), so `requireScope` cannot apply, and the matrix's every row is also a signed-out ("device") domain, which payroll is not. Instead: route security declares sessions only (an API key is `PRINCIPAL_NOT_ACCEPTED`), and every `payroll` store method is `sessionOnly` (the agent guard and every read-only guard refuse it below the routes). `payroll` therefore can't be in `ACCOUNTANT_DOMAINS` (a test pins it).
 2. Owners and co-owners use `/v1/profiles/{profileId}/payroll/...` (OWNER role). Bookkeepers and submitters are refused (403) until Basel decides otherwise.
   > **2026-12-15:** settled 2026-12-15 — an office's bookkeepers and submitters see a client's payroll only when the office head or owner grants it per person.
-  > **As built (MUT-2574, 2026-12-25; API 1.613.0-mut2574):** `office_member_scopes.payroll`, off by default, set by an owner of the office. A submitter never opens payroll: the switch is for bookkeepers. One rule, `opensPayrollThrough` in `payroll/access.ts`, asked per access (grant) and per request: an office's owners, or its bookkeeper with the switch on, within their desk scope in that same office; with no office, the person who accepted. The client door, Form 101 and its push, the desk's month status, `/v1/me`, Waiting and the filed hours (ADR-780 d3, d2) all ask it. The client's Books check leaves out R15 and R16 and their counts for whoever may not open payroll. A change of role or leaving turns the switch off for good. A signed download link already given out works for its 60 seconds (ADR-396 d3).
+  > **As built (MUT-2574, 2026-12-25; API 1.617.0-mut2574):** `office_member_scopes.payroll`, off by default, set by an owner of the office. A submitter never opens payroll: the switch is for bookkeepers. One rule, `opensPayrollThrough` in `payroll/access.ts`, asked per access (grant) and per request: an office's owners, or its bookkeeper with the switch on, within their desk scope in that same office; with no office, the person who accepted. The client door, Form 101 and its push, the desk's month status, `/v1/me`, Waiting and the filed hours (ADR-780 d3, d2) all ask it. The client's Books check leaves out R15 and R16 and their counts for whoever may not open payroll. A change of role or leaving turns the switch off for good. A signed download link already given out works for its 60 seconds (ADR-396 d3).
 3. The accountant uses `/v1/clients/{profileId}/payroll/...`: an ACTIVE grant, `assertClientReadable` (ADR-343 d12), and the same service as the owner. `payroll` is **not** in `ACCOUNTANT_DOMAINS`, so no profile route opens through the derived allowlist, and ADR-245 d3 is untouched on every profile route.
 4. Every row and audit event records the accountant's user id as the writer; the owner's screens show "Added by {name}".
 5. A REVOKED or LEFT grant loses payroll at once (the grant check is per request, as everywhere).
@@ -13502,11 +13507,55 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 2. **Reports stays for everyone; Customers and Projects show only where You already holds some**, in the sidebar and in +. Their addresses always open.
 3. **Nothing hides You.** With the sidebar on, the Hide switch and "Show personal expenses" are gone and You is listed though it was hidden before. `personalHidden` is kept: business lists, totals and the landing order still read it.
 4. **Your year does not hold the rest back.** Budget stays in You's sidebar until that page is built.
-5. **"Left this month" on Home A = came in − spent − set aside**, actual figures, per currency, from the server.
+5. **"Left this month" on Home A = came in − spent − set aside**, actual figures, per currency, from the server: `GET /v1/savings-goals?soFar=true`, asked for only on Show (ADR-641). Spent leaves out what a goal paid for, since that money was set aside before.
 6. **The glossary's words for setting aside** (توفير / לחסוך), not the wireframe's.
 7. **Goals turn on for the phone and the portal together** (`savings_goals`).
 
 **Consequences.** + on You makes only the person's own records: no documents, bills, cheques, suppliers or employees. Switching from a business's Customers or Projects opens You's Home, because what You holds isn't known before it opens.
+
+## ADR-776: Goals on the portal is one page on You; the server keeps the plan, the page only previews it (MUT-2461, epic MUT-2445; builds on ADR-750, ADR-775), 2026-12-25
+
+**Status:** Accepted (Basel, 2026-12-25: the page as drawn with Home A). Behind `portal_nav` and `savings_goals`. New Arabic and Hebrew words are drafts until he approves them.
+
+**Decision.**
+1. **One address, `/goals?goal=<id>`**, the main goal when none is named. Every change is a drawer over it.
+2. **`goalRules.ts` repeats the server's monthly maths** for what isn't saved yet: a new goal's plan, What if, the ways on after a missed month. Its test runs both side by side. Whatever is saved shows the server's figures.
+3. **Amounts always show here.** Only Home hides them.
+4. **A delete waits for its Undo**, held in the browser and sent as the tab closes.
+5. **"Another amount" to "still set aside?"** writes the difference as money added or taken out, then answers the question.
+6. **`goal_reached` is counted on the portal when an entry fills the goal**, not when a filled goal is looked at. Events carry the kind only.
+
+**Consequences.** The pictures come from the phone's set, so a change goes to both. Two colours join the tokens (`cloud`, `glow`), light in dark mode too.
+
+## ADR-777: What is regular on You has its own small table; suggestions are read, not stored (MUT-2462, epic MUT-2447; overrides ADR-748 d9 on You), 2026-12-25
+
+**Status:** Accepted for the server, behind `YOUR_YEAR`, off. The page (MUT-2466) waits for Basel to pick its wireframe.
+
+**Decision.**
+1. **Not budget lines.** A budget is one financial year with twelve amounts and no rhythm or end; Your year crosses two years. An item is one amount or a usual range, an interval of 1, 2, 3, 4, 6 or 12 months, a month it falls in and an optional last month.
+2. **Suggestions come from three full months or more**, by the budget's own rules (ADR-743): a supplier paid about the same (within 10%), a category with one such payment a month, costs every few months or once a year, each regular payer, the rest of the income together, and Pay yourself. Each says what it is based on. Stored only when added.
+3. **A suggestion has a stable key.** Put away, or its item removed, it stays away.
+4. **Income that changes is a range**, the least and the most of up to six months, from 0 when a month had none.
+5. **What was really logged stands in place of the plan.** An expense answers one item: by supplier, then by category (the nearest within 30%), then by the exact amount. A cost every three months or more may be paid a month early or late; a shorter one may not, or one expense would answer two turns.
+6. **Costs once a year are data, by country, without amounts.** A person's country isn't stored, so their time zone picks the list.
+7. **No plan limit on You.** The caller's own You only, as goals are (ADR-750 d6).
+
+**Consequences.** The records file has the items (format 51), not what was put away.
+
+## ADR-778: The next 12 months are computed on read, and what isn't known is a range with its reason (MUT-2463, epic MUT-2447; builds on ADR-750, ADR-777), 2026-12-25
+
+**Status:** Accepted for the server, behind `YOUR_YEAR`, off.
+
+**Decision.**
+1. **`GET /v1/year-outlook`: the 12 months after this one**, whatever financial years they cross. Nothing is stored, so an edited entry changes it at once.
+2. **Income needed = everyday spending + costs that come less often than monthly + goals**, for the year, and a month of it rounded up to 10 units. A goal saves nothing in the month it is due.
+3. **Everyday spending is the median of up to six full months**, without what regular items stand for or goals paid. Two months, or months more than 30% apart, give a range (from four months on, without the least and the most). Under two months it is "at least" what is planned.
+4. **Suggested costs that aren't monthly are the top of the range** until added or put away; suggested income counts, since it is what usually comes. Both say `UNCONFIRMED`.
+5. **A month is tight when more may go out than comes in**, by the least that comes and the most that goes, and names the costs that fall there.
+6. **An owner is told what to take each month**: the need less other income. The business's profit is never read. For a sole trader's business only, as Pay yourself is.
+7. **Per currency, then one total at the ECB rate with its date.** Without a rate there is no total.
+
+**Consequences.** The business cash flow (MUT-2292) starts from bank and due dates, so it shares only the money reads (`budgets/read.ts`).
 
 ## ADR-780: An approved month of hours is filed to one accountant's access, sealed, and never shown to the business (MUT-2431, epic MUT-1747; builds on ADR-395, ADR-396, ADR-518, ADR-547, ADR-565, ADR-628), 2026-12-25
 
@@ -13533,3 +13582,16 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - A month sent to another accountant carries no earlier figures: the new one never saw them.
 - The digest is keyed from `PAYROLL_PII_KEY`, like the seal. Changing that key makes filed months unreadable and the same figures read as other ones, so months must be filed again under a higher version.
 - The repository is refused to every principal by the store guard (`operator`), figures included; `payroll/hours/` runs beneath it and holds the readers' rule itself (`readers.ts`), which MUT-2575 uses.
+
+## ADR-781: Invoice copies are their own source on Waiting for you, and their owners are told once a batch (MUT-2523, epic MUT-2509; amends ADR-758 and ADR-531), 2026-12-25
+
+**Status:** Accepted (planner's plan on MUT-2523). Server part built. The notice's text is a draft for Basel. Number re-checked at merge.
+
+**Decision.**
+1. `GET /v1/waiting` lists invoice copies as the source `invoice_copy`, filter Check, apart from `review`. The total, `/v1/review` and its counts do not change. A row's id is `invoice_copy:<id>` and opens the same `invoice:<id>` item.
+2. Copies filed from an email (the copies address, held mail released by the sweep, a mail's body filed as one item) tell every owner: the kind `invoices_arrived`, push and bell, silent, with a count and nothing else. A file the person adds sends nothing.
+3. Grouped as questions about a document are: the count is the emailed copies of the last 15 minutes still to review, the phone's notification is replaced, the bell keeps one row per batch.
+4. It is **not stopped** by the one-a-day push limit (the new count must land, and a later batch is new), but is **counted** in it, as a document question is. Quiet hours, the document-notices switch and the operator's moment switch stop the push; the bell row is kept.
+5. Not behind `PHONE_NAV` (the ticket: with the flag off, only this changes), and no flag of its own. A phone gets the bell row only with `X-Mutaba3a-Notices: invoices`; its target is `receipts`.
+
+**Override log.** **ADR-531** (one push a day): `invoices_arrived` passes a spent limit. *Why:* the ticket's "the new one replaces the last with the new count" cannot work if the second push is dropped.

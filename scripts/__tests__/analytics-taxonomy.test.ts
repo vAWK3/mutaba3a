@@ -570,8 +570,16 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.287.0': 'b90108e1d0f56c95ce3a0100ed303710f77df2665b3c4fde6b4eef05771786ee',
   // MUT-2431 (epic MUT-1747): serverEvents payroll_hours_received {provider, employees band, outcome}. The phone's fixture must carry the same bytes.
   '2.288.0': '54268593c8e09806a55bd62f3a74a56e85f8bfc04ea858964385588df86de3d9',
+  // MUT-2461 (epic MUT-2445): the portal emits the eight goal events; more_item_opened gains goal and set_aside, quick_entry_completed set_aside. The phone's fixture must carry the same bytes.
+  '2.289.0': '5afb6e53f88d4709e2747c1c6491e7c60639a217439d21e82a07fd6d789a709a',
+  // MUT-2523 (epic MUT-2509): waiting sources gain invoice_copy, moments push_invoices_arrived, notification_opened invoices_arrived. The phone's fixture is re-synced by the ticket's phone part.
+  '2.290.0': 'ec544697f470db568805733432108f721cdaa292e464275fe3ca711c533e35c7',
+  // MUT-2526 (epic MUT-2509): moment_shown and moment_answered gain notice_expense_sent and notice_approvals_cleared. The phone's fixture carries the same bytes.
+  '2.291.0': '701893d32e3e138178c315380a46f201bd5f9427f18b5a67bc328bc3ef0ee35b',
+  // MUT-2527: the waiting filters vat and clients, across an accountant's clients.
+  '2.292.0': 'c5159349e18e5fc199c2ddf1994428564e7d12ec9b4683f076e28ebd938f2e08',
   // MUT-2574: office_payroll_access_changed (on), portal only.
-  '2.289.0': '63a54f3ffc221242af44f985c24cdcd2340bb431fad743e19254d90a79db6807',
+  '2.293.0': 'f175d44f6a39cedd2decfade853d89013b6b5ccc7d9c16941e3535fd624901ac',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -795,7 +803,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       waiting_next_taken: ['portal'],
       // MUT-2510 (epic MUT-2509, contract 2.276.0): the phone's new navigation.
       // MUT-2457, MUT-2458: goals on the phone.
-      ...Object.fromEntries(['goal_started', 'goal_saved', 'goal_abandoned', 'goal_month_confirmed', 'goal_month_changed', 'goal_month_skipped', 'goal_money_taken_out', 'goal_reached'].map((e) => [e, ['ios', 'android']])),
+      ...Object.fromEntries(['goal_started', 'goal_saved', 'goal_abandoned', 'goal_month_confirmed', 'goal_month_changed', 'goal_month_skipped', 'goal_money_taken_out', 'goal_reached'].map((e) => [e, ['portal', 'ios', 'android']])),
       ...Object.fromEntries(['add_menu_opened', 'add_menu_item_opened', 'waiting_filter_changed', 'waiting_item_finished', 'notification_opened', 'income_tab_opened', 'business_row_opened', 'books_year_opened', 'month_handed_over', 'people_opened', 'person_add_opened', 'own_withdrawal_recorded', 'own_withdrawal_changed', 'invoice_run_finished', 'expense_sent_for_approval', 'invitation_accepted_on_phone'].map((e) => [e, ['ios', 'android']])),
       // MUT-2543 (contract 2.269.0): the accountant's round.
       client_period_reviewed: ['portal'],

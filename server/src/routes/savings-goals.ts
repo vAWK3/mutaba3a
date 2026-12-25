@@ -11,11 +11,12 @@ import { convertToBase, crossRates, type CachedFxRates } from '../fx-rates.js';
 import { readRates, type RatesReading } from '../fx-reading.js';
 import { identityIdempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
-import { currencyExponent, formatMoney, MoneyParseError, parseMoney, type Currency } from '../money.js';
+import { formatMoney, MoneyParseError, parseMoney, type Currency } from '../money.js';
 import { paidToYouByMonth } from '../own-withdrawals/income.js';
-import { isYou, memberProfilesOf } from '../personal-profile.js';
-import { SAVINGS_GOAL_KINDS, type JsonObject, type LedgerStore, type NewSavingsGoalEntry, type Organization, type SavingsGoalEntryRecord, type SavingsGoalPatch, type SavingsGoalRate, type SavingsGoalRecord } from '../repositories/ports.js';
-import { GOAL_ENTRY_KINDS, monthOutlook, OUTLOOK_REASONS, planGoal, shareLeft, USUAL_MONTHS, type Flow, type GoalPlan, type GoalShare, type MonthFlow, type MonthOutlook } from '../savings-goals/plan.js';
+import { onOwnYou } from './own-you.js';
+import { SAVINGS_GOAL_KINDS, type JsonObject, type LedgerStore, type NewSavingsGoalEntry, type SavingsGoalEntryRecord, type SavingsGoalPatch, type SavingsGoalRate, type SavingsGoalRecord } from '../repositories/ports.js';
+import { coveredBy } from '../savings-goals/covered.js';
+import { GOAL_ENTRY_KINDS, monthOutlook, monthSoFar, OUTLOOK_REASONS, planGoal, shareLeft, USUAL_MONTHS, type Flow, type GoalPlan, type GoalShare, type MonthFlow, type MonthOutlook } from '../savings-goals/plan.js';
 import { AmountSchema, CurrencySchema, IfMatchHeaderSchema, IsoDateSchema, IsoMonthSchema } from '../schemas.js';
 import { BudgetRatesSchema } from './budgets.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
@@ -113,6 +114,16 @@ const MonthSchema = z
   })
   .openapi('SavingsMonth');
 
+const SoFarSchema = z
+  .object({
+    currency: CurrencySchema,
+    cameIn: AmountSchema,
+    spent: AmountSchema.openapi({ description: 'Without what goals paid for: that money was set aside before.' }),
+    setAside: AmountSchema.openapi({ description: 'Net, over the goals in this currency.' }),
+    left: AmountSchema.openapi({ description: 'cameIn − spent − setAside; may be negative.' }),
+  })
+  .openapi('SavingsMonthSoFar');
+
 const kind = z.enum(SAVINGS_GOAL_KINDS);
 const name = z.string().trim().min(1).max(NAME_MAX);
 const NewGoalSchema = z
@@ -179,21 +190,7 @@ export function savingsGoalRoutes(store: LedgerStore, deps: SavingsGoalRouteDeps
 
   // ---- whose goals -----------------------------------------------------------
 
-  const yous = new WeakMap<object, Organization>();
-  const youOf = (c: Context<AppEnv>): Organization => yous.get(c)!;
-  // Before any validation, so whoever may not see goals learns nothing from the answer. A request that names a profile
-  // names the caller's own You: a business, or another person's You, holds no goals.
-  for (const path of ['/v1/savings-goals', '/v1/savings-goals/*']) {
-    app.use(path, async (c, next) => {
-      const identity = c.get('identity') as AppEnv['Variables']['identity'] | undefined;
-      if (!c.get('savingsGoals') || !identity || identity.via) throw notFound();
-      const you = (await memberProfilesOf(store, identity.user.id)).find(({ organization }) => isYou(organization, identity.user.id))?.organization;
-      const named = c.req.header('x-mutaba3a-profile');
-      if (!you || (named && named !== you.id)) throw notFound();
-      yous.set(c, you);
-      await next();
-    });
-  }
+  const youOf = onOwnYou(app, store, '/v1/savings-goals', (c) => c.get('savingsGoals'));
 
   const today = (c: Context<AppEnv>): IsoDate => todayFor(youOf(c), c.get('now')());
   /** Codes only: never a name, an amount or a date. */
@@ -220,7 +217,7 @@ export function savingsGoalRoutes(store: LedgerStore, deps: SavingsGoalRouteDeps
       list.map(async (goal) => {
         const own = entries.filter((e) => e.goalId === goal.id).map((e) => ({ kind: e.kind, amountMinor: e.amountMinor, month: monthOf(e.occurredOn) }));
         const plan = planGoal({ ...goal, currency: goal.currency as Currency, active: goal.status === 'ACTIVE' }, own, month);
-        return { goal, plan, covered: await coveredBy(you.id, goal, plan.savedMinor) };
+        return { goal, plan, covered: await coveredBy(store, you.id, goal, plan.savedMinor) };
       }),
     );
 
@@ -241,7 +238,7 @@ export function savingsGoalRoutes(store: LedgerStore, deps: SavingsGoalRouteDeps
     const outlook = monthOutlook({ month, base, income, spending, setAside, budget, goalCurrencies, perBase });
     const shares = shareLeft(due.map(({ goal, plan }) => ({ id: goal.id, currency: goal.currency as Currency, dueNowMinor: plan.dueNowMinor })), outlook.leftMinor, base, perBase);
     const paidMinor = convertToBase(paidNow.map((r) => ({ currency: r.currency as Currency, minor: r.amountMinor })), reading?.rates ?? null, base);
-    return { readings, entries, shares, outlook, month: monthWire(month, base, outlook, paidMinor, reading, used) };
+    return { readings, entries, shares, outlook, soFar: () => monthSoFar({ month, base, income, spending, setAside }), month: monthWire(month, base, outlook, paidMinor, reading, used) };
   }
 
   /** What the approved budget plans for the month; a transfer from the person's own business is income here (ADR-750 d5). */
@@ -251,16 +248,6 @@ export function savingsGoalRoutes(store: LedgerStore, deps: SavingsGoalRouteDeps
     const lines = (await store.budgets.linesOf(budget)).map((l) => ({ line: l, currency: l.currency, amountMinor: amountIn(l, month) })).filter((l) => l.amountMinor > 0n);
     const comesIn = (l: (typeof lines)[number]['line']) => l.direction === 'IN' || (l.direction === 'TRANSFER' && l.transferProfileId === youId);
     return { income: lines.filter((l) => comesIn(l.line)), spending: lines.filter((l) => !comesIn(l.line)) };
-  }
-
-  /** What the goal paid of its purchase: all that was saved, up to the expense. Nothing once the expense is gone. */
-  async function coveredBy(youId: string, goal: SavingsGoalRecord, savedMinor: bigint): Promise<Reading['covered']> {
-    const expense = goal.boughtExpenseId ? await store.expenses.getById(youId, goal.boughtExpenseId) : null;
-    if (!expense) return null;
-    const inItsCurrency = goal.boughtRate ? BigInt(Math.floor(Number(savedMinor) * Number(goal.boughtRate.rate) * 10 ** (currencyExponent(expense.currency as Currency) - currencyExponent(goal.currency as Currency)))) : savedMinor;
-    // The expense's currency was changed after it was linked: there is no rate to say what was covered.
-    const minor = !goal.boughtRate && expense.currency !== goal.currency ? 0n : inItsCurrency < expense.amountMinor ? inItsCurrency : expense.amountMinor;
-    return { currency: expense.currency, minor, month: monthOf(expense.occurredOn) };
   }
 
   // ---- wire ------------------------------------------------------------------
@@ -385,11 +372,13 @@ export function savingsGoalRoutes(store: LedgerStore, deps: SavingsGoalRouteDeps
       method: 'get', path: '/v1/savings-goals', tags: TAGS, summary: 'Your goals, and what remains of the month (MUT-2456)',
       description: 'Yours alone, on your own You profile (the built-in Personal); no profile header is needed, and one that names another profile is 404. The goals not closed in their order, the main one first, then the closed ones.',
       security: SESSION_ONLY,
-      responses: { 200: json('The goals', z.object({ goals: z.array(GoalSchema), month: MonthSchema }).openapi('SavingsGoalList')), ...notFoundResponse, ...errorResponses },
+      request: { query: z.object({ soFar: z.enum(['true']).optional().openapi({ description: 'MUT-2455: also what came in, was spent and set aside this month. Home asks for it only when the person shows the amounts.' }) }) },
+      responses: { 200: json('The goals', z.object({ goals: z.array(GoalSchema), month: MonthSchema, soFar: z.array(SoFarSchema).optional().openapi({ description: 'Only with `soFar=true`. Actual figures up to today, one row per currency, You’s own first; never converted.' }) }).openapi('SavingsGoalList')), ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const { readings, shares, outlook, month } = await readAll(c);
-      return c.json({ goals: readings.map((r) => goalWire(r, shares.get(r.goal.id), outlook.basis)), month }, 200);
+      const { readings, shares, outlook, month, soFar } = await readAll(c);
+      const figures = c.req.valid('query').soFar ? { soFar: soFar().map((f) => ({ currency: f.currency, cameIn: moneyText(f.cameInMinor, f.currency), spent: moneyText(f.spentMinor, f.currency), setAside: moneyText(f.setAsideMinor, f.currency), left: moneyText(f.leftMinor, f.currency) })) } : {};
+      return c.json({ goals: readings.map((r) => goalWire(r, shares.get(r.goal.id), outlook.basis)), month, ...figures }, 200);
     },
   );
 

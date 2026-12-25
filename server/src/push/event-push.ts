@@ -36,7 +36,7 @@ import type { PushService } from './service.js';
  * MUT-2083 (ADR-631): before the decision, the four reminder kinds (`NOTIFICATION_REMINDER_KINDS`) are also stored as the
  * person's bell events, whatever the push's outcome: the bell lists what happened, and a skipped or dark push is still news.
  */
-export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'claude_review' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken'>;
+export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'claude_review' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken' | 'invoices_arrived'>;
 
 export type EventPushSkip = 'off' | 'moment_off' | 'no_person' | 'switch_off' | 'quiet_hours' | 'day_off' | 'outside_slot' | 'budget' | 'no_device';
 export type EventPushResult = { status: 'sent' } | { status: 'failed' } | { status: 'skipped'; reason: EventPushSkip };
@@ -53,6 +53,8 @@ interface EventSpec {
   reminder?: ReminderKind;
   /** MUT-2525: a colleague is waiting: not stopped by the push count and not counted in it. */
   work?: boolean;
+  /** MUT-2523: one that replaces itself as more arrives: not stopped by the push count (the new count must land), still counted in it. */
+  unblocked?: true;
   /** MUT-1391: counted under the whole reminder cap, the week's too (REMINDER_CAP_PER_*, or MOMENTS_PUSH_PER_* with the engine on). */
   capped?: true;
 }
@@ -81,6 +83,8 @@ export const EVENT_PUSH: Readonly<Record<EventPushKind, EventSpec>> = {
   member_joined: { momentId: 'push.member_joined', replaces: null, nudge: false, mail: 'teamNotices' },
   // MUT-2519: the accountant took the period the owner handed over; news, under the accountant notices' switch.
   period_taken: { momentId: 'push.period_taken', replaces: null, nudge: false },
+  // MUT-2523: as a question about a document (MUT-1563): a batch is one notification with its count, silent.
+  invoices_arrived: { momentId: 'push.invoices_arrived', replaces: null, nudge: false, mail: 'documentNotices', unblocked: true },
 };
 
 export interface EventPushInput {
@@ -144,7 +148,7 @@ export function createEventPush(deps: EventPushDeps): EventPush {
     if (spec.reminder ? !prefs.kinds[spec.reminder] : !mailWanted(user.mailPrefs, spec.mail ?? 'accountantNotices')) return 'switch_off';
     const clock = localClock(resolveDailyCheckin(storedPrefs, DEFAULT_CHECKIN_TIMEZONE).timezone, now);
     if (isQuietMinutes(clock.minutes)) return 'quiet_hours';
-    if (spec.work) return null;
+    if (spec.work || spec.unblocked) return null;
     const learned = await learnedOf(store, settings, userId, now);
     if (spec.nudge) {
       if (prefs.daysOff.includes(clock.weekday)) return 'day_off';

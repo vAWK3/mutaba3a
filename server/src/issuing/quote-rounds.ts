@@ -68,6 +68,12 @@ export function acceptRefusal(quote: { replaced: boolean; cancelled: boolean }):
 
 /** Why a request for changes is not recorded, asked under the quote's lock. */
 export type ChangeRequestRefusal = AcceptRefusal | 'QUOTE_ACCEPTED' | 'QUOTE_INVOICED' | 'TOO_MANY_REQUESTS';
+/** A request is always later than the one before it, though both arrive in one millisecond: the newest is the one shown. */
+export function afterLast(before: ReadonlyArray<{ createdAt: Date }>, at: Date): Date {
+  const last = before.at(-1)?.createdAt.getTime() ?? -Infinity;
+  return at.getTime() > last ? at : new Date(last + 1);
+}
+
 export function changeRequestRefusal(quote: { replaced: boolean; cancelled: boolean; accepted: boolean; convertedMinor: bigint; requests: number }): ChangeRequestRefusal | null {
   const refused = acceptRefusal(quote);
   if (refused) return refused;

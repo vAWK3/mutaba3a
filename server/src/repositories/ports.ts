@@ -1,6 +1,7 @@
 import type { DocumentRequestRepository } from '../document-requests/records.js';
 import type { DeliveryNoteRefusal } from '../issuing/delivery-note-invoice.js';
 import type { DocumentSearch } from '../accountants/document-search.js';
+import type { RegularFacts } from '../regular-items/rules.js';
 import type { GoalEntryKind } from '../savings-goals/plan.js';
 import type { CollectionPushLogRepository } from '../collections/push.js';
 import type { InquiryLabel, InquiryReason } from '../support/records.js';
@@ -4281,6 +4282,8 @@ export interface LedgerStore {
   budgets: BudgetRepository;
   /** MUT-2456 (epic MUT-2446, ADR-750): what a person saves for, on their You profile only, and the money set aside. */
   savingsGoals: SavingsGoalRepository;
+  /** MUT-2462 (epic MUT-2447, ADR-777): what comes in and goes out regularly on a person's You. */
+  regularItems: RegularItemRepository;
   /** MUT-2452 (epic MUT-2445, ADR-750 d5): what sole traders took from their businesses. Domain `budgets`. */
   ownWithdrawals: OwnWithdrawalRepository;
   /** MUT-1483: cheques that arrived by email, waiting to be confirmed. Domain `payments`. */
@@ -8756,6 +8759,8 @@ export interface ProfileExportRecords {
   /** MUT-2456 (format 48): goals and the money set aside for them. */
   savingsGoals: SavingsGoalRecord;
   savingsGoalEntries: SavingsGoalEntryRecord;
+  /** MUT-2462 (format 51): what comes in and goes out regularly. What was put away is not in the file. */
+  regularItems: RegularItemRecord;
   /**
    * MUT-2452 (format 49): a business's file has what its owners took (never a note written on You); a person's You has what
    * they took from every business.
@@ -10537,6 +10542,8 @@ export interface VatPeriodRepository {
   latestOf(organizationIds: readonly string[], options?: { yearly?: boolean }): Promise<Map<string, VatPeriodRecord>>;
   /** MUT-762: every CONFIRMED period of these profiles (one query); the desk picks each profile's latest by period end. */
   confirmedOf(organizationIds: readonly string[]): Promise<Map<string, VatPeriodRecord[]>>;
+  /** MUT-2527: every period of these profiles the client handed over and nobody took yet (CLIENT_DONE; one query, in no order), however old. */
+  handedOverOf(organizationIds: readonly string[]): Promise<Map<string, VatPeriodRecord[]>>;
   /** The client says all receipts are sent: OPEN or MORE_NEEDED becomes CLIENT_DONE; CLIENT_DONE again is `unchanged`; CONFIRMED is `state`. */
   markDone(input: { organizationId: string; periodKey: string; userId: string; at: Date; audit?: AuditEventInput[] }): Promise<VatDoneResult>;
   /** The accountant confirms or asks for more from any state but CONFIRMED. MORE_NEEDED sets the follow-up due and clears its sent mark; CONFIRMED clears the due. */
@@ -13491,7 +13498,7 @@ export interface CustomerReminderLogRecord {
 // ---- MUT-2083 (epic MUT-2041, ADR-631): the bell's own rows --------------------------------------------------------
 
 /** The server pushes the bell lists as reminders (ADR-531); an accountant's request is its own source. */
-export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided', 'member_joined', 'period_taken'] as const;
+export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided', 'member_joined', 'period_taken', 'invoices_arrived'] as const;
 export type NotificationReminderKind = (typeof NOTIFICATION_REMINDER_KINDS)[number];
 
 export interface NotificationEventRecord {
@@ -13796,6 +13803,37 @@ export interface SavingsGoalRepository {
   buy(organizationId: string, id: string, expectedVersion: number, expense: { expenseId: string; rate: SavingsGoalRate | null }, at: Date): Promise<BuySavingsGoalResult>;
   /** Undoes `buy`: the link goes and the goal is ACTIVE again, last in the order. */
   unbuy(organizationId: string, id: string, expectedVersion: number, at: Date): Promise<UpdateResult<SavingsGoalRecord>>;
+}
+
+// ---- MUT-2462 (epic MUT-2447, ADR-777): regular items ---------------------------------------------------------------
+
+export interface RegularItemRecord extends RegularFacts {
+  id: string;
+  organizationId: string;
+  /** Null: named by its supplier, category or customer. */
+  name: string | null;
+  /** The suggestion it was added from; one item per suggestion. */
+  suggestionKey: string | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+export type NewRegularItem = Omit<RegularItemRecord, 'id' | 'organizationId' | 'version' | 'createdAt' | 'updatedAt'>;
+export type RegularItemPatch = Partial<Pick<RegularItemRecord, 'name' | 'amountMinor' | 'upToMinor' | 'intervalMonths' | 'startMonth' | 'endMonth' | 'categoryId'>>;
+
+export interface RegularItemRepository {
+  /** Oldest first. */
+  list(organizationId: string): Promise<RegularItemRecord[]>;
+  getById(organizationId: string, id: string): Promise<RegularItemRecord | null>;
+  /** `taken`: the suggestion was already added; the item there. */
+  create(organizationId: string, item: NewRegularItem, at: Date): Promise<{ kind: 'created'; record: RegularItemRecord } | { kind: 'taken'; record: RegularItemRecord }>;
+  update(organizationId: string, id: string, expectedVersion: number, patch: RegularItemPatch, at: Date): Promise<UpdateResult<RegularItemRecord>>;
+  /** For good; the suggestion it came from is put away with it. */
+  remove(organizationId: string, id: string, expectedVersion: number, at: Date): Promise<{ kind: 'removed' } | { kind: 'not_found' } | { kind: 'stale'; record: RegularItemRecord }>;
+  /** The keys of the suggestions put away. */
+  dismissed(organizationId: string): Promise<string[]>;
+  /** Puts a suggestion away, or brings it back. Repeating it changes nothing. */
+  setDismissed(organizationId: string, key: string, dismissed: boolean, at: Date): Promise<void>;
 }
 
 // ---- MUT-2452 (epic MUT-2445, ADR-750 d5): Pay yourself ------------------------------------------------------------

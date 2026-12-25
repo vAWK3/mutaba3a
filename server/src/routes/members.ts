@@ -30,7 +30,7 @@ const MemberSchema = z
     expiresAt: z.string().datetime().nullable().optional(),
     /** MUT-306: an invitation past its 7 days (Resend, or Revoke to free its seat). Additive since 1.261.0-mut306. */
     expired: z.boolean().optional(),
-    /** MUT-2574: on an accountant’s office, for its OWNER: whether this BOOKKEEPER opens clients’ payroll. Absent on anyone else’s row and for anyone else. Additive since 1.613.0-mut2574. */
+    /** MUT-2574: on an accountant’s office, for its OWNER: whether this BOOKKEEPER opens clients’ payroll. Absent on anyone else’s row and for anyone else. Additive since 1.617.0-mut2574. */
     clientPayroll: z.boolean().optional(),
   })
   .openapi('ProfileMember');

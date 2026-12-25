@@ -59,7 +59,7 @@ describe('moments catalog', () => {
 
   it('only feature tips, person consents, server detectors and the invite offer (MUT-609) are decided by the server alone', () => {
     const alone = MOMENTS_CATALOG.moments.filter(serverDecides).map((m) => m.id).sort();
-    expect(alone).toEqual(['accountant.message', 'ask.invite_accountant', 'ask.receipt_ai_home', 'ask.receipt_ai_start', 'consent.usage_analytics', 'push.accountant_accepted', 'push.accountant_message', 'push.accountant_request', 'push.accountant_request_accepted', 'push.approvals_waiting', 'push.business_paper_expiring', 'push.claude_review', 'push.daily_checkin', 'push.expense_decided', 'push.form101_sent', 'push.member_joined', 'push.period_ready', 'push.period_taken', 'push.quote_accepted', 'push.quote_changes_asked', 'push.receipts_asked', 'push.receipts_ready', 'tip.bank_texts', 'tip.claude', 'tip.co_owners', 'tip.invoicing', 'tip.malafat', 'tip.portal', 'tip.scan', 'tip.tax_authority', 'tip.widgets']);
+    expect(alone).toEqual(['accountant.message', 'ask.invite_accountant', 'ask.receipt_ai_home', 'ask.receipt_ai_start', 'consent.usage_analytics', 'push.accountant_accepted', 'push.accountant_message', 'push.accountant_request', 'push.accountant_request_accepted', 'push.approvals_waiting', 'push.business_paper_expiring', 'push.claude_review', 'push.daily_checkin', 'push.expense_decided', 'push.form101_sent', 'push.invoices_arrived', 'push.member_joined', 'push.period_ready', 'push.period_taken', 'push.quote_accepted', 'push.quote_changes_asked', 'push.receipts_asked', 'push.receipts_ready', 'tip.bank_texts', 'tip.claude', 'tip.co_owners', 'tip.invoicing', 'tip.malafat', 'tip.portal', 'tip.scan', 'tip.tax_authority', 'tip.widgets']);
   });
 
   it('P16 (MUT-1647): the AI reading ask is three moments on the one receiptAi key; the review one is inline and named by the review', () => {
@@ -69,6 +69,12 @@ describe('moments catalog', () => {
       ['ask.receipt_ai_review', false, false, 'receipt_ai_on'],
       ['ask.receipt_ai_home', true, true, 'receipt_ai_on'],
     ]);
+  });
+
+  it('MUT-2526: the approval loop’s two endings are phone-only, never interrupting, detected by the phone', () => {
+    for (const id of ['notice.expense_sent', 'notice.approvals_cleared']) {
+      expect(MOMENTS_CATALOG.moments.find((m) => m.id === id)).toMatchObject({ class: 'service', surfaces: ['phone'], interrupting: false, source: { kind: 'client' } });
+    }
   });
 
   it('MUT-2381: the marketing-email ask is a consent moment of the sign-up flow, never decided by the server alone', () => {

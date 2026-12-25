@@ -7399,7 +7399,7 @@ export interface paths {
         };
         /**
          * Your active clients: how often each files VAT, and where its latest period stands
-         * @description MUT-782 (ADR-343). One read for the whole desk (three queries however many clients). Ended and closing clients, and those past the free client books of a lapsed Accountant plan (ADR-251), are not listed. Additive since 1.215.0-mut782.
+         * @description MUT-782 (ADR-343). One read for the whole desk (a fixed number of queries however many clients). MUT-2527 (since 1.615.0-mut2527): `handedOver` lists the earlier periods a client handed over that you have not taken. Ended and closing clients, and those past the free client books of a lapsed Accountant plan (ADR-251), are not listed. Additive since 1.215.0-mut782.
          */
         get: {
             parameters: {
@@ -38356,7 +38356,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description MUT-2455: also what came in, was spent and set aside this month. Home asks for it only when the person shows the amounts. */
+                    soFar?: "true";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -39132,6 +39135,529 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/regular-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What comes in and goes out regularly, and what to add (MUT-2462)
+         * @description On the caller’s own You; for anyone else, and for any other credential, 404. Names follow Accept-Language.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The items and suggestions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RegularItems"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a regular income or cost (MUT-2462)
+         * @description No limit on how many, whatever the plan. 409 ALREADY_ADDED (`details.itemId`) when its suggestion was added before.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewRegularItem"];
+                };
+            };
+            responses: {
+                /** @description The item */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            item: components["schemas"]["RegularItem"];
+                        };
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/regular-items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a regular income or cost (MUT-2462, If-Match)
+         * @description The suggestion it was added from is put away with it. What was logged stays as it is.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    itemId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RegularItemRemoved"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Change a regular income or cost (MUT-2462, If-Match) */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    itemId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RegularItemPatch"];
+                };
+            };
+            responses: {
+                /** @description The item */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            item: components["schemas"]["RegularItem"];
+                        };
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/regular-items/dismissed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put a suggestion away, or bring it back (MUT-2462)
+         * @description By a suggestion’s or a yearly cost’s `key`. Repeating it changes nothing.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RegularDismissal"];
+                };
+            };
+            responses: {
+                /** @description As it is now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RegularDismissal"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/year-outlook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The next 12 months, and the income they need (MUT-2463)
+         * @description From the month after this one, across financial years. Computed from what is logged now; nothing is stored. With too little to go on it answers 200 with a reason. On the caller’s own You; for anyone else, and for any other credential, 404.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The outlook */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["YearOutlook"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -81770,7 +82296,7 @@ export interface paths {
         get?: never;
         /**
          * Open every client, or clients’ payroll, to a staff member
-         * @description A partner switches `allClients` on for a bookkeeper of the office (the auditor): they then open every client, not only the ones they manage. Off again: only theirs. `payroll` on lets them open the payroll of the clients they work, Form 101 included; off (as it starts), every payroll route is 404 for them from their next request. What the body leaves out stays. A change of role turns `payroll` off. Not a bookkeeper of the office: 422 VALIDATION_FAILED, details.reason NOT_OFFICE_STAFF. Staff get 403 READ_ONLY_PROFILE, details.reason NOT_OWNER. MUT-1549 (ADR-512 d4). Additive since 1.387.0-mut1549. MUT-2574 (ADR-395 d2). Additive since 1.613.0-mut2574.
+         * @description A partner switches `allClients` on for a bookkeeper of the office (the auditor): they then open every client, not only the ones they manage. Off again: only theirs. `payroll` on lets them open the payroll of the clients they work, Form 101 included; off (as it starts), every payroll route is 404 for them from their next request. What the body leaves out stays. A change of role turns `payroll` off. Not a bookkeeper of the office: 422 VALIDATION_FAILED, details.reason NOT_OFFICE_STAFF. Staff get 403 READ_ONLY_PROFILE, details.reason NOT_OWNER. MUT-1549 (ADR-512 d4). Additive since 1.387.0-mut1549. MUT-2574 (ADR-395 d2). Additive since 1.617.0-mut2574.
          */
         put: {
             parameters: {
@@ -91232,6 +91758,7 @@ export interface components {
             endedAt: string | null;
             needsPlan: boolean;
             canWrite?: boolean;
+            canRecordIncome?: boolean;
         };
         HandoverOffer: {
             /** Format: uuid */
@@ -92529,6 +93056,7 @@ export interface components {
                 setBy: "ACCOUNTANT" | "OWNER" | "OWNER_UNSURE" | null;
                 recordsDueDay: number | null;
                 period: components["schemas"]["VatPeriodView"] & unknown;
+                handedOver?: components["schemas"]["VatPeriodView"][];
                 vatDetailed?: components["schemas"]["VatDetailedPeriod"];
             }[];
         };
@@ -93437,16 +93965,16 @@ export interface components {
             /** @enum {string} */
             kind: "message" | "inquiry" | "request" | "reminder";
             /**
-             * @description MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
+             * @description MUT-2523: `invoices_arrived` (subject null; `count`; target `receipts`) since 1.614.0-mut2523, left out for a phone that does not send `X-Mutaba3a-Notices: invoices`. MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
              * @enum {string|null}
              */
-            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | "member_joined" | "period_taken" | null;
+            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | "member_joined" | "period_taken" | "invoices_arrived" | null;
             /** Format: uuid */
             profileId: string | null;
             profileName: string | null;
             /** @description An accountant’s name (message, inquiry, request, and since MUT-2084 the `accountant_accepted` reminder) or a period key (`period_ready`, `receipts_asked`). Never an amount or a document’s text. */
             subject: string | null;
-            /** @description MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.605.0-mut2525. */
+            /** @description MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.605.0-mut2525. MUT-2523: how many invoices (`invoices_arrived`), since 1.614.0-mut2523. */
             count?: number;
             /**
              * @description MUT-2525: `expense_decided` only. Since 1.605.0-mut2525.
@@ -98267,6 +98795,11 @@ export interface components {
             status: components["schemas"]["AttachmentStatus"];
             scanStatus?: components["schemas"]["ScanStatus"];
             filingStatus: components["schemas"]["ReceiptFilingStatus"];
+            /**
+             * @description MUT-2547: set while the person has said they don’t know whose file this is. It is on Unassigned and not To review, though `filingStatus` stays TO_REVIEW. Since 1.613.0-mut2455.
+             * @enum {boolean}
+             */
+            unassigned?: true;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             receivedOn: string;
             suggested: components["schemas"]["ReceiptSuggestion"];
@@ -101993,6 +102526,8 @@ export interface components {
         SavingsGoalList: {
             goals: components["schemas"]["SavingsGoal"][];
             month: components["schemas"]["SavingsMonth"];
+            /** @description Only with `soFar=true`. Actual figures up to today, one row per currency, You’s own first; never converted. */
+            soFar?: components["schemas"]["SavingsMonthSoFar"][];
         };
         SavingsGoal: {
             /** Format: uuid */
@@ -102104,6 +102639,17 @@ export interface components {
             paidFromGoals: string | null;
             rates: components["schemas"]["BudgetRates"];
         };
+        SavingsMonthSoFar: {
+            currency: components["schemas"]["Currency"];
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            cameIn: string;
+            /** @description Without what goals paid for: that money was set aside before. */
+            spent: string;
+            /** @description Net, over the goals in this currency. */
+            setAside: string;
+            /** @description cameIn − spent − setAside; may be negative. */
+            left: string;
+        };
         SavingsGoalAnswer: {
             goal: components["schemas"]["SavingsGoal"];
             month: components["schemas"]["SavingsMonth"];
@@ -102188,6 +102734,200 @@ export interface components {
         BuySavingsGoalRequest: {
             /** Format: uuid */
             expenseId: string;
+        };
+        RegularItems: {
+            /** @description Calendar month, YYYY-MM */
+            month: string;
+            items: components["schemas"]["RegularItem"][];
+            /** @description From full months only, neither added nor put away. */
+            suggestions: components["schemas"]["RegularSuggestion"][];
+            /** @description Costs many people have once a year, to tick. No amounts: nothing is known about them. */
+            yearly: {
+                key: string;
+                name: string;
+            }[];
+        };
+        RegularItem: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "COST" | "INCOME" | "PAY_YOURSELF";
+            currency: components["schemas"]["Currency"];
+            /** @description Null: not given yet. With `upTo`, the least of the range, which may be 0. */
+            amount: string | null;
+            /** @description The most, for income that changes from month to month; null for a single amount. */
+            upTo: string | null;
+            /**
+             * @description Months between two turns: 1 monthly, 2 every two months, 12 once a year.
+             * @enum {integer}
+             */
+            intervalMonths: 1 | 2 | 3 | 4 | 6 | 12;
+            /** @description A month it falls in; the others follow from `intervalMonths`. */
+            startMonth: string;
+            /** Format: uuid */
+            categoryId: string | null;
+            /** Format: uuid */
+            vendorId: string | null;
+            /** Format: uuid */
+            customerId: string | null;
+            /** @description As typed, else its supplier’s, category’s or customer’s; null when it has none. */
+            name: string | null;
+            /** @description The last month it may fall in. */
+            endMonth: string | null;
+            /** @description The next month it falls in, this one included; null once it ended. */
+            nextMonth: string | null;
+            /** @description Null in a month it does not fall in. */
+            thisMonth: {
+                /** @description What was really logged for it; null when nothing was yet. Count this in place of `amount`, never both. */
+                logged: string | null;
+            } | null;
+            version: number;
+        };
+        RegularSuggestion: {
+            key: string;
+            /** @enum {string} */
+            kind: "COST" | "INCOME" | "PAY_YOURSELF";
+            currency: components["schemas"]["Currency"];
+            /** @description Null: not given yet. With `upTo`, the least of the range, which may be 0. */
+            amount: string | null;
+            /** @description The most, for income that changes from month to month; null for a single amount. */
+            upTo: string | null;
+            /**
+             * @description Months between two turns: 1 monthly, 2 every two months, 12 once a year.
+             * @enum {integer}
+             */
+            intervalMonths: 1 | 2 | 3 | 4 | 6 | 12;
+            /** @description A month it falls in; the others follow from `intervalMonths`. */
+            startMonth: string;
+            /** Format: uuid */
+            categoryId: string | null;
+            /** Format: uuid */
+            vendorId: string | null;
+            /** Format: uuid */
+            customerId: string | null;
+            name: string | null;
+            basedOn: {
+                /** @enum {string} */
+                kind: "SUPPLIER" | "CATEGORY" | "CUSTOMER" | "RECEIVED" | "PAY_YOURSELF";
+                months: string[];
+            };
+        };
+        NewRegularItem: {
+            /** @enum {string} */
+            kind: "COST" | "INCOME" | "PAY_YOURSELF";
+            name?: string | null;
+            currency: components["schemas"]["Currency"];
+            /** @description A cost may be added without one. */
+            amount?: string | null;
+            upTo?: string | null;
+            /**
+             * @description Months between two turns: 1 monthly, 2 every two months, 12 once a year.
+             * @enum {integer}
+             */
+            intervalMonths: 1 | 2 | 3 | 4 | 6 | 12;
+            /** @description Calendar month, YYYY-MM */
+            startMonth: string;
+            /** @description Calendar month, YYYY-MM */
+            endMonth?: string | null;
+            /** Format: uuid */
+            categoryId?: string | null;
+            /** Format: uuid */
+            vendorId?: string | null;
+            /** Format: uuid */
+            customerId?: string | null;
+            /** @description The suggestion or yearly cost it is added from. */
+            suggestionKey?: string | null;
+        };
+        RegularItemPatch: {
+            name?: string | null;
+            amount?: string | null;
+            upTo?: string | null;
+            /**
+             * @description Months between two turns: 1 monthly, 2 every two months, 12 once a year.
+             * @enum {integer}
+             */
+            intervalMonths?: 1 | 2 | 3 | 4 | 6 | 12;
+            /** @description Calendar month, YYYY-MM */
+            startMonth?: string;
+            /** @description Calendar month, YYYY-MM */
+            endMonth?: string | null;
+            /** Format: uuid */
+            categoryId?: string | null;
+        };
+        RegularItemRemoved: {
+            /** Format: uuid */
+            id: string;
+        };
+        RegularDismissal: {
+            key: string;
+            dismissed: boolean;
+        };
+        YearOutlook: {
+            currency: components["schemas"]["Currency"] & unknown;
+            /** @description Why figures are ranges or missing. Empty: every figure is one number. */
+            reasons: ("NO_HISTORY" | "THIN_HISTORY" | "IRREGULAR_SPENDING" | "IRREGULAR_INCOME" | "NO_INCOME" | "UNCONFIRMED" | "NO_AMOUNT" | "NO_RATE")[];
+            /** @description Full months behind everyday spending, 6 at most. */
+            monthsUsed: number;
+            months: {
+                /** @description Calendar month, YYYY-MM */
+                month: string;
+                currencies: components["schemas"]["YearMonthParts"][];
+                base: components["schemas"]["YearMonthParts"] & unknown;
+                /** @description What comes less often than every month and falls here, by its regular item or, when not added yet, its suggestion. `paid`: already logged, so it is in no figure. */
+                costs: {
+                    /** Format: uuid */
+                    itemId: string | null;
+                    suggestionKey: string | null;
+                    currency: components["schemas"]["Currency"];
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    amount: string | null;
+                    paid: boolean;
+                }[];
+                goalsDue: string[];
+                /** @description More may go out than comes in. `costs` say why; without any, it is every month’s spending. */
+                tight: boolean;
+            }[];
+            /** @description The income the 12 months need. */
+            needed: {
+                currencies: components["schemas"]["YearParts"][];
+                base: components["schemas"]["YearParts"] & unknown;
+                month: components["schemas"]["AmountRange"] & unknown;
+            };
+            /** @description For an owner: what to take from the business each month to cover the year after other income, and what they take now. The business’s profit is never read. Null for anyone else, or without a rate. */
+            payYourself: {
+                needed: components["schemas"]["AmountRange"];
+                usual: components["schemas"]["AmountRange"];
+            } | null;
+            rates: components["schemas"]["BudgetRates"] & unknown;
+        };
+        YearMonthParts: {
+            currency: components["schemas"]["Currency"];
+            everyday: components["schemas"]["AmountRange"];
+            yearly: components["schemas"]["AmountRange"] & unknown;
+            goals: components["schemas"]["AmountRange"];
+            total: components["schemas"]["AmountRange"];
+            comesIn: components["schemas"]["AmountRange"] & unknown;
+            /** @description `comesIn` less `total`, its least first; below 0 when more goes out. */
+            left: {
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                from: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                to: string;
+            } | null;
+        };
+        /** @description Everyday spending, and what is paid every month. */
+        AmountRange: {
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            from: string;
+            /** @description The same as `from` when the figure is known; null when there is no top: at least `from`. */
+            to: string | null;
+        };
+        YearParts: {
+            currency: components["schemas"]["Currency"];
+            everyday: components["schemas"]["AmountRange"];
+            yearly: components["schemas"]["AmountRange"] & unknown;
+            goals: components["schemas"]["AmountRange"];
+            total: components["schemas"]["AmountRange"];
         };
         OwnWithdrawalList: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
@@ -111840,7 +112580,7 @@ export interface components {
             /** @description The sources that could not be read this time: say so, never "nothing waits". */
             failed: {
                 /** @enum {string} */
-                source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+                source: "review" | "invoice_copy" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
                 /** @enum {string} */
                 filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
             }[];
@@ -111852,7 +112592,7 @@ export interface components {
         };
         WaitingGroup: {
             /** @enum {string} */
-            source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+            source: "review" | "invoice_copy" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
             /** @enum {string} */
             filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
             count: number;
@@ -112108,7 +112848,7 @@ export interface components {
         };
         OfficeMemberScopeRequest: {
             allClients?: boolean;
-            /** @description Whether they open the payroll of the clients they work. Since 1.613.0-mut2574. */
+            /** @description Whether they open the payroll of the clients they work. Since 1.617.0-mut2574. */
             payroll?: boolean;
         };
         ClientCustomerLink: {

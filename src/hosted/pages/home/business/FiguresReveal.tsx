@@ -41,18 +41,35 @@ const ALL = Number.POSITIVE_INFINITY;
 
 export function FiguresReveal({ profile, home }: { profile: HostedProfile; home: HomeRead }) {
   if (!canSeeFigures(profile) || isNewBusiness(home)) return null;
-  return <Reveal profile={profile} />;
+  return <BusinessFigures profile={profile} />;
 }
 
-function Reveal({ profile }: { profile: HostedProfile }) {
+function BusinessFigures({ profile }: { profile: HostedProfile }) {
   const { t, language } = useLanguage();
+  const today = todayInZone(profile.timezone);
+  const range = useMemo(() => periodRange('month', today, language), [today, language]);
+  const key = useMemo(() => profileKey(profile.id, 'summary', 'home-figures', range.from, range.to), [profile.id, range.from, range.to]);
+  const slots = (data: ActivitySummary | null): FigureSlot[] => [
+    { label: t('hosted.destinations.income'), lines: data && figureLines(data.currencies, 'received', profile.defaultCurrency), link: (line) => <IncomeLink profileId={profile.id} range={range} line={line} /> },
+    { label: t('hosted.destinations.expenses'), lines: data && figureLines(data.currencies, 'spent', profile.defaultCurrency), link: (line) => <ExpensesLink profileId={profile.id} range={range} line={line} /> },
+  ];
+  return <Reveal queryKey={key} read={() => api.activitySummary(profile.id, { from: range.from, to: range.to, bucket: 'day' })} slots={slots} />;
+}
+
+/** One figure's place: its label, and its lines once read (null while covered). */
+export interface FigureSlot {
+  label: string;
+  lines: FigureLine[] | null;
+  link?: (line: FigureLine) => ReactNode;
+}
+
+/** The covers and what lifts them, for any figures: You's Home has four (MUT-2455). `queryKey` must be stable while mounted. */
+export function Reveal<T>({ queryKey: key, read, slots }: { queryKey: readonly unknown[]; read: () => Promise<T>; slots: (data: T | null) => FigureSlot[] }) {
+  const { t } = useLanguage();
   const reduced = usePrefersReducedMotion();
   const queryClient = useQueryClient();
   const titleId = useId();
   const regionId = useId();
-  const today = todayInZone(profile.timezone);
-  const range = useMemo(() => periodRange('month', today, language), [today, language]);
-  const key = useMemo(() => profileKey(profile.id, 'summary', 'home-figures', range.from, range.to), [profile.id, range.from, range.to]);
 
   // Whether the person wants the figures; the ref is what the handlers and the read itself check, so a late reply can't slip in.
   const [want, setWant] = useState(false);
@@ -61,16 +78,16 @@ function Reveal({ profile }: { profile: HostedProfile }) {
   const [mounted, setMounted] = useState(NONE);
   const [lifted, setLifted] = useState(NONE);
   // What the figures showed when Hide was pressed, so they can fade out; gone when they leave the page.
-  const [leaving, setLeaving] = useState<ActivitySummary | null>(null);
+  const [leaving, setLeaving] = useState<T | null>(null);
   const [slowElapsed, setSlowElapsed] = useState(false);
   const timers = useRef<number[]>([]);
-  const dataRef = useRef<ActivitySummary | undefined>(undefined);
+  const dataRef = useRef<T | undefined>(undefined);
   const revealing = useRef(false);
 
   const query = useQuery({
     queryKey: key,
     queryFn: async () => {
-      const reply = await api.activitySummary(profile.id, { from: range.from, to: range.to, bucket: 'day' });
+      const reply = await read();
       if (!wantRef.current) throw new Error('hidden');
       return reply;
     },
@@ -155,7 +172,7 @@ function Reveal({ profile }: { profile: HostedProfile }) {
 
   // The read arrived: the covers lift, one after another, each figure entering the page as its cover starts to go.
   const ready = want && query.data !== undefined;
-  const total = ready ? figureCount(query.data!, profile.defaultCurrency) : NONE;
+  const total = ready ? slots(query.data!).reduce((n, s) => n + (s.lines?.length ?? 0), 0) : NONE;
   useEffect(() => {
     if (!ready || revealing.current) return;
     revealing.current = true;
@@ -218,10 +235,10 @@ function Reveal({ profile }: { profile: HostedProfile }) {
   const summary = want ? (query.data ?? leaving) : leaving;
   const failed = want && query.isError && !query.data;
   const loading = want && query.isFetching && !query.data;
-  const income = summary ? figureLines(summary.currencies, 'received', profile.defaultCurrency) : null;
-  const expenses = summary ? figureLines(summary.currencies, 'spent', profile.defaultCurrency) : null;
+  const shown = slots(summary ?? null);
+  // Each slot's lines lift after the slots before it; a covered slot is one line
+  const starts = shown.map((_, i) => shown.slice(0, i).reduce((n, s) => n + (s.lines?.length ?? 1), 0));
   const open = lifted > NONE;
-  const first = income?.length ?? 1;
 
   return (
     <section className="hp-home-figures" aria-labelledby={titleId} data-open={open || undefined} data-reduced={reduced || undefined}>
@@ -242,8 +259,9 @@ function Reveal({ profile }: { profile: HostedProfile }) {
         </div>
       ) : (
         <div id={regionId} className="hp-fig-slots" aria-hidden={mounted === NONE || undefined} onClick={want ? undefined : () => show()}>
-          <Slot label={t('hosted.destinations.income')} lines={income} start={0} mounted={mounted} lifted={lifted} link={(k) => <IncomeLink profileId={profile.id} range={range} line={k} />} />
-          <Slot label={t('hosted.destinations.expenses')} lines={expenses} start={first} mounted={mounted} lifted={lifted} link={(k) => <ExpensesLink profileId={profile.id} range={range} line={k} />} />
+          {shown.map((slot, i) => (
+            <Slot key={slot.label} {...slot} start={starts[i]!} mounted={mounted} lifted={lifted} />
+          ))}
         </div>
       )}
       <Button
@@ -266,18 +284,11 @@ function Reveal({ profile }: { profile: HostedProfile }) {
   );
 }
 
-function figureCount(data: ActivitySummary, main: HostedProfile['defaultCurrency']): number {
-  return figureLines(data.currencies, 'received', main).length + figureLines(data.currencies, 'spent', main).length;
-}
-
-interface SlotProps {
-  label: string;
-  lines: FigureLine[] | null;
+interface SlotProps extends FigureSlot {
   /** The index of this slot's first line among all the figures, for the order they lift in. */
   start: number;
   mounted: number;
   lifted: number;
-  link: (line: FigureLine) => ReactNode;
 }
 
 function Slot({ label, lines, start, mounted, lifted, link }: SlotProps) {
@@ -318,7 +329,7 @@ function Line({ index, line, mounted, lifted, link }: { index: number; line: Fig
       <span className="hp-fig-cover" ref={cover} aria-hidden="true" />
       {line && mounted && (
         <span className="hp-fig-value" ref={value}>
-          {link(line)}
+          {link ? link(line) : <DecimalAmount value={line.value} currency={line.currency} />}
         </span>
       )}
     </span>
