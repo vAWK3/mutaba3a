@@ -775,7 +775,6 @@
         "accounts": "حسابات الدفع",
         "import": "استيراد من ملف",
         "export": "تصدير",
-        "members": "الأعضاء",
         "firm": "الفريق"
       },
       "ownersCount": {
@@ -787,6 +786,8 @@
         "other": "{count} مالك"
       },
       "back": "رجوع",
+      "employeesSub": "من يتقاضون راتبًا",
+      "accountantSub": "محاسب من خارج المصلحة",
       "managedByFirm": "مرتبط بـ Malafat",
       "gone": "لم يعد هذا الملف لك",
       "offline": "غير متصل",
@@ -6256,11 +6257,6 @@
         "OFFICE_ADMIN": "مدير المكتب",
         "ASSOCIATE": "شريك مشارك",
         "INTERN": "متدرّب"
-      },
-      "access": {
-        "OWNER": "مالك",
-        "BOOKKEEPER": "يمسك الدفاتر",
-        "SUBMITTER": "يقدّم المصاريف"
       },
       "firmRole": {
         "OWNER": "مالك",

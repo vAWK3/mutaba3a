@@ -153,6 +153,16 @@ describe('Business', () => {
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/business`));
   });
 
+  it('has one Team card on a Malafat business, and says who Employees and Accountant are for (MUT-2618)', async () => {
+    const synced = profile({ id: ORG_A, name: 'Haddad Law', owned: true, type: null, business: true, role: 'OWNER', team: true, managedInMalafat: true, writerOfRecord: 'MALAFAT' } as Partial<HostedProfile>);
+    portal(`/p/${ORG_A}/business`, { ...person([synced], [...NAV, 'payroll', 'accountant_access']), clients: [] });
+    const page = await screen.findByTestId('business-page');
+    expect(within(page).getByRole('link', { name: 'Team' })).toHaveAttribute('href', `/p/${ORG_A}/firm`);
+    expect(within(page).queryByRole('link', { name: /Members/ })).toBeNull();
+    expect(within(page).getByRole('link', { name: /^Employees/ })).toHaveTextContent('On your payroll');
+    expect(within(page).getByRole('link', { name: /^Accountant/ })).toHaveTextContent('Your outside accountant');
+  });
+
   it('is not a page of Personal', async () => {
     const { router } = portal(`/p/${ORG_A}/business`, person([profile({ type: 'PERSONAL', isPersonalDefault: true, owned: true })]));
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}`));

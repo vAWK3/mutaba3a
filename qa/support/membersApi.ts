@@ -33,6 +33,9 @@ export const LINA: Row = { name: 'Lina Nasser', role: 'BOOKKEEPER', userId: 'u-l
 export const OMAR: Row = { name: 'Omar Saleh', role: 'SUBMITTER', userId: 'u-omar' };
 export const NADA: Row = { name: 'Nada Awad', role: 'SUBMITTER', userId: 'u-nada' };
 
+const seat = (name: string, role: Role | null, malafatRole: string, you = false) => ({ name, role, malafatRole, pending: role === null, you, kind: 'member', userId: role ? `u-${malafatRole}` : null, invitationId: null, expiresAt: null });
+const MALAFAT_TEAM = { managedInMalafat: true, items: [seat('Rana Haddad', 'OWNER', 'PARTNER', true), seat('omar@haddad.law', null, 'INTERN')] };
+
 export interface MembersOptions {
   /** Who is signed in: the firm's owner or bookkeeper, or a person invited to the firm. */
   viewer?: 'OWNER' | 'BOOKKEEPER' | 'invitee';
@@ -43,6 +46,8 @@ export interface MembersOptions {
   /** What a dead link says: its `state`. */
   dead?: 'expired' | 'used' | 'revoked';
   role?: Role;
+  /** MUT-2618: Malafat names this team: its seats, one not signed in yet, and nothing to change. */
+  managed?: boolean;
 }
 
 export interface Logged {
@@ -80,7 +85,7 @@ export class MembersApi {
   }
 
   private profiles(): StubProfile[] {
-    if (!this.invitee) return [{ id: FIRM, name: 'Haddad & Partners', type: 'BUSINESS', owned: false, writerOfRecord: null, firm: true, role: this.options.viewer === 'BOOKKEEPER' ? 'BOOKKEEPER' : 'OWNER' }];
+    if (!this.invitee) return [{ id: FIRM, name: 'Haddad & Partners', type: 'BUSINESS', owned: false, writerOfRecord: null, firm: true, role: this.options.viewer === 'BOOKKEEPER' ? 'BOOKKEEPER' : 'OWNER', ...(this.options.managed ? { managedInMalafat: true } : {}) }];
     const own: StubProfile = { id: '33333333-3333-4333-8333-333333333333', name: 'Own books', type: 'PERSONAL', owned: true, writerOfRecord: null, personalDefault: true };
     const joined: StubProfile[] = this.joined ? [{ id: INVITEE_FIRM, name: 'Haddad & Partners', type: 'BUSINESS', owned: false, writerOfRecord: null, firm: true, role: this.options.role ?? 'SUBMITTER' }] : [];
     return [own, ...joined];
@@ -116,6 +121,7 @@ export class MembersApi {
   }
 
   private list() {
+    if (this.options.managed) return MALAFAT_TEAM;
     return {
       managedInMalafat: false,
       items: this.rows.map((row) =>

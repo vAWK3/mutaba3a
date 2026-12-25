@@ -715,7 +715,6 @@
         "accounts": "Payment accounts",
         "import": "Import from file",
         "export": "Export",
-        "members": "Members",
         "firm": "Team"
       },
       "ownersCount": {
@@ -723,6 +722,8 @@
         "other": "{count} owners"
       },
       "back": "Back",
+      "employeesSub": "On your payroll",
+      "accountantSub": "Your outside accountant",
       "managedByFirm": "Connected to Malafat",
       "gone": "This profile is no longer yours",
       "offline": "Offline",
@@ -5877,11 +5878,6 @@
         "OFFICE_ADMIN": "Office admin",
         "ASSOCIATE": "Associate",
         "INTERN": "Intern"
-      },
-      "access": {
-        "OWNER": "owner",
-        "BOOKKEEPER": "keeps the books",
-        "SUBMITTER": "submits expenses"
       },
       "firmRole": {
         "OWNER": "Owner",

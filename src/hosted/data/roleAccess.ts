@@ -32,6 +32,14 @@ export function maySeeTeamPage(profile: Pick<HostedProfile, 'role'> & Partial<Pi
   return profile.role === 'OWNER' || profile.role === 'BOOKKEEPER' || (profile.team === true && profile.owned === true);
 }
 
+/**
+ * MUT-2618: who has the one Team page. The Team rule above, or a team Malafat manages for anyone who may see who is on
+ * it (they read the list there, as they did on the Members section it replaced).
+ */
+export function maySeeTeam(profile: Parameters<typeof maySeeTeamPage>[0] & Partial<Pick<HostedProfile, 'managedInMalafat'>>): boolean {
+  return maySeeTeamPage(profile) || (profile.managedInMalafat === true && maySeeMembers(profile));
+}
+
 /** MUT-1130: only an owner invites, re-roles and removes (the server answers 403 ROLE_NOT_PERMITTED to anyone else). */
 export function mayManageMembers(profile: RoleProfile): boolean {
   return profile.role === 'OWNER';

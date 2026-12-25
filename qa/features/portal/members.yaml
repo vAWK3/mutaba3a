@@ -10,6 +10,9 @@ paths:
   - src/hosted/data/memberQueries.ts
   - src/hosted/data/roleAccess.ts
   - src/hosted/shell/destinations.ts
+  - src/hosted/pages/profile/profileSections.ts
+  - src/hosted/pages/business/businessCards.ts
+  - src/hosted/shell/youRoutes.ts
   - src/hosted/components/PlanLimitNotice.tsx
 features:
   - id: invite
@@ -65,3 +68,14 @@ features:
     expect:
       - The owner's row reads "Last owner" with the role select disabled and no Remove
       - The bookkeeper sees the list with no Invite, role select or Remove
+  - id: one-team-card
+    title: A Malafat business has one Team page, which says it is managed there
+    tier: secondary
+    tickets: [MUT-2618]
+    steps:
+      - As a Partner of a Malafat business, open its old Members address
+      - Read the Team list
+      - Open it in Arabic at 375 px
+    expect:
+      - The Team page opens, with no Members tab or card
+      - It says the team is managed in Malafat; each seat shows its role, one says it hasn't signed in yet, and nothing can be changed

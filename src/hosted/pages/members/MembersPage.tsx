@@ -6,12 +6,13 @@ import type { FirmRole, HostedProfile, ProfileMember } from '../../api/client';
 import { Empty, QueryView } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import { useToast } from '../../components/Toast';
-import { mayManageMembers, maySeeTeamPage } from '../../data/roleAccess';
+import { mayManageMembers, maySeeTeam } from '../../data/roleAccess';
 import { useChangeRole, useMembers, useRemoveMember, useResendInvite, useRevokeInvite, useSeatCap, useSetMemberPayroll } from '../../data/memberQueries';
 import { useWriteGate } from '../../session/me';
 import { destinationPath } from '../../shell/destinations';
 import { useBusinessBack } from '../../shell/nav/useBusinessBack';
 import { PageHeader } from '../views/shared';
+import { MalafatMark } from '../../components/MalafatMark';
 import { InviteDrawer } from './InviteDrawer';
 import { useOfficeCounts } from '../../data/clientManagerQueries';
 import { useFirmTabs } from './firmTabs';
@@ -25,11 +26,12 @@ import { isInvitation, isLastOwner, memberFailure, seatsUsed, type MemberFailure
  * MUT-1130 (MUT-298 DR1, DR7, ux §3.1): Firm › Members, `/p/$profileId/firm`. The owner sees every row and acts on it;
  * the bookkeeper reads the same list with nothing to press (access comes from GET /v1/me's role, never a role list
  * here). Invite opens a drawer; the seat count sits beside it ("4 of 5", counting members and pending invitations).
- * A firm Malafat manages is a list to read: its changes happen there.
+ * A firm Malafat manages is a list to read, and says so: its changes happen there (MUT-2618: it was also the profile's
+ * Members section).
  */
 
 export function MembersPage({ profile }: { profile: HostedProfile }) {
-  if (!maySeeTeamPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
+  if (!maySeeTeam(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
   return <MembersBody profile={profile} />;
 }
 
@@ -133,6 +135,12 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
       </PageHeader>
       {/* MUT-312: Members · Month close */}
       {!managed && <SectionTabs {...firmTabs} />}
+      {managed && (
+        <p className="form-hint hp-title-with-mark">
+          <MalafatMark size={16} />
+          <span>{t('hosted.members.managed')}</span>
+        </p>
+      )}
       {!writable && <ReadOnlyNotice profile={profile} />}
       {/* MUT-307 (ux §1.2): the owner's one approval switch, at the top of Members */}
       {mayManageMembers(profile) && <ApprovalSwitch profile={profile} writable={writable} />}

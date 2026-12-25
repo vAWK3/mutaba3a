@@ -151,3 +151,30 @@ test("The last owner's role and Remove are off, and a bookkeeper reads the list 
     await expect(page.getByRole('button', { name: 'Remove' })).toHaveCount(0);
   });
 });
+
+test('A Malafat business has one Team page, which says it is managed there', { tag: '@portal.members.one-team-card' }, async ({ page, step }) => {
+  const api = new MembersApi({ managed: true });
+
+  await step('Open the old Members address: Team opens', async () => {
+    await api.open(page, `/p/${FIRM}/profiles/${FIRM}/members`);
+    await expect(page).toHaveURL(new RegExp(`/p/${FIRM}/firm$`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Members' })).toHaveCount(0);
+  });
+
+  await step('It says where it is managed, with each seat, and nothing to change', async () => {
+    await expect(page.getByText("This office's name and members are managed in Malafat.")).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: 'Rana Haddad' }).getByText('Partner')).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: 'omar@haddad.law' }).getByText("Intern · hasn't signed in yet")).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Invite' })).toHaveCount(0);
+    await expect(page.getByRole('combobox')).toHaveCount(0);
+  });
+
+  await step('Open it in Arabic at 375 px', async () => {
+    await page.setViewportSize(PHONE);
+    await api.open(page, `/p/${FIRM}/firm`, 'ar');
+    await expect(page.getByRole('heading', { level: 1, name: 'الفريق' })).toBeVisible();
+    await expect(page.getByText('اسم هذا المكتب وأعضاؤه يُدارون في Malafat.')).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'Team managed in Malafat, Arabic, 375');
+  });
+});

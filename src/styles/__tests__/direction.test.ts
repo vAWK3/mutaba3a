@@ -269,7 +269,6 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/auth/malafat/MalafatOfficePage.tsx': { ltr: 1 },
   'src/hosted/pages/auth/malafat/MalafatReturnPage.tsx': { ltr: 1, auto: 1 },
   'src/hosted/components/ConnectedAppsDrawer.tsx': { auto: 1 },
-  'src/hosted/components/MalafatMembersSection.tsx': { auto: 1 },
   'src/hosted/pages/connect/ConsentPage.tsx': { ltr: 1, auto: 3 }, // MUT-2237: the step count (the host is FSI-isolated in its sentence); the client's name on each step
   'src/hosted/pages/firm-invite/JoinFirmPage.tsx': { auto: 1, ltr: 2 }, // MUT-1130: the invitee's name; the invited email and the password fields
   // MUT-1288: the accountant's ledger views. Account names, memos, event references and the typed text take their own direction (D).

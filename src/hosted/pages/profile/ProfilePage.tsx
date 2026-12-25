@@ -14,7 +14,6 @@ import { FiscalYearRow } from '../../components/FiscalYearRow';
 import { HidePersonalRow } from '../../components/HidePersonalRow';
 import { ContactImportSection } from '../../components/transfer/ContactImportSection';
 import { ListExportSection } from '../../components/transfer/ListExportSection';
-import { MalafatMembersSection } from '../../components/MalafatMembersSection';
 import { ProfileBanner } from '../../components/ProfileBanner';
 import type { ProfileBanner as ProfileBannerValue } from '../../components/profileApiErrors';
 import { ProfileEditForm } from '../../components/ProfileEditForm';
@@ -224,8 +223,6 @@ function Pane({ section, work, edited, search, invoicingOwnSection }: { section:
       return <ContactImportSection profile={edited} />;
     case 'export':
       return <ListExportSection profile={edited} />;
-    case 'members':
-      return <MalafatMembersSection profileId={edited.id} />;
   }
 }
 

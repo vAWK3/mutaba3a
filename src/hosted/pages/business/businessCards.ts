@@ -14,7 +14,6 @@ const GROUP_OF: Record<BusinessCard['id'], BusinessGroup> = {
   owners: 'people',
   accountant: 'people',
   team: 'people',
-  members: 'people',
   details: 'business',
   business: 'business',
   papers: 'business',

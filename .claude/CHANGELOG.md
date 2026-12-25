@@ -1,3 +1,10 @@
+## 2026-12-25 - One Team page instead of Team and Members (MUT-2618)
+- Why: a Malafat business showed both "Team" and "Members", the same people from the same `GET /v1/members`.
+- Changed: the Members section and card are gone. Team is shown to whoever had either (`maySeeTeam`), and on a team Malafat manages it says so, with each seat's Malafat role and who hasn't signed in yet. `…/profiles/:id/members` opens `/p/:id/firm`. Employees and Accountant carry a short line saying who they are for (draft wording).
+- No link to Malafat: the portal has no address for a firm's team page there.
+- No API, schema or flag change. Phone unchanged (it already says Team). QA `portal.members.one-team-card` written, not run.
+- Files: src/hosted/{data/roleAccess.ts,pages/**,shell/**,router.tsx,i18n/*.json}, qa/**, docs/surface-parity.md.
+
 ## 2026-12-25 - Income's total is the table's first row and follows the filters (MUT-2616, ADR-789)
 - Why: the line above the Income table always said the same whatever was filtered.
 - Changed: the line is gone. The first row under the headings is the total of everything the filters and the search keep, all pages, one amount per currency; no rows, no total. It stays in view while scrolling and is read as a total.

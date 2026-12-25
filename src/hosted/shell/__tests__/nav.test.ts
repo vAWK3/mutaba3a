@@ -110,6 +110,10 @@ describe('navSwitchTarget', () => {
     for (const path of ['/cheques', '/quotes', '/vendors/x', '/unassigned', '/clients/x', '/business']) expect(go(`/p/${ORG_A}${path}`, you), path).toBe(`/p/${ORG_B}`);
     for (const path of ['/expenses', '/owed', '/budget', '/reports', '/statements']) expect(go(`/p/${ORG_A}${path}`, you), path).toBe(`/p/${ORG_B}${path}`);
   });
+  it('keeps Team on a business whose team Malafat manages (MUT-2618)', () => {
+    expect(go(`/p/${ORG_A}/firm`, profile({ id: ORG_B, managedInMalafat: true }))).toBe(`/p/${ORG_B}/firm`);
+  });
+
   it('opens Business instead of a team the other business does not have', () => {
     expect(go(`/p/${ORG_A}/firm/close`, profile({ id: ORG_B }))).toBe(`/p/${ORG_B}/business`);
   });

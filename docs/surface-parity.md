@@ -374,7 +374,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Profile settings | Connect or disconnect Tax Authority allocation | InvoicingSetupPage | none ("Connect in the portal") | gap: phone | Not hardware; a browser hand-off may serve (open question) Decided 2026-12-22: stays a gap; ticket for an in-app browser OAuth flow. Related: MUT-574 / MUT-566 epic (check); no phone connect ticket found | MUT-2346 |
 | Profile settings | Send the uniform file and refresh its status | UniformFileSend | none | gap: phone | Related: MUT-1183 Backlog (send by API), MUT-1326 Backlog, MUT-2306 Backlog | MUT-2350 |
 | Profile settings | Choose active businesses over the plan cap | PickActiveBusinessDialog | Pick active business | both |  | |
-| Profile settings | Manage Malafat firm members | MalafatMembersSection | none | gap: phone | Related: none (MUT-597 is a design choice) | MUT-2352 |
+| Profile settings | Manage Malafat firm members | Team, P/firm (MembersPage; MUT-2618) | none | gap: phone | Related: none (MUT-597 is a design choice) | MUT-2352 |
 | Profile settings | Choose a profile's accounting export card map | none in portal UI | none | not built | Server routes only. Decided 2026-12-22: no new ticket; MUT-1162 gets a comment that its UI brief needs a Surfaces section for portal and phone. | MUT-1162 (comment) |
 
 ## Sharing and owners

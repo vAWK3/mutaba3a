@@ -107,7 +107,7 @@ import { parseConsentSearch } from './pages/connect/consentSearch';
 import { ConversationsRedirect } from './conversations/ConversationsRedirect';
 import { HostedShell } from './shell/HostedShell';
 import { supportsViewTransitionTypes, viewTransitionOption } from './shell/pageMotion';
-import { LEGACY_PROFILES_SEGMENT, YOU_PARTS, isProfileSection, isSettingsGroup, legacyYouPath, legacyYouRedirect, parseYouSearch, profilePagePath, profileSheetPath, youPath, type ProfileSection, type SettingsGroup } from './shell/youRoutes';
+import { LEGACY_PROFILES_SEGMENT, YOU_PARTS, isProfileSection, isSettingsGroup, legacyYouPath, legacyYouRedirect, parseYouSearch, profilePagePath, profileSheetPath, movedSectionPath, youPath, type ProfileSection, type SettingsGroup } from './shell/youRoutes';
 import { useMe, useMeOrNull, useProfile } from './session/me';
 import { useReviewInbox } from './data/reviewQueries';
 import { useIsOperator, usePortalNav } from './session/features';
@@ -1141,7 +1141,10 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       component: function ProfileSettings() {
         const params = route.useParams() as Record<string, string>;
         const section = isProfileSection(params.section) ? params.section : null;
-        return <ProfilePage key={params.editId} work={useProfile()} editId={params.editId} section={section} search={parseProfilePageSearch(route.useSearch() as Raw)} />;
+        const work = useProfile();
+        const moved = movedSectionPath(params.editId, params.section);
+        if (moved) return <Navigate to={moved} replace />;
+        return <ProfilePage key={params.editId} work={work} editId={params.editId} section={section} search={parseProfilePageSearch(route.useSearch() as Raw)} />;
       },
     });
     return route;
