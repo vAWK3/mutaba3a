@@ -971,7 +971,8 @@ test('Office staff who only submit expenses open a profile, not the desk', { tag
   });
   await step('Open their Personal profile from the profile switcher', async () => {
     await page.locator('#hp-profile-chip').click();
-    await page.getByRole('button', { name: /Sami Khoury/ }).first().click();
-    await expect(page).not.toHaveURL(/\/expenses/);
+    await page.getByRole('dialog').getByRole('button', { name: /Sami Khoury/ }).first().click();
+    // Switching keeps the page, so the profile in the address is what changes
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}(/|$)`));
   });
 });

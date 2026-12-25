@@ -38,7 +38,7 @@ test('the sidebar lists the places in groups and lights the open one; a submitte
     }
   });
   await step('As a firm submitter the sidebar holds Expenses and Waiting for you', async () => {
-    await world({ profiles: [{ ...malafatFirm(), role: 'SUBMITTER' }] }).open(page, '/');
+    await world({ profiles: [{ ...malafatFirm(), firm: true, role: 'SUBMITTER' }] }).open(page, '/');
     await expect(sections(page).getByRole('link')).toHaveText(['Expenses', 'Waiting for you']);
   });
 });

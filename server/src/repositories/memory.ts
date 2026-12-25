@@ -482,7 +482,7 @@ import type { SearchRepository } from '../search/global-search.js';
 import { inAmountRange, textMatches, type ListSearch } from '../search/list-search.js';
 import { memorySearch } from './memory-search.js';
 import { compareIssued, cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, matchesSearch, normaliseText, numberMatches, parseSearch, type SearchableDocument } from '../issuing/list-filter.js';
-import { acceptRefusal, changeRequestRefusal, quotePlaceStateOf, roundRefusal, type QuoteRoundRow, type SentQuoteState } from '../issuing/quote-rounds.js';
+import { acceptRefusal, afterLast, changeRequestRefusal, quotePlaceStateOf, roundRefusal, type QuoteRoundRow, type SentQuoteState } from '../issuing/quote-rounds.js';
 import { blocksCancel, isLive, paymentRequestFacts, referringToRequest, requestCoverRefusal, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
@@ -4358,8 +4358,9 @@ export class MemoryLedgerStore implements LedgerStore {
       if (same) return { kind: 'existing', request: { ...same } };
       const refused = changeRequestRefusal({ ...facts, requests: before.length });
       if (refused) return { kind: 'refused', reason: refused };
-      this.quoteChangeRequestMap.set(input.id, { ...input });
-      return { kind: 'created', request: { ...input } };
+      const request = { ...input, createdAt: afterLast(before, input.createdAt) };
+      this.quoteChangeRequestMap.set(input.id, request);
+      return { kind: 'created', request: { ...request } };
     },
     changeRequestsOf: async (organizationId, quoteIds) => {
       const out = new Map<string, QuoteChangeRequestRecord[]>();
