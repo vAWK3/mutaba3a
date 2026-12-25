@@ -9870,6 +9870,33 @@
         "confirm": "تأكيد",
         "later": "لاحقًا"
       },
+      "hours": {
+        "part": "ساعات العمل",
+        "figure": {
+          "days": "أيام العمل",
+          "hours": "الساعات",
+          "overtime": "إضافية {rate}",
+          "restDay": "يوم الراحة",
+          "vacation": "إجازة سنوية",
+          "sick": "إجازة مرضية",
+          "unpaid": "إجازة غير مدفوعة",
+          "other": "إجازات أخرى",
+          "holidays": "أعياد مدفوعة"
+        },
+        "left": "الرصيد {n}",
+        "balanceNotKnown": "الرصيد غير معروف",
+        "sickDates": "تواريخ الإجازة المرضية",
+        "continues": "مستمرة",
+        "byDay": "حسب اليوم",
+        "notKnown": "غير معروف",
+        "changed": "تغيّرت الساعات",
+        "was": "سابقًا {value}",
+        "replace": "استبدال قسيمة الراتب",
+        "none": "لم تصل الساعات",
+        "hidden": "غير معروض لك",
+        "autoClosed": "أُغلقت تلقائيًا",
+        "sickDay": "مرض"
+      },
       "payroll": {
         "tab": "الرواتب",
         "month": "الشهر",
@@ -11391,6 +11418,14 @@
         "vat_missing": "إيصالات ناقصة",
         "client_invite": "لم يدخل بعد",
         "payroll_hours": "ساعات بانتظار قسائم الرواتب"
+      },
+      "hoursLine": {
+        "zero": "ساعات {month} · {count} موظف",
+        "one": "ساعات {month} · موظف واحد",
+        "two": "ساعات {month} · موظفان",
+        "few": "ساعات {month} · {count} موظفين",
+        "many": "ساعات {month} · {count} موظفًا",
+        "other": "ساعات {month} · {count} موظف"
       },
       "nothing": "لا شيء بانتظارك.",
       "allDone": "لا شيء هنا. اكتمل كل شيء.",

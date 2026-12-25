@@ -9194,6 +9194,33 @@
         "confirm": "Confirm",
         "later": "Later"
       },
+      "hours": {
+        "part": "Hours",
+        "figure": {
+          "days": "Days",
+          "hours": "Hours",
+          "overtime": "Overtime {rate}",
+          "restDay": "Rest day",
+          "vacation": "Vacation",
+          "sick": "Sick",
+          "unpaid": "Unpaid leave",
+          "other": "Other leave",
+          "holidays": "Paid holidays"
+        },
+        "left": "{n} left",
+        "balanceNotKnown": "Balance not known",
+        "sickDates": "Sick dates",
+        "continues": "continues",
+        "byDay": "By day",
+        "notKnown": "Not known",
+        "changed": "Hours changed",
+        "was": "was {value}",
+        "replace": "Replace payslip",
+        "none": "No hours yet",
+        "hidden": "Not shown to you",
+        "autoClosed": "Closed automatically",
+        "sickDay": "Sick"
+      },
       "payroll": {
         "tab": "Payroll",
         "month": "Month",
@@ -10623,6 +10650,11 @@
         "vat_missing": "Missing receipts",
         "client_invite": "Has not signed in yet",
         "payroll_hours": "Hours waiting for payslips"
+      },
+      "hoursLine": {
+        "zero": "Hours for {month} · {count} employees",
+        "one": "Hours for {month} · {count} employee",
+        "other": "Hours for {month} · {count} employees"
       },
       "nothing": "Nothing is waiting for you.",
       "allDone": "Nothing here. All done.",

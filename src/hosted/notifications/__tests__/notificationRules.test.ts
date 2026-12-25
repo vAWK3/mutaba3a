@@ -65,7 +65,7 @@ describe('a client’s month of hours arrived (MUT-2575)', () => {
     const arrived = item({ reminderKind: 'payroll_hours_filed', subject: '2026-11', target: { type: 'payroll', profileId: P, month: '2026-11' } });
     expect(isReminderKind('payroll_hours_filed')).toBe(true);
     expect(isNews(arrived, P)).toBe(false);
-    for (const waiting of [false, true]) expect(destinationOf(arrived, waiting)).toEqual({ kind: 'page', to: `/client-books/${P}` });
+    for (const waiting of [false, true]) expect(destinationOf(arrived, waiting)).toEqual({ kind: 'page', to: `/client-books/${P}`, search: { view: 'payroll', month: '2026-11' } });
   });
 });
 

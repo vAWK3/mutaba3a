@@ -895,6 +895,8 @@ In an accountant's office, its owners open every client's payroll; a bookkeeper 
 ### 2026-12-25 addendum: months of hours from an HR app (MUT-2431, ADR-780), off
 Behind `PAYROLL_HOURS`, Mthool files each employee's approved month to one accountant's access (`server/src/payroll/hours/`, contract `docs/contracts/payroll-hours.md`). The figures are sealed; the business never reads one, and only people working through that access, with no role in the business, may. Where the month stands (hours filed, payslip filed, paid) is worked out from the payslip and its expense and told to the app by comparison. The accountant reads the month at `GET /v1/clients/{id}/payroll/hours` (MUT-2575; `hidden` for anyone with a role in the business), hears it arrived (`payroll/hours/notice.ts`, push and bell kind `payroll_hours_filed`, once in 24 hours) and finds it in Waiting (`payroll_hours`, `payroll/hours/desk.ts`). The screens are MUT-2576 and MUT-2577.
 
+The accountant reads it in the client's Payroll (MUT-2576): one table, the drawer's Hours part with the days and their shifts, and Replace payslip where the payslip is older than the hours.
+
 ### 2026-12-13 addendum: partner apps and the people directory (MUT-1881, MUT-1882, ADR-547)
 Mthool joins Malafat as an `IntegrationProvider` with its own scope set; an operator connects a profile to a partner tenant, and a partner app provisions or finds its profile through `/partner/v1/{provider}/profiles`. The people directory (`server/src/platform/people`, tables `directory_employees`, `employee_payroll`, `people_events`) holds who works where, reachable by a `people:*` key or by the app's service-token door; payroll keeps its paperwork on the same ids.
 

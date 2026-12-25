@@ -13559,6 +13559,11 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - In Waiting a payslip still being scanned counts as filed, one that failed the scan doesn't.
 - `payroll/hours/desk.ts` answers the bell and Waiting without the key to the figures.
 
+**As built (MUT-2576, 2026-12-25): the portal.**
+- The figures live in one React Query entry with `gcTime` 0; a 404 is returned as an answer that replaces them, so access ending leaves nothing held.
+- The overtime bands' rates (125%, 150%) are a table by the employee's jurisdiction in `hoursRules.ts`; the read sends no names for them.
+- The Documents column stays beside the figures: the pick's sample left it out, and nothing was removed.
+
 ## ADR-781: Invoice copies are their own source on Waiting for you, and their owners are told once a batch (MUT-2523, epic MUT-2509; amends ADR-758 and ADR-531), 2026-12-25
 
 **Status:** Accepted (planner's plan on MUT-2523). Server part built. The notice's text is a draft for Basel. Number re-checked at merge.

@@ -2381,6 +2381,9 @@ export const api = {
 
   // MUT-995 (epic MUT-989): payroll, both doors.
   payrollEmployees: (door: PayrollDoor, signal?: AbortSignal) => request<Schemas['EmployeeList']>('GET', `${payrollBase(door)}/employees`, { signal }),
+  /** MUT-2576: a client's filed month of hours, the accountant's door only (health data; `no-store`, never kept). */
+  payrollHours: (profileId: string, month: string, signal?: AbortSignal) =>
+    request<Schemas['PayrollHoursAnswer']>('GET', `${payrollBase({ kind: 'client', profileId })}/hours?month=${encodeURIComponent(month)}`, { signal }),
   payrollEmployee: (door: PayrollDoor, employeeId: string, signal?: AbortSignal) => request<Employee>('GET', employeePath(door, employeeId), { signal }),
   createPayrollEmployee: (door: PayrollDoor, body: CreateEmployeeRequest) => request<Employee>('POST', `${payrollBase(door)}/employees`, { body }),
   updatePayrollEmployee: (door: PayrollDoor, employeeId: string, body: UpdateEmployeeRequest) => request<Employee>('PATCH', employeePath(door, employeeId), { body }),

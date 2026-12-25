@@ -14,6 +14,10 @@ paths:
   - server/src/payroll/**
   - server/src/routes/payroll.ts
   - src/hosted/pages/client-books/ClientBookPage.tsx
+  # MUT-2576: where a month of hours is opened from
+  - src/hosted/pages/waiting/waitingRules.ts
+  - src/hosted/pages/waiting/waitingWords.ts
+  - src/hosted/notifications/notificationRules.ts
   - src/hosted/pages/client-books/ClientBooksPage.tsx
   - src/hosted/pages/client-books/DeskList.tsx
   - src/hosted/pages/client-books/clientBooksRules.ts
@@ -145,4 +149,49 @@ features:
     expect:
       - The accountant gets the same salary step
       - The Payroll row reads Paid and the desk line says how many of the month's payslips are paid
-
+  - id: accountant-hours-month
+    title: An accountant opens a filed month of hours from Waiting, reads it and files a payslip
+    tier: secondary
+    tickets: [MUT-2576]
+    steps:
+      - Open Waiting for you on the desk and read the client's row
+      - Press it, and read the employee's row in the month's table
+      - Open the employee with sick dates, and press a day with hours
+      - Upload their payslip in the drawer
+      - Go back to Waiting for you
+    expect:
+      - The row reads "Hours for {month} · {n} employees" and lands on that month in the client's Payroll
+      - Each figure is a column, one nobody uses is left out, "Not known" is never 0, and an employee with no filing reads "No hours yet"
+      - The drawer's header has the name and the month; it shows balances, sick dates and the days
+      - A day's start and end times show one shift per line, an automatic close marked
+      - The row turns to Filed, the count goes up, and the month leaves Waiting
+  - id: accountant-hours-changed
+    title: A newer version of the hours asks for the payslip to be replaced
+    tier: secondary
+    tickets: [MUT-2576]
+    steps:
+      - Open a client's Payroll on a month whose hours changed after the payslip
+      - Press Replace payslip and choose a PDF
+    expect:
+      - The row reads "Hours changed", shows the earlier figure and is not counted as filed
+      - After the replacement it reads Filed and counts
+  - id: accountant-hours-hidden
+    title: An accountant who co-owns the client is not shown the hours and still files payslips
+    tier: secondary
+    tickets: [MUT-2576]
+    steps:
+      - Open the client's Payroll as an accountant who also belongs to the business
+      - Choose a PDF for the employee with a missing payslip
+    expect:
+      - The hours read "Not shown to you" and no figure is on the page
+      - The payslip is filed and the count goes up
+  - id: accountant-hours-arabic-phone
+    title: The month of hours in Arabic, dark, at 375 px
+    tier: secondary
+    tickets: [MUT-2576]
+    steps:
+      - Open a client's Payroll on a filed month in Arabic, dark, at 375 px
+      - Open an employee and press a day with hours
+    expect:
+      - Each employee is a card with hours, days, sick days and the payslip, right to left, with no horizontal overflow
+      - The drawer's figures, days and a day's times fit the screen, numbers left to right

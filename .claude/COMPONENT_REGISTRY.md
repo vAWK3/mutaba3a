@@ -3248,3 +3248,9 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 
 ## StatementsPlacePage, StatementDrop, StatementRows, ConversionsPlacePage, useHeldDelete (MUT-2550)
 `src/hosted/pages/statements/` and `pages/conversions/`. The two places behind `portal_nav`. `StatementDrop` is the drop zone both Statements pages use; `StatementRows({ readId })` a confirmed statement's rows with their records; `useHeldDelete(profileId)` delete with Undo as a held write.
+
+## Payroll hours (MUT-2576)
+- `pages/employees/hoursRules.ts`: the month of hours as pure rules (columns, formats, sick days, the calendar, shift times as sent).
+- `EmployeeHours` (drawer part), `HoursFigure` / `FigureValue` (a figure with "Not known" and "was"), `useFigureLabel`.
+- `PayslipUploadButton` (`PayslipUpload.tsx`): choose and file one month's payslip; used by the Payroll row and the Hours part.
+

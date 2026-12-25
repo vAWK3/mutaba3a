@@ -1,3 +1,12 @@
+## 2026-12-25 - The month of hours on the accountant's Payroll (MUT-2576 portal, epic MUT-1747, ADR-780, Basel's pick A), off
+- Why: a month Mthool filed reached the accountant's door and no screen showed it.
+- Added: in a client's Payroll, one column per figure (unused ones left out, "Not known" never 0), "No hours yet" for an employee with no filing, and "Not shown to you" for an accountant with a role in the business. A row opens the drawer on Hours: balances, sick dates and the month by day; a day's shifts show on hover, focus and tap. The drawer's header has the month.
+- Added: a payslip older than the hours reads "Hours changed", is not counted as filed and offers Replace payslip; changed figures show what they were.
+- Changed: Waiting's row says the month and how many employees; it and the bell open the client's Payroll on that month. The desk's own count (`month-status`) still counts a payslip older than the hours.
+- Privacy: the hours query is held only while the page shows it (`gcTime` 0); a 404 replaces it and the book is read again.
+- Analytics 2.294.0: `payroll_hours_viewed {employees}`, `payroll_hours_employee_opened`, `payroll_payslip_uploaded.after_hours`. No ids or figures.
+- Files: src/hosted/pages/employees/{ClientPayroll,EmployeeDrawer,EmployeePayslips,EmployeeHours,HoursFigure,PayslipUpload}.tsx, hoursRules.ts, useFigureLabel.ts, src/hosted/data/payrollQueries.ts, pages/waiting/**, notifications/notificationRules.ts, i18n, qa/**.
+
 ## 2026-12-25 - The accountant reads a filed month of hours, hears it arrived, finds it in Waiting (MUT-2575 server part, epic MUT-1747, ADR-780), off
 - Why: a month Mthool files was stored and nobody could open it.
 - Added: `GET /v1/clients/{profileId}/payroll/hours?month=`: every employee filed, with the days and their sessions, sick periods, what changed and whether the payslip is older. `hidden` for an accountant with any role in the business; the owner's door has no such route.

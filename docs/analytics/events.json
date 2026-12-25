@@ -1,5 +1,5 @@
 {
-  "version": "2.293.0",
+  "version": "2.294.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2206,8 +2206,20 @@
       "emitters": ["portal"],
       "description": "MUT-996 / MUT-997: the accountant filed a payslip (the server answered 200). Never the month, the employee or the file.",
       "properties": {
-        "mode": { "type": "enum", "values": ["single", "bulk"], "description": "One file chosen for one employee, or one of a bulk upload." }
+        "mode": { "type": "enum", "values": ["single", "bulk"], "description": "One file chosen for one employee, or one of a bulk upload." },
+        "after_hours": { "type": "enum", "values": ["none", "first", "changed"], "description": "MUT-2576 (contract 2.294.0): what the payslip answers, where this person reads the month's hours: none filed for the employee, the month's hours, or hours that changed after the last payslip. Absent where the hours aren't read." }
       }
+    },
+    "payroll_hours_viewed": {
+      "emitters": ["portal"],
+      "description": "MUT-2576 (epic MUT-1747, contract 2.294.0): the accountant saw a client's filed month of hours in Payroll, once per month and page view. Never a figure, the month, a name or an id.",
+      "properties": {
+        "employees": { "type": "enum", "values": ["one", "up_to_10", "up_to_50", "over_50"], "description": "How many employees have hours filed for the month." }
+      }
+    },
+    "payroll_hours_employee_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2576 (contract 2.294.0): the accountant opened one employee's hours (the drawer's Hours part), once per drawer. Never the employee, the month or a figure."
     },
     "payroll_payslip_read": {
       "emitters": ["portal", "ios", "android"],

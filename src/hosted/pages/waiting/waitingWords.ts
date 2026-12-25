@@ -1,3 +1,4 @@
+import { pluralKey } from '../../../lib/i18n/plural';
 import type { Language } from '../../../lib/i18n/types';
 import type { Currency } from '../../api/client';
 import type { WaitingItem, WaitingSource } from '../../data/waitingQueries';
@@ -76,6 +77,11 @@ export function titleOf(source: WaitingSource, item: WaitingItem, t: T, language
 export function factsOf(source: WaitingSource, item: WaitingItem, t: T, language: Language): string[] {
   const facts: Array<string | null> = [];
   if (item.client && source !== 'conversation' && item.party) facts.push(isolate(item.party));
+  // MUT-2576: a month of hours says which month and for how many, in place of the day it arrived
+  if (source === 'payroll_hours') {
+    const count = item.count ?? 1;
+    return [t(`hosted.waiting.hoursLine.${pluralKey(language, count)}`, { month: formatMonth(item.opens.id, language), count })];
+  }
   if (source === 'form_101') facts.push(item.opens.params?.taxYear ?? null);
   if (item.client && item.period) facts.push(vatPeriodWords(item.period, language));
   if (item.number) facts.push(t('hosted.deliveryNote.numberMeta', { n: isolate(item.number) }));

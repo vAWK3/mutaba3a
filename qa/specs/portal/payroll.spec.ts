@@ -1,7 +1,9 @@
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { BAKERY, ClientBooksApi, LINA, RANA, STUDIO } from '../../support/clientBooksApi';
-import { BUSINESS, LEILA, PayrollApi, SALARIES_CATEGORY, SAMER, employee } from '../../support/payrollApi';
+import { BUSINESS, LEILA, PayrollApi, SALARIES_CATEGORY, SAMER, employee, stubHours, type PayrollOptions } from '../../support/payrollApi';
+import { expectOnlyKnownAxeViolations } from '../../support/axe';
+import { waitingBody, waitingItem } from '../../support/waitingStub';
 
 /**
  * MUT-995 (epic MUT-989, pick A): the owner's Employees on an in-memory API that answers the way MUT-992 to MUT-994's
@@ -333,3 +335,194 @@ test('The accountant files the same way and the desk counts Paid', { tag: '@port
     await expect(page.getByRole('table', { name: 'Client books' }).getByRole('link', { name: /2 of 2 · 1 paid/ })).toBeVisible();
   });
 });
+
+/** MUT-2576: five employees and their filed month. `filed`: who already has a payslip for it. */
+function hoursApis(options: Pick<PayrollOptions, 'hoursHidden'> & { changed?: boolean; nav?: boolean } = {}) {
+  const month = deskMonth();
+  const day = (d: number) => `${month}-${String(d).padStart(2, '0')}`;
+  const shift = (d: number, from: string, to: string, autoClosed = false, next = d) => ({ start: `${day(d)}T${from}:00+02:00`, end: `${day(next)}T${to}:00+02:00`, autoClosed });
+  const perDay = [
+    { date: day(2), minutes: 510, sessions: [shift(2, '08:02', '12:00'), shift(2, '13:00', '17:32')] },
+    { date: day(3), minutes: 480, sessions: [shift(3, '08:00', '16:00', true)] },
+    { date: day(4), minutes: 480, sessions: null },
+  ];
+  const slip = (id: string) => [{ id: `p-${id}`, month, scanStatus: 'CLEAN' as const }];
+  const person = (n: number, firstName: string, lastName: string, payslips: ReturnType<typeof slip> = []) => employee({ id: `e0000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`, firstName, lastName, startOn: '2020-01-01', payslips });
+  const staff = [
+    person(1, 'Lina', 'Khoury'),
+    person(2, 'Omar', 'Nassar', slip('omar')),
+    person(3, 'Rami', 'Haddad', slip('rami')),
+    person(4, 'Sara', 'Mansour'),
+    person(5, 'Yousef', 'Awad'),
+  ];
+  const [lina, omar, rami, sara] = staff.map((e) => e.id) as [string, string, string, string];
+  const hours = [
+    stubHours(lina, month, { sickDays: 2, sickPeriods: [{ from: day(26), to: null, days: 2 }], overtimeMinutes: { band1: 480, band2: 150, rest: 0 }, paidHolidayDays: null, perDay }),
+    stubHours(omar, month, { days: 18, minutes: 8640, vacationDays: 3, vacationLeft: 4, sickLeft: 22 }),
+    stubHours(rami, month, { days: 21, minutes: 10575, overtimeMinutes: { band1: 675, band2: 240, rest: 360 } }, options.changed ? { changed: { minutes: 10080 }, outdated: true } : {}),
+    stubHours(sara, month, { days: 16, minutes: 7320, vacationDays: 0.5, sickDays: 3, sickPeriods: [{ from: day(8), to: day(10), days: 3 }], unpaidLeaveDays: 1, otherLeaveDays: 2 }),
+  ];
+  const payroll = new PayrollApi({ employees: staff, hours, hoursHidden: options.hoursHidden });
+  payroll.clientId = STUDIO;
+  payroll.deskMonth = month;
+  const books = new ClientBooksApi({
+    clients: [RANA, LINA],
+    features: ['payroll', 'payroll_hours', ...((options.nav ?? true) ? ['portal_nav'] : [])],
+    extend: (method, path, url, body) => {
+      // What the client's book asks beside Payroll: no receipts by email, nothing held
+      if (method === 'GET' && path === '/v1/receipt-email') return { status: 404, contentType: 'application/json', body: JSON.stringify({ error: { code: 'NOT_FOUND', message: 'off', requestId: 'qa' } }) };
+      if (method === 'GET' && path.endsWith('/allocation-holds')) return { status: 404, contentType: 'application/json', body: JSON.stringify({ error: { code: 'NOT_FOUND', message: 'off', requestId: 'qa' } }) };
+      if (method === 'GET' && path === '/v1/clients/waiting') {
+        const items = payroll.hoursWaiting().map((w) => waitingItem('payroll_hours', `${STUDIO}:${w.month}`, { action: 'OPEN', opens: { kind: 'PAYROLL_MONTH', id: w.month }, at: `${w.month}-28T09:00:00.000Z`, count: w.employees, client: { profileId: STUDIO, name: 'Studio' } }));
+        const answer = waitingBody(items.length ? [{ source: 'payroll_hours', filter: 'DOCUMENTS', items }] : []);
+        return { status: 200, contentType: 'application/json', body: JSON.stringify(answer) };
+      }
+      return payroll.respond(method, path, url, body);
+    },
+  });
+  return { month, payroll, books };
+}
+const payrollPath = (month: string) => `/client-books/${STUDIO}?view=payroll&month=${month}`;
+
+test('An accountant opens a month of hours from Waiting and files a payslip', { tag: '@portal.payroll.accountant-hours-month' }, async ({ page, step }) => {
+  const { month, payroll, books } = hoursApis();
+  await payroll.routeStorage(page);
+  const table = page.getByRole('table', { name: 'Employees' });
+  const row = table.getByRole('row', { name: /Lina Khoury/ });
+
+  await step('Waiting for you says which month and how many', async () => {
+    await books.open(page, '/client-books/waiting');
+    await expect(page.getByText(`Hours for ${longMonth(month)} · 2 employees`)).toBeVisible();
+  });
+
+  await step("The row opens the client's Payroll on that month", async () => {
+    await page.getByText(`Hours for ${longMonth(month)} · 2 employees`).click();
+    await expect(page.getByRole('radio', { name: 'Payroll' })).toBeChecked();
+    await expect(row).toContainText('168:30');
+    await expect(row).toContainText('Missing');
+    await expect(table.getByRole('row', { name: /Yousef Awad/ })).toContainText('No hours yet');
+    await expect(table.getByRole('columnheader', { name: 'Paid holidays' })).toHaveCount(0);
+    await expect(page.getByTestId('payroll-count')).toHaveText('2 of 5');
+    await expectNoHorizontalOverflow(page, 'Payroll hours, desktop');
+    await expectOnlyKnownAxeViolations(page, 'portalSignedIn');
+  });
+
+  const drawer = page.getByRole('dialog', { name: /Lina Khoury/ });
+  await step('The drawer has the month, the balances, the sick dates and the days', async () => {
+    await row.getByRole('button', { name: 'Lina Khoury' }).click();
+    await expect(drawer).toHaveAccessibleName(new RegExp(longMonth(month)));
+    await expect(drawer.getByRole('radio', { name: 'Hours' })).toBeChecked();
+    await expect(drawer).toContainText('Sick dates');
+    await expect(drawer).toContainText('continues');
+    await expect(drawer).toContainText('Not known');
+    await expect(drawer.getByRole('table', { name: 'By day' })).toBeVisible();
+  });
+
+  await step("A day's start and end times show on hover, keyboard focus and tap", async () => {
+    const two = drawer.locator(`[data-date="${month}-02"]`).getByRole('button');
+    await two.hover();
+    await expect(page.getByRole('tooltip')).toContainText('08:02 – 12:00');
+    await expect(page.getByRole('tooltip')).toContainText('13:00 – 17:32');
+    await drawer.getByRole('heading', { name: 'By day' }).hover();
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await two.focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('tooltip')).toContainText('Closed automatically');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await expect(drawer).toBeVisible();
+    await two.click();
+    await expect(page.getByRole('tooltip')).toBeVisible();
+    await expectOnlyKnownAxeViolations(page, 'portalSignedIn', '[role="dialog"]');
+    await expect(drawer.locator(`[data-date="${month}-04"]`).getByRole('button')).toHaveCount(0);
+  });
+
+  await step('Upload the payslip in the drawer: the row is Filed and the count goes up', async () => {
+    await drawer.locator('input[type=file]').setInputFiles(PDF);
+    await expect(drawer.getByRole('button', { name: 'Upload payslip' })).toHaveCount(0);
+    await drawer.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(row).toContainText('Filed');
+    await expect(page.getByTestId('payroll-count')).toHaveText('3 of 5');
+    expect(page.url()).not.toMatch(/168|10110|sick/i);
+  });
+
+  await step('Upload the other missing one: the month leaves Waiting', async () => {
+    await table.getByRole('row', { name: /Sara Mansour/ }).locator('input[type=file]').setInputFiles(PDF);
+    await expect(page.getByTestId('payroll-count')).toHaveText('4 of 5');
+    await page.goBack();
+    await expect(page).toHaveURL(/\/client-books\/waiting/);
+    await expect(page.getByText(/^Hours for /)).toHaveCount(0);
+  });
+});
+
+test('Hours that changed ask for the payslip to be replaced', { tag: '@portal.payroll.accountant-hours-changed' }, async ({ page, step }) => {
+  const { month, payroll, books } = hoursApis({ changed: true });
+  await payroll.routeStorage(page);
+  const row = page.getByRole('table', { name: 'Employees' }).getByRole('row', { name: /Rami Haddad/ });
+
+  await step('The row says the hours changed, with the earlier figure', async () => {
+    await books.open(page, payrollPath(month));
+    await expect(row).toContainText('Hours changed');
+    await expect(row).toContainText('176:15');
+    await expect(row).toContainText('168:00');
+    await expect(page.getByTestId('payroll-count')).toHaveText('1 of 5');
+  });
+
+  await step('Replace the payslip', async () => {
+    await expect(row.getByRole('button', { name: 'Replace payslip' })).toBeVisible();
+    await row.locator('input[type=file]').setInputFiles(PDF);
+    await expect(row).toContainText('Filed');
+    await expect(row).not.toContainText('Hours changed');
+    await expect(page.getByTestId('payroll-count')).toHaveText('2 of 5');
+  });
+});
+
+test('An accountant who co-owns the client sees no hours and files payslips', { tag: '@portal.payroll.accountant-hours-hidden' }, async ({ page, step }) => {
+  const { month, payroll, books } = hoursApis({ hoursHidden: true });
+  await payroll.routeStorage(page);
+  const table = page.getByRole('table', { name: 'Employees' });
+  const row = table.getByRole('row', { name: /Lina Khoury/ });
+
+  await step('The hours are not shown, and no figure is on the page', async () => {
+    await books.open(page, payrollPath(month));
+    await expect(row).toContainText('Not shown to you');
+    await expect(page.locator('body')).not.toContainText('168:30');
+    await row.getByRole('button', { name: 'Lina Khoury' }).click();
+    await expect(page.getByRole('dialog', { name: /Lina Khoury/ }).getByRole('radio', { name: 'Hours' })).toHaveCount(0);
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  });
+
+  await step('Filing a payslip works', async () => {
+    await row.locator('input[type=file]').setInputFiles(PDF);
+    await expect(row).toContainText('Filed');
+    await expect(page.getByTestId('payroll-count')).toHaveText('3 of 5');
+  });
+});
+
+test('The month of hours in Arabic, dark, at 375 px', { tag: '@portal.payroll.accountant-hours-arabic-phone' }, async ({ page, step }) => {
+  // Without portal_nav: its client-book band is already wider than 375 px, on Entries too (filed separately)
+  const { month, payroll, books } = hoursApis({ changed: true, nav: false });
+  await payroll.routeStorage(page);
+  await page.setViewportSize(PHONE);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const row = page.getByRole('row', { name: /Lina Khoury/ });
+
+  await step('Each employee is a card, right to left', async () => {
+    await books.open(page, payrollPath(month), 'ar');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(row).toContainText('168:30');
+    await expect(row).toContainText('إجازة مرضية');
+    await expectNoHorizontalOverflow(page, 'Payroll hours, Arabic, 375');
+    await expectOnlyKnownAxeViolations(page, 'portalSignedIn');
+  });
+
+  await step('The drawer, its days and a day’s times fit', async () => {
+    await row.getByRole('button', { name: 'Lina Khoury' }).click();
+    const drawer = page.getByRole('dialog', { name: /Lina Khoury/ });
+    await drawer.locator(`[data-date="${month}-02"]`).getByRole('button').click();
+    await expect(page.getByRole('tooltip')).toContainText('08:02 – 12:00');
+    await expectNoHorizontalOverflow(page, 'Payroll hours drawer, Arabic, 375');
+    await expectOnlyKnownAxeViolations(page, 'portalSignedIn', '[role="dialog"]');
+  });
+});
+
