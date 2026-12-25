@@ -126,3 +126,38 @@ test('3 invoices arrived is one row that opens what waits', { tag: '@portal.noti
     await expect(page).toHaveURL(new RegExp(`/p/${FIRM}/(expenses|waiting)`));
   });
 });
+
+/** MUT-2606: not yet run. */
+test('Receipts read opens the receipt, a batch the list, a deleted one says so', { tag: '@portal.notifications.receipts-read' }, async ({ page, step }) => {
+  const receipt = '00000000-0000-4000-8000-00000000c601';
+  const read = { ...row, reminderKind: 'receipts_ready' as const };
+  const api = new ApprovalApi({
+    viewer: 'OWNER',
+    expenses: [],
+    bell: [
+      { ...read, id: 'reminder:r1', target: { type: 'receipts', profileId: FIRM, receiptId: receipt } },
+      { ...read, id: 'reminder:r2', target: { type: 'receipts', profileId: FIRM } },
+      { ...read, id: 'reminder:r3', target: { type: 'receipts', profileId: FIRM, deleted: true } },
+    ],
+  });
+
+  await step('As the owner, open Home after receipts were read', async () => {
+    await api.open(page, `/p/${FIRM}`);
+    await expect(page.getByTestId('bell-dot')).toBeVisible();
+  });
+  await step('Press the bell', async () => {
+    await page.getByRole('button', { name: /^Notifications/ }).click();
+    const list = page.getByRole('dialog', { name: 'Notifications' });
+    await expect(list.getByText('Receipts read')).toHaveCount(2);
+    await expect(list.getByText('Receipt deleted')).toBeVisible();
+  });
+  await step('Press "Receipts read"', async () => {
+    await page.getByRole('button', { name: /Receipts read/ }).first().click();
+    await expect(page).toHaveURL(new RegExp(`/p/${FIRM}/expenses/receipts/${receipt}$`));
+  });
+  await step("Press the bell, then the batch's row", async () => {
+    await page.getByRole('button', { name: /^Notifications/ }).click();
+    await page.getByRole('button', { name: /Receipts read/ }).nth(1).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${FIRM}/(waiting\\?filter=check|expenses)`));
+  });
+});

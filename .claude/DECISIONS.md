@@ -13505,7 +13505,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** News takes up to a minute; opening a request older than a minute reads it at once. How long our copies stay, and telling Makhzan when a client is deleted, is MUT-2579. Signing (MUT-2396) uses the same client: it already sends a document to sign and fetches the sealed one.
 
-> **As built (MUT-2591, 2026-12-25; API 1.621.0-mut2591):** Makhzan's monthly limit (design MAKH-73, side A, Basel's pick). The number is asked of Makhzan each time and never kept here; no answer shows nothing and stops nobody, since Makhzan itself refuses. A refusal releases its Idempotency-Key, as `PLAN_LIMIT` does. Only an OWNER of the office is offered the plan page, and only at `MAKHZAN_PAGES_URL`. MTB3A shows no Makhzan plan or price.
+> **As built (MUT-2591, 2026-12-25; API 1.622.0-mut2591):** Makhzan's monthly limit (design MAKH-73, side A, Basel's pick). The number is asked of Makhzan each time and never kept here; no answer shows nothing and stops nobody, since Makhzan itself refuses. A refusal releases its Idempotency-Key, as `PLAN_LIMIT` does. Only an OWNER of the office is offered the plan page, and only at `MAKHZAN_PAGES_URL`. MTB3A shows no Makhzan plan or price.
 
 ## ADR-775: You is a sidebar of its own, always in the switcher; Goals and the new Home come before Your year (MUT-2455, epic MUT-2445; amends ADR-638 d4 and ADR-757), 2026-12-25
 
@@ -13744,3 +13744,16 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Decision.** A successful starting-numbers call sets the mark (first stamp wins), with a changed number or the same one. A migration sets it for firms whose audit trail already has a saved number. No new endpoint: a client that accepts the suggested numbers sends them as they are.
 
 **Consequences.** One saved type answers for all of them, as `numbering` with one entry in `starts` already did. `PUT /v1/issuing/numbering {alreadyIssuing:false}` stays unfit for "accept": it puts every type without documents back to 1.
+
+---
+
+## ADR-788: A "Receipts read" row is resolved from its receipt when it is read (MUT-2606), 2026-12-25
+
+**Status:** Accepted.
+
+**Context.** `receipts_ready` rows were stored with no profile, so a tap had nowhere to go. The row's event key is the receipt's id.
+
+**Decision.** The bell reads the receipt behind each row (`expenseReceipts.forBell`) when it builds the list: its profile now, whether it was deleted, and whether two or more of its upload batch still wait. That answers for old rows with no backfill, and follows a receipt that moved. The push names the profile too, and the receipt when it stands alone. A test reads every sender's source: a bell kind must name its profile.
+
+**Consequences.** One batched read per list. A row whose profile the person can no longer see is left out, as other kinds are. MUT-2619 (one row per batch, counts) can build on `target.receiptId`.
+

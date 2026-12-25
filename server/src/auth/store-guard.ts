@@ -796,6 +796,8 @@ export const STORE_ACCESS: StoreAccess = {
     listThumbnailBacklog: 'operator',
     listUnhashed: 'operator',
     getForJob: 'operator',
+    // MUT-2606: the person's bell reads its receipts by event key, on any profile; the source leaves out a profile they cannot see.
+    forBell: 'sessionOnly',
     // MUT-1073: the email intake's duplicate check, on the store beneath the guard (a job, not a person).
     existingContentHashes: 'operator',
     // MUT-1363: which of the person's other profiles hold the same file, for the To review chip; one batched read, no amounts or names.

@@ -9851,6 +9851,7 @@
       "bellUnread": "Notifications, new",
       "message": "Message from {accountant}",
       "inquiry": "{accountant} asked about a document",
+      "receiptDeleted": "Receipt deleted",
       "reminder": {
         "receipts_ready": "Receipts read",
         "receipts_asked": "Receipts requested",

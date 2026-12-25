@@ -29,6 +29,8 @@ const TargetSchema = z
     periodKey: z.string().optional(),
     documentId: z.string().uuid().optional(),
     expenseId: z.string().uuid().optional(),
+    receiptId: z.string().uuid().optional().openapi({ description: 'MUT-2606: the receipt a `receipts_ready` row opens. Absent when several receipts of its upload batch still wait (open the list) and when it was deleted. Since 1.621.0-mut2606.' }),
+    deleted: z.boolean().optional().openapi({ description: 'MUT-2606: the receipt of a `receipts_ready` row was deleted. Since 1.621.0-mut2606.' }),
   })
   .openapi('NotificationTarget');
 

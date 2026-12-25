@@ -10025,6 +10025,7 @@
       "bellUnread": "התראות, יש חדש",
       "message": "הודעה מ־{accountant}",
       "inquiry": "שאלה מ־{accountant} על מסמך",
+      "receiptDeleted": "הקבלה נמחקה",
       "reminder": {
         "receipts_ready": "הקבלות נקראו",
         "receipts_asked": "התבקשו קבלות",

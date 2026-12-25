@@ -60,6 +60,24 @@ export function describeLedgerStoreReceiptsContract(name: string, makeStore: () 
   };
 
   describe(`${name} LedgerStore receipts library contract (MUT-255)`, () => {
+    it('forBell says where each receipt is, whether it was deleted and how many of its batch wait (MUT-2606)', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const batch = '00000000-0000-4000-8000-0000000026a6';
+      const alone = await w.ready({}, 1);
+      const first = await w.ready({ uploadBatchId: batch }, 2);
+      const second = await w.ready({ uploadBatchId: batch }, 3);
+      const gone = await w.ready({ uploadBatchId: batch }, 4);
+      await store.expenseReceipts.softDelete(w.a.id, gone.id, at(5));
+      const rows = await store.expenseReceipts.forBell([alone.id, first.id, second.id, gone.id, 'not-an-id', '00000000-0000-4000-8000-000000000000']);
+      const of = (id: string) => rows.find((r) => r.id === id);
+      expect(rows).toHaveLength(4);
+      expect(of(alone.id)).toEqual({ id: alone.id, organizationId: w.a.id, deleted: false, waitingInBatch: 0 });
+      expect(of(first.id)).toEqual({ id: first.id, organizationId: w.a.id, deleted: false, waitingInBatch: 2 });
+      expect(of(gone.id)).toMatchObject({ deleted: true });
+      expect(await store.expenseReceipts.forBell([])).toEqual([]);
+    });
+
     it('a receipt with no expense starts TO_REVIEW, keeps its suggestion, and shows in the library only once READY', async () => {
       const store = await makeStore();
       const w = await world(store);

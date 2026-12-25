@@ -10551,6 +10551,7 @@
       "bellUnread": "الإشعارات، جديد",
       "message": "رسالة من {accountant}",
       "inquiry": "سؤال من {accountant} عن مستند",
+      "receiptDeleted": "حُذف الإيصال",
       "reminder": {
         "receipts_ready": "قُرئت الإيصالات",
         "receipts_asked": "طُلبت إيصالات",

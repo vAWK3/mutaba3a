@@ -82851,7 +82851,7 @@ export interface paths {
         put?: never;
         /**
          * Ask a client for documents
-         * @description Makhzan makes the request and, when `recipient.email` is given, emails the client. Without an email, call `…/link` next for the link and the code to pass on. Needs a grant that writes and Makhzan on for the office (409 CONFLICT reason REQUESTS_OFF). 409 reason TYPE_NOT_OFFERED: a saved type was removed; read the options again. 409 reason MONTHLY_LIMIT, with `used`, `limit` and `nextMonthStartsOn` (since 1.621.0-mut2591): the office’s Makhzan requests this month are used up; the same key works after a bigger plan or in the next month. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398.
+         * @description Makhzan makes the request and, when `recipient.email` is given, emails the client. Without an email, call `…/link` next for the link and the code to pass on. Needs a grant that writes and Makhzan on for the office (409 CONFLICT reason REQUESTS_OFF). 409 reason TYPE_NOT_OFFERED: a saved type was removed; read the options again. 409 reason MONTHLY_LIMIT, with `used`, `limit` and `nextMonthStartsOn` (since 1.622.0-mut2591): the office’s Makhzan requests this month are used up; the same key works after a bigger plan or in the next month. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398.
          */
         post: {
             parameters: {
@@ -82998,7 +82998,7 @@ export interface paths {
         };
         /**
          * How many of your office’s Makhzan requests are left this month
-         * @description Asked of Makhzan each time; the count is the office’s, over all its clients. 204: nothing to show, because Makhzan limits nobody, did not answer or is not on for the office, or this grant only reads. MUT-2591. Additive since 1.621.0-mut2591.
+         * @description Asked of Makhzan each time; the count is the office’s, over all its clients. 204: nothing to show, because Makhzan limits nobody, did not answer or is not on for the office, or this grant only reads. MUT-2591. Additive since 1.622.0-mut2591.
          */
         get: {
             parameters: {
@@ -94162,6 +94162,13 @@ export interface components {
             documentId?: string;
             /** Format: uuid */
             expenseId?: string;
+            /**
+             * Format: uuid
+             * @description MUT-2606: the receipt a `receipts_ready` row opens. Absent when several receipts of its upload batch still wait (open the list) and when it was deleted. Since 1.621.0-mut2606.
+             */
+            receiptId?: string;
+            /** @description MUT-2606: the receipt of a `receipts_ready` row was deleted. Since 1.621.0-mut2606. */
+            deleted?: boolean;
         };
         PeriodStatusResponse: {
             /** Format: uuid */

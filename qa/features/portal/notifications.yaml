@@ -6,6 +6,9 @@ tier: secondary
 paths:
   - src/hosted/notifications/notificationRules.ts
   - src/hosted/notifications/useNotificationTitle.ts
+  - server/src/receipts/bell-target.ts
+  - server/src/receipts/receipts-ready.ts
+  - server/src/notifications/sources/reminders.ts
 features:
   - id: approvals
     title: A submitter sends an expense; the owner's bell has one row that opens To approve
@@ -62,3 +65,16 @@ features:
     expect:
       - The row reads "3 invoices arrived", with no supplier or amount
       - What waits to be checked opens
+  - id: receipts-read
+    title: The bell's "Receipts read" opens the receipt; a batch opens the list, a deleted one says so
+    tier: secondary
+    tickets: [MUT-2606]
+    steps:
+      - As the owner, open Home after receipts were read
+      - Press the bell
+      - Press "Receipts read"
+      - Press the bell, then the batch's row
+    expect:
+      - A deleted receipt's row reads "Receipt deleted"
+      - One receipt opens its own page on its business
+      - A batch opens what waits to be checked
