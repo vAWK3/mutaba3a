@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
-import { reachHome, address, chooseLanguage, chooseSignupPath, ageMomentLedger, lapsePasskeyPromptHide, mailTo, operatorAccount, passReceiptTour, setupLinkIn, signInThroughForm, skipSetupPasskey, submitSignup, declineMarketingAsk } from '../../support/selfService';
+import { reachHome, address, chooseLanguage, chooseSignupPath, ageMomentLedger, newVisit, putOffReceiptAiAsk, lapsePasskeyPromptHide, mailTo, operatorAccount, passReceiptTour, setupLinkIn, signInThroughForm, skipSetupPasskey, submitSignup, declineMarketingAsk } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 import { addVirtualAuthenticator, type VirtualAuthenticator } from '../../support/passkeys';
 import { LANDING_HOME } from '../../support/landing';
-import { openYou, openYouEnd, youRow } from '../../support/you';
+import { openYou, openYouEnd, signOutButton, youRow } from '../../support/you';
 
 /**
  * MUT-115: passkeys on the portal, against the live dev API's real WebAuthn checks (support/selfservice-live.mjs:
@@ -42,7 +42,7 @@ async function signOut(page: Page, authenticator: VirtualAuthenticator) {
   await authenticator.setPresence(false);
   await page.goto('/');
   await openYouEnd(page);
-  await youRow(page, 'Sign out').click();
+  await signOutButton(page).click();
   // MUT-2548: a sign-out ends on the website; the portal then asks to sign in
   await expect(page).toHaveURL(LANDING_HOME.en);
   await page.goto('/sign-in');
@@ -54,6 +54,14 @@ async function signInWithPasskey(page: Page, authenticator: VirtualAuthenticator
   await page.getByLabel('Email', { exact: true }).fill(email);
   await authenticator.setPresence(true);
   await page.getByRole('button', { name: 'Passkey', exact: true }).click();
+}
+
+/** Signed in on a visit where the passkey card is next. */
+async function signedInForSuggestion(page: Page, language: 'en' | 'ar' = 'en') {
+  const person = await signedIn(page, language);
+  await putOffReceiptAiAsk(page);
+  await newVisit(page, person.email);
+  return person;
 }
 
 test.beforeEach(async ({ page }) => {
@@ -322,7 +330,7 @@ test('After signup, a Not now on the setup step means Home does not ask again ri
 });
 
 test('Not now hides the suggestion for 30 days; after the third Not now it never comes back', { tag: '@portal-selfservice.passkeys.suggest-not-now' }, async ({ page, step }) => {
-  const { email } = await signedIn(page);
+  const { email } = await signedInForSuggestion(page);
   await step('Press Not now: the card goes at once, and stays gone after a reload', async () => {
     await suggestion(page).getByRole('button', { name: 'Not now' }).click();
     await expect(suggestion(page)).toHaveCount(0);
@@ -333,7 +341,7 @@ test('Not now hides the suggestion for 30 days; after the third Not now it never
   for (const offer of ['second', 'third']) {
     await step(`30 days later it is back (the ${offer} offer); press Not now again`, async () => {
       lapsePasskeyPromptHide(email);
-      await page.reload();
+      await newVisit(page, email);
       await expect(suggestion(page)).toBeVisible();
       await suggestion(page).getByRole('button', { name: 'Not now' }).click();
       await expect(suggestion(page)).toHaveCount(0);
@@ -341,14 +349,14 @@ test('Not now hides the suggestion for 30 days; after the third Not now it never
   }
   await step('30 days after the third Not now: no card, ever', async () => {
     lapsePasskeyPromptHide(email);
-    await page.reload();
+    await newVisit(page, email);
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
     await expect(suggestion(page)).toHaveCount(0);
   });
 });
 
 test('Add a passkey from the suggestion, then sign in with it', { tag: '@portal-selfservice.passkeys.suggest-add' }, async ({ page, step }) => {
-  const { authenticator } = await signedIn(page);
+  const { authenticator } = await signedInForSuggestion(page);
   await step('Press Add a passkey on the card; the device confirms with no password asked', async () => {
     await suggestion(page).getByRole('button', { name: 'Add a passkey' }).click();
     await expect(page.getByText('Passkey added')).toBeVisible();
@@ -368,7 +376,7 @@ test('Add a passkey from the suggestion, then sign in with it', { tag: '@portal-
 });
 
 test('Someone who already has a passkey is never shown the suggestion', { tag: '@portal-selfservice.passkeys.suggest-has-passkey' }, async ({ page, step }) => {
-  await signedIn(page);
+  await signedInForSuggestion(page);
   await step('Home suggests a passkey', async () => {
     await expect(suggestion(page)).toBeVisible();
   });
@@ -390,7 +398,7 @@ test('Someone who already has a passkey is never shown the suggestion', { tag: '
 test('The passkey suggestion in Arabic on a 375 px phone', { tag: '@portal-selfservice.passkeys.suggest-arabic-phone' }, async ({ page, step }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await chooseLanguage(page, 'ar');
-  await signedIn(page, 'ar');
+  await signedInForSuggestion(page, 'ar');
   await step('Home suggests a passkey in Arabic, right to left', async () => {
     const card = suggestion(page, 'سجّل الدخول بأمان أكبر بمفتاح مرور.');
     await expect(card).toBeVisible();

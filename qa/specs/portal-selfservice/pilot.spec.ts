@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { person } from '../../support/agent';
-import { address, chooseLanguage, grantPilot, operatorAccount, revokeGrant, seedUsage } from '../../support/selfService';
+import { address, chooseLanguage, grantPilot, newVisit, operatorAccount, revokeGrant, seedUsage } from '../../support/selfService';
 import { openYou, youRow } from '../../support/you';
 
 /**
@@ -135,7 +135,7 @@ test('A tester’s first scan is celebrated once', { tag: '@portal-selfservice.p
 
   await step('A first scan is saved; the next read celebrates it', async () => {
     seedUsage(tester.id, 'business', { documents: 0, scans: 1 });
-    await page.reload();
+    await newVisit(page, tester.email); // the Welcome was that visit's one moment
     const card = page.getByTestId('milestone-scan');
     await expect(card).toContainText('First scan saved');
     await expect(card.locator('[data-scene="milestone-first-scan"]')).toBeVisible();

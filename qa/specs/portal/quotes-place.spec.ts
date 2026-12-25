@@ -77,13 +77,16 @@ test('A quote is kept without sending it and opens as it was left', { tag: '@por
   });
 });
 
+/** A quote its customer answered has been sent. */
+const sentTo = (body: Record<string, unknown>) => ({ ...(body.delivery as Record<string, unknown>), state: 'SENT', at: new Date().toISOString(), channel: 'EMAIL', to: 'office@al-nour.example', sendCount: 1 });
+
 test('A quote shows its rounds, and the next one starts from the last', { tag: '@portal.quotes-place.rounds' }, async ({ page, step }) => {
   const api = world();
   const stub = new QuotesStub();
   const round = (id: string, n: number, over: Record<string, unknown> = {}) => ({ id, displayNumber: `QT-000${n + 5}`, round: n, date: daysAgo(10 - n), sentAt: new Date().toISOString(), currency: 'ILS', amount: '4000.00', difference: null, added: [], removed: [], requests: [], acceptance: null, ...over });
   stub.rounds = [round(QUOTE, 2, { difference: '-500.00', removed: ['Booking'], requests: [{ note: 'Lower the price', at: new Date().toISOString() }] }), round(FIRST, 1, { amount: '4500.00' })];
   await stub.install(api);
-  api.patchAnswer(`**/v1/issued-documents/${QUOTE}`, (body) => ({ ...body, quoteRound: { round: 2, rounds: 2, latestId: QUOTE, replacedById: null } }));
+  api.patchAnswer(`**/v1/issued-documents/${QUOTE}`, (body) => ({ ...body, delivery: sentTo(body), quoteRound: { round: 2, rounds: 2, latestId: QUOTE, replacedById: null } }));
   await step('Open the quote: the rounds, newest first, with what changed and what was asked', async () => {
     await api.open(page, `/p/${OFFICE_A}/documents/issued/${QUOTE}`);
     await expect(page.getByTestId('quote-round')).toHaveCount(2);
@@ -132,7 +135,7 @@ test('A customer’s request for changes waits for the owner, and leads to the n
   const asked = new Date().toISOString();
   stub.rounds = [{ id: QUOTE, displayNumber: 'QT-0007', round: 1, date: daysAgo(4), sentAt: asked, currency: 'ILS', amount: '4000.00', difference: null, added: [], removed: [], requests: [{ note: 'Without hosting', at: asked }], acceptance: null }];
   await stub.install(api);
-  api.patchAnswer(`**/v1/issued-documents/${QUOTE}`, (body) => ({ ...body, quoteRound: { round: 1, rounds: 1, latestId: QUOTE, replacedById: null } }));
+  api.patchAnswer(`**/v1/issued-documents/${QUOTE}`, (body) => ({ ...body, delivery: sentTo(body), quoteRound: { round: 1, rounds: 1, latestId: QUOTE, replacedById: null } }));
   await api.stub('**/v1/waiting', (route) =>
     route.fulfill({ json: waitingBody([{ source: 'quote_changes_asked', filter: 'DOCUMENTS', items: [waitingItem('quote_changes_asked', QUOTE, { action: 'ANSWER', opens: { kind: 'DOCUMENT', id: QUOTE }, party: 'Al-Nour Development', number: 'QT-0007', amountMinor: '400000', currency: 'ILS', at: asked, note: 'Without hosting' })] }]) }));
   const group = page.getByRole('region', { name: /Quotes with changes asked/ });

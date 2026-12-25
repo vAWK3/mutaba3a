@@ -99,13 +99,13 @@ export async function mcpCall(accessToken: string, method: string, params: Recor
  * (AGENT_ACCESS_FOR_ALL in selfservice-live.mjs), so no operator grant is needed; `agentAccess` is kept for the specs that
  * name what they use. To test the off state, press the person's own switch (`switchClaude`).
  */
-export async function person(page: Page, { agentAccess }: { agentAccess: boolean }): Promise<{ id: string; profileId: string }> {
+export async function person(page: Page, { agentAccess }: { agentAccess: boolean }): Promise<{ id: string; email: string; profileId: string }> {
   void agentAccess;
   const email = address('agent');
   const { id } = await operatorAccount(email, 'en', PASSWORD);
   await signInThroughForm(page, email, PASSWORD);
   await expect(page).toHaveURL(HOME);
-  return { id, profileId: new URL(page.url()).pathname.split('/')[2] ?? '' };
+  return { id, email, profileId: new URL(page.url()).pathname.split('/')[2] ?? '' };
 }
 
 /** The person's own Claude switch (PUT /v1/me/agent-access) with the page's session, as the drawer does. */

@@ -1,6 +1,7 @@
 import type { Page, Request, Route } from '@playwright/test';
 import { OFFICE_A, OFFICE_B, openSignedInPortal, type StubProfile, meBody } from './portal';
 import { category } from './portalApi';
+import { waitingBody, waitingItem } from './waitingStub';
 
 /**
  * MUT-793/794 (epic MUT-790): an in-memory API for bank statements over MUT-791/792/1135's routes: the list, one read
@@ -238,6 +239,10 @@ export class StatementsApi {
         this.needs = [];
         return json(this.read(id!));
       }
+    }
+    if (key === 'GET /v1/waiting') {
+      const items = this.needs.filter((n) => !this.waived.has(n.id)).map((n) => waitingItem('needs_receipt', n.id, { action: 'ATTACH', opens: { kind: 'EXPENSE', id: n.id }, party: n.title, amountMinor: '4500', currency: 'ILS', at: '2026-11-03T00:00:00.000Z' }));
+      return json(waitingBody(items.length ? [{ source: 'needs_receipt', filter: 'DOCUMENTS', items }] : []));
     }
     if (key === 'GET /v1/expenses/vat-period') return json({ period: this.options.vatPeriod ?? null });
     if (key === 'GET /v1/expenses/needs-receipt') {

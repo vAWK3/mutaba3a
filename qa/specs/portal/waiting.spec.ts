@@ -25,13 +25,13 @@ test('the filters count what waits, and All shows the first three of each kind',
     await world([{ source: 'bill', filter: 'PAY', items: bills }]).open(page, `/p/${OFFICE_A}`);
     await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Waiting for you, 4' }).click();
     await expect(filters.getByRole('button')).toHaveCount(2);
-    await expect(page.getByRole('region', { name: /Bills due/ }).getByRole('listitem')).toHaveCount(3);
+    await expect(page.getByRole('region', { name: /Bills to pay/ }).getByRole('listitem')).toHaveCount(3);
     await attachScreenshot(page, 'portal-waiting-all');
   });
   await step('Show all opens the Pay filter', async () => {
-    await page.getByRole('button', { name: 'Show all: Bills due' }).click();
+    await page.getByRole('button', { name: 'Show all: Bills to pay' }).click();
     await expect(page).toHaveURL(new RegExp(`${WAITING}\\?filter=pay`));
-    await expect(page.getByRole('region', { name: /Bills due/ }).getByRole('listitem')).toHaveCount(4);
+    await expect(page.getByRole('region', { name: /Bills to pay/ }).getByRole('listitem')).toHaveCount(4);
   });
   await step('Nothing waits, in Arabic at 375 px', async () => {
     await page.setViewportSize({ width: 375, height: 812 });
@@ -106,12 +106,12 @@ test('a takeover offer is counted and opens the profile’s Owners', { tag: '@po
   });
 });
 
-/** MUT-2523 (ADR-781): not yet run. */
+/** MUT-2523 (ADR-781). */
 test('invoice copies are their own group and open in Check', { tag: '@portal.waiting.invoice-copies' }, async ({ page, step }) => {
   const copy = waitingItem('invoice_copy', id(7), { action: 'CHECK', opens: { kind: 'REVIEW_ITEM', id: `invoice:${id(7)}`, params: { source: 'POS', kind: 'INVOICE_COPY', direction: 'IN' } }, party: 'Cedar Print', amountMinor: '118000', currency: 'ILS' });
   await step('As the owner, open Waiting for you with an invoice copy waiting', async () => {
     await world([{ source: 'invoice_copy', filter: 'CHECK', items: [copy] }]).open(page, WAITING);
-    await expect(page.getByRole('group', { name: 'Waiting for you' }).getByRole('button', { name: 'Check1' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Waiting for you' }).getByRole('button', { name: /^Check\s*1$/ })).toBeVisible();
     await expect(page.getByRole('region', { name: /Invoices/ })).toBeVisible();
   });
   await step('Press its row', async () => {

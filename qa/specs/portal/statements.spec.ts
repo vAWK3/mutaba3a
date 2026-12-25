@@ -58,6 +58,11 @@ test('Upload a statement: a non-PDF is refused by name, a PDF is read and opens,
   await api.open(page, `${SPENT}/statements`);
   const input = page.getByTestId('statement-input');
 
+  await step('Press Add statement: the drawer takes the file', async () => {
+    await page.getByTestId('statement-add').click();
+    await expect(page.getByRole('dialog', { name: 'Add statement' })).toBeVisible();
+  });
+
   await step('A JPEG is refused with its name and nothing is sent', async () => {
     await input.setInputFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('x') });
     await expect(page.getByText("photo.jpg isn't a PDF")).toBeVisible();
@@ -72,6 +77,7 @@ test('Upload a statement: a non-PDF is refused by name, a PDF is read and opens,
 
   await step('The same file again opens the same statement', async () => {
     await page.goto(`${SPENT}/statements`);
+    await page.getByTestId('statement-add').click();
     await page.getByTestId('statement-input').setInputFiles({ name: 'isracard-nov.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
     await expect(page).toHaveURL(/\/statements\/a0000000-0000-4000-8000-000000000002$/);
   });
@@ -80,12 +86,20 @@ test('Upload a statement: a non-PDF is refused by name, a PDF is read and opens,
 test('Needs receipt lists entries from a statement; No receipt takes one off with Undo; Home shows the group without amounts', { tag: '@portal.statements.needs-receipt' }, async ({ page, step }) => {
   const api = new StatementsApi({ needs: 2 });
 
-  await step('Home names the group, its count and the entries, never an amount', async () => {
+  await step('Home names what waits and its count, never an amount', async () => {
     await api.open(page, `/p/${PROFILE}`);
-    const group = page.getByRole('region', { name: 'Needs receipt' });
-    await expect(group).toContainText('SUPER-PHARM');
+    const group = page.getByRole('region', { name: 'Needs you' });
+    const line = group.getByRole('link', { name: /Needs receipt/ });
+    await expect(line).toContainText('2');
     await expect(group).not.toContainText('45');
-    await group.getByRole('link', { name: /See all|Needs receipt/ }).first().click();
+    await line.click();
+    await expect(page).toHaveURL(/\/waiting\?filter=documents$/);
+  });
+
+  await step('The Documents filter names the entries, and its heading opens the whole list', async () => {
+    const group = page.getByRole('region', { name: /Needs receipt/ });
+    await expect(group).toContainText('SUPER-PHARM');
+    await group.getByRole('link', { name: /Needs receipt/ }).first().click();
     await expect(page).toHaveURL(/\/expenses\?view=needs$/);
   });
 
@@ -185,13 +199,12 @@ test('The statements archive: a table with no Status column, a mark only when so
     await expect(table.getByRole('columnheader', { name: 'Status' })).toHaveCount(0);
   });
 
-  await step('The statement with rows to decide carries a mark; the confirmed one shows none', async () => {
-    await expect(page.getByText('4 rows to review')).toBeVisible();
-    // exact: the step's own caption on the page says "the confirmed one"
-    await expect(page.getByText('Confirmed', { exact: true })).toHaveCount(0);
+  await step('The statement with rows to decide says how many are to match; the confirmed one says Matched', async () => {
+    await expect(page.getByRole('table', { name: 'Statements' })).toContainText('4 to match');
     const kept = page.getByRole('row').filter({ hasText: 'Account ••0377' });
     await expect(kept).toContainText('$1,840.00');
-    await expect(kept).not.toContainText('review');
+    await expect(kept).toContainText('Matched');
+    await expect(kept).not.toContainText('to match');
   });
 
   await step('Open file opens the original in a new tab', async () => {

@@ -9,7 +9,7 @@ import { OFFICE_A, meBody, office, openSignedInPortal } from '../../support/port
 import { FakeApi, apiError } from '../../support/portalApi';
 import { stubTurnstile } from '../../support/turnstile';
 import { LANDING_HOME } from '../../support/landing';
-import { openYouEnd, youRow } from '../../support/you';
+import { openYouEnd, signOutButton } from '../../support/you';
 
 /**
  * The hosted portal's sign-in page in Brand v2 (MUT-102). Every /v1 call is
@@ -459,7 +459,7 @@ test('Sign out opens the website; a mail link then asks to sign in and opens wha
   await step('Open the portal signed in and sign out from Settings', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
     await openYouEnd(page);
-    await youRow(page, 'Sign out').click();
+    await signOutButton(page).click();
   });
 
   await step('The website opens, in English', async () => {

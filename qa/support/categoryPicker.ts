@@ -7,5 +7,6 @@ export async function pickCategory(field: Locator, name: string): Promise<void> 
     return;
   }
   await field.fill(name);
-  await field.page().getByRole('option', { name, exact: true }).click();
+  // The picker's own row: a list's Category filter behind the drawer is a select, whose options answer to the same role.
+  await field.page().getByRole('option', { name, exact: true }).and(field.page().locator('[role="option"]')).click();
 }
