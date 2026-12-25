@@ -1,3 +1,10 @@
+## 2026-12-26 - The Business page as four illustrated panels, Conversation in the top bar (MUT-2617, ADR-792)
+- Why: Basel picked design A: group the page, say each card's state, and put Conversation beside the bell.
+- Changed: People, The business, Issuing and Data panels with a state line per card; Business details is part of Details (tax details, ways to pay); the owners are on the Team page; old addresses (`…/business`, `…/owners`) redirect; Conversation is a top-bar button for a business's owners, and the row is gone from the page.
+- API 1.627.0-mut2617: `GET /v1/business-summary` (people only, each part behind its card's rule). No migration, no flag. Analytics 2.296.0: place `topbar`. The phone app is unchanged.
+- QA `portal.navigation.business`, `portal.profile.*owners*` updated, not run.
+- Files: server/src/{business-summary/**,routes/business-summary.ts}, src/hosted/{pages/business/**,conversations/**,pages/members/MembersPage.tsx,pages/profile/**,shell/**,i18n/*.json}, assets/illustrations/**.
+
 ## 2026-12-26 - One list of a person's features, off per person with why, and kept-off records (MUT-2621)
 - Why: Basel, 2026-12-25: features are on by default, can be turned off for one person, and what is left off reminds after 7 days.
 - Changed: `FEATURE_REGISTRY` (server/src/features.ts) says what each name is; a `<feature>_off` row turns a feature off for one person and every gate reads it (the old `invoice_inbox_off` / `agent_access_off` rows already had this shape). The operator list shows whether each is really on and why, and asks a reason both ways. No data is deleted.

@@ -18,6 +18,8 @@ import { BooksNotOpenRtlScene } from './BooksNotOpenRtlScene';
 import { BooksNotOpenScene } from './BooksNotOpenScene';
 import { BudgetEmptyRtlScene } from './BudgetEmptyRtlScene';
 import { BudgetEmptyScene } from './BudgetEmptyScene';
+import { BusinessPeopleScene } from './BusinessPeopleScene';
+import { BusinessPlaceScene } from './BusinessPlaceScene';
 import { ChangeScheduledRtlScene } from './ChangeScheduledRtlScene';
 import { ChangeScheduledScene } from './ChangeScheduledScene';
 import { ClaimedSpotRtlScene } from './ClaimedSpotRtlScene';
@@ -348,6 +350,8 @@ export const SCENE_ART = {
   'books-not-open': BooksNotOpenScene,
   'budget-empty-rtl': BudgetEmptyRtlScene,
   'budget-empty': BudgetEmptyScene,
+  'business-people': BusinessPeopleScene,
+  'business-place': BusinessPlaceScene,
   'change-scheduled-rtl': ChangeScheduledRtlScene,
   'change-scheduled': ChangeScheduledScene,
   'claimed-spot-rtl': ClaimedSpotRtlScene,

@@ -49553,6 +49553,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/business-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the Business page’s cards say (MUT-2617)
+         * @description One read for the card states of the selected business. A part is null when the caller may not open that page, or the server has it off: everything for a SUBMITTER and on a Personal profile; accountant, employees, details, papers, accounts and categories for anyone who is not an owner. Not for an accountant (403). Since 1.627.0.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The states */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessSummary"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-paper-links/view": {
         parameters: {
             query?: never;
@@ -104949,6 +105015,40 @@ export interface components {
             /** Format: date-time */
             lastOpenedAt: string | null;
             kind: components["schemas"]["BusinessPaperCustomKind"];
+        };
+        BusinessSummary: {
+            team: {
+                people: number;
+                invited: number;
+                /** @description Up to 3 of the people by display name, the caller first. */
+                names: string[];
+            } | null;
+            accountant: {
+                names: string[];
+                invited: number;
+            } | null;
+            employees: {
+                active: number;
+            } | null;
+            details: {
+                /** @description The company number, else the VAT file number. */
+                taxNumber: string | null;
+            } | null;
+            papers: {
+                count: number;
+                /** @description Days until the withholding certificate expires, when 30 or fewer; negative once past. */
+                withholdingDaysLeft: number | null;
+            } | null;
+            accounts: {
+                banks: number;
+                cards: number;
+            } | null;
+            categories: {
+                count: number;
+            } | null;
+            priceList: {
+                items: number;
+            } | null;
         };
         /** @description MUT-2012: what a business paper's link shows. Nothing else of the profile. Since 1.477.0-mut2005. */
         PublicBusinessPaper: {

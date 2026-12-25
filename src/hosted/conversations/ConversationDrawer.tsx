@@ -1,3 +1,4 @@
+import { NOTIFICATIONS_KEY } from '../notifications/notificationQueries';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { OverflowIcon } from '../../components/icons/generated';
@@ -37,7 +38,7 @@ import '../support/support.css';
  * Accountant: a blocked client swaps the composer for one chip; a broadcast message is labelled on this side only.
  * A write answers `deferredUntil` in quiet hours: the sender's own bubble carries one line until then.
  */
-export type ConversationSource = { side: 'client'; id: string; place: 'list' | 'push' | 'email' | 'link' } | { side: 'accountant'; profileId: string; place: 'inbox' | 'client_books' | 'link' };
+export type ConversationSource = { side: 'client'; id: string; place: 'list' | 'push' | 'email' | 'link' | 'topbar' } | { side: 'accountant'; profileId: string; place: 'inbox' | 'client_books' | 'link' };
 
 export interface ConversationDrawerProps {
   source: ConversationSource;
@@ -92,7 +93,7 @@ export function ConversationDrawer({ source, onClose, onNotFound }: Conversation
     if (!conversation || seen.current) return;
     seen.current = true;
     const mark = source.side === 'client' ? conversationsApi.seen(conversation.id) : conversationsApi.seenAsAccountant(source.profileId, conversation.id);
-    void mark.then(() => Promise.all([queryClient.invalidateQueries({ queryKey: ME_KEY }), queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY }), queryClient.invalidateQueries({ queryKey: INBOX_KEY })])).catch(() => undefined);
+    void mark.then(() => Promise.all([queryClient.invalidateQueries({ queryKey: ME_KEY }), queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY }), queryClient.invalidateQueries({ queryKey: INBOX_KEY }), queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY })])).catch(() => undefined);
   }, [conversation, source, queryClient]);
 
   const key = source.side === 'client' ? conversationKey(source.id) : accountantConversationKey(source.profileId);

@@ -91,7 +91,7 @@ export function useBlockAccountant() {
 }
 
 /** MUT-1732: where a client started a conversation (`accountant_thread_started`). */
-export type StartPlace = 'chip' | 'profile' | 'list';
+export type StartPlace = 'chip' | 'profile' | 'list' | 'topbar';
 
 /**
  * MUT-1732: the client starts the conversation with one accountant (by grant) and it opens, empty, with the composer.
@@ -106,7 +106,7 @@ export function useStartConversation() {
       if (conversation.messages.length === 0) trackConversation('accountant_thread_started', { place });
       queryClient.setQueryData(conversationKey(conversation.id), conversation);
       void queryClient.invalidateQueries({ queryKey: profileConversationsKey(profileId) });
-      drawers.openThread(conversation.id, 'list');
+      drawers.openThread(conversation.id, place === 'topbar' ? 'topbar' : 'list');
     },
   });
 }

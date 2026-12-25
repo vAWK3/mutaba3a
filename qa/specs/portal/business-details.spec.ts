@@ -9,7 +9,7 @@ import { FakeApi } from '../../support/portalApi';
  * the address is the profile's (ONE_BUSINESS_IDENTITY, MUT-1964).
  */
 const SAFA = '66666666-6666-4666-8666-666666666666';
-const businessPath = `/p/${SAFA}/profiles/${SAFA}/business`;
+const businessPath = `/p/${SAFA}/profiles/${SAFA}/details`;
 const pane = (page: import('@playwright/test').Page) => page.locator('section.hp-settings-pane');
 
 const apiOf = (identity: ConstructorParameters<typeof FakeApi>[0]['identity'], extra: Partial<ConstructorParameters<typeof FakeApi>[0]> = {}) =>

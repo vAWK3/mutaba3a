@@ -3250,3 +3250,8 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 
 ## StatementsPlacePage, StatementDrop, StatementRows, ConversionsPlacePage, useHeldDelete (MUT-2550)
 `src/hosted/pages/statements/` and `pages/conversions/`. The two places behind `portal_nav`. `StatementDrop` is the drop zone both Statements pages use; `StatementRows({ readId })` a confirmed statement's rows with their records; `useHeldDelete(profileId)` delete with Undo as a held write.
+
+## Business page and top-bar Conversation (MUT-2617)
+- `src/hosted/pages/business/cardStates.ts` `cardStates`: the line under each Business card (need / gap / plain), pure; `FROM_SUMMARY` names the cards that wait.
+- `src/hosted/conversations/useConversationDoor.ts`: the one way into a profile's conversations (one thread, start, or the list), used by the Accountant section's row and `ConversationButton`.
+- `src/hosted/session/useLeftProfile.ts`: where the portal goes after Leave.

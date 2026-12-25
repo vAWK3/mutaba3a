@@ -640,6 +640,8 @@ const STATEMENT_LINK_OPERATIONS = [
   'POST /v1/issued-documents/{documentId}/accept-link', 'DELETE /v1/issued-documents/{documentId}/accept-link', 'POST /v1/issued-documents/{documentId}/acceptance', 'DELETE /v1/issued-documents/{documentId}/acceptance',
   // MUT-2545: the quotes page, a quote's rounds and the quotes not sent yet, the same way.
   'GET /v1/quotes', 'GET /v1/issued-documents/{documentId}/rounds', 'POST /v1/quote-drafts', 'GET /v1/quote-drafts/{draftId}', 'PUT /v1/quote-drafts/{draftId}', 'DELETE /v1/quote-drafts/{draftId}',
+  // MUT-2617: the Business page's card states, the same way.
+  'GET /v1/business-summary',
   // MUT-2012: business papers and their links, the same way.
   'GET /v1/business-papers', 'POST /v1/business-papers/{kind}/upload', 'POST /v1/business-papers/files/{fileId}/complete', 'PUT /v1/business-papers/{kind}', 'PATCH /v1/business-papers/{kind}', 'DELETE /v1/business-papers/{kind}', 'POST /v1/business-papers/{kind}/restore', 'GET /v1/business-papers/{kind}/history', 'GET /v1/business-papers/{kind}/file', 'POST /v1/business-papers/{kind}/links', 'GET /v1/business-papers/links', 'DELETE /v1/business-paper-links/{linkId}',
   // MUT-2400: the accountant's custom document types: the office's list, and adding one to the client.

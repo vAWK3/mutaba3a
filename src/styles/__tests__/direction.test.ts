@@ -37,7 +37,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/requests/RequestDrawer.tsx': { auto: 7 }, // MUT-1850: names, the client's note and typed reasons (D)
   'src/hosted/pages/client-books/requests/RequestsTab.tsx': { auto: 1 }, // MUT-1850: a document's name (D)
   // MUT-2445: the portal's new pages, each checked by eye 2026-12-24. B: numbers, codes and phones; D: names and typed text
-  'src/hosted/pages/business/BusinessPage.tsx': { ltr: 1 }, // MUT-2551: the address copies are sent to (B)
+  'src/hosted/pages/business/BusinessPage.tsx': { auto: 1, ltr: 1 }, // MUT-2617: the business's name (D); a card's address or tax number (B)
   'src/hosted/pages/cheques/ChequeDrawer.tsx': { ltr: 2, auto: 1 }, // MUT-2541: the other side's name (D); the bank code and the account's last digits (B)
   'src/hosted/pages/cheques/ChequeLink.tsx': { ltr: 1 }, // MUT-2541: a cheque's number (B)
   'src/hosted/pages/cheques/ChequesPage.tsx': { ltr: 1, auto: 1 }, // MUT-2541: the other side's name (D); the number (B)

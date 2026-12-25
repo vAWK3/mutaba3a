@@ -584,6 +584,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.294.0': '33df2f41a401a46ba333349a80786ca72b7b0ce9bfeefe5d54af9bc6a3714712',
   // MUT-2619: bell_marked_all_read.
   '2.295.0': '2ba319e71b2c05f314258b18424ac8947f9d7223b83ef877115c735d40bd22eb',
+  // MUT-2617: accountant_thread_opened and _started gain place topbar (the portal's top-bar Conversation button).
+  '2.296.0': '9fe3ba2d562b95de8a46be3f9fc633ca54efdf1c093bc03c7b79e666ae474ad3',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

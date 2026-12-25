@@ -1,3 +1,4 @@
+import { hasTopBarConversation } from '../conversations/conversationRules';
 import { useT } from '../../lib/i18n/core';
 import type { HostedProfile } from '../api/client';
 import { usePortalNav } from '../session/features';
@@ -23,7 +24,8 @@ export function ProfileChip({ profile, glance, name: shownName }: { profile: Hos
   const drawers = useProfileDrawers();
   const open = drawers.state.profiles === true;
   const unread = useUnreadByProfile();
-  const dot = useDotPhase(!glance && profile !== null && (unread.get(profile.id) ?? 0) > 0);
+  // MUT-2617: with the sidebar on, an owner's unread conversation is said once, on the top bar's Conversation button
+  const dot = useDotPhase(!glance && profile !== null && !(nav && hasTopBarConversation(profile)) && (unread.get(profile.id) ?? 0) > 0);
   const name = shownName ?? (glance || !profile ? t('hosted.shell.chip.allProfiles') : nav && navKindOf(profile) === 'you' ? t('hosted.nav.you') : profile.name);
   return (
     <button

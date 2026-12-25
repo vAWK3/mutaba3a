@@ -1,3 +1,4 @@
+import { ConversationButton } from '../../conversations/ConversationButton';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { GridIcon } from '../../../components/icons/generated';
@@ -52,6 +53,7 @@ export function PortalNav({ profile, add }: { profile: HostedProfile | null; add
         {narrow && <PortalSearch profile={profile} model={model} icon />}
         {!narrow && add}
         {narrow && waiting && <WaitingLink item={waiting} current={model.lit === 'waiting'} />}
+        <ConversationButton profile={profile} glance={pathname === GLANCE_PATH} desk={model.desk} />
         <NotificationBell />
         <PersonLink profileId={profile?.id ?? null} />
       </div>

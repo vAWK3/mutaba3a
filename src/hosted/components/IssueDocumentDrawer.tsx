@@ -1815,7 +1815,7 @@ function SetupLink({ profile, step, over, onOpen, testId, children }: { profile:
   }
   const refresh = step === 'details' ? { onClick: () => onOpen(step) } : {};
   return (
-    <Link className="hp-link" to={step === 'business' ? profilePagePath(profile.id, profile.id, 'business') : `/p/${profile.id}/you/invoicing`} {...(step && step !== 'business' ? { search: { step } } : {})} {...refresh} data-testid={testId}>
+    <Link className="hp-link" to={step === 'business' ? profilePagePath(profile.id, profile.id, 'details') : `/p/${profile.id}/you/invoicing`} {...(step && step !== 'business' ? { search: { step } } : {})} {...refresh} data-testid={testId}>
       {children}
     </Link>
   );

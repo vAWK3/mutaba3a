@@ -1,5 +1,4 @@
 import type { HostedProfile, Me } from '../../api/client';
-import { ownersSectionVisible } from '../../data/profileRules';
 import { isSubmitter, maySeeTeam } from '../../data/roleAccess';
 import { papersOn } from '../../data/paperRules';
 import { businessDetailsOpen } from '../../data/taxIdentityRules';
@@ -13,7 +12,8 @@ import { mayAskOnMalafatFirm } from '../../data/malafatFirm';
 
 /**
  * MUT-1657 (You area, ux §1.2 + R1): the rows of one profile's settings page, in order. Who and what it is, who can see
- * it, then what it does: Details · Business details · Business papers · Owners · Accountant · Invoicing · Employees · Categories · Team.
+ * it, then what it does: Details · Business papers · Branding · Accountant · Invoicing · Employees · Categories · Team.
+ * MUT-2617: Details holds the business's tax details too, and the owners are on the Team page.
  * Team is a work page, so its row leaves the settings page (`kind: 'team'`). Pure: every role is a unit test.
  * MUT-1883: Branding follows Business details, on a business profile whose issuing answers, for its owners and a Malafat
  * firm's Partners and Bookkeepers (a Bookkeeper reads it).
@@ -34,17 +34,24 @@ const featureOn = (me: Me, feature: string): boolean => me.user.features?.includ
 /** Personal (the built-in one or an owned Personal profile): Details and Categories only (AC 2). */
 const isPersonal = (profile: HostedProfile) => profile.isPersonalDefault || profile.type === 'PERSONAL';
 
+/** MUT-2617: whether Details carries the business's tax details and ways to pay (it is then called Business details). */
+export function showsTaxDetails(me: Me, profile: HostedProfile): boolean {
+  return !isPersonal(profile) && !isSubmitter(profile) && businessDetailsOpen(me, profile);
+}
+
+/** The i18n key of a section's name on this profile. */
+export function sectionLabelKey(me: Me, profile: HostedProfile, id: ProfileSection): string {
+  return `hosted.profilePage.sections.${id === 'details' && showsTaxDetails(me, profile) ? 'business' : id}`;
+}
+
 export function profilePageRows(me: Me, profile: HostedProfile, gates: ProfileSectionGates): ProfilePageRow[] {
   const rows: ProfilePageRow[] = [{ kind: 'section', id: 'details' }];
   const section = (id: ProfileSection, shown: boolean) => shown && rows.push({ kind: 'section', id });
   const personal = isPersonal(profile);
   const owner = profile.owned === true;
-  // Basel 2026-12-10: bookkeepers and accountants keep Business details as they had it (the owner-only rule was only the entry row's)
-  section('business', !personal && !isSubmitter(profile) && businessDetailsOpen(me, profile));
   // MUT-2224: the business papers beside Business details, for any role that reads it, on a server with BUSINESS_PAPERS on
   section('papers', !personal && !isSubmitter(profile) && isBusinessProfile(profile) && papersOn(me.user.features));
   section('brand', !personal && profile.business === true && (owner || mayAskOnMalafatFirm(profile)) && gates.issuing === true);
-  section('owners', !personal && ownersSectionVisible(profile));
   section('accountant', !personal && sharingOpen(me, profile));
   // MUT-727: on a Malafat firm the Invoicing section is read-only for a Bookkeeper too (the server's gate answers).
   section('invoicing', !personal && (owner || mayAskOnMalafatFirm(profile)) && gates.invoicing);

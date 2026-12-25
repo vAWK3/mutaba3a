@@ -56,9 +56,9 @@ describe('MUT-727 Malafat firm rules', () => {
     });
 
     it('builds the page from the item when the server sends no link', () => {
-      expect(appFixOf(mtb3a('address'), 'p1')).toEqual({ to: '/p/p1/profiles/p1/business', search: {} });
+      expect(appFixOf(mtb3a('address'), 'p1')).toEqual({ to: '/p/p1/profiles/p1/details', search: {} });
       expect(appFixOf(mtb3a('footer'), 'p1')).toEqual({ to: '/p/p1/profiles/p1/brand', search: { tab: 'documents' } });
-      expect(appFixOf(mtb3a('firmName', { fixUrl: 'https://evil.example/elsewhere' }), 'p1')).toEqual({ to: '/p/p1/profiles/p1/business', search: {} });
+      expect(appFixOf(mtb3a('firmName', { fixUrl: 'https://evil.example/elsewhere' }), 'p1')).toEqual({ to: '/p/p1/profiles/p1/details', search: {} });
     });
 
     it('has no in-app page for a Malafat item (or an older API without fixIn)', () => {

@@ -1,12 +1,11 @@
 import { ProfileConversationRow } from '../../conversations/ProfileConversationRow';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from '@tanstack/react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { EmployeesIcon } from '../../../components/icons/generated';
 import { Button } from '../../../components/ui/Button';
 import { useT } from '../../../lib/i18n/core';
 import { useMediaQuery } from '../../../lib/motion/mediaQuery';
-import type { HostedProfile, Me } from '../../api/client';
+import type { HostedProfile } from '../../api/client';
 import { trackProfileSettingsOpened, type ProfileSettingsEntry } from '../../analytics/profileSettingsAnalytics';
 import { CategoriesDrawer } from '../../components/CategoriesDrawer';
 import { BusinessDetailsPane } from '../../components/BusinessDetailsDrawer';
@@ -18,18 +17,16 @@ import { ProfileBanner } from '../../components/ProfileBanner';
 import type { ProfileBanner as ProfileBannerValue } from '../../components/profileApiErrors';
 import { ProfileEditForm } from '../../components/ProfileEditForm';
 import { ProfileLogo } from '../../components/ProfileLogo';
-import { ProfileOwnersSection } from '../../components/ProfileOwnersSection';
 import { ScheduleBody } from '../../components/ScheduleDrawer';
 import { RowGroup, RowNavLink } from '../../components/YouRows';
 import { PaymentAccountsSection } from '../../components/paymentAccounts/PaymentAccountsSection';
 import { useToast } from '../../components/Toast';
 import { CATEGORIES_LIST, CATEGORIES_NEW } from '../../data/filters';
+import { MalafatMark } from '../../components/MalafatMark';
 import { MissingMark } from '../../components/MissingMark';
 import { opensInManage, profileMarkOf } from '../../data/profileRules';
 import { useOnline } from '../../data/useOnline';
-import { withProfileLeft } from '../../data/profileQueries';
-import { useLostAccess } from '../../session/lostAccess';
-import { ME_KEY, profileKey, useMe } from '../../session/me';
+import { useMe } from '../../session/me';
 import { usePortalNav } from '../../session/features';
 import { useCameFrom } from '../../shell/nav/cameFrom';
 import { PLACES, navKindOf, placePath } from '../../shell/places';
@@ -44,7 +41,7 @@ import type { BrandTab } from '../brand/brandRules';
 import type { SetupStep } from '../invoicing/setupSteps';
 import { SharingPage } from '../sharing/SharingPage';
 import type { SharingSearch } from '../sharing/sharingRules';
-import { markRepeatsName, sectionIdsOf, type ProfilePageRow } from './profileSections';
+import { markRepeatsName, sectionIdsOf, sectionLabelKey, showsTaxDetails, type ProfilePageRow } from './profileSections';
 import { useProfileRows } from './useProfileRows';
 
 const NARROW_QUERY = '(max-width: 759px)';
@@ -78,6 +75,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
   const t = useT();
   const online = useOnline();
   const narrow = useMediaQuery(NARROW_QUERY);
+  const me = useMe();
   const { rows, invoicing, taxMissing, valueOf } = useProfileRows(edited);
   const ids = sectionIdsOf(rows);
   const shown: ProfileSection = section ?? 'details';
@@ -139,7 +137,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
           {edited.name}
         </p>
         <h2 id="hp-profile-pane-title" className="hp-settings-pane-title">
-          {t(`hosted.profilePage.sections.${shown}`)}
+          {t(sectionLabelKey(me, edited, shown))}
         </h2>
         <Pane section={shown} work={work} edited={edited} search={search} invoicingOwnSection={invoicingOwnSection} />
       </section>
@@ -164,6 +162,7 @@ function NotYours({ to, search }: { to: string; search: Record<string, unknown> 
 
 function PageRow({ row, work, edited, kept, current, value, taxMissing }: { row: ProfilePageRow; work: HostedProfile; edited: HostedProfile; kept: Record<string, unknown>; current: boolean; value?: string; taxMissing: boolean }) {
   const t = useT();
+  const me = useMe();
   if (row.kind === 'team') return <RowNavLink label={t('hosted.profilePage.sections.firm')} to={`/p/${edited.id}/firm`} />;
   // The Employees row carries Basel's Claude Design icon (MUT-1404); the other sections' rows carry none.
   const lead =
@@ -171,38 +170,23 @@ function PageRow({ row, work, edited, kept, current, value, taxMissing }: { row:
       <span className="hp-you-row-icon" aria-hidden="true">
         <EmployeesIcon size={22} />
       </span>
-    ) : row.id === 'business' && taxMissing ? (
+    ) : row.id === 'details' && taxMissing ? (
       // MUT-1853: the mark stays while the tax details needed to issue are missing; complete shows none.
       <span className="hp-you-row-icon" data-testid="business-details-missing">
         <MissingMark size={22} label={t('hosted.taxIdentity.neededToIssue')} />
       </span>
     ) : undefined;
-  return <RowNavLink label={t(`hosted.profilePage.sections.${row.id}`)} sub={value} to={profilePagePath(work.id, edited.id, row.id)} search={kept} current={current} lead={lead} />;
+  return <RowNavLink label={t(sectionLabelKey(me, edited, row.id))} sub={value} to={profilePagePath(work.id, edited.id, row.id)} search={kept} current={current} lead={lead} />;
 }
 
 function Pane({ section, work, edited, search, invoicingOwnSection }: { section: ProfileSection; work: HostedProfile; edited: HostedProfile; search: ProfilePageSearch; invoicingOwnSection: boolean }) {
   switch (section) {
     case 'details':
-      return (
-        <>
-          <DetailsPane edited={edited} />
-          <FiscalYearRow profile={edited} />
-          {edited.isPersonalDefault && <HidePersonalRow />}
-        </>
-      );
-    case 'business':
-      return (
-        <>
-          <BusinessDetailsPane profileId={edited.id} />
-          <WaysToPayRow profile={edited} />
-        </>
-      );
+      return <DetailsSection edited={edited} />;
     case 'papers':
       return <PapersSection profile={edited} />;
     case 'brand':
       return <BrandSection work={work} profile={edited} tab={search.tab ?? 'identity'} back={search.back} step={search.step} invoicingOwnSection={invoicingOwnSection} />;
-    case 'owners':
-      return <OwnersPane edited={edited} />;
     case 'accountant':
       return (
         <>
@@ -226,8 +210,26 @@ function Pane({ section, work, edited, search, invoicingOwnSection }: { section:
   }
 }
 
+/** MUT-2617: everything that says who this business is, on one page: name and currency, the fiscal year, tax details, ways to pay. */
+function DetailsSection({ edited }: { edited: HostedProfile }) {
+  const me = useMe();
+  return (
+    <>
+      <DetailsPane edited={edited} quietFooter={showsTaxDetails(me, edited)} />
+      <FiscalYearRow profile={edited} />
+      {showsTaxDetails(me, edited) && (
+        <>
+          <BusinessDetailsPane profileId={edited.id} />
+          <WaysToPayRow profile={edited} />
+        </>
+      )}
+      {edited.isPersonalDefault && <HidePersonalRow />}
+    </>
+  );
+}
+
 /** Details: the edit form for a profile the person may edit (or read-only for a Malafat-synced firm they own); facts otherwise. */
-function DetailsPane({ edited }: { edited: HostedProfile }) {
+function DetailsPane({ edited, quietFooter }: { edited: HostedProfile; quietFooter: boolean }) {
   const t = useT();
   const showToast = useToast();
   const [round, setRound] = useState(0);
@@ -238,9 +240,16 @@ function DetailsPane({ edited }: { edited: HostedProfile }) {
   if (!opensInManage(edited)) {
     return (
       <div className="hp-profile-facts">
-        <p className="hp-readonly" role="note">
-          {t('hosted.profilePage.managedByFirm')}
-        </p>
+        {edited.managedInMalafat ? (
+          <p className="hp-readonly hp-title-with-mark" role="note">
+            <MalafatMark size={16} />
+            <span>{t('hosted.profilePage.nameManagedInMalafat')}</span>
+          </p>
+        ) : (
+          <p className="hp-readonly" role="note">
+            {t('hosted.profilePage.managedByFirm')}
+          </p>
+        )}
         <dl className="hp-facts">
           <dt>{t('hosted.profiles.name')}</dt>
           <dd dir="auto">{edited.name}</dd>
@@ -266,6 +275,7 @@ function DetailsPane({ edited }: { edited: HostedProfile }) {
       <ProfileEditForm
         key={`${edited.id}:${round}`}
         profile={edited}
+        quietFooter={quietFooter}
         onSaved={(result) => {
           setBanner(null);
           const count = result.typeChange?.uncategorizedExpenses ?? 0;
@@ -283,33 +293,6 @@ function DetailsPane({ edited }: { edited: HostedProfile }) {
       />
     </>
   );
-}
-
-function OwnersPane({ edited }: { edited: HostedProfile }) {
-  const leftProfile = useLeftProfile();
-  return <ProfileOwnersSection profileId={edited.id} onLeft={(left) => void leftProfile(left)} onBusyChange={() => undefined} onLeaveConfirmChange={() => undefined} quietHeading />;
-}
-
-/**
- * After leaving a profile (Owners' Leave) there is nothing of it to show: back to the person's Personal profile first,
- * then the profile is forgotten (nothing renders "isn't available" in between), with the toast (MUT-373 DR4).
- */
-function useLeftProfile() {
-  const t = useT();
-  const me = useMe();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const showToast = useToast();
-  const forgetOpen = useLostAccess((s) => s.forget);
-  return async (left: HostedProfile) => {
-    forgetOpen(left.id);
-    const personal = me.profiles.find((profile) => profile.isPersonalDefault) ?? me.profiles.find((profile) => profile.id !== left.id);
-    await navigate({ to: personal ? `/p/${personal.id}` : '/' });
-    queryClient.setQueryData<Me>(ME_KEY, (current) => withProfileLeft(current, left.id));
-    queryClient.removeQueries({ queryKey: profileKey(left.id) });
-    void queryClient.invalidateQueries({ queryKey: ME_KEY });
-    showToast(t('hosted.profiles.owners.left', { profile: left.name }), { tone: 'info' });
-  };
 }
 
 /** Categories: the expense category editor is a drawer (drawer-first); the section opens it over the page. */

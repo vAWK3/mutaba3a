@@ -700,7 +700,56 @@
         }
       }
     },
+    "businessPage": {
+      "people": {
+        "one": "{count} person",
+        "other": "{count} people"
+      },
+      "invited": {
+        "one": "{count} invited",
+        "other": "{count} invited"
+      },
+      "noAccountant": "No accountant yet",
+      "onPayroll": {
+        "one": "{count} on payroll",
+        "other": "{count} on payroll"
+      },
+      "logoAdded": "Logo added",
+      "noLogo": "No logo yet",
+      "papers": {
+        "one": "{count} paper",
+        "other": "{count} papers"
+      },
+      "noPapers": "No papers yet",
+      "withholdingIn": {
+        "one": "Withholding certificate expires in {count} day",
+        "other": "Withholding certificate expires in {count} days"
+      },
+      "withholdingToday": "Withholding certificate expires today",
+      "withholdingExpired": "Withholding certificate expired",
+      "accounts": {
+        "one": "{count} account",
+        "other": "{count} accounts"
+      },
+      "cards": {
+        "one": "{count} card",
+        "other": "{count} cards"
+      },
+      "accountsAndCards": "{accounts}, {cards}",
+      "noAccounts": "No accounts yet",
+      "categories": {
+        "one": "{count} category",
+        "other": "{count} categories"
+      },
+      "items": {
+        "one": "{count} item",
+        "other": "{count} items"
+      },
+      "invoicingNotReady": "Not ready yet",
+      "copiesOff": "Off"
+    },
     "profilePage": {
+      "nameManagedInMalafat": "Name and currency are managed in Malafat.",
       "noAccess": "You can't open this page",
       "sections": {
         "details": "Details",
@@ -10666,7 +10715,8 @@
       "business": {
         "people": "People",
         "business": "The business",
-        "issuing": "Issuing"
+        "issuing": "Issuing",
+        "data": "Data"
       },
       "allBusinesses": "All my businesses",
       "you": "You",
