@@ -13507,6 +13507,20 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** + on You makes only the person's own records: no documents, bills, cheques, suppliers or employees. Switching from a business's Customers or Projects opens You's Home, because what You holds isn't known before it opens.
 
+## ADR-776: Goals on the portal is one page on You; the server keeps the plan, the page only previews it (MUT-2461, epic MUT-2445; builds on ADR-750, ADR-775), 2026-12-25
+
+**Status:** Accepted (Basel, 2026-12-25: the page as drawn with Home A). Behind `portal_nav` and `savings_goals`. New Arabic and Hebrew words are drafts until he approves them.
+
+**Decision.**
+1. **One address, `/goals?goal=<id>`**, the main goal when none is named. Every change is a drawer over it.
+2. **`goalRules.ts` repeats the server's monthly maths** for what isn't saved yet: a new goal's plan, What if, the ways on after a missed month. Its test runs both side by side. Whatever is saved shows the server's figures.
+3. **Amounts always show here.** Only Home hides them.
+4. **A delete waits for its Undo**, held in the browser and sent as the tab closes.
+5. **"Another amount" to "still set aside?"** writes the difference as money added or taken out, then answers the question.
+6. **`goal_reached` is counted on the portal when an entry fills the goal**, not when a filled goal is looked at. Events carry the kind only.
+
+**Consequences.** The pictures come from the phone's set, so a change goes to both. Two colours join the tokens (`cloud`, `glow`), light in dark mode too.
+
 ## ADR-780: An approved month of hours is filed to one accountant's access, sealed, and never shown to the business (MUT-2431, epic MUT-1747; builds on ADR-395, ADR-396, ADR-518, ADR-547, ADR-565, ADR-628), 2026-12-25
 
 **Status:** Accepted (Basel, 2026-12-25). The server is built behind `PAYROLL_HOURS`, off. The number is re-checked at merge.

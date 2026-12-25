@@ -89,6 +89,9 @@ import { parseQuotes, type QuotesSearch } from './pages/quotes/quotesRules';
 import { ChequesPage } from './pages/cheques/ChequesPage';
 import { parseCheques, type ChequesSearch } from './pages/cheques/chequesRules';
 import { useChequesPlace } from './pages/cheques/chequesPlace';
+import { GoalsPage } from './pages/goals/GoalsPage';
+import { parseGoals, type GoalsSearch } from './pages/goals/goalsSearch';
+import { useGoalsPlace } from './data/goalsPlace';
 import { BudgetPage } from './pages/budget/BudgetPage';
 import { BUDGET_FEATURE, parseBudgetSearch } from './pages/budget/budgetRules';
 import { BusinessPage } from './pages/business/BusinessPage';
@@ -492,6 +495,24 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       if (!me) return null;
       if (!place) return <Navigate to={`/p/${profile.id}`} replace />;
       return <QuotesPage key={profile.id} profile={profile} search={parseQuotes(raw)} setSearch={setSearch} />;
+    },
+  });
+
+  /** MUT-2461 (ADR-776): Goals, on You where both switches are on; anywhere else the address opens the profile's home. */
+  const goalsRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/goals',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseGoals(raw) }),
+    component: function Goals() {
+      const profile = useProfile();
+      const me = useMeOrNull();
+      const place = useGoalsPlace(profile);
+      const setSearch = useReplaceSearch<GoalsSearch>();
+      const raw = goalsRoute.useSearch() as Raw;
+      if (!me) return null;
+      if (!place) return <Navigate to={`/p/${profile.id}`} replace />;
+      return <GoalsPage key={profile.id} profile={profile} search={parseGoals(raw)} setSearch={setSearch} />;
     },
   });
 
@@ -1479,6 +1500,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         approvalRoute,
         conversionsRoute,
         priceListRoute,
+    goalsRoute,
     budgetRoute,
     chequesRoute,
     quotesRoute,

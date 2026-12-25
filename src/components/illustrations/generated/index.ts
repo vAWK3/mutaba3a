@@ -46,6 +46,19 @@ import { GetstartedDoneScene } from './GetstartedDoneScene';
 import { GiftMonthScene } from './GiftMonthScene';
 import { GiftUsedRtlScene } from './GiftUsedRtlScene';
 import { GiftUsedScene } from './GiftUsedScene';
+import { GoalCarColourScene } from './GoalCarColourScene';
+import { GoalCarLineScene } from './GoalCarLineScene';
+import { GoalCushionColourScene } from './GoalCushionColourScene';
+import { GoalCushionLineScene } from './GoalCushionLineScene';
+import { GoalHomeColourScene } from './GoalHomeColourScene';
+import { GoalHomeLineScene } from './GoalHomeLineScene';
+import { GoalOtherColourScene } from './GoalOtherColourScene';
+import { GoalOtherLineScene } from './GoalOtherLineScene';
+import { GoalReachedStillScene } from './GoalReachedStillScene';
+import { GoalTripColourScene } from './GoalTripColourScene';
+import { GoalTripLineScene } from './GoalTripLineScene';
+import { GoalWeddingColourScene } from './GoalWeddingColourScene';
+import { GoalWeddingLineScene } from './GoalWeddingLineScene';
 import { GuideAccountant1RtlScene } from './GuideAccountant1RtlScene';
 import { GuideAccountant1Scene } from './GuideAccountant1Scene';
 import { GuideAccountant2RtlScene } from './GuideAccountant2RtlScene';
@@ -363,6 +376,19 @@ export const SCENE_ART = {
   'gift-month': GiftMonthScene,
   'gift-used-rtl': GiftUsedRtlScene,
   'gift-used': GiftUsedScene,
+  'goal-car-colour': GoalCarColourScene,
+  'goal-car-line': GoalCarLineScene,
+  'goal-cushion-colour': GoalCushionColourScene,
+  'goal-cushion-line': GoalCushionLineScene,
+  'goal-home-colour': GoalHomeColourScene,
+  'goal-home-line': GoalHomeLineScene,
+  'goal-other-colour': GoalOtherColourScene,
+  'goal-other-line': GoalOtherLineScene,
+  'goal-reached-still': GoalReachedStillScene,
+  'goal-trip-colour': GoalTripColourScene,
+  'goal-trip-line': GoalTripLineScene,
+  'goal-wedding-colour': GoalWeddingColourScene,
+  'goal-wedding-line': GoalWeddingLineScene,
   'guide-accountant-1-rtl': GuideAccountant1RtlScene,
   'guide-accountant-1': GuideAccountant1Scene,
   'guide-accountant-2-rtl': GuideAccountant2RtlScene,

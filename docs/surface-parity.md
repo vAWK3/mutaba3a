@@ -319,10 +319,10 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | You and goals | Open You apart from the businesses | none | none | not built | Phone MUT-2450, portal MUT-2455 | MUT-2450, MUT-2455 |
 | You and goals | Choose whether an entry goes to You or a business | none | none | not built | Phone MUT-2451, portal MUT-2455 | MUT-2451, MUT-2455 |
 | You and goals | Pay yourself from a business: record, edit, undo | none | none | not built | Phone MUT-2453, portal MUT-2454 | MUT-2453, MUT-2454 |
-| You and goals | Set, edit, pause or delete a goal; choose the main one | none | none | not built | Phone MUT-2457, portal MUT-2461 | MUT-2457, MUT-2461 |
-| You and goals | Set aside, change or skip the month's amount; add or take out money | none | none | not built | Phone MUT-2458, portal MUT-2461 | MUT-2458, MUT-2461 |
-| You and goals | Mark a goal bought and link the expense | none | none | not built | Phone MUT-2458, portal MUT-2461 | MUT-2458, MUT-2461 |
-| You and goals | Answer whether the money is still set aside | none | none | not built | Phone MUT-2458, portal MUT-2461 | MUT-2458, MUT-2461 |
+| You and goals | Set, edit, pause or delete a goal; choose the main one | none | Goals (MUT-2461), behind `portal_nav` and `savings_goals` | portal built, dark | Phone MUT-2457 | MUT-2457, MUT-2461 |
+| You and goals | Set aside, change or skip the month's amount; add or take out money | none | Goals (MUT-2461), behind `portal_nav` and `savings_goals` | portal built, dark | Phone MUT-2458 | MUT-2458, MUT-2461 |
+| You and goals | Mark a goal bought and link the expense | none | Goals (MUT-2461), behind `portal_nav` and `savings_goals` | portal built, dark | Phone MUT-2458 | MUT-2458, MUT-2461 |
+| You and goals | Answer whether the money is still set aside | none | Goals (MUT-2461), behind `portal_nav` and `savings_goals` | portal built, dark | Phone MUT-2458 | MUT-2458, MUT-2461 |
 | You and goals | Turn goal reminders off | none | none | not built | Phone MUT-2459, portal MUT-2461 | MUT-2459, MUT-2461 |
 | You and goals | Confirm regular income and costs for the year | none | none | not built | Phone MUT-2464, portal MUT-2466 | MUT-2464, MUT-2466 |
 | You and goals | See the next 12 months, a month's costs and the income needed | none | none | not built | Phone MUT-2465, portal MUT-2466 | MUT-2465, MUT-2466 |

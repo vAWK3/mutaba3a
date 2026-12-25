@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <g id="sky">
+    <rect x="0" y="0" width="320" height="200" fill="#FED4B9"/>
+  </g>
+  <g id="clouds">
+    <path d="M112 40h41.8a7.6 7.6 0 0 0 -3.8 -14.25a12.35 12.35 0 0 0 -22.8 -2.85a9.025 9.025 0 0 0 -15.2 17.1z" fill="#FDF8F0"/>
+    <path d="M-10 100h48.4a8.8 8.8 0 0 0 -4.4 -16.5a14.3 14.3 0 0 0 -26.4 -3.3a10.45 10.45 0 0 0 -17.6 19.8z" fill="#FDF8F0"/>
+  </g>
+  <g id="sun">
+    <circle cx="268" cy="50" r="24" fill="#E89960"/>
+  </g>
+  <g id="trail">
+    <path d="M54 64V108" stroke-dasharray="2 11" fill="none" stroke="#FDF8F0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="plane">
+    <path d="M54 8c4 0 6 4 6 9v9l22 13q3 2 3 5v4l-25-7v11l8 7v5l-14-4-14 4v-5l8-7v-11l-25 7v-4q0-3 3-5l22-13v-9c0-5 2-9 6-9z" fill="#795DBA"/>
+  </g>
+  <g id="sea">
+    <path d="M-4 116h328v62H-4z" fill="#E0D7FF"/>
+    <path d="M14 134q8-6 16 0t16 0M50 154q8-6 16 0t16 0M250 140q8-6 16 0t16 0M272 160q8-6 16 0t16 0M234 122q6-4 12 0" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="island">
+    <path d="M228 118q38-30 88 0z" fill="#51B48D"/>
+    <path d="M267 107q5-22 1-42l8-1q6 22 0 43z" fill="#E89960"/>
+    <path d="M272 66q-14-14-32-2q17 0 32 2zM272 66q-4-18-23-20q12 8 23 20zM272 66q10-19 30-13q-17 2-30 13zM272 66q20-6 29 11q-14-9-29-11z" fill="#51B48D"/>
+  </g>
+  <g id="sand">
+    <path d="M-4 171q52-14 112-5t112 0t104-6v44H-4z" fill="#F6E8B3"/>
+    <rect x="96" y="172" width="128" height="11" rx="5.5" fill="#FED4B9"/>
+  </g>
+  <g id="handle">
+    <path d="M132 92V76q0-12 12-12h32q12 0 12 12v16h-11V78q0-3-3-3h-28q-3 0-3 3v14z" fill="#795DBA"/>
+  </g>
+  <g id="suitcase">
+    <rect x="112" y="166" width="18" height="14" rx="5" fill="#E89960"/>
+    <rect x="190" y="166" width="18" height="14" rx="5" fill="#E89960"/>
+    <rect x="98" y="88" width="124" height="86" rx="16" fill="#795DBA"/>
+    <rect x="116" y="88" width="14" height="86" fill="#E89960"/>
+    <rect x="190" y="88" width="14" height="86" fill="#E89960"/>
+    <circle cx="160" cy="126" r="19" fill="#FDF8F0"/>
+    <circle cx="160" cy="126" r="7" fill="#E89960"/>
+    <rect x="143" y="151" width="34" height="13" rx="4" transform="rotate(-7 160 157.5)" fill="#BAEBD4"/>
+  </g>
+  <g id="shore">
+    <path d="M42 180l3.600 7.200 8 1.200-5.800 5.600 1.400 8-7.200-3.800-7.200 3.800 1.400-8-5.800-5.600 8-1.200z" fill="#E89960"/>
+    <path d="M260 197a12 12 0 0 1 24 0z" fill="#FDF8F0"/>
+    <path d="M272 186v11M265 189l4 8M279 189l-4 8" fill="none" stroke="#E89960" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="82" cy="194" r="4" fill="#FDF8F0"/>
+    <circle cx="236" cy="189" r="3.5" fill="#51B48D"/>
+    <circle cx="14" cy="196" r="5" fill="#FED4B9"/>
+    <circle cx="150" cy="193" r="4" fill="#E89960"/>
+    <circle cx="306" cy="190" r="4" fill="#FDF8F0"/>
+  </g>
+</svg>

@@ -1,0 +1,34 @@
+app: portal
+area: goals
+title: Goals on You (portal_nav and savings_goals on)
+tier: secondary
+# MUT-2461 (epic MUT-2445, ADR-776). The plan's maths is the server's (MUT-2456).
+paths:
+  - src/hosted/pages/goals/GoalsPage.tsx
+  - src/hosted/pages/goals/goalsSearch.ts
+  - src/hosted/components/goals/**
+  - src/hosted/data/goalQueries.ts
+  - src/hosted/data/goalRules.ts
+  - src/hosted/data/goalsPlace.ts
+  - src/hosted/analytics/goalAnalytics.ts
+features:
+  - id: set-aside
+    title: "A person makes a goal and sets the month aside in one press (MUT-2461)"
+    tier: secondary
+    tickets: [MUT-2461]
+    steps:
+      - Open Goals from You's sidebar with no goal yet
+      - Press New goal, choose A trip, write 7000 and 450 a month, and save
+      - Press Set aside for this month
+    expect:
+      - The empty page asks what to save for and has one button
+      - The new goal opens with its picture and its months to go
+      - The month says Done, the picture fills, and one amount was sent
+  - id: arabic
+    title: "Goals reads right in Arabic on a phone (MUT-2461)"
+    tier: secondary
+    tickets: [MUT-2461]
+    steps:
+      - Open a goal in Arabic at 375 px
+    expect:
+      - The words are Arabic, right to left, and nothing scrolls sideways

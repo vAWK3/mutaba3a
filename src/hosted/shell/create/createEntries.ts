@@ -9,7 +9,7 @@ export const CREATE_IDS = [
   'issue_document', 'quote', 'delivery_note', 'invoice',
   'income', 'expense', 'bill', 'cheque_in', 'cheque_out', 'conversion', 'statement', 'receipt',
   'customer', 'supplier', 'employee',
-  'project', 'event',
+  'goal', 'set_aside', 'project', 'event',
   'allocation_check',
 ] as const;
 export type CreateId = (typeof CREATE_IDS)[number];
@@ -20,7 +20,7 @@ const GROUPS: ReadonlyArray<{ group: CreateGroup; ids: readonly CreateId[] }> = 
   { group: 'documents', ids: ['issue_document', 'quote', 'delivery_note', 'invoice'] },
   { group: 'money', ids: ['income', 'expense', 'bill', 'cheque_in', 'cheque_out', 'conversion', 'statement', 'receipt'] },
   { group: 'people', ids: ['customer', 'supplier', 'employee'] },
-  { group: 'plan', ids: ['project', 'event'] },
+  { group: 'plan', ids: ['goal', 'set_aside', 'project', 'event'] },
   { group: 'check', ids: ['allocation_check'] },
 ];
 
@@ -43,6 +43,8 @@ export interface CreateFacts {
   addsCustomers: boolean;
   addsEmployees: boolean;
   projects: boolean;
+  /** Goals are on (You only). */
+  goals: boolean;
   /** What You already holds; not read on another profile. */
   records: YouRecords;
   /** The lapse gate is open. */
@@ -50,7 +52,7 @@ export interface CreateFacts {
 }
 
 /** What You makes (MUT-2455): its own money and events; a customer or a project only where it already has some. */
-const YOU_IDS: ReadonlySet<CreateId> = new Set(['income', 'expense', 'conversion', 'statement', 'receipt', 'customer', 'project', 'event']);
+const YOU_IDS: ReadonlySet<CreateId> = new Set(['income', 'expense', 'conversion', 'statement', 'receipt', 'customer', 'goal', 'set_aside', 'project', 'event']);
 
 function shows(id: CreateId, f: CreateFacts): boolean {
   if (!f.writable) return false;
@@ -90,6 +92,9 @@ function shows(id: CreateId, f: CreateFacts): boolean {
       return f.kind === 'business' && f.writesBills;
     case 'employee':
       return f.addsEmployees;
+    case 'goal':
+    case 'set_aside':
+      return f.kind === 'you' && f.goals;
     case 'project':
       return f.projects;
     case 'conversion':
