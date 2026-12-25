@@ -7337,3 +7337,5 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - `server/src/__tests__/routes-invoice-arrivals.test.ts`: ten mails in a minute are one notification and one row, an hour apart two, nothing for an upload, the phone's `invoices` header, the three languages, the `invoice_copy` source with `/v1/review` unchanged.
 - Portal: `WaitingPage.test.tsx` (the Invoices group opens in To review), `notificationRules.test.ts`.
 - release-qa: `portal.waiting.invoice-copies`, written, not run.
+- `server/src/email/inbound/__tests__/attribute-exchange.test.ts` (MUT-2593, ADR-783): Cloudflare's two-result SPF header files; another domain, a HELO-only pass, a pass inside a comment or a quoted address, and two claimed senders do not.
+- `server/src/email/inbound/__tests__/html-attachment.test.ts` (MUT-2593, ADR-783): HTML receipts as PDFs, charsets, duplicates, the per-email cap, hostile pages (nothing fetched or linked) and linear time on 5 MB inputs.

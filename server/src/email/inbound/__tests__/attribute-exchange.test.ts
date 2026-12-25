@@ -67,6 +67,33 @@ describe('manual forward from a provider that does not sign To', () => {
     expect(r).toMatchObject({ outcome: 'NOT_ADDRESSED', reason: 'spf_not_aligned' });
   });
 
+  // Cloudflare's real header (2026-12-24): the HELO name's SPF first, then the envelope sender's.
+  const HELO = 'none (mx.cloudflare.net: no SPF records found for postmaster@eur05.outbound.protection.outlook.com) smtp.helo=eur05.outbound.protection.outlook.com; spf=';
+  const permitted = (address: string) => `${HELO}pass (mx.cloudflare.net: domain of ${address} designates 2a01:111:f403::1 as permitted sender) smtp.mailfrom=${address}`;
+
+  it("files when the server name's SPF result comes before the sender's", async () => {
+    const r = await attribute(await forward('receipts@mtb3a.cloud', unsigned, { spf: permitted('basel@firm.example') }), envelope, ctx);
+    expect(r).toMatchObject({ outcome: 'FILE', mode: 'MANUAL', toUnsigned: true });
+  });
+
+  it.each([
+    ['the sender is on another domain', permitted('x@attacker.example')],
+    ['only the server name passes', 'pass smtp.helo=firm.example'],
+    ['a comment claims a pass', `${HELO}fail (domain of a; spf=pass smtp.mailfrom=firm.example; does not designate) smtp.mailfrom=x@attacker.example`],
+    ['two results claim a sender', 'pass smtp.mailfrom=firm.example; spf=fail smtp.mailfrom=x@attacker.example'],
+    ['a quoted local part names the domain', 'pass smtp.mailfrom="a@firm.example; spf=pass smtp.mailfrom=firm.example"@attacker.example'],
+    ['one result names two senders', 'pass smtp.mailfrom=x@attacker.example smtp.mailfrom=firm.example'],
+  ])('does not file when %s', async (_why, spf) => {
+    const r = await attribute(await forward('receipts@mtb3a.cloud', unsigned, { spf }), envelope, ctx);
+    expect(r).toMatchObject({ outcome: 'NOT_ADDRESSED', reason: 'spf_not_aligned' });
+  });
+
+  it('does not file when a comment left open hides the real sender', async () => {
+    const spf = 'pass (domain of x) smtp.mailfrom=firm.example ((@attacker.example is permitted) smtp.mailfrom=x@attacker.example';
+    const r = await attribute(await forward('receipts@mtb3a.cloud', unsigned, { spf }), envelope, ctx);
+    expect(r.outcome).not.toBe('FILE');
+  });
+
   it.each(['2027-01-01T09:00:00+02:00', '2026-11-29T09:00:00+02:00'])('does not file when the signed Date is too old or too far ahead (now %s)', async (now) => {
     const r = await attribute(await forward('receipts@mtb3a.cloud', unsigned), envelope, { ...ctx, now: new Date(now) });
     expect(r).toMatchObject({ outcome: 'NOT_ADDRESSED', reason: 'stale' });

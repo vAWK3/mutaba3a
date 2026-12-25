@@ -564,6 +564,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-780 | An approved month of hours is filed to one accountant's access, sealed, and never shown to the business (MUT-2431, epic MUT-1747; builds on ADR-395, ADR-396, ADR-518, ADR-547, ADR-565, ADR-628), 2026-12-25 | Accepted (Basel, 2026-12-25). The server is built behind `PAYROLL_HOURS`, off. The number is re-checked at merge. | 2026-12-25 |
 | ADR-781 | Invoice copies are their own source on Waiting for you, and their owners are told once a batch (MUT-2523, epic MUT-2509; amends ADR-758 and ADR-531), 2026-12-25 | Accepted (planner's plan on MUT-2523). Server part built. The notice's text is a draft for Basel. Number re-checked at merge. | 2026-12-25 |
 | ADR-782 | A Barmajiyat account is connected in one attempt with the second step, on a recent sign-in, and the person is told (MUT-1753, MUT-2584, epic MUT-1747; amends ADR-541 and ADR-719; builds on ADR-711 d5, ADR-720, ADR-421), 2026-12-25 | Accepted (planner's plan on MUT-1753). Built. Basel approved the notice's texts (en, ar, he) on 2026-12-25. Number re-checked at merge. | 2026-12-25 |
+| ADR-783 | The sender's SPF result is the one naming `smtp.mailfrom`; an HTML page attached to a forward files as a text PDF (MUT-2593; amends ADR-390 d2 and ADR-734), 2026-12-25 | Accepted (Basel, 2026-12-25: "Fix both"). | 2026-12-25 |
 <!-- index:end -->
 
 ---
@@ -13617,3 +13618,20 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Alternatives rejected.** *Write the connection first and remove it when the step fails:* an abandoned step would leave it. *One age limit for both:* 10 minutes is too short for someone looking for a password, 30 too long for a bare sign-in.
 
 **Consequences.** No migration. An owner's business shows `OWNER_CHANGED` in the reconciler between a reset and connecting again. Barmajiyat's own second step doesn't replace MTB3A's at sign-in until MUT-2063; it counts for team changes (`TEAM_CONFIRM_STRONG`).
+
+## ADR-783: The sender's SPF result is the one naming `smtp.mailfrom`; an HTML page attached to a forward files as a text PDF (MUT-2593; amends ADR-390 d2 and ADR-734), 2026-12-25
+
+**Status:** Accepted (Basel, 2026-12-25: "Fix both").
+
+**Context.** On 2026-12-24 production refused 13 Microsoft 365 forwards as `spf_not_aligned`. Cloudflare's Authentication-Results lists an SPF result for the HELO name first (usually `none`, `smtp.helo=`), then the envelope sender's (`smtp.mailfrom=`). `cloudflareVerdict` read the first. Every test header had only one. The receipts were .htm files, which the splitter ignored.
+
+**Decision.**
+1. `cloudflareVerdict` drops the header's comments, splits it at semicolons outside quotes, and takes the one SPF result that names `smtp.mailfrom`. None, or more than one, is `none`: the envelope address is the sender's own text and must not be able to write a second result. Who may file does not change (ADR-734 stands).
+2. For receipts@, an attachment that is an HTML page by type or extension is a receipt when its text has at least 20 characters and a digit. Exchange's `ATT00001.htm` is skipped. It counts toward the 10 per email and the 10 MB cap.
+3. The page is flattened to text and drawn with the body's PDF renderer (pdfmake, first 60,000 characters). No script, style, image or link is run, fetched or kept. The page's own look is lost; the original email is kept.
+4. The receipt's `contentSha256` is the page's hash, not the PDF's: a drawn PDF differs each time, so its own hash would never find a duplicate.
+5. Invoice copies (`inv-…`) still ignore HTML attachments.
+
+**Consequences.** Gmail automatic forwards use the same SPF result and are read correctly too. A page that builds its content with a script has no text and is still skipped.
+
+**Alternatives rejected.** *A headless browser:* keeps the look, but runs a stranger's page on our server and grows the image. *Storing the .htm:* no viewer on the portal or the phone, and it would have to be sandboxed.

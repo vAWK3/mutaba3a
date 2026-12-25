@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { MAX_ATTACHMENT_BYTES } from '../../attachments/rules.js';
+import { htmlAttachmentText, isHtmlAttachment, readsAsReceipt } from './html-attachment.js';
 import { bodyText, decodeBytes, htmlToText, leafParts, type MimePart } from './mime.js';
 
 /**
@@ -12,6 +13,8 @@ import { bodyText, decodeBytes, htmlToText, leafParts, type MimePart } from './m
  *     skipped when the email has a real attachment (a PDF, or an image attached as a file), and when the body has
  *     real text of its own (BODY_TEXT_CHARS or more: the mail is text with a picture in it, so the body is the receipt).
  *     Only under a short note does a big inline image count (a receipt photo pasted into the body).
+ *   - With `html` (receipts@ only, ADR-783, MUT-2593): a page attached as .htm/.html whose text has figures in it. Exchange's own
+ *     ATT00001.htm parts are skipped.
  *   - Each at most 10 MB (the upload cap; counted `tooLarge`), at most 10 per email (the rest counted `ignored`).
  *   - Parts inside a forwarded-as-attachment message (message/rfc822) count like the outer ones.
  *   - The same bytes twice in one email file once.
@@ -34,9 +37,20 @@ export interface ReceiptCandidate {
   sha256: string;
 }
 
+/** A receipt attached as an HTML page, read as text; the caller draws it as a PDF. */
+export interface HtmlReceipt {
+  /** Its name as a PDF. */
+  filename: string;
+  text: string;
+  /** SHA-256 hex of the page as attached: a drawn PDF differs each time, the page doesn't. */
+  sha256: string;
+}
+
 export interface SplitResult {
   receipts: ReceiptCandidate[];
-  /** Attachments that weren't PDF/JPEG/PNG, were logos, or were past the per-email cap. */
+  /** Always empty unless `html` was asked for. */
+  pages: HtmlReceipt[];
+  /** Attachments of another kind, logos, and those past the per-email cap. */
   ignored: number;
   /** Over 10 MB. */
   tooLarge: number;
@@ -74,29 +88,35 @@ function cidsShownIn(html: string | null): Set<string> {
   return out;
 }
 
-interface Candidate {
+type Candidate = {
   part: MimePart;
-  mime: ReceiptMime;
   bytes: Buffer;
   /** An image the HTML body shows by cid (a signature, a banner, or a pasted photo). */
   shownInBody: boolean;
-}
+} & ({ mime: ReceiptMime; text?: undefined } | { mime?: undefined; /** An HTML page's words. */ text: string });
 
-export function splitReceipts(root: MimePart): SplitResult {
+export function splitReceipts(root: MimePart, options: { html?: boolean } = {}): SplitResult {
   const shown = cidsShownIn(bodyText(root, 'html'));
-  const result: SplitResult = { receipts: [], ignored: 0, tooLarge: 0, attachments: 0 };
+  const result: SplitResult = { receipts: [], pages: [], ignored: 0, tooLarge: 0, attachments: 0 };
   const candidates: Candidate[] = [];
   for (const part of leafParts(root)) {
     if (isBodyPart(part)) continue;
     result.attachments += 1;
     const bytes = decodeBytes(part);
     const mime = sniffReceiptMime(bytes);
-    if (!mime) {
+    const page = mime === null && options.html === true && isHtmlAttachment(part);
+    if (!mime && !page) {
       result.ignored += 1;
       continue;
     }
     if (bytes.length > MAX_ATTACHMENT_BYTES) {
       result.tooLarge += 1;
+      continue;
+    }
+    if (!mime) {
+      const text = htmlAttachmentText(bytes, part.params.charset);
+      if (readsAsReceipt(text)) candidates.push({ part, bytes, text, shownInBody: false });
+      else result.ignored += 1;
       continue;
     }
     const image = mime !== 'application/pdf';
@@ -111,7 +131,8 @@ export function splitReceipts(root: MimePart): SplitResult {
   const hasRealAttachment = candidates.some((c) => !c.shownInBody);
   const decoration = hasRealAttachment || bodyTextLength(root) >= BODY_TEXT_CHARS;
   const seen = new Set<string>();
-  for (const { part, mime, bytes, shownInBody } of candidates) {
+  for (const candidate of candidates) {
+    const { part, bytes, shownInBody } = candidate;
     if (shownInBody && decoration) {
       result.ignored += 1;
       continue;
@@ -119,11 +140,13 @@ export function splitReceipts(root: MimePart): SplitResult {
     const sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
     if (seen.has(sha256)) continue;
     seen.add(sha256);
-    if (result.receipts.length >= MAX_RECEIPTS_PER_EMAIL) {
+    const taken = result.receipts.length + result.pages.length;
+    if (taken >= MAX_RECEIPTS_PER_EMAIL) {
       result.ignored += 1;
       continue;
     }
-    result.receipts.push({ filename: safeFilename(part.filename, mime, result.receipts.length), mimeType: mime, bytes, sha256 });
+    if (candidate.text !== undefined) result.pages.push({ filename: safeFilename(part.filename, 'application/pdf', taken), text: candidate.text, sha256 });
+    else result.receipts.push({ filename: safeFilename(part.filename, candidate.mime, taken), mimeType: candidate.mime, bytes, sha256 });
   }
   return result;
 }
