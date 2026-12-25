@@ -74,6 +74,7 @@ import { PickActiveBusinesses, ReadOnlyBusinesses } from './BusinessChecklist';
 import { PlanMeters } from './PlanMeters';
 import { ChangeDoneBody, ChangePlanBody, ChangePlanFooter, ScheduledChangeLine } from './ChangePlan';
 import { changeTargetsOf, useChangePlan, useScheduledToast } from '../data/planChangeQueries';
+import { billingProfilesOf, planMoveOf, type PlanMove } from '../data/planMove';
 import { useAccountDrawers } from '../shell/AccountDrawers';
 import { BillingAddressFields, PlanRow } from './BillingPlanPicker';
 import { addressOf, draftOf, EMPTY_ADDRESS, plansOnOffer, priceLinesOf, savedAddressOf, useOfferLine, vatRateOf, type AddressDraft, type BillingPlan, type PlanName } from '../data/billingPlans';
@@ -130,6 +131,7 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
   const t = useT();
   const billing = useQuery(billingQuery);
   const phase = useCheckoutReturn(checkout, billing.data);
+  const me = useMe();
   usePortalReturn(portalReturned, billing.data);
   useCardRetryOnReturn(cardUpdated);
   usePilotMailLanding(pilotMail, billing.data);
@@ -139,13 +141,11 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
   // MUT-1106: a pilot tester's mail or button opens the plan they were granted, not the smallest that fits.
   const pilotPlan = billing.data && billingPilotOf(billing.data) ? pilotTierOf(billing.data) : billing.data && billingPilotEndedOf(billing.data) ? pilotTierOf(billing.data) : null;
   const subscribe = useSubscribeForm(billing.data, wantedPlan ?? pilotPlan ?? undefined, wantedInterval);
-  const subscribing = step === 'subscribe' && billing.data !== undefined;
   const welcome = useTrialWelcome(step === 'welcome', billing.data, onStep, onClose);
   const welcomeTitle = step === 'welcome' && (billing.isPending || welcome.open);
   // MUT-531: the switch to yearly is its own step; once it went through, the status view says so and waits for the
   // webhook to mirror the yearly plan.
   const [switched, setSwitched] = useState<YearlySwitchResult | null>(null);
-  const switching = step === 'switch' && billing.data !== undefined;
   const switchStep = useSwitchStep(
     step === 'switch',
     useCallback((result: YearlySwitchResult) => {
@@ -158,7 +158,6 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
   // webhook to mirror the change (a pause, a cancel), like the switch.
   const [outcome, setOutcome] = useState<CancelOutcome | null>(null);
   const [awaiting, setAwaiting] = useState<Awaiting | null>(null);
-  const cancelling = step === 'cancel' && billing.data !== undefined;
   const cancelFlow = useCancelFlow(
     step === 'cancel',
     useCallback(
@@ -175,10 +174,9 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
   usePollBilling(awaiting !== null, useCallback(() => setAwaiting(null), []));
   // MUT-734: Change plan, its own step: the list and the preview, then the done pane (an upgrade) or back to Billing
   // with the undo toast (a scheduled change).
-  const changing = step === 'change' && billing.data !== undefined;
   const scheduledToast = useScheduledToast();
   const changeFlow = useChangePlan(
-    changing ? billing.data : undefined,
+    step === 'change' ? billing.data : undefined,
     wantedPlan,
     useCallback(
       (result: PlanChangeResult) => {
@@ -189,28 +187,34 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
       [onStep],
     ),
   );
+  // MUT-2607: the plan step on screen: what the URL asks for, unless the person can't use it (every way in ends here).
+  const move = billing.data ? planMoveOf(billing.data, me, new Date()) : null;
+  const shownStep = usableStepOf(step, move, billing.data?.subscription != null, !changeFlow.confirm.isIdle);
+  const subscribing = shownStep === 'subscribe' && billing.data !== undefined;
+  const switching = shownStep === 'switch' && billing.data !== undefined;
+  const cancelling = shownStep === 'cancel' && billing.data !== undefined;
+  const changing = shownStep === 'change' && billing.data !== undefined;
   const changeDone = changing && changeFlow.confirm.data && changeFlow.confirm.data.state !== 'scheduled' ? changeFlow.confirm.data : null;
   // MUT-731: Billing's Change pane (the pick list), and the drawer's See plans on Starter (wireframe 1).
   const [picking, setPicking] = useState(false);
   const pickTitleId = useId();
-  const me = useMe();
   const drawers = useAccountDrawers();
   const activeBusinesses = activeBusinessesOf(billing.data);
   const pickable = activeBusinesses ? me.profiles.filter((p) => activeBusinesses.active.includes(p.id) || activeBusinesses.readOnly.includes(p.id)) : [];
-  const onStarter = billing.data?.currentPlan === 'starter' && step === undefined && !picking;
+  const onStarter = billing.data?.currentPlan === 'starter' && shownStep === undefined && !picking;
   // Review: the step is on screen (loading included), so the shell's one offer is spent: closing it while billing
   // loads never has the shell open it again on this page.
   useEffect(() => {
     if (step === 'welcome') takeTrialWelcomeOffer();
   }, [step]);
   const title =
-    step === 'subscribe'
+    shownStep === 'subscribe'
       ? t(subscribe.plan ? 'hosted.billing.plans.title' : 'hosted.billing.subscribe.title')
-      : step === 'switch'
+      : shownStep === 'switch'
         ? t('hosted.billing.switch.title')
-        : step === 'cancel'
+        : shownStep === 'cancel'
           ? t('hosted.billing.cancel.action')
-          : step === 'change'
+          : shownStep === 'change'
             ? t('hosted.billing.change.title')
           : welcomeTitle
             ? t('hosted.billing.welcome.title')
@@ -320,6 +324,19 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
       {body}
     </Drawer>
   );
+}
+
+/**
+ * MUT-2607: the step the drawer renders. A change with no plan to move to opens Subscribe where that works, else the
+ * status view; an included account gets no plan step at all; switch and cancel need a subscription. `confirming`: a
+ * change already asked for keeps its pane until it answers.
+ */
+function usableStepOf(step: BillingStep | undefined, move: PlanMove | null, subscribed: boolean, confirming: boolean): BillingStep | undefined {
+  if (step === undefined || step === 'welcome' || move === null) return step;
+  if (move === 'included') return undefined;
+  if (step === 'change') return move === 'change' || confirming ? step : move === 'subscribe' ? 'subscribe' : undefined;
+  if (step === 'switch' || step === 'cancel') return subscribed ? step : undefined;
+  return step;
 }
 
 /** MUT-731 (wireframe 1): Close and See plans; See plans is secondary once the Upgrade button shows from 90%. */
@@ -487,9 +504,7 @@ function StatusView({
   const { pathname } = useLocation();
   const headline = useRef<HTMLHeadingElement>(null);
   const portal = useOpenBillingPortal();
-  // Review D4: a payment covers the profiles the person created (the server's list), not every profile they co-own.
-  const covered = new Set(billing.coveredProfileIds);
-  const profiles: BillingProfile[] = me.profiles.map((p) => ({ id: p.id, name: p.name, owned: covered.has(p.id), billing: p.billing }));
+  const profiles = billingProfilesOf(billing, me);
   const view = billingViewOf(billing, profiles, new Date());
   const list = profilesListOf(profiles);
   const failure = failureOf(portal.error);
@@ -597,7 +612,7 @@ function StatusView({
       {onStarter && starterUsage && (
         <StarterBilling usage={starterUsage} activeBusinesses={activeBusinessesOf(billing)} canUpgrade={isSellable(billing)} onChangeActive={onChangeActive} />
       )}
-      {paid && <PlanMeters usage={paid} billing={billing} canUpgrade={isSellable(billing)} />}
+      {paid && <PlanMeters usage={paid} billing={billing} canUpgrade={isSellable(billing) && planMoveOf(billing, me, new Date()) !== 'included'} />}
       {paid && paidActive && paidActive.readOnly.length > 0 && (
         <ReadOnlyBusinesses
           names={paidActive.readOnly.map((id) => me.profiles.find((p) => p.id === id)?.name ?? '')}

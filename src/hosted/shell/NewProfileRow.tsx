@@ -2,9 +2,11 @@ import { useEffect } from 'react';
 import { useLanguage, useT } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { trackPlanEvent } from '../analytics/portalAnalytics';
+import { AskUsForBusiness } from '../components/AskUsForBusiness';
 import { RowButton } from '../components/YouRows';
 import { atProfileCap, businessLimitOf, canCreateProfile } from '../data/profileRules';
 import { nextPlanOf } from '../data/planUsage';
+import { useIncludedAccount } from '../data/useIncludedAccount';
 import { formatInstant } from '../format/dates';
 import { usePortalNav } from '../session/features';
 import { useMe } from '../session/me';
@@ -14,7 +16,7 @@ import { useProfileDrawers } from './ProfileDrawers';
 /**
  * The sheet's New profile row. BAR-76 (layout A, bar-37-1221110959): where a plan caps the person's businesses the row
  * carries the count before the tap ("2 of 3 businesses"); at the cap it is inert with Change plan beside it (Billing,
- * existing; none above Firm). Elsewhere, MUT-182's profile count at the flat cap, or the lapse gate's line.
+ * existing; none above Firm; MUT-2607: an included account gets who to ask instead). Elsewhere, MUT-182's profile count at the flat cap, or the lapse gate's line.
  */
 export function NewProfileRow() {
   const t = useT();
@@ -27,6 +29,7 @@ export function NewProfileRow() {
   const limit = businessLimitOf(me);
   const canCreate = canCreateProfile(me);
   const next = limit?.atCap ? nextPlanOf(limit.plan) : null;
+  const included = useIncludedAccount();
   useEffect(() => {
     if (limit?.atCap) trackPlanEvent('plan_cap_reached', { limit: 'businesses', plan: limit.plan, place: 'new_profile_row' });
   }, [limit?.atCap, limit?.plan]);
@@ -44,6 +47,14 @@ export function NewProfileRow() {
           : t('hosted.billing.gate.newProfileBlocked')
         : undefined;
   const row = <RowButton tone="action" inert={!canCreate} label={t(nav ? 'hosted.nav.addBusiness' : 'hosted.shell.switcher.newProfile')} sub={sub} onClick={drawers.openNew} />;
+  if (limit?.atCap && included) {
+    return (
+      <div className="hp-profile-row-gear hp-new-profile-row" data-testid="new-profile-row">
+        {row}
+        <AskUsForBusiness className="hp-link-button hp-new-profile-change" />
+      </div>
+    );
+  }
   if (!limit || !next) return row;
 
   const changePlan = () => {

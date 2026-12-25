@@ -1,3 +1,9 @@
+## 2026-12-25 - An included account never reaches a plan screen (MUT-2607)
+- Why: an account included free opened Change plan with every plan disabled: upgrade buttons chose the pane from the plan's name, not from whether there was a subscription to change.
+- Fixed: one rule (`data/planMove.ts`) behind every way in. The Billing drawer renders Change plan only when the server offers a move, else Subscribe or the status view. An included account gets no Upgrade button or Change plan link; at its business count it is offered Write to us. Paying accounts change plan as before. No API change.
+- QA `portal.business-cap.included-account` written, not run.
+- Files: src/hosted/{data,components,shell,i18n}/**, qa/**.
+
 ## 2026-12-25 - Makhzan's monthly limit where a request is made (MUT-2591, ADR-774; design MAKH-73, side A)
 - Why: Makhzan counts an office's requests by month and can refuse one over its plan. MTB3A showed only a general failure.
 - Added: the ask drawer says how many requests are left this month. When they are used up it says so with the day the next month starts: in place of the form, or above the button with the form kept once something was typed. The office's owner gets a link to Makhzan's plan page in a new tab; nobody else does. The number is read again when the tab comes back to the front.

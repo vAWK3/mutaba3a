@@ -8,6 +8,9 @@ tier: secondary
 paths:
   - src/hosted/shell/NewProfileRow.tsx
   - src/hosted/data/profileRules.ts
+  - src/hosted/data/planMove.ts
+  - src/hosted/data/useIncludedAccount.ts
+  - src/hosted/components/AskUsForBusiness.tsx
 features:
   - id: row-count
     title: On Business, the New profile row reads 1 of 3, then 2 of 3 businesses, and still opens New profile
@@ -63,3 +66,16 @@ features:
     expect:
       - The four plans are listed, Business marked Current
       - The pane reads "Solo includes 1 business · You have 2 businesses" and Confirm is off
+  - id: included-account
+    title: An included account at its business count sees the count and Write to us, and no address opens a plan list
+    tier: secondary
+    tickets: [MUT-2607]
+    paths:
+      - src/hosted/components/BillingDrawer.tsx
+      - src/hosted/components/PlanLimitNotice.tsx
+    steps:
+      - As an included account with three businesses, open the profile sheet
+      - Open the address of Change plan
+    expect:
+      - The row reads "3 of 3 businesses" with Write to us beside it and no Change plan
+      - Billing shows the plan's status, with no plan list and no Confirm

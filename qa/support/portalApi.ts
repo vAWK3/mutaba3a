@@ -1238,6 +1238,8 @@ export interface PaidSeed {
    * businesses owned is refused (409 PLAN_LIMIT {used, cap}) instead of asking which stay active. Off by default (MUT-734).
    */
   businessCaps?: boolean;
+  /** MUT-2607: the plan is included free (an operator grant with no end): no subscription, nothing to change to. */
+  included?: boolean;
 }
 
 /** MUT-734: the ladder the fake's plan changes rank by (ADR-275 RANK). */
@@ -2215,6 +2217,7 @@ export class FakeApi {
   private paidBilling(profileId: string) {
     const p = this.paid!;
     const tier = p.plan.toUpperCase();
+    if (p.included) return { state: 'ACTIVE', source: 'OPERATOR', tier, until: null };
     if (p.businesses?.readOnly.includes(profileId)) return { state: 'READ_ONLY', source: 'STRIPE', tier, until: p.periodEnd, paused: false, planLimit: true };
     return { state: 'ACTIVE', source: 'STRIPE', tier, until: p.periodEnd, paused: false };
   }
@@ -2251,7 +2254,8 @@ export class FakeApi {
         billingAddress: { country: 'IL', line1: 'Az-Zahra St. 18', city: 'Jerusalem', postalCode: '9100000' },
         scheduledChange: p.scheduled ? { plan: p.scheduled.plan, at: p.periodEnd, kind: p.scheduled.kind } : null,
         pendingChange: null,
-        planChange: p.scheduled
+        ...(p.included ? { subscription: null, canManage: false } : {}),
+        planChange: p.scheduled || p.included
           ? { canUpgradeTo: [], canDowngradeTo: [] }
           : {
               canUpgradeTo: (['business', 'firm'] as const).filter((x) => PLAN_RANK[x] > PLAN_RANK[p.plan]),

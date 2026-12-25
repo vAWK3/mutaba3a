@@ -108,3 +108,24 @@ test('On Business with two businesses, Change plan › Solo is refused with the 
     expect(api.calls('POST', '/v1/billing/plan-change')).toHaveLength(0);
   });
 });
+
+test('An included account at its business count sees the count and Write to us, and no address opens a plan list', { tag: '@portal.business-cap.included-account' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(PRINT, 'Nour Print'), office(SHOP, 'Nour Shop'), personal], paid: { plan: 'business', businessCaps: true, included: true } });
+
+  await step('As an included account with three businesses, open the profile sheet', async () => {
+    await api.open(page, `/p/${OFFICE_A}`);
+    await openProfileSheet(page);
+    await expect(youRow(page, 'Add a business')).toContainText('3 of 3 businesses');
+    await expect(sheet(page).getByTestId('ask-for-business')).toHaveText('Write to us');
+    await expect(sheet(page).getByTestId('new-profile-change-plan')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page, 'Profile sheet, included account');
+  });
+
+  await step('Open the address of Change plan', async () => {
+    await api.open(page, `/p/${OFFICE_A}?billing=true&step=change&billingPlan=firm`);
+    const billing = page.getByRole('dialog', { name: 'Billing' });
+    await expect(billing.getByRole('heading', { level: 3 }).first()).toBeVisible();
+    await expect(billing.getByRole('radio')).toHaveCount(0);
+    await expect(billing.getByRole('button', { name: /Change plan|Subscribe|Confirm/ })).toHaveCount(0);
+  });
+});
