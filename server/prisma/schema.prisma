@@ -6679,7 +6679,7 @@ model BooksCheckFinding {
   dataFingerprint String            @db.Char(64)
   subjectOn       String?           @db.VarChar(10)
   refs            Json
-  action          String            @db.VarChar(20)
+  action          String            @db.VarChar(40)
   actionArgs      Json
   status          String            @db.VarChar(10)
   appliedAt       DateTime?
