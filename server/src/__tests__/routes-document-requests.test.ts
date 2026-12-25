@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import pino from 'pino';
 import { describe, expect, it } from 'vitest';
 import type { AppDependencies } from '../app.js';
+import { memoryServerEvents } from '../analytics/server-events.js';
 import { scanAll } from '../attachments/__tests__/scan-support.js';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
@@ -721,5 +722,49 @@ describe('Makhzan down or slow (MUT-2398)', () => {
     // Filing needs only our own copy.
     expect((await post(w, `/${made.id}/documents/${view.documents[0].id}/add-to-papers`, { submission: 1, replaces: null })).status).toBe(201);
     expect(w.lines.join('')).not.toMatch(/Quentin|quentin|not-a-real/);
+  });
+});
+
+describe('what is counted (MUT-1850)', () => {
+  const counted = (events: ReturnType<typeof memoryServerEvents>) => events.events.filter((e) => e.name.startsWith('doc_request_'));
+
+  it('counts a request once when it is made and once when everything came, with the app and nothing else', async () => {
+    const serverEvents = memoryServerEvents();
+    const w = await world({ serverEvents });
+    const key = idem();
+    await ask(w, {}, w.a.who, key);
+    await ask(w, {}, w.a.who, key);
+    expect(counted(serverEvents)).toEqual([{ name: 'doc_request_sent', properties: { source_app: 'mtb3a' } }]);
+
+    const id = theirs(w);
+    w.makhzan.upload(id);
+    await hook(w, w.makhzan.event(id));
+    await sweep(w);
+    await hook(w, w.makhzan.event(id));
+    await sweep(w);
+    expect(counted(serverEvents).map((e) => e.name)).toEqual(['doc_request_sent', 'doc_request_completed']);
+    expect(counted(serverEvents)[1]!.properties).toEqual({ source_app: 'mtb3a' });
+  });
+
+  it('counts a completion first seen when the request is opened', async () => {
+    const serverEvents = memoryServerEvents();
+    const w = await world({ serverEvents });
+    const made = await read(await ask(w));
+    w.makhzan.upload(theirs(w));
+    later(w, 2 * 60_000);
+    expect((await read(await get(w, `/${made.id}`))).status).toBe('COMPLETED');
+    expect(counted(serverEvents).map((e) => e.name)).toEqual(['doc_request_sent', 'doc_request_completed']);
+  });
+
+  it('counts a request whose first answer was lost when it is first heard of', async () => {
+    const serverEvents = memoryServerEvents();
+    const w = await world({ serverEvents });
+    w.makhzan.loseNextAnswer = true;
+    await ask(w);
+    expect(counted(serverEvents)).toEqual([]);
+    const id = theirs(w);
+    await hook(w, w.makhzan.event(id, 'request.created'));
+    await sweep(w);
+    expect(counted(serverEvents).map((e) => e.name)).toEqual(['doc_request_sent']);
   });
 });

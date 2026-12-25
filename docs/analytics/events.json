@@ -1,5 +1,5 @@
 {
-  "version": "2.285.0",
+  "version": "2.286.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -4088,6 +4088,46 @@
     }
   },
   "serverEvents": {
+    "doc_request_sent": {
+      "description": "MUT-1850 (epic MUT-1840, contract 2.286.0): an accountant's office asked a client for documents, once per request. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never a name, an email, a document's name, a link or a code.",
+      "properties": {
+        "source_app": {
+          "type": "enum",
+          "values": [
+            "mtb3a"
+          ],
+          "description": "The app that asked. Makhzan sends the same event for its own requests."
+        },
+        "environment": {
+          "type": "enum",
+          "values": [
+            "production",
+            "development"
+          ],
+          "description": "Where the API runs (ADR-236)."
+        }
+      }
+    },
+    "doc_request_completed": {
+      "description": "MUT-1850 (contract 2.286.0): every document of a request arrived; counted when the API first reads it as completed, so also again after one was sent back. Sent only from a production API (ADR-236). No person profile; never a name or an id.",
+      "properties": {
+        "source_app": {
+          "type": "enum",
+          "values": [
+            "mtb3a"
+          ],
+          "description": "The app that asked. Makhzan sends the same event for its own requests."
+        },
+        "environment": {
+          "type": "enum",
+          "values": [
+            "production",
+            "development"
+          ],
+          "description": "Where the API runs (ADR-236)."
+        }
+      }
+    },
     "claude_review_confirmed": {
       "description": "MUT-1391 (epic MUT-432, ADR-746, contract 2.247.0): a person confirmed the rows their Claude sent for review; sent by the API once they are in the books. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never a vendor, an amount, a name or an id.",
       "properties": {

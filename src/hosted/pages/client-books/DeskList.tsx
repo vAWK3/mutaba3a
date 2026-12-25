@@ -10,6 +10,8 @@ import { DeskPill, MatchHint } from './DeskCells';
 import { DeskRowActions, HeldInvoices, type DeskRowActionsProps } from './DeskRowActions';
 import { useTp } from '../../../lib/i18n/plural';
 import { useCountsLine } from './useCountsLine';
+import { DeskRequestCounts } from './requests/DeskRequests';
+import type { DeskRequests } from './requests/useDeskRequests';
 import { managerName } from './managerRules';
 import { edgeOf, pillOf, type DeskRow } from './deskRules';
 import type { ClientVat } from './vatPeriodRules';
@@ -34,6 +36,8 @@ interface DeskListProps {
   managers?: ReadonlyArray<{ userId: string; name: string }> | null;
   /** MUT-2543 (the sidebar is on): everything the wide row offers. Absent: the name and Contact, as before. */
   more?: DeskListMore | null;
+  /** MUT-1850. */
+  requests: DeskRequests;
 }
 
 interface DeskListMore {
@@ -46,11 +50,11 @@ interface DeskListMore {
   onSubscribe: () => void;
 }
 
-export function DeskList({ rows, vatBy, now, label, onContact, payslips, hints, managers, more }: DeskListProps) {
+export function DeskList({ rows, vatBy, now, label, onContact, payslips, hints, managers, more, requests }: DeskListProps) {
   return (
     <ul className="hp-desk-list" aria-label={label}>
       {rows.map((row) => (
-        <DeskListRow key={row.key} row={row} item={row.client ? vatBy?.get(row.client.profileId) : undefined} now={now} onContact={onContact} payslips={payslips ?? null} hint={hints?.get(row.key) ?? null} managers={managers ?? null} more={more ?? null} />
+        <DeskListRow key={row.key} row={row} item={row.client ? vatBy?.get(row.client.profileId) : undefined} now={now} onContact={onContact} payslips={payslips ?? null} hint={hints?.get(row.key) ?? null} managers={managers ?? null} more={more ?? null} requests={requests} />
       ))}
     </ul>
   );
@@ -58,7 +62,7 @@ export function DeskList({ rows, vatBy, now, label, onContact, payslips, hints, 
 
 const needsPlan = (client: AccountantClientWithStats | null) => (client as { needsPlan?: boolean } | null)?.needsPlan === true;
 
-function DeskListRow({ row, item, now, onContact, payslips, hint, managers, more }: { more: DeskListMore | null; managers: DeskListProps['managers']; row: DeskRow; item: ClientVat | undefined; now: Date; onContact: (row: DeskRow) => void; payslips: DeskListProps['payslips']; hint: string | null }) {
+function DeskListRow({ row, item, now, onContact, payslips, hint, managers, more, requests }: { requests: DeskRequests; more: DeskListMore | null; managers: DeskListProps['managers']; row: DeskRow; item: ClientVat | undefined; now: Date; onContact: (row: DeskRow) => void; payslips: DeskListProps['payslips']; hint: string | null }) {
   const { t, language } = useLanguage();
   const slips = payslips && row.client && row.state !== 'ended' ? monthCount(payslips.by.get(row.client.profileId)) : null;
   const edge = edgeOf(row, item, now);
@@ -105,6 +109,7 @@ function DeskListRow({ row, item, now, onContact, payslips, hint, managers, more
         {overdueBills > 0 && <div className="hp-desk-cant hp-desk-list-sub">{tp('hosted.desk.overdueBills', overdueBills)}</div>}
         {writtenOffInvoiced > 0 && <div className="hp-desk-cant hp-desk-list-sub">{t('hosted.desk.writtenOffInvoiced', { count: writtenOffInvoiced })}</div>}
         {more && <HeldInvoices row={row} held={more.held} />}
+        {openable && <DeskRequestCounts profileId={row.client!.profileId} counts={requests.counts.get(row.client!.profileId)} />}
         {slips && payslips && (
           <div className="hp-muted hp-desk-list-sub">{t('hosted.desk.payslipsLine', { month: monthName(payslips.month, language), n: String(slips.done), total: String(slips.of) })}{paidCount(payslips.by.get(row.client!.profileId)) > 0 && ` · ${t('hosted.desk.paidCount', { n: String(paidCount(payslips.by.get(row.client!.profileId))) })}`}</div>
         )}
@@ -127,7 +132,7 @@ function DeskListRow({ row, item, now, onContact, payslips, hint, managers, more
               {t('hosted.vat.unset')}
             </Button>
           )}
-          <DeskRowActions row={row} all onOpen={more.onOpen} onSubscribe={more.onSubscribe} />
+          <DeskRowActions row={row} all onOpen={more.onOpen} onSubscribe={more.onSubscribe} canAsk={requests.canAsk} />
         </div>
       ) : openable && (
         <Button variant="ghost" size="sm" onClick={() => onContact(row)} aria-label={t('hosted.desk.contact.aria', { profile: row.name })}>

@@ -18,10 +18,12 @@ export interface DeskRowActionsProps {
   all: boolean;
   onOpen: (row: DeskRow, pane?: 'card') => void;
   onSubscribe: () => void;
+  /** MUT-1850: the office may ask this desk's clients for documents. */
+  canAsk?: boolean;
 }
 
 /** What a desk row can do, the same in the table and in the narrow list. */
-export function DeskRowActions({ row, all, onOpen, onSubscribe }: DeskRowActionsProps) {
+export function DeskRowActions({ row, all, onOpen, onSubscribe, canAsk = false }: DeskRowActionsProps) {
   const { t } = useLanguage();
   if (row.state === 'ended' && row.client) return <RemoveEnded client={row.client} />;
   const locked = (row.client as ClientRowWithPlan | null)?.needsPlan === true;
@@ -35,14 +37,26 @@ export function DeskRowActions({ row, all, onOpen, onSubscribe }: DeskRowActions
     ) : row.client ? (
       <LastMonthReport client={row.client} />
     ) : null;
-  if (!all) return setup ?? rest;
-  return setup && rest ? (
+  const ask = canAsk && !locked && row.client?.canWrite ? <AskButton row={row} profileId={row.client.profileId} /> : null;
+  const shown = (all ? [setup, rest, ask] : [setup ?? rest, ask]).filter((action) => action !== null);
+  return shown.length > 1 ? (
     <span className="hp-row-actions hp-desk-actions">
       {setup}
-      {rest}
+      {all || !setup ? rest : null}
+      {ask}
     </span>
   ) : (
-    (setup ?? rest)
+    (shown[0] ?? null)
+  );
+}
+
+/** MUT-1850: from the desk, the ask drawer opens on the client's page. */
+function AskButton({ row, profileId }: { row: DeskRow; profileId: string }) {
+  const { t } = useLanguage();
+  return (
+    <Link to="/client-books/$profileId" params={{ profileId }} search={{ view: 'documents', docRequest: 'new' } as never} className="btn btn-ghost btn-sm hp-desk-row-action" aria-label={t('hosted.docRequests.askAria', { profile: row.name })}>
+      {t('hosted.docRequests.ask')}
+    </Link>
   );
 }
 

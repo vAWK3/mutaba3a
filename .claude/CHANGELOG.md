@@ -1,3 +1,11 @@
+## 2026-12-25 - The accountant's screens for document requests (MUT-1850, epic MUT-1840)
+- Why: the server could ask a client for documents (MUT-2398) and nothing showed it. The next portal release waits for these screens.
+- Added: a Documents tab in a client's book (ask drawer, link and code shown once, request drawer with view, send back, add to business papers, add all, the replace warning, remind, cancel); the desk's counts under a client's name and Request documents on the row.
+- Added: server events `doc_request_sent`, `doc_request_completed {source_app}` (analytics contract 2.286.0).
+- Shows only where Makhzan is on for the office or a request exists. No migration, no flag, no new route.
+- QA `portal.document-requests.{ask-email,ask-link,follow,desk}` written.
+- Files: src/hosted/pages/client-books/requests/**, src/hosted/data/requestQueries.ts, src/hosted/api/client.ts, ClientBookPage/ClientBooksPage/DeskList/DeskRowActions/clientBooksRules, server/src/document-requests/service.ts, server/src/app.ts, qa/**.
+
 ## 2026-12-25 - An accountant's office asks a client for documents through Makhzan (MUT-2398 server part, epic MUT-1840, ADR-774), off
 - Why: MUT-1850 (the screens) and MUT-2396 (signing a quote) both need MTB3A's server to talk to Makhzan, so it is built once.
 - Added: `/v1/clients/{profileId}/document-requests` (ask, link and code, remind, cancel, send back, open a file, add to business papers, add all) and `/v1/clients/document-requests` for the desk; `POST /webhooks/makhzan`; the every-minute sweep `POST /jobs/v1/makhzan/sweep`, which reads the request, fetches each file and has it scanned.

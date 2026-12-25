@@ -86,7 +86,9 @@ export interface ClientBookSearch extends LedgerSearch, Omit<BudgetSearch, 'mont
   receipts?: 'only';
   entry?: string;
   /** MUT-762: the client book's Invoices part (absent: Entries) and the open invoice's id. */
-  view?: 'invoices' | 'payroll' | 'customers' | 'ledger' | 'budget';
+  view?: 'invoices' | 'payroll' | 'customers' | 'ledger' | 'budget' | 'documents';
+  /** MUT-1850: in the Documents tab, the request open beside it: `new` to ask, else its id. Not `request`: the shell's. */
+  docRequest?: string;
   invoice?: string;
   /** MUT-996: the Payroll part's month (`YYYY-MM`) and open employee (a uuid, or `new`). */
   month?: string;
@@ -125,6 +127,8 @@ export function parseClientBookSearch(raw: Record<string, unknown>): ClientBookS
     ...(raw.layout === 'gallery' && raw.view === undefined && doc ? { doc } : {}),
     ...(raw.view === 'payroll' ? { view: 'payroll' as const } : {}),
     ...(raw.view === 'customers' ? { view: 'customers' as const } : {}),
+    ...(raw.view === 'documents' ? { view: 'documents' as const } : {}),
+    ...(raw.view === 'documents' && typeof raw.docRequest === 'string' && (raw.docRequest === 'new' || ENTRY_ID.test(raw.docRequest)) ? { docRequest: raw.docRequest } : {}),
     // MUT-1518: the budget's own keys, only while it is open.
     ...(raw.view === 'budget' ? { view: 'budget' as const, ...parseBudgetSearch(raw) } : {}),
     // MUT-1288: the ledger's own keys, only while it is open.

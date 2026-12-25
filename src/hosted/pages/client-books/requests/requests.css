@@ -1,0 +1,46 @@
+/* MUT-1850: asking a client for documents (Basel 2026-12-25, side A), on the portal's own tokens. */
+.hp-req-tab { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.hp-req-list, .hp-req-documents { list-style: none; margin: 0; padding: 0; }
+.hp-req-list li, .hp-req-document { border-block-end: 1px solid var(--divider); }
+.hp-req-row { display: grid; gap: var(--space-1); inline-size: 100%; min-block-size: 56px; padding: var(--space-3) var(--space-1); border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; border-radius: var(--radius-sm); }
+.hp-req-row:hover { background: var(--surface-hover); }
+.hp-req-row-names { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.hp-req-row-meta, .hp-req-sub { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--text-label); }
+.hp-req-sub { margin: 0; }
+.hp-req-note { margin: 0; overflow-wrap: anywhere; }
+
+.hp-req-ticks { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.hp-req-tick { display: flex; align-items: center; gap: var(--space-3); min-block-size: 52px; padding-inline: var(--space-1); border-block-end: 1px solid var(--divider); cursor: pointer; overflow-wrap: anywhere; }
+.hp-req-tick input { inline-size: 20px; block-size: 20px; flex: none; accent-color: var(--accent-solid); }
+.hp-req-add { display: flex; gap: var(--space-2); }
+.hp-req-add .input { flex: 1; min-inline-size: 0; }
+.hp-req-main { flex: 1 1 auto; }
+.hp-req-form { display: grid; gap: var(--space-4); }
+.hp-req-form > * { margin-block: 0; min-inline-size: 0; }
+.hp-req-how { display: flex; }
+.hp-req-how > * { flex: 1 1 0; }
+/* A ghost button's own padding would set the words in from the document's name. */
+.hp-req-document .hp-req-actions { margin-inline-start: calc(-1 * var(--space-3)); }
+.hp-req-return .hp-req-actions { margin-inline-start: 0; }
+
+.hp-req-document { display: grid; gap: var(--space-2); padding-block: var(--space-3); }
+.hp-req-document p { margin: 0; overflow-wrap: anywhere; }
+.hp-req-document-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); overflow-wrap: anywhere; }
+.hp-req-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); inline-size: 100%; }
+.hp-req-actions > .btn { min-block-size: 44px; }
+.hp-req-return { display: grid; gap: var(--space-2); }
+
+.hp-req-link { display: grid; gap: var(--space-2); }
+.hp-req-label { font-size: var(--text-label); color: var(--text-secondary); margin-block-start: var(--space-2); }
+.hp-req-copy { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-2); }
+.hp-req-copy bdi { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.hp-req-copy > .btn { flex: none; min-block-size: 44px; }
+.hp-req-code { font-family: var(--font-mono); font-size: var(--text-headline); letter-spacing: 0.08em; }
+
+.hp-req-papers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.hp-req-paper { display: grid; justify-items: center; gap: var(--space-2); margin: 0; text-align: center; }
+.hp-req-sheet { display: grid; place-items: center; inline-size: 100%; block-size: 140px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text-secondary); }
+.hp-req-sheet svg { inline-size: 32px; block-size: 32px; }
+.hp-req-paper-new .hp-req-sheet { border: 2px solid var(--accent-solid); }
+.hp-req-paper figcaption { display: grid; font-size: var(--text-label); color: var(--text-secondary); }
+.hp-req-paper figcaption strong { color: var(--text); }

@@ -130,6 +130,17 @@ export type BusinessPaperPutRequest = Schemas['BusinessPaperPutRequest'];
 export type BusinessPaperPatchRequest = Schemas['BusinessPaperPatchRequest'];
 export type UploadLinkCreated = Schemas['UploadLinkCreated'];
 export type UploadLinkCheck = Schemas['UploadLinkCheck'];
+/** MUT-1850 (server MUT-2398): what an accountant's office asks a client for. */
+export type DocumentRequest = Schemas['DocumentRequest'];
+export type RequestedDocument = Schemas['RequestedDocument'];
+export type DocumentRequestSummary = Schemas['DocumentRequestSummary'];
+export type DocumentRequestOptions = Schemas['DocumentRequestOptions'];
+export type NewDocumentRequest = Schemas['NewDocumentRequest'];
+export type DocumentRequestLink = Schemas['DocumentRequestLink'];
+export type ClientDocumentRequestCounts = Schemas['ClientDocumentRequestCounts']['clients'][number];
+export type AddedAllToPapers = Schemas['AllAddedToPapers'];
+const requestsOf = (profileId: string, requestId?: string) => `/v1/clients/${encodeURIComponent(profileId)}/document-requests${requestId ? `/${encodeURIComponent(requestId)}` : ''}`;
+const requestedDocument = (profileId: string, requestId: string, documentId: string) => `${requestsOf(profileId, requestId)}/documents/${encodeURIComponent(documentId)}`;
 /** Which door a payroll call goes through: the owner's profile route, or an accountant's client route (ADR-395). */
 export interface PayrollDoor {
   kind: 'profile' | 'client';
@@ -967,6 +978,22 @@ type Get<P extends keyof paths> = OkJson<P, 'get'>;
 export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews' | 'weeklyGuide' | 'teamNotices';
 
 export const api = {
+  /** MUT-1850: the desk's counts, a client's requests and what a new one can ask for. 404 where Makhzan is not connected. */
+  documentRequestCounts: (signal?: AbortSignal) => request<Schemas['ClientDocumentRequestCounts']>('GET', '/v1/clients/document-requests', { signal }),
+  documentRequests: (profileId: string, signal?: AbortSignal) => request<Schemas['DocumentRequestList']>('GET', requestsOf(profileId), { signal }),
+  documentRequestOptions: (profileId: string, signal?: AbortSignal) => request<DocumentRequestOptions>('GET', `${requestsOf(profileId)}/options`, { signal }),
+  documentRequest: (profileId: string, requestId: string, signal?: AbortSignal) => request<DocumentRequest>('GET', requestsOf(profileId, requestId), { signal }),
+  askForDocuments: (profileId: string, body: NewDocumentRequest, idempotencyKey: string) => request<DocumentRequest>('POST', requestsOf(profileId), { body, idempotencyKey }),
+  /** The link, and the code where there is no email. Every call makes a new code; `renew` ends the link too. Shown once, never cached. */
+  documentRequestLink: (profileId: string, requestId: string, renew: boolean) => request<DocumentRequestLink>('POST', `${requestsOf(profileId, requestId)}/link`, { body: { renew } }),
+  remindDocumentRequest: (profileId: string, requestId: string, idempotencyKey: string) => request<DocumentRequest>('POST', `${requestsOf(profileId, requestId)}/remind`, { idempotencyKey }),
+  cancelDocumentRequest: (profileId: string, requestId: string, idempotencyKey: string) => request<DocumentRequest>('POST', `${requestsOf(profileId, requestId)}/cancel`, { idempotencyKey }),
+  sendDocumentBack: (profileId: string, requestId: string, documentId: string, body: Schemas['SendDocumentBackRequest'], idempotencyKey: string) =>
+    request<DocumentRequest>('POST', `${requestedDocument(profileId, requestId, documentId)}/send-back`, { body, idempotencyKey }),
+  requestedDocumentFile: (profileId: string, requestId: string, documentId: string) => request<Schemas['RequestedDocumentDownload']>('GET', `${requestedDocument(profileId, requestId, documentId)}/file`),
+  addRequestedToPapers: (profileId: string, requestId: string, documentId: string, body: Schemas['AddToPapersRequest'], idempotencyKey: string) =>
+    request<Schemas['AddedToPapers']>('POST', `${requestedDocument(profileId, requestId, documentId)}/add-to-papers`, { body, idempotencyKey }),
+  addAllRequestedToPapers: (profileId: string, requestId: string, idempotencyKey: string) => request<AddedAllToPapers>('POST', `${requestsOf(profileId, requestId)}/add-to-papers`, { idempotencyKey }),
   me: (options: { signal?: AbortSignal } = {}) => request<Get<'/v1/me'>>('GET', '/v1/me', { signal: options.signal }),
   /** MUT-2124 (ADR-638): the person's preferences on /v1/me: the profile logging starts in, and (MUT-2125) hiding Personal. A key left out is unchanged. */
   updateProfilePreferences: (body: Schemas['UpdateProfilePreferencesRequest']) => request<Schemas['ProfilePreferences']>('PATCH', '/v1/me', { body }),

@@ -7315,3 +7315,8 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 ## MUT-2398: MTB3A talks to Makhzan, server part (2026-12-25, ADR-774)
 
 `server/src/makhzan/__tests__`: the client (configured address only, no redirect, time and size limits, what its errors carry) and the signature (raw body, two secrets, five minutes). `routes-document-requests.test.ts` runs the real client against a stand-in for Makhzan (`helpers/makhzan.ts`): who may, retries, lost answers, late, repeated and out-of-order events, a take cut off halfway, a document sent back while it is fetched, an infected file, adding and replacing papers, two at once, renames and removals, Makhzan down. `store-contract-document-requests.ts` on memory and Postgres; tenant isolation probes; `tests/makhzan.tftest.hcl`. Not automated: the run against Makhzan's own dev server (done by hand).
+
+## MUT-1850: the accountant's screens for document requests (2026-12-25)
+- `requests/__tests__/requestRules.test.ts` (names, body, what a document offers, WhatsApp without a code, every 409 reason) and `Requests.test.tsx` (tab hidden where off, ask, link and code kept nowhere, replace warning, add all, send back, cancel, new link, read-only, the desk).
+- `server/src/__tests__/routes-document-requests.test.ts`: `doc_request_sent` once, `doc_request_completed` on the webhook, on opening, and after a lost answer.
+- release-qa: `portal.document-requests.ask-email|ask-link|follow|desk`, on `qa/support/documentRequestsStub.ts`.
