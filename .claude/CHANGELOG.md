@@ -1,3 +1,8 @@
+## 2026-12-26 - A guide for every main page on the phone (MUT-2608)
+- Why: the "?" is on every main page of the phone, and none may open an empty sheet.
+- Changed: help features `business`, `goals`, `events`; phone-only guides `your-business-page`, `save-for-a-goal`, `what-an-event-costs`, `your-customers`, `your-clients-books` (ar, en, he). A phone-only guide may ship without pictures; the portal drawer and help page skip a missing one. Analytics 2.296.0 adds the ids.
+- Needs illustrations: business page, goals, events, client books.
+
 ## 2026-12-26 - One list of a person's features, off per person with why, and kept-off records (MUT-2621)
 - Why: Basel, 2026-12-25: features are on by default, can be turned off for one person, and what is left off reminds after 7 days.
 - Changed: `FEATURE_REGISTRY` (server/src/features.ts) says what each name is; a `<feature>_off` row turns a feature off for one person and every gate reads it (the old `invoice_inbox_off` / `agent_access_off` rows already had this shape). The operator list shows whether each is really on and why, and asks a reason both ways. No data is deleted.

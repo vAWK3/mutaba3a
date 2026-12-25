@@ -898,6 +898,65 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     }
   },
   {
+    "id": "save-for-a-goal",
+    "surfaces": [
+      "phone"
+    ],
+    "features": [
+      "goals"
+    ],
+    "title": {
+      "ar": "التوفير لهدف",
+      "en": "Save for a goal",
+      "he": "חיסכון ליעד"
+    },
+    "lead": {
+      "ar": "حدّد مبلغًا وموعدًا لتعرف ما يلزم توفيره كل شهر.",
+      "en": "Set an amount and a date to see what each month takes.",
+      "he": "קבעו סכום ותאריך כדי לראות כמה צריך לחסוך בכל חודש."
+    },
+    "steps": [
+      {
+        "text": {
+          "ar": "في «الأهداف» اختر نوع الهدف، مثل «رحلة» أو «سيارة».",
+          "en": "In Goals, choose a kind of goal, such as A trip or A car.",
+          "he": "ב«יעדים» בחרו סוג יעד, כמו «טיול» או «רכב»."
+        }
+      },
+      {
+        "text": {
+          "ar": "اكتب الاسم والمبلغ وموعد الوصول إليه.",
+          "en": "Enter the name, the amount and the date to reach it.",
+          "he": "הזינו שם, סכום ותאריך יעד."
+        }
+      },
+      {
+        "text": {
+          "ar": "اضغط «حفظ الهدف».",
+          "en": "Press Save goal.",
+          "he": "לחצו «שמירת היעד»."
+        }
+      },
+      {
+        "text": {
+          "ar": "بعد أن تضع مبلغ الشهر جانبًا اضغط «توفير».",
+          "en": "Once you have put the month's amount aside, press Set aside.",
+          "he": "אחרי ששמתם בצד את הסכום של החודש, לחצו «לחסוך»."
+        }
+      }
+    ],
+    "note": {
+      "ar": "إن كان لديك هدف من قبل فاضغط «هدف جديد» لإضافة آخر.",
+      "en": "If you already have a goal, press New goal to add another.",
+      "he": "אם כבר יש לכם יעד, לחצו «יעד חדש» כדי להוסיף עוד אחד."
+    },
+    "ifStuck": {
+      "ar": "لتعديل الهدف أو حذفه افتح الهدف.",
+      "en": "To edit or delete a goal, open it.",
+      "he": "כדי לערוך או למחוק יעד, פתחו אותו."
+    }
+  },
+  {
     "id": "scan-a-receipt",
     "surfaces": [
       "phone",
@@ -1256,6 +1315,223 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "ar": "نسيت كلمة المرور؟ اضغط «نسيت كلمة المرور؟» في صفحة الدخول.",
       "en": "Forgot your password? Press Forgot your password? on the sign-in page.",
       "he": "לא זוכרים את הסיסמה? לחצו «לא זוכרים את הסיסמה?» בעמוד ההתחברות."
+    }
+  },
+  {
+    "id": "what-an-event-costs",
+    "surfaces": [
+      "phone"
+    ],
+    "features": [
+      "events"
+    ],
+    "title": {
+      "ar": "تكلفة المناسبة",
+      "en": "What an event costs",
+      "he": "כמה עולה אירוע"
+    },
+    "lead": {
+      "ar": "تجمع المناسبة مصاريف رحلة أو عرس أو غيرهما بين تاريخين.",
+      "en": "An event gathers the expenses of a trip, a wedding or the like between two dates.",
+      "he": "אירוע מרכז את ההוצאות של טיול, חתונה וכדומה בין שני תאריכים."
+    },
+    "steps": [
+      {
+        "text": {
+          "ar": "في «المناسبات» اضغط «مناسبة جديدة».",
+          "en": "In Events, press New event.",
+          "he": "ב«אירועים» לחצו «אירוע חדש»."
+        }
+      },
+      {
+        "text": {
+          "ar": "اكتب الاسم واختر تاريخَي «من» و«إلى»، أو أبقِ «مستمرة».",
+          "en": "Enter a name and the From and To dates, or keep Still going.",
+          "he": "הזינו שם ותאריכי «מ־» ו«עד», או השאירו «עדיין נמשכת»."
+        }
+      },
+      {
+        "text": {
+          "ar": "اضغط «التالي».",
+          "en": "Press Next.",
+          "he": "לחצו «הבא»."
+        }
+      },
+      {
+        "text": {
+          "ar": "افتح المناسبة لترى مجموعها ومصاريفها.",
+          "en": "Open the event to see its total and its expenses.",
+          "he": "פתחו את האירוע כדי לראות את הסכום הכולל ואת ההוצאות."
+        }
+      }
+    ],
+    "note": {
+      "ar": "إن كانت في هذه التواريخ مصاريف مسجّلة فأبقِ المناسب منها محددًا ثم اضغط «أضف».",
+      "en": "If expenses are already logged on those dates, keep the ones you want ticked and press Add.",
+      "he": "אם כבר רשומות הוצאות בתאריכים האלה, השאירו מסומנות את המתאימות ולחצו «הוספה»."
+    },
+    "ifStuck": {
+      "ar": "لإضافة مصروف أو إخراجه من المناسبة افتحها.",
+      "en": "To add an expense or take one out, open the event.",
+      "he": "כדי להוסיף הוצאה או להוציא אחת, פתחו את האירוע."
+    }
+  },
+  {
+    "id": "your-business-page",
+    "surfaces": [
+      "phone"
+    ],
+    "features": [
+      "business"
+    ],
+    "title": {
+      "ar": "صفحة المصلحة",
+      "en": "Your business page",
+      "he": "עמוד העסק"
+    },
+    "lead": {
+      "ar": "من صفحة «المصلحة» تصل إلى تقارير المصلحة وتفاصيلها وإعداداتها.",
+      "en": "The Business page leads to the business's reports, details and set-up.",
+      "he": "מעמוד «העסק» מגיעים לדוחות, לפרטים ולהגדרות של העסק."
+    },
+    "steps": [
+      {
+        "text": {
+          "ar": "افتح «المصلحة» من الشريط السفلي.",
+          "en": "Open Business on the bottom bar.",
+          "he": "פתחו את «העסק» בסרגל התחתון."
+        }
+      },
+      {
+        "text": {
+          "ar": "اضغط «التقارير» للاطلاع على تقارير المصلحة.",
+          "en": "Press Reports to see the business's reports.",
+          "he": "לחצו «דוחות» כדי לראות את הדוחות של העסק."
+        }
+      },
+      {
+        "text": {
+          "ar": "تحت «الإعداد» اضغط «تفاصيل المصلحة» لمراجعة بياناتها.",
+          "en": "Under Set up, press Business details to check them.",
+          "he": "תחת «הגדרה» לחצו «פרטי העסק» כדי לבדוק אותם."
+        }
+      }
+    ],
+    "note": {
+      "ar": "تظهر في الصفحة الأقسام المتاحة لمصلحتك، مثل «الدفاتر» و«الأشخاص» و«الفوترة».",
+      "en": "The page lists what your business can use, such as Books, People and Invoicing.",
+      "he": "בעמוד מופיע מה שזמין לעסק שלכם, כמו «ספרים», «אנשים» ו«חשבוניות»."
+    },
+    "ifStuck": {
+      "ar": "للانتقال إلى مصلحة أخرى اضغط اسم المصلحة تحت العنوان.",
+      "en": "To open another business, press the business name under the title.",
+      "he": "כדי לעבור לעסק אחר, לחצו על שם העסק מתחת לכותרת."
+    }
+  },
+  {
+    "id": "your-clients-books",
+    "surfaces": [
+      "phone"
+    ],
+    "features": [
+      "client-books"
+    ],
+    "title": {
+      "ar": "دفاتر عملائك",
+      "en": "Your clients' books",
+      "he": "ספרי הלקוחות שלכם"
+    },
+    "lead": {
+      "ar": "تابع ما ينتظرك لدى عملائك وافتح دفاتر كل عميل.",
+      "en": "See what waits for you across your clients and open each client's books.",
+      "he": "ראו מה ממתין לכם אצל הלקוחות ופתחו את הספרים של כל לקוח."
+    },
+    "steps": [
+      {
+        "text": {
+          "ar": "في «الرئيسية» اضغط سطرًا مما ينتظرك لمعالجته.",
+          "en": "In Home, press a row of what waits for you to deal with it.",
+          "he": "ב«ראשי» לחצו על שורה שממתינה לכם כדי לטפל בה."
+        }
+      },
+      {
+        "text": {
+          "ar": "افتح «العملاء» من الشريط السفلي.",
+          "en": "Open Clients on the bottom bar.",
+          "he": "פתחו את «לקוחות» בסרגל התחתון."
+        }
+      },
+      {
+        "text": {
+          "ar": "اضغط اسم العميل لفتح دفاتره.",
+          "en": "Press a client's name to open their books.",
+          "he": "לחצו על שם הלקוח כדי לפתוח את הספרים שלו."
+        }
+      }
+    ],
+    "note": {
+      "ar": "دفاتر العميل للقراءة فقط.",
+      "en": "A client's books are read-only.",
+      "he": "הספרים של לקוח הם לקריאה בלבד."
+    }
+  },
+  {
+    "id": "your-customers",
+    "surfaces": [
+      "phone"
+    ],
+    "features": [
+      "customers"
+    ],
+    "title": {
+      "ar": "الزبائن وكشوف الحساب",
+      "en": "Customers and statements",
+      "he": "לקוחות ודפי חשבון"
+    },
+    "lead": {
+      "ar": "أضف زبونًا، ثم أرسل له كشف حساب.",
+      "en": "Add a customer, then send them a statement.",
+      "he": "הוסיפו לקוח, ואז שלחו לו דף חשבון."
+    },
+    "hero": "guide-clients-hero",
+    "steps": [
+      {
+        "text": {
+          "ar": "في «الدخل» افتح «الزبائن» واضغط «إضافة زبون».",
+          "en": "In Income, open Customers and press Add customer.",
+          "he": "ב«הכנסות» פתחו «לקוחות» ולחצו «הוספת לקוח»."
+        },
+        "scene": "guide-clients-1"
+      },
+      {
+        "text": {
+          "ar": "افتح الزبون من القائمة.",
+          "en": "Open the customer from the list.",
+          "he": "פתחו את הלקוח מהרשימה."
+        },
+        "scene": "guide-clients-2"
+      },
+      {
+        "text": {
+          "ar": "اضغط «إرسال كشف حساب» واختر «للزبون» والفترة.",
+          "en": "Press Send statement and choose For the customer and the period.",
+          "he": "לחצו «שליחת דף חשבון» ובחרו «ללקוח» ותקופה."
+        },
+        "scene": "guide-clients-3"
+      },
+      {
+        "text": {
+          "ar": "اضغط «إنشاء PDF».",
+          "en": "Press Make PDF.",
+          "he": "לחצו «יצירת PDF»."
+        },
+        "scene": "guide-clients-4"
+      }
+    ],
+    "ifStuck": {
+      "ar": "إن تعذّر إنشاء الكشف فاختر فترة أقصر.",
+      "en": "If the statement can't be made, choose a shorter period.",
+      "he": "אם אי אפשר ליצור את דף החשבון, בחרו תקופה קצרה יותר."
     }
   }
 ] as const as unknown as readonly SupportGuide[];

@@ -10618,7 +10618,10 @@
         "customer-drawer": "Customer",
         "issue-document": "Issue a document",
         "bill-payment": "Bill",
-        "settings": "Settings"
+        "settings": "Settings",
+        "business": "Business",
+        "goals": "Goals",
+        "events": "Events"
       }
     },
     "search": {

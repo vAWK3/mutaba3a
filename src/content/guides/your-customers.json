@@ -1,0 +1,59 @@
+{
+  "id": "your-customers",
+  "surfaces": [
+    "phone"
+  ],
+  "features": [
+    "customers"
+  ],
+  "title": {
+    "ar": "الزبائن وكشوف الحساب",
+    "en": "Customers and statements",
+    "he": "לקוחות ודפי חשבון"
+  },
+  "lead": {
+    "ar": "أضف زبونًا، ثم أرسل له كشف حساب.",
+    "en": "Add a customer, then send them a statement.",
+    "he": "הוסיפו לקוח, ואז שלחו לו דף חשבון."
+  },
+  "hero": "guide-clients-hero",
+  "steps": [
+    {
+      "text": {
+        "ar": "في «الدخل» افتح «الزبائن» واضغط «إضافة زبون».",
+        "en": "In Income, open Customers and press Add customer.",
+        "he": "ב«הכנסות» פתחו «לקוחות» ולחצו «הוספת לקוח»."
+      },
+      "scene": "guide-clients-1"
+    },
+    {
+      "text": {
+        "ar": "افتح الزبون من القائمة.",
+        "en": "Open the customer from the list.",
+        "he": "פתחו את הלקוח מהרשימה."
+      },
+      "scene": "guide-clients-2"
+    },
+    {
+      "text": {
+        "ar": "اضغط «إرسال كشف حساب» واختر «للزبون» والفترة.",
+        "en": "Press Send statement and choose For the customer and the period.",
+        "he": "לחצו «שליחת דף חשבון» ובחרו «ללקוח» ותקופה."
+      },
+      "scene": "guide-clients-3"
+    },
+    {
+      "text": {
+        "ar": "اضغط «إنشاء PDF».",
+        "en": "Press Make PDF.",
+        "he": "לחצו «יצירת PDF»."
+      },
+      "scene": "guide-clients-4"
+    }
+  ],
+  "ifStuck": {
+    "ar": "إن تعذّر إنشاء الكشف فاختر فترة أقصر.",
+    "en": "If the statement can't be made, choose a shorter period.",
+    "he": "אם אי אפשר ליצור את דף החשבון, בחרו תקופה קצרה יותר."
+  }
+}
