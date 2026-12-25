@@ -1403,6 +1403,9 @@ describe('authenticate() enforces each declaration', () => {
    */
   const NOT_A_PRINCIPAL_REFUSAL = new Set(['TWO_FACTOR_SETUP_REQUIRED', 'ACCOUNTANT_NOT_APPROVED', 'PROFILE_KIND_NOT_ALLOWED']);
 
+  /** MUT-2592: the harness's profile has no type, so it is a business the caller doesn't own: the invoice inbox is its owner's. */
+  const ownersOnly = (key: string, code: string) => code === 'READ_ONLY_PROFILE' && /\/v1\/(income-invoices|invoice-copies)\b/.test(key);
+
   it('a session is let through on every operation that declares it (no handler re-refuses it)', async () => {
     const refused: string[] = [];
     // Sign-out would end the shared session mid-loop; routes-sessions.test.ts covers it.
@@ -1410,7 +1413,7 @@ describe('authenticate() enforces each declaration', () => {
       const res = await request(op, { cookie: sessionCookie, 'x-mutaba3a-profile': orgId, origin: 'http://localhost' });
       const code = res.status === 401 || res.status === 403 ? ((await res.json()) as Loose).error?.code : null;
       // MUT-710 (D10): the issuing gate lets the principal through and asks for the second step; routes-two-factor-gate.test.ts covers it.
-      if (code && !NOT_A_PRINCIPAL_REFUSAL.has(code)) refused.push(`${op.key} → ${res.status} ${code}`);
+      if (code && !NOT_A_PRINCIPAL_REFUSAL.has(code) && !ownersOnly(op.key, code)) refused.push(`${op.key} → ${res.status} ${code}`);
     }
     expect(refused).toEqual([]);
   });
@@ -1422,7 +1425,7 @@ describe('authenticate() enforces each declaration', () => {
       const res = await request(op, { authorization: `Bearer ${deviceToken}`, 'x-mutaba3a-profile': orgId });
       const code = res.status === 401 || res.status === 403 ? ((await res.json()) as Loose).error?.code : null;
       // MUT-710 (D10): the issuing gate lets the principal through and asks for the second step; routes-two-factor-gate.test.ts covers it.
-      if (code && !NOT_A_PRINCIPAL_REFUSAL.has(code)) refused.push(`${op.key} → ${res.status} ${code}`);
+      if (code && !NOT_A_PRINCIPAL_REFUSAL.has(code) && !ownersOnly(op.key, code)) refused.push(`${op.key} → ${res.status} ${code}`);
     }
     expect(refused).toEqual([]);
   });

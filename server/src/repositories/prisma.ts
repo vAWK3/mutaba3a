@@ -116,7 +116,7 @@ import { applyPromptAnswer } from '../prompts/policy.js';
 import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js';
 import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
-import { isBusinessProfile, issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
+import { issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
 import { firmAuditRow, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal, withOwnerTeamAccessOne } from '../firm.js';
 import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
@@ -661,7 +661,7 @@ export class PrismaLedgerStore implements LedgerStore {
           if (!current) return { kind: 'not_found' as const };
           if (current.version !== expectedVersion) return { kind: 'stale' as const, record: current };
           // MUT-2301: a Malafat firm has no stored type, yet the server counts it as a business (`isBusinessProfile`).
-          const from = profileTypeOf(current) ?? (isBusinessProfile(current) ? 'BUSINESS' : null);
+          const from = profileTypeOf(current);
           const retype = patch.profileType !== undefined && patch.profileType !== from;
           // MUT-373 (OV3): under the same lock a co-owner grant takes, so a profile can't be retyped PERSONAL while shared.
           if (retype && patch.profileType === 'PERSONAL' && (await tx.membership.count({ where: { organizationId: id, role: 'OWNER' } })) > 1) {

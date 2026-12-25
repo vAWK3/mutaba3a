@@ -1,3 +1,8 @@
+## 2026-12-25 - An untyped business profile is a business; unread news marks the phone's bell (MUT-2592, MUT-2492)
+- Why: operator and Malafat profiles with no stored type read as neither kind, so the phone skipped its Business pages. With `phone_nav` on, an unread notification left no mark on the bell, and accountants had no News.
+- Changed: `profileTypeOf` answers BUSINESS for an untyped non-personal profile; no stored data changes. Phone: nothing waiting and unread news puts a dot on the bell, which opens News; accountants' News also lists receipts that came in (wireframe approved by Basel 2026-12-25).
+- Files: `server/src/personal-profile.ts`; phone `lib/presentation/{providers,screens/{home,waiting,client_books}}/**`, `qa/**`.
+
 ## 2026-12-25 - Connecting a Barmajiyat account is safe, and the person is told (MUT-1753, MUT-2584, ADR-782)
 - Why: a connection was saved before the account's second step, and nobody was told about it.
 - Changed: the connection is saved with the session, after the second step. The Barmajiyat sign-in must be recent (10 minutes, 30 to connect). Unreadable keys answer 503. Starting an account follows the sign-up rules. An operator is connected by script only. 10 tries an hour per Barmajiyat account.

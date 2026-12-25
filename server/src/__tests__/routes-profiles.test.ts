@@ -318,7 +318,7 @@ describe('GET /v1/me (MUT-182 fields)', () => {
     for (const name of ['First', 'Second']) created.push(await read(await h.app.request('/v1/profiles', json({ ...STUDIO, name }, u.me(idem())))));
     const me = await read(await h.app.request('/v1/me', { headers: u.me() }));
     expect(me.profiles.map((p: Loose) => [p.id, p.owned, p.type, p.isPersonalDefault])).toEqual([
-      [theFirm.id, false, null, false],
+      [theFirm.id, false, 'BUSINESS', false],
       [created[0].id, true, 'BUSINESS', false],
       [created[1].id, true, 'BUSINESS', false],
       [u.personalId, true, 'PERSONAL', true],
