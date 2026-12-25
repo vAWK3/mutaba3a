@@ -1940,13 +1940,8 @@ export class PrismaLedgerStore implements LedgerStore {
         }),
       ),
     recordOf: async (organizationId, periodKey) => mapNullable(await this.prisma.vatPeriodRecord.findUnique({ where: { organizationId_periodKey: { organizationId, periodKey } } }), toVatPeriodRecord),
-    confirmedOf: async (organizationIds) => {
-      const out = new Map<string, VatPeriodRecord[]>();
-      if (organizationIds.length === 0) return out;
-      const rows = await this.prisma.vatPeriodRecord.findMany({ where: { organizationId: { in: [...organizationIds] }, state: 'CONFIRMED' } });
-      for (const row of rows) out.set(row.organizationId, [...(out.get(row.organizationId) ?? []), toVatPeriodRecord(row)]);
-      return out;
-    },
+    confirmedOf: (organizationIds) => this.vatRecordsIn(organizationIds, 'CONFIRMED'),
+    handedOverOf: (organizationIds) => this.vatRecordsIn(organizationIds, 'CLIENT_DONE'),
     recordsOf: async (organizationId) => (await this.prisma.vatPeriodRecord.findMany({ where: { organizationId } })).map(toVatPeriodRecord),
     latestOf: async (organizationIds, options) => {
       const out = new Map<string, VatPeriodRecord>();
@@ -3203,6 +3198,14 @@ export class PrismaLedgerStore implements LedgerStore {
    * them. Date sorts run on (documentDate, issuedAt, id) (index issued_documents_org_date_idx), amount sorts on
    * (currency, gross, id).
    */
+  private async vatRecordsIn(organizationIds: readonly string[], state: 'CONFIRMED' | 'CLIENT_DONE'): Promise<Map<string, VatPeriodRecord[]>> {
+    const out = new Map<string, VatPeriodRecord[]>();
+    if (organizationIds.length === 0) return out;
+    const rows = await this.prisma.vatPeriodRecord.findMany({ where: { organizationId: { in: [...organizationIds] }, state } });
+    for (const row of rows) out.set(row.organizationId, [...(out.get(row.organizationId) ?? []), toVatPeriodRecord(row)]);
+    return out;
+  }
+
   private async issuedList(organizationId: string, filter: IssuedDocumentFilter, page: PageRequest): Promise<Page<IssuedDocumentRecord>> {
     const status = filter.status;
     const sort = filter.sort ?? DEFAULT_ISSUED_SORT;

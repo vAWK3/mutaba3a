@@ -7399,7 +7399,7 @@ export interface paths {
         };
         /**
          * Your active clients: how often each files VAT, and where its latest period stands
-         * @description MUT-782 (ADR-343). One read for the whole desk (three queries however many clients). Ended and closing clients, and those past the free client books of a lapsed Accountant plan (ADR-251), are not listed. Additive since 1.215.0-mut782.
+         * @description MUT-782 (ADR-343). One read for the whole desk (a fixed number of queries however many clients). MUT-2527 (since 1.615.0-mut2527): `handedOver` lists the earlier periods a client handed over that you have not taken. Ended and closing clients, and those past the free client books of a lapsed Accountant plan (ADR-251), are not listed. Additive since 1.215.0-mut782.
          */
         get: {
             parameters: {
@@ -79697,7 +79697,7 @@ export interface paths {
          * The month of hours an HR app filed to you for this client
          * @description Read only by somebody who works through the access the month was filed to, may open the client’s payroll, and has no role in the business. Checked on every request. `access` is `hidden`, with nothing else, for an owner, co-owner, bookkeeper or submitter of the business who is also its accountant. An empty `items` means nothing is filed to you for the month: an accountant who is new gets none until the app files it again. Employees who were not filed are not listed.
          *
-         *     The figures are employees’ health data: show them, never store them. `Cache-Control: private, no-store`. Audited payroll.hours.viewed, once per person, client, month and UTC day. The business has no such route. MUT-2575 (ADR-780). Since 1.615.0-mut2575.
+         *     The figures are employees’ health data: show them, never store them. `Cache-Control: private, no-store`. Audited payroll.hours.viewed, once per person, client, month and UTC day. The business has no such route. MUT-2575 (ADR-780). Since 1.616.0-mut2575.
          */
         get: {
             parameters: {
@@ -81049,7 +81049,7 @@ export interface paths {
         };
         /**
          * Everything waiting for you across your client books (MUT-2542)
-         * @description For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its `client`. Empty for a person with neither. MUT-2575 (since 1.615.0-mut2575): `payroll_hours`, one row per client and month of hours an HR app filed, while an employee in it has no payslip or one older than the hours; `opens` is `PAYROLL_MONTH` with the month (YYYY-MM) as `id`, `count` the employees. Left out for anyone who may not read those hours. 404 while accountant access is off. `Cache-Control: private, no-store`. Since 1.591.0-mut2542.
+         * @description For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its `client`. Empty for a person with neither. MUT-2575 (since 1.616.0-mut2575): `payroll_hours`, one row per client and month of hours an HR app filed, while an employee in it has no payslip or one older than the hours; `opens` is `PAYROLL_MONTH` with the month (YYYY-MM) as `id`, `count` the employees. Left out for anyone who may not read those hours. 404 while accountant access is off. `Cache-Control: private, no-store`. Since 1.591.0-mut2542.
          */
         get: {
             parameters: {
@@ -91305,6 +91305,7 @@ export interface components {
             endedAt: string | null;
             needsPlan: boolean;
             canWrite?: boolean;
+            canRecordIncome?: boolean;
         };
         HandoverOffer: {
             /** Format: uuid */
@@ -92602,6 +92603,7 @@ export interface components {
                 setBy: "ACCOUNTANT" | "OWNER" | "OWNER_UNSURE" | null;
                 recordsDueDay: number | null;
                 period: components["schemas"]["VatPeriodView"] & unknown;
+                handedOver?: components["schemas"]["VatPeriodView"][];
                 vatDetailed?: components["schemas"]["VatDetailedPeriod"];
             }[];
         };
@@ -93510,7 +93512,7 @@ export interface components {
             /** @enum {string} */
             kind: "message" | "inquiry" | "request" | "reminder";
             /**
-             * @description MUT-2575: `payroll_hours_filed` (subject: the month, YYYY-MM; `profileName` is the client; target `payroll`) since 1.615.0-mut2575, to an accountant who may read that month’s hours; left out for a phone that does not send `X-Mutaba3a-Notices: hours`. MUT-2523: `invoices_arrived` (subject null; `count`; target `receipts`) since 1.614.0-mut2523, left out for a phone that does not send `X-Mutaba3a-Notices: invoices`. MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
+             * @description MUT-2575: `payroll_hours_filed` (subject: the month, YYYY-MM; `profileName` is the client; target `payroll`) since 1.616.0-mut2575, to an accountant who may read that month’s hours; left out for a phone that does not send `X-Mutaba3a-Notices: hours`. MUT-2523: `invoices_arrived` (subject null; `count`; target `receipts`) since 1.614.0-mut2523, left out for a phone that does not send `X-Mutaba3a-Notices: invoices`. MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
              * @enum {string|null}
              */
             reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | "member_joined" | "period_taken" | "invoices_arrived" | "payroll_hours_filed" | null;
@@ -93533,7 +93535,7 @@ export interface components {
         };
         NotificationTarget: {
             /**
-             * @description MUT-2575: `payroll` (with `profileId` and `month`) for `payroll_hours_filed`, since 1.615.0-mut2575: that month of the client’s Payroll. MUT-2528: `people` (with `profileId`) for `member_joined`, since 1.606.0-mut2528: the business’s people. MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525.
+             * @description MUT-2575: `payroll` (with `profileId` and `month`) for `payroll_hours_filed`, since 1.616.0-mut2575: that month of the client’s Payroll. MUT-2528: `people` (with `profileId`) for `member_joined`, since 1.606.0-mut2528: the business’s people. MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525.
              * @enum {string}
              */
             type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers" | "budget" | "quote" | "expense" | "expense_queue" | "people" | "payroll";

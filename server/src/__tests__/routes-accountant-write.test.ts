@@ -189,6 +189,29 @@ describe('the write switch (MUT-1725 AC1)', () => {
   });
 });
 
+describe('where income may be recorded (MUT-2527)', () => {
+  const clientOnMe = async (h: H, who: Person) => (await read(await h.app.request('/v1/me', { headers: who.auth }))).clients[0] as { canWrite?: boolean; canRecordIncome?: boolean };
+
+  it('says so per client: a writing grant yes, a read-only one no, a client Malafat feeds no', async () => {
+    const h = harness();
+    const { owner, profileId, accountant } = await officeClient(h);
+    expect(await clientOnMe(h, accountant)).toMatchObject({ canWrite: true, canRecordIncome: true });
+    const real = h.store.integrations.findByOrganizationAndProvider;
+    h.store.integrations.findByOrganizationAndProvider = async (id, provider) => (id === profileId ? ({ status: 'CONNECTED' } as never) : real.call(h.store.integrations, id, provider));
+    expect(await clientOnMe(h, accountant)).toMatchObject({ canWrite: true, canRecordIncome: false });
+    h.store.integrations.findByOrganizationAndProvider = real;
+    const { id } = await grantOf(h, owner, profileId);
+    await h.app.request(`/v1/profiles/${profileId}/accountants/${id}/write`, json({ canWrite: false }, owner.auth, 'PUT'));
+    expect(await clientOnMe(h, accountant)).toMatchObject({ canWrite: false, canRecordIncome: false });
+  });
+
+  it('is not published while ACCOUNTANT_WRITE is off', async () => {
+    const h = harness(false);
+    const { accountant } = await officeClient(h);
+    expect(await clientOnMe(h, accountant)).not.toHaveProperty('canRecordIncome');
+  });
+});
+
 describe('ACCOUNTANT_WRITE off (MUT-1725 AC7)', () => {
   it('an accountant only reads, the switch route is 404 and no canWrite is published', async () => {
     const h = harness(false);

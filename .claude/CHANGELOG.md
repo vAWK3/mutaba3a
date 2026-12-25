@@ -4,7 +4,7 @@
 - Added: a payslip older than the hours reads "Hours changed", is not counted as filed and offers Replace payslip; changed figures show what they were.
 - Changed: Waiting's row says the month and how many employees; it and the bell open the client's Payroll on that month. The desk's own count (`month-status`) still counts a payslip older than the hours.
 - Privacy: the hours query is held only while the page shows it (`gcTime` 0); a 404 replaces it and the book is read again.
-- Analytics 2.294.0: `payroll_hours_viewed {employees}`, `payroll_hours_employee_opened`, `payroll_payslip_uploaded.after_hours`. No ids or figures.
+- Analytics 2.295.0: `payroll_hours_viewed {employees}`, `payroll_hours_employee_opened`, `payroll_payslip_uploaded.after_hours`. No ids or figures.
 - Files: src/hosted/pages/employees/{ClientPayroll,EmployeeDrawer,EmployeePayslips,EmployeeHours,HoursFigure,PayslipUpload}.tsx, hoursRules.ts, useFigureLabel.ts, src/hosted/data/payrollQueries.ts, pages/waiting/**, notifications/notificationRules.ts, i18n, qa/**.
 
 ## 2026-12-25 - The accountant reads a filed month of hours, hears it arrived, finds it in Waiting (MUT-2575 server part, epic MUT-1747, ADR-780), off
@@ -12,7 +12,7 @@
 - Added: `GET /v1/clients/{profileId}/payroll/hours?month=`: every employee filed, with the days and their sessions, sick periods, what changed and whether the payslip is older. `hidden` for an accountant with any role in the business; the owner's door has no such route.
 - Added: push and bell kind `payroll_hours_filed` (the client's name and the month), once per person, client and month in 24 hours; a phone gets the bell row with `X-Mutaba3a-Notices: hours`. Waiting source `payroll_hours` on the desk. `payroll_hours` in `/v1/me` for who opens clients' payroll.
 - Audited `payroll.hours.viewed` once per person, client, month and day.
-- API 1.615.0-mut2575. No migration. Analytics 2.293.0 (`payroll_hours_notice_sent {channel}`), moments 1.23.0. Behind `PAYROLL_HOURS`. The portal has the group's name and the bell's sentence only; the screen is MUT-2576.
+- API 1.616.0-mut2575. No migration. Analytics 2.294.0 (`payroll_hours_notice_sent {channel}`), moments 1.23.0. Behind `PAYROLL_HOURS`. The portal has the group's name and the bell's sentence only; the screen is MUT-2576.
 - Files: server/src/payroll/hours/{desk,notice,readers,records,schemas,service}.ts, server/src/routes/{payroll,partner-payroll,waiting,notifications,me}.ts, server/src/push/**, server/src/notifications/**, server/src/waiting/**, server/src/repositories/**, src/hosted/{notifications,pages/waiting,i18n}/**.
 
 ## 2026-12-25 - Office staff open clients' payroll only when an office owner allows it (MUT-2574, epic MUT-1747, ADR-395 d2)
@@ -20,9 +20,22 @@
 - Added: "Clients' payroll" on each staff member's row of the office's Team page, off until an owner turns it on. `PUT /v1/accountant-office/members/{userId}/scope` takes `payroll`; `GET /v1/members` gives an office owner `clientPayroll` per staff member. Audited `office.member_payroll_changed`, ids and on/off.
 - Changed: without it, staff get 404 on every `/v1/clients/{id}/payroll/*` route, and no payslip counts, `payroll` feature, Form 101 in Waiting, Form 101 push, or R15/R16 in the client's Books check. A month of hours can be filed only to an access where somebody may open payroll.
 - The rule is `opensPayrollThrough` in `server/src/payroll/access.ts`. Office owners and an accountant without an office are unchanged. No flag: staff lose payroll at the release until an owner allows it.
-- Migration `20261225030000_mut2574_staff_payroll`, additive. API 1.613.0-mut2574. Analytics 2.292.0: `office_payroll_access_changed {on}`.
+- Migration `20261225030000_mut2574_staff_payroll`, additive. API 1.613.0-mut2574. Analytics 2.293.0: `office_payroll_access_changed {on}`.
 - QA `portal.accountant-desk.staff-payroll` written, not run.
 - Files: server/src/payroll/{access,hours/readers}.ts, server/src/accountants/office.ts, server/src/books-check/{payroll-findings,apply}.ts, server/src/routes/{accountant-office,members,payroll,payroll-form101,waiting,me,books-check}.ts, server/src/repositories/**, src/hosted/pages/members/**, src/hosted/data/memberQueries.ts, qa/**.
+
+## 2026-12-25 - The phone navigation words are approved; `road` icon mirrored (MUT-2510, epic MUT-2509)
+- Why: Basel approved the words with the recommended choices (inbox `mut-2510-1224191323`), acceptance criterion 5.
+- Glossary: the phone navigation rows are approved; `your-year` in Hebrew is השנה שלי.
+- Added: the `road` icon (Your year on You's bar, MUT-2511), byte-identical from the phone repo.
+- Files: `docs/i18n/glossary.{md,json}`, `assets/icons/source/road.svg`, `src/components/icons/generated/{RoadIcon.tsx,index.ts}`.
+
+## 2026-12-25 - A month handed over late reaches the accountant's lists (MUT-2527 server part, epic MUT-2509)
+- Why: the accountant's lists showed only each client's latest period, so an older month handed over late (MUT-2519) reached them by mail and push only.
+- Added: `GET /v1/clients/vat-periods` items gain `handedOver` (every earlier period waiting to be taken, oldest first); `GET /v1/clients/waiting` `vat_ready` lists each period handed over, first sent first; `canRecordIncome` on the client rows (`/v1/me`, `GET /v1/clients`): false for a book Malafat feeds.
+- Portal: a client's book shows an older handed-over period first; its strip, drawer and Confirm use that period's key.
+- API 1.615.0-mut2527, additive. No migration, no flag. Analytics 2.292.0: `waiting_filter_changed` and `waiting_item_finished` take the filters `vat` and `clients`.
+- Files: `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/routes/vat-periods.ts`, `server/src/waiting/desk-sources.ts`, `server/src/accountants/grants.ts`, `src/hosted/pages/client-books/*`.
 
 ## 2026-12-25 - Two endings for the phone's approval loop (MUT-2526 server part, epic MUT-2509)
 - Why: the phone ends Send for approval and a cleared approval run with a short line, counted as moments.

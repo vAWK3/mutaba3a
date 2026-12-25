@@ -345,6 +345,23 @@ export function describeLedgerStoreVatPeriodContract(name: string, makeStore: ()
         expect((await store.vatPeriods.confirmedOf([])).size).toBe(0);
       });
 
+      it('handedOverOf answers each profile\'s periods nobody took yet, the old ones too (MUT-2527)', async () => {
+        const store = await makeStore();
+        const a = await client(store);
+        const b = await client(store);
+        const { accountantId } = await accountantOn(store, a.organizationId, a.ownerId);
+        for (const key of ['2026-B3', '2026-B4', '2026-B5']) {
+          await store.vatPeriods.announce({ organizationId: a.organizationId, periodKey: key, at: at(3), followUpDueAt: at(4) });
+          await store.vatPeriods.markDone({ organizationId: a.organizationId, periodKey: key, userId: a.ownerId, at: at(4) });
+        }
+        await store.vatPeriods.announce({ organizationId: b.organizationId, periodKey: '2026-B5', at: at(3), followUpDueAt: at(4) });
+        await store.vatPeriods.review({ organizationId: a.organizationId, periodKey: '2026-B4', userId: accountantId, decision: 'CONFIRMED', note: null, at: at(5), followUpDueAt: null });
+        const got = await store.vatPeriods.handedOverOf([a.organizationId, b.organizationId]);
+        expect(got.get(a.organizationId)?.map((r) => r.periodKey).sort()).toEqual(['2026-B3', '2026-B5']);
+        expect(got.has(b.organizationId)).toBe(false);
+        expect((await store.vatPeriods.handedOverOf([])).size).toBe(0);
+      });
+
       it('clientDeskCounts counts what arrived after the cutoff, every window answered', async () => {
         const store = await makeStore();
         const a = await client(store);

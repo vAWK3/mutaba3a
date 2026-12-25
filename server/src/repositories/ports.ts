@@ -10537,6 +10537,8 @@ export interface VatPeriodRepository {
   latestOf(organizationIds: readonly string[], options?: { yearly?: boolean }): Promise<Map<string, VatPeriodRecord>>;
   /** MUT-762: every CONFIRMED period of these profiles (one query); the desk picks each profile's latest by period end. */
   confirmedOf(organizationIds: readonly string[]): Promise<Map<string, VatPeriodRecord[]>>;
+  /** MUT-2527: every period of these profiles the client handed over and nobody took yet (CLIENT_DONE; one query, in no order), however old. */
+  handedOverOf(organizationIds: readonly string[]): Promise<Map<string, VatPeriodRecord[]>>;
   /** The client says all receipts are sent: OPEN or MORE_NEEDED becomes CLIENT_DONE; CLIENT_DONE again is `unchanged`; CONFIRMED is `state`. */
   markDone(input: { organizationId: string; periodKey: string; userId: string; at: Date; audit?: AuditEventInput[] }): Promise<VatDoneResult>;
   /** The accountant confirms or asks for more from any state but CONFIRMED. MORE_NEEDED sets the follow-up due and clears its sent mark; CONFIRMED clears the due. */

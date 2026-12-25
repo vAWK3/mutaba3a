@@ -537,7 +537,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
       summary: 'The month of hours an HR app filed to you for this client',
       description:
         'Read only by somebody who works through the access the month was filed to, may open the client’s payroll, and has no role in the business. Checked on every request. `access` is `hidden`, with nothing else, for an owner, co-owner, bookkeeper or submitter of the business who is also its accountant. An empty `items` means nothing is filed to you for the month: an accountant who is new gets none until the app files it again. Employees who were not filed are not listed.\n\n' +
-        'The figures are employees’ health data: show them, never store them. `Cache-Control: private, no-store`. Audited payroll.hours.viewed, once per person, client, month and UTC day. The business has no such route. MUT-2575 (ADR-780). Since 1.615.0-mut2575.',
+        'The figures are employees’ health data: show them, never store them. `Cache-Control: private, no-store`. Audited payroll.hours.viewed, once per person, client, month and UTC day. The business has no such route. MUT-2575 (ADR-780). Since 1.616.0-mut2575.',
       security: SESSION_ONLY,
       request: { params: ProfileIdParamSchema, query: HoursReadQuerySchema },
       responses: { 200: { description: 'The month, or `hidden`', content: { 'application/json': { schema: PayrollHoursAnswerSchema } } }, 402: errorResponse('ACCOUNTANT_PLAN_REQUIRED'), 404: errorResponse('Not one of your clients, not a client whose payroll you open, or off on this server (PAYROLL_HOURS)'), 422: errorResponse('VALIDATION_FAILED: `month` is not YYYY-MM') },

@@ -576,12 +576,14 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.290.0': 'ec544697f470db568805733432108f721cdaa292e464275fe3ca711c533e35c7',
   // MUT-2526 (epic MUT-2509): moment_shown and moment_answered gain notice_expense_sent and notice_approvals_cleared. The phone's fixture carries the same bytes.
   '2.291.0': '701893d32e3e138178c315380a46f201bd5f9427f18b5a67bc328bc3ef0ee35b',
+  // MUT-2527: the waiting filters vat and clients, across an accountant's clients.
+  '2.292.0': 'c5159349e18e5fc199c2ddf1994428564e7d12ec9b4683f076e28ebd938f2e08',
   // MUT-2574: office_payroll_access_changed (on), portal only.
-  '2.292.0': 'b962b63eef5d9893a1737d1652650db50a7446f7510a7e437b7a094049f869a0',
+  '2.293.0': '724917d8f2e1d0f31f4433346f61f88891eb78288e3f6c5b8f4dee6b3aace2e9',
   // MUT-2575 (epic MUT-1747): serverEvents payroll_hours_notice_sent {channel}; moment_shown and moment_answered gain push_payroll_hours_filed, notification_opened payroll_hours_filed. The phone's fixture must carry the same bytes.
-  '2.293.0': '9b3b3a103350794e48b70431fc69d7dff1fe85a4ec330b7f1067d207f67475de',
+  '2.294.0': 'd3292e34328c7d8fb044f815a2c5634fe9d11594a33e9f91dc45f5c5a5083f52',
   // MUT-2576 (epic MUT-1747): payroll_hours_viewed {employees band} and payroll_hours_employee_opened (portal), payroll_payslip_uploaded gains after_hours.
-  '2.294.0': '76142a249ce641f547a22d76c0c67fa1d85292fdc966029eabf6b45cf3b84dba',
+  '2.295.0': '54b5cefe37f69e88afb64701367f928cb95de3b6541d24e02c102dbab5886863',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
