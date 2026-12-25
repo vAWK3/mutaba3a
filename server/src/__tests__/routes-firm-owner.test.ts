@@ -92,11 +92,12 @@ describe('operator creation', () => {
 });
 
 /**
- * THE ONE EXCEPTION to "no owner-less organization". `POST /partner/v1/{provider}/profiles` is called by a partner app
- * (Mthool) with no person, so refusing it would break a live contract. The business waits for its person's first
- * sign-in; that person becomes the owner. Whether it may wait is Basel's call (MUT-2651 decision, MUT-2554).
+ * THE ONE EXCEPTION to "no owner-less organization", and a temporary one: it ends with MUT-2554. Today
+ * `POST /partner/v1/{provider}/profiles` is called by a partner app (Mthool) with no person, so refusing it would break a
+ * live contract; the first person to join becomes the owner. MUT-2554 has the person make their account and business
+ * during setup, and must remove this exception and this test.
  */
-describe('the exception: a business a partner app creates before its person signs in', () => {
+describe('the temporary exception (until MUT-2554): a business a partner app creates before its person signs in', () => {
   it('is accepted with no owner, then the first person to join owns it', async () => {
     const h = await delegatedHarness({ app: { partnerServiceTokens: { MTHOOL: 'mthool-service-token-with-32-characters!' } } });
     const res = await h.app.request('/partner/v1/MTHOOL/profiles', json({ externalTenantId: 't-1', displayName: 'Atelier' }, { 'x-service-token': 'mthool-service-token-with-32-characters!' }));
