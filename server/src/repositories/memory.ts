@@ -451,7 +451,7 @@ import { isGroupMember } from '../expenses/groups.js';
 import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
 import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, tallyMonths, STATEMENT_CAPTURE_SOURCE, MCP_CAPTURE_SOURCE, AGENT_REVIEW_MIME, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
-import { isFeature } from '../features.js';
+import { featureOfOffKey, isFeature, isGrantName, LISTED_FEATURES, SELF_GRANTED_BY } from '../features.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey, VENDOR_NAME_SCAN_CAP } from '../vendors/keys.js';
 import { todayIn, type IsoDate } from '../dates.js';
 import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf, moneyDateOf } from '../entries/merge.js';
@@ -744,6 +744,7 @@ export class MemoryLedgerStore implements LedgerStore {
    * shipped local format.
    */
   private readonly featureGrants = new Map<string, UserFeatureRecord>();
+  private readonly featureReasons = new Map<string, string | null>();
   /**
    * MUT-559 (ADR-245): accountant grants by id. Deliberately not in snapshot()/restore(): the portal's signed-out mode
    * has one person and no one to share with.
@@ -1275,7 +1276,7 @@ export class MemoryLedgerStore implements LedgerStore {
       };
       const items = page.map((u) => ({
         user: { ...u },
-        features: [...this.featureGrants.values()].filter((g) => g.userId === u.id && g.revokedAt === null && isFeature(g.feature)).map((g) => g.feature).sort(),
+        features: [...this.featureGrants.values()].filter((g) => g.userId === u.id && g.revokedAt === null && (LISTED_FEATURES as readonly string[]).includes(g.feature)).map((g) => g.feature).sort(),
         pilotGrants: pilotGrantsOf(u.id).map((g) => ({ cohort: g.cohort!, createdAt: g.createdAt, expiresAt: g.expiresAt, revokedAt: g.revokedAt, referredBy: referrer(g.referredByUserId) })),
         pilotWatchConsentAt: this.pilotWatchConsents.get(u.id) ?? null,
       }));
@@ -4410,16 +4411,17 @@ export class MemoryLedgerStore implements LedgerStore {
     // Review D2: only names the code knows; a retired name is simply off.
     activeFor: async (userId) =>
       [...this.featureGrants.values()]
-        .filter((g) => g.userId === userId && g.revokedAt === null && isFeature(g.feature))
+        .filter((g) => g.userId === userId && g.revokedAt === null && isGrantName(g.feature))
         .map((g) => g.feature)
         .sort(),
-    grant: async ({ userId, feature, grantedBy, at, audit }) => {
+    grant: async ({ userId, feature, grantedBy, reason, at, audit }) => {
       if (!this.people.has(userId)) throw new ForeignKeyViolation('user_feature_grants.userId');
       const key = `${userId}:${feature}`;
       const existing = this.featureGrants.get(key);
       if (existing && existing.revokedAt === null) return { grant: { ...existing }, granted: false };
       const grant: UserFeatureRecord = { userId, feature, grantedBy, grantedAt: at, revokedAt: null };
       this.featureGrants.set(key, grant);
+      this.featureReasons.set(key, reason ?? null);
       for (const event of audit) this.events.push({ id: randomUUID(), createdAt: at, ...event });
       return { grant: { ...grant }, granted: true };
     },
@@ -4435,17 +4437,38 @@ export class MemoryLedgerStore implements LedgerStore {
       if (agentGrantsRevoked > 0) this.pushEvents(agentGrants?.audit ?? [], at);
       return { revoked, agentGrantsRevoked };
     },
+    turnOff: async ({ userId, feature, by, reason, at, audit, agentGrants }) => {
+      if (!this.people.has(userId)) throw new ForeignKeyViolation('user_feature_grants.userId');
+      const key = `${userId}:${feature}`;
+      const existing = this.featureGrants.get(key);
+      const changed = !existing || existing.revokedAt !== null || existing.grantedBy === SELF_GRANTED_BY;
+      if (changed) {
+        this.featureGrants.set(key, { userId, feature, grantedBy: by, grantedAt: at, revokedAt: null });
+        this.featureReasons.set(key, reason);
+        this.pushEvents(audit, at);
+      }
+      const agentGrantsRevoked = agentGrants ? this.revokeOAuthGrantsWhere((g) => g.userId === userId && this.isAgentGrant(g), 'feature_revoked', at) : 0;
+      if (agentGrantsRevoked > 0) this.pushEvents(agentGrants?.audit ?? [], at);
+      return { changed, agentGrantsRevoked };
+    },
+    offs: async (userId) =>
+      [...this.featureGrants.entries()]
+        .filter(([, g]) => g.revokedAt === null && featureOfOffKey(g.feature) !== null && (userId === undefined || g.userId === userId))
+        .map(([key, g]) => ({ userId: g.userId, feature: g.feature, by: g.grantedBy, reason: this.featureReasons.get(key) ?? null, since: g.grantedAt }))
+        .sort((a, b) => a.since.getTime() - b.since.getTime() || a.feature.localeCompare(b.feature)),
     setAgentAccess: async ({ userId, on, at, audit, agentGrants }) => {
       if (!this.people.has(userId)) throw new ForeignKeyViolation('user_feature_grants.userId');
       const key = `${userId}:agent_access_off`;
       const existing = this.featureGrants.get(key);
       const held = existing !== undefined && existing.revokedAt === null;
       let changed = false;
-      if (on && existing && held) {
+      // MUT-2621: the person's switch lifts only what it set; an operator's off stays.
+      if (on && existing && held && existing.grantedBy === SELF_GRANTED_BY) {
         existing.revokedAt = at;
         changed = true;
       } else if (!on && !held) {
-        this.featureGrants.set(key, { userId, feature: 'agent_access_off', grantedBy: 'self', grantedAt: at, revokedAt: null });
+        this.featureGrants.set(key, { userId, feature: 'agent_access_off', grantedBy: SELF_GRANTED_BY, grantedAt: at, revokedAt: null });
+        this.featureReasons.set(key, null);
         changed = true;
       }
       if (changed) this.pushEvents(audit, at);
@@ -5535,7 +5558,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
   };
 
-  /** MUT-2651 (ADR-791): `settle_firm_owner` of the migration, over this store's rows. */
+  /** MUT-2651 (ADR-792): `settle_firm_owner` of the migration, over this store's rows. */
   private settleFirmOwner(organizationId: string): void {
     const org = this.orgs.get(organizationId);
     if (!org || !isUncreatedFirm(org)) return;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { firmOwnerAudit, isUncreatedFirm, rankFirmOwners, settledFirmOwner, type FirmOwnerCandidate } from '../firm-owner.js';
 
-/** MUT-2651 (ADR-791): who owns a firm nobody created. */
+/** MUT-2651 (ADR-792): who owns a firm nobody created. */
 
 const person = (userId: string, role: FirmOwnerCandidate['role'], day: number, over: Partial<FirmOwnerCandidate> = {}): FirmOwnerCandidate => ({
   userId,

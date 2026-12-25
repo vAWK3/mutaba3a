@@ -424,7 +424,7 @@ export function adminUserRoutes(options: AdminUserOptions): OpenAPIHono<AppEnv> 
       responses: {
         200: { description: 'Removed, or there was nothing to remove', content: { 'application/json': { schema: RemoveMembershipResponseSchema } } },
         404: notFound,
-        409: { description: 'The organization is a profile this user owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE), or a firm nobody created whose only member they are (LAST_OWNER, since 1.626.0-mut2651)', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        409: { description: 'The organization is a profile this user owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE), or a firm nobody created whose only member they are (LAST_OWNER, since 1.627.0-mut2651)', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
         ...adminErrors,
       },
     }),
@@ -438,7 +438,7 @@ export function adminUserRoutes(options: AdminUserOptions): OpenAPIHono<AppEnv> 
         throw ownedProfileConflict(owned, 'A user keeps the profiles they own; they cannot be revoked');
       }
       const membership = await store.memberships.find(user.id, organizationId);
-      // MUT-2651 (ADR-791): a firm nobody created is never emptied by the operator: it would be left with no owner.
+      // MUT-2651 (ADR-792): a firm nobody created is never emptied by the operator: it would be left with no owner.
       if (owned && membership && isUncreatedFirm(owned) && (await store.memberships.listByOrganization(organizationId)).length === 1) {
         throw new ApiError('CONFLICT', 'This is the firm’s only person; add another one first, so the firm keeps an owner', { reason: 'LAST_OWNER' });
       }

@@ -1,7 +1,7 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
-import { hasAgentAccess } from '../features.js';
+import { hasAgentAccess, isOff } from '../features.js';
 import { mcpResourceUrl, OAUTH_SCOPES, type OAuthScope } from '../oauth/protocol.js';
 import type { OAuthService } from '../oauth/service.js';
 import { clientTrust } from '../oauth/trust.js';
@@ -225,7 +225,9 @@ export function oauthConsentRoutes(options: { store: LedgerStore; service: OAuth
       const { agentGrantsRevoked } = await store.features.setAgentAccess({ userId: user.id, on, at, audit: rows(on ? AGENT_ACCESS_ON : AGENT_ACCESS_OFF), agentGrants: { audit } });
       // docs/analytics/events.json `serverEvents.agent_access_switched` (contract 2.136.0): the switch and the count, nothing else.
       c.get('serverEvents').info({ event: 'agent_access_switched', on, agents_disconnected: agentGrantsRevoked }, 'agent_access_switched');
-      return c.json({ on, agentGrantsRevoked }, 200);
+      // MUT-2621: an operator's off stays, so turning it on answers with what is true.
+      const now = on && !isOff(await store.features.activeFor(user.id), 'agent_access');
+      return c.json({ on: now, agentGrantsRevoked }, 200);
     },
   );
 

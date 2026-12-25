@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { todayFor } from '../../agreements/compose.js';
 import type { AttachmentStorage } from '../../attachments/storage.js';
-import { hasFeature } from '../../features.js';
+import { featureOnFor } from '../../features.js';
 import type { Logger } from '../../logger.js';
 import { profileOwnerOf } from '../../personal-profile.js';
 import { liveSenderFor } from '../../receipt-email/access.js';
@@ -139,7 +139,7 @@ async function withoutKnown(deps: InboundPipelineDeps, organizationId: string, d
 /** The person's door: the deploy flag, then their `email_receipts` grant unless ALL_PAID. */
 async function doorOpen(deps: InboundPipelineDeps, userId: string): Promise<boolean> {
   if (!deps.config.on) return false;
-  return deps.config.allPaid || hasFeature(deps.store, userId, 'email_receipts');
+  return featureOnFor(deps.store, userId, 'email_receipts', deps.config.allPaid);
 }
 
 function payerOf(organization: Organization, fallbackUserId: string): string {

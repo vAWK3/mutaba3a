@@ -6,7 +6,7 @@ import { entitlementsFor, memberProfilesForBilling, serializeEntitlement } from 
 import type { Entitlement } from '../../billing/entitlement.js';
 import { changeView } from '../../billing/plan-change.js';
 import { ApiError } from '../../errors.js';
-import { FEATURES } from '../../features.js';
+import { featureStates, holdsFeature, LISTED_FEATURES, type FeatureBoard } from '../../features.js';
 import { decodeOperatorCursor, encodeOperatorCursor, OPERATOR_LIST_DEFAULT_LIMIT, operatorQueryOf, pilotChipOf } from '../account-list.js';
 import { userSubjectKey } from '../../usage/subject.js';
 import type { Logger } from '../../logger.js';
@@ -34,6 +34,8 @@ export interface AccountActionOptions {
   sessions: Pick<SessionSettings, 'pepper' | 'portalOrigin'>;
   /** MUT-434 (D14): forced agent disconnects are noted here. Absent = nowhere. */
   reporter?: ErrorReporter;
+  /** MUT-2621: the server's feature switches, for the account view's `featureStates`. Only the operator routes read it. */
+  featureBoard?: FeatureBoard;
 }
 
 export type AccountAuditAction =
@@ -43,6 +45,8 @@ export type AccountAuditAction =
   | 'user.enabled'
   | 'user.feature_granted'
   | 'user.feature_revoked'
+  | 'user.feature_turned_off'
+  | 'user.feature_turned_on'
   | 'user.operator_granted'
   | 'user.operator_revoked'
   | 'user.agent_disconnected'
@@ -197,9 +201,10 @@ export function accountActions(options: AccountActionOptions) {
    */
   async function view(userId: string, at: Date) {
     const user = await mustGet(userId);
-    const [passkeys, features, activeSessionCount, agentGrants, members] = await Promise.all([
+    const [passkeys, held, offs, activeSessionCount, agentGrants, members] = await Promise.all([
       store.passkeys.listByUser(user.id),
       store.features.activeFor(user.id),
+      store.features.offs(user.id),
       store.sessions.countLiveForUser(user.id, at),
       store.oauth.listLiveGrants(user.id, at),
       memberProfilesForBilling(store, user.id),
@@ -227,10 +232,12 @@ export function accountActions(options: AccountActionOptions) {
       operatorSince: user.operatorAt?.toISOString() ?? null,
       passkeyCount: passkeys.length,
       passkeyLastUsedAt: latestUse(passkeys.map((p) => p.lastUsedAt)),
-      features,
+      // What they were given and still have (MUT-2621: the off rows are told by featureStates).
+      features: LISTED_FEATURES.filter((f) => holdsFeature(held, f)).sort(),
       activeSessionCount,
       agentGrantCount: agentGrants.length,
-      availableFeatures: [...FEATURES],
+      availableFeatures: [...LISTED_FEATURES],
+      featureStates: featureStates(options.featureBoard ?? { everyone: {}, unavailable: new Set() }, held, offs),
       profiles,
       signupDomain,
       acquisition,

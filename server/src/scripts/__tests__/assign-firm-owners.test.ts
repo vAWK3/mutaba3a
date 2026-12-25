@@ -5,7 +5,7 @@ import { PrismaLedgerStore } from '../../repositories/prisma.js';
 import { assignFirmOwners, reportLines } from '../assign-firm-owners.js';
 
 /**
- * MUT-2651 (ADR-791): the Postgres constraint trigger of migration `mut2651_firm_owner` and the one-time script. Other
+ * MUT-2651 (ADR-792): the Postgres constraint trigger of migration `mut2651_firm_owner` and the one-time script. Other
  * test files share the database, so every run here is narrowed to this test's own firms.
  */
 const url = process.env.MUTABA3A_TEST_DATABASE_URL;
@@ -86,6 +86,26 @@ if (!url) {
   });
 
   describe('assignFirmOwners', () => {
+    it('flags a pick the Team mirror would not make, and says whether that business is mirrored', async () => {
+      const mine = await legacy('Mirrored', [[day(9), 'OWNER'], [day(3), 'OWNER']]);
+      const earliest = mine.users[1]!;
+      const [firstById] = [...mine.users].sort((a, b) => a.localeCompare(b));
+      const run = await assignFirmOwners(db, { only: [mine.id], teamSourceOf: async () => 'MIRROR' });
+      expect(run.plans[0]).toMatchObject({ differsFromTeamPick: firstById !== earliest, team: 'MIRROR' });
+      const differs = firstById === earliest ? 0 : 1;
+      expect(reportLines(run.plans, false).join('\n')).toContain(`(first partner by user id): ${differs}; already mirrored: ${differs}`);
+    });
+
+    it('leaves a partner-made business that waits for its first sign-in, and lists it apart', async () => {
+      const id = await firm('Waiting');
+      await db.auditEvent.create({ data: { organizationId: id, actorType: 'SYSTEM', action: 'organization.provisioned_for_partner', entityType: 'organization', entityId: id } });
+      const run = await assignFirmOwners(db, { apply: true, only: [id] });
+      expect(run.assigned).toBe(0);
+      expect(run.plans[0]).toMatchObject({ owner: null, awaitingPartnerSignIn: true });
+      expect((await named(id)).firmOwnerUserId).toBeNull();
+      expect(reportLines(run.plans, true).join('\n')).toContain('waiting for their first sign-in (left as they are): 1');
+    });
+
     it('dry run writes nothing; apply assigns once with one audit row, and a second apply does nothing', async () => {
       const partners = await legacy('Partners', [[day(9), 'OWNER'], [day(3), 'OWNER'], [day(1), 'SUBMITTER']]);
       const noPartner = await legacy('No partner', [[day(2), 'BOOKKEEPER'], [day(2, 20), 'SUBMITTER']]);

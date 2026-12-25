@@ -107,7 +107,7 @@ export interface Organization {
   profileType: ProfileType | null;
   /** MUT-182: If-Match for PATCH /v1/profiles/{id}. */
   version: number;
-  /** MUT-2651 (ADR-791): the named owner of a firm nobody created (firm-owner.ts). Optional: absent reads null. */
+  /** MUT-2651 (ADR-792): the named owner of a firm nobody created (firm-owner.ts). Optional: absent reads null. */
   firmOwnerUserId?: string | null;
   /** MUT-2651: false only on a firm the one-time script still has to name. Optional: absent reads true. */
   firmOwnerAuto?: boolean;
@@ -5956,6 +5956,16 @@ export interface UserFeatureRecord {
   revokedAt: Date | null;
 }
 
+/** MUT-2621: one feature turned off for one person: by whom (`self`: their own switch), why and since when. */
+export interface FeatureOffRecord {
+  userId: string;
+  /** The `_off` name. */
+  feature: string;
+  by: string;
+  reason: string | null;
+  since: Date;
+}
+
 export interface FeatureHolderRecord {
   userId: string;
   email: string;
@@ -5970,7 +5980,16 @@ export interface FeaturesRepository {
    * when something changed. `granted: false` = it was already on (the row keeps its first `grantedAt`); two racing
    * grants change it once (eng review C3). Throws ForeignKeyViolation for an unknown user.
    */
-  grant(input: { userId: string; feature: string; grantedBy: string; at: Date; audit: AuditEventInput[] }): Promise<{ grant: UserFeatureRecord; granted: boolean }>;
+  grant(input: { userId: string; feature: string; grantedBy: string; reason?: string; at: Date; audit: AuditEventInput[] }): Promise<{ grant: UserFeatureRecord; granted: boolean }>;
+  /**
+   * MUT-2621: one transaction: turns a feature off for the person (`feature` is its `_off` name) with who and why,
+   * auditing only when something changed. A row the person set with their own switch becomes the operator's, so their
+   * switch can't lift it. With `agentGrants`, the person's agents are disconnected in the same transaction. Nothing else
+   * is touched: no grant and no data is removed.
+   */
+  turnOff(input: { userId: string; feature: string; by: string; reason: string; at: Date; audit: AuditEventInput[]; agentGrants?: { audit: AuditEventInput[] } }): Promise<{ changed: boolean; agentGrantsRevoked: number }>;
+  /** MUT-2621: the features turned off now, oldest first: one person's, or everyone's. */
+  offs(userId?: string): Promise<FeatureOffRecord[]>;
   /**
    * One transaction: turns the flag off at `at`, auditing only when it was on. With `agentGrants` (MUT-434 AC7, OV10:
    * revoking `agent_access`), every live OAuth grant the person holds is revoked (`feature_revoked`) in the same

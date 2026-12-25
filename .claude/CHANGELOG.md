@@ -1,8 +1,14 @@
-## 2026-12-26 - Every firm has one owner (MUT-2651, ADR-791)
+## 2026-12-26 - Every firm has one owner (MUT-2651, ADR-792)
 - Why: firms made by an operator or Malafat had no owner, so nobody could be told apart from the other partners.
-- Changed: `firmOwnerUserId`, kept by a database trigger; operator creation needs an owner; `npm run owners:assign` (dry run by default) names one on older firms. API 1.626.0-mut2651: `ownerEmail` on admin create, `firmOwnerUserId` on admin organizations, `keptOnAccountClose` on profiles.
+- Changed: `firmOwnerUserId`, kept by a database trigger; operator creation needs an owner; `npm run owners:assign` (dry run by default) names one on older firms. API 1.627.0-mut2651: `ownerEmail` on admin create, `firmOwnerUserId` on admin organizations, `keptOnAccountClose` on profiles.
 - Migration `20261226000000_mut2651_firm_owner` (additive). The script has not run anywhere but a local test database.
 - Files: server/{prisma,src/{firm-owner.ts,co-owners.ts,routes/admin*,repositories/**,scripts/{assign-firm-owners,provision}.ts}}, src/hosted/data/closeAccount.ts, docs
+
+## 2026-12-26 - One list of a person's features, off per person with why, and kept-off records (MUT-2621)
+- Why: Basel, 2026-12-25: features are on by default, can be turned off for one person, and what is left off reminds after 7 days.
+- Changed: `FEATURE_REGISTRY` (server/src/features.ts) says what each name is; a `<feature>_off` row turns a feature off for one person and every gate reads it (the old `invoice_inbox_off` / `agent_access_off` rows already had this shape). The operator list shows whether each is really on and why, and asks a reason both ways. No data is deleted.
+- API 1.626.0-mut2621: `PUT /v1/operator/accounts/{userId}/features/{feature}/state {on, reason}` replaces the operator PUT/DELETE pair (the admin-token routes stay); the account view adds `featureStates`. Migration `20261226100000_mut2621_feature_off_reason` (nullable `reason`). No switch value changed.
+- Not done: nothing sends the 7-day reminder yet (`operator/kept-off.ts` computes what is due); where it goes is Basel's choice. QA `portal-selfservice.operator.feature-switches` written, not run.
 
 ## 2026-12-25 - The bell says what happened with the money, with Mark all read (MUT-2619, ADR-790)
 - Why: the bell was a column of identical "Receipts read" rows.

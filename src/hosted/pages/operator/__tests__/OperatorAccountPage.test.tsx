@@ -30,6 +30,11 @@ const operator = (locale: 'en' | 'ar' = 'en'): Me => {
 };
 const OPERATOR_ID = operator().user.id;
 
+/** MUT-2621: one row of the account view's `featureStates`. */
+function state(feature: string, why: string, extra: Record<string, unknown> = {}) {
+  return { feature, on: why === 'them' || why === 'everyone', why, everyone: why === 'everyone', since: null, reason: null, ...extra };
+}
+
 const account = (overrides: Partial<OperatorAccount> = {}): OperatorAccount => ({
   id: SARA,
   email: 'sara@studio.example',
@@ -48,6 +53,7 @@ const account = (overrides: Partial<OperatorAccount> = {}): OperatorAccount => (
   activeSessionCount: 2,
   agentGrantCount: 1,
   availableFeatures: ['agent_access'],
+  featureStates: [state('agent_access', 'not_given')],
   signupDomain: null,
   planHistory: [],
   profiles: [
@@ -135,13 +141,10 @@ function portal({
         },
       ]),
     ),
-    [`PUT /v1/operator/accounts/${current.id}/features/agent_access`]: () => {
-      current = { ...current, features: ['agent_access'] };
-      return ok({ feature: 'agent_access', grantedAt: NOW.toISOString(), granted: true });
-    },
-    [`DELETE /v1/operator/accounts/${current.id}/features/agent_access`]: () => {
-      current = { ...current, features: [] };
-      return ok({ feature: 'agent_access', revoked: true });
+    [`PUT /v1/operator/accounts/${current.id}/features/agent_access/state`]: () => {
+      const on = !current.features.includes('agent_access');
+      current = { ...current, features: on ? ['agent_access'] : [], featureStates: [state('agent_access', on ? 'them' : 'not_given')] };
+      return ok({ feature: 'agent_access', on, changed: true });
     },
     'POST /v1/operator/step-up/options': () => ok(CHALLENGE),
     'POST /v1/operator/step-up': () => ok({ stepUpUntil: FRESH }),
@@ -261,27 +264,29 @@ describe('the account page (design 5A, 4A)', () => {
   });
 
   it('the operator’s own feature switch works, through the step-up (the E10 amendment)', async () => {
-    const own = account({ id: OPERATOR_ID, operator: true, availableFeatures: ['agent_access', 'accountant_access'] });
+    const own = account({ id: OPERATOR_ID, operator: true, availableFeatures: ['agent_access', 'accountant_access'], featureStates: [state('accountant_access', 'not_given')] });
     const { user, api } = portal({
       view: own,
       path: `/operator/accounts/${OPERATOR_ID}`,
       stepUpUntil: STALE,
-      extra: { [`PUT /v1/operator/accounts/${OPERATOR_ID}/features/accountant_access`]: () => ok({ feature: 'accountant_access', grantedAt: NOW.toISOString(), granted: true }) },
+      extra: { [`PUT /v1/operator/accounts/${OPERATOR_ID}/features/accountant_access/state`]: () => ok({ feature: 'accountant_access', on: true, changed: true }) },
     });
     const flag = (await features()).getByRole('switch', { name: /Accountant access/ });
     expect(flag).toHaveTextContent('They can invite an accountant and make share links.');
     expect(flag).not.toHaveAttribute('aria-disabled');
     await user.click(flag);
-    await waitFor(() => expect(api.count(`PUT /v1/operator/accounts/${OPERATOR_ID}/features/accountant_access`)).toBe(1));
+    await user.type(screen.getByRole('textbox', { name: 'Reason' }), 'Trying it');
+    await user.click(screen.getByRole('button', { name: 'Turn on with passkey' }));
+    await waitFor(() => expect(api.count(`PUT /v1/operator/accounts/${OPERATOR_ID}/features/accountant_access/state`)).toBe(1));
     expect(browser.startAuthentication).toHaveBeenCalledTimes(1);
     expect(api.count('POST /v1/operator/step-up')).toBe(1);
   });
 
   // MUT-1354 (epic MUT-1351, ADR-469): the operator's 90-day trial lift is one more named switch.
   it('shows the “Trial up to 90 days” switch with its own words', async () => {
-    portal({ view: account({ availableFeatures: ['agent_access', 'trial_cap_90'] }) });
+    portal({ view: account({ featureStates: [state('agent_access', 'not_given'), state('trial_cap_90', 'not_given')] }) });
     expect(await screen.findByText('Trial up to 90 days')).toBeInTheDocument();
-    expect(screen.getByText('Their accountant can extend the trial to 90 days.')).toBeInTheDocument();
+    expect(screen.getByText(/^Their accountant can extend the trial to 90 days\./)).toBeInTheDocument();
     expect(screen.queryByText('Trial cap 90')).not.toBeInTheDocument();
   });
 
@@ -289,7 +294,7 @@ describe('the account page (design 5A, 4A)', () => {
   it('a partner’s features show the partner terms line: accepted with the date, or not accepted', async () => {
     const partner = (terms: { version: string; acceptedAt: string; current: boolean } | null) => ({ referral: null, partner: { active: true, link: null, counts: { signedUp: 0, paying: 0, expired: 0, void: 0 }, terms } });
     const first = portal({
-      view: account({ features: ['partner_program'], availableFeatures: ['agent_access', 'partner_program'] }),
+      view: account({ features: ['partner_program'], featureStates: [state('partner_program', 'them')] }),
       extra: { [`GET /v1/operator/accounts/${SARA}/partner`]: () => ok(partner({ version: '2026-12-02', acceptedAt: '2026-12-05T10:00:00.000Z', current: true })) },
     });
     expect(await screen.findByText(/Partner terms accepted/)).toBeInTheDocument();
@@ -298,7 +303,7 @@ describe('the account page (design 5A, 4A)', () => {
 
   it('a partner who has not accepted reads “not accepted”; an account without the flag asks nothing', async () => {
     const { api } = portal({
-      view: account({ features: ['partner_program'], availableFeatures: ['agent_access', 'partner_program'] }),
+      view: account({ features: ['partner_program'], featureStates: [state('partner_program', 'them')] }),
       extra: { [`GET /v1/operator/accounts/${SARA}/partner`]: () => ok({ referral: null, partner: { active: true, link: null, counts: { signedUp: 0, paying: 0, expired: 0, void: 0 }, terms: null } }) },
     });
     expect(await screen.findByText('Partner terms not accepted')).toBeInTheDocument();
@@ -528,35 +533,71 @@ describe('billing grants (MUT-462, design 14A)', () => {
 });
 
 describe('feature flags (MUT-462, design 15A)', () => {
-  it('one switch per flag the server has; turning one on acts at once', async () => {
+  const claude = () => within(screen.getByRole('region', { name: 'Features' })).getByRole('switch', { name: /Connect Claude/ });
+  const stateUrl = `PUT /v1/operator/accounts/${SARA}/features/agent_access/state`;
+
+  it('turning one on asks why first, then sends it on with the reason', async () => {
     const { user, api } = portal();
-    const flag = (await features()).getByRole('switch', { name: /Connect Claude/ });
-    expect(flag).toHaveAttribute('aria-checked', 'false');
-    expect(flag).toHaveTextContent('They can connect their own Claude');
-    await user.click(flag);
-    await waitFor(() => expect((within(screen.getByRole('region', { name: 'Features' })).getByRole('switch', { name: /Connect Claude/ }))).toHaveAttribute('aria-checked', 'true'));
-    expect(api.count(`PUT /v1/operator/accounts/${SARA}/features/agent_access`)).toBe(1);
-    expect(screen.queryByRole('group')).toBeNull();
+    await features();
+    expect(claude()).toHaveAttribute('aria-checked', 'false');
+    expect(claude()).toHaveTextContent('They can connect their own Claude');
+    await user.click(claude());
+    expect(screen.getByText(sentence('sara@studio.example gets Connect Claude.'))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Turn on' }));
+    expect(screen.getByText('Enter the reason.')).toBeInTheDocument();
+    expect(api.count(stateUrl)).toBe(0);
+    await user.type(screen.getByRole('textbox', { name: 'Reason' }), 'Asked for it');
+    await user.click(screen.getByRole('button', { name: 'Turn on' }));
+    await waitFor(() => expect(claude()).toHaveAttribute('aria-checked', 'true'));
+    expect(api.count(stateUrl)).toBe(1);
   });
 
   it('turning one off confirms in the row first, saying what goes with it', async () => {
-    const { user, api } = portal({ view: account({ features: ['agent_access'] }) });
-    await user.click((await features()).getByRole('switch', { name: /Connect Claude/ }));
+    const { user, api } = portal({ view: account({ features: ['agent_access'], featureStates: [state('agent_access', 'them')] }) });
+    await features();
+    expect(claude()).toHaveTextContent('On for them');
+    await user.click(claude());
     expect(screen.getByText(sentence('sara@studio.example loses Claude access, and any Claude they connected is disconnected now.'))).toBeInTheDocument();
-    expect(api.count(`DELETE /v1/operator/accounts/${SARA}/features/agent_access`)).toBe(0);
+    expect(api.count(stateUrl)).toBe(0);
+    await user.type(screen.getByRole('textbox', { name: 'Reason' }), 'Misused');
     await user.click(screen.getByRole('button', { name: 'Turn off' }));
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Features' })).getByRole('switch', { name: /Connect Claude/ })).toHaveAttribute('aria-checked', 'false'));
-    expect(api.count(`DELETE /v1/operator/accounts/${SARA}/features/agent_access`)).toBe(1);
+    await waitFor(() => expect(claude()).toHaveAttribute('aria-checked', 'false'));
+    expect(api.count(stateUrl)).toBe(1);
   });
 
-  it('a refusal the server explains shows under the switch, which stays off', async () => {
+  it('says why each one is on or off: for everyone, turned off with its reason, or by them (inert)', async () => {
+    const { user } = portal({
+      view: account({
+        featureStates: [
+          state('saved_items', 'everyone'),
+          state('budget', 'turned_off', { everyone: true, since: '2026-10-20T10:00:00.000Z', reason: 'Too early' }),
+          state('agent_access', 'turned_off_by_them'),
+        ],
+      }),
+    });
+    const rows = await features();
+    expect(rows.getByRole('switch', { name: /Saved items/ })).toHaveTextContent('On for everyone');
+    const budget = rows.getByRole('switch', { name: /Budget/ });
+    expect(budget).toHaveAttribute('aria-checked', 'false');
+    expect(budget).toHaveTextContent('Turned off');
+    expect(budget).toHaveTextContent('Too early');
+    expect(claude()).toHaveAttribute('aria-disabled', 'true');
+    await user.click(claude());
+    expect(screen.queryByRole('textbox', { name: 'Reason' })).toBeNull();
+  });
+
+  it('a refusal the server explains shows in the row, and the switch stays off', async () => {
     const { user } = portal({
       view: account({ status: 'PENDING_REVIEW' }),
-      extra: { [`PUT /v1/operator/accounts/${SARA}/features/agent_access`]: () => fail(409, 'CONFLICT', { reason: 'USER_PENDING_REVIEW' }) },
+      extra: { [`PUT /v1/operator/accounts/${SARA}/features/agent_access/state`]: () => fail(409, 'CONFLICT', { reason: 'USER_PENDING_REVIEW' }) },
     });
-    await user.click((await features()).getByRole('switch', { name: /Connect Claude/ }));
+    await features();
+    await user.click(claude());
+    await user.type(screen.getByRole('textbox', { name: 'Reason' }), 'Asked for it');
+    await user.click(screen.getByRole('button', { name: 'Turn on' }));
     expect(await screen.findByText('This signup is waiting for review. Approve it first.')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Features' })).getByRole('switch', { name: /Connect Claude/ })).toHaveAttribute('aria-checked', 'false');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(claude()).toHaveAttribute('aria-checked', 'false');
   });
 
   it('reads in Arabic: الدفع and الميزات, with the flag named ربط Claude', async () => {

@@ -213,7 +213,7 @@ model Organization {
   owner                   User?        @relation("OwnedProfiles", fields: [ownerUserId], references: [id], onDelete: Restrict)
   /// MUT-182: set exactly when ownerUserId is (CHECK); picks the expense preset.
   profileType             ProfileType?
-  /// MUT-2651 (ADR-791): the named owner of a firm nobody created (both owner columns above null). Says who the owner
+  /// MUT-2651 (ADR-792): the named owner of a firm nobody created (both owner columns above null). Says who the owner
   /// is, grants nothing. Kept by the `memberships` constraint trigger (migration mut2651_firm_owner).
   firmOwnerUserId         String?      @db.Uuid
   firmOwner               User?        @relation("NamedFirmOwners", fields: [firmOwnerUserId], references: [id], onDelete: SetNull)
@@ -2952,6 +2952,8 @@ model UserFeatureGrant {
   grantedAt DateTime
   /// Set while the flag is off; null while it is on.
   revokedAt DateTime?
+  /// MUT-2621: why an operator set the row (a feature turned off, or given with a reason).
+  reason    String?   @db.VarChar(500)
 
   @@unique([userId, feature])
   @@index([feature])

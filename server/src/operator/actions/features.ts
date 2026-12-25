@@ -1,5 +1,5 @@
 import { ApiError } from '../../errors.js';
-import { isFeature, type Feature } from '../../features.js';
+import { FEATURE_REGISTRY, isFeature, isListedEntry, isOff, offKey, openToEveryone, SELF_GRANTED_BY, type Feature, type FeatureBoard } from '../../features.js';
 import type { Logger } from '../../logger.js';
 import { NOOP_REPORTER, type ErrorReporter } from '../../observability/reporter.js';
 import { ForeignKeyViolation } from '../../repositories/memory.js';
@@ -53,6 +53,16 @@ export function featureActions(options: FeatureActionOptions) {
     return organizationIds;
   }
 
+  async function afterGrant(userId: string, feature: Feature, ctx: ActionContext): Promise<void> {
+    if (!options.onGranted) return;
+    try {
+      await options.onGranted(userId, feature);
+    } catch {
+      logger.warn({ requestId: ctx.requestId, userId, feature, code: 'feature_grant_hook_failed' }, 'feature granted; its follow-up failed');
+      reporter.captureMessage('warning', 'Feature grant follow-up failed', { feature });
+    }
+  }
+
   /** On, idempotently: a second grant changes nothing and keeps the first grantedAt. */
   async function grant(userId: string, name: string, ctx: ActionContext) {
     const feature = featureOf(name);
@@ -71,14 +81,7 @@ export function featureActions(options: FeatureActionOptions) {
         audit: accountAudit(ctx, organizationIds, user.id, 'user.feature_granted', { feature }),
       }),
     );
-    if (options.onGranted) {
-      try {
-        await options.onGranted(user.id, feature);
-      } catch {
-        logger.warn({ requestId: ctx.requestId, userId: user.id, feature, code: 'feature_grant_hook_failed' }, 'feature granted; its follow-up failed');
-        reporter.captureMessage('warning', 'Feature grant follow-up failed', { feature });
-      }
-    }
+    await afterGrant(user.id, feature, ctx);
     return { feature, grantedAt: record.grantedAt.toISOString(), granted };
   }
 
@@ -101,5 +104,54 @@ export function featureActions(options: FeatureActionOptions) {
     return { feature, revoked };
   }
 
-  return { grant, revoke };
+  /**
+   * MUT-2621: the operator's one switch for a person, with why. Off: where the feature is open to everyone, an off row
+   * (every server gate reads it); otherwise the grant goes. On: lifts the operator's off row, and gives the feature
+   * where it isn't open to everyone. Their own Claude switch is theirs. Nothing is deleted.
+   */
+  async function set(userId: string, name: string, input: { on: boolean; reason: string }, board: FeatureBoard, ctx: ActionContext) {
+    const feature = featureOf(name);
+    if (!isListedEntry(FEATURE_REGISTRY[feature])) throw new ApiError('VALIDATION_FAILED', `Not a feature to turn on or off: ${name}`, { field: 'feature' });
+    const user = await accounts.mustGet(userId);
+    if (user.status === 'PENDING_REVIEW') {
+      throw new ApiError('CONFLICT', 'This signup is waiting for review; approve it first', { reason: 'USER_PENDING_REVIEW' });
+    }
+    const everyone = openToEveryone(feature, board.everyone);
+    const { reason } = input;
+    const agentGrants = (organizationIds: string[]) => (feature === 'agent_access' ? { agentGrants: { audit: accountAudit(ctx, organizationIds, user.id, 'user.agent_disconnected', { reason: 'feature_revoked' }) } } : {});
+    const held = await store.features.activeFor(user.id);
+    let changed = false;
+    let agentsDisconnected = 0;
+    if (!input.on) {
+      const action = everyone ? 'user.feature_turned_off' : 'user.feature_revoked';
+      const organizationIds = await profilesToAudit(user.id, action, ctx);
+      const audit = accountAudit(ctx, organizationIds, user.id, action, { feature, reason });
+      const result = await goneIsNotFound(async () => {
+        if (everyone) return store.features.turnOff({ userId: user.id, feature: offKey(feature), by: byLabelOf(ctx.actor, TOKEN_GRANTED_BY), reason, at: ctx.at, audit, ...agentGrants(organizationIds) });
+        const { revoked, agentGrantsRevoked } = await store.features.revoke({ userId: user.id, feature, at: ctx.at, audit, ...agentGrants(organizationIds) });
+        return { changed: revoked, agentGrantsRevoked };
+      });
+      changed = result.changed;
+      agentsDisconnected = result.agentGrantsRevoked;
+    } else {
+      if (isOff(held, feature)) {
+        const row = (await store.features.offs(user.id)).find((o) => o.feature === offKey(feature));
+        if (row?.by === SELF_GRANTED_BY) throw new ApiError('CONFLICT', 'They turned this off themselves', { reason: 'TURNED_OFF_BY_PERSON' });
+        const organizationIds = await profilesToAudit(user.id, 'user.feature_turned_on', ctx);
+        changed = (await store.features.revoke({ userId: user.id, feature: offKey(feature), at: ctx.at, audit: accountAudit(ctx, organizationIds, user.id, 'user.feature_turned_on', { feature, reason }) })).revoked;
+      }
+      if (!everyone && !held.includes(feature)) {
+        const organizationIds = await profilesToAudit(user.id, 'user.feature_granted', ctx);
+        const { granted } = await goneIsNotFound(() =>
+          store.features.grant({ userId: user.id, feature, grantedBy: byLabelOf(ctx.actor, TOKEN_GRANTED_BY), reason, at: ctx.at, audit: accountAudit(ctx, organizationIds, user.id, 'user.feature_granted', { feature, reason }) }),
+        );
+        await afterGrant(user.id, feature, ctx);
+        changed = changed || granted;
+      }
+    }
+    if (agentsDisconnected > 0) reporter.captureMessage('info', 'OAuth grants revoked', { reason: 'feature_revoked', count: String(agentsDisconnected) });
+    return { feature, on: input.on, changed };
+  }
+
+  return { grant, revoke, set };
 }

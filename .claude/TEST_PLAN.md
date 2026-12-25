@@ -1,4 +1,4 @@
-## MUT-2651 (2026-12-26): every firm has one owner (ADR-791)
+## MUT-2651 (2026-12-26): every firm has one owner (ADR-792)
 - `firm-owner.test.ts`: the rule. `routes-firm-owner.test.ts`: each way in (memory). `scripts/__tests__/assign-firm-owners.test.ts`: the database trigger and the one-time script (Postgres, test:db).
 - Release QA: none; nothing new on screen. The script runs in production only on Basel's command.
 

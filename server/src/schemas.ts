@@ -96,7 +96,7 @@ export const OrganizationSchema = z
 
 /** MUT-300 (ADR-099): the organization as the admin routes answer it. MUT-960 removed its firm block (the flag is retired). */
 export const AdminOrganizationSchema = OrganizationSchema.extend({
-  /** MUT-2651 (ADR-791): the named owner of a firm nobody created; null on every profile a person created, and on a firm still without one. */
+  /** MUT-2651 (ADR-792): the named owner of a firm nobody created; null on every profile a person created, and on a firm still without one. */
   firmOwnerUserId: z.string().uuid().nullable(),
 }).openapi('AdminOrganization');
 
@@ -253,7 +253,7 @@ export const CreateOrganizationRequestSchema = z
       .optional(),
     defaultCurrency: CurrencySchema,
     timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }),
-    ownerEmail: z.string().email().optional().openapi({ description: 'MUT-2651 (ADR-791): the active account that owns the new firm. Required: without it 422 reason OWNER_REQUIRED, and an address with no active account is 422 reason OWNER_NOT_FOUND. The person joins as OWNER. Since 1.626.0-mut2651.' }),
+    ownerEmail: z.string().email().optional().openapi({ description: 'MUT-2651 (ADR-792): the active account that owns the new firm. Required: without it 422 reason OWNER_REQUIRED, and an address with no active account is 422 reason OWNER_NOT_FOUND. The person joins as OWNER. Since 1.627.0-mut2651.' }),
   })
   .openapi('CreateOrganizationRequest');
 
@@ -1697,8 +1697,8 @@ export const HostedProfileSchema = z
       .array(z.object({ userId: z.string().uuid(), name: z.string().nullable(), email: z.string(), creator: z.boolean() }).openapi('ProfileOwner'))
       .nullable(),
     /**
-     * MUT-2651 (ADR-791): sent (true) to the owners of a firm nobody created in MTB3A, where `creator` marks its named
-     * owner. Closing that owner's account never deletes it. Additive since 1.626.0-mut2651.
+     * MUT-2651 (ADR-792): sent (true) to the owners of a firm nobody created in MTB3A, where `creator` marks its named
+     * owner. Closing that owner's account never deletes it. Additive since 1.627.0-mut2651.
      */
     keptOnAccountClose: z.boolean().optional(),
     /**
@@ -2642,6 +2642,14 @@ export const OperatorMarkResponseSchema = z
 export const FeatureRevokeResponseSchema = z
   .object({ feature: z.string(), /** False when it was already off. */ revoked: z.boolean() })
   .openapi('FeatureRevokeResponse');
+
+export const OperatorFeatureStateRequestSchema = z
+  .object({ on: z.boolean(), reason: z.string().trim().min(1).max(500).openapi({ description: 'Why, kept with the row and in the audit log.' }) })
+  .openapi('OperatorFeatureStateRequest');
+
+export const OperatorFeatureStateResponseSchema = z
+  .object({ feature: z.string(), on: z.boolean(), changed: z.boolean() })
+  .openapi('OperatorFeatureStateResponse');
 
 export const FeatureHoldersSchema = z
   .object({
@@ -3597,6 +3605,18 @@ export const OperatorAccountSchema = UserSummarySchema.extend({
   agentGrantCount: z.number().int().min(0),
   /** MUT-462 (15A): every flag there is (features.ts), so the console lists them without a copy of its own. */
   availableFeatures: z.array(z.string()),
+  /** MUT-2621: each listed feature for this person: whether it is really on, and why. */
+  featureStates: z.array(
+    z.object({
+      feature: z.string(),
+      on: z.boolean(),
+      why: z.enum(['everyone', 'them', 'turned_off', 'turned_off_by_them', 'not_given', 'unavailable']),
+      everyone: z.boolean(),
+      /** When it was turned off for them. */
+      since: z.string().datetime().nullable(),
+      reason: z.string().nullable(),
+    }),
+  ),
   profiles: z.array(
     z.object({
       id: z.string().uuid(),

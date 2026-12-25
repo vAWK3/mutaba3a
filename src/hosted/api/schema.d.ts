@@ -60846,7 +60846,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description The organization is a profile this user owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE), or a firm nobody created whose only member they are (LAST_OWNER, since 1.626.0-mut2651) */
+                /** @description The organization is a profile this user owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE), or a firm nobody created whose only member they are (LAST_OWNER, since 1.627.0-mut2651) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -65705,7 +65705,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/operator/accounts/{userId}/features/{feature}": {
+    "/v1/operator/accounts/{userId}/features/{feature}/state": {
         parameters: {
             query?: never;
             header?: never;
@@ -65713,7 +65713,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Turn a feature on for the person, your own account included (idempotent; a second grant keeps the first grantedAt) (MUT-462, MUT-527) */
+        /**
+         * Turn a feature on or off for the person, with why, your own account included (MUT-462, MUT-527, MUT-2621)
+         * @description Off: where the feature is open to everyone, it is turned off for this person and every one of its routes answers them as if it were off; otherwise their grant is removed. On: lifts that, and grants it where it is not open to everyone. No data is deleted. Audited with the reason. Idempotent. Agent access off disconnects every agent.
+         */
         put: {
             parameters: {
                 query?: never;
@@ -65724,15 +65727,19 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorFeatureStateRequest"];
+                };
+            };
             responses: {
-                /** @description The flag is on */
+                /** @description The switch now; `changed` false when it already was */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["FeatureGrantResponse"];
+                        "application/json": components["schemas"]["OperatorFeatureStateResponse"];
                     };
                 };
                 /** @description Not signed in */
@@ -65762,7 +65769,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT: details.reason USER_PENDING_REVIEW (a flag for a waiting signup) */
+                /** @description CONFLICT: details.reason USER_PENDING_REVIEW (a waiting signup) or TURNED_OFF_BY_PERSON (their own Claude switch) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -65783,75 +65790,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Turn a feature off for the person, your own account included (idempotent); agent access off disconnects every agent (MUT-462, MUT-527) */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    userId: string;
-                    feature: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The flag is off */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["FeatureRevokeResponse"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description Not an operator, or NOT_FOUND with details.reason ACCOUNT_NOT_FOUND: no such account */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description CONFLICT: details.reason USER_PENDING_REVIEW (a flag for a waiting signup) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description Unknown feature (VALIDATION_FAILED, details.field feature) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-            };
-        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -107966,7 +107905,7 @@ export interface components {
             timezone: string;
             /**
              * Format: email
-             * @description MUT-2651 (ADR-791): the active account that owns the new firm. Required: without it 422 reason OWNER_REQUIRED, and an address with no active account is 422 reason OWNER_NOT_FOUND. The person joins as OWNER. Since 1.626.0-mut2651.
+             * @description MUT-2651 (ADR-792): the active account that owns the new firm. Required: without it 422 reason OWNER_REQUIRED, and an address with no active account is 422 reason OWNER_NOT_FOUND. The person joins as OWNER. Since 1.627.0-mut2651.
              */
             ownerEmail?: string;
         };
@@ -109197,6 +109136,16 @@ export interface components {
             activeSessionCount: number;
             agentGrantCount: number;
             availableFeatures: string[];
+            featureStates: {
+                feature: string;
+                on: boolean;
+                /** @enum {string} */
+                why: "everyone" | "them" | "turned_off" | "turned_off_by_them" | "not_given" | "unavailable";
+                everyone: boolean;
+                /** Format: date-time */
+                since: string | null;
+                reason: string | null;
+            }[];
             profiles: {
                 /** Format: uuid */
                 id: string;
@@ -109302,6 +109251,16 @@ export interface components {
         RevokeEntitlementGrantResponse: {
             grant: components["schemas"]["EntitlementGrant"];
             revoked: boolean;
+        };
+        OperatorFeatureStateResponse: {
+            feature: string;
+            on: boolean;
+            changed: boolean;
+        };
+        OperatorFeatureStateRequest: {
+            on: boolean;
+            /** @description Why, kept with the row and in the audit log. */
+            reason: string;
         };
         OperatorMoneyOwner: {
             /** Format: uuid */

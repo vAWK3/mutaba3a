@@ -1,4 +1,4 @@
-import { hasFeature } from '../features.js';
+import { featureOnFor } from '../features.js';
 import { getStartedFactsOf } from '../get-started/facts.js';
 import { getStartedSteps } from '../get-started/steps.js';
 import type { UsedFeature } from '../moments/ladder.js';
@@ -54,6 +54,6 @@ export async function guideFeaturesOf(store: LedgerStore, userId: string, now: D
     on.add('clients').add('bills');
     if (ownerInvites) on.add('coOwners');
   }
-  if (emailReceipts.on && (emailReceipts.allPaid || (await hasFeature(store, userId, 'email_receipts')))) on.add('emailReceipts');
+  if (emailReceipts.on && (await featureOnFor(store, userId, 'email_receipts', emailReceipts.allPaid))) on.add('emailReceipts');
   return on;
 }

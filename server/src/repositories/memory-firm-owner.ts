@@ -1,7 +1,7 @@
 import type { MembershipRecord } from './ports.js';
 
 /**
- * MUT-2651 (ADR-791): the memory store's side of the `memberships_settle_firm_owner` constraint trigger. Every write to
+ * MUT-2651 (ADR-792): the memory store's side of the `memberships_settle_firm_owner` constraint trigger. Every write to
  * the memberships asks for its firm to be settled, once, after the writing call's own block has run (Postgres settles
  * at commit). A role changed in place says so with `changed`.
  */

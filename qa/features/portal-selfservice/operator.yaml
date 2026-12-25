@@ -267,26 +267,30 @@ features:
     tickets: [MUT-462]
     steps:
       - On a 375 px phone, open their account; the Features group lists Connect Claude, off
-      - Turn it on (confirming with the passkey)
-      - Turn it off and confirm
+      - Turn it on, giving a reason (confirming with the passkey)
+      - Turn it off with a reason
     expect:
-      - Turning it on needs no confirm beyond the passkey, and the switch reads on
+      - Turning it on asks why in the row, and the switch reads on
       - The CLI's holders of agent_access include the person
       - Turning it off says they lose Claude access and asks first, with no sideways scroll; after confirming the switch reads off and they are no longer a holder
-  - id: invoice-inbox-off
-    title: Switch one person's invoice inbox off, then back on
-    tickets: [MUT-1339]
+  - id: feature-switches
+    title: A person turned off the old way shows as turned off; turn them back on with a reason, then off again
+    tickets: [MUT-1339, MUT-2621]
     paths:
       - src/hosted/pages/operator/OperatorFeaturesSection.tsx
-      - server/src/income-invoices/gate.ts
+      - src/hosted/operator/featureNames.ts
+      - server/src/features.ts
+      - server/src/operator/actions/features.ts
+      - server/src/routes/operator.ts
       - server/src/routes/me.ts
     steps:
-      - On a 375 px phone, open their account; the Features group lists Invoice inbox off, off
-      - Turn it on (confirming with the passkey)
-      - Turn it off and confirm
+      - On a 375 px phone, open the account of a person whose invoice inbox was switched off
+      - Turn Invoice inbox on, give a reason and confirm with the passkey
+      - Turn it off again with a reason
     expect:
-      - The switch reads on and the CLI's holders of invoice_inbox_off include the person
-      - Turning it off asks first, with no sideways scroll; after confirming the switch reads off and they are no longer a holder
+      - There is one Invoice inbox row, off and reading Turned off, and no separate "off" row
+      - Turning it on asks why and then reads on; the old off row is no longer held
+      - Turning it off asks why and then reads off, with no sideways scroll
   - id: accountant-approval
     title: Approve a person to create client accounts, set a daily limit, then withdraw
     tickets: [MUT-764]

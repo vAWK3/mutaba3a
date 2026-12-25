@@ -6,7 +6,7 @@ import { delegatedHarness, lawyer, malafatFirm, type DelegatedHarness, type Mala
 import { ADMIN, json, person, read } from './helpers/oauth-agent.js';
 
 /**
- * MUT-2651 (ADR-791): every organization, business and firm has one owner. Each way in: operator creation, partner-app
+ * MUT-2651 (ADR-792): every organization, business and firm has one owner. Each way in: operator creation, partner-app
  * provisioning, Malafat's member sync and first sign-in, operator grant and revoke, team changes, leaving, account
  * closing, and what `/v1/me` says.
  */
@@ -91,8 +91,13 @@ describe('operator creation', () => {
   });
 });
 
-describe('a firm made without a person (partner provisioning, older firms)', () => {
-  it('has no owner until someone joins, then the first to join', async () => {
+/**
+ * THE ONE EXCEPTION to "no owner-less organization". `POST /partner/v1/{provider}/profiles` is called by a partner app
+ * (Mthool) with no person, so refusing it would break a live contract. The business waits for its person's first
+ * sign-in; that person becomes the owner. Whether it may wait is Basel's call (MUT-2651 decision, MUT-2554).
+ */
+describe('the exception: a business a partner app creates before its person signs in', () => {
+  it('is accepted with no owner, then the first person to join owns it', async () => {
     const h = await delegatedHarness({ app: { partnerServiceTokens: { MTHOOL: 'mthool-service-token-with-32-characters!' } } });
     const res = await h.app.request('/partner/v1/MTHOOL/profiles', json({ externalTenantId: 't-1', displayName: 'Atelier' }, { 'x-service-token': 'mthool-service-token-with-32-characters!' }));
     expect(res.status).toBe(201);

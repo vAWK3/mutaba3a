@@ -68,7 +68,7 @@ export function ownerRemovedAudit(input: RemoveOwnerInput, reason: 'left' | 'rem
 
 /**
  * One profile's owners as the profile responses publish them: the creator first, then co-owners in the order they joined.
- * MUT-2651 (ADR-791): on a firm nobody created, the named owner takes the creator's place. That owner reads the other
+ * MUT-2651 (ADR-792): on a firm nobody created, the named owner takes the creator's place. That owner reads the other
  * partners too (closing their account passes the firm on to one); everyone else reads only the named owner, so a
  * partner gains no co-owner row, and with it no Leave the apps offer co-owners.
  */

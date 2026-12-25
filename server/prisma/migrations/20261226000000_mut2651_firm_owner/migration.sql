@@ -1,4 +1,4 @@
--- MUT-2651 (ADR-791, Basel 2026-12-26): a firm nobody created in MTB3A has one named owner.
+-- MUT-2651 (ADR-792, Basel 2026-12-26): a firm nobody created in MTB3A has one named owner.
 --
 -- Additive. No NOT NULL and no CHECK on the owner, so nothing here can fail on today's owner-less rows, and the old
 -- API image runs on unchanged during the roll. Today's owner-less firms that have members are NOT named here and not by

@@ -1,4 +1,5 @@
 import { canCoOwn, profileOwnerOf, profileTypeOf } from './personal-profile.js';
+import { holdsFeature } from './features.js';
 import type { AuditEventInput, LedgerStore, FirmAudit, FirmInvitationDeadState, FirmInvitationRecord, MembershipRole, Organization, RemoveMemberResult, SetRoleResult, SetTeamResult } from './repositories/ports.js';
 
 /**
@@ -153,7 +154,7 @@ export async function withOwnerTeamAccess<T extends TeamOrganization>(store: Pic
   const owners = [...new Set(organizations.filter(ownerFlagMatters).map((o) => o.ownerUserId!))];
   const holders = new Set<string>();
   await Promise.all(owners.map(async (owner) => {
-    if ((await store.features.activeFor(owner)).includes('team_access')) holders.add(owner);
+    if (holdsFeature(await store.features.activeFor(owner), 'team_access')) holders.add(owner);
   }));
   return organizations.map((o) => ({ ...o, ownerTeamAccess: ownerFlagMatters(o) ? holders.has(o.ownerUserId!) : o.ownerTeamAccess === true }));
 }

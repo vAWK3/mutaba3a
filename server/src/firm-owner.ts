@@ -1,7 +1,7 @@
 import type { AuditEventInput, MembershipRole, Organization, UserStatus } from './repositories/ports.js';
 
 /**
- * MUT-2651 (ADR-791, Basel 2026-12-26): a firm nobody created in MTB3A (operator-made, partner-made, Malafat) has one
+ * MUT-2651 (ADR-792, Basel 2026-12-26): a firm nobody created in MTB3A (operator-made, partner-made, Malafat) has one
  * named owner, `Organization.firmOwnerUserId`. It only says who the owner is (`/v1/me` `owners[].creator`): what a
  * person may do stays with their membership role, and `ownerUserId` (a standalone business a person created, which
  * billing, caps and account deletion read) is never written for a firm.

@@ -172,7 +172,7 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
     async (c) => {
       const body = c.req.valid('json');
       const slug = body.slug ?? slugify(body.name);
-      // MUT-2651 (ADR-791): no firm without an owner. Checked before anything is made.
+      // MUT-2651 (ADR-792): no firm without an owner. Checked before anything is made.
       const owner = body.ownerEmail ? await store.users.findByEmail(normalizeEmail(body.ownerEmail)) : null;
       if (body.ownerEmail && owner?.status !== 'ACTIVE') throw new ApiError('VALIDATION_FAILED', 'No active account has this address', { reason: 'OWNER_NOT_FOUND', field: 'ownerEmail' });
       if (!owner && (options.requireFirmOwner ?? firmOwnerPolicy.required)) throw new ApiError('VALIDATION_FAILED', 'Name the person who owns this firm (ownerEmail)', { reason: 'OWNER_REQUIRED', field: 'ownerEmail' });
