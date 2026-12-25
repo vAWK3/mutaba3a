@@ -1,3 +1,4 @@
+import { bellFieldsOf } from '../receipts/bell-target.js';
 import { isWalkInSalesCustomer, walkInSalesCustomer, walkInSalesCustomerIdOf } from '../customers/walk-in.js';
 import type { CollectionPushLogRepository } from '../collections/push.js';
 import type { HomeDismissalRepository } from '../home/dismissals.js';
@@ -5119,6 +5120,9 @@ export class PrismaLedgerStore implements LedgerStore {
       await this.prisma.notificationEvent.updateMany({ where: { id, readAt: null }, data: { readAt: at } });
       return true;
     },
+    markAllRead: async (userId, at) => {
+      await this.prisma.notificationEvent.updateMany({ where: { userId, kind: { not: 'request' }, readAt: null }, data: { readAt: at } });
+    },
     markRequestRead: async ({ userId, requestKey, at }) => {
       await this.prisma.notificationEvent.createMany({ data: [{ userId, profileId: null, kind: 'request', eventKey: requestKey, subjectRef: null, createdAt: at, readAt: at }], skipDuplicates: true });
     },
@@ -6014,6 +6018,21 @@ export class PrismaLedgerStore implements LedgerStore {
         const payment = payments.get(r.id);
         return payment ? [{ payment, statementMonth: r.statementMonth }] : [];
       });
+    },
+    recentReceivedFromOthers: async (organizationIds, userId, since, limit) => {
+      if (organizationIds.length === 0) return [];
+      const rows = await this.prisma.payment.findMany({
+        where: {
+          organizationId: { in: [...organizationIds] },
+          status: 'POSTED',
+          createdAt: { gt: since },
+          statementConfirmId: null,
+          OR: [{ origin: 'INTEGRATION' }, { AND: [{ createdByUserId: { not: null } }, { createdByUserId: { not: userId } }] }],
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: limit,
+      });
+      return rows;
     },
     listNotOnStatement: async (organizationId, range) => {
       const rows = await this.prisma.payment.findMany({
@@ -7523,7 +7542,7 @@ export class PrismaLedgerStore implements LedgerStore {
     forBell: async (ids) => {
       const known = [...new Set(ids)].filter((id) => UUID_RE.test(id));
       if (known.length === 0) return [];
-      const rows = await this.prisma.expenseReceipt.findMany({ where: { id: { in: known } }, select: { id: true, organizationId: true, uploadBatchId: true, deletedAt: true } });
+      const rows = await this.prisma.expenseReceipt.findMany({ where: { id: { in: known } } });
       const batchIds = [...new Set(rows.map((r) => r.uploadBatchId).filter((b): b is string => b !== null))];
       const waiting = batchIds.length
         ? await this.prisma.expenseReceipt.groupBy({ by: ['organizationId', 'uploadBatchId'], where: { uploadBatchId: { in: batchIds }, filingStatus: 'TO_REVIEW', deletedAt: null, unknownAt: null }, _count: { _all: true } })
@@ -7533,6 +7552,7 @@ export class PrismaLedgerStore implements LedgerStore {
         organizationId: r.organizationId,
         deleted: r.deletedAt !== null,
         waitingInBatch: waiting.find((w) => w.organizationId === r.organizationId && w.uploadBatchId === r.uploadBatchId)?._count._all ?? 0,
+        ...bellFieldsOf(toExpenseReceipt(r)),
       }));
     },
     existingContentHashes: async (organizationId, hashes, since) => {

@@ -38,6 +38,10 @@ export async function requestsUnread(ctx: NotificationContext): Promise<boolean>
   return requests.some((r) => !read.has(requestReadKey(r)));
 }
 
+export async function markAllRequestsRead(ctx: NotificationContext): Promise<void> {
+  for (const request of await pendingRequests(ctx)) await ctx.store.notifications.markRequestRead({ userId: ctx.userId, requestKey: requestReadKey(request), at: ctx.now });
+}
+
 /** The pending request the person may mark read, with its key; null when it is not theirs or no longer pending. */
 export async function pendingRequestOf(ctx: NotificationContext, requestId: string): Promise<AccountantClientRequestRecord | null> {
   return (await pendingRequests(ctx)).find((r) => r.id === requestId) ?? null;

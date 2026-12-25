@@ -104,6 +104,8 @@ write('payments.reverse', ({ s, org, w }) => s.payments.reverse(org, w.allocated
 write('payments.correct', ({ s, org, make, w }) => s.payments.correct(org, w.allocated.id, { expectedVersion: w.allocated.version, reason: 'x', reasonCode: 'WRONG_AMOUNT', replacement: make.payment({ amountMinor: 900n, origin: 'INTEGRATION' }) }, at(20)));
 read('payments.findByClientRequestKey', ({ s, org }) => s.payments.findByClientRequestKey(org, 'shared-key'));
 read('payments.findReplacedBy', ({ s, org, w }) => s.payments.findReplacedBy(org, w.replaced.id));
+// MUT-2619: takes the profiles the bell's reader may see; another profile's id finds nothing of A's.
+read('payments.recentReceivedFromOthers', ({ s, org, user }) => s.payments.recentReceivedFromOthers([org], user, new Date(0), 100));
 write('payments.capture', ({ s, org, user, w }) => s.payments.capture({ organizationId: org, customerId: w.customer.id, projectId: w.project.id, currency: 'ILS', amountMinor: 700n, receivedOn: TODAY, method: 'CASH', notes: null, requestId: null, createdByUserId: user, captureSource: null }, at(20)), 'for A’s customer and project');
 write('payments.undoCapture', ({ s, org, w }) => s.payments.undoCapture(org, w.captured.id, w.userA, at(20)));
 write('payments.redateCapture', ({ s, org, w }) => s.payments.redateCapture(org, w.captured.id, w.userA, w.captured.version, '2026-12-07', at(20), true));

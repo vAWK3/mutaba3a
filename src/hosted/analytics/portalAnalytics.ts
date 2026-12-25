@@ -777,7 +777,7 @@ export function trackSaveMoment(kind: 'expense' | 'income', outcome: SaveMomentO
  * `has_context`), and a thread with an unread team reply opened. Never the text, the email or an id.
  */
 /** MUT-2084 (contract 2.172.0): the bell's list opened, and a row of it opened (bellAnalytics.ts). */
-export type BellEvent = 'bell_opened' | 'bell_item_opened';
+export type BellEvent = 'bell_opened' | 'bell_item_opened' | 'bell_marked_all_read';
 /** MUT-2145 (contract 2.186.0, epic MUT-2131): the business Home on the portal; MUT-2146 (contract 2.190.0, ADR-641): its This month reveal, `home_figures_hidden` carrying how it was hidden, never an amount. Counts and closed lists only; never a name, a number or an amount. */
 /** MUT-2090 (contract 2.192.0, epic MUT-2085): the Add lane's `home_add_action` and `statement_day_set`; closed values only, never a day, a tail or a name. */
 export type HomeEvent = 'home_viewed' | 'home_document_opened' | 'home_customer_opened' | 'home_figures_revealed' | 'home_figures_hidden' | 'home_add_action' | 'statement_day_set';

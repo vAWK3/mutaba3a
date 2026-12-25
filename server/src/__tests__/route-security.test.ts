@@ -502,6 +502,7 @@ const ACCOUNTANT_OPERATIONS = [
   // MUT-2083 (ADR-631): the bell's list and read mark.
   'GET /v1/me/notifications',
   'POST /v1/me/notifications/{id}/read',
+  'POST /v1/me/notifications/read-all',
   'GET /v1/me/prompts',
   'GET /v1/me/prompts/next',
   'POST /v1/me/prompts/{key}/answer',

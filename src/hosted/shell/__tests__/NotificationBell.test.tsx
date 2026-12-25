@@ -131,6 +131,45 @@ describe('the notification bell', () => {
     expect(await screen.findByRole('button', { name: /Receipt deleted/ })).toBeInTheDocument();
   });
 
+  it('names the money in a row, and states no amount where the server sent none (MUT-2619)', async () => {
+    const row = (id: string, over: Record<string, unknown>) => ({ ...items()[1], id: `reminder:${id}`, ...over });
+    const list = [
+      row('a', { money: { headline: 'SPENT', amountMinor: '500', currency: 'ILS', party: 'Aroma' } }),
+      row('b', { money: { headline: 'TO_CHECK', amountMinor: null, currency: null, party: 'Paz' } }),
+      row('c', { reminderKind: 'money_received', money: { headline: 'RECEIVED', amountMinor: '90000', currency: 'ILS', party: 'Dana' } }),
+      row('d', { count: 3, money: { headline: 'TO_CHECK', amountMinor: null, currency: null, party: null } }),
+    ];
+    const { user } = portal(person(), () => ok({ items: list }));
+    await user.click(await screen.findByRole('button', { name: 'Notifications, new' }));
+    const panel = await screen.findByRole('dialog', { name: 'Notifications' });
+    expect(await within(panel).findByText(/₪5.* spent at .Aroma./)).toBeInTheDocument();
+    expect(within(panel).getByText(/^Document from .Paz. to review$/)).toBeInTheDocument();
+    expect(within(panel).getByText(/₪900.* collected from .Dana./)).toBeInTheDocument();
+    expect(within(panel).getByText('3 documents to review')).toBeInTheDocument();
+    // No buttons on a row: each row is itself the one button.
+    for (const li of within(panel).getAllByRole('listitem')) expect(within(li).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('offers Mark all read only while something is unread, and it clears the dot (MUT-2619)', async () => {
+    let marked = false;
+    stubApi({
+      'GET /v1/me': () => ok({ ...person(), notificationsUnread: !marked }),
+      'GET /v1/me/notifications': () => ok({ items: items(marked ? [THREAD, REMINDER] : []) }),
+      'POST /v1/me/notifications/read-all': () => ((marked = true), new Response(null, { status: 204 })),
+      ...emptyProfileRoutes(),
+      'GET /v1/expenses': () => EMPTY,
+      'GET /v1/expense-groups': () => EMPTY,
+      'GET /v1/conversions': () => EMPTY,
+      'GET /v1/summaries/verdict': () => new Promise<Response>(() => {}),
+    });
+    const { user } = renderPortal(`/p/${ORG_A}/expenses`);
+    await user.click(await screen.findByRole('button', { name: 'Notifications, new' }));
+    await user.click(await screen.findByRole('button', { name: 'Mark all read' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Mark all read' })).not.toBeInTheDocument());
+    expect(marked).toBe(true);
+    await waitFor(() => expect(screen.queryByTestId('bell-dot')).not.toBeInTheDocument());
+  });
+
   it('says Nothing new when the list is empty', async () => {
     const { user } = portal(person({ unread: false }), () => ok({ items: [] }));
     await user.click(await screen.findByRole('button', { name: 'Notifications' }));

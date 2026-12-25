@@ -1,3 +1,10 @@
+## 2026-12-25 - The bell says what happened with the money, with Mark all read (MUT-2619, ADR-790)
+- Why: the bell was a column of identical "Receipts read" rows.
+- Changed: a receipt row names its amount and supplier, or says it is still to review; receipts read together are one row with a count; approval rows with one expense name it; money received that someone else (or Malafat) recorded is a new row (bell only, no push). "Mark all read" on the portal (phone: its own branch).
+- Amounts are worked out per reader when the list is read, never stored, never in a push. API 1.624.0-mut2619: additive `money`, `count` on receipt rows, `money_received`, `POST /v1/me/notifications/read-all`. No migration, no flag. Analytics 2.295.0 `bell_marked_all_read`.
+- QA `portal.notifications.money-titles` written, not run.
+- Files: server/src/{notifications/**,routes/notifications.ts,repositories/**,auth/store-guard.ts,receipts/bell-target.ts}, src/hosted/{notifications/**,shell/NotificationBell.tsx,i18n/*.json}, docs/**, qa/**.
+
 ## 2026-12-25 - One Team page instead of Team and Members (MUT-2618)
 - Why: a Malafat business showed both "Team" and "Members", the same people from the same `GET /v1/members`.
 - Changed: the Members section and card are gone. Team is shown to whoever had either (`maySeeTeam`), and on a team Malafat manages it says so, with each seat's Malafat role and who hasn't signed in yet. `…/profiles/:id/members` opens `/p/:id/firm`. Employees and Accountant carry a short line saying who they are for (draft wording).

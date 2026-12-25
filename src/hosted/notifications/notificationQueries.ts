@@ -28,6 +28,15 @@ export function useNotifications(enabled: boolean) {
   });
 }
 
+/** MUT-2619: "Mark all read". */
+export function useMarkAllNotificationsRead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => request<void>('POST', '/v1/me/notifications/read-all'),
+    onSettled: () => Promise.all([client.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }), client.invalidateQueries({ queryKey: ME_KEY })]),
+  });
+}
+
 /** An opened row is marked read; the list and `/v1/me` (the dot) are asked again. */
 export function useMarkNotificationRead() {
   const client = useQueryClient();

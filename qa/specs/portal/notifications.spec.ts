@@ -161,3 +161,34 @@ test('Receipts read opens the receipt, a batch the list, a deleted one says so',
     await expect(page).toHaveURL(new RegExp(`/p/${FIRM}/(waiting\\?filter=check|expenses)`));
   });
 });
+
+/** MUT-2619 (ADR-790): not yet run. */
+test('Rows name the money, and Mark all read clears the dot', { tag: '@portal.notifications.money-titles' }, async ({ page, step }) => {
+  const receipt = { ...row, reminderKind: 'receipts_ready' as const, target: { type: 'receipts' as const, profileId: FIRM } };
+  const api = new ApprovalApi({
+    viewer: 'OWNER',
+    expenses: [],
+    bell: [
+      { ...receipt, id: 'reminder:m1', money: { headline: 'SPENT', amountMinor: '500', currency: 'ILS', party: 'Aroma' } },
+      { ...receipt, id: 'reminder:m2', money: { headline: 'TO_CHECK', amountMinor: null, currency: null, party: 'Paz' } },
+      { ...row, id: 'money:p1', reminderKind: 'money_received', money: { headline: 'RECEIVED', amountMinor: '90000', currency: 'ILS', party: 'Dana Levi' }, target: { type: 'payment', profileId: FIRM, paymentId: 'p1' } },
+    ],
+  });
+  const list = page.getByRole('dialog', { name: 'Notifications' });
+
+  await step('As the owner, open Expenses with something new in the bell', async () => {
+    await api.open(page, `/p/${FIRM}/expenses`);
+    await expect(page.getByTestId('bell-dot')).toBeVisible();
+  });
+  await step('Press the bell', async () => {
+    await page.getByRole('button', { name: /^Notifications/ }).click();
+    await expect(list.getByText(/₪5.* spent at .*Aroma/)).toBeVisible();
+    await expect(list.getByText(/Document from .*Paz.* to review/)).toBeVisible();
+    await expect(list.getByText(/₪900.* collected from .*Dana Levi/)).toBeVisible();
+  });
+  await step('Press "Mark all read"', async () => {
+    await list.getByRole('button', { name: 'Mark all read' }).click();
+    await expect(list.getByRole('button', { name: 'Mark all read' })).toHaveCount(0);
+    await expect(page.getByTestId('bell-dot')).toHaveCount(0);
+  });
+});

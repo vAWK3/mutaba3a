@@ -7351,3 +7351,8 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - `server/src/__tests__/routes-billing-engine.test.ts`: the switch off and on, the job, the front door, the catalog's keys.
 - The first-year price is in the vendored suite (`a first-year price`): its last day through plan changes and restarts, monthly and yearly, and what a preview says of it.
 - Not covered: Stripe itself (test mode, before the switch is turned on).
+
+## MUT-2619: the bell names the money, and Mark all read (2026-12-25, ADR-790)
+- `server/src/__tests__/routes-notifications-money-mut2619.test.ts`: recorded and corrected amounts, a deleted entry, an unsure reading, a batch as one row, who may see an amount (submitter, removed member, accountant grant), money received, read-all (own only), and no amount in a push.
+- Portal: `NotificationBell.test.tsx` (titles, one button per row, Mark all read), `notificationRules.test.ts` (title keys in ar, en, he; the payment target).
+- release-qa: `portal.notifications.money-titles`, written, not run.
