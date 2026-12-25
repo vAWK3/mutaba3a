@@ -21,7 +21,7 @@ import { CrashCard, Skeleton } from './components/QueryView';
 import { useIncomeViewFacts } from './pages/views/incomeViews';
 import { useBusinessTerms } from './i18n/BusinessTerms';
 import { reportBoundaryError } from './observability/errorReporting';
-import { type SearchWriteOptions, legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskWaiting, parseReviewPage, parseWaitingPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseProjectPage, parseProjectsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay, parseReviewsSearch, type ReviewsSearch } from './data/filters';
+import { type SearchWriteOptions, legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskWaiting, parseReviewPage, parseWaitingPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseProjectPage, parseProjectsPage, parseMattersPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay, parseReviewsSearch, type ReviewsSearch } from './data/filters';
 import { IncomePage } from './pages/income/IncomePage';
 import { InvoicesPage } from './pages/views/InvoicesPage';
 import { InvoiceCopiesRow } from './components/invoices/InvoiceCopiesRow';
@@ -41,6 +41,7 @@ import { parseConversionsPlace, useConversionsPlace, type ConversionsPlaceSearch
 import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
 import { ProjectsList } from './pages/views/ProjectsList';
+import { MattersPage } from './pages/views/MattersPage';
 import { ProjectPage } from './pages/views/ProjectPage';
 import { BooksCheckPage, ClientBooksCheckPage } from './pages/check/BooksCheckPage';
 import { parseBooksCheckSearch } from './pages/check/recordSearch';
@@ -679,6 +680,17 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     validateSearch: parseProjectsPage,
     component: function Projects() {
       return <ProjectsList search={omitShellOverlay(projectsRoute.useSearch())} setSearch={useReplaceSearch()} />;
+    },
+  });
+
+  /** MUT-2612 (ADR-791): Malafat's matters, their own place; a profile with none shows Home instead (the nav never offers it). */
+  const mattersRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/matters',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseMattersPage(raw) }),
+    component: function Matters() {
+      return <MattersPage search={omitShellOverlay(mattersRoute.useSearch())} setSearch={useReplaceSearch()} />;
     },
   });
 
@@ -1492,6 +1504,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         groupRoute,
         projectsRoute,
         projectRoute,
+        mattersRoute,
         receiptsRoute,
         booksCheckRoute,
         reviewRoute,

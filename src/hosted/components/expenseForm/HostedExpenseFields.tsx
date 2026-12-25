@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useMattersOn } from '../../session/mattersOn';
 import { Controller, useWatch } from 'react-hook-form';
 import { ExpenseFormFields, type ExpenseFormHintField } from '../../../components/expenses/ExpenseFormFields';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -112,6 +113,7 @@ export type VendorFilled = { currency?: string; vatTreatment?: string; categoryI
 
 export function HostedExpenseFields({ expenseForm, eventLine, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, unreadHints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill, paidHow, vendorSuggestions = false, keptCheck = null, categoryPlace = 'expense_form' }: HostedExpenseFieldsProps) {
   const { t, language } = useLanguage();
+  const mattersOn = useMattersOn();
   const categorySetup = useCategorySetup();
   const { form, categories, labels, clientFlash, picks, unpaid, vendorOrigin } = expenseForm;
   const profile = useOptionalProfile();
@@ -228,7 +230,7 @@ export function HostedExpenseFields({ expenseForm, eventLine, profileId, timezon
   const projectFieldNode = (
   <>
       <label className="form-label" htmlFor={`${idPrefix}-matter`}>
-        {t('hosted.expenses.drawer.matter')}
+        {t(mattersOn ? 'hosted.mattersPage.either' : 'hosted.expenses.drawer.matter')}
       </label>
       <Controller
         name="projectId"

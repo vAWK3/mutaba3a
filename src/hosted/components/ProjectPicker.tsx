@@ -1,10 +1,11 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { EntityTypeahead, type TypeaheadOption } from '../../components/ui/EntityTypeahead';
 import { useT } from '../../lib/i18n/core';
 import { useCustomerDirectory, useProjectDirectory } from '../data/queries';
 import { useCreateProject } from '../data/projectQueries';
 import { pickerRows } from '../data/projects';
 import { isSubmitter } from '../data/roleAccess';
+import { trackPortal } from '../analytics/portalAnalytics';
 import { useProjectsV2 } from '../session/features';
 import { useOptionalProfile } from '../session/me';
 import { useToast } from './Toast';
@@ -44,6 +45,7 @@ export interface ProjectPickerProps {
 }
 
 const NEW_OPTION_ID = 'new';
+const NEW_MATTER_ID = 'new-matter';
 
 export function ProjectPicker({ profileId, customerId, value, onChange, placeholder, disabled, id, canCreate = false, currency, onCreatingChange, onUseCustomer }: ProjectPickerProps) {
   const t = useT();
@@ -58,19 +60,23 @@ export function ProjectPicker({ profileId, customerId, value, onChange, placehol
   const createProject = useCreateProject(profileId);
   const [inputValue, setInputValue] = useState('');
   const prevValue = useRef(value);
+  // MUT-2612 (ADR-791): where the profile has Malafat's matters, the list is two headed groups and the pick says which
+  const matters = v2 ? (openProfile?.matters ?? null) : null;
+  const shown = useCallback((project: Project) => (matters ? t(project.isMatter ? 'hosted.mattersPage.picked' : 'hosted.mattersPage.pickedProject', { name: project.name }) : project.name), [matters, t]);
 
   useEffect(() => {
     if (value) {
       const project = projects?.get(value);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- Sync displayed input with the value prop, same pattern as the local app's ProjectTypeahead
-      if (project) setInputValue(project.name);
+      if (project) setInputValue(shown(project));
     } else if (prevValue.current) {
       setInputValue('');
     }
     prevValue.current = value;
-  }, [value, projects]);
+  }, [value, projects, shown]);
 
-  const trimmed = inputValue.trim();
+  const selected = value ? projects?.get(value) : undefined;
+  const trimmed = (selected && inputValue === shown(selected) ? selected.name : inputValue).trim();
   const list = useMemo(() => (projects ? Array.from(projects.values()) : []), [projects]);
   const isUnknownName = trimmed !== '' && !list.some((p) => p.name.toLowerCase() === trimmed.toLowerCase());
   // MUT-851: the server refuses a matter under an archived client, so no Add row is offered under one.
@@ -86,13 +92,20 @@ export function ProjectPicker({ profileId, customerId, value, onChange, placehol
   const options: TypeaheadOption<Project>[] = useMemo(() => {
     if (!projects) return [];
     if (v2) {
-      const rows = pickerRows(list, { customerId, query: trimmed }).map<TypeaheadOption<Project>>(({ project }) => ({
-        id: project.id,
-        label: project.name,
-        isNew: false,
-        item: project,
-        secondary: project.customerId ? customers?.get(project.customerId)?.name : t('hosted.projects.noCustomer'),
-      }));
+      const rowsOf = (of: readonly Project[], group?: TypeaheadOption['group']) =>
+        pickerRows(of, { customerId, query: trimmed }).map<TypeaheadOption<Project>>(({ project }) => ({
+          id: project.id,
+          label: project.name,
+          isNew: false,
+          item: project,
+          secondary: project.customerId ? customers?.get(project.customerId)?.name : t('hosted.projects.noCustomer'),
+          ...(group ? { group } : {}),
+        }));
+      const matterGroup = { key: 'matters', label: t('hosted.mattersPage.title') };
+      // After a disconnect a matter stays on the entry that has it, and no new entry is offered one
+      const offered = list.filter((p) => p.isMatter && (matters?.state === 'CONNECTED' || p.id === value));
+      const rows = [...(matters ? rowsOf(offered, matterGroup) : []), ...rowsOf(list.filter((p) => !p.isMatter), matters ? { key: 'projects', label: t('hosted.nav.places.projects') } : undefined)];
+      if (matters?.canCreate && offersAdd && customerId) rows.push({ id: NEW_MATTER_ID, label: trimmed, isNew: true, createLabel: t('hosted.mattersPage.new') });
       if (offersAdd) rows.push({ id: NEW_OPTION_ID, label: trimmed, isNew: true });
       return rows;
     }
@@ -108,11 +121,11 @@ export function ProjectPicker({ profileId, customerId, value, onChange, placehol
     }));
     if (offersAdd) results.push({ id: NEW_OPTION_ID, label: trimmed, isNew: true });
     return results;
-  }, [projects, list, trimmed, offersAdd, customerId, customers, v2, t]);
+  }, [projects, list, trimmed, offersAdd, customerId, customers, v2, t, matters, value]);
 
   async function select(option: TypeaheadOption<Project>): Promise<boolean> {
     if (!option.isNew) {
-      setInputValue(option.label);
+      setInputValue(option.item ? shown(option.item) : option.label);
       onChange(option.id);
       // projects_v2: a customer's project fills an empty Customer field; another customer's shows the hint below
       if (v2 && option.item?.customerId && !customerId) onUseCustomer?.(option.item.customerId);
@@ -120,9 +133,11 @@ export function ProjectPicker({ profileId, customerId, value, onChange, placehol
     }
     onCreatingChange?.(true);
     try {
-      const created = await createProject.mutateAsync(v2 ? { name: option.label, ...(customerId ? { customerId } : {}) } : { customerId: customerId!, name: option.label, currency: currency! });
+      const body = v2 ? { name: option.label, ...(customerId ? { customerId } : {}), ...(option.id === NEW_MATTER_ID ? { isMatter: true } : {}) } : { customerId: customerId!, name: option.label, currency: currency! };
+      const created = await createProject.mutateAsync(body);
+      if (option.id === NEW_MATTER_ID) void trackPortal('matter_created', {});
       onCreatingChange?.(false);
-      setInputValue(created.name);
+      setInputValue(shown(created));
       // The directory hasn't refetched yet; the sync effect mustn't clear the name it can't find.
       prevValue.current = created.id;
       onChange(created.id);
@@ -148,7 +163,7 @@ export function ProjectPicker({ profileId, customerId, value, onChange, placehol
           setInputValue(next);
           // MUT-848: text that no longer reads as the pick drops the pick, so Save never files the earlier one under new
           // text. The sync effect mustn't then clear the box (prevValue).
-          if (value && next !== projects?.get(value)?.name) {
+          if (value && (!selected || next !== shown(selected))) {
             prevValue.current = '';
             onChange('');
           }

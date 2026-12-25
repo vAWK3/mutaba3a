@@ -31,7 +31,7 @@ export type PlaceId =
   | 'home' | 'waiting' | 'unassigned'
   | 'income' | 'quotes' | 'cheques' | 'expenses' | 'statements' | 'exchange'
   | 'customers' | 'suppliers'
-  | 'goals' | 'year' | 'reports' | 'ledger' | 'budget' | 'projects' | 'events'
+  | 'goals' | 'year' | 'reports' | 'ledger' | 'budget' | 'matters' | 'projects' | 'events'
   | 'business';
 export type PlaceGroup = 'top' | 'money' | 'people' | 'plan' | 'business';
 /** Whose sidebar it is: a business, You (the person's own Personal, MUT-2455), another profile typed Personal, or a firm submitter. An accountant's desk has its own (`deskPlacesFor`). */
@@ -69,6 +69,7 @@ export const PLACES: { readonly [Id in PlaceId]: Place<Id> } = {
   reports: place('reports', '/reports', 'insights'),
   ledger: { ...place('ledger', '/ledger', 'ledger'), label: 'hosted.ledgerBooks.tab' },
   budget: place('budget', '/budget', 'budget'),
+  matters: place('matters', '/matters', 'matter'),
   projects: place('projects', '/projects', 'matter'),
   events: place('events', '/events', 'trip'),
   business: place('business', '/business', 'briefcase'),
@@ -87,7 +88,7 @@ export const GROUPS: Record<NavKind, ReadonlyArray<{ group: PlaceGroup; places: 
     { group: 'top', places: ['home', 'waiting', 'unassigned'] },
     { group: 'money', places: ['income', 'quotes', 'cheques', 'expenses', 'statements', 'exchange'] },
     { group: 'people', places: ['customers', 'suppliers'] },
-    { group: 'plan', places: ['reports', 'ledger', 'budget', 'projects', 'events'] },
+    { group: 'plan', places: ['reports', 'ledger', 'budget', 'matters', 'projects', 'events'] },
     { group: 'business', places: ['business'] },
   ],
   you: [
@@ -98,14 +99,14 @@ export const GROUPS: Record<NavKind, ReadonlyArray<{ group: PlaceGroup; places: 
   ],
   personal: [
     { group: 'top', places: ['home', 'waiting'] },
-    { group: 'plan', places: ['goals', 'year', 'reports', 'budget', 'projects', 'events'] },
+    { group: 'plan', places: ['goals', 'year', 'reports', 'budget', 'matters', 'projects', 'events'] },
     { group: 'money', places: ['expenses', 'income', 'statements', 'exchange'] },
     { group: 'people', places: ['customers'] },
   ],
   submitter: [{ group: 'top', places: ['expenses', 'waiting'] }],
 };
 
-type NavProfile = Pick<HostedProfile, 'role' | 'type' | 'isPersonalDefault'>;
+type NavProfile = Pick<HostedProfile, 'role' | 'type' | 'isPersonalDefault'> & Partial<Pick<HostedProfile, 'matters'>>;
 
 export function navKindOf(profile: NavProfile): NavKind {
   if (isSubmitter(profile)) return 'submitter';
@@ -160,6 +161,9 @@ function allowed(id: PlaceId, { profile, features, statements = true, records, b
     case 'ledger':
       // MUT-1288: the firm's books are its Bookkeeper's; an owner is never shown them (ADR-564 G3)
       return profile.role === 'BOOKKEEPER' && has(LEDGER_FEATURE);
+    case 'matters':
+      // MUT-2612 (ADR-791): only where the server says the profile has Malafat's matters; anywhere else the word never shows
+      return Boolean(profile.matters) && !isSubmitter(profile);
     case 'projects':
       return has(PROJECTS_FEATURE) && maySeeProjects(profile);
     case 'events':
@@ -218,6 +222,7 @@ const PLACE_OF_SEGMENT: Record<string, PlaceId> = {
   reports: 'reports',
   ledger: 'ledger',
   budget: 'budget',
+  matters: 'matters',
   projects: 'projects',
   events: 'events',
   business: 'business',

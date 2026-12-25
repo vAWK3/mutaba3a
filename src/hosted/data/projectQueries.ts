@@ -47,6 +47,11 @@ export function useProjectList(profileId: string, enabled = true) {
   });
 }
 
+/** MUT-2612: the Matters page's read, under the projects root so a save refreshes it too. */
+export function useMatters(profileId: string, enabled = true) {
+  return useQuery({ queryKey: projectsKey(profileId, 'matters'), queryFn: () => api.matters(profileId), staleTime: 0, enabled });
+}
+
 export function useProject(profileId: string, projectId: string) {
   return useQuery({ queryKey: projectsKey(profileId, 'one', projectId), queryFn: () => api.project(profileId, projectId), staleTime: STALE_MS });
 }

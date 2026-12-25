@@ -29,6 +29,31 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "mattersPage": {
+      "title": "Matters",
+      "new": "New matter",
+      "add": "Add",
+      "rename": "Rename",
+      "empty": "No matters yet",
+      "monthly": "a month",
+      "notYet": "Not in Malafat yet",
+      "notInMalafat": "Not in Malafat",
+      "disconnected": "Malafat disconnected {date}",
+      "open": "Open in Malafat",
+      "either": "Matter or project",
+      "picked": "Matter: {name}",
+      "pickedProject": "Project: {name}",
+      "addExpense": "Add expense",
+      "nameTaken": "A matter with this name exists",
+      "columns": {
+        "matter": "Matter",
+        "customer": "Customer",
+        "fee": "Fee",
+        "collected": "Collected",
+        "toCollect": "To collect",
+        "expenses": "Expenses"
+      }
+    },
     "docRequests": {
       "tab": "Documents",
       "ask": "Request documents",
@@ -10091,6 +10116,7 @@
       "allocation": { "name": "Allocation number" },
       "exchange": { "name": "Currency exchange" },
       "groups": { "name": "Groups" },
+      "matters": { "name": "Matters" },
       "projects": { "name": "Projects" },
       "events": { "name": "Events" }
     },
@@ -10571,6 +10597,7 @@
         "year": "Your year",
         "reports": "Reports",
         "budget": "Budget",
+        "matters": "Matters",
         "projects": "Projects",
         "events": "Events",
         "business": "Business",

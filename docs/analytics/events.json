@@ -1,5 +1,5 @@
 {
-  "version": "2.295.0",
+  "version": "2.296.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1095,7 +1095,7 @@
       "emitters": ["portal"],
       "description": "MUT-2540 (epic MUT-2445, contract 2.266.0): a place was opened from the portal's sidebar, the narrow screen's bar or its All places sheet. Once per tap. Never the profile, its name or an id.",
       "properties": {
-        "place": { "type": "enum", "values": ["home", "waiting", "unassigned", "income", "quotes", "cheques", "expenses", "statements", "exchange", "customers", "suppliers", "goals", "year", "reports", "ledger", "budget", "projects", "events", "business", "clients", "messages", "fees", "reviews", "team"], "description": "Which place. `clients`, `messages`, `fees`, `reviews` and `team` are the accountant's desk." },
+        "place": { "type": "enum", "values": ["home", "waiting", "unassigned", "income", "quotes", "cheques", "expenses", "statements", "exchange", "customers", "suppliers", "goals", "year", "reports", "ledger", "budget", "matters", "projects", "events", "business", "clients", "messages", "fees", "reviews", "team"], "description": "Which place. `clients`, `messages`, `fees`, `reviews` and `team` are the accountant's desk." },
         "layout": { "type": "enum", "values": ["sidebar", "bar", "all"], "description": "The sidebar, the narrow screen's bar (or its Waiting for you button), or All places." }
       }
     },
@@ -1103,7 +1103,7 @@
       "emitters": ["portal"],
       "description": "MUT-2541 (epic MUT-2445, contract 2.266.0): the portal's + menu was opened. What was picked in it is more_item_opened with entry_point plus.",
       "properties": {
-        "place": { "type": "enum", "values": ["home", "waiting", "unassigned", "income", "quotes", "cheques", "expenses", "statements", "exchange", "customers", "suppliers", "goals", "year", "reports", "ledger", "budget", "projects", "events", "business", "none"], "description": "The place it was opened over; none on the person's Settings." }
+        "place": { "type": "enum", "values": ["home", "waiting", "unassigned", "income", "quotes", "cheques", "expenses", "statements", "exchange", "customers", "suppliers", "goals", "year", "reports", "ledger", "budget", "matters", "projects", "events", "business", "none"], "description": "The place it was opened over; none on the person's Settings." }
       }
     },
     "portal_search_opened": {
@@ -1126,7 +1126,7 @@
       "emitters": ["portal"],
       "description": "MUT-2546 (epic MUT-2445, contract 2.279.0): a result of the search was opened. Never the words, a name, a number, an amount or an id.",
       "properties": {
-        "kind": { "type": "enum", "values": ["customers", "suppliers", "quotes", "documents", "expenses", "bills", "cheques", "projects", "clients", "page"], "description": "What was opened: a record of that kind, an accountant’s client, or a page." },
+        "kind": { "type": "enum", "values": ["customers", "suppliers", "quotes", "documents", "expenses", "bills", "cheques", "projects", "matters", "clients", "page"], "description": "What was opened: a record of that kind, an accountant’s client, or a page." },
         "scope": { "type": "enum", "values": ["business", "all", "clients"], "description": "Where it looked: the open business, every business of the person, or an accountant’s clients." }
       }
     },
@@ -2564,6 +2564,17 @@
         "mark": { "type": "enum", "values": ["left_out", "kept", "added"], "description": "left_out = taken out of the event; kept = a left-out expense brought back; added = an expense dated outside the event put in." }
       }
     },
+    "matters_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2612 (ADR-791, contract 2.296.0): a person opened Matters, or changed its chip. Never a matter, a customer or an amount.",
+      "properties": {
+        "filter": { "type": "enum", "values": ["all", "to-collect", "waiting"], "description": "The chip shown: waiting = not in Malafat yet." }
+      }
+    },
+    "matter_created": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2612 (ADR-791, contract 2.296.0): a person made a matter for Malafat and the server confirmed it. Never its name or customer."
+    },
     "project_created": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1456 (epic MUT-1462, ADR-475, contract 2.246.0): a person created a project and the server confirmed it. Never its name, dates or notes.",
@@ -2642,7 +2653,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1657 (epic MUT-1404, contract 2.90.0; used by MUT-1660/MUT-1661): a row of the ✦ More menu or sheet was opened. Once per tap. Never a name or an id. MUT-2415 (epic MUT-2343, contract 2.245.0): `item` gains bill, the Bill tile of the Expenses add sheet (phone, MUT-2344).",
       "properties": {
-        "item": { "type": "enum", "values": ["client_books", "reports", "budget", "ledger", "exchange", "groups", "events", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check", "messages", "bill", "quote", "delivery_note", "receipt", "customer", "supplier", "project", "event", "employee", "conversion", "goal", "set_aside"], "description": "From the portal's + menu (MUT-2541, contract 2.266.0): `quote`, `delivery_note`, `income`, `bill`, `receipt` (Upload a receipt), `customer`, `supplier`, `project`, `event`, `employee` and `conversion` (Currency exchange); `goal` and `set_aside` (Set aside for a goal, MUT-2461, contract 2.289.0), on You. `budget` (MUT-1520, contract 2.251.0, portal only) is the Budget row. `ledger` (MUT-1288, contract 2.244.0, portal only) is the Bookkeeper's Ledger row. `messages` (MUT-2043, contract 2.172.0) is the Messages row a business or firm More gains when Home takes the bar slot. Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block (the phone's ✦ More sheet; the portal's ✦ corner too since MUT-1944, contract 2.168.0). `choose_photo` (MUT-1988, contract 2.156.0) is the Expenses section's Choose photo tile. `allocation_check` (MUT-1939, contract 2.161.0) is the allocation number tile (phone; the portal's ✦ corner since MUT-1935, contract 2.171.0). `events` (MUT-2470, contract 2.259.0) is the Events row, beside Projects." },
+        "item": { "type": "enum", "values": ["client_books", "reports", "budget", "ledger", "exchange", "groups", "matters", "events", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check", "messages", "bill", "quote", "delivery_note", "receipt", "customer", "supplier", "project", "event", "employee", "conversion", "goal", "set_aside"], "description": "From the portal's + menu (MUT-2541, contract 2.266.0): `quote`, `delivery_note`, `income`, `bill`, `receipt` (Upload a receipt), `customer`, `supplier`, `project`, `event`, `employee` and `conversion` (Currency exchange); `goal` and `set_aside` (Set aside for a goal, MUT-2461, contract 2.289.0), on You. `budget` (MUT-1520, contract 2.251.0, portal only) is the Budget row. `ledger` (MUT-1288, contract 2.244.0, portal only) is the Bookkeeper's Ledger row. `messages` (MUT-2043, contract 2.172.0) is the Messages row a business or firm More gains when Home takes the bar slot. Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block (the phone's ✦ More sheet; the portal's ✦ corner too since MUT-1944, contract 2.168.0). `choose_photo` (MUT-1988, contract 2.156.0) is the Expenses section's Choose photo tile. `allocation_check` (MUT-1939, contract 2.161.0) is the allocation number tile (phone; the portal's ✦ corner since MUT-1935, contract 2.171.0). `events` (MUT-2470, contract 2.259.0) is the Events row, beside Projects. `matters` (MUT-2612, contract 2.296.0, portal only) is the Matters row." },
         "entry_point": { "type": "enum", "values": ["more", "section_sheet", "section_row", "plus"], "description": "`plus` (MUT-2541, contract 2.266.0) is the portal's + menu. MUT-1988 (epic MUT-1986, contract 2.156.0), phone only: where the tile was tapped: the ✦ More sheet, an Expenses or Income page's + sheet, or that page's own row of tiles. Absent on the portal and on older apps (read as `more`). Not `surface`, which is the shared platform property." }
       }
     },
