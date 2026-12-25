@@ -1,5 +1,5 @@
 import { SAVINGS_GOAL_ENDPOINTS } from '../savings-goals/access.js';
-import { CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/connected-apps.js';
+import { BUSINESS_APPS_ORGANIZATION_INDEPENDENT_ROUTES, CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/connected-apps.js';
 import { PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/passkeys.js';
 import { OAUTH_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/oauth-consent.js';
 import { randomUUID } from 'node:crypto';
@@ -387,6 +387,7 @@ describe('person-level routes follow the person’s best standing (MUT-361 D4)',
       ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES,
       ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES,
       ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES,
+      ...BUSINESS_APPS_ORGANIZATION_INDEPENDENT_ROUTES,
       ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES,
     ];
     expect(all.filter((endpoint) => !(endpoint in PERSON_LEVEL_GATE))).toEqual([]);

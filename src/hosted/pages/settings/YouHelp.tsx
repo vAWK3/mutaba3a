@@ -1,7 +1,9 @@
 import { useQueries } from '@tanstack/react-query';
+import { GuideIcon } from '../../../components/icons/generated';
 import { GUIDE_IDS, loadGuide, type Guide } from '../../../content/guides';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { Skeleton } from '../../components/QueryView';
+import { RowIcon } from '../../components/RowIcon';
 import { RowButton, RowGroup } from '../../components/YouRows';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { useSupportEnabled } from '../../support/useSupport';
@@ -35,6 +37,7 @@ function GuideRows({ guides: shown, onOpen }: { guides: Guide[]; onOpen: (id: st
       {shown.map((guide) => (
         <RowButton
           key={guide.id}
+          lead={<RowIcon icon={GuideIcon} />}
           label={<span dir="auto">{guide.title[language] ?? guide.title.en}</span>}
           tail={
             <span className="hp-you-row-tail" aria-hidden="true">

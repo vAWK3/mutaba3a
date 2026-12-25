@@ -1,3 +1,10 @@
+## 2026-12-25 - Settings rows: icons, no empty step, and a business's connected apps (MUT-2620)
+- Why: two rows had icons, Plan opened a page with one row, and Connected apps said nothing was connected while a business had Malafat, Mthool and Makhzan.
+- Changed: Settings rows carry icons from the product's set (not yet: Connect Claude and the quiet-days reminder, no icon fits). Plan opens the subscription (`/settings/plan` redirects to `?billing=true`); with the sidebar on, Close my account opens from the list. Connected apps lists apps acting in your name and apps connected to a business you own, with what each sees and changes.
+- API 1.624.0-mut2620: `GET /v1/me/business-apps` (session only, owners only, read only; no disconnect). No migration, no flag.
+- Phone: MUT-2649 for the business list. QA `portal.account.settings-rows` written, not run.
+- Files: server/src/{platform/business-apps.ts,routes/connected-apps.ts,billing/gate.ts,app.ts}, src/hosted/**, assets/icons/source/terms.svg, qa/**, docs/surface-parity.md.
+
 ## 2026-12-25 - One Team page instead of Team and Members (MUT-2618)
 - Why: a Malafat business showed both "Team" and "Members", the same people from the same `GET /v1/members`.
 - Changed: the Members section and card are gone. Team is shown to whoever had either (`maySeeTeam`), and on a team Malafat manages it says so, with each seat's Malafat role and who hasn't signed in yet. `…/profiles/:id/members` opens `/p/:id/firm`. Employees and Accountant carry a short line saying who they are for (draft wording).

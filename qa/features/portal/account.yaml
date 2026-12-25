@@ -117,3 +117,20 @@ features:
     expect:
       - The Kept section says invoices and receipts issued with MTB3A, and the business details printed on them, are kept for 7 years from the date of each one, then deleted, and to write for a copy
       - The same line reads in Arabic, right to left
+  - id: settings-rows
+    title: Every Settings row has an icon, Plan opens the subscription, and Connected apps lists what is connected to a business (MUT-2620)
+    tier: secondary
+    paths:
+      - src/hosted/pages/settings/SettingsPage.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
+      - src/hosted/components/ConnectedAppsDrawer.tsx
+      - server/src/platform/business-apps.ts
+      - server/src/routes/connected-apps.ts
+    steps:
+      - Open Settings and read the list
+      - Press Plan, then close the subscription
+      - Open Sign-in & security, then Connected apps
+    expect:
+      - Every row of the list carries an icon
+      - Plan opens the subscription over Settings, with no page between
+      - Connected apps names Makhzan under Connected to a business with what it sees, and offers no Disconnect for it

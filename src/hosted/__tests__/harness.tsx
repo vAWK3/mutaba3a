@@ -176,7 +176,8 @@ export async function openYou(user: ReturnType<typeof renderPortal>['user'], par
   if (island.getAttribute('aria-current') !== 'page') await user.click(island);
   const list = await screen.findByRole('navigation', { name: 'Settings' });
   const label = { account: 'Sign-in & security', security: 'Sign-in & security', plan: 'Plan', notifications: 'Notifications', privacy: 'Privacy & data', ways: 'Ways to log', about: 'About MTB3A', app: null, help: 'Help' }[part];
-  if (label) await user.click(within(list).getByRole('link', { name: new RegExp(`^${label.replace(/[&]/g, '\\$&')}`) }));
+  // MUT-2620: Plan is a button that opens the subscription; the other groups are links to their page.
+  if (label) await user.click(within(list).getByRole(part === 'plan' ? 'button' : 'link', { name: new RegExp(`^${label.replace(/[&]/g, '\\$&')}`) }));
 }
 
 /** MUT-1389: the profile chip's sheet (switch profile, This profile, New and Manage profiles). */

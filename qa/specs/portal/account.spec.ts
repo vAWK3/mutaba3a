@@ -238,3 +238,34 @@ test('Close my account says issued invoices and receipts are kept 7 years, in En
     expect(api.last('POST', /^\/v1\/me\/closure$/)).toBeUndefined();
   });
 });
+
+// ---- MUT-2620: the Settings rows --------------------------------------------------------------
+test('Settings rows have icons, Plan opens the subscription, and Connected apps lists a business’s apps', { tag: '@portal.account.settings-rows' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
+  const list = page.locator('nav.hp-settings-list');
+
+  await step('Open Settings and read the list', async () => {
+    await api.open(page, `/p/${OFFICE_A}/clients`);
+    await page.route('**/v1/me/business-apps', (route) =>
+      route.fulfill({ json: { items: [{ app: 'DOCS', businesses: [{ profileId: OFFICE_A, name: 'Nour Studio', connectedAt: '2026-11-10T09:00:00.000Z' }], access: [{ area: 'plan', write: false }] }] } }),
+    );
+    await openYou(page, 'app');
+    for (const row of await list.locator('a.hp-you-row, button.hp-you-row').all()) await expect(row.locator('svg').first()).toBeVisible();
+  });
+
+  await step('Press Plan, then close the subscription', async () => {
+    await list.getByRole('button', { name: /^Plan/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Billing' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  await step('Open Sign-in & security, then Connected apps', async () => {
+    await openYou(page, 'account');
+    await youRow(page, 'Connected apps').click();
+    const dialog = page.getByRole('dialog', { name: 'Connected apps' });
+    await expect(dialog.getByRole('region', { name: 'Connected to a business' })).toContainText('Makhzan');
+    await expect(dialog).toContainText('Sees: plan');
+    await expect(dialog.getByRole('button', { name: /Disconnect/ })).toHaveCount(0);
+  });
+});

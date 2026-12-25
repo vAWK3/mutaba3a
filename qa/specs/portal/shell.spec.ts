@@ -816,10 +816,9 @@ test('pages slide by depth, mirrored in Arabic, the You page grows from the isla
   });
 
   await step('Opening a drawer starts no transition: drawers never fade the page', async () => {
-    // MUT-1577: Billing is the Plan group's row
-    await page.locator('nav.hp-settings-list a[href*="/settings/plan"]').click();
+    // MUT-2620: the list's Plan row opens Billing itself
     const before = (await transitions(page)).length;
-    await page.getByRole('button', { name: /^Billing/ }).click();
+    await page.locator('nav.hp-settings-list').getByRole('button', { name: /^Plan/ }).click();
     await expect(page.getByRole('dialog', { name: 'Billing' })).toBeVisible();
     expect((await transitions(page)).length).toBe(before);
     await page.keyboard.press('Escape');

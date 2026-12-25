@@ -1,6 +1,8 @@
 import { useT } from '../../lib/i18n/core';
 import { trackAccountantMessage } from '../analytics/accountantMessageAnalytics';
 import { useMessageMutes, useSetMessageMute } from '../data/accountantMessageQueries';
+import { AccountantIcon } from '../../components/icons/generated';
+import { RowIcon } from './RowIcon';
 import { RowGroup, RowSwitch } from './YouRows';
 
 /**
@@ -22,6 +24,7 @@ export function AccountantMessageMutes() {
         return (
           <RowSwitch
             key={item.accountantUserId}
+            lead={<RowIcon icon={AccountantIcon} />}
             label={`${item.accountantName} · ${t('hosted.msg.client.mute')}`}
             on={on}
             busy={pending}

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLanguage } from '../../lib/i18n/core';
+import { MatterIcon, TipIcon } from '../../components/icons/generated';
+import { RowIcon } from './RowIcon';
 import { malafatLocaleOf, malafatUrl, type MalafatContent } from '../../content/malafatLinks';
 import { pickClientsMoment } from '../../lib/malafatSuggestions';
 import { MalafatSuggestionCard } from '../../components/malafat/MalafatSuggestionCard';
@@ -43,8 +45,9 @@ export function MalafatRows({ profile }: { profile: HostedProfile | null }) {
 
   return (
     <>
-      <RowLink label={t('hosted.malafat.menuLink')} href={link('settings')} />
+      <RowLink lead={<RowIcon icon={MatterIcon} />} label={t('hosted.malafat.menuLink')} href={link('settings')} />
       <RowSwitch
+        lead={<RowIcon icon={TipIcon} />}
         label={t('hosted.malafat.menuSwitch')}
         on={state.on}
         onToggle={() => {

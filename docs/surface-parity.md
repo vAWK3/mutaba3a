@@ -434,6 +434,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Account and security | Set my phone number | PhoneDrawer | Phone sheet | both |  | |
 | Account and security | Connect Claude (agent access) | ConnectClaudeDrawer | none | gap: phone | Related: MUT-434 Done (server+portal Connect Claude), MUT-1393 Planned (phone: Claude lines in To review + Claude on/off switch in Settings), MUT-432 epic I... | MUT-2354 |
 | Account and security | Revoke a connected app | ConnectedAppsDrawer | Connected apps | both |  | |
+| Account and security | See the apps connected to a business I own (MUT-2620) | ConnectedAppsDrawer › Connected to a business | none | gap: phone | portal reads GET /v1/me/business-apps; the phone's Connected apps screen lists only apps acting in the person's name | MUT-2649 |
 | Account and security | Approve or deny an app connection | /connect/approve | none (disconnect only) | gap: phone | portal /connect/approve page; phone has connected_apps_repository (list, disconnect) and no approve/deny screen (grep of screens finds none) | MUT-2354 |
 | Account and security | Link or use Malafat sign-in | /malafat | Malafat section | both |  | |
 | Account and security | Change language | Settings language | Language control | both |  | |

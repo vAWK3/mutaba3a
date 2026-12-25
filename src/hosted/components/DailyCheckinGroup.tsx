@@ -1,10 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId } from 'react';
+import { CalendarIcon, EmailIcon, ScheduleIcon } from '../../components/icons/generated';
 import { useLanguage } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { api } from '../api/client';
 import { DAILY_CHECKIN_KEY, useDailyCheckin, useUpdateDailyCheckin } from '../data/dailyCheckinQueries';
 import { MAIL_PREFS_KEY } from './MailPrefsGroup';
+import { RowIcon } from './RowIcon';
 import { RowGroup, RowSwitch } from './YouRows';
 
 const TIMES = ['17:00', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00', '20:30'] as const;
@@ -51,8 +53,9 @@ export function DailyCheckinGroup() {
 
   return (
     <RowGroup label={t('hosted.reminders.settings.checkinGroup')}>
-      <RowSwitch label={t('hosted.checkin.emailSwitch')} on={emailOn} busy={update.isPending} onToggle={() => void toggleEmail()} />
+      <RowSwitch lead={<RowIcon icon={EmailIcon} />} label={t('hosted.checkin.emailSwitch')} on={emailOn} busy={update.isPending} onToggle={() => void toggleEmail()} />
       <div className="hp-you-row hp-you-row--static hp-you-row--control">
+        <RowIcon icon={ScheduleIcon} />
         <label className="hp-you-row-text" htmlFor={timeId}>
           <span className="hp-you-row-label">{t('hosted.checkin.time')}</span>
         </label>
@@ -65,6 +68,7 @@ export function DailyCheckinGroup() {
         </select>
       </div>
       <div className="hp-you-row hp-you-row--static hp-you-row--control" role="group" aria-label={t('hosted.checkin.days')}>
+        <RowIcon icon={CalendarIcon} />
         <span className="hp-you-row-text">
           <span className="hp-you-row-label">{t('hosted.checkin.days')}</span>
         </span>

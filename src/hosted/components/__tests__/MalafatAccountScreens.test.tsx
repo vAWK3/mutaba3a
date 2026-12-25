@@ -37,10 +37,40 @@ beforeEach(() => localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en'));
 afterEach(() => localStorage.clear());
 
 describe('Connected apps', () => {
-  it('has no row where the server has Malafat access off (the list answers 404)', async () => {
-    portal(`/p/${ORG_A}/settings/security`);
-    expect(await screen.findByRole('button', { name: /^Change password/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Connected apps/ })).not.toBeInTheDocument();
+  it('says nothing is connected only when both lists are empty (Malafat access off: that list answers 404)', async () => {
+    const { user } = portal(`/p/${ORG_A}/settings/security`, { 'GET /v1/me/business-apps': () => ok({ items: [] }) });
+    await user.click(await screen.findByRole('button', { name: /^Connected apps/ }));
+    const drawer = await screen.findByRole('dialog', { name: 'Connected apps' });
+    expect(await within(drawer).findByText('No connected apps.')).toBeInTheDocument();
+    expect(within(drawer).queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
+  });
+
+  it('lists the apps connected to a business apart from those acting in the person’s name, with no Disconnect', async () => {
+    const business = { profileId: ORG_A, name: 'Sader', connectedAt: '2026-11-10T09:00:00.000Z' };
+    const items = [
+      { app: 'MALAFAT', businesses: [business], access: [{ area: 'clients', write: true }, { area: 'reports', write: false }] },
+      { app: 'MTHOOL', businesses: [business], access: [{ area: 'employees', write: true }] },
+      { app: 'DOCS', businesses: [business], access: [{ area: 'plan', write: false }] },
+    ];
+    portal(`/p/${ORG_A}/settings/security?connectedApps=true`, { 'GET /v1/me/business-apps': () => ok({ items }), 'GET /v1/me/connected-apps': () => ok({ items: [CONNECTION] }) });
+    const drawer = await screen.findByRole('dialog', { name: 'Connected apps' });
+    const connected = await within(drawer).findByRole('region', { name: 'Connected to a business' });
+    for (const name of ['Malafat', 'Mthool', 'Makhzan']) expect(within(connected).getByText(name)).toBeInTheDocument();
+    expect(within(connected).getAllByText('Sader')).toHaveLength(3);
+    expect(within(connected).getByText('Sees: reports')).toBeInTheDocument();
+    expect(within(connected).getByText('Changes: clients')).toBeInTheDocument();
+    expect(within(connected).queryByRole('button', { name: /Disconnect/ })).not.toBeInTheDocument();
+    const acting = within(drawer).getByRole('region', { name: 'Acting in your name' });
+    expect(within(acting).getByText('Reads and changes')).toBeInTheDocument();
+    expect(within(acting).getByRole('button', { name: 'Disconnect: Sader Law Office' })).toBeInTheDocument();
+    expect(within(drawer).queryByText('No connected apps.')).not.toBeInTheDocument();
+  });
+
+  it('does not call it empty when the business list cannot be read', async () => {
+    portal(`/p/${ORG_A}/settings/security?connectedApps=true`, { 'GET /v1/me/business-apps': () => fail(500, 'UNKNOWN') });
+    const drawer = await screen.findByRole('dialog', { name: 'Connected apps' });
+    expect(await within(drawer).findByRole('button', { name: /try again|retry/i })).toBeInTheDocument();
+    expect(within(drawer).queryByText('No connected apps.')).not.toBeInTheDocument();
   });
 
   it('lists Malafat per firm and disconnects it after an in-row confirm', async () => {
@@ -58,11 +88,12 @@ describe('Connected apps', () => {
     expect(within(drawer).getByText('Sader Law Office')).toBeInTheDocument();
     await user.click(within(drawer).getByRole('button', { name: 'Disconnect: Sader Law Office' }));
     expect(within(drawer).getByText(/Disconnect Malafat from Sader Law Office\?/)).toBeInTheDocument();
+    expect(within(drawer).getByText('Malafat stops acting for you in Sader Law Office.')).toBeInTheDocument();
     expect(calls(api.calls, 'DELETE', `/v1/me/connected-apps/${GRANT}`)).toHaveLength(0);
     await user.click(within(drawer).getByRole('button', { name: 'Disconnect' }));
     expect(await screen.findByText('Malafat is disconnected from Sader Law Office.')).toBeInTheDocument();
     expect(calls(api.calls, 'DELETE', `/v1/me/connected-apps/${GRANT}`)).toHaveLength(1);
-    expect(await within(drawer).findByText('No apps act for you.')).toBeInTheDocument();
+    expect(await within(drawer).findByText('No connected apps.')).toBeInTheDocument();
   });
 
   it('Keep leaves the connection alone', async () => {

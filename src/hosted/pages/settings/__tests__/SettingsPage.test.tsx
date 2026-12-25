@@ -44,7 +44,9 @@ describe('the Settings list (ux §14.1)', () => {
     expect(within(list).getByText('Nour Haddad')).toBeInTheDocument();
     expect(within(list).getByRole('radiogroup', { name: 'Language' })).toBeInTheDocument();
     const links = within(list).getAllByRole('link').map((link) => link.textContent?.replace('›', ''));
-    expect(links).toEqual(['Sign-in & security', 'Plan', 'Notifications', 'Privacy & data', 'Ways to log', 'About MTB3A', 'Help', 'Sign out or close account']);
+    // MUT-2620: Plan opens the subscription, so it is a button.
+    expect(links).toEqual(['Sign-in & security', 'Notifications', 'Privacy & data', 'Ways to log', 'About MTB3A', 'Help', 'Sign out or close account']);
+    expect(within(list).getByRole('button', { name: /^Plan/ })).toBeInTheDocument();
   });
 
   it('the island is named Settings and the profile chip is not on Settings', async () => {
@@ -119,5 +121,47 @@ describe('legacy You paths redirect, search kept (AC6)', () => {
   ])('%s → %s', async (old, next) => {
     const { router } = portal(`/p/${ORG_A}${old}?from=expenses`);
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}${next}?from=expenses`));
+  });
+});
+
+/** MUT-2620: every row carries a mark from the product's set, and a row that leads to one thing opens it. */
+describe('rows (MUT-2620)', () => {
+  const unmarked = (root: HTMLElement) =>
+    [...root.querySelectorAll('a.hp-you-row, button.hp-you-row')].filter((row) => !row.querySelector('svg')).map((row) => row.textContent);
+
+  it('every row of the list has an icon', async () => {
+    portal(`/p/${ORG_A}/settings`);
+    const list = await screen.findByRole('navigation', { name: 'Settings' });
+    expect(within(list).getByRole('button', { name: /^Plan/ }).querySelector('svg')).not.toBeNull();
+    expect(unmarked(list)).toEqual([]);
+  });
+
+  it.each(['security', 'privacy', 'ways', 'about', 'end'])('every row of %s has an icon', async (group) => {
+    portal(`/p/${ORG_A}/settings/${group}`);
+    await screen.findByRole('navigation', { name: 'Settings' });
+    const pane = document.querySelector<HTMLElement>('.hp-settings-pane')!;
+    await waitFor(() => expect(pane.querySelector('.hp-you-row')).not.toBeNull());
+    // Connect Claude has no icon in the set yet; the language of the rest is complete.
+    expect(unmarked(pane).filter((text) => !text?.includes('Claude'))).toEqual([]);
+  });
+
+  it('the old Plan address opens the subscription over Settings, keeping its step', async () => {
+    const { router } = portal(`/p/${ORG_A}/settings/plan?from=expenses`);
+    expect(await screen.findByRole('dialog', { name: 'Billing' })).toBeInTheDocument();
+    expect(locationOf(router)).toContain(`/p/${ORG_A}/settings?`);
+    expect(locationOf(router)).toContain('billing=true');
+    expect(locationOf(router)).toContain('from=expenses');
+  });
+});
+
+describe('rows with the sidebar on (MUT-2620)', () => {
+  it('Close my account is a row with an icon that opens it, with no page between', async () => {
+    const m = me([personal]);
+    const { user } = portal(`/p/${ORG_A}/settings`, { ...m, user: { ...m.user, features: ['portal_nav'] } } as Me);
+    const list = await screen.findByRole('navigation', { name: 'Settings' });
+    const row = within(list).getByRole('button', { name: /^Close my account/ });
+    expect(row.querySelector('svg')).not.toBeNull();
+    await user.click(row);
+    expect(await screen.findByRole('dialog', { name: 'Close my account' })).toBeInTheDocument();
   });
 });

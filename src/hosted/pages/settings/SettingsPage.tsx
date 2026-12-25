@@ -1,16 +1,19 @@
-import { Fragment, useEffect } from 'react';
-import { Link } from '@tanstack/react-router';
-import { BellIcon, PrivacyIcon } from '../../../components/icons/generated';
-import { useT } from '../../../lib/i18n/core';
+import { Fragment, useEffect, type ComponentType } from 'react';
+import { Link, Navigate } from '@tanstack/react-router';
+import { BadgeIcon, BellIcon, DeleteIcon, GetStartedIcon, HelpArIcon, HelpIcon, InfoIcon, LockIcon, LogoutIcon, PinIcon, PrivacyIcon, SettingsIcon } from '../../../components/icons/generated';
+import type { IconProps } from '../../../components/icons/generated/types';
+import { useLanguage, useT } from '../../../lib/i18n/core';
 import { useMediaQuery } from '../../../lib/motion/mediaQuery';
 import type { HostedProfile } from '../../api/client';
 import { trackSettingsOpened } from '../../analytics/settingsAnalytics';
 import { LanguageControl } from '../../components/Brand';
+import { RowIcon } from '../../components/RowIcon';
 import { RowButton, RowGroup, RowNavLink } from '../../components/YouRows';
 import { useGetStarted } from '../../data/getStartedQueries';
 import { billingRowOf } from '../../data/trialPrompt';
 import { usePortalNav } from '../../session/features';
 import { useMe } from '../../session/me';
+import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { useSignOut } from '../../session/useSignOut';
 import { initialsOf } from '../../shell/initials';
 import { useCameFrom } from '../../shell/nav/cameFrom';
@@ -21,9 +24,11 @@ import { YouEnd } from './YouEnd';
 import { YouGetStarted } from './YouGetStarted';
 import { YouHelp } from './YouHelp';
 import { YouNotifications } from './YouNotifications';
-import { AboutPane, PlanPane, PrivacyPane, SecurityPane, WaysPane, useBillingRowText } from './SettingsPanes';
+import { AboutPane, PrivacyPane, SecurityPane, WaysPane, useBillingRowText } from './SettingsPanes';
 
 const NARROW_QUERY = '(max-width: 759px)';
+
+const GROUP_ICONS = { security: LockIcon, plan: BadgeIcon, notifications: BellIcon, privacy: PrivacyIcon, ways: PinIcon, about: InfoIcon } as const satisfies Record<string, ComponentType<IconProps>>;
 
 /** The groups the list names, in order (Get started, Help and Sign out have their own places in it). */
 const LIST_GROUPS = ['security', 'plan', 'notifications', 'privacy', 'ways', 'about'] as const satisfies readonly SettingsGroup[];
@@ -35,7 +40,8 @@ const LIST_GROUPS = ['security', 'plan', 'notifications', 'privacy', 'ways', 'ab
  * the page and a group opens as its own route with a back link. `profile` is null on the profile-less `/settings`.
  */
 export function SettingsPage({ group, profile, search }: { group: SettingsGroup | null; profile: HostedProfile | null; search: YouSearch }) {
-  const t = useT();
+  const { t, language } = useLanguage();
+  const drawers = useAccountDrawers();
   const profileId = profile?.id ?? null;
   const steps = useGetStarted();
   // MUT-1384 (AC14): the Help row carries the island's reply dot
@@ -71,7 +77,7 @@ export function SettingsPage({ group, profile, search }: { group: SettingsGroup 
         </RowGroup>
         {hasSteps && (
           <RowGroup>
-            <RowNavLink label={t('hosted.settings.getStarted')} {...getStartedLink} />
+            <RowNavLink label={t('hosted.settings.getStarted')} lead={<RowIcon icon={GetStartedIcon} />} {...getStartedLink} />
           </RowGroup>
         )}
         <RowGroup>
@@ -80,17 +86,22 @@ export function SettingsPage({ group, profile, search }: { group: SettingsGroup 
               <GroupLink group={g} profileId={profileId} profile={profile} kept={kept} current={shown === g} />
             </Fragment>
           ))}
-          <RowNavLink label={t('hosted.settings.help')} to={settingsPath(profileId, 'help')} search={kept} current={shown === 'help'} {...(helpDot ? { dot: { phase: helpDot, label: t('hosted.shell.attention') } } : {})} />
+          <RowNavLink label={t('hosted.settings.help')} lead={<RowIcon icon={language === 'ar' ? HelpArIcon : HelpIcon} />} to={settingsPath(profileId, 'help')} search={kept} current={shown === 'help'} {...(helpDot ? { dot: { phase: helpDot, label: t('hosted.shell.attention') } } : {})} />
         </RowGroup>
         {/* MUT-2540: a profile with no Business page (Personal, a submitter's view of a firm) keeps its own settings here. */}
         {nav && profile && navKindOf(profile) !== 'business' && (
           <RowGroup>
-            <RowNavLink label={t('hosted.shell.chip.settingsOf', { name: profile.name })} to={profilePagePath(profile.id, profile.id)} />
+            <RowNavLink label={t('hosted.shell.chip.settingsOf', { name: profile.name })} lead={<RowIcon icon={SettingsIcon} />} to={profilePagePath(profile.id, profile.id)} />
           </RowGroup>
         )}
         {nav && <SignOutRow />}
+        {/* MUT-2620: with Sign out on the list, closing is all that is left behind the row, so it opens it. */}
         <RowGroup>
-          <RowNavLink label={t(nav ? 'hosted.closeAccount.menu' : 'hosted.settings.end')} to={settingsPath(profileId, 'end')} search={kept} current={shown === 'end'} />
+          {nav ? (
+            <RowButton label={t('hosted.closeAccount.menu')} lead={<RowIcon icon={DeleteIcon} />} onClick={drawers.openCloseAccount} />
+          ) : (
+            <RowNavLink label={t('hosted.settings.end')} lead={<RowIcon icon={LogoutIcon} />} to={settingsPath(profileId, 'end')} search={kept} current={shown === 'end'} />
+          )}
         </RowGroup>
       </nav>
       <section className="hp-settings-pane" aria-labelledby="hp-settings-pane-title">
@@ -120,7 +131,8 @@ function Pane({ group, profile, profileId }: { group: SettingsGroup; profile: Ho
     case 'security':
       return <SecurityPane />;
     case 'plan':
-      return <PlanPane profile={profile} />;
+      // MUT-2620: the subscription has no page of its own: an old address opens it over Settings.
+      return <Navigate to={settingsPath(profileId)} search={((prev: Record<string, unknown>) => ({ ...prev, billing: true })) as never} replace />;
     case 'notifications':
       return <YouNotifications />;
     case 'privacy':
@@ -144,7 +156,7 @@ function SignOutRow() {
   const { signOut, signingOut } = useSignOut();
   return (
     <RowGroup>
-      <RowButton label={t('hosted.auth.signOut')} disabled={signingOut} onClick={() => void signOut()} />
+      <RowButton label={t('hosted.auth.signOut')} lead={<RowIcon icon={LogoutIcon} />} disabled={signingOut} onClick={() => void signOut()} />
     </RowGroup>
   );
 }
@@ -169,25 +181,28 @@ function PersonCard() {
 function GroupLink({ group, profileId, profile, kept, current }: { group: (typeof LIST_GROUPS)[number]; profileId: string | null; profile: HostedProfile | null; kept: Record<string, unknown>; current: boolean }) {
   const t = useT();
   const me = useMe();
+  const drawers = useAccountDrawers();
   const planText = useBillingRowText(group === 'plan' ? billingRowOf(me, profile, new Date()) : null);
-  return (
-    <RowNavLink
-      label={t(`hosted.settings.group.${group}`)}
-      sub={group === 'plan' ? planText : undefined}
-      lead={
-        group === 'privacy' ? (
-          <span className="hp-you-row-icon" aria-hidden="true">
-            <PrivacyIcon size={22} />
+  const label = t(`hosted.settings.group.${group}`);
+  const lead = <RowIcon icon={GROUP_ICONS[group]} />;
+  // MUT-2620: a group of one thing opens it; the drawer is the one every other door to the subscription opens (MUT-2607).
+  if (group === 'plan') {
+    return (
+      <RowButton
+        label={label}
+        sub={planText}
+        lead={lead}
+        tail={
+          <span className="hp-you-row-tail" aria-hidden="true">
+            ›
           </span>
-        ) : group === 'notifications' ? (
-          <span className="hp-you-row-icon" aria-hidden="true">
-            <BellIcon size={22} />
-          </span>
-        ) : undefined
-      }
-      to={settingsPath(profileId, group)}
-      search={kept}
-      current={current}
-    />
-  );
+        }
+        onClick={() => {
+          trackSettingsOpened('plan');
+          drawers.openBilling();
+        }}
+      />
+    );
+  }
+  return <RowNavLink label={label} lead={lead} to={settingsPath(profileId, group)} search={kept} current={current} />;
 }

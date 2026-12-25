@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useT } from '../../lib/i18n/core';
 import { api } from '../api/client';
 import { MAIL_PREFS_KEY } from './MailPrefsGroup';
+import { EmailIcon } from '../../components/icons/generated';
+import { RowIcon } from './RowIcon';
 import { RowGroup, RowSwitch } from './YouRows';
 
 /**
@@ -22,7 +24,7 @@ export function TeamNoticesGroup() {
   const on = change.isPending ? change.variables : saved.on;
   return (
     <RowGroup label={t('hosted.mailPrefs.teamGroup')}>
-      <RowSwitch label={t('hosted.mailPrefs.kind.teamNotices')} on={on} busy={change.isPending} onToggle={() => change.mutate(!saved.on)} />
+      <RowSwitch lead={<RowIcon icon={EmailIcon} />} label={t('hosted.mailPrefs.kind.teamNotices')} on={on} busy={change.isPending} onToggle={() => change.mutate(!saved.on)} />
       {change.isError && (
         <p role="status" className="hp-you-row-note">
           {t('hosted.reminders.settings.saveFailed')}

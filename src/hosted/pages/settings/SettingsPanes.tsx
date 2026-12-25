@@ -1,20 +1,20 @@
-import { useQuery } from '@tanstack/react-query';
-import { EmailInIcon } from '../../../components/icons/generated';
-import { useLanguage, useT } from '../../../lib/i18n/core';
+import { ClientBooksIcon, DownloadIcon, EmailInIcon, InfoIcon, LinkIcon, LockIcon, PasswordIcon, PersonIcon, PhoneCallIcon, PhoneCallRtlIcon, TermsIcon, ToolsIcon } from '../../../components/icons/generated';
+import { useDirection, useLanguage, useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { APP_VERSION } from '../../../lib/appVersion';
-import { api, type HostedProfile, type Schemas } from '../../api/client';
+import type { HostedProfile, Schemas } from '../../api/client';
 import { AppDownloadRows } from '../../components/AppDownloadRows';
 import { ConnectClaudeRowSub } from '../../components/ConnectClaudeDrawer';
 import { Wordmark } from '../../components/Brand';
+import { PasskeyIcon } from '../../components/Icons';
 import { LoggingStartsInRows } from '../../components/LoggingStartsInRows';
+import { RowIcon } from '../../components/RowIcon';
 import { MalafatRows } from '../../components/MalafatPortal';
 import { ReceiptAiSwitchRow } from '../../components/ReceiptAiSwitchRow';
 import { UsageSwitchRow } from '../../components/UsageSwitchRow';
 import { RowButton, RowGroup, RowLink, RowNavLink } from '../../components/YouRows';
-import { CONNECTED_APPS_KEY } from '../../data/oauthQueries';
 import { useReceiptEmail } from '../../data/receiptEmailQueries';
-import { billingRowOf, type BillingRow } from '../../data/trialPrompt';
+import type { BillingRow } from '../../data/trialPrompt';
 import { passkeySupport } from '../../passkeys/webauthn';
 import { useAgentAccess, useIsOperator } from '../../session/features';
 import { useMe } from '../../session/me';
@@ -41,35 +41,23 @@ export function SecurityPane() {
   const me = useMe();
   const agentAccess = useAgentAccess();
   const reviewer = useIsReviewer();
-  // MUT-596: the row shows only where the server has Malafat access on (the list answers 404 elsewhere).
-  const connectedApps = useQuery({ queryKey: CONNECTED_APPS_KEY, queryFn: ({ signal }) => api.listConnectedApps(signal), retry: false });
+  const PhoneMark = useDirection() === 'rtl' ? PhoneCallRtlIcon : PhoneCallIcon;
   return (
     <RowGroup>
-      <RowButton label={t('hosted.auth.changePassword')} onClick={drawers.open} />
+      <RowButton label={t('hosted.auth.changePassword')} lead={<RowIcon icon={PasswordIcon} />} onClick={drawers.open} />
       {/* MUT-762: the person's own phone, shown to an accountant they share books with */}
-      <RowButton label={t('hosted.phone.title')} sub={me.user.phone ? <bdi dir="ltr">{me.user.phone}</bdi> : t('hosted.phone.rowAdd')} onClick={drawers.openPhone} />
+      <RowButton label={t('hosted.phone.title')} lead={<RowIcon icon={PhoneMark} />} sub={me.user.phone ? <bdi dir="ltr">{me.user.phone}</bdi> : t('hosted.phone.rowAdd')} onClick={drawers.openPhone} />
       {/* MUT-115 (DR2): directly after Change password, where passkeys work on this host */}
-      {passkeySupport() && <RowButton label={t('hosted.account.passkeys.title')} sub={t('hosted.account.passkeys.rowSub')} onClick={drawers.openPasskeys} />}
+      {passkeySupport() && <RowButton label={t('hosted.account.passkeys.title')} lead={<span className="hp-you-row-icon" aria-hidden="true"><PasskeyIcon /></span>} sub={t('hosted.account.passkeys.rowSub')} onClick={drawers.openPasskeys} />}
       {/* MUT-710: after the other ways in; an API older than 1.135.0 sends no twoFactor */}
-      {me.user.twoFactor && <RowButton label={t('hosted.twoFactor.title')} sub={twoFactorRowSub(me.user.twoFactor, t)} onClick={drawers.openTwoFactor} />}
+      {me.user.twoFactor && <RowButton label={t('hosted.twoFactor.title')} lead={<RowIcon icon={LockIcon} />} sub={twoFactorRowSub(me.user.twoFactor, t)} onClick={drawers.openTwoFactor} />}
       {/* MUT-1158: for everyone signed in; the person's own switch is inside the drawer */}
       <RowButton label={t('hosted.connect.title')} sub={<ConnectClaudeRowSub on={agentAccess} />} onClick={drawers.openConnectClaude} />
-      {connectedApps.data && <RowButton label={t('hosted.connectedApps.title')} onClick={drawers.openConnectedApps} />}
+      <RowButton label={t('hosted.connectedApps.title')} lead={<RowIcon icon={LinkIcon} />} onClick={drawers.openConnectedApps} />
       {/* MUT-1631: an accountant's client number ranges (the desk's own button opens the same drawer) */}
-      {clientIdentityOn(me) && isAccountantRole(me) && <RowNavLink label={t('hosted.desk.identity.ranges.title')} to="/client-books" search={{ ranges: true }} />}
+      {clientIdentityOn(me) && isAccountantRole(me) && <RowNavLink label={t('hosted.desk.identity.ranges.title')} lead={<RowIcon icon={ClientBooksIcon} />} to="/client-books" search={{ ranges: true }} />}
       {/* MUT-2270 (ux.md R4.5): reviewers only; a change applies to later approvals, a published byline never changes */}
-      {reviewer && <RowNavLink label={t('hosted.account.reviewerName')} to="/client-books/reviews" search={{ name: true, via: 'account' }} />}
-    </RowGroup>
-  );
-}
-
-/** Plan: Billing with the trial or the open profile's lapse state (eng D6). */
-export function PlanPane({ profile }: { profile: HostedProfile | null }) {
-  const t = useT();
-  const drawers = useAccountDrawers();
-  return (
-    <RowGroup>
-      <RowButton label={t('hosted.billing.title')} sub={<BillingSub profile={profile} />} onClick={() => drawers.openBilling()} />
+      {reviewer && <RowNavLink label={t('hosted.account.reviewerName')} lead={<RowIcon icon={PersonIcon} />} to="/client-books/reviews" search={{ name: true, via: 'account' }} />}
     </RowGroup>
   );
 }
@@ -83,7 +71,7 @@ export function PrivacyPane() {
       <UsageSwitchRow />
       <ReceiptAiSwitchRow />
       {/* MUT-325: the account's own Download my records */}
-      <RowButton label={t('hosted.yourData.title')} sub={t('hosted.yourData.download')} onClick={drawers.openYourData} />
+      <RowButton label={t('hosted.yourData.title')} lead={<RowIcon icon={DownloadIcon} />} sub={t('hosted.yourData.download')} onClick={drawers.openYourData} />
     </RowGroup>
   );
 }
@@ -100,11 +88,7 @@ export function WaysPane({ profile }: { profile: HostedProfile | null }) {
       {emailIn.data && (
         <RowGroup>
           <RowButton
-            lead={
-              <span className="hp-you-row-icon" aria-hidden="true">
-                <EmailInIcon size={22} />
-              </span>
-            }
+            lead={<RowIcon icon={EmailInIcon} />}
             label={t('hosted.emailIn.title')}
             sub={!emailIn.data.available ? t('hosted.emailIn.paidOnly') : !emailIn.data.enabled ? t('hosted.emailIn.off') : t('hosted.emailIn.count', { used: emailIn.data.month.used, cap: emailIn.data.month.cap })}
             onClick={drawers.openEmailReceipts}
@@ -129,8 +113,9 @@ export function AboutPane() {
     <>
       <Wordmark className="hp-you-wordmark" markSize={APP_MARK_SIZE} />
       <RowGroup>
-        {termsLink && <RowLink label={t('hosted.terms.link')} href={termsLink} />}
+        {termsLink && <RowLink label={t('hosted.terms.link')} lead={<RowIcon icon={TermsIcon} />} href={termsLink} />}
         <p className="hp-you-row hp-you-row--note">
+          <RowIcon icon={InfoIcon} />
           <span className="hp-you-row-text">
             <span className="hp-you-row-label">{t('hosted.settings.version')}</span>
             <small dir="ltr">{APP_VERSION}</small>
@@ -140,7 +125,7 @@ export function AboutPane() {
       {/* MUT-460 (6A): the operator console's way in, for operators only; MUT-737: with open sign-up it opens on Accounts. */}
       {operator && (
         <RowGroup>
-          <RowNavLink label={t('hosted.operator.title')} to={openSignup ? '/operator/accounts' : '/operator/signups'} />
+          <RowNavLink label={t('hosted.operator.title')} lead={<RowIcon icon={ToolsIcon} />} to={openSignup ? '/operator/accounts' : '/operator/signups'} />
         </RowGroup>
       )}
     </>
@@ -155,14 +140,8 @@ function twoFactorRowSub(state: TwoFactorState, t: ReturnType<typeof useT>): str
   return t(state.method === 'email' ? 'hosted.twoFactor.rowOnEmail' : 'hosted.twoFactor.rowOnApp');
 }
 
-function BillingSub({ profile }: { profile: HostedProfile | null }) {
-  const row = billingRowOf(useMe(), profile, new Date());
-  const text = useBillingRowText(row);
-  return text ? <>{text}</> : null;
-}
-
-/** The plan row's value, also shown beside Plan on the list. */
-// eslint-disable-next-line react-refresh/only-export-components -- a hook shared by the pane and the list
+/** The plan row's value on the list. */
+// eslint-disable-next-line react-refresh/only-export-components -- the list's hook
 export function useBillingRowText(row: BillingRow | null): string | null {
   const t = useT();
   const tp = useTp();

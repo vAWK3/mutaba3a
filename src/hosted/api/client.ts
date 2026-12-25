@@ -595,6 +595,8 @@ export type IdentityState = Schemas['IdentitySignInState'];
 export type MalafatConsentRequest = Schemas['MalafatConsentRequest'];
 /** MUT-596: Malafat acting for the person in one firm (You › Connected apps). */
 export type ConnectedApp = Schemas['ConnectedApp'];
+/** MUT-2620: an app connected to businesses the person owns. */
+export type BusinessApp = Schemas['BusinessAppList']['items'][number];
 /** MUT-596: who is on a profile, read-only; a Malafat firm's seats. */
 export type ProfileMembers = Schemas['ProfileMembers'];
 /** MUT-1130 (MUT-306): one row of that list, a member or a pending invitation. */
@@ -1157,6 +1159,8 @@ export const api = {
   malafatConsent: (body: MalafatConsentRequest) => request<MalafatSignInState>('POST', '/v1/auth/malafat/consent', { body }),
   /** MUT-596 (MUT-593): Malafat's connections, one per firm (404 while Malafat access is off on this server). */
   listConnectedApps: (signal?: AbortSignal) => request<Schemas['ConnectedAppList']>('GET', '/v1/me/connected-apps', { signal }),
+  /** MUT-2620: the apps connected to the businesses the person owns. */
+  listBusinessApps: (signal?: AbortSignal) => request<Schemas['BusinessAppList']>('GET', '/v1/me/business-apps', { signal }),
   /** MUT-596: ends every connection of that app in that firm; its next call fails. */
   revokeConnectedApp: (grantId: string) => request<void>('DELETE', `/v1/me/connected-apps/${encodeURIComponent(grantId)}`),
   /** MUT-596: who is on the profile, read-only (a Malafat firm's seats, managed in Malafat). */
