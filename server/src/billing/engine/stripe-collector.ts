@@ -1,0 +1,146 @@
+import Stripe from 'stripe';
+import { STRIPE_API_VERSION, StripeGatewayError, toGatewayError } from '../stripe/gateway.js';
+import { ENGINE_ACCOUNT_KEY, ENGINE_PAYMENT_KEY } from '../stripe/engine-keys.js';
+import { INVOICE_TAX_NUMBER_FIELD } from '../stripe/checkout-gateway.js';
+import { BillHeld, type Bill, type Collected, type Collector } from './collector.js';
+import { RULES } from './ledger.js';
+import type { BillTo } from './contract/engine/types.js';
+
+const LINES_A_CALL = 100;
+
+export interface StripeCollectorOptions {
+  secretKey: string;
+  timeoutMs: number;
+  maxNetworkRetries: number;
+  /** What a line is called on the invoice. */
+  nameOf: (line: string) => string;
+  httpClient?: Stripe.HttpClient;
+}
+
+/**
+ * Stripe takes the money and nothing else: the amounts and the VAT are ours, line by line. One invoice is one try. It is
+ * finalized only when Stripe's total is ours, and voided when the card is refused, so none is ever left open.
+ */
+export function createStripeCollector(o: StripeCollectorOptions): Collector {
+  const stripe = new Stripe(o.secretKey, {
+    apiVersion: STRIPE_API_VERSION as Stripe.LatestApiVersion, timeout: o.timeoutMs, maxNetworkRetries: o.maxNetworkRetries, telemetry: false,
+    ...(o.httpClient ? { httpClient: o.httpClient } : {}),
+  });
+  const ask = async <T>(fn: () => Promise<T>): Promise<T> => { try { return await fn(); } catch (e) { throw toGatewayError(e); } };
+  const again = (id: string, step: string) => ({ idempotencyKey: `suite-${id}-${step}` });
+
+  const describe = (billTo: BillTo) => ({
+    name: billTo.legalName, email: billTo.email,
+    address: { country: billTo.address.country, line1: billTo.address.line1 ?? '', city: billTo.address.city ?? '', postal_code: billTo.address.postalCode ?? '' },
+  });
+
+  /** The invoice of an earlier ask that was cut off. Listed, not searched: a list has what was made a second ago. */
+  async function begun(bill: Bill): Promise<Stripe.Invoice | null> {
+    const gte = Math.floor(bill.since.getTime() / 1000) - 3600;
+    for (let after: string | undefined; ;) {
+      const page = await ask(() => stripe.invoices.list({ customer: bill.customer, created: { gte }, limit: 100, ...(after !== undefined ? { starting_after: after } : {}) }));
+      const found = page.data.find((i) => i.metadata?.[ENGINE_PAYMENT_KEY] === bill.id);
+      if (found) return found;
+      after = page.data.at(-1)?.id;
+      if (!page.has_more || after === undefined) return null;
+    }
+  }
+
+  async function make(bill: Bill): Promise<Stripe.Invoice> {
+    const { taxNumber } = bill.billTo;
+    return ask(() => stripe.invoices.create({
+      customer: bill.customer, currency: bill.currency.toLowerCase(), collection_method: 'charge_automatically', auto_advance: false,
+      pending_invoice_items_behavior: 'exclude', automatic_tax: { enabled: false }, metadata: { [ENGINE_PAYMENT_KEY]: bill.id },
+      ...(taxNumber !== undefined ? { custom_fields: [{ name: INVOICE_TAX_NUMBER_FIELD, value: taxNumber.slice(0, 140) }] } : {}),
+    }, again(bill.id, 'invoice')));
+  }
+
+  /** The lines it doesn't have yet: a cut-off call may have left some, and Stripe forgets a key after a day. */
+  async function fill(bill: Bill, invoice: Stripe.Invoice): Promise<Stripe.Invoice> {
+    const has = new Set<string>();
+    for (let after: string | undefined; ;) {
+      const page = await ask(() => stripe.invoices.listLineItems(invoice.id!, { limit: 100, ...(after !== undefined ? { starting_after: after } : {}) }));
+      for (const l of page.data) if (l.metadata?.n !== undefined) has.add(l.metadata.n);
+      after = page.data.at(-1)?.id;
+      if (!page.has_more || after === undefined) break;
+    }
+    const country = bill.billTo.address.country, percentage = RULES.vat[country];
+    const lines = bill.lines.map((l, n) => ({
+      amount: l.amountMinor, description: `${o.nameOf(l.line)} · ${l.month}${l.quantity !== undefined ? ` · ${l.quantity}` : ''}`, discountable: false, metadata: { n: String(n) },
+      ...(percentage !== undefined ? { tax_amounts: [{ amount: l.taxMinor, taxable_amount: l.amountMinor, tax_rate_data: { display_name: 'VAT', inclusive: false, percentage, country, tax_type: 'vat' as const } }] } : {}),
+    })).filter((l) => !has.has(l.metadata.n));
+    let filled = invoice;
+    for (let i = 0; i < lines.length; i += LINES_A_CALL) {
+      const part = lines.slice(i, i + LINES_A_CALL);
+      filled = await ask(() => stripe.invoices.addLines(invoice.id!, { lines: part }, again(bill.id, `lines-${part[0]!.metadata.n}`)));
+    }
+    return filled;
+  }
+
+  async function collect(bill: Bill): Promise<Collected> {
+    let invoice = await begun(bill);
+    if (invoice?.status === 'paid') return { paid: true, stripeInvoiceId: invoice.id! };
+    if (invoice?.status === 'void') return { paid: false };
+    if (!invoice) {
+      await ask(() => stripe.customers.update(bill.customer, describe(bill.billTo)));
+      invoice = await make(bill);
+    }
+    const id = invoice.id!;
+    if (invoice.status === 'draft') {
+      invoice = await fill(bill, invoice);
+      if (invoice.total !== bill.totalMinor || invoice.amount_due !== bill.totalMinor) throw new BillHeld(`Stripe's total for ${id} is ${invoice.total} with ${invoice.amount_due} due, ours ${bill.totalMinor}`);
+      invoice = await ask(() => stripe.invoices.finalizeInvoice(id, { auto_advance: false }, again(bill.id, 'finalize')));
+    }
+    try {
+      invoice = await ask(() => stripe.invoices.pay(id, { off_session: true }, again(bill.id, 'pay')));
+    } catch (e) {
+      if (!(e instanceof StripeGatewayError) || e.transient) throw e;
+      // Somebody paid it between our two calls, or the refusal is real.
+      const now = await ask(() => stripe.invoices.retrieve(id));
+      if (now.status === 'paid') return { paid: true, stripeInvoiceId: id };
+      if (now.status === 'open') await ask(() => stripe.invoices.voidInvoice(id, {}, again(bill.id, 'void')));
+      return { paid: false };
+    }
+    if (invoice.status !== 'paid') throw new StripeGatewayError({ code: 'invoice_not_settled', type: 'StripeAPIError', requestId: null, transient: true });
+    return { paid: true, stripeInvoiceId: id };
+  }
+
+  return {
+    async collect(bill) {
+      try {
+        return await collect(bill);
+      } catch (e) {
+        // A request Stripe will never take: asking again every few minutes helps nobody.
+        if (e instanceof StripeGatewayError && !e.transient) throw new BillHeld(`${e.message}, request ${e.requestId ?? 'unknown'}`);
+        throw e;
+      }
+    },
+    async customer(accountId, billTo) {
+      // The key covers what never changes; the details follow, and again with every bill.
+      const { id } = await ask(() => stripe.customers.create({ metadata: { [ENGINE_ACCOUNT_KEY]: accountId } }, again(accountId, 'customer')));
+      await ask(() => stripe.customers.update(id, describe(billTo)));
+      return id;
+    },
+    async cardPage({ accountId, customer, returnTo }) {
+      const s = await ask(() => stripe.checkout.sessions.create({ mode: 'setup', customer, allowed_payment_method_types: ['card'], success_url: returnTo, cancel_url: returnTo, metadata: { [ENGINE_ACCOUNT_KEY]: accountId } }));
+      if (!s.url) throw new StripeGatewayError({ code: null, type: 'StripeAPIError', requestId: null, transient: true });
+      return { url: s.url, expiresAt: new Date(s.expires_at * 1000).toISOString() };
+    },
+    async savedCard(sessionId) {
+      const s = await ask(() => stripe.checkout.sessions.retrieve(sessionId, { expand: ['setup_intent.payment_method'] }));
+      const accountId = s.metadata?.[ENGINE_ACCOUNT_KEY], customer = typeof s.customer === 'string' ? s.customer : s.customer?.id;
+      if (s.mode !== 'setup' || s.status !== 'complete' || accountId === undefined || customer === undefined) return null;
+      const setup = typeof s.setup_intent === 'object' ? s.setup_intent : null;
+      const method = setup && typeof setup.payment_method === 'object' ? setup.payment_method : null;
+      if (setup?.status !== 'succeeded' || !method?.card) return null;
+      await ask(() => stripe.customers.update(customer, { invoice_settings: { default_payment_method: method.id } }));
+      const { brand, last4, exp_month: expMonth, exp_year: expYear } = method.card;
+      return { accountId, customer, method: { brand, last4, expMonth, expYear } };
+    },
+    async invoiceFile(id) {
+      const invoice = await ask(() => stripe.invoices.retrieve(id));
+      if (!invoice.invoice_pdf) throw new StripeGatewayError({ code: null, type: 'StripeAPIError', requestId: null, transient: true });
+      return invoice.invoice_pdf;
+    },
+  };
+}

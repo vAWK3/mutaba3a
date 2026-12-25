@@ -8,6 +8,7 @@ import { IsraelVatRateMissing, type TaxFollowsAddress } from './retax.js';
 import type { CheckoutGateway } from './checkout-gateway.js';
 import { StripeGatewayError } from './errors.js';
 import type { Fetched, StripeGateway } from './gateway.js';
+import { ENGINE_ACCOUNT_KEY, ENGINE_PAYMENT_KEY } from './engine-keys.js';
 import { mirrorPaidInvoice } from './invoice-mirror.js';
 import { customerIdOf, mirrorOf, pauseOf, stateOf, subscriptionIdOfInvoice, type MirrorError, type MirrorNote } from './mirror.js';
 
@@ -105,6 +106,8 @@ export interface StripeSyncDependencies {
    * reads both). Best effort: a failure is logged, never the event's; the send log keeps a replay from mailing twice.
    */
   onInvoicePaid?: (invoice: Stripe.Invoice) => Promise<unknown>;
+  /** MUT-2571: a finished card page of the billing engine. It throws when it couldn't be read, so Stripe redelivers. Absent = BILLING_ENGINE is off. */
+  onCardPage?: (sessionId: string) => Promise<boolean>;
 }
 
 /**
@@ -422,6 +425,7 @@ export function createStripeSync(deps: StripeSyncDependencies): StripeSync {
     switch (event.type) {
       case 'checkout.session.completed': {
         const session = event.data.object;
+        if (session.mode === 'setup' && deps.onCardPage && session.metadata?.[ENGINE_ACCOUNT_KEY]) return { result: (await deps.onCardPage(session.id)) ? 'processed' : 'noop', codes: [] };
         if (session.mode !== 'subscription' || !session.subscription) return { result: 'noop', codes: [] };
         const id = typeof session.subscription === 'string' ? session.subscription : session.subscription.id;
         // A Payment Link takes client_reference_id from its URL: anyone could name anyone. Only a session the server
@@ -432,6 +436,8 @@ export function createStripeSync(deps: StripeSyncDependencies): StripeSync {
         return withNumber.result === 'error' ? withNumber : clearRoomEmail(session, withNumber);
       }
       case 'invoice.paid': {
+        // MUT-2571: the billing engine asked for this one and has written it.
+        if (event.data.object.metadata?.[ENGINE_PAYMENT_KEY]) return { result: 'noop', codes: [] };
         const id = subscriptionIdOfInvoice(event.data.object);
         const synced = id ? await sync(id) : { result: 'noop' as const, codes: [] };
         if (synced.result === 'error') return synced;

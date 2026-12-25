@@ -3265,3 +3265,6 @@ What people search for is names, phones and amounts. A new search is a POST with
 ## Ordered readings instead of a lock held over a network call (MUT-2398, ADR-774)
 
 When rows follow a list another service owns, don't hold a database lock while asking it: a slow service would use up the connections. Take a number before the reading starts (`openTypesReading`), ask, then apply under a short row lock only if no later number was applied (`applyTypesReading`). Refused: read again. A write that comes from the other service's answer (`saveType` with a ticket) moves the number on too, so an older list can't undo it.
+
+## Money first written, then asked for (MUT-2571, ADR-784)
+A step that charges a card runs its rules once as if the card pays. If that charges something, only a payment row and the step are written, the provider is asked outside any transaction, and the step runs again on the same day and is written with the answer. The provider's document carries the payment's id and is looked up before one is made, so asking twice pays once. An answer that isn't known is a 503 and the same key finishes it; it is never guessed.

@@ -243,8 +243,8 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-284 | Starter Is the Fallback Plan: a Free, Hard-Capped Tier Anyone Uncovered Is On; a Deliberate Cancel Stays Read-Only Until the Person Chooses It (MUT-731) | Amended — d7 ('no new no-card trials' / no trial with Starter on) by the MUT-1721 addendum (the trial is 30 days and starts with Starter on; Basel 2026-12-11);… | 2026-11-26 |
 | ADR-285 | Starter in the Portal: Butter Notices at the Point of Use, a Blocking Business Pick, and the Upgrade Only Where a Plan Can Be Bought (MUT-731) | Accepted (2026-11-26; wireframes `mut731-wireframes.html` approved with Basel's answers 13554). Extends ADR-282 decision 8 (no explanatory copy) and DESIGN.md'… | 2026-11-26 |
 | ADR-286 | Barmajiyat Ltd Owns the IP and Sells the Subscription; Narabnd Studio Ltd Is the Registered Software House and Signer (MUT-700; amends ADR-265 and the billing ADR-160's VAT wording) | Partly superseded — d1 Narabnd roles (software house, API organization, signer), d4 signer and d5 licence by ADR-605 (Basel personally registers as the softwar… | 2026-11-22 |
-| ADR-287 | Invoicing Rules Live in Jurisdiction Packs Chosen by the Issuer's Country; Israel Is the First Pack (Epic MUT-738; amends ADR-260 decisions 3, 6 and 7) | Accepted (Basel, 2026-11-27; proposed 2026-11-26; design brief `.claude/designs/jurisdiction-packs.md`, approval is MUT-739). Israel is finished before any sec… | 2026-11-26 |
-| ADR-288 | Plans Are Bought Through a Provider-Neutral Port (Stripe, Sold by Barmajiyat); the Billing Address Is Asked Only When Paying and Its Country Sets the Currency and VAT (MUT-702 Part B) | Accepted (2026-11-26; Basel's decisions on MUT-702 comment 13558, wireframes v3 approved with Q1, Q5, Q6 yes). Builds on ADR-275 (the plans), ADR-284/285 (Star… | 2026-11-26 |
+| ADR-287 | Invoicing Rules Live in Jurisdiction Packs Chosen by the Issuer's Country; Israel Is the First Pack (Epic MUT-738; amends ADR-260 decisions 3, 6 and 7) | Partly superseded — d1 (the issuer's country selects the pack) and d4 (no pack, no issuing) by ADR-785 (2026-12-25: the organization's own billing address sele… | 2026-11-26 |
+| ADR-288 | Plans Are Bought Through a Provider-Neutral Port (Stripe, Sold by Barmajiyat); the Billing Address Is Asked Only When Paying and Its Country Sets the Currency and VAT (MUT-702 Part B) | Partly superseded — d1 (one port, one adapter) and d4 (the person's billing address sets currency and tax) by ADR-786 for the billing engine (2026-12-25: three… | 2026-11-26 |
 | ADR-289 | Sign-ups Open at Once on Starter; the Domain Class Is a Signal, Not a Gate (MUT-737; supersedes ADR-178 decisions 1, 2, 4 and 5) | Accepted (2026-11-27; Basel approved the MUT-737 plan with every default answer). Builds on ADR-284 (Starter, no new no-card trials). Resolves TD-213 (no trial… | 2026-11-27 |
 | ADR-290 | The Israeli VAT Follows the Item Through Every Change and the Address Through Every Move (MUT-750 slice A; amends ADR-288 decision 4) | Accepted (2026-11-27; Basel approved the MUT-750 plan with every default answer). | 2026-11-27 |
 | ADR-291 | Plan Changes: Up Now With Stripe's Proration, Down by a Provider Schedule at the Period End, to Starter by Cancel + Starter Chosen (MUT-734; fills ADR-275 d2's `changeTimingOf`; amends ADR-284 row 7) | Accepted (2026-11-27; Basel approved the MUT-734 plan with every default answer). | 2026-11-27 |
@@ -445,7 +445,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-601 | Business and firm phone bar: Home, Income, Log, Expenses, More; Messages moves into More; a notification bell with an unread dot (MUT-2041, MUT-2061; amends ADR-532 and ADR-487 point 5), 2026-12-15 | Accepted (Basel, 2026-12-15: epic MUT-2041 intake; the bell and Messages-in-More approved the same day, filed as MUT-2061). Not built (epic Backlog; flag `busi… | 2026-12-15 |
 | ADR-602 | The weekly guide mail and the monthly summary are sent without the advertisement label; every owner gets the summary, Starter and Solo with a reason to upgrade (MUT-2048; amends ADR-259; relates to ADR-540, ADR-446), 2026-12-15 | Accepted (Basel, 2026-12-15, MUT-2048 intake and the ADR review). Not built (epic MUT-2048, tickets 2049 to 2055). Basel checked with a lawyer. The risk (Commu… | 2026-12-15 |
 | ADR-603 | Income always opens on Documents, then split or filtered (overrides ADR-457 d7 and ADR-486 d2), 2026-12-15 | Stands under ADR-757 (2026-12-24): Income still opens on Documents; d3's To review entry goes with ADR-758 (MUT-2542) while `portal_nav` is on. Accepted (Basel… | 2026-12-15 |
-| ADR-604 | One checkout for the suite: one Stripe account, Barmajiyat Ltd sells, MTB3A's billing is the suite checkout (overrides ADR-547 d12; confirms ADR-514 d6 and ADR-543 d2), 2026-12-15 | Accepted (Basel, 2026-12-15, ADR review D7). Not built. | 2026-12-15 |
+| ADR-604 | One checkout for the suite: one Stripe account, Barmajiyat Ltd sells, MTB3A's billing is the suite checkout (overrides ADR-547 d12; confirms ADR-514 d6 and ADR-543 d2), 2026-12-15 | Partly superseded — d1's "one Stripe account" by ADR-786 (2026-12-25: Stripe is the default provider, a jurisdiction may name another); the checkout a person s… | 2026-12-15 |
 | ADR-605 | Basel personally is the Tax Authority software house and the PDF signer; Barmajiyat Ltd is the seller; Narabnd Studio Ltd has no role (supersedes ADR-286 d1, d4, d5 in part and the Narabnd mentions in ADR-265 d6, ADR-275, ADR-279, ADR-422, ADR-446 d2), 2026-12-15 | Accepted (Basel, 2026-12-08: no company split; restated 2026-12-13 on MUT-1885 and confirmed 2026-12-15, ADR review D15). | 2026-12-15 |
 | ADR-606 | Barmajiyat Identity MFA: Identity Platform is upgraded; Firebase MFA is on for Mthool; MTB3A (MUT-2063) and Malafat (MAL-1708) follow (closes the open note of ADR-541 Identity), 2026-12-15 | Accepted (Basel, 2026-12-15, ADR review D17g). Mthool done; MTB3A and Malafat not built. | 2026-12-15 |
 | ADR-607 | Quotes: an issuable type, never counted toward a plan, converted in part or whole with amendments (MUT-1975), decided 2026-12-14 | Decisions 1 (where quotes are listed) and 5 (Similar, then cancel) are replaced by ADR-764 in the new portal. Accepted (decided 2026-12-14; N6 and the Starter … | 2026-12-14 |
@@ -565,6 +565,9 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-781 | Invoice copies are their own source on Waiting for you, and their owners are told once a batch (MUT-2523, epic MUT-2509; amends ADR-758 and ADR-531), 2026-12-25 | Accepted (planner's plan on MUT-2523). Server part built. The notice's text is a draft for Basel. Number re-checked at merge. | 2026-12-25 |
 | ADR-782 | A Barmajiyat account is connected in one attempt with the second step, on a recent sign-in, and the person is told (MUT-1753, MUT-2584, epic MUT-1747; amends ADR-541 and ADR-719; builds on ADR-711 d5, ADR-720, ADR-421), 2026-12-25 | Accepted (planner's plan on MUT-1753). Built. Basel approved the notice's texts (en, ar, he) on 2026-12-25. Number re-checked at merge. | 2026-12-25 |
 | ADR-783 | The sender's SPF result is the one naming `smtp.mailfrom`; an HTML page attached to a forward files as a text PDF (MUT-2593; amends ADR-390 d2 and ADR-734), 2026-12-25 | Accepted (Basel, 2026-12-25: "Fix both"). | 2026-12-25 |
+| ADR-784 | Barmajiyat's billing engine is a ledger of our own inside MTB3A's server; an organization pays for its lines, and Stripe only takes the money (MUT-2571; amends ADR-160 D2, ADR-514 d4, ADR-519 and ADR-604 d1 and d3), 2026-12-25 | Accepted (plan BAR-123, barmajiyat-platform `docs/bar-123/plan.md`; Basel, 2026-12-25: build it end to end). Off until `BILLING_ENGINE=true`. Amended by ADR-78… | 2026-12-25 |
+| ADR-785 | One core and a jurisdiction layer per organization; the organization's own billing address selects the layer; no layer means core rules and issuing (BAR-216, MUT-2639, epic MUT-738; overrides ADR-287 d1 and d4), 2026-12-25 | Accepted (Basel, 2026-12-25; his suite rule and his answers on the Review Desk text `mut-2639-jurisdiction-and-provider-layers`). Not built. | 2026-12-25 |
+| ADR-786 | Billing has three roles (sold-to, bill-to, payer), and a jurisdiction table names the payment provider, the seller and the invoice issuer, with Stripe as the default (BAR-216, MUT-2640, epics MUT-2183 and MUT-1748; overrides ADR-288 d1 and d4 and ADR-604 d1 in part; amends ADR-784; records the 2026-12-18 Israeli billing decision), 2026-12-25 | Accepted (Basel, 2026-12-25; the same answers as ADR-785). Not built. | 2026-12-25 |
 <!-- index:end -->
 
 ---
@@ -4986,7 +4989,7 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 - Build stories MUT-359, MUT-366..371 (brief §12).
 ## ADR-160: Billing Is Stripe Billing + Stripe Tax; the Person Pays and Each Profile Is Entitled; Unpaid Trials Lock, Paid Lapses Stay Read-Only (MUT-332)
 
-**Status**: Partly superseded — point 2's tiers by ADR-275 (Solo, Business, Firm; Freelancer is legacy); point 3 (trial, then lock) by ADR-284 (Starter is the fallback; an unpaid trial no longer locks while STARTER_PLAN is on); trial length 14 → 30 days by the MUT-1721 addendum (under ADR-511); decision 8 (prices stay off the site) by ADR-467; the VAT wording by ADR-286; the profile binding and "never capped" by ADR-512 (MUT-962, MUT-1722). Rest Active (spike decision; built by MUT-358, MUT-360…365). (Cleanup 2026-12-15.)
+**Status**: Partly superseded — point 2's tiers by ADR-275 (Solo, Business, Firm; Freelancer is legacy); point 3 (trial, then lock) by ADR-284 (Starter is the fallback; an unpaid trial no longer locks while STARTER_PLAN is on); trial length 14 → 30 days by the MUT-1721 addendum (under ADR-511); decision 8 (prices stay off the site) by ADR-467; the VAT wording by ADR-286; the profile binding and "never capped" by ADR-512 (MUT-962, MUT-1722). Rest Active (spike decision; built by MUT-358, MUT-360…365). (Cleanup 2026-12-15.) D2 amended by ADR-784 (2026-12-25): an organization can also have a plan by its own line.
 **Date**: 2026-10-20
 **Context**: GA gate (MUT-322). People must be able to pay without the operator. The seller is Barmajiyat Ltd (UK), and the pilot is already billed with Stripe subscriptions made by hand in the dashboard. Malafat firms pay through Malafat (MAL-870). The full comparison, costs and sources are in `docs/commercial/billing-spike.md`.
 **Decision** (Basel, 2026-10-20):
@@ -7923,7 +7926,7 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 ## ADR-287: Invoicing Rules Live in Jurisdiction Packs Chosen by the Issuer's Country; Israel Is the First Pack (Epic MUT-738; amends ADR-260 decisions 3, 6 and 7)
 
-**Status:** Accepted (Basel, 2026-11-27; proposed 2026-11-26; design brief `.claude/designs/jurisdiction-packs.md`, approval is MUT-739). Israel is finished before any second country (Basel, 2026-11-26); this ADR makes Israel the first pack, not a second country.
+**Status:** Partly superseded — d1 (the issuer's country selects the pack) and d4 (no pack, no issuing) by ADR-785 (2026-12-25: the organization's own billing address selects the layer; no layer means core rules and issuing). The rest stands. Accepted (Basel, 2026-11-27; proposed 2026-11-26; design brief `.claude/designs/jurisdiction-packs.md`, approval is MUT-739). Israel is finished before any second country (Basel, 2026-11-26); this ADR makes Israel the first pack, not a second country.
 
 **Context:**
 - Issuing (epic MUT-566, ADR-260) is Israel-only, and Israel is built into every layer: ILS-only currency (`ISSUING_CURRENCIES`), the Israeli VAT table (`issuing/vat-rate.ts`), the Tax Authority's document codes (`DOC_TYPE_CODES`), Israeli legal forms (`DealerType`), 9-digit ID columns, the allocation number as a column of `issued_documents`, gap-free numbering, Instruction 18B signing, the uniform file, 7-year retention, `Asia/Jerusalem`.
@@ -7954,7 +7957,7 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 ## ADR-288: Plans Are Bought Through a Provider-Neutral Port (Stripe, Sold by Barmajiyat); the Billing Address Is Asked Only When Paying and Its Country Sets the Currency and VAT (MUT-702 Part B)
 
-**Status:** Accepted (2026-11-26; Basel's decisions on MUT-702 comment 13558, wireframes v3 approved with Q1, Q5, Q6 yes). Builds on ADR-275 (the plans), ADR-284/285 (Starter, the Solo trial) and ADR-286 (Barmajiyat sells; Israeli VAT added for Israeli addresses, as one configuration value, not through Stripe Tax).
+**Status:** Partly superseded — d1 (one port, one adapter) and d4 (the person's billing address sets currency and tax) by ADR-786 for the billing engine (2026-12-25: three roles and a jurisdiction table; Stripe is the default). The person-level checkout here stays as built until per-business bills replace it. Accepted (2026-11-26; Basel's decisions on MUT-702 comment 13558, wireframes v3 approved with Q1, Q5, Q6 yes). Builds on ADR-275 (the plans), ADR-284/285 (Starter, the Solo trial) and ADR-286 (Barmajiyat sells; Israeli VAT added for Israeli addresses, as one configuration value, not through Stripe Tax).
 
 **Context:** Only the legacy Freelancer price could be bought. Starter (MUT-731) can't go on until Solo, Business and Firm can, and the Solo trial needs a Checkout with a trial. Basel: Barmajiyat on Stripe bills every subscription, Israel included; Israeli residents pay 18% VAT on top; no separate country step: the country is the billing address's, asked only when paying. Stripe Tax refuses an Israel registration (`country_options[il]` is unknown to its API, checked in the sandbox).
 
@@ -10539,7 +10542,7 @@ MUT-721's "only Firm profiles bind to Malafat" is overridden: Malafat binds to a
 
 ## ADR-514: MTB3A is the suite's core: it hosts partner apps (Malafat, Sondok, HR) through one provider list, one scope model, one add-on catalog, one sign-in and one billing (suite plan, epics MUT-1747 and MUT-1748), 2026-12-12
 
-**Status:** Amended: d2 by ADR-557; d5 overridden by ADR-541 (Barmajiyat Identity); d6 confirmed by ADR-604; d1 names SONDOK and HR, but Mthool is the provider (ADR-547 d1). (Cleanup 2026-12-15.) Earlier: **Amended 2026-12-14 by ADR-557 (MUT-1970): one business identity across the suite; partner apps read and write business details only through MTB3A (`business:read`, `business:write`), and every change reaches each connected app through a pull outbox (`business_identity.changed`).** Accepted (Basel, 2026-12-12). Plan page: Confluence MTB3A "Suite plan: MTB3A as the core, with Malafat, Sondok and HR as partner apps (2026-12-12)".
+**Status:** Amended: d2 by ADR-557; d5 overridden by ADR-541 (Barmajiyat Identity); d6 confirmed by ADR-604; d1 names SONDOK and HR, but Mthool is the provider (ADR-547 d1). (Cleanup 2026-12-15.) Earlier: **Amended 2026-12-14 by ADR-557 (MUT-1970): one business identity across the suite; partner apps read and write business details only through MTB3A (`business:read`, `business:write`), and every change reaches each connected app through a pull outbox (`business_identity.changed`).** Accepted (Basel, 2026-12-12). Plan page: Confluence MTB3A "Suite plan: MTB3A as the core, with Malafat, Sondok and HR as partner apps (2026-12-12)". d4 amended by ADR-784 (2026-12-25): what a sold line switches on comes from the platform’s vendored catalog.
 
 **Context.** MTB3A already serves Malafat as a partner (integration bind, delegated OAuth ADR-254, vendored contract). Sondok (POS) and an HR app are next. Each partner so far brought its own add-ons (Malafat `ADDON_REGISTRY` in Firestore, MTB3A `PLAN_FEATURES` / `UserFeatureGrant` / `EntitlementGrant`), its own sign-in direction (Malafat is the OIDC provider for MTB3A, MAL-1539) and its own billing. Basel: MTB3A is the financial backbone of every product, and the apps must play nicely together.
 
@@ -11530,7 +11533,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 ## ADR-604: One checkout for the suite: one Stripe account, Barmajiyat Ltd sells, MTB3A's billing is the suite checkout (overrides ADR-547 d12; confirms ADR-514 d6 and ADR-543 d2), 2026-12-15
 
-**Status:** Accepted (Basel, 2026-12-15, ADR review D7). Not built.
+**Status:** Partly superseded — d1's "one Stripe account" by ADR-786 (2026-12-25: Stripe is the default provider, a jurisdiction may name another); the checkout a person sees by barmajiyat-platform D-6 (BAR-123). Barmajiyat Ltd sells: stands. Accepted (Basel, 2026-12-15, ADR review D7). Not built. d1 and d3 amended by ADR-784 (2026-12-25): the checkout is the billing service’s page over the engine here; a line is a row of our ledger.
 
 **Override log.**
 - *What changes:* ADR-547 d12 ("Mthool's own subscription never meets an MTB3A plan"; a Mthool sign-up is on the free Starter plan and its limits never touch Mthool's per-employee subscription). *What replaces it:* d3 below. *Why:* one checkout for every product. *Who/when:* Basel, 2026-12-15.
@@ -12040,7 +12043,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 ## ADR-519: One add-on catalog and per-profile entitlements in MTB3A; existing plans and grants are derived, not migrated; connected apps read `GET /v1/entitlements`, may grant only what they sell, and are poked by signed webhooks (MUT-1751, MUT-1782, MUT-1783; implements ADR-514 item 4; amends ADR-160 rule 1 and ADR-281 by extension), 2026-12-12
 
-**Status:** Accepted; items 1 to 5 built by MUT-1751 (2026-12-23). As built: the catalog is `server/src/platform/entitlements/catalog.ts`; the version is a counter in `entitlement_versions` moved by comparing each reading with the last, not by a call in every writer; `mtb3a.*` items are never stored (the plan and the owner's grants decide them); the partner read by service token carries the same answer, because a profile a person owns holds no API key.
+**Status:** Accepted; items 1 to 5 built by MUT-1751 (2026-12-23). As built: the catalog is `server/src/platform/entitlements/catalog.ts`; the version is a counter in `entitlement_versions` moved by comparing each reading with the last, not by a call in every writer; `mtb3a.*` items are never stored (the plan and the owner's grants decide them); the partner read by service token carries the same answer, because a profile a person owns holds no API key. Amended by ADR-784 (2026-12-25): the billing engine’s lines are a second source beside plans and grants.
 
 **Decision.**
 1. **Catalog** = `server/src/catalog/catalog.ts` (code, reviewed like plans.ts): items keyed `<namespace>.<feature>` (`mtb3a.*`, `legal.*`, `pos.*`, `hr.*`), each `{ key, app, kind: 'feature' | 'limit', limits?, sellers: Provider[] | ['MTB3A'] }`. Prices are not here (MUT-1748). An unknown key grants nothing.
@@ -13636,6 +13639,97 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Alternatives rejected.** *A headless browser:* keeps the look, but runs a stranger's page on our server and grows the image. *Storing the .htm:* no viewer on the portal or the phone, and it would have to be sandboxed.
 
+## ADR-784: Barmajiyat's billing engine is a ledger of our own inside MTB3A's server; an organization pays for its lines, and Stripe only takes the money (MUT-2571; amends ADR-160 D2, ADR-514 d4, ADR-519 and ADR-604 d1 and d3), 2026-12-25
+
+**Status:** Accepted (plan BAR-123, barmajiyat-platform `docs/bar-123/plan.md`; Basel, 2026-12-25: build it end to end). Off until `BILLING_ENGINE=true`. Amended by ADR-786 (2026-12-25, not built): the bill-to moves to each bill, records name a provider, not Stripe, and the seller and provider come from a jurisdiction table.
+
+**Context.** One organization can buy MTB3A, Malafat, Mthool and Makhzan, somebody else may pay for it, and a firm may pay for its clients on one document. Barmajiyat's billing service (barmajiyat-platform `services/billing`, "the door") is what every app asks. It needs an engine behind a fixed contract (`engine.openapi.yaml`). The Stripe account and its code are here.
+
+**Override log.**
+- ADR-160 D2 (the person pays and their profiles are covered): stands for every plan a person has today. A line of an organization's own is a second way to a plan.
+- ADR-514 d4 and ADR-519 (one catalog in MTB3A): what a sold line switches on comes from the platform's `catalog.json`, vendored; every key it grants must be in `platform/entitlements/catalog.ts` (a test says so).
+- ADR-604 d1 and d3 (MTB3A's billing is the suite checkout; Mthool's price is a quantity on the same subscription): still one Stripe account and one seller. The checkout is the door's page, and a line is a row of our ledger, not a Stripe Subscription item.
+
+**Decision.**
+1. **A ledger of our own** (`billing/engine/ledger.ts`): pure rules, no clock, no database, no Stripe. A Stripe Subscription can't say "one charge per organization, line and month, whoever pays".
+2. **A charge's key is `(orgId, line, month)`.** Postgres refuses a second one.
+3. **Stripe is never asked inside a transaction.** The payment is written first, then asked for, then the step is written with the answer. A crash or a timeout leaves a `pending` payment that the job, or the next call, finishes. Its invoice is found by the payment's id, so the money is taken once.
+4. **A Stripe invoice is one try.** Our amounts and our VAT are on it line by line. It is finalized only when its total equals ours to the agora, and voided when the card is refused.
+5. **A payment Stripe will never take, or whose purchase no longer fits, is `held`**: nothing more is charged for that organization, and Sentry gets `billing_engine_payment_held`. The operator either sets the row back to `pending` (the job reads the invoice again) or refunds it in Stripe and sets it to `declined`.
+6. **What a person's plan already covers is read, never copied**, on each call. A paid plan covers MTB3A and is not charged again. A grant or a trial only turns things on.
+7. **MTB3A's gates** read an organization's `mtb3a.*` line as one more source (`ORGANIZATION`, sent as `STRIPE`), only while the engine is on. It never lowers what the person's plan gives.
+8. **One lock for every engine write.** It holds for milliseconds; about 100 writes a second is the ceiling.
+9. **The port has a key of its own**, is closed at the public front door, and uses the store's own connections: the database has few.
+10. **Events** (`entitlements.changed` and the rest) are written with the change, signed, and sent at least once.
+
+**Consequences.** Nothing changes until the switch is on, and turning it off again gives each person's plan as before; lines already bought then give nothing, so it is not a way to pause. An owner's allowances follow their best plan across profiles, so a line one organization bought also raises the owner's allowances elsewhere; accepted for now. Refunds are made in Stripe's dashboard. Israeli collection is MUT-2183. Today's subscribers are moved by BAR-152, not here.
+
+**Alternatives rejected.** *Stripe Subscriptions:* above. *An engine of its own service now:* two servers on one Stripe account and today's plans read over the network; the contract lets it move later. *An engine in each app:* a firm's one document and one charge a month could not hold.
+
+## ADR-785: One core and a jurisdiction layer per organization; the organization's own billing address selects the layer; no layer means core rules and issuing (BAR-216, MUT-2639, epic MUT-738; overrides ADR-287 d1 and d4), 2026-12-25
+
+**Status:** Accepted (Basel, 2026-12-25; his suite rule and his answers on the Review Desk text `mut-2639-jurisdiction-and-provider-layers`). Not built.
+
+**Context.** Basel's rule for every Barmajiyat app: the core is the same for everyone; a tenant whose billing address is in Israel gets the Israeli layer on top; any other address gets core only, limited by nothing but basic accounting principles. ADR-287 put issuing behind a pack chosen by the issuer's country and refused issuing where no pack is live. Outside issuing a missing country still means Israel (`defaultPack()`, `DEFAULT_COUNTRY`, `vatPackFor`), and Israeli rules sit in core: check digits, allocation flags on expenses, the 6111 chart, the accounting export, payroll, new-profile defaults. On 2026-12-23 Basel asked for businesses in any country (MUT-2417 to 2421), then worded as "the profile's address country".
+
+**Override log.**
+- **ADR-287 d1** ("the issuer's country selects the pack … not the billing country"): the country of the organization's own billing address selects the layer. `IssuerDetails.country` follows it and selects nothing. Why: one rule for the suite, keyed to the address we bill the tenant at (Basel, 2026-12-25).
+- **ADR-287 d4** ("no pack, no issuing"): an organization with no layer issues under the core rules (Basel, 2026-12-23, restated 2026-12-25). `INVOICING_JURISDICTIONS` stops gating issuing.
+- **The 2026-12-23 wording** in MUT-738, MUT-2417, MUT-2418 and MUT-2420 ("the profile's address country"): replaced by the billing address. The address in Business details selects nothing.
+- ADR-287 d2, d3 and d5 to d9 stand: a pack owns its rules, the core is country-neutral, documents record their jurisdiction and pack version, clients read rules from the server, and no second pack starts before Israel is finished.
+
+**Decision.**
+1. **The tenant is the organization** (a business profile). Its jurisdiction is the country of its own billing address, the *sold-to* of ADR-786. It is stored on the organization: a country, with a layer where one exists. It is never worked out at read time from language, currency, phone number, the Business details address, the issuer's country or whoever pays.
+2. **Personal profiles have no layer.** They are free and we take no address or tax details for them.
+3. **Core is a full rule set that runs alone;** a layer sits on top. Core ("basic accounting principles"):
+   - money in minor units with its currency, totals per currency, a conversion showing its rate, source and date (ADR-004);
+   - an issued document is locked, numbered in order within its series, corrected only by a credit note, and its copies are marked;
+   - tax is a name and a rate the business sets; each line may change it, 0 included; MTB3A checks and files nothing;
+   - with books on, entries balance and a closed period is not edited;
+   - nothing is deleted silently, every change says who and when, and records are kept 7 years;
+   - the app makes no claim that a document meets any country's law.
+4. **Core never does these without a layer:** check a tax or ID number's digits or length; apply a statutory rate, threshold or cash limit; use an authority's document names or codes; call an authority; produce a statutory file or report (uniform file, PCN874, 6111, VAT periods, withholding); run payroll or labour rules or forms; offer one country's legal forms or banks as the only choice; default a country, currency or time zone.
+5. **A layer** is the pack of ADR-287 (`server/src/jurisdictions/<cc>/`), versioned, stamped on each record it shaped. It adds rules, fields, documents and reports and may tighten core; it may not loosen decision 3. `defaultPack()` and `DEFAULT_COUNTRY` are removed; pack members typed from Israel's functions become optional capabilities.
+6. **Clients read one capabilities list per organization** and show only what is on it. Portal and phone compare no country code outside the country picker and the client-abroad field.
+7. **No business without a billing account and a billing address;** the country is always asked, with no default. It is free to change until the organization's first issued document, then locked. A change of payer, or a firm paying for the organization, never changes it.
+8. **Existing businesses:** each gets prepared billing details, the country prefilled from the person's existing billing account, then the Business details address, else left empty. Until the owner confirms, the business works exactly as today. Owners are prompted and reminded until 2027-02-01 or the end of their pilot; after that a business with details still missing is read-only until they are filled, with reads and export open and nothing deleted.
+9. **No support override** that switches a layer on against the billing address. Not before v3.
+10. **The guard** (`jurisdictions/__tests__/boundary.test.ts`) also fails on country, currency and time-zone literals in core, with a named allowlist that only shrinks.
+
+**Alternatives rejected.** *The Business details address* (the 2026-12-23 wording): it is what prints on the business's own documents, and a business may be billed elsewhere. *The paying account's address:* one account can pay for businesses in several countries and a firm can pay for a client, so a change of payer would change a business's law. *An "assumed Israel" state kept forever for businesses with no address:* everyone moves to a Barmajiyat organization with billing details by a date.
+
+**Consequences.** Israeli businesses must not change at any step: the pack contract fixtures, golden hashes and uniform-file bytes are the proof. Order: store the jurisdiction with nothing reading it (MUT-2418), build core under the pack contract tests, move each default-pack reader area by area (MUT-911, MUT-2639), switch the clients to capabilities and billing-first creation (MUT-2420, MUT-907), then open core issuing (MUT-2419). The value is owned by the billing engine (ADR-786) and read by the other apps through Barmajiyat's door (BAR-218). The suite-wide standard is BAR-217.
+
+## ADR-786: Billing has three roles (sold-to, bill-to, payer), and a jurisdiction table names the payment provider, the seller and the invoice issuer, with Stripe as the default (BAR-216, MUT-2640, epics MUT-2183 and MUT-1748; overrides ADR-288 d1 and d4 and ADR-604 d1 in part; amends ADR-784; records the 2026-12-18 Israeli billing decision), 2026-12-25
+
+**Status:** Accepted (Basel, 2026-12-25; the same answers as ADR-785). Not built.
+
+**Context.** Every payment goes to Stripe, Israel included. `BillingProvider` (ADR-288 d1) has one adapter and covers checkout only; the country of the person's billing address sets ILS or USD and our fixed Israeli VAT (ADR-288 d4, ADR-290). On 2026-12-18 Basel decided that Israeli subscribers get a tax invoice issued by MTB3A and are collected by an Israeli gateway (epic MUT-2183); that was never recorded here. Barmajiyat now bills each organization from a billing account its owner chooses (BAR-123, platform D-6). The engine is built and off (ADR-784, MUT-2571): it keeps one bill-to address on the billing account (`billTo`), names Stripe in its records (`stripeCustomerId`, `stripeInvoiceId`) and has one seller. Basel's rule of 2026-12-25: a payment provider is enabled per jurisdiction; with none, Stripe; a local one where a jurisdiction obliges us.
+
+**Override log.**
+- **ADR-288 d1** (one port, one Stripe adapter; pause, plan change and retry call the Stripe gateways): in the billing engine every provider sits behind one interface, `Collector`. The person-level checkout of ADR-288 gets no second provider and ends with the move to per-business bills (BAR-195).
+- **ADR-288 d4** (the person's billing address sets the currency and tax): the bill-to country chooses a row of the jurisdiction table, and the row sets the currency, the tax on our price, the provider, the seller and the invoice issuer. "A person who moves keeps the subscription's currency" is replaced by decision 7.
+- **ADR-604 d1** ("one Stripe account" for the suite): Stripe is the default row, not the only provider. Platform D-6 already replaced the part that made MTB3A the checkout a person sees.
+- **ADR-784** (the engine): its ledger, its `(orgId, line, month)` key and its ten decisions stand. Amended: the bill-to moves from the billing account to each bill, the organization gains its own billing details, the Stripe-named columns become `provider` and `providerRef`, and "one Stripe account and one seller" becomes the default row.
+- **ADR-286 d2 and d3 stand,** reworded: 18% is added for an Israeli bill-to, and MTB3A issues the tax invoice for it. ADR-605 stands until decision 6 is used.
+
+**Decision.**
+1. **Three roles.**
+   - *Sold-to:* the organization, with its own billing details (legal name, tax number, billing address), stored by us. Its country is the organization's jurisdiction (ADR-785).
+   - *Bill-to:* who receives our invoice. The organization itself by default; a firm while it pays for a client (BAR-149). It is recorded on each bill.
+   - *Payer:* the billing account, a payment method and a contact. It decides nothing and may pay for any number of organizations, in any countries. It keeps a payment method per provider it is charged through.
+2. **The jurisdiction table** is data (`jurisdictions.json`, vendored from barmajiyat-platform with the catalog, BAR-219), dated like prices and chosen by the bill-to country. Each row names the provider, the seller, who issues the invoice, the currency and the tax on our price. A country with no row uses `default`.
+3. **`default`:** Stripe collects, Barmajiyat Ltd sells, Stripe issues the invoice, USD. Tax outside Israel is not decided for the engine: it charges none today (ADR-784), while today's person-level checkout uses Stripe Tax (ADR-288 d4). Open with Basel; it is one field of the row.
+4. **`IL`, until we choose something else:** Stripe collects, Barmajiyat Ltd sells, ILS, 18% added by us, and MTB3A issues the tax invoice under Israel's layer. This is the 2026-12-18 decision with Stripe kept as the collector for now.
+5. **One provider interface, `Collector`:** find or make the customer, a hosted card page, the saved card, collect a bill by our own payment id (safe to repeat), refund, read a signed webhook, fetch the provider's receipt. Our ledger keeps the schedule, retries and invoices, so a provider needs no subscriptions of its own. Records carry `provider` and `providerRef`; no table, column or type names Stripe except as a provider value.
+6. **The seller comes from the row.** An Israeli gateway may not take Barmajiyat Ltd as merchant; Narabnd Studio Ltd may then be the merchant and seller for the `IL` row. That overrides ADR-605 ("Narabnd has no role") and is written as its own override when a gateway is chosen (MUT-2184), not before.
+7. **A bill-to that moves country** applies from the next month and asks for a payment method on that row's provider. A paid month never moves, and no `(organization, line, month)` is charged twice.
+8. **Screens show one billing address.** A second party appears only where a firm pays for a client.
+
+**Alternatives rejected.** *One address on the billing account for everything it pays for:* the payer's country would set a business's rules and invoice. *The provider chosen by the card or payment method:* Basel, "always according to the billing address itself, regardless of method of payment". *Waiting for the Israeli gateway before the per-business price:* nobody pays today, so Israel starts on Stripe and the row changes later with no card to move.
+
+**Consequences.** The engine's records change while it is still off and nobody pays (MUT-2640): bill-to moves off the billing account, and the Stripe-named columns become `provider` and `providerRef`, in one additive migration and a rename. The engine port and the table are BAR-219. Open with the accountant (MUT-2184): whether Israeli VAT on our price follows the bill-to, as here, or the sold-to; it is one field of the row either way. Zero-value and 100%-discount tax invoices remain MUT-2183's question.
+
 ---
 
 ## ADR-787: A saved starting number answers the numbering question (MUT-2601; amends MUT-646), 2026-12-25
@@ -13647,4 +13741,3 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Decision.** A successful starting-numbers call sets the mark (first stamp wins), with a changed number or the same one. A migration sets it for firms whose audit trail already has a saved number. No new endpoint: a client that accepts the suggested numbers sends them as they are.
 
 **Consequences.** One saved type answers for all of them, as `numbering` with one entry in `starts` already did. `PUT /v1/issuing/numbering {alreadyIssuing:false}` stays unfit for "accept": it puts every type without documents back to 1.
-

@@ -33,6 +33,8 @@
     "signing:interim-cert": "tsx src/scripts/signing-interim-cert.ts",
     "openapi:generate": "tsx src/scripts/export-openapi.ts",
     "openapi:check": "tsx src/scripts/export-openapi.ts --check",
+    "billing:vendor": "tsx src/scripts/billing-contract.ts",
+    "billing:check": "tsx src/scripts/billing-contract.ts --check",
     "team:vendor": "tsx src/scripts/team-contract.ts",
     "team:check": "tsx src/scripts/team-contract.ts --check",
     "guides:sync": "tsx src/scripts/support-guides.ts",

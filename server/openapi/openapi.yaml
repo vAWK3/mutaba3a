@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.619.0-mut2601
+  version: 1.620.0-mut2601
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -46614,6 +46614,30 @@ components:
         - skipped
         - oldestUnmirroredSeconds
         - undatedChanges
+    BillingEngineJob:
+      type: object
+      properties:
+        finished:
+          type: integer
+          description: Payments a crash had left without an answer, now finished.
+        tried:
+          type: integer
+          description: Documents a card was tried for.
+        busy:
+          type: integer
+          description: Documents that could not be collected this time.
+        sent:
+          type: integer
+          description: Events the billing service took.
+        failed:
+          type: integer
+          description: Events it did not take; they are sent again.
+      required:
+        - finished
+        - tried
+        - busy
+        - sent
+        - failed
     DailyCheckinSweepSummary:
       type: object
       properties:
@@ -105187,6 +105211,33 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: This is off on this server (TEAM_RECONCILER_ENABLED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/billing-engine:
+    post:
+      tags:
+        - Billing
+      summary: "Run Barmajiyat’s billing engine: the day’s changes, the cards that are due, and the news (every 5 minutes)"
+      description: MUT-2571. Idempotent. Off (BILLING_ENGINE) it answers 404 after the job token.
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingEngineJob"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: This is off on this server (BILLING_ENGINE)
           content:
             application/json:
               schema:

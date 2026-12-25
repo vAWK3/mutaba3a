@@ -1,0 +1,223 @@
+import type { App, Interval, Unit } from '../catalog.schema.js';
+import type { Day, Month } from '../calendar.js';
+
+/** The engine port's answers (`engine.openapi.yaml`). Amounts are integer minor units before VAT, with the VAT and their sum beside them. */
+export interface Money { amountMinor: number; taxMinor: number; /** With VAT: the engine adds them, nobody else does. */ totalMinor: number }
+
+/** `address.country` decides the VAT and who issues the invoice. */
+export interface BillTo { legalName: string; taxNumber?: string; email: string; address: { country: string; line1?: string; city?: string; postalCode?: string } }
+export interface PaymentMethod { brand: string; last4: string; expMonth: number; expYear: number }
+
+/** A payer: a person's, not an organization's. */
+export interface BillingAccount {
+  id: string;
+  name: string;
+  billTo: BillTo;
+  currency: string;
+  ownerUid: string;
+  managers: string[];
+  paymentMethod: PaymentMethod | null;
+}
+export type AccountRole = 'owner' | 'manager';
+/** Somebody asked by email to be a manager, until they sign in with it. `expiresOn`: the last day they can. */
+export interface ManagerInvite { id: string; email: string; expiresOn: Day }
+/** An account as the person asking sees it. */
+export interface AccountView extends BillingAccount {
+  role: AccountRole;
+  /** Those still waiting. For the account's owner only: a manager's view has none. */
+  invites?: ManagerInvite[];
+  paysFor: PaidOrg[];
+  /** Everything charged to the account that isn't paid, over all it pays for. */
+  unpaid?: { currency: string; since: Day } & Money;
+}
+/** `failed`: a charge for it is open. `until`: `to` is set. `canStopOn`: the last day it would pay for if its owner stopped today. */
+export interface PaidOrg { orgId: string; from: Day; to?: Day; live: boolean; status: 'paying' | 'until' | 'failed'; canStopOn?: Day }
+
+/** The accounts a person owns that pay for organizations with a line. While there is one, the person can't be deleted. */
+export interface Holds { accounts: { id: string; paysFor: number }[] }
+
+/** Which account pays for an organization, from a day to a day (both included). */
+export interface PayerLink {
+  accountId: string;
+  from: Day;
+  to?: Day;
+  /** The paying firm's own organization: its clients share one document. */
+  group?: string;
+  /** Why `to` is set. */
+  ending?: 'changed' | 'stopped' | 'handover';
+}
+
+export interface WantedLine { line: string; plan?: string; interval?: Interval }
+/** The organization's owner asks the person behind an email to pay. */
+export interface PayerRequest { id: string; orgId: string; email: string; lines: WantedLine[]; askedBy: string; expiresAt: string }
+/** The same request as the person asked sees it. */
+export interface PayerRequestView {
+  id: string;
+  orgId: string;
+  /** Who asked: the organization's owner then. A uid and nothing else. */
+  askedBy: string;
+  expiresAt: string;
+  lines: { line: string; plan?: string; kind: 'flat' | 'per_unit'; quantity?: number }[];
+  /** What approving would charge at once, for each of their accounts that could pay. */
+  first: ({ accountId: string; currency: string } & Money)[];
+}
+export interface PayerChange {
+  effectiveFrom: Day;
+  /** Only lines that change on another day (a yearly line, at its renewal). */
+  lines?: LineStart[];
+}
+export interface LineStart { line: string; from: Day }
+/** What choosing an account would do, asked without doing it. `now`: what it would be charged at once. */
+export interface PayerPreview { effectiveFrom: Day; lines: LineStart[]; now?: { currency: string } & Money }
+/** The account that takes over. `lines`: only those it pays for from another day than `from`. */
+export interface NextPayer { accountId: string; name: string; from: Day; lines: LineStart[] }
+/** How the last request ended when nobody approved it. Gone once a payer is chosen or a new request is sent. */
+export interface LastRequest { status: 'denied' | 'expired'; on: Day }
+export interface PayerAnswer {
+  payer?: { accountId: string; name: string; from: Day; endsOn?: Day; group?: string };
+  nextPayer?: NextPayer;
+  handover?: { claimedOn: Day; graceEndsOn: Day };
+  request?: { id: string; expiresAt: string; lines: WantedLine[] };
+  lastRequest?: LastRequest;
+}
+
+export type SubscriptionStatus = 'none' | 'trialing' | 'active' | 'past_due' | 'paused' | 'ended';
+export interface Line {
+  line: string;
+  app: App;
+  plan?: string;
+  kind: 'flat' | 'per_unit';
+  unit?: Unit;
+  interval: Interval;
+  status: 'trialing' | 'active' | 'scheduled';
+  since: Day;
+  trialEndsOn?: Day;
+  /** The last day it is on. */
+  endsAt?: Day;
+  /** The last day it would be on if it were ended today. Absent when it is ending already or hasn't started. */
+  canEndOn?: Day;
+  /** The last closed month's count, for a per-unit line. */
+  quantity?: number;
+  /** The price: of the interval for a flat line, of one unit for a per-unit line. */
+  amountMinor: number;
+  taxMinor: number;
+  totalMinor: number;
+  currency: string;
+}
+/** A per-unit line in one month: the days of it the line was on, both included. */
+export interface CountedLine {
+  orgId: string;
+  line: string;
+  from: Day;
+  to: Day;
+  /** Count only up to this day: a firm pays for the employees present until its client claimed the organization. */
+  through?: Day;
+}
+export interface Subscription {
+  orgId: string;
+  status: SubscriptionStatus;
+  /** Trialing because the client has claimed the organization and has no payer yet. */
+  reason?: 'handover';
+  payer?: { accountId: string; name: string; endsOn?: Day; group?: string };
+  nextPayer?: NextPayer;
+  graceEndsOn?: Day;
+  /** The first day paid features are off if nothing is paid. */
+  readOnlyFrom?: Day;
+  unpaid?: { currency: string; since: Day } & Money;
+  lines: Line[];
+  covered: { app: App; plan: string; coveredBy: 'person-plan' }[];
+  /** `countedLines`: per-unit lines come on top, counted after the month ends. */
+  nextCharge?: { on: Day; currency: string; countedLines: boolean } & Money;
+  request?: { id: string; expiresAt: string; lines: WantedLine[] };
+  lastRequest?: LastRequest;
+}
+/** With nobody paying there is no bill-to country, so no VAT and no total: `taxMinor` and `totalMinor` are absent, here and in `nextFull`. */
+export interface LinePreview extends Price {
+  currency: string;
+  /** Today, or the day after the trial. */
+  chargedOn: Day;
+  nextFull: { on: Day } & Price;
+}
+export interface Price { amountMinor: number; taxMinor?: number; totalMinor?: number }
+
+/** An app of an organization that a person's own plan pays for. */
+export interface PersonCover {
+  app: App;
+  plan: string;
+  /** Names the person's plan and not the person: every organization it covers has the same one. */
+  planRef: string;
+  interval: Interval;
+  currency: string;
+  /** The last day the plan is paid for, or on trial. */
+  paidThrough: Day;
+  /** False when it ends on `paidThrough`. */
+  renews: boolean;
+}
+/** Who pays for one organization today, for the operator's move report (BAR-152). Ids only, no person's name or email. */
+export interface OrgToday {
+  orgId: string;
+  status: SubscriptionStatus;
+  payerAccountId?: string;
+  lines: Line[];
+  nextCharge?: { on: Day; currency: string; countedLines: boolean } & Money;
+  covers: PersonCover[];
+  /** Keys that are on without anyone paying. */
+  grants: string[];
+  /** Apps whose plan starts with no trial here. */
+  trialsUsed: App[];
+}
+
+/** One line of one month, charged to one account. `orgId`, `line` and `month` name it: there is never a second. */
+export interface Charge extends Money {
+  orgId: string;
+  line: string;
+  month: Month;
+  accountId: string | null;
+  currency: string;
+  /** A per-unit line: units charged, the price of one, and the days of the month the line was on, both included. */
+  quantity?: number;
+  unitMinor?: number;
+  from?: Day;
+  to?: Day;
+  /** Units counted only up to this day (a claimed organization's last month with the firm). */
+  through?: Day;
+  status: 'paid' | 'open';
+  invoiceId: string | null;
+}
+/** A charge on an account's documents. `group`: the document's, when it is shared by a firm's clients. */
+export interface AccountCharge extends Charge { group?: string }
+/** What an account was charged in one month, whichever month each line is for. The amounts are the documents' own sums. */
+export interface AccountCharges extends Money {
+  currency: string;
+  items: AccountCharge[];
+  /** False while the month can still get a charge. */
+  final: boolean;
+  /** Organizations here that a client claimed from this account, with the claim day: its part ends there. */
+  ended: { orgId: string; on: Day }[];
+}
+/** The months an account has something to show for, newest first. */
+export interface StatementMonths { items: { month: Month; final: boolean }[] }
+/** The client has claimed the organization from `previousOwner`, who must own the account that pays. */
+export interface Claim { claimedOn?: Day | undefined; previousOwner: string }
+export interface Handover { payerEndsOn: Day; graceEndsOn: Day }
+export interface Invoice extends Money {
+  id: string;
+  accountId: string;
+  group?: string;
+  period: Month;
+  issuedOn: Day;
+  currency: string;
+  /** With VAT. */
+  totalMinor: number;
+  status: 'paid' | 'open' | 'void';
+  issuer: 'stripe' | 'mtb3a';
+  lines: ({ orgId: string; line: string; month: Month; quantity?: number } & Money)[];
+}
+export interface Page<T> { items: T[]; nextCursor?: string }
+
+export type EntitlementSource = { type: 'person-plan'; plan: string } | { type: 'line'; line: string } | { type: 'grant' };
+export interface EntitlementItem { key: string; on: boolean; limits: Record<string, number>; sources: EntitlementSource[] }
+export interface Entitlements { orgId: string; version: number; items: EntitlementItem[]; nextChangeAt?: string }
+
+/** Sent to the door after the engine commits; signed by the sender. */
+export interface EngineEvent { id: string; type: 'entitlements.changed'; orgId: string; version: number; at: string }

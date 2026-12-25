@@ -1,0 +1,67 @@
+import type { Hono } from 'hono';
+import type { IdentityVerifier } from '../../identity/token.js';
+import type { Logger } from '../../logger.js';
+import type { ErrorReporter } from '../../observability/reporter.js';
+import { CHECKOUT_BUDGET } from '../stripe/checkout-gateway.js';
+import { SUITE_CATALOG } from './catalog.js';
+import type { Collector } from './collector.js';
+import { eventSender } from './events.js';
+import { personFacts, type FactsStore } from './facts.js';
+import type { PrismaEngineStore } from './prisma-store.js';
+import { engineRoutes } from './routes.js';
+import { BillingEngine } from './service.js';
+import { createStripeCollector } from './stripe-collector.js';
+
+const APP_NAMES: Record<string, string> = { mtb3a: 'MTB3A', malafat: 'Malafat', mthool: 'Mthool', makhzan: 'Makhzan' };
+/** What a line is called on the invoice: `makhzan.plus` is "Makhzan Plus". */
+export function lineName(line: string): string {
+  const [app = '', ...rest] = line.split('.');
+  const plan = rest.join(' ').replaceAll('_', ' ');
+  return `${APP_NAMES[app] ?? app} ${plan.charAt(0).toUpperCase()}${plan.slice(1)}`.trim();
+}
+
+/** What the app needs of a running engine: its routes, its job and the end of a card page. */
+export interface RunningBillingEngine {
+  routes: Pick<Hono, 'fetch'>;
+  cardPageDone(sessionId: string): Promise<boolean>;
+  job(): Promise<{ finished: number; tried: number; busy: number; sent: number; failed: number }>;
+}
+
+export function startBillingEngine(o: {
+  /** The store beneath the guard: the engine answers for every organization. */
+  store: FactsStore;
+  engineStore: PrismaEngineStore;
+  stripeKey: string;
+  token: string;
+  operatorToken?: string;
+  serviceUrl: string;
+  eventsSecret: string;
+  verifier: IdentityVerifier;
+  logger: Logger;
+  reporter: Pick<ErrorReporter, 'captureMessage'>;
+  /** For tests. */
+  collector?: Collector;
+  fetch?: typeof globalThis.fetch;
+}): RunningBillingEngine {
+  const send = eventSender({ store: o.engineStore, url: o.serviceUrl, secret: o.eventsSecret, logger: o.logger, ...(o.fetch ? { fetch: o.fetch } : {}) });
+  // One round at a time here, and one more when something was written meanwhile. What this misses, the job sends.
+  let sending: Promise<unknown> | null = null, more = false;
+  const news = (): void => {
+    if (sending) { more = true; return; }
+    sending = send().catch((err: unknown) => { o.logger.warn({ err }, 'billing engine: events wait for the job'); }).finally(() => {
+      sending = null;
+      if (more) { more = false; news(); }
+    });
+  };
+  const engine = new BillingEngine({
+    store: o.engineStore, catalog: SUITE_CATALOG, logger: o.logger, written: news,
+    collector: o.collector ?? createStripeCollector({ secretKey: o.stripeKey, ...CHECKOUT_BUDGET, nameOf: lineName }),
+    facts: personFacts({ store: o.store, catalog: SUITE_CATALOG, idsAfter: (cursor, limit) => o.engineStore.planOrgIdsAfter(cursor, limit) }),
+    alert: (paymentId) => o.reporter.captureMessage('warning', 'billing_engine_payment_held', { paymentId }),
+  });
+  return {
+    routes: engineRoutes({ engine, token: o.token, ...(o.operatorToken !== undefined ? { operatorToken: o.operatorToken } : {}), verifier: o.verifier, logger: o.logger }),
+    cardPageDone: (sessionId) => engine.cardPageDone(sessionId),
+    job: async () => ({ ...(await engine.job()), ...(await send()) }),
+  };
+}

@@ -1,0 +1,71 @@
+import { z } from 'zod';
+
+/** The shape of `catalog/catalog.json` (BAR-143, docs/bar-123/plan.md §4.3). Beside the code, because the service reads it too. */
+export const APPS = ['mtb3a', 'malafat', 'mthool', 'makhzan'] as const;
+export const UNITS = ['employees', 'users'] as const;
+export const INTERVALS = ['month', 'year'] as const;
+
+const day = z.iso.date();
+const lineId = z.string().regex(/^(mtb3a|malafat|mthool|makhzan)\.[a-z][a-z0-9_]*$/);
+
+/** One price from one day. A new price is a new row (with `to` on the old one); an amount is never edited. Before VAT. */
+export const priceSchema = z.strictObject({
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  amountMinor: z.int().min(0),
+  interval: z.enum(INTERVALS),
+  from: day,
+  /** The last day it is offered. Whoever subscribed inside the row keeps it. */
+  to: day.optional(),
+});
+
+export const lineSchema = z.strictObject({
+  line: lineId,
+  /** The app's plan this line is. An organization has at most one plan line per app; add-ons and units have none. */
+  plan: z.string().regex(/^[a-z][a-z0-9_]*$/).optional(),
+  kind: z.enum(['flat', 'per_unit']),
+  unit: z.enum(UNITS).optional(),
+  countRule: z.literal('present_any_day').optional(),
+  /** Units the plan already includes: only the count above it is charged. */
+  includedUnits: z.int().min(0).optional(),
+  /** Entitlement keys it turns on, in ADR-519's names. */
+  grants: z.array(z.strictObject({ key: z.string(), limits: z.record(z.string(), z.int().min(0)).optional() })),
+  /** Lines that come with it at no charge. */
+  includes: z.array(lineId).optional(),
+  /** The organization must have one of these. */
+  requires: z.array(lineId).min(1).optional(),
+  trialDays: z.int().positive().optional(),
+  prices: z.array(priceSchema).min(1),
+});
+
+type Line = z.infer<typeof lineSchema>;
+
+const overlaps = (l: Line): boolean =>
+  l.prices.some((a, i) => l.prices.some((b, j) => i < j && a.currency === b.currency && a.interval === b.interval && a.from <= (b.to ?? '9999') && b.from <= (a.to ?? '9999')));
+
+export const catalogSchema = z
+  .strictObject({ version: z.string().min(1), apps: z.array(z.strictObject({ app: z.enum(APPS), lines: z.array(lineSchema) })) })
+  .superRefine((c, ctx) => {
+    const issue = (message: string) => ctx.addIssue({ code: 'custom', message });
+    const lines = c.apps.flatMap((a) => a.lines);
+    const ids = new Set(lines.map((l) => l.line));
+    if (ids.size !== lines.length) issue('a line is listed twice');
+    if (new Set(c.apps.map((a) => a.app)).size !== c.apps.length) issue('an app is listed twice');
+    for (const a of c.apps)
+      for (const l of a.lines) {
+        if (!l.line.startsWith(`${a.app}.`)) issue(`${l.line} is listed under ${a.app}`);
+        if ((l.kind === 'per_unit') !== (l.unit !== undefined && l.countRule !== undefined)) issue(`${l.line}: a per-unit line, and only one, has a unit and a countRule`);
+        if (l.kind === 'flat' && l.includedUnits !== undefined) issue(`${l.line}: only a per-unit line includes units`);
+        // Units are counted by closed month, so there is no yearly per-unit price.
+        if (l.kind === 'per_unit' && l.prices.some((p) => p.interval === 'year')) issue(`${l.line}: a per-unit price is monthly`);
+        for (const p of l.prices) if (p.to !== undefined && p.to < p.from) issue(`${l.line}: a price ends before it starts`);
+        if (overlaps(l)) issue(`${l.line}: two prices in one currency and interval overlap`);
+        for (const other of [...(l.includes ?? []), ...(l.requires ?? [])]) if (!ids.has(other)) issue(`${l.line} names ${other}, which is not in the catalog`);
+      }
+  });
+
+export type Catalog = z.infer<typeof catalogSchema>;
+export type CatalogLine = Line;
+export type Price = z.infer<typeof priceSchema>;
+export type App = (typeof APPS)[number];
+export type Unit = (typeof UNITS)[number];
+export type Interval = (typeof INTERVALS)[number];
