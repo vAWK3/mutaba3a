@@ -1,0 +1,55 @@
+app: portal
+area: document-requests
+title: An accountant asks a client for documents and adds what arrives to their business papers
+tier: secondary
+# MUT-1850 (epic MUT-1840, server MUT-2398). Needs Makhzan connected on the server and `docs.requests` for the office; the
+# specs stand in for both (qa/support/documentRequestsStub.ts).
+paths:
+  - src/hosted/pages/client-books/requests/**
+  - src/hosted/data/requestQueries.ts
+  - server/src/routes/document-requests.ts
+  - server/src/document-requests/**
+features:
+  - id: ask-email
+    title: Ask a client for documents by email, with a saved document and a new one
+    tier: secondary
+    tickets: [MUT-1850]
+    steps:
+      - Open a client's Documents tab and press Request documents
+      - Tick the owner's ID, then type the name of a saved document and a new one
+      - Press Send
+    expect:
+      - The saved document is ticked rather than added again
+      - The request opens with each document marked Requested
+  - id: ask-link
+    title: Ask by link and code, shown once, with WhatsApp carrying the link only
+    tier: secondary
+    tickets: [MUT-1850]
+    steps:
+      - Press Request documents, tick a document, choose Link and code and press Create link
+      - Copy the link, then press Send on WhatsApp
+    expect:
+      - The link and the code show once; the address has neither
+      - WhatsApp opens with the link and no code
+  - id: follow
+    title: Open what arrived, send one back, add all, and replace a paper after the warning
+    tier: secondary
+    tickets: [MUT-1850]
+    steps:
+      - Open a request whose documents arrived
+      - Send one back with a reason
+      - Press Add all
+      - Press Add to business papers on the one whose place is taken, then Replace
+    expect:
+      - Added documents read In business papers
+      - Both papers and their dates show before the replacement
+  - id: desk
+    title: The desk counts a client's requests and asks from the row
+    tier: secondary
+    tickets: [MUT-1850]
+    steps:
+      - Open Client books with one late request
+      - Press Request documents on the client's row
+    expect:
+      - The counts sit under the client's name and only Late is coloured
+      - The ask drawer opens on the client's page

@@ -1,3 +1,11 @@
+## 2026-12-25 - The accountant's screens for document requests (MUT-1850, epic MUT-1840)
+- Why: the server could ask a client for documents (MUT-2398) and nothing showed it. The next portal release waits for these screens.
+- Added: a Documents tab in a client's book (ask drawer, link and code shown once, request drawer with view, send back, add to business papers, add all, the replace warning, remind, cancel); the desk's counts under a client's name and Request documents on the row.
+- Added: server events `doc_request_sent`, `doc_request_completed {source_app}` (analytics contract 2.287.0).
+- Shows only where Makhzan is on for the office or a request exists. No migration, no flag, no new route.
+- QA `portal.document-requests.{ask-email,ask-link,follow,desk}` written.
+- Files: src/hosted/pages/client-books/requests/**, src/hosted/data/requestQueries.ts, src/hosted/api/client.ts, ClientBookPage/ClientBooksPage/DeskList/DeskRowActions/clientBooksRules, server/src/document-requests/service.ts, server/src/app.ts, qa/**.
+
 ## 2026-12-25 - Pay yourself posts to the general ledger (MUT-2531, epic MUT-2445, ADR-564 amendment)
 - Why: `own_withdrawals` recorded what a sole trader took, but open books didn't show it. Both switches are still off; this had to be in before both are on.
 - Added: source type `own_withdrawal`: debit 3200 Owner's drawings, credit the bank. Edit, undo, replay, books check, reports and the uniform file follow, since they read the same rules. In a company's or a nonprofit's books it goes to 2900 Suspense.

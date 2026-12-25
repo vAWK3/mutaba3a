@@ -54,3 +54,6 @@
   .hp-period-strip-actions { inline-size: 100%; }
   .hp-period-strip-actions > .btn { flex: 1 1 auto; min-block-size: 44px; }
 }
+
+/* MUT-1850: a client's document requests under their name on the desk. */
+.hp-desk-requests { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-block-size: 32px; font-size: var(--text-label); text-decoration: none; }

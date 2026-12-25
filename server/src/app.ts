@@ -1833,7 +1833,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // visitor's page and the daily sweep on the base store.
   // MUT-2398: the office's document types come from Makhzan where it is configured, else from the stand-in (development, QA).
   const documentTypes = deps.documentTypes ?? (deps.makhzan ? makhzanDocumentTypes(deps.makhzan.client) : null);
-  const documentRequests = deps.makhzan && documentTypes ? new DocumentRequests({ store: deps.store, client: deps.makhzan.client, library: documentTypes, storage: deps.attachments ?? null, logger: deps.logger, now }) : null;
+  const documentRequests = deps.makhzan && documentTypes ? new DocumentRequests({ store: deps.store, client: deps.makhzan.client, library: documentTypes, storage: deps.attachments ?? null, logger: deps.logger, now, events: deps.serverEvents ?? loggedServerEvents(deps.logger) }) : null;
   app.route('/', businessPaperRoutes({ store, baseStore: deps.store, library: documentTypes, logger: deps.logger, storage: deps.attachments ?? null, settings: sessions, uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900 }));
   app.route(
     '/',

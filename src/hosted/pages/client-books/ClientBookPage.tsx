@@ -53,6 +53,8 @@ import { canWriteClient, nextToConfirm, readClientBookOrder, rememberClientBookO
 import { setBookTravel, setLastBook, takeBookTravel, type BookTravel } from './travel';
 import { ClientDocumentsGallery } from './ClientDocumentsGallery';
 import { ClientInvoices } from './ClientInvoices';
+import { RequestsTab } from './requests/RequestsTab';
+import { useRequestsTab } from './requests/useRequestsTab';
 import { ClientWithoutReceipt } from './ClientWithoutReceipt';
 import { ClientPayables } from './ClientPayables';
 import { ClientReceiptPane } from './ClientReceiptPane';
@@ -230,6 +232,9 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   // MUT-1518 (ADR-743): the client's budget, prepared here and approved by its owner; `useBudgets` answers 404 where it is off.
   const hasBudget = useBudgets(profileId, useBudgetOn()).isSuccess;
   const showBudget = hasBudget && search.view === 'budget';
+  // MUT-1850: asking this client for documents; nothing where Makhzan isn't on and nothing was ever asked.
+  const hasRequests = useRequestsTab(profileId);
+  const showRequests = hasRequests && search.view === 'documents';
   const booksCheckOn = useBooksCheckAccess() !== null;
 
   const goneError = [entries.error, totals.error].some(isClientGone);
@@ -401,7 +406,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
                   {t('hosted.ledgerBooks.newEntry')}
                 </Button>
               )}
-              {writes && !showCustomers && !showLedger && (
+              {writes && !showCustomers && !showLedger && !showRequests && (
                 <>
                   <Button size="sm" onClick={() => setDrawer({ mode: 'create' })} data-testid="client-book-record">
                     {t('hosted.expenses.record')}
@@ -418,16 +423,18 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
               )}
             </div>
           )}
-          {(hasInvoices || hasPayroll || writes || hasLedger || hasBudget) && (
-            <SegmentedControl<'entries' | 'invoices' | 'payroll' | 'customers' | 'ledger' | 'budget'>
+          {(hasInvoices || hasPayroll || writes || hasLedger || hasBudget || hasRequests) && (
+            <SegmentedControl<'entries' | 'invoices' | 'payroll' | 'customers' | 'ledger' | 'budget' | 'documents'>
               ariaLabel={t('hosted.clientBooks.views.label')}
-              value={showBudget ? 'budget' : showLedger ? 'ledger' : showCustomers ? 'customers' : showPayroll ? 'payroll' : showInvoices ? 'invoices' : 'entries'}
-              onChange={(view) => update({ view: view === 'entries' ? undefined : view, entry: undefined, invoice: undefined, employee: undefined, ...NO_BUDGET_KEYS })}
-              options={(['entries', ...(hasInvoices ? (['invoices'] as const) : []), ...(hasPayroll ? (['payroll'] as const) : []), ...(writes ? (['customers'] as const) : []), ...(hasLedger ? (['ledger'] as const) : []), ...(hasBudget ? (['budget'] as const) : [])] as const).map((value) => ({ value, label: t(`hosted.clientBooks.views.${value}`) }))}
+              value={showRequests ? 'documents' : showBudget ? 'budget' : showLedger ? 'ledger' : showCustomers ? 'customers' : showPayroll ? 'payroll' : showInvoices ? 'invoices' : 'entries'}
+              onChange={(view) => update({ view: view === 'entries' ? undefined : view, docRequest: undefined, entry: undefined, invoice: undefined, employee: undefined, ...NO_BUDGET_KEYS })}
+              options={(['entries', ...(hasInvoices ? (['invoices'] as const) : []), ...(hasPayroll ? (['payroll'] as const) : []), ...(writes ? (['customers'] as const) : []), ...(hasLedger ? (['ledger'] as const) : []), ...(hasBudget ? (['budget'] as const) : []), ...(hasRequests ? (['documents'] as const) : [])] as const).map((value) => ({ value, label: t(`hosted.clientBooks.views.${value}`) }))}
             />
           )}
-          {!showPayroll && !showInvoices && !showCustomers && !showLedger && !showBudget && !gallery && <LayoutControl gallery={false} onChange={setLayout} />}
-          {showBudget ? (
+          {!showPayroll && !showInvoices && !showCustomers && !showLedger && !showBudget && !showRequests && !gallery && <LayoutControl gallery={false} onChange={setLayout} />}
+          {showRequests ? (
+            <RequestsTab client={client} open={search.docRequest} onOpen={(docRequest) => update({ docRequest })} />
+          ) : showBudget ? (
             <BudgetPage key={profileId} office profile={clientProfile} search={search} setSearch={(next) => setSearch({ view: 'budget', ...next })} />
           ) : showLedger ? (
             !periodChosen && vatPeriods.isPending ? (

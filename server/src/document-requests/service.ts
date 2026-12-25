@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { matchesDeclaredType } from '../attachments/magic-bytes.js';
+import type { ServerEvents } from '../analytics/server-events.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { readOfficeTypes } from '../business-papers/office-types.js';
 import { customKindOf } from '../business-papers/custom-types.js';
@@ -23,6 +24,8 @@ export interface DocumentRequestDeps {
   storage: AttachmentStorage | null;
   logger: Logger;
   now: () => Date;
+  /** MUT-1850: `doc_request_sent` and `_completed`, which only the server sees. */
+  events?: ServerEvents;
 }
 
 /** What a request belongs to in MTB3A, as Makhzan keeps it. */
@@ -38,6 +41,8 @@ export const LEASE_MS = 5 * MINUTE;
 /** As long as Makhzan itself keeps trying a webhook. */
 export const GIVE_UP_MS = 72 * HOUR;
 const RETRY_MINUTES = [1, 5, 15, 60] as const;
+/** MUT-1850: whose requests are counted, as Makhzan's own events name theirs. */
+const COUNTED = { source_app: 'mtb3a' } as const;
 const nextTry = (tries: number, at: Date) => new Date(at.getTime() + RETRY_MINUTES[Math.min(tries, RETRY_MINUTES.length) - 1]! * MINUTE);
 
 /** The same person and Idempotency-Key give the same request, so a retry after a lost answer finds the first one. */
@@ -127,8 +132,17 @@ export class DocumentRequests {
 
   /** Keeps what Makhzan answered; when something newer is already kept, that is the answer. */
   async keep(row: DocumentRequestRecord, read: MakhzanRequest): Promise<DocumentRequestRecord> {
-    const kept = await this.#rows.applyReading({ id: row.id, askingOrganizationId: row.askingOrganizationId, reading: readingOf(read), at: this.deps.now() });
+    const kept = await this.#apply(row.id, row.askingOrganizationId, read, row.status);
     return kept ?? (await this.#rows.get(row.organizationId, row.askingOrganizationId, row.id)) ?? row;
+  }
+
+  /** Every reading is kept here, so what changed is counted once. `before` is absent for a request we had no answer about. */
+  async #apply(id: string, askingOrganizationId: string, read: MakhzanRequest, before: DocumentRequestRecord['status'] = 'SENDING'): Promise<DocumentRequestRecord | null> {
+    const kept = await this.#rows.applyReading({ id, askingOrganizationId, reading: readingOf(read), at: this.deps.now() });
+    if (!kept) return null;
+    if (before === 'SENDING') this.deps.events?.emit('doc_request_sent', { ...COUNTED });
+    if (kept.status === 'COMPLETED' && before !== 'COMPLETED') this.deps.events?.emit('doc_request_completed', { ...COUNTED });
+    return kept;
   }
 
   async reread(row: DocumentRequestRecord): Promise<DocumentRequestRecord> {
@@ -250,7 +264,7 @@ export class DocumentRequests {
     }
     // A create whose answer we never got: Makhzan kept our id.
     const id = row?.id ?? (read.ref.entityType === REQUEST_REF_TYPE ? read.ref.entityId : undefined);
-    if (id && UUID.test(id)) await this.#rows.applyReading({ id, askingOrganizationId: officeId, reading: readingOf(read), at: this.deps.now() });
+    if (id && UUID.test(id)) await this.#apply(id, officeId, read, row?.status);
   }
 
   async #fetch(file: RequestFileRecord, request: DocumentRequestRecord): Promise<'stored' | 'refused' | 'again'> {
