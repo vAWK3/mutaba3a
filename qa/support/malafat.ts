@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -98,9 +98,9 @@ export async function startMalafatSignIn(page: Page): Promise<void> {
 /**
  * Malafat's own connection for `person` (MUT-593), as Malafat makes it: the stub registered once as the confidential
  * client, the firm's delegation switch on, the person approving on MTB3A's consent (with their session), the code
- * exchanged with the stub's signed assertion. Connected apps then lists it.
+ * exchanged with the stub's signed assertion. Connected apps then lists it. Answers the delegated access token.
  */
-export async function connectMalafat(page: Page): Promise<void> {
+export async function connectMalafat(page: Page): Promise<string> {
   const state = await firm();
   const { origin } = liveState();
   const redirect = `${STUB}/mtb3a/callback`;
@@ -127,4 +127,23 @@ export async function connectMalafat(page: Page): Promise<void> {
     body: new URLSearchParams({ grant_type: 'authorization_code', client_id: state.clientId, code, code_verifier: verifier, redirect_uri: redirect, resource, client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer', client_assertion: assertion }),
   });
   expect(token.ok, `token ${token.status} ${await token.clone().text()}`).toBe(true);
+  return ((await token.json()) as { access_token: string }).access_token;
+}
+
+/**
+ * MUT-2601: Malafat's invoicing writes for `userId`: the delegated token plus a fresh step-up assertion per call, signed
+ * with a key registered on the firm here (MUT-1738). The API needs MALAFAT_FIRM_ISSUING.
+ */
+export async function malafatSetupWrites(accessToken: string, userId: string): Promise<() => Record<string, string>> {
+  const state = await firm();
+  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const kid = `qa-step-up-${randomUUID()}`;
+  await call('PUT', `${liveState().origin}/v1/integration/step-up-key`, { authorization: `Bearer ${state.orgKey}`, 'content-type': 'application/json' }, { jwk: { ...publicKey.export({ format: 'jwk' }), kid, alg: 'ES256', use: 'sig' } });
+  const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  return () => {
+    const now = Math.floor(Date.now() / 1000);
+    const input = `${part({ alg: 'ES256', kid, typ: 'JWT' })}.${part({ iss: state.clientId, aud: 'mtb3a-issuing', sub: userId, tid: OFFICE.tenantId, amr: ['otp'], auth_time: now - 60, iat: now, exp: now + 120, jti: randomUUID() })}`;
+    const assertion = `${input}.${sign('sha256', Buffer.from(input), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
+    return { authorization: `Bearer ${accessToken}`, 'x-mutaba3a-profile': state.organizationId, 'x-malafat-step-up': assertion };
+  };
 }

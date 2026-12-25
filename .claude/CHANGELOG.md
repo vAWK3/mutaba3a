@@ -1,3 +1,10 @@
+## 2026-12-25 - Starting numbers saved from Malafat count as the numbering answer (MUT-2601, ADR-787)
+- Why: Malafat's Numbering card saves through `starting-numbers`, which never set `numberingAnsweredAt`, so the portal and phone said the numbering was missing and issuing was refused.
+- Fixed: a saved starting number (changed or the same) sets the mark. Migration `20261225070000_mut2601_numbering_answered` sets it for firms that already saved one; no number changes. API 1.619.0-mut2601.
+- Open: accepting the suggested numbers without changing one needs Malafat's card to send the request (MAL ticket linked to MUT-2601).
+- QA `portal-selfservice.issuing-api.numbering-from-malafat` written, not run.
+- Files: server/src/routes/issuing.ts, server/prisma/migrations/20261225070000_mut2601_numbering_answered/, qa/**.
+
 ## 2026-12-25 - An untyped business profile is a business; unread news marks the phone's bell (MUT-2592, MUT-2492)
 - Why: operator and Malafat profiles with no stored type read as neither kind, so the phone skipped its Business pages. With `phone_nav` on, an unread notification left no mark on the bell, and accountants had no News.
 - Changed: `profileTypeOf` answers BUSINESS for an untyped non-personal profile; no stored data changes. Phone: nothing waiting and unread news puts a dot on the bell, which opens News; accountants' News also lists receipts that came in (wireframe approved by Basel 2026-12-25).

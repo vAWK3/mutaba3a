@@ -29890,7 +29890,7 @@ export interface paths {
         get?: never;
         /**
          * Set the first number of a document type
-         * @description D3: for a business moving from another tool. Refused with 409 (reason HAS_DOCUMENTS) once a document of that type exists.
+         * @description D3: for a business moving from another tool. Refused with 409 (reason HAS_DOCUMENTS) once a document of that type exists. MUT-2601: a saved number also answers the numbering question (PUT /v1/issuing/numbering), so the same number sent again accepts it.
          */
         put: {
             parameters: {

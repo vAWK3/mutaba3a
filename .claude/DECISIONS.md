@@ -13635,3 +13635,16 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Consequences.** Gmail automatic forwards use the same SPF result and are read correctly too. A page that builds its content with a script has no text and is still skipped.
 
 **Alternatives rejected.** *A headless browser:* keeps the look, but runs a stranger's page on our server and grows the image. *Storing the .htm:* no viewer on the portal or the phone, and it would have to be sandboxed.
+
+---
+
+## ADR-787: A saved starting number answers the numbering question (MUT-2601; amends MUT-646), 2026-12-25
+
+**Status:** Accepted.
+
+**Context.** Issuing waits for `issuing_setup.numberingAnsweredAt`, which only `PUT /v1/issuing/numbering` set. A managed firm sets its numbers in Malafat, whose card calls `PUT /v1/issuing/starting-numbers/{docType}`.
+
+**Decision.** A successful starting-numbers call sets the mark (first stamp wins), with a changed number or the same one. A migration sets it for firms whose audit trail already has a saved number. No new endpoint: a client that accepts the suggested numbers sends them as they are.
+
+**Consequences.** One saved type answers for all of them, as `numbering` with one entry in `starts` already did. `PUT /v1/issuing/numbering {alreadyIssuing:false}` stays unfit for "accept": it puts every type without documents back to 1.
+
