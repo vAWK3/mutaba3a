@@ -80,6 +80,13 @@ function expenseDecidedLine(locale: UserLocale, v: Vars): string {
   return n === 1 ? 'Expense approved' : `${n} expenses approved`;
 }
 
+/** MUT-2523 (drafts until Basel approves): invoice copies that arrived by email, by count. */
+function invoicesArrivedLine(locale: UserLocale, n: number): string {
+  if (locale === 'ar') return n === 1 ? 'وصلت فاتورة' : n === 2 ? 'وصلت فاتورتان' : n % 100 >= 3 && n % 100 <= 10 ? `وصلت ${n} فواتير` : `وصلت ${n} فاتورة`;
+  if (locale === 'he') return n === 1 ? 'התקבלה חשבונית' : `התקבלו ${n} חשבוניות`;
+  return n === 1 ? '1 invoice arrived' : `${n} invoices arrived`;
+}
+
 /** MUT-1215: `days` is the days left (the Jerusalem calendar); 1 or less says "tomorrow". Dates and counts only, no amount. */
 function pilotEndCopy(locale: UserLocale, days: number): PushCopy {
   const n = Math.max(1, Math.trunc(days));
@@ -235,6 +242,12 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>
     ar: (v) => ({ title: AR_TITLE, body: expenseDecidedLine('ar', v) }),
     en: (v) => ({ title: EN_TITLE, body: expenseDecidedLine('en', v) }),
     he: (v) => ({ title: HE_TITLE, body: expenseDecidedLine('he', v) }),
+  },
+  // MUT-2523: the count and nothing else.
+  invoices_arrived: {
+    ar: (v) => ({ title: AR_TITLE, body: invoicesArrivedLine('ar', v.count ?? 1) }),
+    en: (v) => ({ title: EN_TITLE, body: invoicesArrivedLine('en', v.count ?? 1) }),
+    he: (v) => ({ title: HE_TITLE, body: invoicesArrivedLine('he', v.count ?? 1) }),
   },
   // MUT-2528 (ADR-771): the business's name only, never the person's (ADR-548 covers accountant pushes).
   member_joined: {

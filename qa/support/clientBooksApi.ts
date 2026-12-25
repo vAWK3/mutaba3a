@@ -157,7 +157,8 @@ function trialView(trial: NonNullable<StubCustomer['trial']>) {
 }
 
 export const CAFE_USER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-export const CAFE = '11111111-1111-4111-8111-111111111111';
+/** Never the signed-in person's own profile (OFFICE_A): its reads would skip `clientRead`. */
+export const CAFE = '12121212-1212-4212-8212-121212121212';
 export const CARD_USER = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 export const CARD_PROFILE = '33333333-3333-4333-8333-333333333333';
 export const NEW_CODE = '135790';

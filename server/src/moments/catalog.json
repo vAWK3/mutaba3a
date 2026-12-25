@@ -1,5 +1,5 @@
 {
-  "version": "1.21.0",
+  "version": "1.22.0",
   "classes": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"],
   "moments": [
     { "id": "gate.update_forced", "class": "required", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "update_forced" }, "goal": "moment_accepted", "goalWindowDays": 7 },
@@ -41,6 +41,7 @@
     { "id": "push.expense_decided", "class": "service", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "expense_decided_push" }, "goal": "moment_opened", "goalWindowDays": 3 },
     { "id": "push.member_joined", "class": "service", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "member_joined_push" }, "goal": "moment_opened", "goalWindowDays": 3 },
     { "id": "push.period_taken", "class": "service", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "period_taken_push" }, "goal": "moment_opened", "goalWindowDays": 3 },
+    { "id": "push.invoices_arrived", "class": "service", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "invoices_arrived_push" }, "goal": "moment_opened", "goalWindowDays": 3 },
     { "id": "notice.joined_business", "class": "service", "surfaces": ["phone"], "interrupting": false, "source": { "kind": "client", "detector": "joined_business" }, "goal": "receipt_scanned", "goalWindowDays": 7 },
     { "id": "notice.expense_sent", "class": "service", "surfaces": ["phone"], "interrupting": false, "source": { "kind": "client", "detector": "expense_sent" }, "goal": "moment_accepted", "goalWindowDays": 7 },
     { "id": "notice.approvals_cleared", "class": "service", "surfaces": ["phone"], "interrupting": false, "source": { "kind": "client", "detector": "approvals_cleared" }, "goal": "moment_accepted", "goalWindowDays": 7 },

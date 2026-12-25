@@ -60,7 +60,7 @@ export const CLIENT_DETECTORS = [
   'approvals_cleared',
 ] as const;
 /** Detectors the server implements (`eligibility.ts` for in-app ones; the sweep itself for pushes). */
-export const SERVER_DETECTORS = ['accountant_message', 'accountant_message_push', 'daily_checkin_sweep', 'receipts_ready_push', 'accountant_accepted_push', 'accountant_request_push', 'accountant_request_accepted_push', 'receipts_asked_push', 'period_ready_push', 'form101_sent_push', 'quote_accepted_push', 'quote_changes_asked_push', 'business_paper_expiring_push', 'claude_review_push', 'approvals_waiting_push', 'expense_decided_push', 'member_joined_push', 'period_taken_push'] as const;
+export const SERVER_DETECTORS = ['accountant_message', 'accountant_message_push', 'daily_checkin_sweep', 'receipts_ready_push', 'accountant_accepted_push', 'accountant_request_push', 'accountant_request_accepted_push', 'receipts_asked_push', 'period_ready_push', 'form101_sent_push', 'quote_accepted_push', 'quote_changes_asked_push', 'business_paper_expiring_push', 'claude_review_push', 'approvals_waiting_push', 'expense_decided_push', 'member_joined_push', 'period_taken_push', 'invoices_arrived_push'] as const;
 
 const ID = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
 

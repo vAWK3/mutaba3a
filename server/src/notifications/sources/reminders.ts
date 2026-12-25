@@ -11,7 +11,9 @@ const targetOf = (kind: Exclude<NonNullable<NotificationItem['reminderKind']>, '
   const profile = profileId ? { profileId } : {};
   const period = periodKey ? { periodKey } : {};
   switch (kind) {
+    // MUT-2523: invoice copies wait to be checked where receipts do.
     case 'receipts_ready':
+    case 'invoices_arrived':
       return { type: 'receipts', ...profile };
     case 'accountant_accepted':
       return { type: 'accountant', ...profile };
@@ -102,7 +104,7 @@ async function approvalRow(ctx: NotificationContext, r: NotificationEventRecord,
  */
 export async function reminderItems(ctx: NotificationContext): Promise<NotificationItem[]> {
   const all = await ctx.store.notifications.recentOf(ctx.userId, windowStart(ctx.now), NOTIFICATION_LIMIT);
-  const rows = all.filter((r) => (ctx.approvalNotices || (r.kind !== 'approvals_waiting' && r.kind !== 'expense_decided')) && (ctx.joinNotices || r.kind !== 'member_joined') && (ctx.takenNotices || r.kind !== 'period_taken'));
+  const rows = all.filter((r) => (ctx.approvalNotices || (r.kind !== 'approvals_waiting' && r.kind !== 'expense_decided')) && (ctx.joinNotices || r.kind !== 'member_joined') && (ctx.takenNotices || r.kind !== 'period_taken') && (ctx.invoiceNotices || r.kind !== 'invoices_arrived'));
   const names = new Map<string, Promise<string | null>>();
   const nameOf = (id: string) => (names.has(id) ? names.get(id)! : (names.set(id, profileNameFor(ctx, id)), names.get(id)!));
   const items = await Promise.all(
@@ -114,6 +116,8 @@ export async function reminderItems(ctx: NotificationContext): Promise<Notificat
         const approval = r.profileId ? await approvalRow(ctx, r, r.profileId) : null;
         return approval ? { ...base, subject: null, ...approval } : null;
       }
+      // MUT-2523: the row's subject is how many arrived.
+      if (r.kind === 'invoices_arrived') return { ...base, subject: null, count: Number(r.subjectRef) || 1, target: targetOf(r.kind, r.profileId, null, r.eventKey) };
       let subject = r.subjectRef;
       if (r.kind === 'accountant_accepted') {
         subject = r.profileId ? await acceptedAccountantName(ctx, r.profileId, r.eventKey) : null;

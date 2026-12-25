@@ -1,6 +1,6 @@
 ## 2026-12-25 - Two endings for the phone's approval loop (MUT-2526 server part, epic MUT-2509)
 - Why: the phone ends Send for approval and a cleared approval run with a short line, counted as moments.
-- Added: catalog 1.21.0 `notice.expense_sent`, `notice.approvals_cleared` (phone, in the sheet, never interrupting). Analytics 2.290.0: both ids on `moment_shown` and `moment_answered`.
+- Added: catalog 1.22.0 `notice.expense_sent`, `notice.approvals_cleared` (phone, in the sheet, never interrupting). Analytics 2.291.0: both ids on `moment_shown` and `moment_answered`.
 - No API change, no migration.
 - Files: server/src/moments/{catalog.json,catalog.ts}, docs/analytics/events.json, the two pin tests.
 
@@ -11,6 +11,12 @@
 - Analytics 2.289.0: the portal emits the eight goal events; `more_item_opened` gains `goal` and `set_aside`, `quick_entry_completed` gains `set_aside`.
 - No API change, no migration. QA `portal.goals.{set-aside,arabic}` written, not run.
 - Files: src/hosted/pages/goals/**, src/hosted/components/goals/**, src/hosted/data/goal*.ts, src/hosted/router.tsx, src/hosted/shell/**, docs/analytics/events.json, qa/**.
+
+## 2026-12-25: MUT-2523, invoice copies arrive and are told once (server part, epic MUT-2509, ADR-781)
+- `GET /v1/waiting` has `invoice_copy` as its own source under Check; the portal shows it as the Invoices group.
+- Owners get `invoices_arrived` (push and bell) once a batch when copies arrive by email; silent, 15-minute grouping, draft words in ar, en, he.
+- API 1.614.0-mut2523, analytics 2.290.0, moments 1.21.0. No migration, no flag.
+- Why: a business that issues elsewhere closes the month in one list. Files: `server/src/income-invoices/arrival-notice.ts`, `server/src/waiting/profile-sources.ts`, `server/src/push/*`, `src/hosted/pages/waiting/*`, `src/hosted/notifications/*`.
 
 ## 2026-12-25 - An HR app files approved months of hours to the accountant (MUT-2431 server part, epic MUT-1747, ADR-780), off
 - Why: Mthool's approved month has to reach the business's accountant (MTHOOL-38), and Mthool has to hear when the payslip is filed and paid, without the business reading a figure.

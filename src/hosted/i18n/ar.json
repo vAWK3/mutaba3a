@@ -10568,7 +10568,15 @@
         },
         "expense_returned": "أُعيد المصروف للتصحيح",
         "member_joined": "انضم أحدهم إلى «{client}»",
-        "period_taken": "استلمه المحاسب"
+        "period_taken": "استلمه المحاسب",
+        "invoices_arrived": {
+          "zero": "وصلت {count} فواتير",
+          "one": "وصلت فاتورة",
+          "two": "وصلت فاتورتان",
+          "few": "وصلت {count} فواتير",
+          "many": "وصلت {count} فاتورة",
+          "other": "وصلت {count} فاتورة"
+        }
       }
     },
     "budget": {

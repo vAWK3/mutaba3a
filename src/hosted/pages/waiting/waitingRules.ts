@@ -39,7 +39,7 @@ export const groupsOf = (data: Waiting, filter: AnyFilterKey | undefined): Waiti
 export type Door = { at: 'here' } | { at: 'overlay'; search: Record<string, string> } | { at: 'page'; to: string; search?: Record<string, string> };
 
 /** Drawn as its own part of the page (To review's rows, the approval queue, the period card), so its row under All opens the filter on it. */
-export const OWN_PART: ReadonlySet<WaitingSource> = new Set(['review', 'expense_approval', 'vat_period', 'period_request']);
+export const OWN_PART: ReadonlySet<WaitingSource> = new Set(['review', 'invoice_copy', 'expense_approval', 'vat_period', 'period_request']);
 
 export function doorOf(source: WaitingSource, item: WaitingItem, profileId: string): Door {
   const base = `/p/${profileId}`;
