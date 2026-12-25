@@ -118,7 +118,7 @@ describe('the notification bell', () => {
     const { user } = portal(person(), () => ok({ items: list }));
     await user.click(await screen.findByRole('button', { name: 'Notifications, new' }));
     const panel = await screen.findByRole('dialog', { name: 'Notifications' });
-    expect(await within(panel).findByText(/^.Samir Accounting. asked about a document$/)).toBeInTheDocument();
+    expect(await within(panel).findByText(/^Question from .Samir Accounting.$/)).toBeInTheDocument();
     expect(within(panel).getByText(/^Invite accepted · .Samir Accounting.$/)).toBeInTheDocument();
     expect(within(panel).getByText('Receipts requested')).toBeInTheDocument();
     expect(within(panel).getByText(/^.Nour Studio.: period ready for review$/)).toBeInTheDocument();
