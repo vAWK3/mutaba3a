@@ -1,3 +1,8 @@
+## 2026-12-25 - Decisions: one core with a jurisdiction layer per organization, and a payment provider per jurisdiction (ADR-785, ADR-786; BAR-216, MUT-2639, MUT-2640)
+- Why: Basel's suite rule of 2026-12-25. An organization's own billing address selects its layer (Israel is the only one); any other country gets core rules and can issue. Billing has three roles (sold-to, bill-to, payer), and a table per jurisdiction names the provider, seller and invoice issuer, with Stripe as the default.
+- Changed: decisions only, nothing built. ADR-785 overrides ADR-287 d1 and d4; ADR-786 overrides ADR-288 d1 and d4 and ADR-604 d1 in part, amends ADR-784 (the engine: bill-to on the bill, provider-neutral records), and records the 2026-12-18 Israeli billing decision. MUT-2417, MUT-2418 and MUT-2420 are reworded from "the profile's address country" to the billing address.
+- Files: `.claude/DECISIONS.md`.
+
 ## 2026-12-25 - Barmajiyat's billing engine, off until its switch (MUT-2571, ADR-784)
 - Why: every app asks Barmajiyat's billing service what an organization has and owes, and it had no engine to ask.
 - Added: `/engine/v1/**` (the platform's contract 0.6.0) and `POST /jobs/v1/billing-engine` every 5 minutes, behind `BILLING_ENGINE`; off, both answer 404 and nothing else changes. Ten `suite_*` tables. Money through Stripe, one charge per organization, line and month. `npm run billing:vendor` / `billing:check` copy the contract, its test and the catalog from barmajiyat-platform.
