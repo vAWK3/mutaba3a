@@ -13505,7 +13505,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** News takes up to a minute; opening a request older than a minute reads it at once. How long our copies stay, and telling Makhzan when a client is deleted, is MUT-2579. Signing (MUT-2396) uses the same client: it already sends a document to sign and fetches the sealed one.
 
-> **As built (MUT-2591, 2026-12-25; API 1.620.0-mut2591):** Makhzan's monthly limit (design MAKH-73, side A, Basel's pick). The number is asked of Makhzan each time and never kept here; no answer shows nothing and stops nobody, since Makhzan itself refuses. A refusal releases its Idempotency-Key, as `PLAN_LIMIT` does. Only an OWNER of the office is offered the plan page, and only at `MAKHZAN_PAGES_URL`. MTB3A shows no Makhzan plan or price.
+> **As built (MUT-2591, 2026-12-25; API 1.621.0-mut2591):** Makhzan's monthly limit (design MAKH-73, side A, Basel's pick). The number is asked of Makhzan each time and never kept here; no answer shows nothing and stops nobody, since Makhzan itself refuses. A refusal releases its Idempotency-Key, as `PLAN_LIMIT` does. Only an OWNER of the office is offered the plan page, and only at `MAKHZAN_PAGES_URL`. MTB3A shows no Makhzan plan or price.
 
 ## ADR-775: You is a sidebar of its own, always in the switcher; Goals and the new Home come before Your year (MUT-2455, epic MUT-2445; amends ADR-638 d4 and ADR-757), 2026-12-25
 
@@ -13663,6 +13663,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 8. **One lock for every engine write.** It holds for milliseconds; about 100 writes a second is the ceiling.
 9. **The port has a key of its own**, is closed at the public front door, and uses the store's own connections: the database has few.
 10. **Events** (`entitlements.changed` and the rest) are written with the change, signed, and sent at least once.
+11. **A first-year price is the organization's, once per app** (Basel, 2026-12-25: Makhzan's first year is 20% off). `began` in the state keeps the day its first such plan started, so another plan or a restart gives no second year. It is a field of the price row, not a Stripe coupon: Stripe only takes the money.
 
 **Consequences.** Nothing changes until the switch is on, and turning it off again gives each person's plan as before; lines already bought then give nothing, so it is not a way to pause. An owner's allowances follow their best plan across profiles, so a line one organization bought also raises the owner's allowances elsewhere; accepted for now. Refunds are made in Stripe's dashboard. Israeli collection is MUT-2183. Today's subscribers are moved by BAR-152, not here.
 
@@ -13721,7 +13722,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
    - *Bill-to:* who receives our invoice. The organization itself by default; a firm while it pays for a client (BAR-149). It is recorded on each bill.
    - *Payer:* the billing account, a payment method and a contact. It decides nothing and may pay for any number of organizations, in any countries. It keeps a payment method per provider it is charged through.
 2. **The jurisdiction table** is data (`jurisdictions.json`, vendored from barmajiyat-platform with the catalog, BAR-219), dated like prices and chosen by the bill-to country. Each row names the provider, the seller, who issues the invoice, the currency and the tax on our price. A country with no row uses `default`.
-3. **`default`:** Stripe collects, Barmajiyat Ltd sells, Stripe issues the invoice, USD. Tax outside Israel is not decided for the engine: it charges none today (ADR-784), while today's person-level checkout uses Stripe Tax (ADR-288 d4). Open with Basel; it is one field of the row.
+3. **`default`:** Stripe collects, Barmajiyat Ltd sells, Stripe issues the invoice, USD. The engine adds no tax outside Israel (Basel, 2026-12-25). Today's person-level checkout still uses Stripe Tax (ADR-288 d4) until the move to per-business bills. It is one field of the row.
 4. **`IL`, until we choose something else:** Stripe collects, Barmajiyat Ltd sells, ILS, 18% added by us, and MTB3A issues the tax invoice under Israel's layer. This is the 2026-12-18 decision with Stripe kept as the collector for now.
 5. **One provider interface, `Collector`:** find or make the customer, a hosted card page, the saved card, collect a bill by our own payment id (safe to repeat), refund, read a signed webhook, fetch the provider's receipt. Our ledger keeps the schedule, retries and invoices, so a provider needs no subscriptions of its own. Records carry `provider` and `providerRef`; no table, column or type names Stripe except as a provider value.
 6. **The seller comes from the row.** An Israeli gateway may not take Barmajiyat Ltd as merchant; Narabnd Studio Ltd may then be the merchant and seller for the `IL` row. That overrides ADR-605 ("Narabnd has no role") and is written as its own override when a gateway is chosen (MUT-2184), not before.
@@ -13731,3 +13732,15 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Alternatives rejected.** *One address on the billing account for everything it pays for:* the payer's country would set a business's rules and invoice. *The provider chosen by the card or payment method:* Basel, "always according to the billing address itself, regardless of method of payment". *Waiting for the Israeli gateway before the per-business price:* nobody pays today, so Israel starts on Stripe and the row changes later with no card to move.
 
 **Consequences.** The engine's records change while it is still off and nobody pays (MUT-2640): bill-to moves off the billing account, and the Stripe-named columns become `provider` and `providerRef`, in one additive migration and a rename. The engine port and the table are BAR-219. Open with the accountant (MUT-2184): whether Israeli VAT on our price follows the bill-to, as here, or the sold-to; it is one field of the row either way. Zero-value and 100%-discount tax invoices remain MUT-2183's question.
+
+---
+
+## ADR-787: A saved starting number answers the numbering question (MUT-2601; amends MUT-646), 2026-12-25
+
+**Status:** Accepted.
+
+**Context.** Issuing waits for `issuing_setup.numberingAnsweredAt`, which only `PUT /v1/issuing/numbering` set. A managed firm sets its numbers in Malafat, whose card calls `PUT /v1/issuing/starting-numbers/{docType}`.
+
+**Decision.** A successful starting-numbers call sets the mark (first stamp wins), with a changed number or the same one. A migration sets it for firms whose audit trail already has a saved number. No new endpoint: a client that accepts the suggested numbers sends them as they are.
+
+**Consequences.** One saved type answers for all of them, as `numbering` with one entry in `starts` already did. `PUT /v1/issuing/numbering {alreadyIssuing:false}` stays unfit for "accept": it puts every type without documents back to 1.

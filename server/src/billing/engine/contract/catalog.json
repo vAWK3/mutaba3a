@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-25.1",
+  "version": "2026-12-25.2",
   "apps": [
     {
       "app": "mtb3a",
@@ -276,8 +276,8 @@
             {"key": "docs.requests_per_month", "limits": {"max": 20}}
           ],
           "prices": [
-            {"currency": "ILS", "amountMinor": 3500, "interval": "month", "from": "2027-03-01"},
-            {"currency": "ILS", "amountMinor": 35000, "interval": "year", "from": "2027-03-01"}
+            {"currency": "ILS", "amountMinor": 4900, "firstYearMinor": 3920, "interval": "month", "from": "2027-03-01"},
+            {"currency": "ILS", "amountMinor": 49000, "firstYearMinor": 47000, "interval": "year", "from": "2027-03-01"}
           ]
         },
         {
@@ -290,8 +290,8 @@
             {"key": "docs.requests_per_month", "limits": {"max": 40}}
           ],
           "prices": [
-            {"currency": "ILS", "amountMinor": 5900, "interval": "month", "from": "2027-03-01"},
-            {"currency": "ILS", "amountMinor": 59000, "interval": "year", "from": "2027-03-01"}
+            {"currency": "ILS", "amountMinor": 9500, "firstYearMinor": 7600, "interval": "month", "from": "2027-03-01"},
+            {"currency": "ILS", "amountMinor": 95000, "firstYearMinor": 91200, "interval": "year", "from": "2027-03-01"}
           ]
         },
         {
@@ -304,8 +304,8 @@
             {"key": "docs.requests_per_month", "limits": {"max": 80}}
           ],
           "prices": [
-            {"currency": "ILS", "amountMinor": 9900, "interval": "month", "from": "2027-03-01"},
-            {"currency": "ILS", "amountMinor": 99000, "interval": "year", "from": "2027-03-01"}
+            {"currency": "ILS", "amountMinor": 18900, "firstYearMinor": 15120, "interval": "month", "from": "2027-03-01"},
+            {"currency": "ILS", "amountMinor": 189000, "firstYearMinor": 181400, "interval": "year", "from": "2027-03-01"}
           ]
         }
       ]

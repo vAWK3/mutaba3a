@@ -4,8 +4,21 @@
 - Added: `GET /v1/clients/{profileId}/document-requests/usage` (204 = nothing to show: no limit, no answer, an older Makhzan, not on for the office, read-only). Asking answers 409 `CONFLICT`, reason `MONTHLY_LIMIT`, with `used`, `limit`, `nextMonthStartsOn`; its Idempotency-Key is released, so the same request goes out once there is room.
 - Setting: `MAKHZAN_PAGES_URL`, default `https://makhzan.brmajiyat.com`: a plan page anywhere else is dropped. `MAKHZAN_URL` is the API's own address and serves no pages.
 - No Makhzan plan or price is shown in MTB3A, and nothing in MTB3A's plans says its requests are included (checked).
-- API 1.620.0-mut2591. No migration, no flag: nothing shows until Makhzan's own `MONTHLY_LIMIT` is on. `schema.d.ts` also catches up on MUT-2571's job route.
+- API 1.621.0-mut2591. No migration, no flag: nothing shows until Makhzan's own `MONTHLY_LIMIT` is on. `schema.d.ts` also catches up on MUT-2571's job route.
 - Files: `server/src/{makhzan/{client,contract},routes/document-requests,idempotency,config,index}.ts`, `src/hosted/pages/client-books/requests/{AskDocumentsDrawer,MonthLimit}.tsx`, `requestRules.ts`, `src/hosted/data/requestQueries.ts`, `src/hosted/i18n/*.json`, `qa/**`.
+
+## 2026-12-25 - Barmajiyat's billing engine: a lower price in the first year (MUT-2571, BAR-207, ADR-784 d11)
+- Why: Makhzan's plans are 20% off in a business's first year (Basel).
+- Changed: contract 0.7.0. A price row may have `firstYearMinor`; a line and a preview answer `later`, the first charge at the full price. Makhzan's prices are up, to cover signatures. ADR-786 d3: no tax outside Israel (Basel).
+- No migration: the day the year began is in the organization's stored state. Off, as the engine is.
+- Files: `server/src/billing/engine/{ledger.ts,prisma-store.ts,contract/**}`.
+
+## 2026-12-25 - Starting numbers saved from Malafat count as the numbering answer (MUT-2601, ADR-787)
+- Why: Malafat's Numbering card saves through `starting-numbers`, which never set `numberingAnsweredAt`, so the portal and phone said the numbering was missing and issuing was refused.
+- Fixed: a saved starting number (changed or the same) sets the mark. Migration `20261225070000_mut2601_numbering_answered` sets it for firms that already saved one; no number changes. API 1.620.0-mut2601.
+- Open: accepting the suggested numbers without changing one needs Malafat's card to send the request (MAL ticket linked to MUT-2601).
+- QA `portal-selfservice.issuing-api.numbering-from-malafat` written, not run.
+- Files: server/src/routes/issuing.ts, server/prisma/migrations/20261225070000_mut2601_numbering_answered/, qa/**.
 
 ## 2026-12-25 - Decisions: one core with a jurisdiction layer per organization, and a payment provider per jurisdiction (ADR-785, ADR-786; BAR-216, MUT-2639, MUT-2640)
 - Why: Basel's suite rule of 2026-12-25. An organization's own billing address selects its layer (Israel is the only one); any other country gets core rules and can issue. Billing has three roles (sold-to, bill-to, payer), and a table per jurisdiction names the provider, seller and invoice issuer, with Stripe as the default.

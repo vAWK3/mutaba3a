@@ -2075,7 +2075,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       path: '/v1/issuing/starting-numbers/{docType}',
       tags: ['Issuing'],
       summary: 'Set the first number of a document type',
-      description: 'D3: for a business moving from another tool. Refused with 409 (reason HAS_DOCUMENTS) once a document of that type exists.',
+      description: 'D3: for a business moving from another tool. Refused with 409 (reason HAS_DOCUMENTS) once a document of that type exists. MUT-2601: a saved number also answers the numbering question (PUT /v1/issuing/numbering), so the same number sent again accepts it.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:write')] as const,
       request: { params: IssuedDocTypeParamSchema, body: jsonBody(StartingNumberRequestSchema) },
@@ -2087,6 +2087,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const { start } = c.req.valid('json');
       const result = await store.issuing.setStartingNumber(organization.id, docType, start);
       if (result.kind === 'has_documents') throw new ApiError('CONFLICT', 'Documents of this type were already issued; their numbering is fixed', { reason: 'HAS_DOCUMENTS' });
+      // MUT-2601: Malafat's Numbering card saves through here, so a saved number is the firm's numbering answer.
+      await store.issuing.markSetup(organization.id, 'numberingAnsweredAt', c.get('now')());
       await audit(c, 'issuing.starting_number_set', 'issuer_details', organization.id, { docType, start });
       return c.json({ docType, start: result.counter.start, next: result.counter.next, hasDocuments: false }, 200);
     },

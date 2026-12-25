@@ -25,6 +25,8 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
   const SOLO = 'mtb3a.solo';
   const BUSINESS = 'mtb3a.business';
   const EMPLOYEES = 'mthool.employees';
+  const BASIC = 'makhzan.basic';
+  const PLUS = 'makhzan.plus';
   let e: EngineAdapter;
   let owner: { uid: string; email: string };
   let org: string;
@@ -473,7 +475,6 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
       });
 
       it('has at most one Makhzan plan: a bigger one works at once, a smaller one from the period end', async () => {
-        const [BASIC, PLUS] = ['makhzan.basic', 'makhzan.plus'];
         const requests = async (): Promise<number> => (await ok(e.call('GET', `${at(org)}/entitlements`))).items.find((i: any) => i.key === 'docs.requests_per_month')?.limits.max;
         // Its prices start in 2027-03. There is no trial, so the first days are charged.
         await e.advanceTo('2027-06-10');
@@ -494,6 +495,74 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         await e.advanceTo('2027-07-04');
         expect(await requests()).toBe(few);
         expect(await charges(org, '2027-07')).toMatchObject([{ line: BASIC, amountMinor: basic }]);
+      });
+
+      describe('a first-year price', () => {
+        const ask = (line: string, body: object = {}) => ok(e.call('POST', `${at(org)}/lines/${line}/preview`, { uid: owner.uid, body }));
+        const begin = async (body: object = {}, day = '2027-03-10') => {
+          await ok(pay(org, owner.uid, await account(owner.uid)));
+          await e.advanceTo(day);
+          const seen = await ask(BASIC, body);
+          await ok(add(org, BASIC, body));
+          return seen;
+        };
+        const of = async (line: string) => (await bill(org)).lines.find((l: any) => l.line === line);
+
+        it('is charged for the rest of the first month and twelve whole ones, then the full price, as it was told', async () => {
+          const seen = await begin();
+          const l = await of(BASIC);
+          expect(l.later).toMatchObject({ on: '2028-04-04' });
+          expect(l.later.amountMinor).toBeGreaterThan(l.amountMinor);
+          expect(l.later.totalMinor).toBe(l.later.amountMinor + l.later.taxMinor);
+          expect(seen).toMatchObject({ nextFull: { on: '2027-04-04', amountMinor: l.amountMinor }, later: l.later });
+          await e.advanceTo('2028-03-20');
+          expect((await bill(org)).nextCharge).toMatchObject({ on: '2028-04-04', amountMinor: l.later.amountMinor });
+          await e.advanceTo('2028-04-04');
+          expect(await charges(org, '2027-03', '2027-04', '2028-03', '2028-04')).toMatchObject([seen, l, l, l.later].map((x) => ({ amountMinor: x.amountMinor })));
+          expect(await of(BASIC)).toMatchObject({ amountMinor: l.later.amountMinor });
+          expect(await of(BASIC)).not.toHaveProperty('later');
+        });
+
+        it('is charged for twelve months from the first of a month, and for one yearly charge', async () => {
+          await begin({}, '2027-04-01');
+          expect((await of(BASIC)).later).toMatchObject({ on: '2028-04-04' });
+          org = await e.seedOrg(owner.uid);
+          const seen = await begin({ interval: 'year' }, '2027-04-10');
+          const l = await of(BASIC);
+          expect(l.later).toMatchObject({ on: '2028-04-04' });
+          expect(seen.nextFull).toEqual(l.later);
+          await e.advanceTo('2028-04-04');
+          expect(await charges(org, '2028-04')).toMatchObject([{ amountMinor: l.later.amountMinor }]);
+          expect(l.later.amountMinor).toBeGreaterThan(l.amountMinor);
+        });
+
+        it('keeps its last day through a bigger plan, a smaller one, and ending and starting again', async () => {
+          await begin();
+          await e.advanceTo('2027-05-10');
+          const seen = await ask(PLUS);
+          await ok(add(org, PLUS));
+          expect((await of(PLUS)).later).toMatchObject({ on: '2028-04-04' });
+          expect(await charges(org, '2027-05')).toContainEqual(expect.objectContaining({ line: PLUS, amountMinor: seen.amountMinor }));
+          await ok(add(org, BASIC));
+          expect((await of(BASIC)).later).toMatchObject({ on: '2028-04-04' });
+          await ok(end(org, BASIC));
+          await e.advanceTo('2027-08-10');
+          await ok(add(org, PLUS));
+          expect((await of(PLUS)).later).toMatchObject({ on: '2028-04-04' });
+          await ok(end(org, PLUS));
+          await e.advanceTo('2028-06-10');
+          expect(await ask(BASIC)).not.toHaveProperty('later');
+          await ok(add(org, BASIC));
+          expect(await of(BASIC)).not.toHaveProperty('later');
+        });
+
+        it('is told before anyone pays, and is nothing to a line without one', async () => {
+          await e.advanceTo('2027-03-10');
+          const seen = await ask(BASIC, { currency: 'ILS' });
+          expect(Object.keys(seen.later).sort()).toEqual(['amountMinor', 'on']);
+          await ok(pay(org, owner.uid, await account(owner.uid)));
+          expect(await ask(SOLO)).not.toHaveProperty('later');
+        });
       });
 
       it('says what adding a line costs first, and changes nothing', async () => {
