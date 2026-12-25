@@ -72,9 +72,9 @@ const min = (a: bigint, b: bigint) => (a < b ? a : b);
 const max = (a: bigint, b: bigint) => (a > b ? a : b);
 const sum = (rows: ReadonlyArray<{ amountMinor: bigint }>) => rows.reduce((n, r) => n + r.amountMinor, 0n);
 const ceilDiv = (a: bigint, b: bigint) => (a + b - 1n) / b;
-const stepOf = (currency: Currency) => BigInt(STEP_UNITS * 10 ** currencyExponent(currency));
+export const stepOf = (currency: Currency) => BigInt(STEP_UNITS * 10 ** currencyExponent(currency));
 
-function monthsBetween(from: IsoMonth, to: IsoMonth): number {
+export function monthsBetween(from: IsoMonth, to: IsoMonth): number {
   return (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
 }
 
@@ -85,7 +85,7 @@ function monthlyFor(remainingMinor: bigint, months: number, currency: Currency):
 }
 
 /** The amount a month and the months it takes, from `month` on with `remainingMinor` to go. */
-function schedule(goal: GoalInput, remainingMinor: bigint, month: IsoMonth): { monthlyMinor: bigint; months: number } | null {
+function schedule(goal: Pick<GoalInput, 'currency' | 'targetDate' | 'monthlyMinor'>, remainingMinor: bigint, month: IsoMonth): { monthlyMinor: bigint; months: number } | null {
   if (goal.targetDate !== null) {
     const months = Math.max(1, monthsBetween(month, monthOf(goal.targetDate)));
     return { monthlyMinor: monthlyFor(remainingMinor, months, goal.currency), months };
@@ -125,6 +125,20 @@ export function planGoal(goal: GoalInput, entries: readonly PlanEntry[], current
     behindMinor: missed ? max(expectedMinor - savedMinor, 0n) : 0n,
     dueNowMinor: monthDone || monthSkipped ? 0n : min(max(plan.monthlyMinor - setAsideMinor, 0n), remainingMinor),
   };
+}
+
+/**
+ * MUT-2463: what a goal asks for in each of `months` months from `from` on, with `remainingMinor` to go then: its amount
+ * until it is reached, and nothing in the month it is due in.
+ */
+export function monthsAhead(goal: Pick<GoalInput, 'currency' | 'targetDate' | 'monthlyMinor'>, remainingMinor: bigint, from: IsoMonth, months: number): bigint[] {
+  let left = remainingMinor;
+  const plan = left > 0n ? schedule(goal, left, from) : null;
+  return Array.from({ length: months }, () => {
+    const amount = plan ? min(plan.monthlyMinor, left) : 0n;
+    left -= amount;
+    return amount;
+  });
 }
 
 /** What was saved when the plan was made, and its amount for each month that has closed since and was not skipped. */
@@ -258,7 +272,8 @@ function usual(rows: readonly MonthFlow[], window: readonly IsoMonth[], conversi
   return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2n;
 }
 
-function inBase(rows: readonly Flow[], { base, perBase }: Pick<OutlookInput, 'base' | 'perBase'>): bigint | null {
+/** One total in the base currency; null when a currency has no rate. */
+export function inBase(rows: readonly Flow[], { base, perBase }: Pick<OutlookInput, 'base' | 'perBase'>): bigint | null {
   let total = 0;
   for (const { currency, amountMinor } of rows) {
     const rate = currency === base ? 1 : perBase(currency as Currency);

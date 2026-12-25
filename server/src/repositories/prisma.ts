@@ -58,6 +58,7 @@ import { prismaOfficeEntries } from './prisma-office-entries.js';
 import { prismaBudgets } from './prisma-budgets.js';
 import { prismaOwnWithdrawals } from './prisma-own-withdrawals.js';
 import { prismaSavingsGoals } from './prisma-savings-goals.js';
+import { prismaRegularItems } from './prisma-regular-items.js';
 import { prismaDocumentNotes } from './prisma-document-notes.js';
 import { prismaAccountingExport } from './prisma-accounting-export.js';
 import { withPosting, type PostingOptions } from './prisma-gl-posting.js';
@@ -8070,6 +8071,7 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-1599: internal notes on issued documents. */
   readonly budgets = prismaBudgets(() => this.prisma);
   readonly savingsGoals = prismaSavingsGoals(() => this.prisma);
+  readonly regularItems = prismaRegularItems(() => this.prisma);
   readonly ownWithdrawals = prismaOwnWithdrawals(() => this.prisma, lockOpenPeriod);
   readonly documentNotes = prismaDocumentNotes(() => this.prisma);
   readonly moments = prismaMoments(() => this.prisma);

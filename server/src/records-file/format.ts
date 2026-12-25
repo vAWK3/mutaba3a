@@ -54,5 +54,6 @@
  * 49 (MUT-2452, ADR-750): a new `ownWithdrawals` map.
  * 50 (MUT-2458, ADR-750): `savingsGoals` gained `stillSetAsideOn` (null before the first answer), and `savingsGoalEntries` the
  *    kind SKIP, with an amount of 0.
+ * 51 (MUT-2462, ADR-777): a new `regularItems` map.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 50;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 51;

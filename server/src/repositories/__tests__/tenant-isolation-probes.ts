@@ -290,6 +290,15 @@ write('budgets.removeLines', ({ s, org, user, w }) => s.budgets.removeLines(org,
 write('budgets.restoreLines', ({ s, org, w }) => s.budgets.restoreLines(org, [w.lines[1]!.id], null, at(20)));
 read('budgets.changesOf', ({ s, org, w }) => s.budgets.changesOf(org, w.lines[0]!.id));
 
+// Regular items
+read('regularItems.list', ({ s, org }) => s.regularItems.list(org));
+read('regularItems.getById', ({ s, org, w }) => s.regularItems.getById(org, w.regularItem.id));
+read('regularItems.dismissed', ({ s, org }) => s.regularItems.dismissed(org));
+write('regularItems.create', ({ s, org }) => s.regularItems.create(org, { kind: 'COST', name: 'New', currency: 'ILS', amountMinor: 1n, upToMinor: null, intervalMonths: 1, startMonth: '2026-12', endMonth: null, categoryId: null, vendorId: null, customerId: null, suggestionKey: null }, at(20)));
+write('regularItems.update', ({ s, org, w }) => s.regularItems.update(org, w.regularItem.id, w.regularItem.version, { name: 'Changed' }, at(20)));
+write('regularItems.remove', ({ s, org, w }) => s.regularItems.remove(org, w.regularItem.id, w.regularItem.version, at(20)));
+write('regularItems.setDismissed', ({ s, org }) => s.regularItems.setDismissed(org, 'yearly:car', false, at(20)));
+
 // Savings goals
 read('savingsGoals.list', ({ s, org }) => s.savingsGoals.list(org));
 read('savingsGoals.getById', ({ s, org, w }) => s.savingsGoals.getById(org, w.goal.id));

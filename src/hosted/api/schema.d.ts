@@ -39140,6 +39140,529 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/regular-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What comes in and goes out regularly, and what to add (MUT-2462)
+         * @description On the caller’s own You; for anyone else, and for any other credential, 404. Names follow Accept-Language.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The items and suggestions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RegularItems"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a regular income or cost (MUT-2462)
+         * @description No limit on how many, whatever the plan. 409 ALREADY_ADDED (`details.itemId`) when its suggestion was added before.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewRegularItem"];
+                };
+            };
+            responses: {
+                /** @description The item */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            item: components["schemas"]["RegularItem"];
+                        };
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/regular-items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a regular income or cost (MUT-2462, If-Match)
+         * @description The suggestion it was added from is put away with it. What was logged stays as it is.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    itemId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RegularItemRemoved"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Change a regular income or cost (MUT-2462, If-Match) */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    itemId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RegularItemPatch"];
+                };
+            };
+            responses: {
+                /** @description The item */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            item: components["schemas"]["RegularItem"];
+                        };
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/regular-items/dismissed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put a suggestion away, or bring it back (MUT-2462)
+         * @description By a suggestion’s or a yearly cost’s `key`. Repeating it changes nothing.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RegularDismissal"];
+                };
+            };
+            responses: {
+                /** @description As it is now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RegularDismissal"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/year-outlook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The next 12 months, and the income they need (MUT-2463)
+         * @description From the month after this one, across financial years. Computed from what is logged now; nothing is stored. With too little to go on it answers 200 with a reason. On the caller’s own You; for anyone else, and for any other credential, 404.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The outlook */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["YearOutlook"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/own-withdrawals": {
         parameters: {
             query?: never;
@@ -102209,6 +102732,200 @@ export interface components {
         BuySavingsGoalRequest: {
             /** Format: uuid */
             expenseId: string;
+        };
+        RegularItems: {
+            /** @description Calendar month, YYYY-MM */
+            month: string;
+            items: components["schemas"]["RegularItem"][];
+            /** @description From full months only, neither added nor put away. */
+            suggestions: components["schemas"]["RegularSuggestion"][];
+            /** @description Costs many people have once a year, to tick. No amounts: nothing is known about them. */
+            yearly: {
+                key: string;
+                name: string;
+            }[];
+        };
+        RegularItem: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "COST" | "INCOME" | "PAY_YOURSELF";
+            currency: components["schemas"]["Currency"];
+            /** @description Null: not given yet. With `upTo`, the least of the range, which may be 0. */
+            amount: string | null;
+            /** @description The most, for income that changes from month to month; null for a single amount. */
+            upTo: string | null;
+            /**
+             * @description Months between two turns: 1 monthly, 2 every two months, 12 once a year.
+             * @enum {integer}
+             */
+            intervalMonths: 1 | 2 | 3 | 4 | 6 | 12;
+            /** @description A month it falls in; the others follow from `intervalMonths`. */
+            startMonth: string;
+            /** Format: uuid */
+            categoryId: string | null;
+            /** Format: uuid */
+            vendorId: string | null;
+            /** Format: uuid */
+            customerId: string | null;
+            /** @description As typed, else its supplier’s, category’s or customer’s; null when it has none. */
+            name: string | null;
+            /** @description The last month it may fall in. */
+            endMonth: string | null;
+            /** @description The next month it falls in, this one included; null once it ended. */
+            nextMonth: string | null;
+            /** @description Null in a month it does not fall in. */
+            thisMonth: {
+                /** @description What was really logged for it; null when nothing was yet. Count this in place of `amount`, never both. */
+                logged: string | null;
+            } | null;
+            version: number;
+        };
+        RegularSuggestion: {
+            key: string;
+            /** @enum {string} */
+            kind: "COST" | "INCOME" | "PAY_YOURSELF";
+            currency: components["schemas"]["Currency"];
+            /** @description Null: not given yet. With `upTo`, the least of the range, which may be 0. */
+            amount: string | null;
+            /** @description The most, for income that changes from month to month; null for a single amount. */
+            upTo: string | null;
+            /**
+             * @description Months between two turns: 1 monthly, 2 every two months, 12 once a year.
+             * @enum {integer}
+             */
+            intervalMonths: 1 | 2 | 3 | 4 | 6 | 12;
+            /** @description A month it falls in; the others follow from `intervalMonths`. */
+            startMonth: string;
+            /** Format: uuid */
+            categoryId: string | null;
+            /** Format: uuid */
+            vendorId: string | null;
+            /** Format: uuid */
+            customerId: string | null;
+            name: string | null;
+            basedOn: {
+                /** @enum {string} */
+                kind: "SUPPLIER" | "CATEGORY" | "CUSTOMER" | "RECEIVED" | "PAY_YOURSELF";
+                months: string[];
+            };
+        };
+        NewRegularItem: {
+            /** @enum {string} */
+            kind: "COST" | "INCOME" | "PAY_YOURSELF";
+            name?: string | null;
+            currency: components["schemas"]["Currency"];
+            /** @description A cost may be added without one. */
+            amount?: string | null;
+            upTo?: string | null;
+            /**
+             * @description Months between two turns: 1 monthly, 2 every two months, 12 once a year.
+             * @enum {integer}
+             */
+            intervalMonths: 1 | 2 | 3 | 4 | 6 | 12;
+            /** @description Calendar month, YYYY-MM */
+            startMonth: string;
+            /** @description Calendar month, YYYY-MM */
+            endMonth?: string | null;
+            /** Format: uuid */
+            categoryId?: string | null;
+            /** Format: uuid */
+            vendorId?: string | null;
+            /** Format: uuid */
+            customerId?: string | null;
+            /** @description The suggestion or yearly cost it is added from. */
+            suggestionKey?: string | null;
+        };
+        RegularItemPatch: {
+            name?: string | null;
+            amount?: string | null;
+            upTo?: string | null;
+            /**
+             * @description Months between two turns: 1 monthly, 2 every two months, 12 once a year.
+             * @enum {integer}
+             */
+            intervalMonths?: 1 | 2 | 3 | 4 | 6 | 12;
+            /** @description Calendar month, YYYY-MM */
+            startMonth?: string;
+            /** @description Calendar month, YYYY-MM */
+            endMonth?: string | null;
+            /** Format: uuid */
+            categoryId?: string | null;
+        };
+        RegularItemRemoved: {
+            /** Format: uuid */
+            id: string;
+        };
+        RegularDismissal: {
+            key: string;
+            dismissed: boolean;
+        };
+        YearOutlook: {
+            currency: components["schemas"]["Currency"] & unknown;
+            /** @description Why figures are ranges or missing. Empty: every figure is one number. */
+            reasons: ("NO_HISTORY" | "THIN_HISTORY" | "IRREGULAR_SPENDING" | "IRREGULAR_INCOME" | "NO_INCOME" | "UNCONFIRMED" | "NO_AMOUNT" | "NO_RATE")[];
+            /** @description Full months behind everyday spending, 6 at most. */
+            monthsUsed: number;
+            months: {
+                /** @description Calendar month, YYYY-MM */
+                month: string;
+                currencies: components["schemas"]["YearMonthParts"][];
+                base: components["schemas"]["YearMonthParts"] & unknown;
+                /** @description What comes less often than every month and falls here, by its regular item or, when not added yet, its suggestion. `paid`: already logged, so it is in no figure. */
+                costs: {
+                    /** Format: uuid */
+                    itemId: string | null;
+                    suggestionKey: string | null;
+                    currency: components["schemas"]["Currency"];
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    amount: string | null;
+                    paid: boolean;
+                }[];
+                goalsDue: string[];
+                /** @description More may go out than comes in. `costs` say why; without any, it is every month’s spending. */
+                tight: boolean;
+            }[];
+            /** @description The income the 12 months need. */
+            needed: {
+                currencies: components["schemas"]["YearParts"][];
+                base: components["schemas"]["YearParts"] & unknown;
+                month: components["schemas"]["AmountRange"] & unknown;
+            };
+            /** @description For an owner: what to take from the business each month to cover the year after other income, and what they take now. The business’s profit is never read. Null for anyone else, or without a rate. */
+            payYourself: {
+                needed: components["schemas"]["AmountRange"];
+                usual: components["schemas"]["AmountRange"];
+            } | null;
+            rates: components["schemas"]["BudgetRates"] & unknown;
+        };
+        YearMonthParts: {
+            currency: components["schemas"]["Currency"];
+            everyday: components["schemas"]["AmountRange"];
+            yearly: components["schemas"]["AmountRange"] & unknown;
+            goals: components["schemas"]["AmountRange"];
+            total: components["schemas"]["AmountRange"];
+            comesIn: components["schemas"]["AmountRange"] & unknown;
+            /** @description `comesIn` less `total`, its least first; below 0 when more goes out. */
+            left: {
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                from: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                to: string;
+            } | null;
+        };
+        /** @description Everyday spending, and what is paid every month. */
+        AmountRange: {
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            from: string;
+            /** @description The same as `from` when the figure is known; null when there is no top: at least `from`. */
+            to: string | null;
+        };
+        YearParts: {
+            currency: components["schemas"]["Currency"];
+            everyday: components["schemas"]["AmountRange"];
+            yearly: components["schemas"]["AmountRange"] & unknown;
+            goals: components["schemas"]["AmountRange"];
+            total: components["schemas"]["AmountRange"];
         };
         OwnWithdrawalList: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */

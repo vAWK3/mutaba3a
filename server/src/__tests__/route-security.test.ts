@@ -373,7 +373,9 @@ const INBOX_OPERATIONS = [
 // MUT-373: a co-owner leaves, or the creator removes one, from their session.
 // MUT-1098 (ADR-387): the main owner invites and cancels, and the invitee accepts, from their session (never Malafat's token).
 /** MUT-2456 (ADR-750 d6): a person's goals, on no profile. Any credential but their own session is 404, as if they weren't there. */
+/** A person's own You: goals (MUT-2456) and what is regular (MUT-2462). */
 const SAVINGS_GOAL_OPERATIONS = [
+  'GET /v1/regular-items', 'POST /v1/regular-items', 'PATCH /v1/regular-items/{itemId}', 'DELETE /v1/regular-items/{itemId}', 'PUT /v1/regular-items/dismissed', 'GET /v1/year-outlook',
   'GET /v1/savings-goals', 'POST /v1/savings-goals', 'GET /v1/savings-goals/{goalId}', 'PATCH /v1/savings-goals/{goalId}', 'DELETE /v1/savings-goals/{goalId}',
   'POST /v1/savings-goals/{goalId}/entries', 'DELETE /v1/savings-goals/{goalId}/entries/{entryId}', 'POST /v1/savings-goals/{goalId}/bought', 'DELETE /v1/savings-goals/{goalId}/bought',
 ];
@@ -1148,6 +1150,8 @@ beforeAll(async () => {
     cheques: true,
     // MUT-2456: a person's goals mounted, so a key's 404 is the route's own answer and not the switch's.
     savingsGoals: true,
+    // MUT-2462: Your year, the same.
+    yourYear: true,
     // MUT-2452: Pay yourself mounted, so its routes are walked too (dark they answer 404 before authentication).
     ownWithdrawals: true,
     // MUT-1800: supplier credits mounted, so their routes are walked too (dark they answer 404 before authentication).

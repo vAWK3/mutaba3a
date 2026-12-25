@@ -735,6 +735,11 @@ const envSchema = z.object({
    */
   SAVINGS_GOALS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2462 (epic MUT-2447, ADR-777): Your year, on a person's own You: what is regular and the next 12 months. Off (the
+   * default): `your_year` is absent from /v1/me and the routes answer 404. Needs migration mut2462.
+   */
+  YOUR_YEAR: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-2452 (epic MUT-2445, ADR-750 d5): Pay yourself: what a sole trader takes from their business, income on their You.
    * Off (the default): `own_withdrawals` is absent from /v1/me, the routes answer 404, and no total or budget reads one.
    * Needs migration mut2452. The business type it asks for is given in Business details, so it wants CLIENT_IDENTITY.

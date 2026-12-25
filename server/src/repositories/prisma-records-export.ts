@@ -38,6 +38,7 @@ import type {
   ReceivableRecord,
   RecordsExportRepository,
   RecordsExportSnapshot,
+  RegularItemRecord,
   RetainerChargeRecord,
   RetainerVersionRecord,
   SupplementRecord,
@@ -183,6 +184,8 @@ const SAVINGS_GOAL: Record<keyof SavingsGoal, true> = {
 const SAVINGS_GOAL_ENTRY: Record<keyof SavingsGoalEntry, true> = {
   id: true, goalId: true, organizationId: true, kind: true, amountMinor: true, occurredOn: true, originalCurrency: true, originalMinor: true, rate: true, rateDate: true, createdAt: true,
 };
+// MUT-2462 (ADR-777): what is regular.
+const REGULAR_ITEM = cols<RegularItemRecord>()({ id: true, organizationId: true, kind: true, name: true, currency: true, amountMinor: true, upToMinor: true, intervalMonths: true, startMonth: true, endMonth: true, categoryId: true, vendorId: true, customerId: true, suggestionKey: true, version: true, createdAt: true, updatedAt: true });
 // MUT-2452 (ADR-750 d5): Pay yourself.
 const OWN_WITHDRAWAL: Record<keyof OwnWithdrawal, true> = { id: true, organizationId: true, personUserId: true, amountMinor: true, currency: true, occurredOn: true, note: true, noteFrom: true, version: true, createdAt: true, updatedAt: true };
 const VENDOR_NAME = cols<VendorNameRecord>()({ id: true, organizationId: true, vendorId: true, name: true, nameKey: true, createdAt: true });
@@ -201,7 +204,7 @@ export const EXPORT_COLUMNS: ReadonlyArray<{ model: string; select: Record<strin
   { model: 'Cheque', select: CHEQUE },
   { model: 'Budget', select: BUDGET }, { model: 'BudgetLine', select: BUDGET_LINE }, { model: 'BudgetLineChange', select: BUDGET_LINE_CHANGE },
   { model: 'SavingsGoal', select: SAVINGS_GOAL }, { model: 'SavingsGoalEntry', select: SAVINGS_GOAL_ENTRY },
-  { model: 'OwnWithdrawal', select: OWN_WITHDRAWAL },
+  { model: 'OwnWithdrawal', select: OWN_WITHDRAWAL }, { model: 'RegularItem', select: REGULAR_ITEM },
 ];
 
 /** The rows one Prisma delegate returns for `findMany`: what every id-keyed export read needs from it. */
@@ -242,6 +245,7 @@ function idKeyed(prisma: PrismaClient): { [F in Exclude<ProfileExportField, 'cou
     savingsGoals: { delegate: d(prisma.savingsGoal), select: SAVINGS_GOAL },
     savingsGoalEntries: { delegate: d(prisma.savingsGoalEntry), select: SAVINGS_GOAL_ENTRY },
     ownWithdrawals: { delegate: d(prisma.ownWithdrawal), select: OWN_WITHDRAWAL },
+    regularItems: { delegate: d(prisma.regularItem), select: REGULAR_ITEM },
   };
 }
 

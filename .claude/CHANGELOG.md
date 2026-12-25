@@ -1,3 +1,12 @@
+## 2026-12-25 - What is regular on You, and the next 12 months (MUT-2462, MUT-2463, epic MUT-2447, ADR-777, ADR-778), off
+- Why: Your year needs to know what is regular before it can say what the next 12 months look like (MUT-2463).
+- Added: `/v1/regular-items`: income, costs and Pay yourself with an amount or a usual range, an interval of months, a start and an optional end; the caller's own You only (404 to everyone else).
+- Added: suggestions from three full months of logged entries, each with what it is based on; costs once a year to tick, by country, without amounts. One put away, or whose item was removed, stays away.
+- Added: `thisMonth.logged`, what was really logged for an item this month, so a plan never counts both.
+- Added (MUT-2463, ADR-778): `GET /v1/year-outlook`: the 12 months after this one, what each needs and leaves, the income the year needs, tight months with their causes, what an owner should take each month, and ranges with reasons where history is short or patchy.
+- Setting: `YOUR_YEAR` / Terraform `your_year`, false; `your_year` in `/v1/me`. Migration `20261225050000_mut2462_regular_items`, additive. API 1.614.0-mut2463. Records file format 51.
+- Files: server/src/regular-items/**, server/src/routes/{regular-items,own-you,savings-goals}.ts, server/src/repositories/{memory,prisma}-regular-items.ts, server/src/budgets/{suggest,read}.ts.
+
 ## 2026-12-25 - You's Home opens on the goal (MUT-2455 piece 3, epic MUT-2445, ADR-775), behind `portal_nav` and `savings_goals`
 - Why: Basel picked Home A: the goal and this month's one press first.
 - Added: the main goal and the other goals; beside them the first four things that wait and This month (came in, spent, set aside, left), hidden until Show. No Receipts / In & out switch there; `?view=in-out` still opens In & out.

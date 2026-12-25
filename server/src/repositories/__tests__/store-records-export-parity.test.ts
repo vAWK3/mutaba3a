@@ -18,7 +18,7 @@ const url = process.env.MUTABA3A_TEST_DATABASE_URL;
 const AT = new Date('2026-10-01T08:00:00.000Z');
 const LATER = new Date('2026-10-05T08:00:00.000Z');
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
-const FIELDS: readonly ProfileExportField[] = ['custs', 'projs', 'refs', 'rates', 'agrs', 'insts', 'charges', 'recs', 'supps', 'versions', 'pays', 'allocs', 'credits', 'counters', 'props', 'exps', 'expCats', 'expReceipts', 'convs', 'expGroups', 'groupMarks', 'groupProjects', 'budgets', 'budgetLines', 'budgetLineChanges', 'budgetSettings', 'vendors', 'vendorNames', 'paymentAccounts', 'savingsGoals', 'savingsGoalEntries', 'ownWithdrawals'];
+const FIELDS: readonly ProfileExportField[] = ['custs', 'projs', 'refs', 'rates', 'agrs', 'insts', 'charges', 'recs', 'supps', 'versions', 'pays', 'allocs', 'credits', 'counters', 'props', 'exps', 'expCats', 'expReceipts', 'convs', 'expGroups', 'groupMarks', 'groupProjects', 'budgets', 'budgetLines', 'budgetLineChanges', 'budgetSettings', 'vendors', 'vendorNames', 'paymentAccounts', 'savingsGoals', 'savingsGoalEntries', 'ownWithdrawals', 'regularItems'];
 
 async function seed(store: LedgerStore) {
   const tag = randomUUID().slice(0, 8);
@@ -87,6 +87,9 @@ async function seed(store: LedgerStore) {
   // goals (MUT-2456, format 48): one saving, with an amount typed in dollars, and one bought in dollars
   const goal = { name: 'Istanbul', kind: 'TRIP' as const, currency: 'ILS', targetMinor: 700_000n, openingMinor: 340_000n, targetDate: '2027-08-15', monthlyMinor: null, planFrom: '2026-10' };
   const rate = { rate: '0.27000000', rateSource: 'ECB' as const, rateDate: '2026-10-01' };
+  const regular = { currency: 'ILS', intervalMonths: 1, startMonth: '2026-10', endMonth: null, categoryId: null, vendorId: null, customerId: null } as const;
+  await store.regularItems.create(org, { ...regular, kind: 'INCOME', name: null, amountMinor: 0n, upToMinor: 900_000n, suggestionKey: 'income:other:ILS' }, AT);
+  await store.regularItems.create(org, { ...regular, kind: 'COST', name: 'Arnona', amountMinor: null, upToMinor: null, intervalMonths: 2, endMonth: '2027-10', suggestionKey: null }, LATER);
   const saving = await store.savingsGoals.create(org, goal, AT);
   await store.savingsGoals.addEntry(org, saving.id, { kind: 'MONTH', amountMinor: 45_000n, occurredOn: '2026-10-02', original: null }, AT);
   await store.savingsGoals.addEntry(org, saving.id, { kind: 'ADD', amountMinor: 37_037n, occurredOn: '2026-10-03', original: { currency: 'USD', amountMinor: 10_000n, ...rate } }, LATER);

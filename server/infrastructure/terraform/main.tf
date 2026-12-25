@@ -1538,6 +1538,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2462 (epic MUT-2447, ADR-777): Your year.
+        dynamic "env" {
+          for_each = var.your_year ? { YOUR_YEAR = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2452 (epic MUT-2445, ADR-750): Pay yourself; on only with the phone build that has MUT-2453.
         dynamic "env" {
           for_each = var.own_withdrawals ? { OWN_WITHDRAWALS = "true" } : {}

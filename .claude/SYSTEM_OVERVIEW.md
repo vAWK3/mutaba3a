@@ -992,4 +992,6 @@ One budget per profile per financial year (`organizations.fiscalYearStartMonth`)
 
 `PERSONAL_YOU`: `/v1/me` names the built-in Personal profile as You (`you.profileId`) and no new accountant can be given access to it. `SAVINGS_GOALS`: a person's goals and the money set aside, `/v1/savings-goals`, on their own You and visible to them alone (404 to everyone else). The maths is `server/src/savings-goals/plan.ts`; saved is the opening amount plus the entries. Setting money aside is never spending or income. A month can be skipped (a SKIP entry): it asks for nothing and is not behind (MUT-2458). No screens yet (MUT-2457, MUT-2458, MUT-2461).
 
+`YOUR_YEAR`: `/v1/regular-items`, what comes in and goes out regularly on a person's own You (404 to everyone else), with suggestions read from what was logged and never stored until added (`server/src/regular-items/rules.ts`; ADR-777). `/v1/year-outlook`: the 12 months after this one and the income they need, computed on read (`outlook.ts`; ADR-778). No screens yet (MUT-2466).
+
 `OWN_WITHDRAWALS`: Pay yourself, `/v1/own-withdrawals`, for sole traders. One record the business reads as money taken out and You reads as income; the actual of the budgets' planned transfer. With books open it posts to owner's drawings (MUT-2531); a closed month refuses it. On the phone (MUT-2453); no portal screen yet (MUT-2454).
