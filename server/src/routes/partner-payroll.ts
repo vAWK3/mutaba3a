@@ -157,7 +157,7 @@ export function partnerPayrollRoutes(options: PartnerPayrollOptions): OpenAPIHon
 
 /** How many employees, as docs/analytics/events.json bands them. */
 function bandOf(count: number): string {
-  if (count === 1) return '1';
-  if (count <= 10) return '2_10';
-  return count <= 50 ? '11_50' : '51_300';
+  if (count === 1) return 'one';
+  if (count <= 10) return 'up_to_10';
+  return count <= 50 ? 'up_to_50' : 'over_50';
 }

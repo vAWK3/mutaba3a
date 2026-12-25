@@ -30,8 +30,8 @@ export function describePayrollHours(name: string, makeStore: () => LedgerStore 
       expect([month.month, month.items.map((i: { employeeId: string }) => i.employeeId)]).toEqual([MONTH, [a, b].sort()]);
       expect((await read(await w.get('/hours/2026-10'))).items).toEqual([]);
       expect(w.h.serverEvents.events.filter((e) => e.name === 'payroll_hours_received').map((e) => e.properties)).toEqual([
-        { provider: 'mthool', employees: '2_10', outcome: 'filed' },
-        { provider: 'mthool', employees: '1', outcome: 'replaced' },
+        { provider: 'mthool', employees: 'up_to_10', outcome: 'filed' },
+        { provider: 'mthool', employees: 'one', outcome: 'replaced' },
       ]);
     });
 

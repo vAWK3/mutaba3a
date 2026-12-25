@@ -569,7 +569,7 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-1850 (epic MUT-1840): serverEvents doc_request_sent and doc_request_completed {source_app}. The phone's fixture must carry the same bytes.
   '2.287.0': 'b90108e1d0f56c95ce3a0100ed303710f77df2665b3c4fde6b4eef05771786ee',
   // MUT-2431 (epic MUT-1747): serverEvents payroll_hours_received {provider, employees band, outcome}. The phone's fixture must carry the same bytes.
-  '2.288.0': '612a31305f44e400fcb04e722299cab6e07f53e3852ddde6dae42cc17716026b',
+  '2.288.0': '54268593c8e09806a55bd62f3a74a56e85f8bfc04ea858964385588df86de3d9',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

@@ -4179,7 +4179,7 @@
       "description": "MUT-2431 (epic MUT-1747, contract 2.288.0): an HR app filed approved months of hours to a business's accountant; sent by the API after the write, once per outcome in the call (PAYROLL_HOURS). A repeat that changed nothing sends nothing. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never a figure, a month, a name or an id.",
       "properties": {
         "provider": { "type": "enum", "values": ["mthool"], "description": "The app." },
-        "employees": { "type": "enum", "values": ["1", "2_10", "11_50", "51_300"], "description": "How many employees had this outcome." },
+        "employees": { "type": "enum", "values": ["one", "up_to_10", "up_to_50", "over_50"], "description": "How many employees had this outcome." },
         "outcome": { "type": "enum", "values": ["filed", "replaced", "moved"], "description": "Filed for the first time, replaced by a higher version, or sent to another accountant." }
       }
     },

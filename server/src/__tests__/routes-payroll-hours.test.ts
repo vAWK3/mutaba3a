@@ -23,7 +23,7 @@ describe('limits (docs/contracts/payroll-hours.md)', () => {
     const filed = await w.file(ids.slice(0, 300).map((id) => month(id, 0)));
     expect(filed).toHaveLength(300);
     expect(new Set(filed.map((f) => f.outcome))).toEqual(new Set(['filed']));
-    expect(w.h.serverEvents.events.at(-1)!.properties).toEqual({ provider: 'mthool', employees: '51_300', outcome: 'filed' });
+    expect(w.h.serverEvents.events.at(-1)!.properties).toEqual({ provider: 'mthool', employees: 'over_50', outcome: 'filed' });
     // One shift on every day fits; with two the size stops it first, and the app sends the month in two calls.
     expect((await w.put(ids.slice(0, 300).map((id) => ({ ...month(id, 1), version: 2 })))).status).toBe(200);
     expect((await w.put(ids.slice(0, 300).map((id) => ({ ...month(id, 2), version: 3 })))).status).toBe(413);
