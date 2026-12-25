@@ -5,8 +5,10 @@ import { useDocumentRequests, useRequestOptions } from '../../../data/requestQue
  * now. A server without Makhzan answers 404 and the options are never asked for.
  */
 export function useRequestsTab(clientId: string): boolean {
-  const list = useDocumentRequests(clientId);
-  const asked = (list.data?.requests.length ?? 0) > 0;
-  const options = useRequestOptions(clientId, list.isSuccess && !asked);
-  return list.isSuccess && (asked || options.data?.canSend === true);
+  const { data } = useDocumentRequests(clientId);
+  // The book must open whatever this one read answers: an answer with no list means no tab.
+  const listed = Array.isArray(data?.requests);
+  const asked = listed && data.requests.length > 0;
+  const options = useRequestOptions(clientId, listed && !asked);
+  return listed && (asked || options.data?.canSend === true);
 }
