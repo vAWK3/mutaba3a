@@ -1,3 +1,9 @@
+## 2026-12-25 - Two endings for the phone's approval loop (MUT-2526 server part, epic MUT-2509)
+- Why: the phone ends Send for approval and a cleared approval run with a short line, counted as moments.
+- Added: catalog 1.21.0 `notice.expense_sent`, `notice.approvals_cleared` (phone, in the sheet, never interrupting). Analytics 2.290.0: both ids on `moment_shown` and `moment_answered`.
+- No API change, no migration.
+- Files: server/src/moments/{catalog.json,catalog.ts}, docs/analytics/events.json, the two pin tests.
+
 ## 2026-12-25 - Goals on the portal (MUT-2461, epic MUT-2445, ADR-776), behind `portal_nav` and `savings_goals`
 - Why: You can save for something on the phone's build and not on the portal; both turn on together.
 - Added: Goals on You: the picture filling up, this month's amount (set aside, change, skip, undo), ways on after a missed month, What if, history, add and take out money, "still set aside?", bought with the real expense, finished goals. New goal and Set aside for a goal in +.

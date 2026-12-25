@@ -572,6 +572,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.288.0': '54268593c8e09806a55bd62f3a74a56e85f8bfc04ea858964385588df86de3d9',
   // MUT-2461 (epic MUT-2445): the portal emits the eight goal events; more_item_opened gains goal and set_aside, quick_entry_completed set_aside. The phone's fixture must carry the same bytes.
   '2.289.0': '5afb6e53f88d4709e2747c1c6491e7c60639a217439d21e82a07fd6d789a709a',
+  // MUT-2526 (epic MUT-2509): moment_shown and moment_answered gain notice_expense_sent and notice_approvals_cleared. The phone's fixture carries the same bytes.
+  '2.290.0': '3422d41e5e2a0fa68b20448074e8500ae86d3d0fbfb46fb8a34ba3ee3c9dad87',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
