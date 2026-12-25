@@ -85,6 +85,31 @@ describe('the phone’s writes post (MUT-1282)', () => {
     expect(await balances()).toMatchObject({ 2100: -11800n });
   });
 
+  it('Pay yourself (MUT-2531): recorded from You or the business, posted once on the business; a retry, an edit, an undo, a closed month', async () => {
+    const { store, h, owner, profileId, call, journal, balances } = await setup(true, { ownWithdrawals: true });
+    await store.taxIdentities.put(profileId, { legalName: null, tradeName: null, businessType: 'LICENSED', incomeTaxTrack: null, activity: 'SERVICES', companyNumber: null, withholdingFileNumber: null, vatFileNumber: null, fieldChanges: {}, answered: null }, null, T0);
+    const key = idem();
+    const fromYou = () => h.app.request('/v1/own-withdrawals', json({ businessId: profileId, amount: '5000.00', currency: 'ILS', occurredOn: '2026-11-02', note: 'Ring' }, { ...owner.on(owner.personalId), ...key }));
+    const [first, again] = [await fromYou(), await fromYou()];
+    expect([first.status, again.status]).toEqual([201, 201]);
+    const { withdrawal } = await read(first);
+    expect(await balances()).toEqual({ 1200: -500000n, 3200: 500000n });
+    const [entry, ...rest] = await journal();
+    expect(rest).toEqual([]);
+    // Nothing of the person's in the books: no note, no name.
+    expect(entry).toMatchObject({ sourceType: 'own_withdrawal', sourceId: withdrawal.id, memo: null, actorId: null });
+    expect((await store.generalLedger.read(owner.personalId)).books).toBeNull();
+
+    await call('PATCH', `/v1/own-withdrawals/${withdrawal.id}`, { amount: '4500.00' }, 1);
+    expect(await balances()).toEqual({ 1200: -450000n, 3200: 450000n });
+    expect((await store.organizations.closeMonth(profileId, '2026-11', null, T0, { actorId: owner.userId, requestId: null })).kind).toBe('closed');
+    await expect(call('DELETE', `/v1/own-withdrawals/${withdrawal.id}`, undefined, 2)).rejects.toThrow(/409 .*PERIOD_CLOSED/);
+    await store.organizations.reopenMonth(profileId, '2026-11', 'late', T0, { actorId: owner.userId, requestId: null });
+    await call('DELETE', `/v1/own-withdrawals/${withdrawal.id}`, undefined, 2);
+    expect(await balances()).toEqual({});
+    expect((await journal()).map((e) => e.kind).sort()).toEqual(['REVERSAL', 'REVERSAL', 'SOURCE', 'SOURCE']);
+  });
+
   it('a profile without books answers the same and keeps no journal', async () => {
     const shape = async (books: boolean) => {
       const w = await setup(books);

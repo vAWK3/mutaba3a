@@ -58,6 +58,16 @@ describe('archiving and deleting', () => {
     expect(reasonOf(() => archived(s, by(s, '5300'), AT))).toBe('ACCOUNT_MAPPED');
   });
 
+  it('keeps a sole trader’s drawings account, where Pay yourself posts, and lets nothing group under it (MUT-2531)', () => {
+    const s = snapshot();
+    expect(reasonOf(() => archived(s, by(s, '3200'), AT))).toBe('SYSTEM_ACCOUNT');
+    expect(reasonOf(() => assertDeletable(s, by(s, '3200')))).toBe('SYSTEM_ACCOUNT');
+    expect(reasonOf(() => newAccount(s, ORG, 'n', { ...added, type: 'EQUITY', parentId: '3200' }))).toBe('PARENT_POSTS');
+    // A company's 3200 is its share premium.
+    const company = snapshot({ books: { ...s.books!, template: 'COMPANY' } });
+    expect(archived(company, by(company, '3200'), AT).archivedAt).toEqual(AT);
+  });
+
   it('archives an account with lines but never deletes it', () => {
     const s = snapshot({ usedAccountIds: new Set(['5300']) });
     expect(archived(s, by(s, '5300'), AT)).toMatchObject({ archivedAt: AT, version: 2 });

@@ -1,5 +1,5 @@
 {
-  "version": "2.285.0",
+  "version": "2.286.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -4145,10 +4145,10 @@
       }
     },
     "gl_entry_posted": {
-      "description": "MUT-1282 (epic MUT-1277, contract 2.237.0): a money write posted to a business profile's books, once per kind and source type in the write; sent by the API after the commit (GENERAL_LEDGER, books open). Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never an amount, a currency, a name or an id.",
+      "description": "MUT-1282 (epic MUT-1277, contract 2.237.0): a money write posted to a business profile's books, once per kind and source type in the write; sent by the API after the commit (GENERAL_LEDGER, books open). Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never an amount, a currency, a name or an id. MUT-2531 (contract 2.286.0): source_type `own_withdrawal`, what an owner took from the business.",
       "properties": {
         "kind": { "type": "enum", "values": ["source", "reversal"], "description": "A new entry, or one that undoes an earlier entry." },
-        "source_type": { "type": "enum", "values": ["receivable", "receivable_write_off", "receivable_credit", "bill", "expense", "supplier_credit", "conversion", "payment", "receipt_invoice", "bill_payment", "refund", "cheque"], "description": "The kind of record behind it." },
+        "source_type": { "type": "enum", "values": ["receivable", "receivable_write_off", "receivable_credit", "bill", "expense", "supplier_credit", "conversion", "payment", "receipt_invoice", "bill_payment", "refund", "cheque", "own_withdrawal"], "description": "The kind of record behind it." },
         "entries": { "type": "integer", "description": "How many such entries the write posted." }
       }
     },

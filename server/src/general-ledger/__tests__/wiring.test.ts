@@ -30,7 +30,6 @@ const POSTS_NOTHING: Record<string, string> = {
   IssuedDayClose: 'totals of documents that already post; the counted cash is what was seen, no adjustment is booked (ADR-740)',
   SavingsGoal: 'a target on the personal profile; no money moves',
   SavingsGoalEntry: 'a note of what was set aside; no money moves',
-  OwnWithdrawal: 'dark (own_withdrawals off); it needs an owner drawings rule before it and the ledger are both on (MUT-2452)',
 };
 
 type Delegates = Record<string, Record<string, (args: unknown) => Promise<unknown>>>;
@@ -57,8 +56,10 @@ describe('every money write posts (MUT-1282)', () => {
     const tables = models.filter((m) => camel(m.name) in MONEY_TABLES).map((m) => m.dbName);
     expect(tables).toHaveLength(Object.keys(MONEY_TABLES).length);
     const write = new RegExp(`(INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+(ONLY\\s+)?"?(${tables.join('|')})"?\\b`, 'i');
-    // The one exception fixed `origin` once, before books existed.
-    const found = files(src).filter((file) => !file.endsWith('scripts/post-roll.ts') && write.test(readFileSync(file, 'utf8')));
+    // Two exceptions, neither about money: one fixed `origin` once, before books existed; the other erases the note a person wrote on
+    // their own You when their account goes, and must not be refused because the business closed a month.
+    const NOTE_ERASED = 'UPDATE "own_withdrawals" SET "note" = NULL, "noteFrom" = NULL WHERE';
+    const found = files(src).filter((file) => !file.endsWith('scripts/post-roll.ts') && write.test(readFileSync(file, 'utf8').replace(NOTE_ERASED, '')));
     expect(found).toEqual([]);
   });
 
@@ -67,11 +68,11 @@ describe('every money write posts (MUT-1282)', () => {
     const row = { id: 'x', organizationId, paymentId: 'p', refundId: 'f', billPaymentId: 'b', creditId: 'c' };
     const askedBooks: string[] = [];
     const behind = async () => { throw new Error('written without noting its rows'); };
-    const delegate = { updateMany: behind, createMany: behind, create: async () => row, update: async () => row, upsert: async () => row, updateManyAndReturn: async () => [row], createManyAndReturn: async () => [row], findMany: async () => [], deleteMany: async () => ({ count: 1 }) };
+    const delegate = { updateMany: behind, createMany: behind, create: async () => row, update: async () => row, upsert: async () => row, delete: async () => row, updateManyAndReturn: async () => [row], createManyAndReturn: async () => [row], findMany: async () => [], deleteMany: async () => ({ count: 1 }) };
     const tx = { ...Object.fromEntries(Object.keys(MONEY_TABLES).map((m) => [m, delegate])), glBooks: { findUnique: async ({ where }: { where: { organizationId: string } }) => (askedBooks.push(where.organizationId), null) }, vendor: delegate };
     const client = withPosting({ ...tx, $transaction: async (run: (t: unknown) => unknown) => run(tx) } as unknown as PrismaClient) as unknown as Client;
     for (const model of Object.keys(MONEY_TABLES)) {
-      for (const operation of ['create', 'update', 'upsert', 'updateMany', 'createMany']) {
+      for (const operation of ['create', 'update', 'upsert', 'delete', 'updateMany', 'createMany']) {
         askedBooks.length = 0;
         await client[model]![operation]!({ where: {}, data: {} });
         expect(askedBooks, `${model}.${operation}`).toEqual([organizationId]);

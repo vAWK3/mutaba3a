@@ -7,7 +7,7 @@ import type { IntegrationProvider, LedgerStore } from '../../repositories/ports.
 import { assertInBooks, postingRefusal } from '../chart.js';
 import { linesOf, reversalOf } from '../engine.js';
 import type { GlEntry, ProposedLine } from '../journal.js';
-import { resolveAccount } from '../mappings.js';
+import { accountFor, resolveAccount } from '../mappings.js';
 import type { ChartSnapshot, GlAccount, GlBooks } from '../records.js';
 import type { PartnerJournalTx, PartnerLedgerEvent } from './records.js';
 import { eventTypeOf, type EventLine, type PartnerEventKind } from './types.js';
@@ -153,7 +153,7 @@ async function post(tx: PartnerJournalTx, open: OpenBooks, event: PartnerLedgerE
       return account?.id ?? null;
     }
     if ('accountId' in to) return to.accountId;
-    const account = 'role' in to ? chart.accounts.find((a) => a.systemRole === to.role) : resolveAccount(chart, to.map, to.key);
+    const account = accountFor(chart, to);
     if (!account) throw new Error('general ledger: the chart lacks a system account');
     return account.id;
   }

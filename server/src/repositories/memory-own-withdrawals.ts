@@ -6,8 +6,8 @@ const newestFirst = (a: OwnWithdrawalRecord, b: OwnWithdrawalRecord): number =>
 const within = (r: OwnWithdrawalRecord, range: WithdrawalRange) => (range.from === undefined || r.occurredOn >= range.from) && (range.to === undefined || r.occurredOn <= range.to);
 const on = (r: OwnWithdrawalRecord, side: WithdrawalSide) => ('organizationId' in side ? r.organizationId === side.organizationId : r.personUserId === side.personUserId);
 
-/** MUT-2452: one map, read from both sides; the signed-out portal's snapshot holds it. */
-export function memoryOwnWithdrawals(rows: Map<string, OwnWithdrawalRecord>): OwnWithdrawalRepository {
+/** MUT-2452: one map, read from both sides; the signed-out portal's snapshot holds it. `assertOpen`: the business's month close (MUT-2531). */
+export function memoryOwnWithdrawals(rows: Map<string, OwnWithdrawalRecord>, assertOpen: (organizationId: string, dates: ReadonlyArray<string | undefined>) => void): OwnWithdrawalRepository {
   const find = (side: WithdrawalSide, id: string) => {
     const r = rows.get(id);
     return r && on(r, side) ? r : null;
@@ -21,6 +21,7 @@ export function memoryOwnWithdrawals(rows: Map<string, OwnWithdrawalRecord>): Ow
       return r && { ...r };
     },
     create: async (input, at) => {
+      assertOpen(input.organizationId, [input.occurredOn]);
       const record: OwnWithdrawalRecord = { id: randomUUID(), ...input, version: 1, createdAt: at, updatedAt: at };
       rows.set(record.id, record);
       return { ...record };
@@ -29,6 +30,7 @@ export function memoryOwnWithdrawals(rows: Map<string, OwnWithdrawalRecord>): Ow
       const r = find(side, id);
       if (!r) return { kind: 'not_found' };
       if (r.version !== expectedVersion) return { kind: 'stale', record: { ...r } };
+      assertOpen(r.organizationId, [r.occurredOn, patch.occurredOn]);
       const next = { ...r, ...patch, version: r.version + 1, updatedAt: at };
       rows.set(id, next);
       return { kind: 'updated', record: { ...next } };
@@ -37,6 +39,7 @@ export function memoryOwnWithdrawals(rows: Map<string, OwnWithdrawalRecord>): Ow
       const r = find(side, id);
       if (!r) return { kind: 'not_found' };
       if (r.version !== expectedVersion) return { kind: 'stale', record: { ...r } };
+      assertOpen(r.organizationId, [r.occurredOn]);
       rows.delete(id);
       return { kind: 'removed' };
     },

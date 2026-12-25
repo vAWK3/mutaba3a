@@ -36,6 +36,7 @@ function memoryRecordFinder(rows: MemoryMoneyRows): RecordFinder {
         ...dated(rows.supplierCredits, (r) => [ref('supplier_credit', r, r.issueDate, r.currency)]),
         ...dated(rows.conversions, (r) => [ref('conversion', r, r.occurredOn, r.currency, r.toCurrency)]),
         ...dated(rows.cheques, (r) => [ref('cheque', r, r.stateOn, r.currency)]),
+        ...dated(rows.ownWithdrawals, (r) => [ref('own_withdrawal', r, r.occurredOn, r.currency)]),
         ...[...rows.documents.values()].filter((d) => d.organizationId === o).map((d) => ref('receipt_invoice', d, d.documentDate, d.currency)),
       ];
     },
@@ -55,6 +56,7 @@ function memoryRecordFinder(rows: MemoryMoneyRows): RecordFinder {
     conversion: async (o, id) => live(rows.conversions, o, id),
     cheque: async (o, id) => one(rows.cheques, o, id),
     chequeOf: async (o, owner) => of(rows.cheques, o, matches(owner))[0] ?? null,
+    ownWithdrawal: async (o, id) => one(rows.ownWithdrawals, o, id),
     paymentAccountKind: async (o, id) => one(rows.paymentAccounts, o, id)?.kind ?? null,
     documents: async (o, by) => [...rows.documents.values()].filter((d) => d.organizationId === o && matches(by)(d)).sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime() || a.id.localeCompare(b.id)),
   };
@@ -62,7 +64,7 @@ function memoryRecordFinder(rows: MemoryMoneyRows): RecordFinder {
 
 const TYPES_OF: ReadonlyArray<[Exclude<keyof MemoryMoneyRows, 'allocations' | 'billAllocations' | 'creditApplications' | 'paymentAccounts'>, readonly SourceType[]]> = [
   ['receivables', ['receivable', 'receivable_write_off']], ['credits', ['receivable_credit']], ['payments', ['payment']], ['refunds', ['refund']], ['expenses', ['expense']], ['bills', ['bill']],
-  ['billPayments', ['bill_payment']], ['supplierCredits', ['supplier_credit']], ['conversions', ['conversion']], ['cheques', ['cheque']], ['documents', ['receipt_invoice']],
+  ['billPayments', ['bill_payment']], ['supplierCredits', ['supplier_credit']], ['conversions', ['conversion']], ['cheques', ['cheque']], ['documents', ['receipt_invoice']], ['ownWithdrawals', ['own_withdrawal']],
 ];
 
 /**

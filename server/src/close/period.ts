@@ -12,7 +12,7 @@ import { profileTypeOf } from '../personal-profile.js';
  * reversal (the payment's own date: reopen the month first, D2). MUT-1452 (overrides D11): and every Owed or Received
  * create, change (old and new date), delete and reversal, every credit, write-off and refund dated in it, and a cheque
  * bounced or un-bounced on a day in it. Paying an Owed from an earlier month today is allowed: the money's date is today.
- * Conversions are not locked. Fixing a
+ * MUT-2531: and every withdrawal (Pay yourself) recorded, changed (old and new date) or undone. Conversions are not locked. Fixing a
  * closed month means reopening it (D2: no correction by negative entries).
  *
  * The check runs inside each store's write (behind the port): Postgres reads the watermark under `FOR SHARE` on the

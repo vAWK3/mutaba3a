@@ -12785,6 +12785,17 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Not built.** The owner's screen (MUT-1291; the operator pairs with `npm run partner:device` until then), telling the owner of a pairing beyond the auth log, and devices on the ledger door (MUT-1290 adds `ledger:post`'s store methods to the guard).
 
 **Reversible:** flag off closes every route and token. The enum value and the document columns stay.
+### ADR-564 amendment (MUT-2531, 2026-12-25): what the owner takes
+1. **Pay yourself posts** (`own_withdrawal`): debit 3200 Owner’s drawings, credit the bank, on the day the money was taken. Drawings are equity: the profit, the VAT and every expense stay as they were. This replaces ADR-750's "not posted to the general ledger".
+2. **The account the money leaves** is the one of any record with no method (`PAYMENT_METHOD:OTHER`, the bank until the accountant maps it): the record doesn't say cash or bank, and nothing is guessed from it.
+3. **3200 is found by its code,** not by a system role: a role is a Postgres enum that every chart must hold, and a company has no drawings. In a sole trader's books it can't be archived, deleted or made a group (`SYSTEM_ACCOUNT`, `PARENT_POSTS`).
+4. **Books opened as a company or a nonprofit:** a withdrawal made while the type was a sole trader's goes to 2900 Suspense. There the same money may be a salary, a dividend or a loan, and the accountant says which.
+5. **A closed month refuses it,** like an expense or a payment and with or without books: recording, changing (old and new date) and undoing answer 409 `PERIOD_CLOSED`.
+6. **History.** The replay reads withdrawals. Those of earlier years are inside the opening entry and stay in 3200, not in retained earnings. A year's close leaves 3200 alone; taking it to capital is the accountant's hand-written entry.
+7. **No person in the journal:** the entry names the record only. A business with several owners has one drawings account.
+
+*For the accountant to confirm:* the bank when nobody said how the money left, suspense in a company's books, 3200 left open at the year's end, one account for all owners.
+
 ### ADR-564 amendment (MUT-1286, 2026-12-23): hand-written entries
 - Only a `MANUAL` entry is reversed by hand. A record's entry follows the record: reversing it by hand would make the next write post it again.
 - A foreign line takes the given rate (`rateSource` `manual`) or the day's published rate; with neither it is refused. A converting leftover is posted to Rounding only when the lines are in one currency at one rate and balance in it.
@@ -13089,6 +13100,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **Sole traders only** (Basel, 2026-12-24): the business type is LICENSED or EXEMPT. COMPANY, PARTNERSHIP and NONPROFIT are refused with 409 `NOT_SOLE_TRADER`: a company pays its owner a salary, a dividend or a loan, and we don't go into those yet. With no type given the reason is `BUSINESS_TYPE_MISSING`, so the app can ask. If the type changes later, old records stay and can be corrected or undone; no new ones.
 - The type is the tax identity's. A profile's issuing details alone don't count: they show a partnership as a licensed dealer.
 - **Not posted to the general ledger.** A business with books open has withdrawals its books don't show, until the tech-debt ticket posts them to the owner's drawings account.
+  > **2026-12-25:** posted since MUT-2531 (ADR-564 amendment). A closed month refuses a withdrawal too.
 - **The record is on its own table, not a payment or an expense**, so the business's totals leave it out without being told to. What reads it is named: `own-withdrawals/income.ts` for You, `budgets/vs-actual.ts` for the plan.
 - **Views across profiles count it as nothing.** `readActivityWindow` and `readProfileFigures`, which the verdict and the monthly summary read, never see it. The feed across profiles shows it once, on You, and only when asked (`include=own_withdrawals`), so older apps meet no kind they don't know.
 - **A note belongs to the side it was last written on.** One written on You is shown to its writer only, left out of the business's export, and erased with the account.

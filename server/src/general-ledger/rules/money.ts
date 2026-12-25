@@ -1,8 +1,9 @@
-import type { ChequeRecord, ConversionRecord } from '../../repositories/ports.js';
-import type { SourceRef, SourceRule } from '../journal.js';
+import type { ChequeRecord, ConversionRecord, OwnWithdrawalRecord } from '../../repositories/ports.js';
+import type { AccountChoice, SourceRef, SourceRule } from '../journal.js';
+import { DRAWINGS_CODE, keepsDrawings } from '../templates.js';
 import { CHEQUES_IN_HAND, CHEQUES_ISSUED, entryRate, line, settledAccount, type Money } from './shared.js';
 
-/** MUT-1282: money moving between the business's own accounts. */
+/** MUT-1282: money moving between the business's own accounts, and (MUT-2531) out of it to its owner. */
 const BANK: Money = { method: 'BANK', paymentAccountId: null, paymentAccountKind: null, byCheque: false };
 
 export const conversionRule: SourceRule<ConversionRecord> = {
@@ -38,4 +39,20 @@ export const chequeRule: SourceRule<ChequeSnapshot> = {
       ],
     };
   },
+};
+
+const DRAWINGS: AccountChoice = { code: DRAWINGS_CODE, otherwise: 'SUSPENSE' };
+/** The record doesn't say how the money left: it reads as the bank, like any record with no method. */
+const NOT_ANSWERED: Money = { method: null, paymentAccountId: null, paymentAccountKind: null, byCheque: false };
+
+/**
+ * MUT-2531 (Pay yourself, ADR-750 d5): what a sole trader takes lowers their equity in the business, never its profit. Books
+ * opened as a company or a nonprofit have no drawings account: what was taken before the type changed waits in suspense for the
+ * accountant, since there it may be a salary, a dividend or a loan.
+ */
+export const ownWithdrawalRule: SourceRule<OwnWithdrawalRecord> = {
+  propose: (w, context) => ({
+    entryDate: w.occurredOn, gap: 'ROUNDING', sourceVersion: w.version,
+    lines: [line(settledAccount(NOT_ANSWERED), 'CREDIT', w.amountMinor, w.currency), line(keepsDrawings(context.template) ? DRAWINGS : { role: 'SUSPENSE' }, 'DEBIT', w.amountMinor, w.currency)],
+  }),
 };

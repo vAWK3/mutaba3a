@@ -1,5 +1,5 @@
 import type {
-  AllocationRecord, BillAllocationRecord, BillPaymentRecord, BillRecord, ChequeRecord, ConversionRecord, CreditRecord, ExpenseRecord, IssuedDocumentRecord, PaymentMethod, PaymentRecord, ReceivableRecord,
+  AllocationRecord, BillAllocationRecord, BillPaymentRecord, BillRecord, ChequeRecord, ConversionRecord, CreditRecord, ExpenseRecord, IssuedDocumentRecord, OwnWithdrawalRecord, PaymentMethod, PaymentRecord, ReceivableRecord,
   RefundRecord, SupplierCreditApplicationRecord, SupplierCreditRecord,
 } from '../repositories/ports.js';
 import type { DatedRef, SourceReader, SourceRef, SourceType } from './journal.js';
@@ -45,6 +45,8 @@ export interface RecordFinder {
   conversion(organizationId: string, id: string): Promise<ConversionRecord | null>;
   cheque(organizationId: string, id: string): Promise<ChequeRecord | null>;
   chequeOf(organizationId: string, owner: Owner): Promise<ChequeRecord | null>;
+  /** MUT-2531: undoing one deletes the row. */
+  ownWithdrawal(organizationId: string, id: string): Promise<OwnWithdrawalRecord | null>;
   paymentAccountKind(organizationId: string, id: string): Promise<'CARD' | 'BANK' | null>;
   documents(organizationId: string, by: { id: string } | { receivableId: string } | { paymentId: string } | { creditId: string } | { refundId: string } | { originalId: string }): Promise<LedgerDocument[]>;
 }
@@ -130,6 +132,7 @@ export function sourceReader(find: RecordFinder): SourceReader {
       const cheque = await find.cheque(organizationId, id);
       return cheque ? { cheque, owner: await chequeOwner(organizationId, cheque) } : null;
     },
+    own_withdrawal: (organizationId, id) => find.ownWithdrawal(organizationId, id),
   };
 
   async function loadReceivable(organizationId: string, id: string): Promise<ReceivableSnapshot | null> {

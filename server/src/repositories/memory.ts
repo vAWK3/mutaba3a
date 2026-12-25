@@ -607,6 +607,7 @@ export interface MemoryMoneyRows {
   cheques: Map<string, ChequeRecord>;
   paymentAccounts: Map<string, PaymentAccountRecord>;
   documents: Map<string, IssuedDocumentRecord>;
+  ownWithdrawals: Map<string, OwnWithdrawalRecord>;
 }
 
 export class MemoryLedgerStore implements LedgerStore {
@@ -642,7 +643,7 @@ export class MemoryLedgerStore implements LedgerStore {
     return {
       receivables: this.recs, payments: this.pays, allocations: this.allocs, credits: this.credits, refunds: this.refundMap, expenses: this.exps, bills: this.billMap, billPayments: this.billPaymentMap,
       billAllocations: this.billAllocMap, supplierCredits: this.supplierCreditMap, creditApplications: this.supplierCreditAppMap, conversions: this.convs, cheques: this.chequeMap, paymentAccounts: this.paymentAccountMap,
-      documents: this.issuedDocMap,
+      documents: this.issuedDocMap, ownWithdrawals: this.ownWithdrawalRows,
     };
   }
 
@@ -5806,7 +5807,7 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly budgets: BudgetRepository = memoryBudgets(this.budgetMaps);
   /** MUT-2452 (ADR-750 d5): Pay yourself; the snapshot holds this map. */
   private readonly ownWithdrawalRows = new Map<string, OwnWithdrawalRecord>();
-  readonly ownWithdrawals: OwnWithdrawalRepository = memoryOwnWithdrawals(this.ownWithdrawalRows);
+  readonly ownWithdrawals: OwnWithdrawalRepository = memoryOwnWithdrawals(this.ownWithdrawalRows, (organizationId, dates) => this.assertOpenMonths(organizationId, dates));
   /** MUT-2456 (ADR-750): goals; the snapshot holds these maps. */
   private readonly savingsGoalMaps: SavingsGoalMaps = { savingsGoals: new Map(), savingsGoalEntries: new Map() };
   readonly savingsGoals: SavingsGoalRepository = memorySavingsGoals(this.savingsGoalMaps, (organizationId, id) => {

@@ -1,3 +1,5 @@
+import { postingRefusal } from './chart.js';
+import type { AccountChoice } from './journal.js';
 import { PAYMENT_METHOD_KEYS, type ChartSnapshot, type GlAccount, type MappingKind, type PaymentMethodKey, type SystemRole } from './records.js';
 
 /** MUT-1280 (general-ledger.md T4): which account a record posts to. A stored mapping wins; else the role below. */
@@ -37,4 +39,12 @@ export function resolveAccount(snapshot: Pick<ChartSnapshot, 'accounts' | 'mappi
   const mapped = snapshot.mappings.find((m) => m.kind === kind && m.key === key);
   const role = mapped ? null : defaultRole(kind, key, paymentAccountKind);
   return snapshot.accounts.find((a) => (mapped ? a.id === mapped.accountId : role !== null && a.systemRole === role)) ?? null;
+}
+
+/** The account a rule's choice means in this chart, or null when it has none. */
+export function accountFor(chart: Pick<ChartSnapshot, 'accounts' | 'mappings'>, to: Exclude<AccountChoice, { accountId: string }>): GlAccount | null {
+  const withRole = (role: SystemRole) => chart.accounts.find((a) => a.systemRole === role) ?? null;
+  if ('role' in to) return withRole(to.role);
+  if ('code' in to) return chart.accounts.find((a) => a.code === to.code && !postingRefusal(chart.accounts, a.id)) ?? withRole(to.otherwise);
+  return resolveAccount(chart, to.map, to.key, to.paymentAccountKind);
 }

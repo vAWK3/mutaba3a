@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SYSTEM_ROLES } from '../records.js';
-import { templateFor } from '../templates.js';
+import { DRAWINGS_CODE, keepsDrawings, templateFor } from '../templates.js';
 
 /** MUT-1280 AC 2: a golden test per dealer type's chart. A code never changes once shipped; a version only adds. */
 const COMMON = [
@@ -32,6 +32,11 @@ describe.each(Object.entries(GOLDEN))('the %s chart', (dealerType, extras) => {
       expect(a.form6111Code, a.code).toMatch(/^\d{4}$/);
       expect(a.type, a.code).toBe({ 1: 'ASSET', 2: 'LIABILITY', 3: 'EQUITY', 4: 'INCOME', 5: 'EXPENSE' }[a.code[0] as '1']);
     }
+  });
+
+  it('has owner’s drawings when its owner is a sole trader, and only then (MUT-2531)', () => {
+    const drawings = chart.filter((a) => a.code === DRAWINGS_CODE && a.nameEn === 'Owner’s drawings');
+    expect(drawings.map((a) => a.type)).toEqual(keepsDrawings(dealerType) ? ['EQUITY'] : []);
   });
 
   it('keeps manual entries off the control accounts', () => {
