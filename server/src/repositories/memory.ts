@@ -6027,6 +6027,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const stored = this.notificationRows.get(key);
       if (stored && replace) this.notificationRows.set(key, { ...stored, subjectRef, readAt: null });
       else if (!stored) this.notificationRows.set(key, { id: randomUUID(), userId, profileId, kind, subjectRef, createdAt: at, readAt: null, eventKey, rowKind: kind });
+      return !stored;
     },
     recentOf: async (userId, since, limit) =>
       [...this.notificationRows.values()]
@@ -9305,6 +9306,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     connected: (organizationId, provider) => [...this.ints.values()].some((i) => i.organizationId === organizationId && i.provider === provider && i.status === 'CONNECTED'),
     audit: (rows, at) => this.pushEvents([...rows], at),
+    auditRows: (organizationId) => this.events.filter((e) => e.organizationId === organizationId),
     record: (event) => this.partnerEventRows.record(event),
   });
   readonly payrollHours: PayrollHoursRepository = this.payrollHoursRows.repository;

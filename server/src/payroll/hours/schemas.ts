@@ -116,6 +116,38 @@ export function hoursIssues(issues: ReadonlyArray<{ code?: string | undefined; p
   return { field: out[0]?.path ?? '', issues: out.slice(0, MAX_ISSUES) };
 }
 
+/** MUT-2575: one client's month as the accountant it was filed to reads it. */
+export const HoursReadQuerySchema = z.object({ month });
+const { employeeId: _employeeId, version: _version, ...figureFields } = EmployeeHoursSchema.shape;
+const total = z.number().nullable().optional();
+const PayrollHoursReadSchema = z
+  .object({
+    access: z.literal('full'),
+    month: z.string(),
+    items: z.array(
+      z
+        .object({
+          employeeId: z.string().uuid().openapi({ description: 'As in GET …/payroll/employees, which has the name' }),
+          filingId: z.string().uuid(),
+          version: z.number().int(),
+          figuresAt: z.string().datetime().openapi({ description: 'When this version arrived' }),
+          payslipOutdated: z.boolean().openapi({ description: 'The month’s payslip is older than these hours: replace it' }),
+          figures: z.object(figureFields).openapi('PayrollHoursFigures'),
+          changed: z
+            .object({
+              days: total, minutes: total, vacationDays: total, vacationLeft: total, sickDays: total, sickLeft: total, unpaidLeaveDays: total, otherLeaveDays: total, paidHolidayDays: total,
+              overtimeMinutes: figureFields.overtimeMinutes.optional(),
+            })
+            .nullable()
+            .openapi({ description: 'The totals this version changed, each with the value it had; a null value was not known. Null: nothing changed since the first version this accountant had.' }),
+        })
+        .openapi('PayrollHoursReadItem'),
+    ),
+  })
+  .openapi('PayrollHoursRead');
+const PayrollHoursHiddenSchema = z.object({ access: z.literal('hidden'), month: z.string() }).openapi('PayrollHoursHidden');
+export const PayrollHoursAnswerSchema = z.discriminatedUnion('access', [PayrollHoursReadSchema, PayrollHoursHiddenSchema]).openapi('PayrollHoursAnswer');
+
 const profileParams = {
   provider: IntegrationProviderSchema.openapi({ param: { name: 'provider', in: 'path' } }),
   profileId: z.string().uuid().openapi({ param: { name: 'profileId', in: 'path' }, description: 'The MTB3A profile the app maps its tenant to.' }),

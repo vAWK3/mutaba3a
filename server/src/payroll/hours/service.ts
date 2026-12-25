@@ -2,8 +2,8 @@ import { monthOf, todayIn } from '../../dates.js';
 import { ApiError } from '../../errors.js';
 import type { Logger } from '../../logger.js';
 import type { IntegrationProvider, LedgerStore, Organization } from '../../repositories/ports.js';
-import type { HoursSealer, StoredFigures } from './figures.js';
-import { accountantView, fileableGrants, mayReadHours } from './readers.js';
+import type { EarlierFigures, HoursFigures, HoursSealer } from './figures.js';
+import { accountantView, fileableGrants, hasRoleIn, mayReadHours } from './readers.js';
 import type { FiledHours, HoursFilingRecord } from './records.js';
 import { figuresOf, HOURS_LIMITS, type FilePayrollHoursRequest } from './schemas.js';
 import type { HoursState } from './state.js';
@@ -32,6 +32,20 @@ interface AppCall {
 
 const refused = (code: 'CONFLICT' | 'VALIDATION_FAILED', message: string, reason: string, employeeIds?: readonly string[]) => new ApiError(code, message, { reason, ...(employeeIds ? { employeeIds } : {}) });
 const TELL_PAGE = 200;
+const DAY_MS = 86_400_000;
+
+/** One employee's month as the accountant it was filed to reads it. */
+export interface ReadableHours {
+  employeeId: string;
+  filingId: string;
+  version: number;
+  figuresAt: Date;
+  /** A payslip is filed, and it is older than these hours. */
+  payslipOutdated: boolean;
+  figures: HoursFigures;
+  /** The earlier value of the totals this version changed. */
+  earlier: EarlierFigures | null;
+}
 
 export class PayrollHoursService {
   constructor(private readonly options: PayrollHoursOptions) {}
@@ -147,16 +161,41 @@ export class PayrollHoursService {
     }
   }
 
-  /** The month's figures for a person who may read them, checked now; anybody else gets none. No route calls it yet (MUT-2575). */
-  async readable(userId: string, organization: Organization, month: string): Promise<Array<{ filingId: string; employeeId: string; version: number; figuresAt: Date } & StoredFigures>> {
-    const out: Awaited<ReturnType<PayrollHoursService['readable']>> = [];
+  /** The month's figures for a person who may read them, checked now; anybody else gets none. Only `open` below hands them to a route. */
+  async readable(userId: string, organization: Organization, month: string): Promise<ReadableHours[]> {
+    const { officeOn, scanning, sealer } = this.options;
+    const out: ReadableHours[] = [];
     for (const grant of (await this.store.accountantGrants.listByOrganization(organization.id)).filter((g) => g.status === 'ACTIVE')) {
-      if (!(await mayReadHours(this.store, userId, organization, grant.id, this.options.officeOn))) continue;
-      for (const { id, employeeId, version, figuresAt, figuresSealed } of await this.store.payrollHours.sealedFor(organization.id, month, grant.id)) {
-        const stored = this.options.sealer.open(figuresSealed);
-        if (stored) out.push({ filingId: id, employeeId, version, figuresAt, ...stored });
+      if (!(await mayReadHours(this.store, userId, organization, grant.id, officeOn))) continue;
+      for (const { id, employeeId, version, figuresAt, figuresSealed, payslipAt } of await this.store.payrollHours.sealedFor(organization.id, month, grant.id, scanning)) {
+        const stored = sealer.open(figuresSealed);
+        // Another key than it was sealed with. Leaving the employee out would read as "no hours yet".
+        if (!stored) throw new Error('payroll hours: a sealed month did not open');
+        out.push({ employeeId, filingId: id, version, figuresAt, payslipOutdated: payslipAt !== null && payslipAt < figuresAt, ...stored });
       }
     }
-    return out;
+    return out.sort((a, b) => (a.employeeId < b.employeeId ? -1 : 1));
+  }
+
+  /**
+   * MUT-2575: a client's month for somebody the payroll door let in. `hidden` for anyone with a role in the business: no
+   * figure, no id, not even whether something was filed. Figures leave only after the read is on record: one audit row per
+   * person, client, month and UTC day.
+   */
+  async open(reader: { userId: string; organization: Organization; now: Date; requestId: string | null }, month: string): Promise<{ access: 'hidden' } | { access: 'full'; items: ReadableHours[] }> {
+    const { userId, organization, now, requestId } = reader;
+    if (await hasRoleIn(this.store, userId, organization)) return { access: 'hidden' };
+    const items = await this.readable(userId, organization, month);
+    if (items.length > 0) {
+      await this.store.payrollHours.recordView({
+        organizationId: organization.id,
+        month,
+        userId,
+        dayStart: new Date(Math.floor(now.getTime() / DAY_MS) * DAY_MS),
+        at: now,
+        audit: { organizationId: organization.id, actorType: 'USER', actorId: userId, action: 'payroll.hours.viewed', entityType: 'payroll_hours', entityId: null, metadata: { month }, requestId },
+      });
+    }
+    return { access: 'full', items };
   }
 }

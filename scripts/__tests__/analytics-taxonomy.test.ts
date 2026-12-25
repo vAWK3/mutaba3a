@@ -574,6 +574,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.289.0': '5afb6e53f88d4709e2747c1c6491e7c60639a217439d21e82a07fd6d789a709a',
   // MUT-2574: office_payroll_access_changed (on), portal only.
   '2.291.0': '0da64c19bc851e2d90dc6cdfed29eb0858049c5fd13ecb4a404b1d4f0d30f35e',
+  // MUT-2575 (epic MUT-1747): serverEvents payroll_hours_notice_sent {channel}; moment_shown and moment_answered gain push_payroll_hours_filed, notification_opened payroll_hours_filed. The phone's fixture must carry the same bytes.
+  '2.292.0': '6d74422eef5884ac22733034104172916e0236c48a5af3c2d825b1c0ce6c02c5',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

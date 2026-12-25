@@ -32,7 +32,7 @@ import { createEventPush } from './push/event-push.js';
 import { createApprovalNotices, NO_APPROVAL_NOTICES } from './expenses/approval-notices.js';
 import { CLIENT_ALLOCATION_HOLD_ORGANIZATION_INDEPENDENT_ROUTES, clientAllocationHoldRoutes } from './routes/client-allocation-holds.js';
 import { VAT_PERIOD_ENDPOINTS, VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, vatPeriodRoutes } from './routes/vat-periods.js';
-import { PAYROLL_ENDPOINTS, PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, payrollRoutes } from './routes/payroll.js';
+import { PAYROLL_ENDPOINTS, PAYROLL_HOURS_ENDPOINTS, PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, payrollRoutes } from './routes/payroll.js';
 import { ACCOUNTANT_OFFICE_ORGANIZATION_INDEPENDENT_ROUTES, accountantOfficeRoutes } from './routes/accountant-office.js';
 import { CLIENT_FEE_ROUTES, clientFeeRoutes } from './routes/client-fees.js';
 import { loggedClientFeeEvents, type ClientFeeEvents } from './client-fees/fees.js';
@@ -72,6 +72,8 @@ import { Form101ReviewService } from './payroll/form101/review.js';
 import type { Form101SignerKind } from './payroll/form101/signer.js';
 import { IdNumberVault } from './payroll/id-number.js';
 import { HoursSealer } from './payroll/hours/figures.js';
+import { createHoursDesk } from './payroll/hours/desk.js';
+import { createHoursNotice } from './payroll/hours/notice.js';
 import { PayrollHoursService } from './payroll/hours/service.js';
 import { REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, reportingRhythmRoutes } from './routes/reporting-rhythm.js';
 import { PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, periodStatusRoutes } from './routes/period-status.js';
@@ -1119,7 +1121,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.613.0-mut2574';
+export const API_VERSION = '1.615.0-mut2575';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1154,7 +1156,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const statementsOn = Boolean(deps.bankStatements && deps.receiptReading && deps.attachments);
   // MUT-1391: an agent's review is read and confirmed on the statements' routes.
   const agentReviewsOn = statementsOn && (deps.agentReviews ?? false);
-  const { app } = createApiShell({ now, agentReviews: agentReviewsOn, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, agentAccessForAll: deps.agentAccessForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), passkeyService: deps.passkeyService ?? null, serverEventSink: deps.serverEvents ?? loggedServerEvents(deps.logger), teamProfiles: deps.teamProfiles ?? null, maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), form101: Boolean(deps.payroll?.form101), form101SignInApp: Boolean(deps.payroll?.form101) && deps.payroll?.form101Signing?.kind === 'inApp', clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentInquiries: inquiriesOn, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, quotes: deps.quotes ?? false, writeOff: deps.writeOff ?? true, paymentLines: deps.paymentLines ?? false, documentLook: deps.documentLookV2 ?? false, pageLayout: Boolean(deps.pageLayout && deps.documentLookV2), accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, accountantRequests: accountantRequestsOn, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, taxDetailsRequired: deps.taxDetailsRequired ?? false, sectionTools: deps.sectionTools ?? false, businessTerms: deps.businessTerms ?? false, withholdingTax: deps.withholdingTax ?? false, customerFirstStrict: deps.customerFirstStrict ?? false, businessHome: deps.businessHome ?? false, statements: statementsOn, issueFirst: deps.issueFirst ?? false, documentFlow: deps.documentFlow ?? false, deliveryNotes: deps.deliveryNotes ?? false, linkedPapers: deps.linkedPapers ?? false, categorySetup: deps.categorySetup ?? false, savedItems: deps.savedItems ?? false, customerReminders: deps.customerReminders ?? false, quoteAccept: deps.quoteAccept ?? false, businessPapers: deps.businessPapers ?? false, repeatDocuments: deps.repeatDocuments ?? false, contactImport: deps.contactImport ?? false, listExport: deps.listExport ?? false, issuedIqr: deps.issuedIqr ?? false, howToPay: deps.howToPay ?? false, collections: deps.collections ?? false, oneProfile: deps.oneProfile ?? false, personalYou: deps.personalYou ?? false, savingsGoals: deps.savingsGoals ?? false, ownWithdrawals: deps.ownWithdrawals ?? false, generalLedger: deps.generalLedger !== undefined, partnerApps: deps.partnerApps ?? false, reviewDesk: deps.reviewDesk ?? false, oneBusinessIdentity: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), accountantPlan, partnerProgram: partnerProgram.on, budget: deps.budget ?? false, portalNav: deps.portalNav ?? false, phoneNav: deps.phoneNav ?? false, approvalNotices: deps.approvalNotices ?? false });
+  // MUT-2575: what the bell and Waiting for you may say of filed months; null while PAYROLL_HOURS is off.
+  const payrollHoursOn = Boolean(deps.payroll && deps.payrollHours);
+  const payrollHoursDesk = payrollHoursOn ? createHoursDesk({ store: deps.store, officeOn: Boolean(deps.accountantOffice), scanning: scanOn }) : null;
+  const { app } = createApiShell({ now, payrollHoursDesk, agentReviews: agentReviewsOn, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, agentAccessForAll: deps.agentAccessForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), passkeyService: deps.passkeyService ?? null, serverEventSink: deps.serverEvents ?? loggedServerEvents(deps.logger), teamProfiles: deps.teamProfiles ?? null, maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), form101: Boolean(deps.payroll?.form101), form101SignInApp: Boolean(deps.payroll?.form101) && deps.payroll?.form101Signing?.kind === 'inApp', clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentInquiries: inquiriesOn, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, quotes: deps.quotes ?? false, writeOff: deps.writeOff ?? true, paymentLines: deps.paymentLines ?? false, documentLook: deps.documentLookV2 ?? false, pageLayout: Boolean(deps.pageLayout && deps.documentLookV2), accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, accountantRequests: accountantRequestsOn, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, taxDetailsRequired: deps.taxDetailsRequired ?? false, sectionTools: deps.sectionTools ?? false, businessTerms: deps.businessTerms ?? false, withholdingTax: deps.withholdingTax ?? false, customerFirstStrict: deps.customerFirstStrict ?? false, businessHome: deps.businessHome ?? false, statements: statementsOn, issueFirst: deps.issueFirst ?? false, documentFlow: deps.documentFlow ?? false, deliveryNotes: deps.deliveryNotes ?? false, linkedPapers: deps.linkedPapers ?? false, categorySetup: deps.categorySetup ?? false, savedItems: deps.savedItems ?? false, customerReminders: deps.customerReminders ?? false, quoteAccept: deps.quoteAccept ?? false, businessPapers: deps.businessPapers ?? false, repeatDocuments: deps.repeatDocuments ?? false, contactImport: deps.contactImport ?? false, listExport: deps.listExport ?? false, issuedIqr: deps.issuedIqr ?? false, howToPay: deps.howToPay ?? false, collections: deps.collections ?? false, oneProfile: deps.oneProfile ?? false, personalYou: deps.personalYou ?? false, savingsGoals: deps.savingsGoals ?? false, ownWithdrawals: deps.ownWithdrawals ?? false, generalLedger: deps.generalLedger !== undefined, partnerApps: deps.partnerApps ?? false, reviewDesk: deps.reviewDesk ?? false, oneBusinessIdentity: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), accountantPlan, partnerProgram: partnerProgram.on, budget: deps.budget ?? false, portalNav: deps.portalNav ?? false, phoneNav: deps.phoneNav ?? false, approvalNotices: deps.approvalNotices ?? false });
   // MUT-1224: one switch cache per instance, shared by the arbiter and the operator's switch (a change here is seen at once).
   const momentSettings = deps.moments ?? MOMENTS_OFF;
   const supportEvents = deps.supportEvents ?? supportServerEvents(deps.serverEvents ?? loggedServerEvents(deps.logger));
@@ -1299,7 +1304,6 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-559 (ADR-245), MUT-560 (ADR-247), MUT-314 (ADR-248): a feature that is switched off answers 404 on every route it adds, before
   // anything else looks at the request (the routes stay registered, so the published contract doesn't depend on the
   // switch). One table, one mechanism: each row is a route file's exported endpoint set, its switch and its 404.
-  const payrollHoursOn = Boolean(deps.payroll && deps.payrollHours);
   const darkLaunches: ReadonlyArray<{ endpoints: ReadonlySet<string>; on: boolean; refusal: () => ApiError }> = [
     { endpoints: ACCOUNTANT_ENDPOINTS, on: accountantAccess, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: CLIENTS_WAITING_ORGANIZATION_INDEPENDENT_ROUTES, on: accountantAccess, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
@@ -1318,6 +1322,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-1563 (ADR-747): questions about a record; before the threads' own row, which lists these routes too.
     { endpoints: INQUIRY_ENDPOINTS, on: inquiriesOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: ACCOUNTANT_THREAD_ENDPOINTS, on: accountantThreadsOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-2575 (ADR-780): the accountant's read of filed hours, inside PAYROLL.
+    { endpoints: PAYROLL_HOURS_ENDPOINTS, on: payrollHoursOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-992 (ADR-395): payroll, both doors.
     { endpoints: new Set([...PAYROLL_ENDPOINTS, ...UPLOAD_LINK_ENDPOINTS, ...PEOPLE_ENDPOINTS, ...PEOPLE_PARTNER_ENDPOINTS]), on: Boolean(deps.payroll), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-2431 (ADR-780): an HR app's months of hours (PAYROLL_HOURS, inside PAYROLL).
@@ -2138,7 +2144,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1290 (ADR-565): partner apps post business events into a connected profile's books (GENERAL_LEDGER, 404 while off).
   app.route('/', partnerLedgerRoutes({ store: deps.store, tokens: deps.partnerServiceTokens ?? {}, bearer: partnerBearerOptions, announce: webhooksOn ? (organizationId) => webhooks.soon(organizationId) : null }));
   // MUT-2431 (ADR-780): an HR app files months of hours to the accountant's office (PAYROLL_HOURS, 404 while off).
-  app.route('/', partnerPayrollRoutes({ store: deps.store, tokens: deps.partnerServiceTokens ?? {}, bearer: partnerBearerOptions, service: payrollHours, portalOrigin: sessions.portalOrigin }));
+  app.route('/', partnerPayrollRoutes({ store: deps.store, tokens: deps.partnerServiceTokens ?? {}, bearer: partnerBearerOptions, service: payrollHours, portalOrigin: sessions.portalOrigin, notice: createHoursNotice({ store: deps.store, eventPush, officeOn: Boolean(deps.accountantOffice), events: deps.serverEvents ?? loggedServerEvents(deps.logger), logger: deps.logger }) }));
   app.route('/', operatorRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup, welcomeMail, webauthn: deps.webauthn ?? null, reporter, partnerProgram, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
   // MUT-735 (ADR-281): Operator › Usage, on the same unguarded store behind the same gate.
   app.route('/', operatorUsageRoutes(deps.store));
@@ -2528,6 +2534,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         scanning: scanOn,
         pepper: sessions.pepper,
       }),
+      hours: payrollHours,
       payslipChanged: payrollHoursOn ? (organizationId, at) => payrollHours.payslipChanged(organizationId, at) : undefined,
     }),
   );

@@ -10037,7 +10037,8 @@
         },
         "expense_returned": "ההוצאה הוחזרה לתיקון",
         "member_joined": "מישהו הצטרף אל {client}",
-        "period_taken": "התקבל אצל רואה החשבון"
+        "period_taken": "התקבל אצל רואה החשבון",
+        "payroll_hours_filed": "{client}: התקבלו שעות העבודה לחודש {month}"
       }
     },
     "budget": {
@@ -10806,7 +10807,8 @@
         "inquiry": "שאלות",
         "vat_ready": "הכול התקבל",
         "vat_missing": "קבלות חסרות",
-        "client_invite": "טרם התחבר"
+        "client_invite": "טרם התחבר",
+        "payroll_hours": "שעות הממתינות לתלושי שכר"
       },
       "nothing": "אין דבר לטיפולך.",
       "allDone": "אין כאן כלום. הכול בוצע.",

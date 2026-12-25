@@ -30,6 +30,7 @@ export const SOURCE_TITLE: Record<WaitingSource, string> = {
   quote_changes_asked: 'hosted.waiting.source.quote_changes_asked',
   quote_accepted: 'hosted.waiting.source.quote_accepted',
   allocation_hold: 'hosted.clientBooks.holds.title',
+  payroll_hours: 'hosted.waiting.source.payroll_hours',
   needs_receipt: 'hosted.statements.needs.title',
   month_not_closed: 'hosted.close.tab',
   bill: 'hosted.bills.home.title',

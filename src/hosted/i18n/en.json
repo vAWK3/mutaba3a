@@ -9861,7 +9861,8 @@
         },
         "expense_returned": "Expense sent back",
         "member_joined": "Someone joined {client}",
-        "period_taken": "Taken by your accountant"
+        "period_taken": "Taken by your accountant",
+        "payroll_hours_filed": "{client}: hours for {month} are in"
       }
     },
     "budget": {
@@ -10616,7 +10617,8 @@
         "inquiry": "Questions",
         "vat_ready": "Everything is in",
         "vat_missing": "Missing receipts",
-        "client_invite": "Has not signed in yet"
+        "client_invite": "Has not signed in yet",
+        "payroll_hours": "Hours waiting for payslips"
       },
       "nothing": "Nothing is waiting for you.",
       "allDone": "Nothing here. All done.",

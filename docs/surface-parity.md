@@ -518,6 +518,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Accountant desk | Set up the office | OfficeSetupDrawer | none | gap: phone | Related: MUT-1551 (epic MUT-1368, portal, per event description) | MUT-2359 |
 | Accountant desk | Assign or reassign an account manager | ManagerPicker | none | gap: phone | Related: MUT-1549, MUT-1552 Done (portal), MUT-1774 Backlog (phone desk list shows manager), MUT-1540 epic In Progress | MUT-2359 |
 | Accountant desk | Let a staff member open clients' payroll, or stop it | Team › the member's row (MemberRow) | none | gap: phone | Office owners only (MUT-2574) | MUT-2359 |
+| Accountant desk | See a client's month of hours from their HR app | none | none | gap: portal, phone | Server only, behind PAYROLL_HOURS (MUT-2575); never for anyone with a role in the business (ADR-780) | MUT-2576, MUT-2577 |
 | Accountant desk | Set client numbering | ClientNumbers | Desk numbering | both |  | |
 | Accountant desk | Open a client's book | /client-books/$id | Client book screen | both |  | |
 | Accountant desk | Add income or an expense in a client's book | ClientBookPage | Client record sheet | both |  | |

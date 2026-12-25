@@ -87,6 +87,8 @@ export function deskDoorOf(source: WaitingSource, item: WaitingItem): Door {
       return { at: 'page', to: `/client-books/${client}` };
     case 'vat_missing':
       return { at: 'page', to: `/client-books/${client}`, search: { panel: 'ask' } };
+    // MUT-2575: MUT-2576 opens the client's Payroll on that month
+    case 'payroll_hours':
     case 'allocation_hold':
       return { at: 'page', to: `/client-books/${client}` };
     case 'client_invite':

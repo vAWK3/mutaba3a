@@ -40,6 +40,7 @@ import { customersPayByTransferOf, hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
 import { clientBooksOf, withWriteLevel } from '../accountants/grants.js';
 import { payrollClientsOf } from '../payroll/access.js';
+import type { HoursDesk } from '../payroll/hours/desk.js';
 import { officeViewOf } from '../accountants/office.js';
 import { receiptAiViewFor } from '../receipts/ai/view.js';
 import { teamRefusal, withOwnerTeamAccess, withOwnerTeamAccessOne } from '../firm.js';
@@ -361,7 +362,9 @@ export async function buildMe(
   /** MUT-2525 (APPROVAL_NOTICES, ADR-767): `approval_notices` in features. */
   approvalNoticesOn = false,
   /** MUT-2525, MUT-2528: the bell rows this client can word, so they count in its dot. */
-  notices: ClientNotices = { approvalNotices: true, joinNotices: true, takenNotices: true },
+  notices: ClientNotices = { approvalNotices: true, joinNotices: true, takenNotices: true, hoursNotices: true },
+  /** MUT-2575 (PAYROLL_HOURS): `payroll_hours` in features for whoever opens a client's payroll, and the bell's months. Null = off. */
+  hoursDesk: HoursDesk | null = null,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -449,9 +452,12 @@ export async function buildMe(
   // MUT-2574: and among those clients, one whose payroll they open.
   const ownsBusiness = loaded.some(({ organization, membership }) => organization.personalOwnerUserId === null && ownsProfile(organization, user.id, membership.role));
   const opensClientPayroll = async () => (await payrollClientsOf(store, user.id, (clients?.rows ?? []).filter((row) => row.status === 'active').map((row) => row.profileId), accountantOfficeOn)).length > 0;
-  if (payrollOn && !features.includes('payroll') && (ownsBusiness || (await opensClientPayroll()))) {
+  const clientPayroll = payrollOn && (hoursDesk !== null || !ownsBusiness) && (await opensClientPayroll());
+  if (payrollOn && !features.includes('payroll') && (ownsBusiness || clientPayroll)) {
     features.push('payroll');
   }
+  // MUT-2575 (ADR-780): months of hours are the accountant's; an owner is never told they exist.
+  if (hoursDesk !== null && clientPayroll && !features.includes('payroll_hours')) features.push('payroll_hours');
   // MUT-1288 (ADR-564 G3): the books are the accountant's and the Bookkeeper's; an owner is never told they exist.
   if (generalLedgerOn && !features.includes('general_ledger') && (loaded.some(({ membership }) => membership.role === 'BOOKKEEPER') || clients?.rows.some((row) => row.status === 'active'))) features.push('general_ledger');
   // MUT-1901: electronic Form 101 lives inside payroll: the same people, only while FORM_101 is on.
@@ -487,7 +493,7 @@ export async function buildMe(
   // MUT-1464 (ADR-479): the reply dot's source; one EXISTS, and no query at all while the desk is off.
   const supportUnread = supportOn ? await store.support.hasUnreadReply(user.id) : null;
   // MUT-2083 (ADR-631): the bell's dot; present (true or false) only while BUSINESS_HOME is on. No query at all while it is off.
-  const notificationsUnread = businessHomeOn ? await hasUnreadNotifications({ store, userId: user.id, userEmail: user.email, now: billingAt ?? new Date(), accountantRequests: accountantRequestsOn, ...notices }) : null;
+  const notificationsUnread = businessHomeOn ? await hasUnreadNotifications({ store, userId: user.id, userEmail: user.email, now: billingAt ?? new Date(), accountantRequests: accountantRequestsOn, ...notices, hoursDesk }) : null;
   // MUT-1456 (ADR-475): projects replace expense groups for everyone at once.
   // MUT-1563 (ADR-747): the accountant's questions about a record.
   if (documentInquiriesOn && !features.includes('document_inquiries')) features.push('document_inquiries');
@@ -672,7 +678,7 @@ export async function buildMe(
  * `billingAt` is the caller's own: GET /v1/me reads it only on a billing server.
  */
 const buildMeBase = (c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) =>
-  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'), c.get('issueFirst'), c.get('documentFlow'), c.get('deliveryNotes'), c.get('linkedPapers'), c.get('categorySetup'), c.get('savedItems'), c.get('customerReminders'), c.get('quoteAccept'), c.get('businessPapers'), c.get('repeatDocuments'), c.get('contactImport'), c.get('listExport'), c.get('howToPay'), c.get('pageLayout'), c.get('withholdingTax'), c.get('collections'), c.get('oneProfile'), c.get('now')(), c.get('generalLedger'), c.get('agentReviews'), c.get('documentInquiries'), c.get('budget'), c.get('personalYou'), c.get('savingsGoals'), c.get('ownWithdrawals'), c.get('portalNav'), c.get('phoneNav'), c.get('approvalNoticesOn'), clientNotices((name) => c.req.header(name)));
+  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'), c.get('issueFirst'), c.get('documentFlow'), c.get('deliveryNotes'), c.get('linkedPapers'), c.get('categorySetup'), c.get('savedItems'), c.get('customerReminders'), c.get('quoteAccept'), c.get('businessPapers'), c.get('repeatDocuments'), c.get('contactImport'), c.get('listExport'), c.get('howToPay'), c.get('pageLayout'), c.get('withholdingTax'), c.get('collections'), c.get('oneProfile'), c.get('now')(), c.get('generalLedger'), c.get('agentReviews'), c.get('documentInquiries'), c.get('budget'), c.get('personalYou'), c.get('savingsGoals'), c.get('ownWithdrawals'), c.get('portalNav'), c.get('phoneNav'), c.get('approvalNoticesOn'), clientNotices((name) => c.req.header(name)), c.get('payrollHoursDesk'));
 
 /**
  * BAR-77 (ADR-720, ADR-721): for a person with a Barmajiyat link, `identity` says how many Barmajiyat passkeys they hold

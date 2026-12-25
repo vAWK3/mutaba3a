@@ -1,3 +1,11 @@
+## 2026-12-25 - The accountant reads a filed month of hours, hears it arrived, finds it in Waiting (MUT-2575 server part, epic MUT-1747, ADR-780), off
+- Why: a month Mthool files was stored and nobody could open it.
+- Added: `GET /v1/clients/{profileId}/payroll/hours?month=`: every employee filed, with the days and their sessions, sick periods, what changed and whether the payslip is older. `hidden` for an accountant with any role in the business; the owner's door has no such route.
+- Added: push and bell kind `payroll_hours_filed` (the client's name and the month), once per person, client and month in 24 hours; a phone gets the bell row with `X-Mutaba3a-Notices: hours`. Waiting source `payroll_hours` on the desk. `payroll_hours` in `/v1/me` for who opens clients' payroll.
+- Audited `payroll.hours.viewed` once per person, client, month and day.
+- API 1.615.0-mut2575. No migration. Analytics 2.292.0 (`payroll_hours_notice_sent {channel}`), moments 1.21.0. Behind `PAYROLL_HOURS`. The portal has the group's name and the bell's sentence only; the screen is MUT-2576.
+- Files: server/src/payroll/hours/{desk,notice,readers,records,schemas,service}.ts, server/src/routes/{payroll,partner-payroll,waiting,notifications,me}.ts, server/src/push/**, server/src/notifications/**, server/src/waiting/**, server/src/repositories/**, src/hosted/{notifications,pages/waiting,i18n}/**.
+
 ## 2026-12-25 - Office staff open clients' payroll only when an office owner allows it (MUT-2574, epic MUT-1747, ADR-395 d2)
 - Why: Basel settled it on 2026-12-15 and it was never built: every staff member opened the payroll of each client they manage.
 - Added: "Clients' payroll" on each staff member's row of the office's Team page, off until an owner turns it on. `PUT /v1/accountant-office/members/{userId}/scope` takes `payroll`; `GET /v1/members` gives an office owner `clientPayroll` per staff member. Audited `office.member_payroll_changed`, ids and on/off.

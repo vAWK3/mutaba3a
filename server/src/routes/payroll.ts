@@ -34,6 +34,8 @@ import {
   UpdateEmployeeRequestSchema,
   UploadLinkCreatedSchema,
 } from '../payroll/schemas.js';
+import { HoursReadQuerySchema, PayrollHoursAnswerSchema } from '../payroll/hours/schemas.js';
+import type { PayrollHoursService } from '../payroll/hours/service.js';
 import type { PayrollRequest, PayrollService } from '../payroll/service.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
@@ -92,7 +94,10 @@ const SUBPATHS: ReadonlyArray<readonly [string, string]> = [
   ['PUT', '/employees/:employeeId/payslips/:payslipId/expense'],
 ];
 /** MUT-994: accountant-only endpoints (the desk's read, and MUT-997's match). */
-const ACCOUNTANT_ONLY: readonly string[] = ['GET /v1/clients/payroll/month-status', 'POST /v1/clients/:profileId/payroll/match-ids'];
+/** MUT-2575 (PAYROLL_HOURS): the accountant's read of a month of hours. The owner's door has none, on purpose (ADR-780 d2). */
+const HOURS_READ = 'GET /v1/clients/:profileId/payroll/hours';
+export const PAYROLL_HOURS_ENDPOINTS: ReadonlySet<string> = new Set([HOURS_READ]);
+const ACCOUNTANT_ONLY: readonly string[] = [HOURS_READ, 'GET /v1/clients/payroll/month-status', 'POST /v1/clients/:profileId/payroll/match-ids'];
 const honoPrefix = (door: PayrollDoor) => PREFIX[door].replace('{profileId}', ':profileId');
 
 /** These name their profile in the path: no X-Mutaba3a-Profile. */
@@ -109,6 +114,8 @@ export interface PayrollRouteOptions {
   accountantPlan?: AccountantPlanConfig;
   /** MUT-2431: a payslip was filed, withdrawn or linked; never fails the request. Absent while PAYROLL_HOURS is off. */
   payslipChanged?: ((organizationId: string, at: Date) => Promise<void>) | undefined;
+  /** MUT-2575: the filed hours, on the store beneath the guard: the client door is asked first, then the readers' rule. */
+  hours: Pick<PayrollHoursService, 'open'>;
 }
 
 export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv> {
@@ -518,6 +525,31 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
       responses: { 200: { description: 'Matches', content: { 'application/json': { schema: MatchIdsResponseSchema } } }, 402: errorResponse('ACCOUNTANT_PLAN_REQUIRED'), 404: errorResponse('Not one of your clients, or payroll is off on this server (PAYROLL)'), 422: errorResponse('VALIDATION_FAILED: more than 500 candidates, or one longer than 20 characters') },
     }),
     async (c) => c.json(await payslips.matchIds(await requestOf(c, 'accountant', c.req.valid('param').profileId), c.req.valid('json').candidates), 200),
+  );
+
+  // ---- MUT-2575 (ADR-780): the month of hours an HR app filed -------------------------------------------------------
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/clients/{profileId}/payroll/hours',
+      tags: ['Payroll'],
+      summary: 'The month of hours an HR app filed to you for this client',
+      description:
+        'Read only by somebody who works through the access the month was filed to, may open the client’s payroll, and has no role in the business. Checked on every request. `access` is `hidden`, with nothing else, for an owner, co-owner, bookkeeper or submitter of the business who is also its accountant. An empty `items` means nothing is filed to you for the month: an accountant who is new gets none until the app files it again. Employees who were not filed are not listed.\n\n' +
+        'The figures are employees’ health data: show them, never store them. `Cache-Control: private, no-store`. Audited payroll.hours.viewed, once per person, client, month and UTC day. The business has no such route. MUT-2575 (ADR-780). Since 1.615.0-mut2575.',
+      security: SESSION_ONLY,
+      request: { params: ProfileIdParamSchema, query: HoursReadQuerySchema },
+      responses: { 200: { description: 'The month, or `hidden`', content: { 'application/json': { schema: PayrollHoursAnswerSchema } } }, 402: errorResponse('ACCOUNTANT_PLAN_REQUIRED'), 404: errorResponse('Not one of your clients, not a client whose payroll you open, or off on this server (PAYROLL_HOURS)'), 422: errorResponse('VALIDATION_FAILED: `month` is not YYYY-MM') },
+    }),
+    async (c) => {
+      const { month } = c.req.valid('query');
+      const { actor, now, requestId } = await requestOf(c, 'accountant', c.req.valid('param').profileId);
+      const read = await options.hours.open({ userId: actor.userId, organization: actor.organization, now, requestId: requestId ?? null }, month);
+      c.header('Cache-Control', 'private, no-store');
+      if (read.access === 'hidden') return c.json({ access: read.access, month }, 200);
+      return c.json({ access: read.access, month, items: read.items.map(({ earlier, figuresAt, ...item }) => ({ ...item, figuresAt: figuresAt.toISOString(), changed: earlier })) }, 200);
+    },
   );
 
   app.openapi(

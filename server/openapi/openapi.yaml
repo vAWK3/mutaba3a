@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.613.0-mut2574
+  version: 1.615.0-mut2575
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -6972,8 +6972,9 @@ components:
             - expense_decided
             - member_joined
             - period_taken
+            - payroll_hours_filed
             - null
-          description: "MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`."
+          description: "MUT-2575: `payroll_hours_filed` (subject: the month, YYYY-MM; `profileName` is the client; target `payroll`) since 1.615.0-mut2575, to an accountant who may read that month’s hours; left out for a phone that does not send `X-Mutaba3a-Notices: hours`. MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`."
         profileId:
           type: string
           nullable: true
@@ -7031,7 +7032,8 @@ components:
             - expense
             - expense_queue
             - people
-          description: "MUT-2528: `people` (with `profileId`) for `member_joined`, since 1.606.0-mut2528: the business’s people. MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525."
+            - payroll
+          description: "MUT-2575: `payroll` (with `profileId` and `month`) for `payroll_hours_filed`, since 1.615.0-mut2575: that month of the client’s Payroll. MUT-2528: `people` (with `profileId`) for `member_joined`, since 1.606.0-mut2528: the business’s people. MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525."
         threadId:
           type: string
           format: uuid
@@ -7049,6 +7051,9 @@ components:
         expenseId:
           type: string
           format: uuid
+        month:
+          type: string
+          example: 2026-11
       required:
         - type
     PeriodStatusResponse:
@@ -52255,6 +52260,279 @@ components:
           maxItems: 500
       required:
         - candidates
+    PayrollHoursAnswer:
+      oneOf:
+        - $ref: "#/components/schemas/PayrollHoursRead"
+        - $ref: "#/components/schemas/PayrollHoursHidden"
+      discriminator:
+        propertyName: access
+        mapping:
+          full: "#/components/schemas/PayrollHoursRead"
+          hidden: "#/components/schemas/PayrollHoursHidden"
+    PayrollHoursRead:
+      type: object
+      properties:
+        access:
+          type: string
+          enum:
+            - full
+        month:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PayrollHoursReadItem"
+      required:
+        - access
+        - month
+        - items
+    PayrollHoursReadItem:
+      type: object
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+          description: As in GET …/payroll/employees, which has the name
+        filingId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        figuresAt:
+          type: string
+          format: date-time
+          description: When this version arrived
+        payslipOutdated:
+          type: boolean
+          description: "The month’s payslip is older than these hours: replace it"
+        figures:
+          $ref: "#/components/schemas/PayrollHoursFigures"
+        changed:
+          type: object
+          nullable: true
+          properties:
+            days:
+              type: number
+              nullable: true
+            minutes:
+              type: number
+              nullable: true
+            vacationDays:
+              type: number
+              nullable: true
+            vacationLeft:
+              type: number
+              nullable: true
+            sickDays:
+              type: number
+              nullable: true
+            sickLeft:
+              type: number
+              nullable: true
+            unpaidLeaveDays:
+              type: number
+              nullable: true
+            otherLeaveDays:
+              type: number
+              nullable: true
+            paidHolidayDays:
+              type: number
+              nullable: true
+            overtimeMinutes:
+              type: object
+              nullable: true
+              properties:
+                band1:
+                  type: integer
+                  minimum: 0
+                band2:
+                  type: integer
+                  minimum: 0
+                rest:
+                  type: integer
+                  minimum: 0
+              required:
+                - band1
+                - band2
+                - rest
+              additionalProperties: false
+              description: Null = not known
+          description: "The totals this version changed, each with the value it had; a null value was not known. Null: nothing changed since the first version this accountant had."
+      required:
+        - employeeId
+        - filingId
+        - version
+        - figuresAt
+        - payslipOutdated
+        - figures
+        - changed
+    PayrollHoursFigures:
+      type: object
+      properties:
+        amended:
+          type: boolean
+        days:
+          type: number
+          minimum: 0
+          maximum: 31
+          description: 0 to 31, at most two decimals
+        minutes:
+          type: integer
+          minimum: 0
+          description: The figure that counts; `perDay` adds up to it
+        perDay:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+                example: 2026-11-01
+                description: YYYY-MM-DD
+              minutes:
+                type: integer
+                minimum: 0
+                description: Up to 2880; more is 422 DAY_TOO_LONG
+              sessions:
+                type: array
+                nullable: true
+                items:
+                  type: object
+                  properties:
+                    start:
+                      type: string
+                      format: date-time
+                      example: 2026-11-01T08:02:00+02:00
+                    end:
+                      type: string
+                      format: date-time
+                      example: 2026-11-01T16:02:00+02:00
+                      description: After `start`; may be on the next day
+                    autoClosed:
+                      type: boolean
+                      description: "Nobody checked out: the end is not a real check-out"
+                  required:
+                    - start
+                    - end
+                    - autoClosed
+                  additionalProperties: false
+                minItems: 1
+                maxItems: 50
+                description: The shifts behind the day, in order; null = not known. Never checked against `minutes`.
+            required:
+              - date
+              - minutes
+              - sessions
+            additionalProperties: false
+          maxItems: 31
+        overtimeMinutes:
+          type: object
+          nullable: true
+          properties:
+            band1:
+              type: integer
+              minimum: 0
+            band2:
+              type: integer
+              minimum: 0
+            rest:
+              type: integer
+              minimum: 0
+          required:
+            - band1
+            - band2
+            - rest
+          additionalProperties: false
+          description: Null = not known
+        vacationDays:
+          type: number
+          minimum: 0
+          maximum: 31
+          description: 0 to 31, at most two decimals
+        vacationLeft:
+          type: number
+          nullable: true
+          minimum: -999
+          maximum: 999
+          description: −999 to 999, at most two decimals; null = not known
+        sickDays:
+          type: number
+          minimum: 0
+          maximum: 31
+          description: 0 to 31, at most two decimals
+        sickLeft:
+          type: number
+          nullable: true
+          minimum: -999
+          maximum: 999
+          description: −999 to 999, at most two decimals; null = not known
+        sickPeriods:
+          type: array
+          items:
+            type: object
+            properties:
+              from:
+                type: string
+                example: 2026-11-01
+                description: YYYY-MM-DD
+              to:
+                type: string
+                nullable: true
+                example: 2026-11-01
+                description: Null = goes on after the month
+              days:
+                type: number
+                minimum: 0
+                maximum: 31
+                description: This month’s
+            required:
+              - from
+              - to
+              - days
+            additionalProperties: false
+          maxItems: 31
+        unpaidLeaveDays:
+          type: number
+          minimum: 0
+          maximum: 31
+          description: 0 to 31, at most two decimals
+        otherLeaveDays:
+          type: number
+          minimum: 0
+          maximum: 31
+          description: 0 to 31, at most two decimals
+        paidHolidayDays:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 31
+          description: Null = not known
+      required:
+        - amended
+        - days
+        - minutes
+        - perDay
+        - overtimeMinutes
+        - vacationDays
+        - vacationLeft
+        - sickDays
+        - sickLeft
+        - sickPeriods
+        - unpaidLeaveDays
+        - otherLeaveDays
+        - paidHolidayDays
+    PayrollHoursHidden:
+      type: object
+      properties:
+        access:
+          type: string
+          enum:
+            - hidden
+        month:
+          type: string
+      required:
+        - access
+        - month
     PayrollMonthStatus:
       type: object
       properties:
@@ -53125,6 +53403,7 @@ components:
                   - quote_changes_asked
                   - quote_accepted
                   - allocation_hold
+                  - payroll_hours
                   - needs_receipt
                   - month_not_closed
                   - bill
@@ -53188,6 +53467,7 @@ components:
             - quote_changes_asked
             - quote_accepted
             - allocation_hold
+            - payroll_hours
             - needs_receipt
             - month_not_closed
             - bill
@@ -53268,6 +53548,7 @@ components:
                 - CHEQUE
                 - THREAD
                 - CUSTOMER
+                - PAYROLL_MONTH
             id:
               type: string
             params:
@@ -110989,6 +111270,58 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/payroll/hours:
+    get:
+      tags:
+        - Payroll
+      summary: The month of hours an HR app filed to you for this client
+      description: |-
+        Read only by somebody who works through the access the month was filed to, may open the client’s payroll, and has no role in the business. Checked on every request. `access` is `hidden`, with nothing else, for an owner, co-owner, bookkeeper or submitter of the business who is also its accountant. An empty `items` means nothing is filed to you for the month: an accountant who is new gets none until the app files it again. Employees who were not filed are not listed.
+
+        The figures are employees’ health data: show them, never store them. `Cache-Control: private, no-store`. Audited payroll.hours.viewed, once per person, client, month and UTC day. The business has no such route. MUT-2575 (ADR-780). Since 1.615.0-mut2575.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            example: 2026-11
+            description: YYYY-MM
+          required: true
+          description: YYYY-MM
+          name: month
+          in: query
+      responses:
+        "200":
+          description: The month, or `hidden`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollHoursAnswer"
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, not a client whose payroll you open, or off on this server (PAYROLL_HOURS)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `month` is not YYYY-MM"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/clients/payroll/month-status:
     get:
       tags:
@@ -111919,7 +112252,7 @@ paths:
       tags:
         - Waiting for you
       summary: Everything waiting for you across your client books (MUT-2542)
-      description: "For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its `client`. Empty for a person with neither. 404 while accountant access is off. `Cache-Control: private, no-store`. Since 1.591.0-mut2542."
+      description: "For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its `client`. Empty for a person with neither. MUT-2575 (since 1.615.0-mut2575): `payroll_hours`, one row per client and month of hours an HR app filed, while an employee in it has no payslip or one older than the hours; `opens` is `PAYROLL_MONTH` with the month (YYYY-MM) as `id`, `count` the employees. Left out for anyone who may not read those hours. 404 while accountant access is off. `Cache-Control: private, no-store`. Since 1.591.0-mut2542."
       security:
         - session: []
         - deviceSession: []

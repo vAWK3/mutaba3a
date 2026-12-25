@@ -4,6 +4,7 @@ import { setupLinkOrigin } from '../auth/account-setup.js';
 import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { FilePayrollHoursRequestSchema, HOURS_LIMITS, HoursFilingParamSchema, hoursIssues, HoursMonthParamSchema, HoursProfileParamSchema, PayrollAccountantListSchema, PayrollHoursFiledSchema, PayrollHoursFilingSchema, PayrollHoursMonthSchema } from '../payroll/hours/schemas.js';
+import type { HoursNotice } from '../payroll/hours/notice.js';
 import type { PayrollHoursService } from '../payroll/hours/service.js';
 import { partnerProfileCaller, type PartnerDoorOptions } from '../platform/partner-door.js';
 import { limiterFor } from '../rate-limit.js';
@@ -45,6 +46,8 @@ const ERRORS = {
 export interface PartnerPayrollOptions extends PartnerDoorOptions {
   service: PayrollHoursService;
   portalOrigin: string | undefined;
+  /** MUT-2575: tells the accountant the month arrived; never fails the filing. */
+  notice: HoursNotice;
 }
 
 export function partnerPayrollRoutes(options: PartnerPayrollOptions): OpenAPIHono<AppEnv> {
@@ -112,6 +115,7 @@ export function partnerPayrollRoutes(options: PartnerPayrollOptions): OpenAPIHon
         const count = filed.filter((f) => f.outcome === outcome).length;
         if (count > 0) events.emit('payroll_hours_received', { provider: call.provider.toLowerCase(), employees: bandOf(count), outcome });
       }
+      if (filed.some((f) => f.outcome !== 'unchanged')) await options.notice({ organization: call.organization, month, grantId: c.req.valid('json').accountantId.toLowerCase() }, call.now);
       return c.json({ month, items: filed }, 200);
     },
   );

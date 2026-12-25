@@ -10569,7 +10569,8 @@
         },
         "expense_returned": "أُعيد المصروف للتصحيح",
         "member_joined": "انضم أحدهم إلى «{client}»",
-        "period_taken": "استلمه المحاسب"
+        "period_taken": "استلمه المحاسب",
+        "payroll_hours_filed": "وصلت ساعات العمل عن {month}: {client}"
       }
     },
     "budget": {
@@ -11380,7 +11381,8 @@
         "inquiry": "أسئلة",
         "vat_ready": "كل شيء مكتمل",
         "vat_missing": "إيصالات ناقصة",
-        "client_invite": "لم يدخل بعد"
+        "client_invite": "لم يدخل بعد",
+        "payroll_hours": "ساعات بانتظار قسائم الرواتب"
       },
       "nothing": "لا شيء بانتظارك.",
       "allDone": "لا شيء هنا. اكتمل كل شيء.",

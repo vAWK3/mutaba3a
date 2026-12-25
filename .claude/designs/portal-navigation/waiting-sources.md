@@ -53,6 +53,7 @@ the plan and a client that office staff don't manage are never read, shown or co
 | D3 | VAT periods past their day with records missing (`vat_missing`) | VAT | Ask | Missing |
 | D4 | Invoices held by the Tax Authority (`allocation_hold`) | Documents | Decide | Missing |
 | D5 | Form 101s to check (`form_101`) | Check | Check | Missing |
+| D7 | A client's month of hours with an employee who has no payslip, or one older than the hours (`payroll_hours`, MUT-2575). One row per client and month, counting employees; only for who may read those hours (ADR-780 d2), behind `PAYROLL_HOURS` | Documents | Open the client's Payroll on that month | New |
 | D6 | Invited clients who have not signed in (`client_invite`) | Clients | Resend link | Missing |
 
 Confirming a VAT period inside the client's book is MUT-2543; D2 opens today's period drawer.

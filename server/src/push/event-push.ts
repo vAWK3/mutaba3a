@@ -36,9 +36,9 @@ import type { PushService } from './service.js';
  * MUT-2083 (ADR-631): before the decision, the four reminder kinds (`NOTIFICATION_REMINDER_KINDS`) are also stored as the
  * person's bell events, whatever the push's outcome: the bell lists what happened, and a skipped or dark push is still news.
  */
-export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'claude_review' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken'>;
+export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'claude_review' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken' | 'payroll_hours_filed'>;
 
-export type EventPushSkip = 'off' | 'moment_off' | 'no_person' | 'switch_off' | 'quiet_hours' | 'day_off' | 'outside_slot' | 'budget' | 'no_device';
+export type EventPushSkip = 'off' | 'moment_off' | 'no_person' | 'switch_off' | 'quiet_hours' | 'day_off' | 'outside_slot' | 'budget' | 'no_device' | 'repeat';
 export type EventPushResult = { status: 'sent' } | { status: 'failed' } | { status: 'skipped'; reason: EventPushSkip };
 
 interface EventSpec {
@@ -81,6 +81,8 @@ export const EVENT_PUSH: Readonly<Record<EventPushKind, EventSpec>> = {
   member_joined: { momentId: 'push.member_joined', replaces: null, nudge: false, mail: 'teamNotices' },
   // MUT-2519: the accountant took the period the owner handed over; news, under the accountant notices' switch.
   period_taken: { momentId: 'push.period_taken', replaces: null, nudge: false },
+  // MUT-2575: a client's month of hours arrived; news to the accountant, under the accountant notices' switch.
+  payroll_hours_filed: { momentId: 'push.payroll_hours_filed', replaces: null, nudge: false },
 };
 
 export interface EventPushInput {
@@ -98,6 +100,8 @@ export interface EventPushInput {
   collapseKey?: string;
   /** MUT-2525: the bell row of this `eventKey` takes this `subjectRef` and reads unread again. */
   replaceBell?: boolean;
+  /** MUT-2575: the bell row of this `eventKey` is the claim: already stored, nothing is sent (`repeat`), also for two sends at once. */
+  once?: boolean;
 }
 
 export interface EventPush {
@@ -161,21 +165,23 @@ export function createEventPush(deps: EventPushDeps): EventPush {
     return budget.push.day >= budget.push.perDay ? 'budget' : null;
   }
 
-  /** The bell's row for a reminder event: the profile and period from the push's ids, never a name or an amount. Best effort. */
-  async function recordBell(userId: string, kind: EventPushKind, input: EventPushInput, now: Date): Promise<void> {
-    if (!(NOTIFICATION_REMINDER_KINDS as readonly string[]).includes(kind)) return;
+  /** The bell's row for a reminder event: the profile and period from the push's ids, never a name or an amount. Best effort: whether it was new, null when it could not be stored. */
+  async function recordBell(userId: string, kind: EventPushKind, input: EventPushInput, now: Date): Promise<boolean | null> {
+    if (!(NOTIFICATION_REMINDER_KINDS as readonly string[]).includes(kind)) return true;
     try {
       const profileId = input.data?.profileId ?? null;
       const subjectRef = input.subjectRef ?? input.data?.periodKey ?? null;
-      await store.notifications.record({ userId, profileId, kind: kind as NotificationReminderKind, eventKey: input.eventKey, subjectRef, at: now, ...(input.replaceBell ? { replace: true } : {}) });
+      return await store.notifications.record({ userId, profileId, kind: kind as NotificationReminderKind, eventKey: input.eventKey, subjectRef, at: now, ...(input.replaceBell ? { replace: true } : {}) });
     } catch (err) {
       logger.warn({ err, event: 'notification_event_failed', kind }, 'bell event not stored');
+      return null;
     }
   }
 
   return {
     async send(userId, kind, input, now) {
-      await recordBell(userId, kind, input, now);
+      const recorded = await recordBell(userId, kind, input, now);
+      if (input.once && recorded !== true) return recorded === null ? { status: 'failed' } : { status: 'skipped', reason: 'repeat' };
       try {
         const reason = await decide(userId, kind, now);
         if (reason) {

@@ -1,3 +1,4 @@
+import type { HoursDesk } from './payroll/hours/desk.js';
 import { loggedServerEvents, type ServerEvents } from './analytics/server-events.js';
 import type { PasskeyServiceClient } from './identity/passkey-client.js';
 import type { TeamProfilesView } from './identity/team-profiles.js';
@@ -36,6 +37,8 @@ export interface ApiShellDependencies {
   ownerInvites?: boolean;
   /** MUT-992 (PAYROLL): whether /v1/me may name `payroll` in features. Absent = off (the portal's local mode). */
   payroll?: boolean;
+  /** MUT-2575 (PAYROLL_HOURS): /v1/me names `payroll_hours`, and the bell lists the months that arrived. Absent = off. */
+  payrollHoursDesk?: HoursDesk | null;
   /** MUT-1901 (FORM_101): whether /v1/me may name `form_101` (only beside `payroll`). Absent = off. */
   form101?: boolean;
   /** MUT-1903 (FORM_101_SIGNER=inApp): `form_101_sign_in_app` in /v1/me beside `form_101`. */
@@ -234,6 +237,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('accountantAccess', deps.accountantAccess ?? false);
     c.set('ownerInvites', deps.ownerInvites ?? false);
     c.set('payroll', deps.payroll ?? false);
+    c.set('payrollHoursDesk', deps.payrollHoursDesk ?? null);
     c.set('form101', deps.form101 ?? false);
     c.set('form101SignInApp', deps.form101SignInApp ?? false);
     c.set('clientIdentity', deps.clientIdentity ?? false);

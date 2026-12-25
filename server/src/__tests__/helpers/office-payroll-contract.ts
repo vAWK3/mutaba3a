@@ -29,6 +29,7 @@ const BODY: Readonly<Record<string, unknown>> = {
   'POST /employees/:employeeId/form-101/versions/:versionId/reject': { reason: 'No' },
 };
 const QUERY: Readonly<Record<string, string>> = {
+  'GET /hours': '?month=2026-11',
   'GET /employees/:employeeId/form-101/invitations': '?taxYear=2026',
   'DELETE /employees/:employeeId/form-101/invitations': '?taxYear=2026',
   'GET /employees/:employeeId/form-101': '?taxYear=2026',

@@ -13547,3 +13547,11 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - A month sent to another accountant carries no earlier figures: the new one never saw them.
 - The digest is keyed from `PAYROLL_PII_KEY`, like the seal. Changing that key makes filed months unreadable and the same figures read as other ones, so months must be filed again under a higher version.
 - The repository is refused to every principal by the store guard (`operator`), figures included; `payroll/hours/` runs beneath it and holds the readers' rule itself (`readers.ts`), which MUT-2575 uses.
+
+**As built (MUT-2575, 2026-12-25; API 1.615.0-mut2575): the accountant's side.**
+- One route opens figures, through `PayrollHoursService.open`: the client door first, then the role in the business (`hidden`, not even whether something is filed), then the readers' rule per access. The audit row (`payroll.hours.viewed`, the month only) is stored before the answer; if it can't be, no figure leaves. A month that holds nothing for the reader writes none.
+- A filed value that doesn't open is a 500, never a missing employee, which would read as "no hours yet".
+- The notice goes to whoever the client's alerts go to, if they may read the hours; when none of them may, to everyone who may. The bell row is the claim, so two calls at once tell once. A push held back by quiet hours, the switch or the daily limit is not sent later (ADR-531); the bell and Waiting have it.
+- The bell shows the row only while the person may still open that month, so it goes when their access ends or they join the business. A phone gets it only with `X-Mutaba3a-Notices: hours`.
+- In Waiting a payslip still being scanned counts as filed, one that failed the scan doesn't.
+- `payroll/hours/desk.ts` answers the bell and Waiting without the key to the figures.

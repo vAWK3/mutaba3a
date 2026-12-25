@@ -7,7 +7,7 @@ export type NotificationKind = 'message' | 'inquiry' | 'request' | 'reminder';
 
 /** Where a tap on the item goes; the client maps `type` to its screen. */
 export interface NotificationTarget {
-  type: 'thread' | 'request' | 'receipts' | 'period' | 'accountant' | 'document' | 'business_papers' | 'budget' | 'quote' | 'expense' | 'expense_queue' | 'people';
+  type: 'thread' | 'request' | 'receipts' | 'period' | 'accountant' | 'document' | 'business_papers' | 'budget' | 'quote' | 'expense' | 'expense_queue' | 'people' | 'payroll';
   threadId?: string;
   requestId?: string;
   profileId?: string;
@@ -16,6 +16,8 @@ export interface NotificationTarget {
   documentId?: string;
   /** MUT-2525: the one expense an `expense_decided` row opens; none when it stands for several. */
   expenseId?: string;
+  /** MUT-2575: the month (YYYY-MM) of the client's Payroll a `payroll_hours_filed` row opens. */
+  month?: string;
 }
 
 export interface NotificationItem {
@@ -23,7 +25,7 @@ export interface NotificationItem {
   id: string;
   kind: NotificationKind;
   /** For `reminder`: the server push it came from (ADR-531), so the client words it. */
-  reminderKind: 'receipts_ready' | 'receipts_asked' | 'period_ready' | 'accountant_accepted' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'budget_ready' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken' | null;
+  reminderKind: 'receipts_ready' | 'receipts_asked' | 'period_ready' | 'accountant_accepted' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'budget_ready' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken' | 'payroll_hours_filed' | null;
   profileId: string | null;
   profileName: string | null;
   /** A person's name (the accountant's, for accountant_accepted too: MUT-2084) or a period key; never an amount. */

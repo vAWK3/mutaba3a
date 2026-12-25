@@ -2,6 +2,7 @@ import { inquiryRecord, shortDate } from '../support/inquiry-words.js';
 import type { UserLocale } from '../repositories/ports.js';
 import { SUPPORT_CATEGORIES } from '../support/priority.js';
 import { SUPPORT_CATEGORY_LABEL } from '../email/templates/support-copy.js';
+import { monthName } from '../statements/pdf/model.js';
 import type { PushKind } from './ports.js';
 import { documentNumberLabel } from '../issuing/labels.js';
 import { PAPER_KINDS } from '../business-papers/papers.js';
@@ -120,6 +121,15 @@ const rtlSender = (n: Names) => (senderOf(n) ? `\u2068${senderOf(n)}\u2069` : ''
 /** A bare name in a bidi isolate. */
 const rtlName = (name: string) => `\u2068${name.trim()}\u2069`;
 
+/** MUT-2575: the client's name and the month, «تشرين الثاني 2026»; the line reads without either. */
+function hoursLine(locale: 'ar' | 'en' | 'he', v: Vars, n: Names): string {
+  const month = v.year && v.month ? monthName(`${v.year}-${String(v.month).padStart(2, '0')}`, locale) : null;
+  const client = n.client?.trim() ? (locale === 'en' ? n.client.trim() : rtlName(n.client)) : null;
+  if (locale === 'ar') return `وصلت ساعات العمل${month ? ` عن ${month}` : ''}${client ? `: ${client}` : ''}`;
+  if (locale === 'he') return `${client ? `${client}: ` : ''}התקבלו שעות העבודה${month ? ` לחודש ${month}` : ''}`;
+  return `${client ? `${client}: hours` : 'Hours'}${month ? ` for ${month}` : ''} are in`;
+}
+
 /** MUT-1563: «سؤال عن مصروف 12 كانون الأول», «… عن فاتورة ضريبية 1043»: the record as a push or a subject names it. */
 const inquiryBody = (locale: UserLocale, n: Names, lead: { ar: string; en: string; he: string }, withDate = true): string => {
   const record = inquiryRecord(locale, { kind: n.kind ?? 'expense', number: n.number || null });
@@ -200,6 +210,12 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>
     ar: () => ({ title: AR_TITLE, body: 'استلم محاسبك سجلات الفترة' }),
     en: () => ({ title: EN_TITLE, body: 'Your accountant took the period’s records' }),
     he: () => ({ title: HE_TITLE, body: 'רואה החשבון שלך קיבל את מסמכי התקופה' }),
+  },
+  // MUT-2575 (ADR-780; drafts until Basel approves): the client and the month, nothing of what was filed.
+  payroll_hours_filed: {
+    ar: (v, n) => ({ title: AR_TITLE, body: hoursLine('ar', v, n) }),
+    en: (v, n) => ({ title: EN_TITLE, body: hoursLine('en', v, n) }),
+    he: (v, n) => ({ title: HE_TITLE, body: hoursLine('he', v, n) }),
   },
   // MUT-1995 (ADR-563; copy MUT-1887): the employee's first name, `names.employee`; no name: the generic line.
   form101_sent: {

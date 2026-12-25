@@ -1,11 +1,12 @@
-import { useT } from '../../lib/i18n/core';
+import { useLanguage } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
+import { formatMonth } from '../format/ledger';
 import { isolate } from '../pages/sharing/sharingRules';
 import { isReminderKind, type NotificationItem } from './notificationRules';
 
 /** The row lines Basel approved (MUT-2061 copy, 2026-12-16); the accountant's name is the only data in them. The bell and News (MUT-2542) say the same. */
 export function useNotificationTitle(): (item: NotificationItem) => string {
-  const t = useT();
+  const { t, language } = useLanguage();
   const tp = useTp();
   return (item) => {
     const accountant = isolate(item.subject ?? '');
@@ -16,6 +17,8 @@ export function useNotificationTitle(): (item: NotificationItem) => string {
     if (item.reminderKind === 'approvals_waiting') return tp('hosted.notifications.reminder.approvals_waiting', item.count ?? 1);
     if (item.reminderKind === 'expense_decided') return item.decision === 'REJECTED' ? t('hosted.notifications.reminder.expense_returned') : tp('hosted.notifications.reminder.expense_approved', item.count ?? 1);
     // period_ready goes to the accountant: the client is the row's profile (Basel's line, 2026-12-16)
+    // MUT-2575: the client and the month (the subject, YYYY-MM)
+    if (item.reminderKind === 'payroll_hours_filed') return t('hosted.notifications.reminder.payroll_hours_filed', { client: isolate(item.profileName ?? ''), month: item.subject ? formatMonth(item.subject, language) : '' });
     if (isReminderKind(item.reminderKind)) return t(`hosted.notifications.reminder.${item.reminderKind}`, { accountant, quote: accountant, client: isolate(item.profileName ?? '') });
     return '';
   };

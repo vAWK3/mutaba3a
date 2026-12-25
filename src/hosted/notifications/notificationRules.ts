@@ -15,7 +15,7 @@ export type NotificationDestination =
   | null;
 
 /** The reminders the server pushes, worded as the push (ADR-531); an unknown kind from a newer server has no sentence. */
-const REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided', 'member_joined', 'period_taken'] as const;
+const REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided', 'member_joined', 'period_taken', 'payroll_hours_filed'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export const isReminderKind = (value: string | null): value is ReminderKind => REMINDER_KINDS.includes(value as ReminderKind);
@@ -63,6 +63,9 @@ export function destinationOf(item: NotificationItem, waiting = false): Notifica
     case 'expense':
       if (!profileId) return null;
       return { kind: 'page', to: `/p/${profileId}/expenses`, ...(target.expenseId ? { search: { expense: target.expenseId } } : {}) };
+    // MUT-2575: the client whose month of hours arrived; MUT-2576 opens their Payroll on `target.month`.
+    case 'payroll':
+      return profileId ? { kind: 'page', to: `/client-books/${profileId}` } : null;
     // MUT-2528: the business's settings, where its owners and members are listed.
     case 'people':
       return profileId ? { kind: 'page', to: profilePagePath(profileId, profileId) } : null;

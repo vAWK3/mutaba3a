@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type { IsoDate } from '../dates.js';
-import { decideHours, type FiledHours, type PayrollHoursRepository } from '../payroll/hours/records.js';
+import { decideHours, type FiledHours, type HoursWaitingRecord, type PayrollHoursRepository, type SealedHoursRecord } from '../payroll/hours/records.js';
 import { eventOf, stateOf, type HoursState } from '../payroll/hours/state.js';
 import type { IntegrationProvider } from './ports.js';
 import { recordPartnerEvents } from './prisma-partner-events.js';
@@ -35,6 +35,14 @@ const standing = (scanning: boolean, where: Prisma.Sql) => Prisma.sql`
     WHERE ${where}
   ) s
   WHERE s."payslipId" IS DISTINCT FROM s."announcedPayslipId" OR s."paidOn" IS DISTINCT FROM s."announcedPaidOn"`;
+
+/** Live employees' filings (`f`) with the live payslip (`p`) and its file (`a`). */
+const WITH_PAYSLIP = Prisma.sql`"payroll_hours_filings" f
+        JOIN "directory_employees" d ON d."id" = f."employeeId" AND d."deletedAt" IS NULL
+        LEFT JOIN "payslips" p ON p."employeeId" = f."employeeId" AND p."month" = f."month" AND p."organizationId" = f."organizationId" AND p."supersededAt" IS NULL AND p."withdrawnAt" IS NULL
+        LEFT JOIN "attachments" a ON a."id" = p."attachmentId" AND a."status" = 'READY' AND a."deletedAt" IS NULL`;
+/** `SealedHoursRecord.payslipAt`. */
+const payslipAt = (scanning: boolean) => Prisma.sql`CASE WHEN a."id" IS NULL OR (${scanning}::boolean AND a."scanStatus" IN ('INFECTED', 'FAILED')) THEN NULL ELSE p."uploadedAt" END`;
 
 interface StandingRow {
   id: string;
@@ -123,7 +131,41 @@ export function prismaPayrollHours(client: () => PrismaClient): PayrollHoursRepo
         return true;
       }),
 
-    sealedFor: (organizationId, month, grantId) =>
-      client().payrollHoursFiling.findMany({ where: { organizationId, month, grantId, employee: { deletedAt: null } }, orderBy: { employeeId: 'asc' }, select: { id: true, employeeId: true, version: true, figuresAt: true, figuresSealed: true } }),
+    sealedFor: (organizationId, month, grantId, scanning) =>
+      client().$queryRaw<SealedHoursRecord[]>`
+        SELECT f."id"::text AS "id", f."employeeId"::text AS "employeeId", f."version", f."figuresAt", f."figuresSealed", ${payslipAt(scanning)} AS "payslipAt"
+        FROM ${WITH_PAYSLIP}
+        WHERE f."organizationId" = ${organizationId}::uuid AND f."month" = ${month} AND f."grantId" = ${grantId}::uuid
+        ORDER BY f."employeeId"`,
+
+    filedTo: async (organizationId, month) => {
+      const rows = await client().payrollHoursFiling.findMany({ where: { organizationId, month, grantId: { not: null }, employee: { deletedAt: null } }, distinct: ['grantId'], orderBy: { grantId: 'asc' }, select: { grantId: true } });
+      return rows.map((r) => r.grantId!);
+    },
+
+    waiting: async ({ organizationIds, scanning }) =>
+      organizationIds.length === 0
+        ? []
+        : client().$queryRaw<HoursWaitingRecord[]>`
+            SELECT s."organizationId", s."month", s."grantId", count(*)::int AS "employees", min(s."figuresAt") AS "since" FROM (
+              SELECT f."organizationId"::text AS "organizationId", f."month", f."grantId"::text AS "grantId", f."figuresAt", ${payslipAt(scanning)} AS "payslipAt"
+              FROM ${WITH_PAYSLIP}
+              WHERE f."organizationId" = ANY(${[...organizationIds]}::uuid[]) AND f."grantId" IS NOT NULL
+            ) s
+            WHERE s."payslipAt" IS NULL OR s."payslipAt" < s."figuresAt"
+            GROUP BY 1, 2, 3 ORDER BY 5, 2, 3`,
+
+    recordView: ({ organizationId, month, userId, dayStart, at, audit }) =>
+      client().$transaction(async (tx) => {
+        // Two reads at once (two tabs) queue here, so the second one finds the first one's row.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`payroll-hours-view:${organizationId}:${month}:${userId}`}, 0))`;
+        const seen = await tx.auditEvent.findFirst({
+          where: { organizationId, entityType: audit.entityType, action: audit.action, actorId: userId, createdAt: { gte: dayStart }, metadata: { path: ['month'], equals: month } },
+          select: { id: true },
+        });
+        if (seen) return false;
+        await tx.auditEvent.createMany({ data: auditRows([audit], at) });
+        return true;
+      }),
   };
 }
