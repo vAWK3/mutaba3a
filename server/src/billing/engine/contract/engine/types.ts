@@ -103,6 +103,8 @@ export interface Line {
   taxMinor: number;
   totalMinor: number;
   currency: string;
+  /** The first charge at the full price, while the line is at its first-year price. */
+  later?: { on: Day } & Money;
 }
 /** A per-unit line in one month: the days of it the line was on, both included. */
 export interface CountedLine {
@@ -136,7 +138,10 @@ export interface LinePreview extends Price {
   currency: string;
   /** Today, or the day after the trial. */
   chargedOn: Day;
+  /** The first charge of a whole period. */
   nextFull: { on: Day } & Price;
+  /** The first charge at the full price, when what is charged before it is a first-year price. */
+  later?: { on: Day } & Price;
 }
 export interface Price { amountMinor: number; taxMinor?: number; totalMinor?: number }
 

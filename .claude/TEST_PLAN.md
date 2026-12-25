@@ -7344,4 +7344,5 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - `server/src/billing/engine/contract/__tests__/conformance.ts` is the platform's own suite, vendored: it runs over HTTP on the memory store (`conformance.test.ts`) and on Postgres (`prisma-engine.test.ts`, `test:db`).
 - `service.test.ts`: a lost answer, a crash after the money was taken, a held bill, a refused card, keys, another customer's card page. `stripe-collector.test.ts`: Stripe's SDK over a fake network; a lost answer at each step still pays once. `events.test.ts`: signature, retry, a service that is down. `facts.test.ts`: what a person's plan covers, and MTB3A's gates.
 - `server/src/__tests__/routes-billing-engine.test.ts`: the switch off and on, the job, the front door, the catalog's keys.
+- The first-year price is in the vendored suite (`a first-year price`): its last day through plan changes and restarts, monthly and yearly, and what a preview says of it.
 - Not covered: Stripe itself (test mode, before the switch is turned on).

@@ -67,6 +67,8 @@ export interface OrgState {
   counted: OwnLine[];
   /** Apps whose trial this organization has used. */
   trials: string[];
+  /** By app, the first day of its first plan with a first-year price. Ending and starting again keeps it. */
+  began: Record<string, Day>;
   /** From today's person plans and grants on every load; never stored here. */
   covered: ({ app: string; plan: string } & CoverTerms)[];
   granted: { key: string; limits?: Record<string, number> }[];
@@ -112,7 +114,7 @@ interface NewCharge { line: OwnLine; month: Month; amountMinor: number; currency
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 export const emptyState = (): State => ({ accounts: {}, orgs: {}, requests: {}, invites: {}, emails: {}, charges: {}, invoices: {}, events: [] });
-export const emptyOrg = (day: Day): OrgState => ({ day, links: [], lines: [], counted: [], trials: [], covered: [], granted: [], paused: false, hadLines: false, claims: {}, quantities: {}, version: 0, seen: '[]' });
+export const emptyOrg = (day: Day): OrgState => ({ day, links: [], lines: [], counted: [], trials: [], began: {}, covered: [], granted: [], paused: false, hadLines: false, claims: {}, quantities: {}, version: 0, seen: '[]' });
 export const chargeKey = (c: Pick<Charge, 'orgId' | 'line' | 'month'>): string => `${c.orgId}|${c.line}|${c.month}`;
 
 const lineOf = (c: Catalog, line: string): CatalogLine | null => c.apps.flatMap((a) => a.lines).find((l) => l.line === line) ?? null;
@@ -218,11 +220,28 @@ export class Ledger {
     if (!l) throw new EngineError('LINE_UNKNOWN');
     return l;
   }
-  /** A line keeps the price of the day it started. */
-  private price(l: Pick<OwnLine, 'line' | 'interval' | 'since'>, currency: string): number {
+  /** A line keeps the price row of the day it started. */
+  private row(l: Pick<OwnLine, 'line' | 'interval' | 'since'>, currency: string): Price {
     const p = priceAt(this.catalog, l.line, currency, l.interval, l.since);
     if (!p) throw new EngineError('NO_PRICE', { line: l.line });
-    return p.amountMinor;
+    return p;
+  }
+  /** What a period of the line that starts on `on` costs. */
+  private price(org: OrgState, l: Pick<OwnLine, 'line' | 'interval' | 'since'>, currency: string, on: Day): number {
+    const p = this.row(l, currency);
+    return p.firstYearMinor !== undefined && on < this.fullFrom(org, l) ? p.firstYearMinor : p.amountMinor;
+  }
+  /** The first period at the full price starts here: the first month that begins after twelve whole months, or a year's renewal. */
+  private fullFrom(org: OrgState, l: Pick<OwnLine, 'line' | 'interval' | 'since'>): Day {
+    const began = org.began[appOf(l.line)] ?? l.since;
+    return firstOf(addMonths(monthOf(began), l.interval === 'year' || began.endsWith('-01') ? 12 : 13));
+  }
+  /** The first charge at the full price, for a line that is at its first-year price in the period from `on`. */
+  private later(org: OrgState, l: OwnLine, currency: string, on: Day): { on: Day; amountMinor: number } | null {
+    const p = this.row(l, currency);
+    if (this.price(org, l, currency, on) === p.amountMinor) return null;
+    const from = l.interval === 'month' ? this.fullFrom(org, l) : firstOf(addMonths(monthOf((l.paid ?? this.coverage(l, on).period).to), 1));
+    return l.endsAt !== undefined && l.endsAt < from ? null : { on: this.chargeDayOf(monthOf(from)), amountMinor: p.amountMinor };
   }
   private taxOf(amountMinor: number, account: BillingAccount | undefined): number {
     return Math.round((amountMinor * (this.rules.vat[account?.billTo.address.country ?? ''] ?? 0)) / 100);
@@ -264,7 +283,7 @@ export class Ledger {
     const { period, share: part } = this.coverage(l, from);
     const link = this.payerFor(org, monthOf(from));
     const currency = (link && this.s.accounts[link.accountId]?.currency) ?? this.currencyOf(org);
-    this.charge(orgId, { line: l, month: monthOf(from), amountMinor: Math.round(this.price(l, currency) * part), currency }, day);
+    this.charge(orgId, { line: l, month: monthOf(from), amountMinor: Math.round(this.price(org, l, currency, from) * part), currency }, day);
     l.paid = period;
   }
   /** Every flat line whose paid days have run out, for this month. `from`: only the days from it (service was off before). */
@@ -344,10 +363,10 @@ export class Ledger {
     for (const c of this.openCharges(orgId)) {
       const old = c.invoiceId ? this.s.invoices[c.invoiceId] : undefined;
       if (c.currency !== account.currency) {
-        const l = this.org(orgId).lines.find((x) => x.line === c.line);
+        const org = this.org(orgId), l = org.lines.find((x) => x.line === c.line), on = firstOf(c.month);
         if (!l) throw new EngineError('NO_PRICE', { line: c.line });
-        c.amountMinor = Math.round((c.amountMinor * this.price(l, account.currency)) / this.price(l, c.currency));
-        if (c.unitMinor !== undefined) c.unitMinor = this.price(l, account.currency);
+        c.amountMinor = Math.round((c.amountMinor * this.price(org, l, account.currency, on)) / this.price(org, l, c.currency, on));
+        if (c.unitMinor !== undefined) c.unitMinor = this.price(org, l, account.currency, on);
         c.currency = account.currency;
       }
       c.accountId = account.id;
@@ -498,7 +517,7 @@ export class Ledger {
     const current = this.linkOn(org, today);
     const open = this.openCharges(orgId);
     if (org.lines.length && account.paymentMethod === null) throw new EngineError('NO_PAYMENT_METHOD');
-    for (const l of org.lines) this.price(l, account.currency);
+    for (const l of org.lines) this.row(l, account.currency);
     // A payer is chosen: how the last request ended is no longer news.
     delete org.denied;
     for (const r of Object.values(this.s.requests)) if (r.orgId === orgId && this.ranOut(r)) delete this.s.requests[r.id];
@@ -737,7 +756,11 @@ export class Ledger {
     const interval = c.kind === 'per_unit' ? 'month' : (current?.interval ?? w.interval ?? 'month');
     if (current && w.interval !== undefined && w.interval !== interval) throw new EngineError('INTERVAL_KEPT');
     const line: OwnLine = { line: c.line, ...(c.plan ? { plan: c.plan } : {}), kind: c.kind, interval, since: day };
-    const price = this.price(line, account.currency);
+    // Whoever already has a plan began on its first day; a plan that was dropped before its first day began nothing.
+    if (c.plan && this.row(line, account.currency).firstYearMinor !== undefined && !(org.began[app]! <= today) && !(current && org.began[app])) {
+      org.began[app] = current?.since ?? (c.trialDays && !org.trials.includes(app) ? addDays(day, c.trialDays) : day);
+    }
+    const price = this.price(org, line, account.currency, day);
     if (this.missing(org, c)) throw new EngineError('LINE_REQUIRES', { line: c.requires![0]!, lines: c.requires! });
     org.hadLines = true;
 
@@ -747,8 +770,8 @@ export class Ledger {
       if (trialing(current, today)) {
         if (current.trialEndsOn) line.trialEndsOn = current.trialEndsOn;
         org.lines = org.lines.filter((l) => l !== current);
-      } else if (startOn === undefined && price > this.price(current, account.currency)) {
-        this.upgrade(orgId, current, line, price, account, today);
+      } else if (startOn === undefined && price > this.price(org, current, account.currency, day)) {
+        this.upgrade(orgId, org, current, line, price, account, today);
         org.lines = org.lines.filter((l) => l !== current);
       } else {
         current.endsAt = this.periodEnd(current, today);
@@ -769,10 +792,10 @@ export class Ledger {
     }
   }
   /** A bigger plan starts now: the new price for the days left, less the old one's for the same days. The renewal day stays. */
-  private upgrade(orgId: string, from: OwnLine, to: OwnLine, price: number, account: Account, today: Day): void {
+  private upgrade(orgId: string, org: OrgState, from: OwnLine, to: OwnLine, price: number, account: Account, today: Day): void {
     const paid = from.paid && from.paid.to >= today ? from.paid : null;
     const left = paid ? this.leftOf(from, paid, today) : share(today, periodOf(today));
-    const credit = paid ? Math.round(this.price(from, account.currency) * left) : 0;
+    const credit = paid ? Math.round(this.price(org, from, account.currency, paid.from) * left) : 0;
     this.charge(orgId, { line: to, month: monthOf(today), amountMinor: Math.max(0, Math.round(price * left) - credit), currency: account.currency }, today);
     to.paid = { from: today, to: paid?.to ?? periodOf(today).to };
     if (this.openCharges(orgId).length) throw new EngineError('PAYMENT_FAILED');
@@ -826,14 +849,16 @@ export class Ledger {
         const had = new Set(Object.keys(this.s.charges));
         this.addLine(orgId, w);
         const line = org.lines.find((l) => l.line === w.line)!;
-        const price = this.price(line, account.currency);
+        const price = this.price(org, line, account.currency, line.since);
         const money = (amountMinor: number) => (nobody ? { amountMinor } : withTotal(amountMinor, this.taxOf(amountMinor, account)));
         const made = Object.entries(this.s.charges).find(([k]) => !had.has(k))?.[1];
         if (line.kind === 'per_unit') return { currency: account.currency, chargedOn: this.chargeDayOf(addMonths(monthOf(line.since), 1)), ...money(0), nextFull: { on: this.chargeDayOf(addMonths(monthOf(line.since), 1)), ...money(price) } };
         const starts = line.trialEndsOn ? addDays(line.trialEndsOn, 1) : line.since;
         const covered = line.paid ?? this.coverage(line, starts).period;
+        const later = this.later(org, line, account.currency, starts);
         const first = made?.amountMinor ?? (line.paid ? 0 : Math.round(price * this.coverage(line, starts).share));
-        return { currency: account.currency, chargedOn: made ? today : starts > today && line.trialEndsOn === undefined ? this.chargeDayOf(monthOf(starts)) : starts, ...money(first), nextFull: { on: this.chargeDayOf(addMonths(monthOf(covered.to), 1)), ...money(price) } };
+        return { currency: account.currency, chargedOn: made ? today : starts > today && line.trialEndsOn === undefined ? this.chargeDayOf(monthOf(starts)) : starts, ...money(first), nextFull: { on: this.chargeDayOf(addMonths(monthOf(covered.to), 1)), ...money(this.price(org, line, account.currency, addDays(covered.to, 1))) },
+          ...(later ? { later: { on: later.on, ...money(later.amountMinor) } } : {}) };
       } finally {
         this.s = before;
       }
@@ -866,7 +891,7 @@ export class Ledger {
       if (charged) {
         const link = this.payerFor(org, month);
         const currency = (link && this.s.accounts[link.accountId]?.currency) ?? this.currencyOf(org);
-        const unitMinor = this.price(l, currency);
+        const unitMinor = this.price(org, l, currency, firstOf(month));
         this.charge(orgId, { line: l, month, amountMinor: units * unitMinor, currency, counted: { quantity: units, unitMinor, ...this.daysOn(l, month), ...(b.through !== undefined ? { through: b.through } : {}) } }, today);
       }
       return { line: id, month, quantity: b.quantity, charged };
@@ -919,13 +944,15 @@ export class Ledger {
     const grace = this.inGrace(org, today);
     const lines = org.lines.map((l): Line => {
       const c = this.cat(l.line);
-      const amountMinor = this.price(l, currency);
+      const on = l.since > today ? l.since : l.paid?.from ?? today;
+      const amountMinor = this.price(org, l, currency, on), later = this.later(org, l, currency, on);
       const n = l.kind === 'per_unit' ? this.lastCount(org, l.line) : undefined;
       return {
         line: l.line, app: appOf(l.line), ...(l.plan ? { plan: l.plan } : {}), kind: l.kind, ...(c.unit ? { unit: c.unit } : {}), interval: l.interval,
         status: l.since > today ? 'scheduled' : trialing(l, today) ? 'trialing' : 'active', since: l.since,
         ...(l.trialEndsOn && trialing(l, today) ? { trialEndsOn: l.trialEndsOn } : {}), ...(l.endsAt ? { endsAt: l.endsAt } : l.since <= today ? { canEndOn: this.periodEnd(l, today) } : {}), ...(n !== undefined ? { quantity: n } : {}),
         ...withTotal(amountMinor, this.taxOf(amountMinor, account)), currency,
+        ...(later ? { later: { on: later.on, ...withTotal(later.amountMinor, this.taxOf(later.amountMinor, account)) } } : {}),
       };
     });
     const request = Object.values(this.s.requests).find((r) => r.orgId === orgId && this.pending(r));
@@ -951,7 +978,7 @@ export class Ledger {
   }
   private nextCharge(org: OrgState, today: Day): Subscription['nextCharge'] {
     if (org.paused || org.pastDue) return undefined;
-    const due = org.lines.flatMap((l): { on: Day; amount: number; line?: OwnLine; counted: boolean; month: Month }[] => {
+    const due = org.lines.flatMap((l): { on: Day; amount: number; from?: Day; line?: OwnLine; counted: boolean; month: Month }[] => {
       if (l.kind === 'per_unit') {
         const last = addMonths(monthOf(today), -1);
         const month = today <= this.chargeDayOf(monthOf(today)) && l.since <= lastOf(last) && !org.quantities[`${l.line}|${last}`] ? monthOf(today) : addMonths([monthOf(today), monthOf(l.since)].sort().at(-1)!, 1);
@@ -960,7 +987,7 @@ export class Ledger {
       const from = l.paid ? addDays(l.paid.to, 1) : l.trialEndsOn ? addDays(l.trialEndsOn, 1) : [l.since, periodOf(today).from].sort().at(-1)!;
       if (l.endsAt !== undefined && l.endsAt < from) return [];
       const month = monthOf(from);
-      return [{ on: !l.paid && l.trialEndsOn ? from : [this.chargeDayOf(month), today].sort().at(-1)!, amount: this.coverage(l, from).share, line: l, counted: false, month }];
+      return [{ on: !l.paid && l.trialEndsOn ? from : [this.chargeDayOf(month), today].sort().at(-1)!, amount: this.coverage(l, from).share, from, line: l, counted: false, month }];
     });
     if (!due.length) return undefined;
     const on = due.map((d) => d.on).sort()[0]!;
@@ -968,7 +995,7 @@ export class Ledger {
     const link = this.payerFor(org, same[0]!.month) ?? org.links.at(-1);
     const account = this.s.accounts[link?.accountId ?? ''];
     const currency = account?.currency ?? 'ILS';
-    const amounts = same.flatMap((d) => (d.line ? [Math.round(this.price(d.line, currency) * d.amount)] : []));
+    const amounts = same.flatMap((d) => (d.line && d.from ? [Math.round(this.price(org, d.line, currency, d.from) * d.amount)] : []));
     return { on, currency, ...withTotal(sum(amounts), sum(amounts.map((a) => this.taxOf(a, account)))), countedLines: same.some((d) => d.counted) };
   }
 

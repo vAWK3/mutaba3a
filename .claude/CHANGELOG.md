@@ -1,3 +1,9 @@
+## 2026-12-25 - Barmajiyat's billing engine: a lower price in the first year (MUT-2571, BAR-207, ADR-784 d11)
+- Why: Makhzan's plans are 20% off in a business's first year (Basel).
+- Changed: contract 0.7.0. A price row may have `firstYearMinor`; a line and a preview answer `later`, the first charge at the full price. Makhzan's prices are up, to cover signatures. ADR-786 d3: no tax outside Israel (Basel).
+- No migration: the day the year began is in the organization's stored state. Off, as the engine is.
+- Files: `server/src/billing/engine/{ledger.ts,prisma-store.ts,contract/**}`.
+
 ## 2026-12-25 - Decisions: one core with a jurisdiction layer per organization, and a payment provider per jurisdiction (ADR-785, ADR-786; BAR-216, MUT-2639, MUT-2640)
 - Why: Basel's suite rule of 2026-12-25. An organization's own billing address selects its layer (Israel is the only one); any other country gets core rules and can issue. Billing has three roles (sold-to, bill-to, payer), and a table per jurisdiction names the provider, seller and invoice issuer, with Stripe as the default.
 - Changed: decisions only, nothing built. ADR-785 overrides ADR-287 d1 and d4; ADR-786 overrides ADR-288 d1 and d4 and ADR-604 d1 in part, amends ADR-784 (the engine: bill-to on the bill, provider-neutral records), and records the 2026-12-18 Israeli billing decision. MUT-2417, MUT-2418 and MUT-2420 are reworded from "the profile's address country" to the billing address.
