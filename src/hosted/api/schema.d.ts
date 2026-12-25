@@ -12849,7 +12849,7 @@ export interface paths {
         get?: never;
         /**
          * Say where one of your matters opens (MUT-2612)
-         * @description ADR-791. MTB3A shows "Open in Malafat" on a matter only once this is set. Idempotent; audited. Since 1.626.0-mut2612.
+         * @description ADR-792. MTB3A shows "Open in Malafat" on a matter only once this is set. Idempotent; audited. Since 1.627.0-mut2612.
          */
         put: {
             parameters: {
@@ -19582,7 +19582,7 @@ export interface paths {
                     /** @description Opaque `nextCursor` from the previous page. */
                     cursor?: string;
                     status?: components["schemas"]["EntityStatus"];
-                    /** @description MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. MUT-2612 (since 1.626.0-mut2612): projects = not a Malafat matter; malafat = Malafat matters. Malafat's key only ever lists matters. */
+                    /** @description MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. MUT-2612 (since 1.627.0-mut2612): projects = not a Malafat matter; malafat = Malafat matters. Malafat's key only ever lists matters. */
                     kind?: "matters" | "all" | "no-customer" | "projects" | "malafat";
                     customerId?: string;
                     currency?: components["schemas"]["Currency"];
@@ -20185,7 +20185,7 @@ export interface paths {
         };
         /**
          * Malafat matters with their fee, collected, to collect and expenses
-         * @description MUT-2612 (ADR-791). Every matter of the profile (active and archived) with its figures per currency, never summed. `state` null = this profile has no matters and the list is empty. `url` opens the matter in Malafat: only while connected, on a matter Malafat has, once Malafat sent its address. Since 1.626.0-mut2612.
+         * @description MUT-2612 (ADR-792). Every matter of the profile (active and archived) with its figures per currency, never summed. `state` null = this profile has no matters and the list is empty. `url` opens the matter in Malafat: only while connected, on a matter Malafat has, once Malafat sent its address. Since 1.627.0-mut2612.
          */
         get: {
             parameters: {
@@ -65859,7 +65859,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/operator/accounts/{userId}/features/{feature}": {
+    "/v1/operator/accounts/{userId}/features/{feature}/state": {
         parameters: {
             query?: never;
             header?: never;
@@ -65867,7 +65867,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Turn a feature on for the person, your own account included (idempotent; a second grant keeps the first grantedAt) (MUT-462, MUT-527) */
+        /**
+         * Turn a feature on or off for the person, with why, your own account included (MUT-462, MUT-527, MUT-2621)
+         * @description Off: where the feature is open to everyone, it is turned off for this person and every one of its routes answers them as if it were off; otherwise their grant is removed. On: lifts that, and grants it where it is not open to everyone. No data is deleted. Audited with the reason. Idempotent. Agent access off disconnects every agent.
+         */
         put: {
             parameters: {
                 query?: never;
@@ -65878,15 +65881,19 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorFeatureStateRequest"];
+                };
+            };
             responses: {
-                /** @description The flag is on */
+                /** @description The switch now; `changed` false when it already was */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["FeatureGrantResponse"];
+                        "application/json": components["schemas"]["OperatorFeatureStateResponse"];
                     };
                 };
                 /** @description Not signed in */
@@ -65916,7 +65923,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT: details.reason USER_PENDING_REVIEW (a flag for a waiting signup) */
+                /** @description CONFLICT: details.reason USER_PENDING_REVIEW (a waiting signup) or TURNED_OFF_BY_PERSON (their own Claude switch) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -65937,75 +65944,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Turn a feature off for the person, your own account included (idempotent); agent access off disconnects every agent (MUT-462, MUT-527) */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    userId: string;
-                    feature: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The flag is off */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["FeatureRevokeResponse"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description Not an operator, or NOT_FOUND with details.reason ACCOUNT_NOT_FOUND: no such account */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description CONFLICT: details.reason USER_PENDING_REVIEW (a flag for a waiting signup) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description Unknown feature (VALIDATION_FAILED, details.field feature) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-            };
-        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -92069,7 +92008,7 @@ export interface components {
             business: boolean;
             managedInMalafat: boolean;
             moneyInMtb3a: boolean;
-            /** @description MUT-2612. Additive since 1.626.0-mut2612. */
+            /** @description MUT-2612. Additive since 1.627.0-mut2612. */
             matters: {
                 /** @enum {string} */
                 state: "CONNECTED" | "DISCONNECTED";
@@ -98083,7 +98022,7 @@ export interface components {
             endOn: string | null;
             /** @description MUT-1456. Additive since 1.329.0-mut1456. */
             notes: string | null;
-            /** @description MUT-2612 (ADR-791): a Malafat matter; false = a project. A matter with no MALAFAT externalReference is not in Malafat yet. Additive since 1.626.0-mut2612. */
+            /** @description MUT-2612 (ADR-792): a Malafat matter; false = a project. A matter with no MALAFAT externalReference is not in Malafat yet. Additive since 1.627.0-mut2612. */
             isMatter: boolean;
             externalReference: components["schemas"]["ExternalReference"];
             version: number;
@@ -109387,6 +109326,16 @@ export interface components {
             activeSessionCount: number;
             agentGrantCount: number;
             availableFeatures: string[];
+            featureStates: {
+                feature: string;
+                on: boolean;
+                /** @enum {string} */
+                why: "everyone" | "them" | "turned_off" | "turned_off_by_them" | "not_given" | "unavailable";
+                everyone: boolean;
+                /** Format: date-time */
+                since: string | null;
+                reason: string | null;
+            }[];
             profiles: {
                 /** Format: uuid */
                 id: string;
@@ -109492,6 +109441,16 @@ export interface components {
         RevokeEntitlementGrantResponse: {
             grant: components["schemas"]["EntitlementGrant"];
             revoked: boolean;
+        };
+        OperatorFeatureStateResponse: {
+            feature: string;
+            on: boolean;
+            changed: boolean;
+        };
+        OperatorFeatureStateRequest: {
+            on: boolean;
+            /** @description Why, kept with the row and in the audit log. */
+            reason: string;
         };
         OperatorMoneyOwner: {
             /** Format: uuid */

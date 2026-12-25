@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GRANTABLE_FEATURES, SERVER_ONLY_GRANTS } from '../feature-grants.js';
-import { FEATURES } from '../features.js';
+import { featureOfOffKey, FEATURES, offKey, type Feature } from '../features.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { ADMIN, businessOf, idem, issuingHarness, json, person, read, SAME_ORIGIN, type AccountantHarness } from './helpers/accountants.js';
 
@@ -14,6 +14,7 @@ const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: '
 const LINES = [{ description: 'Website', kind: 'SERVICE', quantity: '1', unitPrice: '4000.00' }];
 /** The features a client reads in /v1/me (the server-only grants are never named there). */
 const CLIENT_FEATURES = GRANTABLE_FEATURES.filter((f) => !(SERVER_ONLY_GRANTS as readonly string[]).includes(f));
+const CLIENT_OFF: Feature[] = ['saved_items', 'budget', 'customer_reminders', 'business_papers', 'repeat_documents', 'contact_import', 'list_export', 'how_to_pay', 'quote_accept', 'portal_nav'];
 const ALL_ON = { savedItems: true, customerReminders: true, quoteAccept: true, businessPapers: true, repeatDocuments: true, contactImport: true, listExport: true, howToPay: true, budget: true, portalNav: true };
 
 function harness(flagsOn: boolean): AccountantHarness {
@@ -57,7 +58,7 @@ async function owner(h: AccountantHarness, name: string) {
     repeat_documents_of_document: await status('GET', `/v1/issued-documents/${(await issueQuote()).id}/repeat`),
   });
   const link = (id: string) => h.app.request(`/v1/issued-documents/${id}/accept-link`, { method: 'POST', headers: on });
-  return { userId: p.userId, profileId, features, doors, issueQuote, link };
+  return { userId: p.userId, profileId, on, features, doors, issueQuote, link };
 }
 
 const grant = (h: AccountantHarness, userId: string, feature: string, method = 'PUT') => h.app.request(`/admin/v1/users/${userId}/features/${feature}`, { method, headers: ADMIN });
@@ -107,6 +108,35 @@ describe('epic MUT-2005 features: flag or the person’s grant', () => {
     const features = await b.features();
     for (const f of CLIENT_FEATURES) expect(features).toContain(f);
     for (const [feature, code] of Object.entries(await b.doors())) expect([feature, code === 404]).toEqual([feature, false]);
+  });
+
+  // MUT-2621: the operator's off for one person, with every switch on.
+  it('turned off for one person: every one of their routes is closed, their data stays, and others keep it', async () => {
+    const h = harness(true);
+    const a = await owner(h, 'Basel');
+    const b = await owner(h, 'Other');
+    const saved = await h.app.request('/v1/saved-items', json({ names: { en: 'Website' }, kind: 'SERVICE', unitPrice: '100.00', currency: 'ILS', pricesIncludeVat: true, vatExempt: false }, { ...a.on, ...idem() }));
+    expect(saved.status).toBe(201);
+    const url = (await read(await a.link((await a.issueQuote()).id))).url as string;
+    expect((await view(h, url)).status).toBe(200);
+    const off = CLIENT_OFF;
+    const turn = (on: boolean, feature: Feature) =>
+      on
+        ? h.store.features.revoke({ userId: a.userId, feature: offKey(feature), at: new Date(), audit: [] })
+        : h.store.features.turnOff({ userId: a.userId, feature: offKey(feature), by: 'operator', reason: 'Test', at: new Date(), audit: [] });
+    for (const f of off) await turn(false, f);
+
+    for (const [door, code] of Object.entries(await a.doors())) expect([door, code]).toEqual([door, 404]);
+    const features = await a.features();
+    for (const f of off) expect(features).not.toContain(f);
+    expect(features.filter((f) => featureOfOffKey(f) !== null)).toEqual([]);
+    expect((await view(h, url)).status).toBe(404);
+    for (const [door, code] of Object.entries(await b.doors())) expect([door, code === 404]).toEqual([door, false]);
+
+    for (const f of off) await turn(true, f);
+    for (const [door, code] of Object.entries(await a.doors())) expect([door, code === 404]).toEqual([door, false]);
+    expect((await read(await h.app.request('/v1/saved-items', { headers: a.on }))).items).toHaveLength(1);
+    expect((await view(h, url)).status).toBe(200);
   });
 
   it('a quote_accept grant needs QUOTES on', async () => {

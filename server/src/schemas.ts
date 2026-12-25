@@ -188,7 +188,7 @@ export const BindIntegrationResponseSchema = z
   })
   .openapi('BindIntegrationResponse');
 
-/** MUT-2612 (ADR-791): where one matter opens in Malafat. */
+/** MUT-2612 (ADR-792): where one matter opens in Malafat. */
 export const MatterLinkRequestSchema = z
   .object({
     template: z
@@ -1734,7 +1734,7 @@ export const HostedProfileSchema = z
     managedInMalafat: z.boolean(),
     /** MUT-1899 (ADR-662): a Malafat-synced profile whose money MTB3A owns (the operator's per-profile switch): the portal offers income, clients and matters reads there. Additive since 1.479.0-mut1899. */
     moneyInMtb3a: z.boolean(),
-    /** MUT-2612 (ADR-791): Malafat's matters on this profile; null = none, and the client never says "matter" for them. */
+    /** MUT-2612 (ADR-792): Malafat's matters on this profile; null = none, and the client never says "matter" for them. */
     matters: z
       .object({
         state: z.enum(['CONNECTED', 'DISCONNECTED']),
@@ -1742,7 +1742,7 @@ export const HostedProfileSchema = z
         canCreate: z.boolean().openapi({ description: 'A new matter may be made here (POST /v1/projects with isMatter).' }),
       })
       .nullable()
-      .openapi({ description: 'MUT-2612. Additive since 1.626.0-mut2612.' }),
+      .openapi({ description: 'MUT-2612. Additive since 1.627.0-mut2612.' }),
     /** MUT-300: the caller's role while `firm` is true; null otherwise. Additive since 1.41.0-mut300. MUT-305 (R1): also on a firm whose members Malafat syncs, since roles apply there. */
     role: MembershipRoleSchema.nullable(),
     /** MUT-307: a submitter's expense waits for approval here (the owner's switch; MUT-960: a per-profile setting). Additive since 1.290.0-mut307. */
@@ -2655,6 +2655,14 @@ export const OperatorMarkResponseSchema = z
 export const FeatureRevokeResponseSchema = z
   .object({ feature: z.string(), /** False when it was already off. */ revoked: z.boolean() })
   .openapi('FeatureRevokeResponse');
+
+export const OperatorFeatureStateRequestSchema = z
+  .object({ on: z.boolean(), reason: z.string().trim().min(1).max(500).openapi({ description: 'Why, kept with the row and in the audit log.' }) })
+  .openapi('OperatorFeatureStateRequest');
+
+export const OperatorFeatureStateResponseSchema = z
+  .object({ feature: z.string(), on: z.boolean(), changed: z.boolean() })
+  .openapi('OperatorFeatureStateResponse');
 
 export const FeatureHoldersSchema = z
   .object({
@@ -3610,6 +3618,18 @@ export const OperatorAccountSchema = UserSummarySchema.extend({
   agentGrantCount: z.number().int().min(0),
   /** MUT-462 (15A): every flag there is (features.ts), so the console lists them without a copy of its own. */
   availableFeatures: z.array(z.string()),
+  /** MUT-2621: each listed feature for this person: whether it is really on, and why. */
+  featureStates: z.array(
+    z.object({
+      feature: z.string(),
+      on: z.boolean(),
+      why: z.enum(['everyone', 'them', 'turned_off', 'turned_off_by_them', 'not_given', 'unavailable']),
+      everyone: z.boolean(),
+      /** When it was turned off for them. */
+      since: z.string().datetime().nullable(),
+      reason: z.string().nullable(),
+    }),
+  ),
   profiles: z.array(
     z.object({
       id: z.string().uuid(),
@@ -4098,7 +4118,7 @@ export const ProjectSchema = z
     startOn: IsoDateSchema.nullable().openapi({ description: 'MUT-1456: informational; no entry joins by date. Additive since 1.329.0-mut1456.' }),
     endOn: IsoDateSchema.nullable().openapi({ description: 'MUT-1456: informational, never before startOn. Additive since 1.329.0-mut1456.' }),
     notes: z.string().nullable().openapi({ description: 'MUT-1456. Additive since 1.329.0-mut1456.' }),
-    isMatter: z.boolean().openapi({ description: "MUT-2612 (ADR-791): a Malafat matter; false = a project. A matter with no MALAFAT externalReference is not in Malafat yet. Additive since 1.626.0-mut2612." }),
+    isMatter: z.boolean().openapi({ description: "MUT-2612 (ADR-792): a Malafat matter; false = a project. A matter with no MALAFAT externalReference is not in Malafat yet. Additive since 1.627.0-mut2612." }),
     externalReference: ExternalReferenceSchema.nullable(),
     version: z.number().int().min(1),
     createdAt: z.string().datetime(),
@@ -4120,7 +4140,7 @@ export const CreateProjectRequestSchema = z
     endOn: IsoDateSchema.optional(),
     notes: projectNotes.optional(),
     externalReference: ExternalReferenceSchema.optional(),
-    /** MUT-2612 (ADR-791): a person makes a matter for Malafat (needs a customer; a profile connected to Malafat whose money MTB3A owns, else 422 MATTERS_UNAVAILABLE). Malafat's key always makes matters. Since 1.626.0-mut2612. */
+    /** MUT-2612 (ADR-792): a person makes a matter for Malafat (needs a customer; a profile connected to Malafat whose money MTB3A owns, else 422 MATTERS_UNAVAILABLE). Malafat's key always makes matters. Since 1.627.0-mut2612. */
     isMatter: z.boolean().optional(),
     /** MUT-1899 (ADR-662 d3): with `externalReference`, on a profile whose money MTB3A owns: adopt this existing entity instead of creating one (409 ALREADY_LINKED when it has a Malafat reference; 422 LINK_NOT_ALLOWED elsewhere). An API key only. Since 1.480.0-mut1899. */
     linkTo: z.string().uuid().optional(),
@@ -4200,14 +4220,14 @@ export const ListProjectsQuerySchema = z.object({
    * MUT-1456 (ADR-475): matters (default) = projects with a customer and a currency, the list Malafat and phone builds
    * before projects read; all = every project; no-customer = only projects with no customer.
    */
-  kind: z.enum(['matters', 'all', 'no-customer', 'projects', 'malafat']).default('matters').openapi({ description: "MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. MUT-2612 (since 1.626.0-mut2612): projects = not a Malafat matter; malafat = Malafat matters. Malafat's key only ever lists matters." }),
+  kind: z.enum(['matters', 'all', 'no-customer', 'projects', 'malafat']).default('matters').openapi({ description: "MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. MUT-2612 (since 1.627.0-mut2612): projects = not a Malafat matter; malafat = Malafat matters. Malafat's key only ever lists matters." }),
   customerId: uuid.optional(),
   currency: CurrencySchema.optional(),
   provider: ProviderSchema.default('MALAFAT'),
   externalId: z.string().min(1).max(128).optional(),
 });
 
-/** MUT-2612 (ADR-791): a matter with its money. */
+/** MUT-2612 (ADR-792): a matter with its money. */
 export const MatterSchema = ProjectSchema.extend({
   customerName: z.string().nullable(),
   inMalafat: z.boolean().openapi({ description: 'false = made here and Malafat has not linked it yet.' }),

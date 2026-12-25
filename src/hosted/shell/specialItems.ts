@@ -29,7 +29,7 @@ export function specialItems(profile: Pick<HostedProfile, 'role'> & Partial<Pick
   // MUT-1288: the firm's books are its Bookkeeper's; an owner is never shown them (ADR-564 G3)
   if (profile.role === 'BOOKKEEPER' && features.includes(LEDGER_FEATURE)) items.push({ id: 'ledger', icon: 'ledger' });
   if (!isSubmitter(profile)) items.push({ id: 'exchange', icon: 'convert' });
-  // MUT-2612 (ADR-791): Malafat's matters, only where the profile has them
+  // MUT-2612 (ADR-792): Malafat's matters, only where the profile has them
   if (profile.matters && !isSubmitter(profile)) items.push({ id: 'matters', icon: 'matter' });
   // MUT-1457 (ADR-475): with projects_v2 on, Projects (the matter folder icon) takes a row of its own
   if (features.includes(PROJECTS_FEATURE) && maySeeProjects(profile)) items.push({ id: 'projects', icon: 'matter' });

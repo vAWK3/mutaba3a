@@ -1,4 +1,4 @@
-import { agentAccessOf } from '../features.js';
+import { agentAccessOf, holdsFeature } from '../features.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { taxAuthorityPlanOf } from '../issuing/tax-authority-plan.js';
 import { defaultPack, packFor } from '../jurisdictions/index.js';
@@ -55,7 +55,7 @@ export async function getStartedFactsOf(input: GetStartedInput): Promise<GetStar
     store.users.getById(userId),
   ]);
   const agentAccess = agentAccessOf(features, input.agentAccessForAll ?? false);
-  const accountantAccess = features.includes('accountant_access');
+  const accountantAccess = holdsFeature(features, 'accountant_access');
 
   // MUT-788: the business steps read the person's own business profiles only.
   const businesses = owned.filter((organization) => organization.profileType === 'BUSINESS');

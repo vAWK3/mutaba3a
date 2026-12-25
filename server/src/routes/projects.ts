@@ -120,7 +120,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         }
       }
 
-      // MUT-2612 (ADR-791): Malafat's own are matters. A person's is one when they say so; with projects off, where
+      // MUT-2612 (ADR-792): Malafat's own are matters. A person's is one when they say so; with projects off, where
       // their screens say "matter", it is one wherever Malafat takes it.
       let isMatter = (auth.kind === 'apiKey' && auth.apiKey.provider === 'MALAFAT') || reference?.provider === 'MALAFAT';
       if (!byKey && (body.isMatter === true || (body.isMatter === undefined && !v2))) {

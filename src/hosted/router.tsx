@@ -683,7 +683,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  /** MUT-2612 (ADR-791): Malafat's matters, their own place; a profile with none shows Home instead (the nav never offers it). */
+  /** MUT-2612 (ADR-792): Malafat's matters, their own place; a profile with none shows Home instead (the nav never offers it). */
   const mattersRoute = createRoute({
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,

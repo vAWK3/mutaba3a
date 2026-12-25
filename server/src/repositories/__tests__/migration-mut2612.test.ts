@@ -8,7 +8,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { insertFirmRow } from './fixtures/raw-rows.js';
 
 /**
- * MUT-2612 (ADR-791): the backfill of projects.isMatter. A project Malafat names, or one announced to it as
+ * MUT-2612 (ADR-792): the backfill of projects.isMatter. A project Malafat names, or one announced to it as
  * `matter.created`, is a matter; every other project stays one; nothing else on the row changes; running it again changes
  * nothing.
  */

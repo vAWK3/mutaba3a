@@ -10,7 +10,7 @@ export function collectedPercent(collected: string, fee: string): string {
   return (percent > 100n ? 100n : percent).toString();
 }
 
-/** MUT-2612 (ADR-791): Malafat's matters on the portal. Pure rules. */
+/** MUT-2612 (ADR-792): Malafat's matters on the portal. Pure rules. */
 export type MattersFilter = 'all' | 'to-collect' | 'waiting';
 
 export function filterMatters(matters: readonly Matter[], filter: MattersFilter): Matter[] {

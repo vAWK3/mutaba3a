@@ -107,6 +107,27 @@ export function describeLedgerStoreFeaturesContract(name: string, makeStore: () 
       expect(await store.features.holders('retired_flag')).toEqual([]);
     });
 
+    // MUT-2621: the off row, its reason, and who it was by.
+    it('turns a feature off with why, once, lists it, and lifting it leaves the grant as it was', async () => {
+      const store = await makeStore();
+      const { user, personalOrganization: personal } = await store.users.create(userInput());
+      await store.features.grant(grantOf(personal.id, user.id, 1));
+      const off = () => store.features.turnOff({ userId: user.id, feature: 'agent_access_off', by: 'operator', reason: 'Misused', at: at(2), audit: [audit(personal.id, user.id, 'user.feature_turned_off')] });
+      expect(await off()).toEqual({ changed: true, agentGrantsRevoked: 0 });
+      expect(await off()).toEqual({ changed: false, agentGrantsRevoked: 0 });
+      expect([...(await store.features.activeFor(user.id))].sort()).toEqual(['agent_access', 'agent_access_off']);
+      expect(await store.features.offs(user.id)).toEqual([{ userId: user.id, feature: 'agent_access_off', by: 'operator', reason: 'Misused', since: at(2) }]);
+
+      // Their own switch going on doesn't lift the operator's off.
+      await store.features.setAgentAccess({ userId: user.id, on: true, at: at(3), audit: [], agentGrants: { audit: [] } });
+      expect(await store.features.offs(user.id)).toHaveLength(1);
+
+      await store.features.revoke({ ...revokeOf(personal.id, user.id, 4), feature: 'agent_access_off' });
+      expect(await store.features.activeFor(user.id)).toEqual(['agent_access']);
+      expect(await store.features.offs(user.id)).toEqual([]);
+      expect((await featureAudit(store, personal.id)).filter((a) => a === 'user.feature_turned_off')).toHaveLength(1);
+    });
+
     it('lists the current holders, oldest grant first, with their email', async () => {
       const store = await makeStore();
       const a = await store.users.create(userInput());

@@ -2566,14 +2566,14 @@
     },
     "matters_opened": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2612 (ADR-791, contract 2.296.0): a person opened Matters, or changed its chip. Never a matter, a customer or an amount.",
+      "description": "MUT-2612 (ADR-792, contract 2.296.0): a person opened Matters, or changed its chip. Never a matter, a customer or an amount.",
       "properties": {
         "filter": { "type": "enum", "values": ["all", "to-collect", "waiting"], "description": "The chip shown: waiting = not in Malafat yet." }
       }
     },
     "matter_created": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2612 (ADR-791, contract 2.296.0): a person made a matter for Malafat and the server confirmed it. Never its name or customer."
+      "description": "MUT-2612 (ADR-792, contract 2.296.0): a person made a matter for Malafat and the server confirmed it. Never its name or customer."
     },
     "project_created": {
       "emitters": ["portal", "ios", "android"],

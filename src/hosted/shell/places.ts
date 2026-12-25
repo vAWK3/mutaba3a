@@ -162,7 +162,7 @@ function allowed(id: PlaceId, { profile, features, statements = true, records, b
       // MUT-1288: the firm's books are its Bookkeeper's; an owner is never shown them (ADR-564 G3)
       return profile.role === 'BOOKKEEPER' && has(LEDGER_FEATURE);
     case 'matters':
-      // MUT-2612 (ADR-791): only where the server says the profile has Malafat's matters; anywhere else the word never shows
+      // MUT-2612 (ADR-792): only where the server says the profile has Malafat's matters; anywhere else the word never shows
       return Boolean(profile.matters) && !isSubmitter(profile);
     case 'projects':
       return has(PROJECTS_FEATURE) && maySeeProjects(profile);

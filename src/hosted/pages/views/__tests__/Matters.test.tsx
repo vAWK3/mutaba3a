@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, me, ok, profile, renderPortal, stubApi } from '../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 
-/** MUT-2612 (ADR-791): Matters have their own page, apart from Projects. */
+/** MUT-2612 (ADR-792): Matters have their own page, apart from Projects. */
 
 const M1 = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000011';
 const M2 = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000012';

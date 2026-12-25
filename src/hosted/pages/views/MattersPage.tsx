@@ -24,7 +24,7 @@ import { useProfile, useWriteGate } from '../../session/me';
 import { PageHeader } from './shared';
 
 /**
- * MUT-2612 (ADR-791, ux.md A "own place"): Malafat's matters, apart from projects. Each shows its fee, what was
+ * MUT-2612 (ADR-792, ux.md A "own place"): Malafat's matters, apart from projects. Each shows its fee, what was
  * collected, what is left and its expenses, per currency. A matter opens beside the list; its name, customer and fee are
  * Malafat's, and money is recorded on it here.
  */

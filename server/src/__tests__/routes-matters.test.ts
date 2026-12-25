@@ -5,7 +5,7 @@ import { delegatedHarness, lawyer, malafatFirm, type DelegatedHarness, type Mala
 import { json, read } from './helpers/oauth-agent.js';
 
 /**
- * MUT-2612 (ADR-791): Malafat's matters are kept apart from the person's projects. A project is never Malafat's matter,
+ * MUT-2612 (ADR-792): Malafat's matters are kept apart from the person's projects. A project is never Malafat's matter,
  * and a matter is never a project.
  */
 

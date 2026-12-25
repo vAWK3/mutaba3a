@@ -1,3 +1,9 @@
+## 2026-12-26 - One list of a person's features, off per person with why, and kept-off records (MUT-2621)
+- Why: Basel, 2026-12-25: features are on by default, can be turned off for one person, and what is left off reminds after 7 days.
+- Changed: `FEATURE_REGISTRY` (server/src/features.ts) says what each name is; a `<feature>_off` row turns a feature off for one person and every gate reads it (the old `invoice_inbox_off` / `agent_access_off` rows already had this shape). The operator list shows whether each is really on and why, and asks a reason both ways. No data is deleted.
+- API 1.626.0-mut2621: `PUT /v1/operator/accounts/{userId}/features/{feature}/state {on, reason}` replaces the operator PUT/DELETE pair (the admin-token routes stay); the account view adds `featureStates`. Migration `20261226100000_mut2621_feature_off_reason` (nullable `reason`). No switch value changed.
+- Not done: nothing sends the 7-day reminder yet (`operator/kept-off.ts` computes what is due); where it goes is Basel's choice. QA `portal-selfservice.operator.feature-switches` written, not run.
+
 ## 2026-12-25 - The bell says what happened with the money, with Mark all read (MUT-2619, ADR-790)
 - Why: the bell was a column of identical "Receipts read" rows.
 - Changed: a receipt row names its amount and supplier, or says it is still to review; receipts read together are one row with a count; approval rows with one expense name it; money received that someone else (or Malafat) recorded is a new row (bell only, no push). "Mark all read" on the portal (phone: its own branch).
@@ -5,9 +11,9 @@
 - QA `portal.notifications.money-titles` written, not run.
 - Files: server/src/{notifications/**,routes/notifications.ts,repositories/**,auth/store-guard.ts,receipts/bell-target.ts}, src/hosted/{notifications/**,shell/NotificationBell.tsx,i18n/*.json}, docs/**, qa/**.
 
-## Unreleased: Matters apart from Projects (MUT-2612, ADR-791)
+## Unreleased: Matters apart from Projects (MUT-2612, ADR-792)
 
-- Server (API 1.626.0-mut2612, migration `20261226010000_mut2612_project_is_matter`, safe to run twice): `Project.isMatter`, `GET /v1/matters`, `/v1/me` `profiles[].matters`, `PUT /v1/integration/matter-link`, search group `matters`. Only a matter is announced to Malafat.
+- Server (API 1.627.0-mut2612, migration `20261226010000_mut2612_project_is_matter`, safe to run twice): `Project.isMatter`, `GET /v1/matters`, `/v1/me` `profiles[].matters`, `PUT /v1/integration/matter-link`, search group `matters`. Only a matter is announced to Malafat.
 - Portal: a Matters page and place, matters out of Projects, "Matter or project" in the pickers, a Matters tab on a linked customer.
 
 ## 2026-12-25 - Makhzan's plans are on sale from today, not 1 March 2027 (MUT-2571, BAR-207)

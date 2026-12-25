@@ -275,7 +275,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
       path: '/v1/integration/matter-link',
       tags: ['Integration'],
       summary: 'Say where one of your matters opens (MUT-2612)',
-      description: 'ADR-791. MTB3A shows "Open in Malafat" on a matter only once this is set. Idempotent; audited. Since 1.626.0-mut2612.',
+      description: 'ADR-792. MTB3A shows "Open in Malafat" on a matter only once this is set. Idempotent; audited. Since 1.627.0-mut2612.',
       security: [{ apiKey: [] }],
       middleware: [requireScope('integration:write')] as const,
       request: { body: { required: true, content: { 'application/json': { schema: MatterLinkRequestSchema } } } },

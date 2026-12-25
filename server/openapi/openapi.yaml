@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.626.0-mut2612
+  version: 1.627.0-mut2612
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -1150,7 +1150,7 @@ components:
             - state
             - disconnectedOn
             - canCreate
-          description: MUT-2612. Additive since 1.626.0-mut2612.
+          description: MUT-2612. Additive since 1.627.0-mut2612.
         role:
           $ref: "#/components/schemas/MembershipRole"
         requireApproval:
@@ -16317,7 +16317,7 @@ components:
           description: MUT-1456. Additive since 1.329.0-mut1456.
         isMatter:
           type: boolean
-          description: "MUT-2612 (ADR-791): a Malafat matter; false = a project. A matter with no MALAFAT externalReference is not in Malafat yet. Additive since 1.626.0-mut2612."
+          description: "MUT-2612 (ADR-792): a Malafat matter; false = a project. A matter with no MALAFAT externalReference is not in Malafat yet. Additive since 1.627.0-mut2612."
         externalReference:
           $ref: "#/components/schemas/ExternalReference"
         version:
@@ -44195,6 +44195,40 @@ components:
               type: array
               items:
                 type: string
+            featureStates:
+              type: array
+              items:
+                type: object
+                properties:
+                  feature:
+                    type: string
+                  on:
+                    type: boolean
+                  why:
+                    type: string
+                    enum:
+                      - everyone
+                      - them
+                      - turned_off
+                      - turned_off_by_them
+                      - not_given
+                      - unavailable
+                  everyone:
+                    type: boolean
+                  since:
+                    type: string
+                    nullable: true
+                    format: date-time
+                  reason:
+                    type: string
+                    nullable: true
+                required:
+                  - feature
+                  - on
+                  - why
+                  - everyone
+                  - since
+                  - reason
             profiles:
               type: array
               items:
@@ -44298,6 +44332,7 @@ components:
             - activeSessionCount
             - agentGrantCount
             - availableFeatures
+            - featureStates
             - profiles
             - signupDomain
             - acquisition
@@ -44531,6 +44566,32 @@ components:
       required:
         - grant
         - revoked
+    OperatorFeatureStateResponse:
+      type: object
+      properties:
+        feature:
+          type: string
+        on:
+          type: boolean
+        changed:
+          type: boolean
+      required:
+        - feature
+        - on
+        - changed
+    OperatorFeatureStateRequest:
+      type: object
+      properties:
+        on:
+          type: boolean
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Why, kept with the row and in the audit log.
+      required:
+        - on
+        - reason
     OperatorMoneyOwner:
       type: object
       properties:
@@ -65619,7 +65680,7 @@ paths:
       tags:
         - Integration
       summary: Say where one of your matters opens (MUT-2612)
-      description: ADR-791. MTB3A shows "Open in Malafat" on a matter only once this is set. Idempotent; audited. Since 1.626.0-mut2612.
+      description: ADR-792. MTB3A shows "Open in Malafat" on a matter only once this is set. Idempotent; audited. Since 1.627.0-mut2612.
       security:
         - apiKey: []
       requestBody:
@@ -70646,9 +70707,9 @@ paths:
               - projects
               - malafat
             default: matters
-            description: "MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. MUT-2612 (since 1.626.0-mut2612): projects = not a Malafat matter; malafat = Malafat matters. Malafat's key only ever lists matters."
+            description: "MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. MUT-2612 (since 1.627.0-mut2612): projects = not a Malafat matter; malafat = Malafat matters. Malafat's key only ever lists matters."
           required: false
-          description: "MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. MUT-2612 (since 1.626.0-mut2612): projects = not a Malafat matter; malafat = Malafat matters. Malafat's key only ever lists matters."
+          description: "MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. MUT-2612 (since 1.627.0-mut2612): projects = not a Malafat matter; malafat = Malafat matters. Malafat's key only ever lists matters."
           name: kind
           in: query
         - schema:
@@ -71026,7 +71087,7 @@ paths:
       tags:
         - Matters
       summary: Malafat matters with their fee, collected, to collect and expenses
-      description: "MUT-2612 (ADR-791). Every matter of the profile (active and archived) with its figures per currency, never summed. `state` null = this profile has no matters and the list is empty. `url` opens the matter in Malafat: only while connected, on a matter Malafat has, once Malafat sent its address. Since 1.626.0-mut2612."
+      description: "MUT-2612 (ADR-792). Every matter of the profile (active and archived) with its figures per currency, never summed. `state` null = this profile has no matters and the list is empty. `url` opens the matter in Malafat: only while connected, on a matter Malafat has, once Malafat sent its address. Since 1.627.0-mut2612."
       security:
         - session: []
         - deviceSession: []
@@ -103245,11 +103306,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-  /v1/operator/accounts/{userId}/features/{feature}:
+  /v1/operator/accounts/{userId}/features/{feature}/state:
     put:
       tags:
         - Operator
-      summary: Turn a feature on for the person, your own account included (idempotent; a second grant keeps the first grantedAt) (MUT-462, MUT-527)
+      summary: Turn a feature on or off for the person, with why, your own account included (MUT-462, MUT-527, MUT-2621)
+      description: "Off: where the feature is open to everyone, it is turned off for this person and every one of its routes answers them as if it were off; otherwise their grant is removed. On: lifts that, and grants it where it is not open to everyone. No data is deleted. Audited with the reason. Idempotent. Agent access off disconnects every agent."
       security:
         - session: []
       parameters:
@@ -103266,13 +103328,19 @@ paths:
           required: true
           name: feature
           in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorFeatureStateRequest"
       responses:
         "200":
-          description: The flag is on
+          description: The switch now; `changed` false when it already was
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/FeatureGrantResponse"
+                $ref: "#/components/schemas/OperatorFeatureStateResponse"
         "401":
           description: Not signed in
           content:
@@ -103292,64 +103360,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "CONFLICT: details.reason USER_PENDING_REVIEW (a flag for a waiting signup)"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "422":
-          description: Unknown feature (VALIDATION_FAILED, details.field feature)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-    delete:
-      tags:
-        - Operator
-      summary: Turn a feature off for the person, your own account included (idempotent); agent access off disconnects every agent (MUT-462, MUT-527)
-      security:
-        - session: []
-      parameters:
-        - schema:
-            type: string
-            format: uuid
-          required: true
-          name: userId
-          in: path
-        - schema:
-            type: string
-            maxLength: 64
-            example: agent_access
-          required: true
-          name: feature
-          in: path
-      responses:
-        "200":
-          description: The flag is off
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/FeatureRevokeResponse"
-        "401":
-          description: Not signed in
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: "Not an operator, or NOT_FOUND with details.reason ACCOUNT_NOT_FOUND: no such account"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "409":
-          description: "CONFLICT: details.reason USER_PENDING_REVIEW (a flag for a waiting signup)"
+          description: "CONFLICT: details.reason USER_PENDING_REVIEW (a waiting signup) or TURNED_OFF_BY_PERSON (their own Claude switch)"
           content:
             application/json:
               schema:

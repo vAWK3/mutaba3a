@@ -1,4 +1,4 @@
--- MUT-2612 (ADR-791): Malafat's matters are kept apart from projects. Safe to run twice.
+-- MUT-2612 (ADR-792): Malafat's matters are kept apart from projects. Safe to run twice.
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "isMatter" BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE "integrations" ADD COLUMN IF NOT EXISTS "matterUrlTemplate" VARCHAR(2048);
 

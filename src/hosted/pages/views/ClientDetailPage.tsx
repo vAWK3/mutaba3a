@@ -68,7 +68,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
   const matterDirectory = useProjectDirectory(profile.id, projectsOn ? undefined : customerId, projectsOn ? 'all' : undefined);
   const projectRows = useMemo(() => (matterDirectory.data ? customerProjectRows(onlyProjects([...matterDirectory.data.values()]), customerId, summary.data) : []), [matterDirectory.data, customerId, summary.data]);
   const matterRows = useMemo(() => (summary.data && matterDirectory.data ? matterMoneyRows(summary.data, matterDirectory.data) : []), [summary.data, matterDirectory.data]);
-  // MUT-2612 (ADR-791): Matters beside Projects, only for a customer Malafat has, or one with a matter waiting for it
+  // MUT-2612 (ADR-792): Matters beside Projects, only for a customer Malafat has, or one with a matter waiting for it
   const showOfficeMatters = projectsOn && Boolean(profile.matters) && (customer.data?.externalReference?.provider === 'MALAFAT' || [...(matterDirectory.data?.values() ?? [])].some((p) => p.isMatter && p.customerId === customerId));
   const hidden = (value: ClientTab) => (value === 'matters' && !showMatters) || (value === 'malafat' && !showOfficeMatters);
   const tab: ClientTab = search.tab && !hidden(search.tab) ? search.tab : 'ledger';

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Mailer } from '../email/ports.js';
 import { mailOffToken } from '../email/mail-off-token.js';
 import { mailWanted, unsubscribeHeaders } from '../email/unsubscribe.js';
-import { hasFeature } from '../features.js';
+import { featureOnFor } from '../features.js';
 import type { Logger } from '../logger.js';
 import type { LedgerStore, UserLocale } from '../repositories/ports.js';
 import { localClock } from '../reminders/local-time.js';
@@ -142,7 +142,7 @@ export async function runReviewNotices(deps: {
   for (const { userId } of await store.reviewDesk.listReviewers()) {
     summary.reviewers += 1;
     try {
-      if (!deps.deskOnForAll && !(await hasFeature(store, userId, 'review_desk'))) continue;
+      if (!(await featureOnFor(store, userId, 'review_desk', deps.deskOnForAll === true))) continue;
       const user = await store.users.getById(userId);
       if (!user || user.status !== 'ACTIVE' || !mailWanted(user.mailPrefs, 'accountantNotices')) continue;
       const records = await store.reviewDesk.listItems({ reviewerUserId: userId, statuses: ['open', 'to_confirm'], limit: NOTICE_ITEM_CAP });
