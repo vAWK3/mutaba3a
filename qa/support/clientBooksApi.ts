@@ -438,6 +438,8 @@ export class ClientBooksApi {
     // MUT-768: the accountant's customers
     if (path.startsWith('/v1/accountant/customers')) return this.customerRoute(method, path, body);
     // MUT-783: the desk's VAT periods
+    // MUT-1850: Makhzan is off unless a spec brings its own answers (`extend`, documentRequestsStub.ts).
+    if (/^\/v1\/clients\/([\w-]+\/)?document-requests/.test(path)) return error(404, 'NOT_FOUND');
     if (path.startsWith('/v1/clients/') && path.includes('vat-period')) return this.vatRoute(method, path, body);
     // MUT-1412, MUT-1631: the desk's client-number ranges; saved: true keeps the "keep or edit" row off the desk
     if (key === 'GET /v1/clients/numbering') {
