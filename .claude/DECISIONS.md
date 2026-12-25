@@ -13741,3 +13741,16 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Decision.** A successful starting-numbers call sets the mark (first stamp wins), with a changed number or the same one. A migration sets it for firms whose audit trail already has a saved number. No new endpoint: a client that accepts the suggested numbers sends them as they are.
 
 **Consequences.** One saved type answers for all of them, as `numbering` with one entry in `starts` already did. `PUT /v1/issuing/numbering {alreadyIssuing:false}` stays unfit for "accept": it puts every type without documents back to 1.
+
+---
+
+## ADR-788: A "Receipts read" row is resolved from its receipt when it is read (MUT-2606), 2026-12-25
+
+**Status:** Accepted.
+
+**Context.** `receipts_ready` rows were stored with no profile, so a tap had nowhere to go. The row's event key is the receipt's id.
+
+**Decision.** The bell reads the receipt behind each row (`expenseReceipts.forBell`) when it builds the list: its profile now, whether it was deleted, and whether two or more of its upload batch still wait. That answers for old rows with no backfill, and follows a receipt that moved. The push names the profile too, and the receipt when it stands alone. A test reads every sender's source: a bell kind must name its profile.
+
+**Consequences.** One batched read per list. A row whose profile the person can no longer see is left out, as other kinds are. MUT-2619 (one row per batch, counts) can build on `target.receiptId`.
+

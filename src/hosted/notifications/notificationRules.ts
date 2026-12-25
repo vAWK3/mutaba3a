@@ -27,6 +27,11 @@ export const isReminderKind = (value: string | null): value is ReminderKind => R
 export function destinationOf(item: NotificationItem, waiting = false): NotificationDestination {
   const { target } = item;
   const profileId = target.profileId ?? item.profileId;
+  // MUT-2606: "Receipts read" opens that receipt; several of a batch (and a deleted one) open the list of them.
+  if (item.reminderKind === 'receipts_ready' && profileId) {
+    if (target.receiptId) return { kind: 'page', to: `/p/${profileId}/expenses/receipts/${target.receiptId}` };
+    if (!waiting) return { kind: 'page', to: `/p/${profileId}/expenses/receipts` };
+  }
   if (waiting && profileId) {
     if (target.type === 'thread' && target.threadId) return { kind: 'page', to: `/p/${profileId}`, search: item.kind === 'inquiry' ? { inquiry: target.threadId } : { thread: target.threadId } };
     if (target.type === 'receipts') return { kind: 'page', to: `/p/${profileId}/waiting`, search: { filter: item.reminderKind === 'receipts_asked' ? 'documents' : 'check' } };

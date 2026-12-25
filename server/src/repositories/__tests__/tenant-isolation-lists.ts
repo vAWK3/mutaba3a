@@ -291,6 +291,10 @@ export const NOT_AN_ORGANIZATIONS: readonly Listed[] = [
  */
 export const CALLER_CHECKS: readonly Listed[] = [
   {
+    reason: 'by receipt id: the bell passes the event keys of the person’s own rows and shows only a profile they may see (MUT-2606)',
+    methods: ['expenseReceipts.forBell'],
+  },
+  {
     reason: 'by key id: no route calls it',
     methods: ['apiKeys.getById'],
   },

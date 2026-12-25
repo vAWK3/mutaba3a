@@ -8380,6 +8380,14 @@ export type CompleteOnExpenseResult =
   | { kind: 'receipt_not_found' }
   | { kind: 'too_many_receipts' };
 
+export interface BellReceipt {
+  id: string;
+  organizationId: string;
+  deleted: boolean;
+  /** Live receipts of its upload batch still to review on its profile, itself included; 0 without a batch. */
+  waitingInBatch: number;
+}
+
 export interface ExpenseReceiptRepository {
   /** Created with a placeholder key; the caller derives the real key from the id and `setKey`s it (as M6). */
   create(input: CreateExpenseReceiptInput, at: Date): Promise<ExpenseReceiptRecord>;
@@ -8415,6 +8423,11 @@ export interface ExpenseReceiptRepository {
   findApprovedByFingerprint(organizationId: string, domain: string, layoutHash: string, exceptId: string): Promise<ApprovedReceiptFields | null>;
   /** MUT-1092: one receipt by id on any profile (a job, not a person's request); a soft-deleted one is returned with its `deletedAt`. */
   getForJob(id: string): Promise<ExpenseReceiptRecord | null>;
+  /**
+   * MUT-2606: where each of these receipts is now, for the bell's "Receipts read" rows. Any profile: the caller checks the
+   * person may see the profile. An unknown or malformed id has no entry.
+   */
+  forBell(ids: readonly string[]): Promise<BellReceipt[]>;
   /**
    * MUT-1073: which of `hashes` a live receipt of this profile created at or after `since` already has (the emailed
    * duplicate check: the same file forwarded twice files once). Any uploader; any filing status.

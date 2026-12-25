@@ -16,6 +16,10 @@ export interface NotificationTarget {
   documentId?: string;
   /** MUT-2525: the one expense an `expense_decided` row opens; none when it stands for several. */
   expenseId?: string;
+  /** MUT-2606: the one receipt a `receipts_ready` row opens; none when several of its batch wait, or it was deleted. */
+  receiptId?: string;
+  /** MUT-2606: the receipt of a `receipts_ready` row was deleted. */
+  deleted?: boolean;
 }
 
 export interface NotificationItem {
