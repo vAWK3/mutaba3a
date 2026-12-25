@@ -14,7 +14,7 @@ test('a successful conversion save shows the animated save-feedback icon in the 
 
   await step('Open Conversions and add a new conversion', async () => {
     await api.open(page, `/p/${OFFICE_A}/conversions`);
-    await page.getByRole('button', { name: 'Log exchange' }).first().click();
+    await page.getByRole('button', { name: 'Add exchange' }).first().click();
     await expect(drawer).toBeVisible();
   });
 
@@ -36,11 +36,11 @@ test('Log a conversion: the drawer shows the implied rate, refuses one currency 
 
   await step('Open Conversions: nothing logged yet', async () => {
     await api.open(page, `/p/${OFFICE_A}/conversions`);
-    await expect(page.getByRole('heading', { name: 'No currency exchanges logged on this profile yet' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'No exchanges yet.' })).toBeVisible();
   });
 
-  await step('Choose Log exchange: 1000 USD to 3700 ILS shows the rate', async () => {
-    await page.getByRole('button', { name: 'Log exchange' }).first().click();
+  await step('Choose Add exchange: 1000 USD to 3700 ILS shows the rate', async () => {
+    await page.getByRole('button', { name: 'Add exchange' }).first().click();
     await expect(page).toHaveURL(/newConversion=true/);
     await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue(dmy(todayInJerusalem()));
     await drawer.getByLabel('From amount').fill('1000');
@@ -66,7 +66,8 @@ test('Log a conversion: the drawer shows the implied rate, refuses one currency 
   });
 
   await step('It is listed with both legs', async () => {
-    const row = page.getByRole('table', { name: 'Currency exchange' }).getByRole('row', { name: /Rent transfer/ });
+    // MUT-2550: the list reads Date, Gave, Got, Rate; the note is searched, not shown
+    const row = page.getByRole('table', { name: 'Currency exchange' }).getByRole('row').nth(1);
     await expect(row).toContainText('$1,000.00');
     await expect(row).toContainText('3,700.00');
   });
@@ -116,7 +117,7 @@ test('Edit a conversion: a change made elsewhere first is loaded into the drawer
   });
 });
 
-test('Delete a conversion: the in-place confirm names both legs, Cancel keeps it, Delete removes it, and its old link says it is gone', { tag: '@portal.conversions.delete' }, async ({ page, step }) => {
+test('Delete a conversion: it leaves at once, the delete is sent when Undo goes, and its old link says it is gone', { tag: '@portal.conversions.delete' }, async ({ page, step }) => {
   const rent = conversion(1, { amount: '1000.00', currency: 'USD', toAmount: '3700.00', toCurrency: 'ILS', notes: 'Rent transfer' });
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], conversions: [rent] });
   const drawer = page.getByRole('dialog', { name: 'Edit exchange' });
@@ -126,33 +127,23 @@ test('Delete a conversion: the in-place confirm names both legs, Cancel keeps it
     await expect(drawer.getByLabel('From amount')).toHaveValue('1000.00');
   });
 
-  // MUT-417: the footer turns into a confirm in place; the browser's own prompt never appears.
+  // MUT-2550: no confirm (the browser's included); Undo holds the delete back.
   let browserPrompts = 0;
   page.on('dialog', (dialog) => {
     browserPrompts += 1;
     void dialog.dismiss();
   });
-  const confirm = drawer.getByRole('group', { name: /^Delete this exchange \(/ });
 
-  await step('Choose Delete, then Cancel: the confirm names both legs, and nothing is deleted', async () => {
+  await step('Choose Delete: the drawer closes, the row is gone and Undo is offered', async () => {
     await drawer.getByRole('button', { name: 'Delete' }).click();
-    await expect(confirm).toBeVisible();
-    await expect(confirm).toContainText('$1,000.00');
-    await expect(confirm).toContainText('3,700.00');
-    await expect(confirm).toContainText("This can't be undone.");
-    await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await confirm.getByRole('button', { name: 'Cancel' }).click();
-    await expect(confirm).toHaveCount(0);
-    await expect(drawer).toBeVisible();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'No exchanges yet.' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
     expect(api.calls('DELETE', /^\/v1\/conversions\//)).toHaveLength(0);
   });
 
-  await step('Choose Delete and confirm it', async () => {
-    await drawer.getByRole('button', { name: 'Delete' }).click();
-    await confirm.getByRole('button', { name: 'Delete' }).click();
-    await expect(drawer).toHaveCount(0);
-    expect(api.calls('DELETE', new RegExp(`^/v1/conversions/${rent.id}$`))).toHaveLength(1);
-    await expect(page.getByRole('heading', { name: 'No currency exchanges logged on this profile yet' })).toBeVisible();
+  await step('When Undo leaves, the delete is sent once', async () => {
+    await expect.poll(() => api.calls('DELETE', new RegExp(`^/v1/conversions/${rent.id}$`)).length, { timeout: 15_000 }).toBe(1);
     expect(browserPrompts).toBe(0);
   });
 
@@ -173,6 +164,7 @@ test('Currency exchange as a place: gave, got, rate, search, and a delete taken 
     await api.open(page, `/p/${OFFICE_A}/conversions`, 'en');
     await expect(list).toContainText('1 USD = 3.7000 ILS');
     await page.getByPlaceholder('Search exchanges').fill('rent');
+    await expect(page).toHaveURL(/q=rent/);
     await expect(list).toContainText('3,700.00');
   });
 

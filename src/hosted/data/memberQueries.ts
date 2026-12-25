@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type FirmRole, type ProfileMember, type ProfileMembers } from '../api/client';
-import { withRole, withoutMember } from '../pages/members/memberRules';
+import { trackOfficePayrollAccessChanged } from '../analytics/clientManagerAnalytics';
+import { withPayroll, withRole, withoutMember } from '../pages/members/memberRules';
 import { ME_KEY, profileKey } from '../session/me';
 import { billingQuery } from './billingQueries';
 import type { Language } from '../../lib/i18n/types';
@@ -64,6 +65,21 @@ export function useChangeRole(profileId: string) {
       await queryClient.cancelQueries({ queryKey: membersKey(profileId) });
       queryClient.setQueryData<ProfileMembers>(membersKey(profileId), (list) => (list ? withRole(list, userId, role) : list));
     },
+    onSettled: refresh,
+  });
+}
+
+/** MUT-2574: whether a staff member opens clients' payroll, on an accountant's office. Optimistic, like the role. */
+export function useSetMemberPayroll(profileId: string) {
+  const queryClient = useQueryClient();
+  const refresh = useRefresh(profileId);
+  return useMutation({
+    mutationFn: ({ userId, on }: { userId: string; on: boolean }) => api.setMemberPayroll(userId, on),
+    onMutate: async ({ userId, on }) => {
+      await queryClient.cancelQueries({ queryKey: membersKey(profileId) });
+      queryClient.setQueryData<ProfileMembers>(membersKey(profileId), (list) => (list ? withPayroll(list, userId, on) : list));
+    },
+    onSuccess: (_done, { on }) => trackOfficePayrollAccessChanged(on),
     onSettled: refresh,
   });
 }

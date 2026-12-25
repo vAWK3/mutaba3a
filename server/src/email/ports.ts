@@ -428,7 +428,7 @@ export interface TemplateVars {
    * `profileName`: the profile a Tax Authority alert is about; `link`: set a new password, or the profile's invoicing.
    */
   'security-alert': {
-    kind: 'locked_out' | 'two_factor_failed' | 'new_device' | 'two_factor_off' | 'two_factor_reset' | 'tax_authority_connected' | 'tax_authority_disconnected' | 'tax_authority_refresh_refused';
+    kind: 'locked_out' | 'two_factor_failed' | 'new_device' | 'two_factor_off' | 'two_factor_reset' | 'tax_authority_connected' | 'tax_authority_disconnected' | 'tax_authority_refresh_refused' | 'identity_linked';
     device: string | null;
     profileName: string | null;
     link: string;

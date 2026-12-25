@@ -271,6 +271,22 @@ export function ageMomentLedger(email: string): void {
   execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
+/**
+ * Home asks one thing per tab and spends a day's budget on it (MUT-1224). For flows about another card: the AI-reading ask,
+ * which comes first, is answered Not now as its button does, and `newVisit` is the same person in a new tab a month later.
+ */
+export async function putOffReceiptAiAsk(page: Page): Promise<void> {
+  const { origin } = liveState();
+  const me = (await (await page.request.get('/v1/me')).json()) as { receiptAi?: { ask?: string | null } };
+  if (me.receiptAi?.ask) expect((await page.request.post('/v1/me/prompts/receiptAi/answer', { data: { answer: 'later', approach: me.receiptAi.ask }, headers: { origin } })).ok()).toBe(true);
+}
+
+export async function newVisit(page: Page, email: string): Promise<void> {
+  ageMomentLedger(email);
+  await page.evaluate(() => sessionStorage.removeItem('mut-moment-tab'));
+  await page.reload();
+}
+
 /** MUT-788: asks for the signup link the way /signup does (Turnstile's always-pass test secret on this dev API); the mail lands in the outbox. */
 export async function requestSignupLink(email: string, locale: 'en' | 'ar' = 'en', partnerCode?: string): Promise<void> {
   const { origin } = liveState();
@@ -365,6 +381,8 @@ export async function passSetupAiStep(page: Page, _language: 'en' | 'ar' = 'en')
     const outcome = await Promise.race([left, aiShown, categoriesShown]).catch(() => 'left' as const);
     if (outcome === 'left') return;
     await page.getByRole('button', { name: outcome === 'ai' ? notNow : skip }).click();
+    // The step pressed stays drawn while its answer is saved; the next look must not find it again.
+    await (outcome === 'ai' ? aiHeading : categoriesHeading).waitFor({ state: 'hidden' });
   }
 }
 

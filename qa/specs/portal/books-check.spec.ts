@@ -2,6 +2,7 @@ import { test, expect } from '../../support/qa';
 import { OFFICE_A, office, type StubProfile } from '../../support/portal';
 import { FakeApi, category, expense, libraryReceipt, type FakeApiSeed } from '../../support/portalApi';
 import { BC, booksCheckR8World, booksCheckReviewWorld, booksCheckWorld, type BooksCheckSeed, type StubFinding } from '../../support/booksCheckStub';
+import { pickCategory } from '../../support/categoryPicker';
 
 /**
  * Books check on the portal (MUT-1062, layout A): the report, the batch banner, Fix all, one-tap fixes with Undo, Not a
@@ -83,9 +84,8 @@ test('A batch is checked: the banner opens the report; Fix all, a one-tap fix an
 
   await step('Home shows Books check with what needs the person', async () => {
     await page.goto(`${BASE}`);
-    const group = page.getByRole('region', { name: 'Books check' });
-    await expect(group).toBeVisible();
-    await expect(group.getByRole('link', { name: 'Books check' })).toHaveAttribute('href', `${BASE}/check`);
+    // MUT-2540: Home names it on its "Needs you" line, with the count
+    await expect(page.getByRole('link', { name: /Books check/ })).toHaveAttribute('href', `${BASE}/check`);
   });
 });
 
@@ -204,7 +204,7 @@ test('A matched receipt asks «Is it this expense?» first: Yes files it with Un
     await question.getByRole('button', { name: 'No, new expense' }).click();
     await expect(page.getByTestId('review-match-recall')).toBeVisible();
     await page.getByLabel('Amount').fill('111.52');
-    await page.getByLabel('Category').selectOption(groceries.id);
+    await pickCategory(page.getByLabel('Category'), groceries.name);
     await page.getByRole('button', { name: 'Approve and file' }).click();
     await expect.poll(() => api.calls('POST', new RegExp(`^/v1/receipts/${BC.r(1)}/approve$`))).toHaveLength(1);
     expect(applyCalls(api, BC.aws)).toHaveLength(1);
@@ -218,6 +218,7 @@ test('Copies and invoice + receipt pairs are flagged in the library and in revie
 
   await step('Open Receipts: the copy says Copy, the pair says Same payment, nothing else is flagged', async () => {
     await api.open(page, `${BASE}/expenses/receipts`);
+    await page.getByRole('tab', { name: /^All/ }).click();
     await expect(flag(5)).toHaveText('Copy');
     await expect(flag(7)).toHaveText('Same payment');
     await expect(flag(8)).toHaveText('Same payment');
@@ -233,7 +234,10 @@ test('Copies and invoice + receipt pairs are flagged in the library and in revie
     await expect.poll(() => applyCalls(api, BC.copy)).toHaveLength(1);
     await expect(page.getByTestId('toast-live')).toHaveText(/Copy deleted/);
     // The review moved on to the next receipt and has no Expenses tabs: its back link returns to the library.
-    await page.getByRole('link', { name: /^\W*Documents$/ }).click();
+    await page.getByRole('main').getByRole('link', { name: /^\W*(Documents|Back)$/ }).click();
+    await expect(page).toHaveURL(/view=receipts/);
+    await page.getByRole('tab', { name: /^All/ }).click();
+    await expect(flag(7)).toHaveText('Same payment');
     await expect(flag(5)).toHaveCount(0);
   });
 
@@ -242,7 +246,8 @@ test('Copies and invoice + receipt pairs are flagged in the library and in revie
     await expect.poll(() => api.calls('POST', new RegExp(`^/v1/books-check/findings/${BC.copy}/undo$`))).toHaveLength(1);
     // Undo returns to the copy's own review, with its question again.
     await expect(question.getByRole('heading', { name: 'This file was uploaded before' })).toBeVisible();
-    await page.getByRole('link', { name: /^\W*Documents$/ }).click();
+    await page.getByRole('main').getByRole('link', { name: /^\W*(Documents|Back)$/ }).click();
+    await page.getByRole('tab', { name: /^All/ }).click();
     await expect(flag(5)).toHaveText('Copy');
   });
 
@@ -252,7 +257,7 @@ test('Copies and invoice + receipt pairs are flagged in the library and in revie
     await expect(question.getByText('Same number · UESWCH-00020')).toBeVisible();
     await question.getByRole('button', { name: 'Record as one expense' }).click();
     await page.getByLabel('Amount').fill('19.00');
-    await page.getByLabel('Category').selectOption(groceries.id);
+    await pickCategory(page.getByLabel('Category'), groceries.name);
   });
 
   await step('Approve files both onto one expense (fileWith) and the toast has Undo', async () => {
@@ -591,11 +596,13 @@ test('Remove takes a receipt out of a same-number group before filing it', { tag
     await expect.poll(() => api.calls('POST', new RegExp(`^/v1/books-check/findings/${BC.pair}/apply$`))).toHaveLength(1);
     expect(api.last('POST', new RegExp(`^/v1/books-check/findings/${BC.pair}/apply$`))?.body).toMatchObject({ excludeReceiptIds: [BC.r(3)] });
   });
-  await step('The removed one is still in Receipts To review', async () => {
-    await page.goto(`${BASE}/expenses?view=review`);
-    await expect(page.locator(`[data-receipt-id="${BC.r(3)}"]`)).toBeVisible();
-    await expect(page.locator(`[data-receipt-id="${BC.r(1)}"]`)).toHaveCount(0);
-    await expect(page.locator(`[data-receipt-id="${BC.r(2)}"]`)).toHaveCount(0);
+  await step('The removed one is still to review in Documents', async () => {
+    await page.goto(`${BASE}/expenses?view=receipts&layout=grid`);
+    await page.getByRole('tab', { name: /^All/ }).click();
+    const toReview = (n: number) => page.locator(`[data-receipt-id="${BC.r(n)}"][data-status="to_review"]`);
+    await expect(toReview(3)).toBeVisible();
+    await expect(toReview(1)).toHaveCount(0);
+    await expect(toReview(2)).toHaveCount(0);
   });
 });
 

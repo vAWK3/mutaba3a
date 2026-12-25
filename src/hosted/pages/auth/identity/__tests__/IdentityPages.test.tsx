@@ -166,8 +166,10 @@ describe('a different or unverified address: the password', () => {
 describe('link or start', () => {
   const facts = { email: 'new.person@studio.ps', emailVerified: true, accountExists: false };
 
+  const doors = (signup: boolean) => ({ 'GET /v1/self-service': () => ok({ signup, recovery: false, malafatSignIn: false, barmajiyatSignIn: true, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, support: false }) });
+
   it('Start with MTB3A makes the account and signs in', async () => {
-    const api = stubApi(routes({ [SIGN_IN]: () => needsLink(facts), [SIGNUP]: () => ok({ state: 'signed_in', me: me() }), 'GET /v1/me': () => ok(me()) }));
+    const api = stubApi(routes({ ...doors(true), [SIGN_IN]: () => needsLink(facts), [SIGNUP]: () => ok({ state: 'signed_in', me: me() }), 'GET /v1/me': () => ok(me()) }));
     const { router, user } = renderPortal(arrive());
     expect(await screen.findByText('n•••@studio.ps')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Start with MTB3A' }));
@@ -176,7 +178,7 @@ describe('link or start', () => {
   });
 
   it('"I already have an MTB3A account" goes to the password step, and back with "I have no MTB3A account"', async () => {
-    stubApi(routes({ [SIGN_IN]: () => needsLink(facts) }));
+    stubApi(routes({ ...doors(true), [SIGN_IN]: () => needsLink(facts) }));
     const { user } = renderPortal(arrive());
     await user.click(await screen.findByRole('button', { name: 'I already have an MTB3A account' }));
     expect(screen.getByLabelText('MTB3A email')).not.toHaveAttribute('readonly');
@@ -190,5 +192,57 @@ describe('link or start', () => {
     await screen.findByLabelText('MTB3A password');
     expect(screen.queryByRole('button', { name: 'Start with MTB3A' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'I have no MTB3A account' })).toBeNull();
+  });
+
+  it('MUT-1753: while sign-up is off there is no way to start here, only to link', async () => {
+    stubApi(routes({ ...doors(false), [SIGN_IN]: () => needsLink(facts) }));
+    renderPortal(arrive());
+    expect(await screen.findByLabelText('MTB3A password')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start with MTB3A' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'I have no MTB3A account' })).toBeNull();
+  });
+
+  it.each([
+    ['an address from a throwaway service', () => fail(400, 'EMAIL_NOT_ACCEPTED', { reason: 'disposable' }), "This address is from a throwaway email service. Use one you'll keep."],
+    ['a Barmajiyat sign-in that is too old', () => fail(401, 'UNAUTHENTICATED', { reason: 'TOKEN_STALE' }), 'This sign-in has expired. Start again.'],
+    ['a server that cannot check it', () => fail(503, 'SERVICE_UNAVAILABLE'), 'Couldn’t reach MTB3A. Check your connection and try again.'],
+  ])('MUT-1753: %s says so', async (_name, answer, text) => {
+    stubApi(routes({ ...doors(true), [SIGN_IN]: () => needsLink(facts), [SIGNUP]: answer }));
+    const { user } = renderPortal(arrive());
+    await user.click(await screen.findByRole('button', { name: 'Start with MTB3A' }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it('MUT-1753: an address that needs review gets the review screen', async () => {
+    stubApi(routes({ ...doors(true), [SIGN_IN]: () => needsLink(facts), [SIGNUP]: () => fail(403, 'ACCOUNT_UNDER_REVIEW') }));
+    const { user } = renderPortal(arrive());
+    await user.click(await screen.findByRole('button', { name: 'Start with MTB3A' }));
+    expect(await screen.findByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+  });
+});
+
+describe('MUT-1753: the link refusals', () => {
+  const link = async (answer: Handler, extra: Record<string, Handler> = {}) => {
+    stubApi(routes({ [SIGN_IN]: () => needsLink({}), [LINK]: answer, ...extra }));
+    const { user } = renderPortal(arrive());
+    await user.type(await screen.findByLabelText('MTB3A email'), 'amal@studio.ps');
+    await user.type(screen.getByLabelText('MTB3A password'), 'the old password');
+    await user.click(screen.getByRole('button', { name: 'Link' }));
+    return user;
+  };
+
+  it('a sign-in older than 30 minutes starts again, and is never called a wrong password', async () => {
+    await link(() => fail(401, 'UNAUTHENTICATED', { reason: 'TOKEN_STALE' }));
+    expect(await screen.findByText('This sign-in has expired. Start again.')).toBeInTheDocument();
+    expect(screen.queryByText('Wrong password')).toBeNull();
+  });
+
+  it('connected elsewhere during the second step ends the try', async () => {
+    const user = await link(() => fail(403, 'TWO_FACTOR_REQUIRED', { challengeToken: 'chal-app', method: 'totp', expiresAt: '2026-12-25T10:10:00.000Z' }), {
+      'POST /v1/sessions/two-factor': () => fail(409, 'CONFLICT', { reason: 'IDENTITY_ALREADY_LINKED' }),
+    });
+    await user.type(await screen.findByRole('textbox'), '123456');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('This address is already linked')).toBeInTheDocument();
   });
 });

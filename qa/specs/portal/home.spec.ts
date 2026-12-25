@@ -3,8 +3,9 @@ import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { RequestsStub } from '../../support/requestsStub';
 import { PROFILE as VAT_PROFILE, VatAtRiskApi } from '../../support/vatAtRiskApi';
-import { REVIEW, ReviewApi } from '../../support/reviewApi';
+import { ReviewApi } from '../../support/reviewApi';
 import { FakeApi, category, currencyBlock, expense, libraryReceipt, payment, todayInJerusalem, type FakeApiSeed } from '../../support/portalApi';
+import { pickCategory } from '../../support/categoryPicker';
 
 /**
  * Home (MUT-657, "Two lanes"): the bare /p/:id, where every signed-in visit and profile switch lands. Receipts &
@@ -47,20 +48,23 @@ const toReview = (page: Page) => page.getByRole('region', { name: 'To review' })
 const overdue = (page: Page) => page.getByRole('region', { name: 'Customers overdue' });
 
 test('signed in, the portal opens on home: an Add lane beside what is waiting, and no totals', { tag: '@portal.home.waiting' }, async ({ page, step }) => {
-  const api = world();
+  // MUT-2145: a business's Home is the actions, Needs you and the recent lists.
+  const api = world({ home: {} });
   const nav = page.getByRole('navigation', { name: 'Sections' });
+  const needsYou = page.getByRole('region', { name: 'Needs you' });
+  const overdueLine = needsYou.getByRole('link', { name: /^Customers overdue/ });
 
   await step('Sign in and open the portal at /', async () => {
     await api.open(page, '/');
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
-    await expect(nav.getByRole('link')).toHaveText(['Home', 'Income', 'Expenses', 'Customers']);
+    for (const place of ['Home', 'Income', 'Expenses', 'Customers']) await expect(nav.locator('.hp-nav-name').getByText(place, { exact: true })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 
   await step('The Add lane: drop zone, Choose file and Add income', async () => {
     await expect(addLane(page).getByText('Drop documents here')).toBeVisible();
-    await expect(addLane(page).getByRole('button', { name: 'Choose file' })).toBeVisible();
+    await expect(addLane(page).getByRole('button', { name: 'Choose file' }).first()).toBeVisible();
     await expect(addLane(page).getByRole('button', { name: 'Add income' })).toBeVisible();
     // A desktop has a fine pointer: no camera button
     await expect(addLane(page).getByRole('button', { name: 'Take a photo' })).toBeHidden();
@@ -70,40 +74,27 @@ test('signed in, the portal opens on home: an Add lane beside what is waiting, a
     const desktop = page.viewportSize();
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(addLane(page).getByText('Drop documents here')).toBeHidden();
-    await expect(addLane(page).getByRole('button', { name: 'Choose file' })).toBeVisible();
+    await expect(addLane(page).getByRole('button', { name: 'Choose file' }).first()).toBeVisible();
     if (desktop) await page.setViewportSize(desktop);
     await expect(addLane(page).getByText('Drop documents here')).toBeVisible();
   });
 
-  await step('The Waiting lane: receipts to review as cards, overdue clients by name, most late first', async () => {
-    await expect(toReview(page).getByRole('listitem')).toHaveCount(2);
-    await expect(toReview(page).getByText('2 documents to review')).toBeAttached();
-    expect(api.last('GET', /^\/v1\/receipts$/)?.query.get('limit')).toBe('8');
-    const people = overdue(page).getByRole('listitem');
-    await expect(people).toHaveCount(2);
-    await expect(people.nth(0)).toHaveText(/Client 2\s*12 days late/);
-    await expect(people.nth(1)).toHaveText(/Client 1\s*5 days late/);
-    await expect(overdue(page).getByRole('button', { name: /Remind/ })).toHaveCount(0);
+  await step('Needs you: how many customers are overdue', async () => {
+    await expect(overdueLine).toContainText('2 customers overdue');
+    await expect(needsYou.getByRole('button', { name: /Remind/ })).toHaveCount(0);
   });
 
   await step('No amount shows anywhere on home', async () => {
     await expect(page.getByRole('main').locator('.hp-amount')).toHaveCount(0);
+    await expect(page.getByRole('main')).not.toContainText('2,400');
   });
 
-  await step('Open a receipt to review, then come back with Home', async () => {
-    await toReview(page).getByRole('link', { name: 'Open shufersal.pdf' }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/expenses/receipts/`));
+  await step('Open Customers overdue: Income on what is late, then come back with Home', async () => {
+    await overdueLine.click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?view=owed&late=true$`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
     await nav.getByRole('link', { name: 'Home', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
-  });
-
-  await step('Open the most late client, then come back and choose Show all under Customers overdue', async () => {
-    await overdue(page).getByRole('link', { name: 'Client 2' }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/clients/${C2}`));
-    await nav.getByRole('link', { name: 'Home', exact: true }).click();
-    await overdue(page).getByRole('link', { name: 'Show all customers overdue' }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed$`));
-    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
   });
 });
 
@@ -129,9 +120,9 @@ test('with nothing waiting, home says one calm sentence; the old ?currency= addr
 test('drop or pick receipts on home: they land in To review with the gallery’s rules', { tag: '@portal.home.upload' }, async ({ page, step }) => {
   const api = world({ receipts: [libraryReceipt(1, { filename: 'shufersal.pdf', mimeType: 'application/pdf' })], summary: [] });
 
-  await step('Open home on a profile with one receipt to review', async () => {
+  await step('Open home on a profile with one receipt', async () => {
     await api.open(page, HOME);
-    await expect(toReview(page).getByRole('listitem')).toHaveCount(1);
+    await expect(addLane(page).getByRole('button', { name: 'Choose file' }).first()).toBeVisible();
   });
 
   await step('Add receipt: a text file is refused before anything is sent', async () => {
@@ -145,7 +136,7 @@ test('drop or pick receipts on home: they land in To review with the gallery’s
     await expect(page.getByText('1 document added to To review')).toBeVisible();
     expect(api.last('POST', /^\/v1\/receipts\/uploads$/)?.body).toMatchObject({ filename: 'taxi.png', mimeType: 'image/png' });
     expect(api.storage.some((r) => r.method === 'PUT' && r.url.includes('/upload/'))).toBe(true);
-    await expect(toReview(page).getByText('2 documents to review')).toBeAttached();
+    await expect.poll(() => api.calls('POST', /^\/v1\/receipts\/[^/]+\/complete$/).length).toBe(1);
   });
 
   await step('Drop a PDF on the drop zone: it lands too', async () => {
@@ -157,7 +148,7 @@ test('drop or pick receipts on home: they land in To review with the gallery’s
     const zone = addLane(page).getByText('Drop documents here');
     await zone.dispatchEvent('dragover', { dataTransfer: files });
     await zone.dispatchEvent('drop', { dataTransfer: files });
-    await expect(toReview(page).getByText('3 documents to review')).toBeAttached();
+    await expect.poll(() => api.calls('POST', /^\/v1\/receipts\/[^/]+\/complete$/).length).toBe(2);
     expect(api.calls('POST', /^\/v1\/receipts\/uploads$/)).toHaveLength(2);
   });
 });
@@ -167,15 +158,14 @@ test('home’s In & out: this month in and out per currency, with the ways to Ow
     payments: [payment(1, { customerId: C1, amount: '1500.00', receivedOn: `${THIS_MONTH}-01` }), payment(2, { customerId: C3, amount: '640.00', currency: 'USD', receivedOn: `${THIS_MONTH}-01` })],
     expenses: [expense(1, { amount: '400.00', categoryId: food.id, occurredOn: `${THIS_MONTH}-01` }), expense(2, { amount: '1200.00', categoryId: rent.id, occurredOn: `${THIS_MONTH}-01` })],
   });
-  const moneyIn = page.getByRole('region', { name: 'Money in' });
+  const moneyIn = page.getByRole('region', { name: 'Collected' });
   const moneyOut = page.getByRole('region', { name: 'Money out' });
   const nav = page.getByRole('navigation', { name: 'Sections' });
 
-  await step('Open home and choose In & out', async () => {
-    await api.open(page, HOME);
-    await page.getByRole('button', { name: 'In & out' }).click();
+  await step('Open In & out by its address', async () => {
+    await api.open(page, `${HOME}?view=in-out`);
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}\\?view=in-out$`));
-    await expect(page.getByRole('button', { name: 'In & out' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(moneyIn).toBeVisible();
   });
 
   await step('Money in: received this month, owed and overdue now; Money out: spent, by category', async () => {
@@ -193,25 +183,25 @@ test('home’s In & out: this month in and out per currency, with the ways to Ow
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}\\?view=in-out$`));
   });
 
-  await step('Leave for Received and come back with Home: Receipts & to-dos opens', async () => {
+  await step('Leave for Income and come back with Home: the business Home opens', async () => {
     await nav.getByRole('link', { name: 'Income', exact: true }).click();
-    await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Received' }).click();
     await nav.getByRole('link', { name: 'Home', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
-    await expect(page.getByRole('button', { name: 'Documents & to-dos' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(addLane(page)).toBeVisible();
+    await expect(moneyIn).toHaveCount(0);
   });
 
   await step('Open the monthly summary mail’s link: In & out, with the ways on', async () => {
     await page.goto(`${HOME}?view=in-out`);
     await expect(moneyIn).toBeVisible();
-    await expect(moneyIn.getByRole('link', { name: 'Open Owed' })).toHaveAttribute('href', `/p/${OFFICE_A}/owed`);
+    await expect(moneyIn.getByRole('link', { name: 'Open To collect' })).toHaveAttribute('href', `/p/${OFFICE_A}/owed`);
     await expect(moneyOut.getByRole('link', { name: 'Open Spent' })).toHaveAttribute('href', `/p/${OFFICE_A}/expenses`);
     await expect(page.getByRole('link', { name: 'Compare months in Reports' })).toHaveAttribute('href', `/p/${OFFICE_A}/reports`);
   });
 });
 
 test('Home offers the daily check-in by email once, calmly: Turn on, or Not now (MUT-1004)', { tag: '@portal.home.checkin-offer' }, async ({ page, step }) => {
-  const api = world({ dailyCheckin: { offerDue: true, timesShown: 1 }, mailPrefs: {} });
+  const api = world({ dailyCheckin: { offerDue: true, timesShown: 1 }, mailPrefs: {}, moments: true });
 
   await step('Open home when the server says the offer is due: one calm card, no totals', async () => {
     await api.open(page, HOME);
@@ -225,22 +215,22 @@ test('Home offers the daily check-in by email once, calmly: Turn on, or Not now 
     await page.getByRole('region', { name: 'A daily check-in by email?' }).getByRole('button', { name: 'Turn on' }).click();
     await expect(page.getByRole('region', { name: 'A daily check-in by email?' })).toHaveCount(0);
     expect(api.calls('PUT', /^\/v1\/me\/reminders\/daily-checkin$/).map((c) => c.body)).toEqual([{ email: true }]);
-    expect(api.last('POST', /^\/v1\/me\/prompts\/dailyCheckin\/answer$/)?.body).toEqual({ answer: 'accept' });
+    await expect.poll(() => api.momentEvents.filter((e) => e.momentId === 'ask.daily_checkin' && e.kind === 'answered').map((e) => e.answer)).toEqual(['accept']);
   });
 });
 
 test('Not now hides the check-in offer; it is not asked for at all when it is not due (MUT-1004)', { tag: '@portal.home.checkin-not-now' }, async ({ page, step }) => {
   await step('Press Not now: the ask is answered later and no setting changes', async () => {
-    const api = world({ dailyCheckin: { offerDue: true }, mailPrefs: {} });
+    const api = world({ dailyCheckin: { offerDue: true }, mailPrefs: {}, moments: true });
     await api.open(page, HOME);
     await page.getByRole('region', { name: 'A daily check-in by email?' }).getByRole('button', { name: 'Not now' }).click();
     await expect(page.getByRole('region', { name: 'A daily check-in by email?' })).toHaveCount(0);
-    expect(api.last('POST', /^\/v1\/me\/prompts\/dailyCheckin\/answer$/)?.body).toEqual({ answer: 'later' });
+    await expect.poll(() => api.momentEvents.filter((e) => e.momentId === 'ask.daily_checkin' && e.kind === 'answered').map((e) => e.answer)).toEqual(['later']);
     expect(api.calls('PUT', /^\/v1\/me\/reminders\/daily-checkin$/)).toHaveLength(0);
   });
 
   await step('Not due (already on, or too early): no card', async () => {
-    await world({ dailyCheckin: { offerDue: false } }).open(page, HOME);
+    await world({ dailyCheckin: { offerDue: false }, moments: true }).open(page, HOME);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByRole('region', { name: 'A daily check-in by email?' })).toHaveCount(0);
   });
@@ -273,7 +263,7 @@ test('Save an expense: the scan tip arrives as a card after Done, not a dialog, 
   await step('Fill an amount and a category, then save', async () => {
     const drawer = page.getByRole('dialog', { name: 'Record expense' });
     await drawer.getByLabel('Amount').fill('12.50');
-    await drawer.getByLabel('Category').selectOption({ label: 'Food' });
+    await pickCategory(drawer.getByLabel('Category'), 'Food');
     await drawer.getByRole('button', { name: 'Save' }).click();
   });
 
@@ -407,7 +397,7 @@ test('Home never shows the VAT that might be missed', { tag: '@portal.home.no-va
   const api = new VatAtRiskApi();
   await step('Open Home', async () => {
     await api.open(page, `/p/${VAT_PROFILE}`);
-    await expect(page.getByRole('region', { name: 'Needs receipt' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Needs you' }).getByRole('link', { name: /^Needs receipt/ })).toBeVisible();
   });
   await step('No VAT figure and no R17 text anywhere', async () => {
     await expect(page.getByText(/might miss/i)).toHaveCount(0);
@@ -434,7 +424,7 @@ test('Home\'s To review is four groups by what the row is, each with its newest 
   });
   await step('Show all under Income or expense? opens To review on that tab', async () => {
     await page.getByRole('region', { name: 'Income or expense?' }).getByRole('link', { name: 'Income or expense?' }).click();
-    await expect(page).toHaveURL(new RegExp(`${REVIEW}\\?view=unknown`));
+    await expect(page).toHaveURL(new RegExp(`/waiting\\?filter=check&view=unknown`));
     await expect(page.getByRole('tab', { name: /Income or expense\?/, selected: true })).toBeVisible();
   });
   await step('A statement row opens To review on Statements to review', async () => {
@@ -517,7 +507,8 @@ test('In Hebrew the business Home names start on the page side and its headings 
 });
 
 test('A new business sees the actions and Needs you, with no empty box', { tag: '@portal.home.business-new' }, async ({ page, step }) => {
-  const api = new FakeApi({ ...BUSINESS_WORLD, home: {} });
+  // every client has a tax number: a missing one is itself something waiting (MUT-1899)
+  const api = new FakeApi({ ...BUSINESS_WORLD, clientTaxIds: ['511111111', '522222222'], home: {} });
   await step('Open Home on a business with nothing yet', async () => {
     await api.open(page, HOME);
     await expect(page.getByRole('button', { name: 'Issue document' })).toBeVisible();

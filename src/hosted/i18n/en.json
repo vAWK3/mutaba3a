@@ -7376,6 +7376,7 @@
     },
     "office": {
       "team": "Team",
+      "payroll": "Clients' payroll",
       "setup": {
         "cta": "Set up your office",
         "title": "Your office",
@@ -8691,6 +8692,7 @@
       "tax_authority_connected": "{profile} was connected to the Tax Authority · {when}",
       "tax_authority_disconnected": "{profile} was disconnected from the Tax Authority · {when}",
       "tax_authority_refresh_refused": "The Tax Authority refused {profile}’s connection · {when}",
+      "identity_linked": "A Barmajiyat account was connected · {when}",
       "unnamedDevice": "a new device",
       "unnamedProfile": "Your business",
       "changePassword": "Change password",

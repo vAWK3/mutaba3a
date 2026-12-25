@@ -1,3 +1,8 @@
+## MUT-2574 (2026-12-25): staff and clients' payroll in an accountant's office (ADR-395 d2)
+- `__tests__/helpers/office-payroll-contract.ts`, run by `routes-office-payroll.test.ts` (memory) and `routes-office-payroll-prisma.test.ts` (Postgres, test:db): every client payroll route closed to staff without the switch and to submitters, with a stranger's 404 (a new route joins by itself; a new write needs a body in `BODY`); on and off on the next request; desk scope; role change and leaving; two offices with one client; who a month can be filed to; no office; the office switch off; audit; the members list; the Books check.
+- `routes-form-101-review.test.ts`: a sent form in Waiting. `store-contract-client-records.ts`: the store. `MembersPage.test.tsx`: the switch.
+- Release QA: `portal.accountant-desk.staff-payroll` (written, not run).
+
 ## MUT-2431 (2026-12-25): months of hours from an HR app (server, ADR-780)
 - `payroll/hours/__tests__/hours-rules.test.ts`: the pure rules: the same figures, the seal, where a month stands, which event a change makes, how a call is decided.
 - `__tests__/helpers/payroll-hours-contract.ts`, run by `routes-payroll-hours.test.ts` (memory) and `routes-payroll-hours-prisma.test.ts` (Postgres, test:db): outcomes, refusals, two calls at once, who reads, each way back (edit, delete, move, withdraw, infected), a check that never ran, disconnect and reconnect, the switch off, isolation, purge. Postgres alone: an event refused inside the transaction, and no figure in any column.
@@ -7332,3 +7337,5 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - `server/src/__tests__/routes-invoice-arrivals.test.ts`: ten mails in a minute are one notification and one row, an hour apart two, nothing for an upload, the phone's `invoices` header, the three languages, the `invoice_copy` source with `/v1/review` unchanged.
 - Portal: `WaitingPage.test.tsx` (the Invoices group opens in To review), `notificationRules.test.ts`.
 - release-qa: `portal.waiting.invoice-copies`, written, not run.
+- `server/src/email/inbound/__tests__/attribute-exchange.test.ts` (MUT-2593, ADR-783): Cloudflare's two-result SPF header files; another domain, a HELO-only pass, a pass inside a comment or a quoted address, and two claimed senders do not.
+- `server/src/email/inbound/__tests__/html-attachment.test.ts` (MUT-2593, ADR-783): HTML receipts as PDFs, charsets, duplicates, the per-email cap, hostile pages (nothing fetched or linked) and linear time on 5 MB inputs.

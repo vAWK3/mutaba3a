@@ -4,7 +4,7 @@ import { useLanguage } from '../../lib/i18n/core';
 import { AttachExternalInvoiceDrawer } from './AttachExternalInvoiceDrawer';
 import { useOfferIssue } from './IssueOffer';
 import { useNavigate } from '@tanstack/react-router';
-import type { Currency, HostedProfile, SettleReceivableResponse, UndocumentedAmount } from '../api/client';
+import type { Currency, ExternalInvoice, HostedProfile, SettleReceivableResponse, UndocumentedAmount } from '../api/client';
 import { EntryDocumentAction } from './documentFirst/EntryDocumentAction';
 import { incomeAffordancesFor, redateAffordancesFor } from '../data/incomeAffordances';
 import type { IncomeDrawerSearch } from '../data/filters';
@@ -87,7 +87,7 @@ export interface IncomeDrawerHostProps {
  */
 export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, onOpen, settleCurrencies = [], officeView = false, onIncomeSaved, documentFor }: IncomeDrawerHostProps) {
   const { t } = useLanguage();
-  const [attaching, setAttaching] = useState<UndocumentedAmount | null>(null);
+  const [attaching, setAttaching] = useState<{ entry: UndocumentedAmount; existing: ExternalInvoice[] } | null>(null);
   // MUT-361: a read-only profile opens none of these (a link included); the page offers none either.
   const writable = useWritableFor(profile);
   const { kinds, canSettle } = incomeAffordancesFor(profile, writable);
@@ -161,14 +161,14 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
         onWriteOff={canSettle && writeOffOn ? (receivableId) => onOpen({ writeOff: receivableId }) : undefined}
         onClose={onClose}
         onOpenPayment={(paymentId) => onOpen({ payment: paymentId })}
-        documentAction={documentFor && documentFor.id === redateTarget.id ? <EntryDocumentAction profile={profile} entry={documentFor} onIssuing={onClose} onAttach={() => setAttaching(documentFor)} /> : undefined}
+        documentAction={documentFor && documentFor.id === redateTarget.id ? <EntryDocumentAction profile={profile} entry={documentFor} onIssuing={onClose} onAttach={(existing = []) => setAttaching({ entry: documentFor, existing })} /> : undefined}
       />
       {/* Beside the record's drawer, never inside it: its form's submit would reach the record's form. */}
-      {attaching?.id === redateTarget.id && (
+      {attaching?.entry.id === redateTarget.id && (
         <AttachExternalInvoiceDrawer
           profile={profile}
-          entry={{ kind: attaching.source === 'owed' ? 'OWED' : 'RECEIVED', id: attaching.id, client: attaching.client ?? t('hosted.documentsDue.noClient'), amount: attaching.amount, currency: attaching.currency }}
-          existing={[]}
+          entry={{ kind: attaching.entry.source === 'owed' ? 'OWED' : 'RECEIVED', id: attaching.entry.id, client: attaching.entry.client ?? t('hosted.documentsDue.noClient'), amount: attaching.entry.amount, currency: attaching.entry.currency }}
+          existing={attaching.existing}
           onClose={() => setAttaching(null)}
         />
       )}

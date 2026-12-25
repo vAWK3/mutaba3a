@@ -41,6 +41,8 @@ test('On Solo at 50 of 50 invoices, the Issue drawer opens with the gift; Contin
 
   await step('Issue a tax invoice to Client 1', async () => {
     await issueToClient(page);
+    // the price list offers to keep a typed line before it shows the document
+    await page.getByRole('button', { name: 'Not now' }).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice');
   });
 });

@@ -47,7 +47,7 @@ export interface IntakeDocument {
   filename: string;
   mimeType: string;
   bytes: Uint8Array;
-  /** SHA-256 hex of `bytes`: MUT-1092's contentSha256, set at once (no hash job needed). */
+  /** MUT-1092's contentSha256, set at once (no hash job needed): SHA-256 hex of `bytes`, or of the attached HTML page they were drawn from (ADR-783, MUT-2593). */
   sha256: string;
   /** MUT-1074: fields read from an email body (source `rules`), stored on the receipt before its read; the reader only fills what is still empty. */
   suggested?: ReceiptSuggestion | null;

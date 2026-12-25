@@ -1,4 +1,5 @@
 import { STUDIO } from './clientBooksApi';
+import { category } from './portalApi';
 
 /**
  * MUT-1288: an in-memory general ledger for a client's book (`/v1/clients/{STUDIO}/ledger/…`), mounted through
@@ -68,7 +69,7 @@ export class LedgerApi {
   private total = (type: Type, sign: 1 | -1) => sign * CHART.filter((a) => a.type === type).reduce((s, a) => s + this.sumOf(a.id, 0), 0);
 
   answer = (method: string, path: string, url: URL, body: Record<string, unknown> | null) => {
-    if (path === '/v1/expense-categories') return json({ items: [{ id: EXPENSE_CATEGORY, name: 'Software', color: null, archived: false, version: 1, createdAt: '', updatedAt: '' }] });
+    if (path === '/v1/expense-categories') return json({ items: [{ ...category(1, 'Software'), id: EXPENSE_CATEGORY }] });
     if (!path.startsWith(BASE)) return null;
     const at = path.slice(BASE.length);
     const q = url.searchParams;

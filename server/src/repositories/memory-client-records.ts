@@ -21,7 +21,7 @@ export class MemoryClientRecords implements ClientRecordRepository {
   /** By (accountantUserId, category), the primary key. */
   readonly #ranges = new Map<string, RangeRow>();
   /** MUT-1549: office member scopes, by `${officeId}:${userId}`. */
-  readonly #scopes = new Map<string, boolean>();
+  readonly #scopes = new Map<string, { allClients: boolean; payroll: boolean }>();
 
   constructor(private readonly exists: { person: (userId: string) => boolean; profile: (organizationId: string) => boolean; customer?: (customerId: string) => boolean }) {}
 
@@ -126,12 +126,27 @@ export class MemoryClientRecords implements ClientRecordRepository {
     this.#scopes.delete(`${officeId}:${userId}`);
   };
 
-  allClientsOf: ClientRecordRepository['allClientsOf'] = async (officeId, userId) => this.#scopes.get(`${officeId}:${userId}`) ?? false;
+  allClientsOf: ClientRecordRepository['allClientsOf'] = async (officeId, userId) => this.#scopes.get(`${officeId}:${userId}`)?.allClients ?? false;
 
-  setAllClients: ClientRecordRepository['setAllClients'] = async (officeId, userId, allClients) => {
+  setAllClients: ClientRecordRepository['setAllClients'] = async (officeId, userId, allClients) => this.#setScope(officeId, userId, { allClients });
+
+  payrollAllowed: ClientRecordRepository['payrollAllowed'] = async (officeId, userId) => this.#scopes.get(`${officeId}:${userId}`)?.payroll ?? false;
+
+  setPayrollAllowed: ClientRecordRepository['setPayrollAllowed'] = async (officeId, userId, payroll) => this.#setScope(officeId, userId, { payroll });
+
+  payrollAllowedIn: ClientRecordRepository['payrollAllowedIn'] = async (officeId) =>
+    [...this.#scopes].filter(([key, scope]) => scope.payroll && key.startsWith(`${officeId}:`)).map(([key]) => key.slice(officeId.length + 1));
+
+  /** MUT-2574: their role in the office changed, so an owner decides about payroll again (the Prisma store's `endStaffPayroll`). */
+  endStaffPayroll(officeId: string, userId: string): void {
+    const scope = this.#scopes.get(`${officeId}:${userId}`);
+    if (scope) scope.payroll = false;
+  }
+
+  #setScope(officeId: string, userId: string, change: Partial<{ allClients: boolean; payroll: boolean }>): void {
     if (!this.exists.person(userId)) throw new ForeignKeyViolation('office_member_scopes.userId');
     if (!this.exists.profile(officeId)) throw new ForeignKeyViolation('office_member_scopes.officeOrganizationId');
-    this.#scopes.set(`${officeId}:${userId}`, allClients);
+    this.#scopes.set(`${officeId}:${userId}`, { allClients: false, payroll: false, ...this.#scopes.get(`${officeId}:${userId}`), ...change });
   };
 
   rangesOf: ClientRecordRepository['rangesOf'] = async (key) => new Map([...this.#ranges.values()].filter(onDesk(key)).map((r) => [r.category, { start: r.start, end: r.end }]));

@@ -72,6 +72,7 @@ Days are from D0 = the day Basel runs step 1. A day is a working target, not a p
 | Day | Step | Who | Reversible by |
 |---|---|---|---|
 | before | Identity Platform upgraded, Email/Password and Google enabled, passkey, email-code and `id.brmajiyat.com` deployed (BAR-57, console steps), return URL for MTB3A confirmed (BAR-53). MTB3A API deployed with the Identity routes (already on main). | Basel | n/a |
+| before | The platform's P1 fix, MUT-1753 and MUT-2584 are live (ADR-782). From then on a person who connects by password or mailed code gets a mail about it; `transfer:link` sends none. An operator is connected by script only. | Basel | n/a |
 | D0 | `transfer:export-plan` (read only), review the counts, check `CONFLICT` and the operator. | Basel | nothing written |
 | D0 | `transfer:import --apply`: provision. Writes a manifest of exactly what was created. | Basel | `transfer:rollback --identity` |
 | D0 | `transfer:link --apply`: pre-link `IMPORTABLE_VERIFIED` and `LINK_EXISTING`. | Basel | `transfer:rollback --links` |

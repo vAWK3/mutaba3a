@@ -110,16 +110,21 @@ export async function readAll(stream: ReadableStream<Uint8Array> | null): Promis
   return Buffer.concat(chunks);
 }
 
-/** The documents an email files: its receipts, or (no attachment at all) its body as one PDF. */
+/** The documents an email files: its receipts (an attached HTML page drawn as a PDF, ADR-783, MUT-2593), or (no attachment at all) its body as one PDF. */
 export async function documentsOf(deps: Pick<InboundPipelineDeps, 'renderBody'>, root: MimePart, original: Original): Promise<{ documents: IntakeDocument[]; split: SplitResult; body?: { text: string; html: string | null } }> {
-  const split = splitReceipts(root);
-  if (split.receipts.length > 0) return { documents: split.receipts.map((r) => ({ filename: r.filename, mimeType: r.mimeType, bytes: r.bytes, sha256: r.sha256 })), split };
+  const split = splitReceipts(root, { html: true });
+  const render = deps.renderBody ?? renderBodyPdf;
+  const documents: IntakeDocument[] = split.receipts.map((r) => ({ filename: r.filename, mimeType: r.mimeType, bytes: r.bytes, sha256: r.sha256 }));
+  for (const page of split.pages) {
+    documents.push({ filename: page.filename, mimeType: 'application/pdf', bytes: await render(page.filename.replace(/\.pdf$/, ''), page.text), sha256: page.sha256 });
+  }
+  if (documents.length > 0) return { documents, split };
   // MUT-1074 takes body-only mail over; until then (AC12) the body itself, rendered, with empty fields. A message whose
   // attachments were all over 10 MB has no body receipt: the person sees "too large", not a page of quoted text.
   if (split.tooLarge > 0) return { documents: [], split };
   const text = (bodyText(root, 'plain') ?? htmlToText(bodyText(root, 'html') ?? '')).trim();
   if (text === '') return { documents: [], split };
-  const bytes = await (deps.renderBody ?? renderBodyPdf)(original.subject, text);
+  const bytes = await render(original.subject, text);
   const html = bodyText(root, 'html');
   return { documents: [{ filename: 'email.pdf', mimeType: 'application/pdf', bytes, sha256: createHash('sha256').update(bytes).digest('hex'), layoutHash: html ? layoutHashOfHtml(html) : null }], split, body: { text, html } };
 }

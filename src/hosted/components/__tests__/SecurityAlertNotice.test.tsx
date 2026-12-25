@@ -34,6 +34,14 @@ describe('the security alert on Home (MUT-1152)', () => {
     expect(screen.getByRole('button', { name: 'It was me' })).toBeInTheDocument();
   });
 
+  it('MUT-2584: a Barmajiyat account was connected, in each language', async () => {
+    for (const [locale, line] of [['en', 'A Barmajiyat account was connected'], ['ar', 'رُبط حساب Barmajiyat بحسابك']] as const) {
+      const { unmount } = portal([{ ...NEW_DEVICE, kind: 'identity_linked', device: null }], locale);
+      expect(await screen.findByRole('alert')).toHaveTextContent(line);
+      unmount();
+    }
+  });
+
   it('shows the time on the 24-hour clock, with no am/pm, in Arabic and English (Basel, 2026-11-28)', async () => {
     const evening = { ...NEW_DEVICE, at: '2026-12-06T18:03:00.000Z' };
     for (const locale of ['en', 'ar'] as const) {

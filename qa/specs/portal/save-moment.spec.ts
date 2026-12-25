@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type Step } from '../../support/qa';
 import { OFFICE_A, office, type StubProfile } from '../../support/portal';
 import { FakeApi, category } from '../../support/portalApi';
+import { pickCategory } from '../../support/categoryPicker';
 
 /**
  * The portal's save confirmation (MUT-628): after Save on a new expense or income the create is held for 6 s behind the
@@ -16,10 +17,12 @@ const INCOME = /^\/v1\/income$/;
 async function startExpense(page: Page, step: Step, profile: StubProfile = office(OFFICE_A, 'Nour Studio'), language: 'en' | 'ar' = 'en') {
   const api = new FakeApi({ profiles: [profile], clients: 1, categories: [office_] });
   const record = language === 'en' ? 'Record expense' : 'تسجيل مصروف';
+  // A business with bills says Add expense on its list; the drawer it opens is still Record expense.
+  const add = language === 'en' ? /^(Record|Add) expense$/ : /^(تسجيل مصروف|إضافة مصروف)$/;
   const drawer = page.getByRole('dialog', { name: record });
   await step(language === 'en' ? 'Open Expenses and choose Record expense' : 'Open Expenses in Arabic and choose تسجيل مصروف', async () => {
     await api.open(page, `/p/${profile.id}/expenses`, language);
-    await page.getByRole('button', { name: record }).first().click();
+    await page.getByRole('button', { name: add }).first().click();
     await expect(drawer).toBeVisible();
   });
   return { api, drawer };
@@ -28,7 +31,7 @@ async function startExpense(page: Page, step: Step, profile: StubProfile = offic
 async function fillAndSave(page: Page, step: Step, drawer: ReturnType<Page['getByRole']>, language: 'en' | 'ar' = 'en') {
   await step('Fill an amount and a category, then save', async () => {
     await drawer.getByLabel(language === 'en' ? 'Amount' : 'المبلغ').fill('12.50');
-    await drawer.getByLabel(language === 'en' ? 'Category' : 'التصنيف').selectOption({ label: 'Office supplies' });
+    await pickCategory(drawer.getByLabel(language === 'en' ? 'Category' : 'التصنيف'), 'Office supplies');
     await drawer.getByRole('button', { name: language === 'en' ? 'Save' : 'حفظ' }).click();
   });
 }

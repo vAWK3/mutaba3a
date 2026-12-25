@@ -45,13 +45,13 @@ test('Home counts the clients without a tax ID once and opens the first one', { 
 
   await step('Open Home: the line counts two', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
-    const line = page.getByRole('region', { name: 'Clients without a tax ID' });
+    const line = page.getByRole('link', { name: /Clients without a tax ID/ });
     await expect(line).toBeVisible();
     await expect(line).toContainText('2 clients without a tax ID');
   });
 
   await step('Choose the line: the first client by name opens with the flag', async () => {
-    await page.getByRole('link', { name: 'Show clients without a tax ID' }).click();
+    await page.getByRole('link', { name: /Clients without a tax ID/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Haddad' })).toBeVisible();
     await expect(page.getByTestId('client-no-tax-id')).toBeVisible();
   });

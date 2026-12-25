@@ -127,6 +127,11 @@ export class SecurityAlerts {
     }
   }
 
+  /** MUT-2584: a Barmajiyat account was connected by the person's own proof (a password or a mailed code). Which account is never said. */
+  async identityLinked(c: RequestContext, user: UserRecord): Promise<void> {
+    await this.alert(c, user, 'identity_linked', { profileId: null, details: {} });
+  }
+
   /** Two-step sign-in turned off by the person, or reset by the operator. Already mailed (two-factor-changed): in-app only. */
   async twoFactorOff(c: RequestContext, user: UserRecord, by: 'person' | 'operator'): Promise<void> {
     await this.alert(c, user, by === 'operator' ? 'two_factor_reset' : 'two_factor_off', { profileId: null, details: {}, mail: false });

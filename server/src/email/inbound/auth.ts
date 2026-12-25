@@ -180,21 +180,65 @@ export interface CloudflareVerdict {
   arc: string | undefined;
 }
 
+/** The header's results, one string each: comments dropped, split at the semicolons outside quotes (RFC 8601). */
+function authResults(value: string): string[] {
+  const out: string[] = [];
+  let current = '';
+  let depth = 0;
+  let quoted = false;
+  for (let i = 0; i < value.length; i++) {
+    const c = value[i]!;
+    if (c === '\\' && (quoted || depth > 0)) {
+      if (depth === 0) current += value.slice(i, i + 2);
+      i += 1;
+    } else if (depth > 0) {
+      if (c === '(') depth += 1;
+      else if (c === ')') depth -= 1;
+    } else if (c === '"') {
+      quoted = !quoted;
+      current += c;
+    } else if (c === '(' && !quoted) {
+      depth = 1;
+      current += ' ';
+    } else if (c === ';' && !quoted) {
+      out.push(current.trim());
+      current = '';
+    } else current += c;
+  }
+  if (depth > 0 || quoted) return []; // a comment or a quote left open hides what follows it: nothing here is trusted
+  out.push(current.trim());
+  return out;
+}
+
+/**
+ * The envelope sender's SPF result. Cloudflare writes one for the HELO name first (usually `none`, `smtp.helo=`), then
+ * the sender's (`smtp.mailfrom=`): only the second says anything about who sent it. None of them, or more than one that
+ * claims a sender (the address is the sender's own text), is `none`.
+ */
+function senderSpf(results: readonly string[]): SpfVerdict | null {
+  const spf = results.filter((r) => /^spf=/i.test(r));
+  if (spf.length === 0) return null;
+  const senders = spf.flatMap((r) => {
+    const m = /^spf=(\w+)\s(?:.*\s)?smtp\.mailfrom=(.+)$/i.exec(r);
+    // Named twice in one result: neither is believed.
+    if (m && r.toLowerCase().split('smtp.mailfrom=').length > 2) return [{ result: 'none', domain: undefined }];
+    return m ? [{ result: m[1]!.toLowerCase(), domain: /^[a-z0-9.-]+/i.exec(m[2]!.slice(m[2]!.lastIndexOf('@') + 1))?.[0].toLowerCase() }] : [];
+  });
+  return senders.length === 1 ? senders[0]! : { result: 'none', domain: undefined };
+}
+
 export function cloudflareVerdict(msg: Pick<Message, 'headers'>): CloudflareVerdict | null {
   const first = firstHeader(msg, 'authentication-results');
   if (!first) return null;
   const v = unfold(first.value);
   if (!new RegExp(`^\\s*${CLOUDFLARE_AUTHSERV_ID.replace(/\./g, '\\.')}\\s*;`, 'i').test(v)) return null;
-  const pick = (m: string) => {
-    const r = new RegExp(`\\b${m}=(\\w+)([^;]*)`, 'i').exec(v);
-    return r ? { result: r[1]!.toLowerCase(), props: r[2] ?? '' } : null;
-  };
-  const spf = pick('spf');
+  const results = authResults(v);
+  const pick = (m: string) => results.map((r) => new RegExp(`^${m}=(\\w+)`, 'i').exec(r)?.[1]?.toLowerCase()).find((r) => r !== undefined);
   return {
-    spf: spf ? { result: spf.result, domain: /smtp\.mailfrom=(?:[^@\s;]*@)?([^\s;]+)/i.exec(spf.props)?.[1]?.toLowerCase() } : null,
-    dkim: pick('dkim')?.result,
-    dmarc: pick('dmarc')?.result,
-    arc: pick('arc')?.result,
+    spf: senderSpf(results),
+    dkim: pick('dkim'),
+    dmarc: pick('dmarc'),
+    arc: pick('arc'),
   };
 }
 

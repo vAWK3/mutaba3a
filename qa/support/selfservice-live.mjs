@@ -207,6 +207,8 @@ async function main() {
       // MUT-460: the operator digest, whose link opens the portal's signups page (operator.spec.ts).
       OPERATOR_ALERT_EMAIL: OPERATOR_DIGEST_ADDRESS,
       RECOVERY_RESPONSE_FLOOR_MS: '100',
+      // A tenth of people never get discovery moments (MUT-1232); here everyone does, so a flow about one is not a draw.
+      MOMENTS_HOLDOUT_PCT: '0',
       // MUT-115: passkeys, checked by Chromium's virtual authenticator (support/passkeys.ts).
       WEBAUTHN_RP_ID: 'localhost',
       WEBAUTHN_ORIGINS: ORIGIN,

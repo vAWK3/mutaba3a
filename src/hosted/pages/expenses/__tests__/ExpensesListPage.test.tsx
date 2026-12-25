@@ -77,6 +77,26 @@ describe('Expenses of the new navigation (MUT-2539)', () => {
     expect(stub.calls.some((c) => c.url.pathname === '/v1/bills' && c.url.searchParams.has('categoryId'))).toBe(false);
   });
 
+  it('ends All and Paid with Without receipt, whose drawer puts an expense back to Needs receipt', async () => {
+    const bucket = { currencies: [{ currency: 'ILS', totalMinor: '117000', total: '1170.00', count: 1, categories: [{ categoryId: null, totalMinor: '117000', count: 1, share: 100 }] }], items: [expense], nextCursor: null };
+    const { user, router, stub } = setup({ routes: { 'GET /v1/expenses/without-receipt': () => ok(bucket), 'POST /v1/expenses/needs-receipt/unwaive': () => ok({ unwaived: [X1] }) } });
+    await user.click(await screen.findByTestId('bucket-row-expense'));
+    expect(locationOf(router)).toContain('withoutReceipt');
+    await user.click(await within(await screen.findByRole('dialog', { name: 'Without receipt' })).findByRole('button', { name: /Needs (a )?receipt/ }));
+    await waitFor(() => expect(stub.calls.some((c) => c.url.pathname === '/v1/expenses/needs-receipt/unwaive')).toBe(true));
+  });
+
+  it('leaves Without receipt out of To pay and of a list narrowed to a supplier', async () => {
+    const routes = { 'GET /v1/expenses/without-receipt': () => ok({ currencies: [{ currency: 'ILS', totalMinor: '117000', total: '1170.00', count: 1, categories: [] }], items: [], nextCursor: null }) };
+    const { user } = setup({ routes });
+    expect(await screen.findByTestId('bucket-row-expense')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'To pay' }));
+    await waitFor(() => expect(screen.queryByTestId('bucket-row-expense')).toBeNull());
+    const { last } = setup({ path: `/expenses?view=documents&vendorId=${V1}`, routes });
+    await waitFor(() => expect(last('/v1/expenses')).toMatchObject({ vendorId: V1 }));
+    expect(screen.queryByTestId('bucket-row-expense')).toBeNull();
+  });
+
   it('shows a project’s expenses without the bills, which have no project', async () => {
     const { last } = setup({ path: `/expenses?view=documents&projectId=${P1}` });
     const rows = await screen.findAllByTestId('expense-document-row');

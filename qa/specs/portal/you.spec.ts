@@ -20,7 +20,7 @@ test('every row on the You page opens its drawer over the page, and Back closes 
   await step('From Payments, open You › Account from the avatar', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
     await openYou(page, 'account');
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/settings/security\\?from=owed$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/settings/security`));
     await expect(page.getByTestId('settings')).toBeVisible();
   });
 
@@ -34,20 +34,20 @@ test('every row on the You page opens its drawer over the page, and Back closes 
       await page.locator(`nav.hp-settings-list a[href*="/settings/${group}"]`).click();
       await youRow(page, row).click();
       await expect(page.getByRole('dialog', { name: dialog })).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/settings/${group}\\?from=owed&${key}=true`));
+      await expect(page).toHaveURL(new RegExp(`/settings/${group}\\?${key}=true`));
       await page.goBack();
       await expect(page.getByRole('dialog', { name: dialog })).toHaveCount(0);
-      await expect(page).toHaveURL(new RegExp(`/settings/${group}\\?from=owed$`));
+      await expect(page).toHaveURL(new RegExp(`/settings/${group}$`));
     });
   }
 
   await step('On a profile page, the chip’s sheet opens New profile the same way', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
     for (const [row, key, dialog] of [
-      ['+ New profile', 'newProfile', 'New profile'],
+      ['Add a business', 'newProfile', 'New profile'],
     ] as const) {
       await openProfileSheet(page);
-      await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: row }).click();
+      await page.getByRole('dialog', { name: 'Switch' }).getByRole('button', { name: row }).click();
       await expect(page.getByRole('dialog', { name: dialog })).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?view=received&${key}=true`));
       await page.goBack();
@@ -65,7 +65,7 @@ test('on a 375px phone in Arabic, each part of the You page and the top bar fit 
   await step('Open Payments on a profile with a long Arabic name: the bottom pill and the island fit', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    const bar = page.locator('.hp-chrome-bar');
+    const bar = page.locator('.hp-bottombar');
     await expect(bar).toBeVisible();
     expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     expect(await noSidewaysScroll()).toBe(true);
@@ -119,26 +119,29 @@ test('a locked profile still opens the You page under the locked banner, and Bil
   });
 });
 
-test('Sign out and Close my account are one screen deeper than Settings, and Back returns to Settings', { tag: '@portal.you.account-end' }, async ({ page, step }) => {
+test('Sign out is on Settings, Close my account one screen deeper, and Back returns to Settings', { tag: '@portal.you.account-end' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
 
-  await step('Open Settings from Payments: one row leads to Sign out or close account, and neither action is on the list itself', async () => {
+  const list = page.locator('nav.hp-settings-list');
+  const end = page.getByLabel('Sign out or close account', { exact: true });
+
+  await step('Open Settings from Income: Sign out is on the list, Close my account is a row that leads on', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
     await openYou(page, 'app');
-    await expect(page.getByRole('link', { name: /^Sign out or close account/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Sign out/ })).toHaveCount(0);
+    await expect(list.getByRole('link', { name: /^Close my account/ })).toBeVisible();
+    await expect(list.getByRole('button', { name: /^Sign out/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Close my account/ })).toHaveCount(0);
   });
 
   await step('Press the row: the second screen has Sign out and Close my account, and the second screen replaces the group', async () => {
     await openYouEnd(page);
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/settings/end\\?from=owed$`));
-    await expect(youRow(page, 'Sign out')).toBeVisible();
-    await expect(youRow(page, 'Close my account')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/settings/end`));
+    await expect(end.getByRole('button', { name: /^Sign out/ })).toBeVisible();
+    await expect(end.getByRole('button', { name: /^Close my account/ })).toBeVisible();
   });
 
   await step('Close my account opens its drawer over the second screen, and Back closes it', async () => {
-    await youRow(page, 'Close my account').click();
+    await end.getByRole('button', { name: /^Close my account/ }).click();
     await expect(page.getByRole('dialog', { name: 'Close my account' })).toBeVisible();
     await page.goBack();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -147,7 +150,8 @@ test('Sign out and Close my account are one screen deeper than Settings, and Bac
 
   await step('Back again returns to Settings', async () => {
     await page.goBack();
-    await expect(page.getByRole('link', { name: /^Sign out or close account/ })).toBeVisible();
+    await expect(list.getByRole('link', { name: /^Close my account/ })).toBeVisible();
+    await expect(end).toHaveCount(0);
   });
 });
 
@@ -158,10 +162,12 @@ test('on a 375px phone in Arabic the Sign out or close account screen reads righ
   await step('Open the second screen in Arabic: the link, then Sign out and Close my account', async () => {
     await api.open(page, `/p/${OFFICE_A}/settings`, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await page.getByRole('link', { name: /^الخروج أو إغلاق الحساب/ }).click();
-    await expect(page).toHaveURL(/\/settings\/end/);
     await expect(page.getByRole('button', { name: /^تسجيل الخروج/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^إغلاق حسابي/ })).toBeVisible();
+    await page.getByRole('link', { name: /^إغلاق حسابي/ }).click();
+    await expect(page).toHaveURL(/\/settings\/end/);
+    const end = page.getByLabel('الخروج أو إغلاق الحساب', { exact: true });
+    await expect(end.getByRole('button', { name: /^تسجيل الخروج/ })).toBeVisible();
+    await expect(end.getByRole('button', { name: /^إغلاق حسابي/ })).toBeVisible();
   });
 
   await step('The screen fits: no sideways scroll', async () => {
@@ -190,7 +196,7 @@ test('each profile shows its invoicing logo in the profile chip’s sheet, and t
   });
 
   await step('The Hosted chip is gone from every profile row', async () => {
-    await expect(page.getByRole('dialog', { name: 'Profiles' }).getByText('Hosted', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Switch' }).getByText('Hosted', { exact: true })).toHaveCount(0);
   });
 
 });
@@ -411,7 +417,7 @@ test('You › Notifications: Tips is a four-part level, a level set on the phone
   });
 });
 
-test('You › Help lists the guides and opens one in its drawer, with no Ask until the server offers support', { tag: '@portal.you.help-tab' }, async ({ page, step }) => {
+test('You › Help lists the guides opens one in its drawer and offers Ask for help', { tag: '@portal.you.help-tab' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
 
   await step('Open Settings from the island: Sign-in & security is the open group, and there is no Profiles row', async () => {
@@ -422,16 +428,17 @@ test('You › Help lists the guides and opens one in its drawer, with no Ask unt
     await expect(rows.filter({ hasText: 'Profiles' })).toHaveCount(0);
   });
 
-  await step('Open the Help tab: the guides, and nothing to ask while support is off', async () => {
+  await step('Open the Help tab: the guides and Ask for help', async () => {
     await openYou(page, 'help');
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/settings/help`));
     await expect(page.getByRole('main').getByRole('group', { name: 'Guides' }).or(page.getByRole('main').getByRole('region', { name: 'Guides' }))).toBeVisible();
     await expect(page.locator('.hp-settings-pane .hp-you-row')).not.toHaveCount(0);
-    await expect(page.getByRole('main').getByText(/Ask for help|Your questions/)).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('button', { name: 'Ask for help' })).toBeVisible();
   });
 
   await step('Press a guide: it opens in its drawer, and Back closes it', async () => {
-    await page.locator('.hp-settings-pane .hp-you-row').first().click();
+    const guides = page.getByRole('main').getByRole('group', { name: 'Guides' }).or(page.getByRole('main').getByRole('region', { name: 'Guides' }));
+    await guides.locator('.hp-you-row').first().click();
     await expect(page).toHaveURL(/guide=/);
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.goBack();

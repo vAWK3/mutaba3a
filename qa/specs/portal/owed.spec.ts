@@ -94,7 +94,8 @@ test('Home\'s weekly Late to pay card names who is late and hides until next wee
   // Sunday 20 December 2026: the card shows from the first open on a Sunday
   await page.clock.install({ time: new Date('2026-12-20T09:00:00') });
   const api = new FakeApi({
-    profiles: [office(OFFICE_A, 'Nour Studio')],
+    // A business's Home says Customers overdue in Needs you; the weekly card is the other profiles'.
+    profiles: [{ ...office(OFFICE_A, 'Nour Studio'), type: 'PERSONAL' }],
     clients: 2,
     clientNames: ['Sami Khoury', 'Dana Levi'],
     extraFeatures: ['customer_reminders'],

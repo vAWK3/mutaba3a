@@ -1,6 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, category, customerSummary, expense, project, receivable, todayInJerusalem } from '../../support/portalApi';
+import { pickCategory } from '../../support/categoryPicker';
 
 /**
  * Projects in the portal (MUT-1457, on MUT-1456's API; epic MUT-1462, ADR-475): `projects_v2` among the world's features
@@ -22,11 +23,11 @@ test('Create a project with no customer and land on its page', { tag: '@portal.p
   const api = world({ projects: [] });
   const drawer = page.getByRole('dialog', { name: 'New project' });
 
-  await step('Open Projects from the ✦ menu', async () => {
+  await step('Open Projects from the sidebar', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await page.getByRole('button', { name: 'Special features' }).click();
-    await expect(page.getByRole('menuitem', { name: /^Groups/ })).toHaveCount(0);
-    await page.getByRole('menuitem', { name: /^Projects/ }).click();
+    const sidebar = page.getByRole('navigation', { name: 'Sections' });
+    await expect(sidebar.getByRole('link', { name: /^Groups/ })).toHaveCount(0);
+    await sidebar.getByRole('link', { name: 'Projects' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/projects$`));
   });
 
@@ -63,7 +64,7 @@ test('Log an expense from a project’s page: the project is filled and the entr
 
   await step('Enter an amount and save', async () => {
     await drawer.getByLabel('Amount').fill('40.00');
-    await drawer.getByLabel('Category').selectOption({ label: 'Travel' });
+    await pickCategory(drawer.getByLabel('Category'), 'Travel');
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer).toHaveCount(0);
     expect(api.last('POST', /^\/v1\/expenses$/)?.body).toMatchObject({ amount: '40.00', projectId: jordan.id });

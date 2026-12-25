@@ -339,7 +339,7 @@ test('With AI reading on, a receipt read completely gets a category from my own 
   await step('GET /v1/receipts/{id} carries suggested.categoryId from the AI, one of the profile\'s live categories; reloaded, the review prefills it', async () => {
     expect(live.map((c) => c.id)).toContain(picked);
     await page.reload();
-    await expect(page.getByLabel('Category')).toHaveValue(picked);
+    await expect(page.getByLabel('Category')).toHaveValue(live.find((c) => c.id === picked)!.name);
   });
   await step('This month\'s AI reads are still none: a category pick is not an AI read', async () => {
     expect((await aiReadsUsed(page)).used).toBe(0);
@@ -365,6 +365,6 @@ test('With AI reading on, a receipt read completely gets a category from my own 
     expect(second!.suggested?.categoryId).toBeUndefined();
     expect(second!.vendorDefaults?.categoryId).toBe(own.id);
     await page.reload();
-    await expect(page.getByLabel('Category')).toHaveValue(own.id);
+    await expect(page.getByLabel('Category')).toHaveValue(own.name);
   });
 });

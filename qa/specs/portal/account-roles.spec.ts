@@ -19,7 +19,12 @@ async function openInvite(page: Page, api: ClientBooksApi) {
   await expect(page.getByRole('heading', { name: 'Your free client books are used' })).toBeVisible();
 }
 
-const corner = (page: Page) => page.getByRole('link', { name: 'Client books' });
+/** MUT-2540: the accountant's desk is a row of the profile switcher, not a corner of the page. */
+const deskRow = (page: Page) => page.getByRole('dialog', { name: 'Switch' }).locator('[data-profile-row]').filter({ hasText: 'Accounting office' }).or(page.getByRole('dialog', { name: 'Switch' }).getByRole('button', { name: /Client books/ }));
+const openSwitcher = async (page: Page) => {
+  await page.locator('#hp-profile-chip').click();
+  await expect(page.getByRole('dialog', { name: 'Switch' }).locator('[data-profile-row]').first()).toBeVisible();
+};
 const offer = async (page: Page, shown: boolean) => {
   await expect(page.getByRole('button', { name: 'Subscribe' })).toHaveCount(shown ? 1 : 0);
   await expect(page.getByText(PLAN_PRICE)).toHaveCount(shown ? 1 : 0);
@@ -29,20 +34,21 @@ test('A client-book grant without the accountant role sees no Client books corne
   // a business owner who was once given a client book: a grant, never the operator's flag
   const api = new ClientBooksApi({ roles: { business: true, accountant: false }, freeBooksUsed: true, clients: [RANA, LINA] });
 
-  await step('Open Home: the sections are there and the Client books corner is not', async () => {
+  await step('Open Home: the sections are there and the switcher has no Client books', async () => {
     await api.open(page, HOME);
     await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
-    await expect(corner(page)).toHaveCount(0);
+    await openSwitcher(page);
+    await expect(deskRow(page)).toHaveCount(0);
   });
 });
 
 test('An operator-approved accountant sees the Client books corner and the Accountant plan offer', { tag: '@portal.account-roles.accountant-sees-both' }, async ({ page, step }) => {
   const api = new ClientBooksApi({ roles: { business: false, accountant: true }, freeBooksUsed: true, clients: [RANA, LINA] });
 
-  await step('Open Home: the Client books corner is there and opens the desk', async () => {
+  await step('Open Home: the switcher has Client books, and it opens the desk', async () => {
     await api.open(page, HOME);
-    await expect(corner(page)).toBeVisible();
-    await corner(page).click();
+    await openSwitcher(page);
+    await deskRow(page).click();
     await expect(page).toHaveURL(/\/client-books$/);
     await expect(page.getByRole('table', { name: 'Client books' })).toBeVisible();
   });
@@ -57,19 +63,21 @@ test('An operator-approved accountant sees the Client books corner and the Accou
 test('Clearing the approval removes the Client books corner, and leaves the client books themselves', { tag: '@portal.account-roles.approval-cleared' }, async ({ page, step }) => {
   const api = new ClientBooksApi({ freeBooksUsed: true, clients: [LINA] });
 
-  await step('With the approval: the corner is on Home', async () => {
+  await step('With the approval: the switcher has Client books', async () => {
     await api.open(page, HOME);
-    await expect(corner(page)).toBeVisible();
+    await openSwitcher(page);
+    await expect(deskRow(page)).toBeVisible();
   });
 
   await step('The operator clears the approval (the grants stay)', async () => {
     api.roles.accountant = false;
   });
 
-  await step('Home has no Client books corner any more, though the person still holds the client book', async () => {
+  await step('The switcher has no Client books any more, though the person still holds the client book', async () => {
     await page.goto(HOME);
     await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
-    await expect(corner(page)).toHaveCount(0);
+    await openSwitcher(page);
+    await expect(deskRow(page)).toHaveCount(0);
     expect(api.clients.some((c) => c.profileId === LINA.profileId)).toBe(true);
   });
 });

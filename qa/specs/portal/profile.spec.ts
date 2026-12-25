@@ -27,7 +27,7 @@ function pane(page: import('@playwright/test').Page) {
   return page.getByTestId('profile-page').locator('.hp-settings-pane');
 }
 
-test('Owners of a business profile sit third on its settings page and list Main owner and You', { tag: '@portal.profile.profile-owners-two-clicks-from-sheet' }, async ({ page, step }) => {
+test('Owners of a business profile sit on its settings page and list Main owner and You', { tag: '@portal.profile.profile-owners-two-clicks-from-sheet' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [shared, personal], businessDetails: true, identity: {} });
 
   await step('Open the business profile’s settings page', async () => {
@@ -35,12 +35,13 @@ test('Owners of a business profile sit third on its settings page and list Main 
     await expect(page.getByTestId('profile-page')).toBeVisible();
   });
 
-  await step('Owners is the third row, under Details and Business details', async () => {
+  await step('Owners is under Details, Business details and Business papers', async () => {
     const rows = sectionList(page).getByRole('link').filter({ hasNotText: 'Back' });
     await expect(rows.nth(0)).toContainText('Details');
     await expect(rows.nth(1)).toContainText('Business details');
-    await expect(rows.nth(2)).toContainText('Owners');
-    await expect(rows.nth(2)).toContainText('2 owners');
+    await expect(rows.nth(2)).toContainText('Business papers');
+    await expect(rows.nth(3)).toContainText('Owners');
+    await expect(rows.nth(3)).toContainText('2 owners');
   });
 
   await step('Press Owners: the owners are listed with Main owner and You', async () => {
@@ -91,20 +92,19 @@ test('With owner invites on, the main owner invites a partner from the Owners se
   });
 });
 
-test('Another profile’s settings page names it, shows no chip, and Back returns to Clients of the open profile', { tag: '@portal.profile.profile-page-no-chip-heading-names-profile' }, async ({ page, step }) => {
+test('Another profile’s settings page names it, keeps the open profile, and Back opens the open profile’s Settings', { tag: '@portal.profile.profile-page-no-chip-heading-names-profile' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [shared, personal], clients: 1 });
-  const back = `/p/${OFFICE_B}/clients`;
-
-  await step('Open Sader & Haddad’s settings page from Clients of the personal profile', async () => {
-    await api.open(page, `${pagePath(OFFICE_B, OFFICE_A)}?back=${encodeURIComponent(back)}`);
+  await step('Open a link to Sader & Haddad’s settings page while the personal profile is open', async () => {
+    await api.open(page, pagePath(OFFICE_B, OFFICE_A));
     await expect(page.getByRole('heading', { name: 'Sader & Haddad', level: 1 })).toBeVisible();
-    await expect(page.locator('#hp-profile-chip')).toHaveCount(0);
+    // MUT-2540: the top bar stays, naming the open profile (the person's own reads You)
+    await expect(page.locator('#hp-profile-chip')).toContainText('You');
   });
 
-  await step('Back returns to Clients; the personal profile is still the open one', async () => {
+  await step('Back opens Settings of the personal profile, still the open one', async () => {
     await sectionList(page).getByRole('link', { name: /Back/ }).click();
-    await expect(page).toHaveURL(new RegExp(`${back}$`));
-    await expect(page.locator('#hp-profile-chip')).toContainText('Personal');
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/settings$`));
+    await expect(page.locator('#hp-profile-chip')).toContainText('You');
   });
 });
 
@@ -167,11 +167,9 @@ test('A firm bookkeeper sees Details read-only and Firm', { tag: '@portal.profil
     await expect(page.getByRole('heading', { name: 'Sader & Partners', level: 1 })).toBeVisible();
   });
 
-  await step('The rows are Details and Team only', async () => {
+  await step('The rows are what a bookkeeper reads, Export and Team: no Owners, Accountant, Invoicing or Categories', async () => {
     const rows = sectionList(page).getByRole('link').filter({ hasNotText: 'Back' });
-    await expect(rows).toHaveCount(2);
-    await expect(rows.nth(0)).toContainText('Details');
-    await expect(rows.nth(1)).toContainText('Team');
+    await expect(rows).toHaveText([/^Details/, /^Business details/, /^Business papers/, /^Export/, /^Team/]);
   });
 
   await step('Details reads Connected to Malafat with the name, and nothing to save', async () => {
@@ -181,7 +179,7 @@ test('A firm bookkeeper sees Details read-only and Firm', { tag: '@portal.profil
   });
 });
 
-test('The chip’s sheet lists the profiles, then the open profile’s settings and New profile, and the door opens its page', { tag: '@portal.profile.chip-door-current-profile' }, async ({ page, step }) => {
+test('The chip’s sheet only switches: the profiles and Add a business, and the open business’s settings open from Business', { tag: '@portal.profile.chip-door-current-profile' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [shared, personal] });
 
   await step('Open the profile chip’s sheet', async () => {
@@ -189,35 +187,37 @@ test('The chip’s sheet lists the profiles, then the open profile’s settings 
     await openProfileSheet(page);
   });
 
-  await step('The sheet ends with the open profile’s settings and New profile', async () => {
-    const sheet = page.getByRole('dialog', { name: 'Profiles' });
-    await expect(sheet.getByText('This profile', { exact: true })).toHaveCount(0);
+  await step('The sheet lists the profiles and Add a business, with no settings', async () => {
+    const sheet = page.getByRole('dialog', { name: 'Switch' });
+    await expect(sheet.locator('[data-profile-row]')).toHaveCount(2);
     await expect(sheet.getByRole('button', { name: 'Manage profiles' })).toHaveCount(0);
-    await expect(sheet.getByRole('button', { name: 'Sader & Haddad settings' })).toBeVisible();
-    await expect(sheet.getByRole('button', { name: '+ New profile' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: /settings$/ })).toHaveCount(0);
+    await expect(sheet.getByRole('button', { name: 'Add a business' })).toBeVisible();
+    await page.keyboard.press('Escape');
   });
 
-  await step('Press the open profile’s settings: its page opens with the heading focused', async () => {
-    await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: 'Sader & Haddad settings' }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}`));
+  await step('Open Business, then Details: the profile’s page opens with the heading focused', async () => {
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Business', exact: true }).click();
+    await page.getByTestId('business-page').getByRole('link', { name: /^Details/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/details`));
     await expect(page.getByRole('heading', { level: 1, name: 'Sader & Haddad' })).toBeFocused();
   });
 });
 
-test('A gear on another profile opens its settings without switching the open profile', { tag: '@portal.profile.chip-gear-other-profile-no-switch' }, async ({ page, step }) => {
+test('The personal profile’s settings open from its Settings, after switching to it', { tag: '@portal.profile.chip-gear-other-profile-no-switch' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [shared, personal] });
 
-  await step('Open the profile chip’s sheet: the open profile has no gear', async () => {
+  await step('Switch to You from the chip’s sheet', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
     await openProfileSheet(page);
-    const sheet = page.getByRole('dialog', { name: 'Profiles' });
-    await expect(sheet.locator('.hp-profile-gear')).toHaveCount(1);
-    await expect(sheet.getByRole('button', { name: 'Personal settings' })).toBeVisible();
+    await page.getByRole('dialog', { name: 'Switch' }).getByRole('button', { name: /^You/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}$`));
   });
 
-  await step('Press the other profile’s gear: its page opens under the open profile', async () => {
-    await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: 'Personal settings' }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_B}`));
+  await step('Open Settings, then Personal settings: its page opens', async () => {
+    await page.locator('.hp-island').click();
+    await page.locator('nav.hp-settings-list').getByRole('link', { name: 'Personal settings' }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/profiles/${OFFICE_B}`));
     await expect(page.getByRole('heading', { level: 1, name: 'Personal' })).toBeVisible();
   });
 });

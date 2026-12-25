@@ -36,7 +36,7 @@ const COPY = 'invoice_copy:';
 const APPROVAL = 'expense_approval:';
 const INTAKE = 'cheque_intake:';
 /** A To review item keeps its own id in the address (`receipt:<uuid>`), as its old links have it. */
-const itemKeyOf = (item: string | undefined) => (item?.startsWith('invoice:') ? `${COPY}${item.slice('invoice:'.length)}` : item && /^(receipt|statement|inbox):/.test(item) ? `${REVIEW}${item}` : item);
+const itemKeyOf = (item: string | undefined) => (item?.startsWith('invoice:') ? `${COPY}${item.slice('invoice:'.length)}` : item && /^(receipt|statement|inbox|claude|expense):/.test(item) ? `${REVIEW}${item}` : item);
 
 export interface WaitingPageProps {
   search?: WaitingPageSearch;

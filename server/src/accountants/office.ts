@@ -35,6 +35,12 @@ async function manages(store: OfficeStore, userId: string, officeId: string, org
   return record?.managerUserId === userId;
 }
 
+/** MUT-1549: whether a member of the office with this role works this client there: within their desk scope. */
+export async function worksClient(store: OfficeStore, userId: string, officeId: string, role: MembershipRole, organizationId: string): Promise<boolean> {
+  const scope = await deskScopeOf(store, userId, officeId, role);
+  return scope === 'all' || (scope === 'managed' && (await manages(store, userId, officeId, organizationId)));
+}
+
 /**
  * MUT-1548/1549 (ADR-512 d4, design §15.3): the grant through which the person opens the client while
  * ACCOUNTANT_OFFICE is on: one their office holds, within their desk scope; else a grant they accepted that has no
@@ -42,11 +48,7 @@ async function manages(store: OfficeStore, userId: string, officeId: string, org
  */
 export async function officeClientGrant(store: OfficeStore, userId: string, organizationId: string): Promise<AccountantGrantRecord | null> {
   const via = await store.accountantGrants.findActiveViaOffice(userId, organizationId);
-  if (via) {
-    const officeId = via.grant.officeOrganizationId!;
-    const scope = await deskScopeOf(store, userId, officeId, via.role);
-    if (scope === 'all' || (scope === 'managed' && (await manages(store, userId, officeId, organizationId)))) return via.grant;
-  }
+  if (via && (await worksClient(store, userId, via.grant.officeOrganizationId!, via.role, organizationId))) return via.grant;
   const own = await store.accountantGrants.findActive(userId, organizationId);
   return own && own.officeOrganizationId === null ? own : null;
 }

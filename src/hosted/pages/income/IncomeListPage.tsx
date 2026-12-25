@@ -4,10 +4,11 @@ import { SearchInput } from '../../../components/filters/SearchInput';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
-import { useIncomeListViewed, usePortalListFiltered } from '../../analytics/moneyLists';
+import { trackIncomeBucketOpened, useIncomeListViewed, usePortalListFiltered } from '../../analytics/moneyLists';
 import { trackWriteOffUndone } from '../../analytics/writeOff';
 import { BulkSendDrawer } from '../../components/BulkSendDrawer';
 import { CollectionRowActions } from '../../components/collections/CollectionRowActions';
+import { WithoutDocument } from '../../components/documentFirst/WithoutDocument';
 import { Drawer } from '../../components/Drawer';
 import { CurrencyFilter, DateFilter, FilterBar, PickFilter, SelectFilter } from '../../components/FilterControls';
 import { FilterToggle } from '../../components/FilterToggle';
@@ -41,7 +42,7 @@ import '../views/incomeDocuments.css';
 import './incomeList.css';
 import { IncomeHeaderActions } from './IncomeHeaderActions';
 import { IncomeListRowItem } from './IncomeListRows';
-import { INCOME_STATES, incomeFiltersOf, incomeListRow, incomeNarrowed, incomeQueryOf, incomeSearchOf, type IncomeFilters, type IncomeState } from './incomePlace';
+import { INCOME_STATES, incomeFiltersOf, incomeListRow, incomeNarrowed, incomeQueryOf, incomeSearchOf, type IncomeFilters, type IncomeListRow, type IncomeState } from './incomePlace';
 import { useNoteInvoice } from './useNoteInvoice';
 
 const STATE_WORD: Record<IncomeState, string> = { all: 'all', 'to-collect': 'toCollectState', collected: 'collected', 'to-issue': 'toIssue', 'written-off': 'writtenOff' };
@@ -50,7 +51,8 @@ const STATE_WORD: Record<IncomeState, string> = { all: 'all', 'to-collect': 'toC
  * MUT-2539 (epic MUT-2445, ADR-763): Income of the new navigation. Every document that stands for money, the entries with
  * none, another program's invoices, delivery notes still to invoice and what was written off, in one list with its states,
  * search and filters in the address. The totals and the filters are the server's, over the whole list. Picking documents
- * brings the bar of the issued list (send, ZIP). To issue adds what is due a document (DocumentsDuePage) under the notes.
+ * brings the bar of the issued list (send, ZIP). To issue adds what is due a document (DocumentsDuePage) under the notes, and
+ * Without document closes All and Collected: its drawer is the one place that takes a Not for invoice mark back off.
  */
 export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch; setSearch: (next: IncomePageSearch) => void }) {
   const profile = useProfile();
@@ -67,7 +69,7 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
   const { state } = filters;
   const toIssue = state === 'to-issue';
 
-  const { kinds } = incomeAffordancesFor(profile, writable);
+  const { kinds, canSettle } = incomeAffordancesFor(profile, writable);
   const redate = redateAffordancesFor(profile, writable);
   const mayIssue = useCanIssue(profile);
   const canIssue = mayIssue && facts.issuing && !facts.issuesElsewhere;
@@ -132,7 +134,7 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
   }, [state, rows]);
 
   const openedId = drawer.income ?? drawer.payment;
-  const opened = openedId ? items?.find((item) => item.source !== 'document' && item.id === openedId && item.mark !== 'ISSUED_ELSEWHERE' && item.state !== 'WRITTEN_OFF') : undefined;
+  const opened = openedId ? items?.find((item) => item.source !== 'document' && item.id === openedId && item.state !== 'WRITTEN_OFF') : undefined;
   const month = totals.data?.collectedMonth;
   const lines = (totals.data?.totals ?? []).map((line) => ({
     currency: line.currency,
@@ -142,6 +144,10 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
       { key: 'collected', amount: line.collected, word: t('hosted.moneyPages.collectedIn', { month: month ? formatMonthName(month, language) : '' }) },
     ],
   }));
+
+  const manyCurrencies = new Set([...lines, ...(rows ?? [])].map((x) => x.currency)).size > 1;
+  // A Malafat firm's Bookkeeper records payments against an Owed they may not change: the row opens that instead.
+  const openOwed = (row: IncomeListRow) => (redate.owed ? () => openOver({ income: row.id }) : canSettle && row.word === 'UNPAID' ? () => openOver({ settle: row.id }) : undefined);
 
   return (
     <>
@@ -167,7 +173,7 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
           <>
             <SelectFilter label={t('hosted.moneyPages.type')} value={filters.docType} options={INCOME_DOC_TYPES.map((value) => ({ value, label: t(`hosted.issue.types.${value}`) }))} onChange={(docType) => change({ docType })} />
             {((projects.data?.size ?? 0) > 0 || filters.projectId) && <PickFilter label={t('hosted.moneyPages.project')} value={filters.projectId} options={projects.data} onChange={(projectId) => change({ projectId })} />}
-            {filters.currency && <CurrencyFilter value={filters.currency} onChange={(currency) => change({ currency })} />}
+            {(filters.currency || manyCurrencies) && <CurrencyFilter value={filters.currency} onChange={(currency) => change({ currency })} />}
             {state === 'to-collect' && <FilterToggle label={t('hosted.moneyPages.lateFilter')} on={filters.late === true} onChange={(on) => change({ late: on ? true : undefined })} testId="income-filter-late" />}
             <FilterToggle label={t('hosted.moneyPages.external')} on={filters.external === true} onChange={(on) => change({ external: on ? true : undefined, notSent: undefined })} testId="income-filter-external" />
             {canSend && !filters.external && state !== 'written-off' && <FilterToggle label={t('hosted.issue.list.chip.notSent')} on={filters.notSent === true} onChange={(on) => change({ notSent: on ? true : undefined })} testId="income-filter-not-sent" />}
@@ -220,7 +226,7 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
                   <IncomeListRowItem
                     key={row.key}
                     row={row}
-                    onOpen={row.kind === 'document' ? () => openOver({ doc: row.id }) : row.kind === 'owed' ? (redate.owed ? () => openOver({ income: row.id }) : undefined) : redate.payments ? () => openOver({ payment: row.id }) : undefined}
+                    onOpen={row.kind === 'document' ? () => openOver({ doc: row.id }) : row.kind === 'owed' ? openOwed(row) : redate.payments ? () => openOver({ payment: row.id }) : undefined}
                     onOpenCreditNote={(id) => openOver({ doc: id })}
                     pick={row.kind === 'document' ? { checked: selection.isSelected(row.id), disabled: !online, onPick: (shift) => (shift ? selection.range(row.id, loadedIds) : selection.toggle(row.id)) } : undefined}
                     action={
@@ -252,6 +258,19 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
         )}
       </QueryView>
       {toIssue && <DocumentsDuePage profile={profile} filter={{ q: filters.q, customerId: filters.customerId, from: filters.from, to: filters.to }} quietEmpty={(rows?.length ?? 0) > 0} />}
+
+      {(state === 'all' || state === 'collected') && !narrowed && (
+        <WithoutDocument
+          profile={profile}
+          enabled
+          open={search.withoutDocument === true}
+          onOpen={() => {
+            trackIncomeBucketOpened('without_document');
+            openOver({ withoutDocument: true });
+          }}
+          onClose={closeOver}
+        />
+      )}
 
       <IssuedSelectionBar
         open={selection.active}

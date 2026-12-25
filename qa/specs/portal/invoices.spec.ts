@@ -11,37 +11,46 @@ import { CLIENT_NAME, COPIES_ADDRESS, COPIES_NEW_ADDRESS, INVOICES, IncomeInvoic
 const pdf = (name: string) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 qa') });
 const drawer = (page: Page, name = 'Invoice issued elsewhere') => page.getByRole('dialog', { name });
 const approveBodies = (api: IncomeInvoicesApi) => api.calls('POST', /\/income-invoices\/approve$/).map((c) => c.body as { items?: Record<string, unknown>[]; dailyTotals?: { ids: string[] }[] });
+/** MUT-1941: New › From another program is where files are dropped. */
+const addInvoices = async (page: Page, api: IncomeInvoicesApi) => {
+  await api.open(page, `/p/${PROFILE}`);
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('menu', { name: 'New' }).getByRole('menuitem', { name: 'From another program', exact: true }).click();
+  return page.getByRole('dialog', { name: 'Invoice', exact: true });
+};
+/** The address a waiting invoice's Open leads to (data/reviewRows.ts), with the inbox's sheet under the drawer. */
+const at = (id: string) => `${INVOICES}?invoice=${id}`;
+const ID = { '3381': 'a0000000-0000-4000-8000-000000003381', '3382': 'a0000000-0000-4000-8000-000000003382', '3383': 'a0000000-0000-4000-8000-000000003383', '3375': 'd0000000-0000-4000-8000-000000003375', 'B-77': 'e0000000-0000-4000-8000-0000000000b7' } as const;
 const openInvoice = async (page: Page, number: string) => page.getByRole('button', { name: new RegExp(`^(Tax invoice|Tax invoice/receipt|Receipt|Document) ${number}`) }).click();
 
 test('Drop a tax invoice, watch it read, open it beside the original and approve it as Owed', { tag: '@portal.invoices.upload-approve-owed' }, async ({ page, step }) => {
   const api = new IncomeInvoicesApi({ seed: 'empty' });
 
-  await step('Open Income › Invoices', async () => {
-    await api.open(page);
-    await expect(page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Invoices' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByText('Nothing to review')).toBeVisible();
+  let add!: ReturnType<Page['getByRole']>;
+
+  await step('Press New, then From another program', async () => {
+    add = await addInvoices(page, api);
+    await expect(add.getByRole('button', { name: 'Review' })).toBeDisabled();
   });
 
   await step('Choose a tax invoice PDF: it uploads, then reads', async () => {
-    await page.getByTestId('invoice-input').setInputFiles(pdf('3401.pdf'));
-    const uploads = page.getByRole('status', { name: 'Uploads' });
-    await expect(uploads.getByText('1 invoice added')).toBeVisible({ timeout: 20_000 });
+    await add.getByTestId('invoice-input').setInputFiles(pdf('3401.pdf'));
+    await expect(add.getByRole('status', { name: 'Uploads' }).getByText('1 invoice added')).toBeVisible({ timeout: 20_000 });
     expect(api.calls('PUT', /.*/).length + api.calls('POST', /uploads\/complete$/).length).toBeGreaterThan(0);
   });
 
-  await step('Open it: the original beside the fields as read, Owed chosen', async () => {
-    await openInvoice(page, '3401');
+  await step('Review it: the original beside the fields as read, To collect chosen', async () => {
+    await add.getByRole('button', { name: 'Review' }).click();
     const review = drawer(page);
     await expect(review.getByRole('figure')).toBeVisible();
     await expect(review.getByLabel('Invoice number')).toHaveValue('3401');
     await expect(review.getByText('From the invoice').first()).toBeVisible();
-    await expect(review.getByRole('tab', { name: 'Owed' })).toHaveAttribute('aria-selected', 'true');
+    await expect(review.getByRole('tab', { name: 'To collect' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  await step('Approve and next: added as Owed, and the count drops', async () => {
+  await step('Approve and next: added to To collect', async () => {
     await drawer(page).getByRole('button', { name: 'Approve and next' }).click();
-    await expect(page.getByTestId('toast-live').getByText('Added as Owed')).toBeVisible();
-    await expect(page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: /^Invoices/ })).toBeVisible();
+    await expect(page.getByTestId('toast-live').getByText('Added to To collect')).toBeVisible();
     expect(approveBodies(api)[0]?.items?.[0]).toMatchObject({ action: 'add' });
   });
 });
@@ -49,22 +58,21 @@ test('Drop a tax invoice, watch it read, open it beside the original and approve
 test('An tax invoice/receipt is approved as Received and listed in Registered', { tag: '@portal.invoices.approve-invoice-receipt' }, async ({ page, step }) => {
   const api = new IncomeInvoicesApi();
 
-  await step('Open the tax invoice/receipt 3382: Received is chosen from its type', async () => {
-    await api.open(page);
-    await openInvoice(page, '3382');
-    await expect(drawer(page).getByRole('tab', { name: 'Received' })).toHaveAttribute('aria-selected', 'true');
+  await step('Open the tax invoice/receipt 3382: Collected is chosen from its type', async () => {
+    await api.open(page, at(ID['3382']));
+    await expect(drawer(page).getByRole('tab', { name: 'Collected' })).toHaveAttribute('aria-selected', 'true');
   });
 
   await step('Approve and next', async () => {
     await drawer(page).getByRole('button', { name: 'Approve and next' }).click();
-    await expect(page.getByText('Added as Received')).toBeVisible();
+    await expect(page.getByText('Added as Collected')).toBeVisible();
     await page.keyboard.press('Escape');
   });
 
-  await step('Registered lists it as Added as Received', async () => {
+  await step('Registered lists it as Added as Collected', async () => {
     await page.getByRole('tab', { name: 'Registered' }).click();
     const row = page.getByRole('table', { name: 'Registered' }).getByRole('row').filter({ hasText: '3382' });
-    await expect(row.getByText('Added as Received')).toBeVisible();
+    await expect(row.getByText('Added as Collected')).toBeVisible();
   });
 });
 
@@ -72,15 +80,14 @@ test('An invoice billed to a new client keeps the read name, created with the ap
   const api = new IncomeInvoicesApi();
 
   await step('Open invoice 3383, billed to Sahar Bakery', async () => {
-    await api.open(page);
-    await openInvoice(page, '3383');
+    await api.open(page, at(ID['3383']));
     await expect(drawer(page).getByLabel('Client')).toHaveValue('Sahar Bakery');
     await expect(drawer(page).getByText('New', { exact: true })).toBeVisible();
   });
 
   await step('Approve as read: no customer is sent', async () => {
     await drawer(page).getByRole('button', { name: 'Approve and next' }).click();
-    await expect(page.getByTestId('toast-live').getByText('Added as Owed')).toBeVisible();
+    await expect(page.getByTestId('toast-live').getByText('Added to To collect')).toBeVisible();
     expect(approveBodies(api)[0]?.items?.[0]).toEqual({ id: expect.stringContaining('3383'), action: 'add' });
   });
 });
@@ -89,9 +96,8 @@ test('An invoice that matches an open Owed is attached to it', { tag: '@portal.i
   const api = new IncomeInvoicesApi();
 
   await step('Open invoice 3381: the match is chosen', async () => {
-    await api.open(page);
-    await openInvoice(page, '3381');
-    await expect(drawer(page).getByRole('radio', { name: `Owed · ${CLIENT_NAME} · ₪1,180.00` })).toBeChecked();
+    await api.open(page, at(ID['3381']));
+    await expect(drawer(page).getByRole('radio', { name: `To collect · ${CLIENT_NAME} · ₪1,180.00` })).toBeChecked();
   });
 
   await step('Attach and next: attached to that entry, the next invoice opens', async () => {
@@ -169,7 +175,7 @@ test('An invoice already on an entry warns, and Register anyway sends it as a du
   const api = new IncomeInvoicesApi();
 
   await step('In the table it is unchecked, its action Skip', async () => {
-    await api.open(page);
+    await api.open(page, `${INVOICES}?filter=duplicates`);
     await expect(page.getByRole('checkbox', { name: 'Select 3375' })).not.toBeChecked();
     await expect(page.getByRole('combobox', { name: 'Action for 3375' })).toHaveValue('skip');
   });
@@ -187,8 +193,7 @@ test("A supplier's bill offers only Move to Receipts", { tag: '@portal.invoices.
   const api = new IncomeInvoicesApi();
 
   await step('Open the bill B-77', async () => {
-    await api.open(page);
-    await openInvoice(page, 'B-77');
+    await api.open(page, at(ID['B-77']));
     const bill = drawer(page, 'Supplier bill');
     await expect(bill.getByText('A bill to you from Bezeq')).toBeVisible();
     await expect(bill.getByLabel('Invoice number')).toHaveCount(0);
@@ -205,8 +210,8 @@ test('At the scans cap, a drop shows the limit and sends nothing', { tag: '@port
   const api = new IncomeInvoicesApi({ seed: 'empty', planLimit: true });
 
   await step('Choose two files on Starter at its cap', async () => {
-    await api.open(page);
-    await page.getByTestId('invoice-input').setInputFiles([pdf('a.pdf'), pdf('b.pdf')]);
+    const add = await addInvoices(page, api);
+    await add.getByTestId('invoice-input').setInputFiles([pdf('a.pdf'), pdf('b.pdf')]);
     await expect(page.getByTestId('plan-limit-notice')).toBeVisible();
     expect(api.calls('PUT', /.*/)).toHaveLength(0);
   });
@@ -221,9 +226,10 @@ test('Without the inbox there is no Invoices tab, and its link goes back to Owed
     await expect(page.getByRole('navigation', { name: 'Income sections' })).toHaveCount(0);
   });
 
-  await step("Open Income › Invoices' link: it lands on Owed", async () => {
+  await step("Open Income › Invoices' link: it lands on Waiting for you with nothing to check", async () => {
     await page.goto(INVOICES);
-    await expect(page).toHaveURL(new RegExp(`/p/${PROFILE}/owed$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${PROFILE}/waiting\\?(?=.*filter=check)(?=.*view=income)`));
+    await expect(page.getByRole('heading', { name: 'Nothing to review' })).toBeVisible();
   });
 });
 
@@ -249,12 +255,12 @@ test('Registered invoices open read-only with what became of them', { tag: '@por
 
   await step('Open Registered', async () => {
     await api.open(page, `${INVOICES}?view=registered`);
-    await expect(page.getByRole('table', { name: 'Registered' }).getByText('Added as Owed')).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Registered' }).getByText('Added to To collect')).toBeVisible();
   });
 
   await step('Open invoice 4001: the outcome and Open entry, no Approve', async () => {
     await openInvoice(page, '4001');
-    await expect(drawer(page).getByText('Added as Owed')).toBeVisible();
+    await expect(drawer(page).getByText('Added to To collect')).toBeVisible();
     await expect(drawer(page).getByRole('link', { name: 'Open entry' })).toBeVisible();
     await expect(drawer(page).getByRole('button', { name: 'Approve and next' })).toHaveCount(0);
   });
@@ -263,19 +269,19 @@ test('Registered invoices open read-only with what became of them', { tag: '@por
 test("A file that couldn't be read is filled in by hand and approved", { tag: '@portal.invoices.reading-failed' }, async ({ page, step }) => {
   const api = new IncomeInvoicesApi({ seed: 'empty', readFails: true });
 
+  let add!: ReturnType<Page['getByRole']>;
+
   await step("Choose a file that can't be read", async () => {
-    await api.open(page);
-    await page.getByTestId('invoice-input').setInputFiles(pdf('blurry.pdf'));
-    const row = page.getByRole('table', { name: 'To review' }).getByRole('row').filter({ hasText: 'blurry.pdf' });
-    await expect(row.getByText("Couldn't read")).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('button', { name: 'Needs attention 1' })).toBeVisible();
+    add = await addInvoices(page, api);
+    await add.getByTestId('invoice-input').setInputFiles(pdf('blurry.pdf'));
+    await expect(add.getByRole('button', { name: 'Review' })).toBeEnabled({ timeout: 20_000 });
   });
 
   await step('Open it, fill in the number and approve', async () => {
-    await openInvoice(page, 'blurry.pdf');
+    await add.getByRole('button', { name: 'Review' }).click();
     await drawer(page).getByLabel('Invoice number').fill('3500');
     await drawer(page).getByRole('button', { name: 'Approve and next' }).click();
-    await expect(page.getByTestId('toast-live').getByText('Added as Owed')).toBeVisible();
+    await expect(page.getByTestId('toast-live').getByText('Added to To collect')).toBeVisible();
     expect(approveBodies(api)[0]!.items![0]).toMatchObject({ fields: { number: '3500' } });
   });
 });
@@ -305,33 +311,32 @@ test('While the business issues its invoices elsewhere, Home shows Invoices to r
 
 // ---- MUT-1297: invoice copies by email --------------------------------------------------------------------------------
 
-const copiesRow = (page: Page) => page.getByRole('region', { name: 'Copies address' });
 const copiesDrawer = (page: Page) => page.getByRole('dialog', { name: 'Copies address' });
 
-test('The copies address sits at the top of Income › Invoices; Copy puts it on the clipboard; off reads Off', { tag: '@portal.invoices.copies-row' }, async ({ page, context, step }) => {
-  const api = new IncomeInvoicesApi({ copies: 'on' });
+/** MUT-2539: the address is a card of Business; Copy and On are in its drawer. */
+test('The copies address is on Business; Copy puts it on the clipboard; off, Business shows no address', { tag: '@portal.invoices.copies-row' }, async ({ page, context, step }) => {
+  const api = new IncomeInvoicesApi({ copies: 'on', nav: true });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const card = page.getByRole('link', { name: /Copies from another program/ });
 
-  await step('With invoice copies on, open Income › Invoices', async () => {
-    await api.open(page);
-    const row = copiesRow(page);
-    await expect(row.getByText('Copies address')).toBeVisible();
-    await expect(row.getByText(COPIES_ADDRESS)).toHaveAttribute('dir', 'ltr');
+  await step('With invoice copies on, open Business', async () => {
+    await api.open(page, `/p/${PROFILE}/business`);
+    await expect(card.getByText(COPIES_ADDRESS)).toHaveAttribute('dir', 'ltr');
   });
 
-  await step('Press Copy beside the copies address', async () => {
-    await copiesRow(page).getByRole('button', { name: 'Copy' }).click();
-    await expect(copiesRow(page).getByRole('status')).toHaveText('Copied');
+  await step('Open the card and press Copy beside the copies address', async () => {
+    await card.click();
+    await copiesDrawer(page).getByRole('button', { name: 'Copy' }).click();
+    await expect(copiesDrawer(page).getByText('Copied')).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(COPIES_ADDRESS);
   });
 
-  await step('Open the address and turn it off: the row reads Off, with no Copy', async () => {
-    await copiesRow(page).getByRole('button', { name: `Copies address ${COPIES_ADDRESS}` }).click();
+  await step('Turn the address off: the card shows no address', async () => {
     await copiesDrawer(page).getByRole('switch', { name: 'On' }).click();
     await expect(copiesDrawer(page).getByRole('switch', { name: 'On' })).toHaveAttribute('aria-checked', 'false');
     await page.keyboard.press('Escape');
-    await expect(copiesRow(page).getByRole('button', { name: 'Copies address · Off' })).toBeVisible();
-    await expect(copiesRow(page).getByRole('button', { name: 'Copy' })).toHaveCount(0);
+    await expect(card).toBeVisible();
+    await expect(card).not.toContainText(COPIES_ADDRESS);
   });
 });
 
@@ -375,14 +380,9 @@ test('The copies drawer turns the address on and off and replaces it after a con
 test('Emailed invoice copies arrive To review with the email mark, and Recent emails says what each became', { tag: '@portal.invoices.copies-arrive' }, async ({ page, step }) => {
   const api = new IncomeInvoicesApi({ copies: 'emailed' });
 
-  await step('With an emailed copy waiting, open Income › Invoices: 3390 carries the email mark', async () => {
-    await api.open(page);
-    const row = page.getByRole('row').filter({ hasText: '3390' });
-    await expect(row.getByRole('img', { name: 'From email' })).toBeVisible();
-  });
-
-  await step('Open the copies address: Recent emails says what each became', async () => {
-    await copiesRow(page).getByRole('button', { name: `Copies address ${COPIES_ADDRESS}` }).click();
+  await step('With an emailed copy waiting, open Business and the copies card: Recent emails says what each became', async () => {
+    await api.open(page, `/p/${PROFILE}/business`);
+    await page.getByRole('link', { name: /Copies from another program/ }).click();
     const items = copiesDrawer(page).getByRole('listitem');
     await expect(items.nth(0)).toContainText('Invoice 3390 · Nujoum Trading');
     await expect(items.nth(0)).toContainText('To review');
@@ -392,6 +392,12 @@ test('Emailed invoice copies arrive To review with the email mark, and Recent em
   await step('Open the To review email: invoice 3390 opens in the review drawer', async () => {
     await copiesDrawer(page).getByRole('listitem').nth(0).getByRole('button').click();
     await expect(drawer(page).getByLabel('Invoice number')).toHaveValue('3390');
+  });
+
+  await step('Close it: 3390 is in the inbox with the email mark', async () => {
+    await page.keyboard.press('Escape');
+    const row = page.getByRole('row').filter({ hasText: '3390' });
+    await expect(row.getByRole('img', { name: 'From email' })).toBeVisible();
   });
 });
 

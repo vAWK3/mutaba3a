@@ -13,7 +13,7 @@ import { openProfileSheet, youRow } from '../../support/you';
 const personal: StubProfile = { ...office(OFFICE_B, 'Personal'), type: 'PERSONAL', personalDefault: true };
 const PRINT = '55555555-5555-4555-8555-555555555761';
 const SHOP = '55555555-5555-4555-8555-555555555762';
-const sheet = (page: import('@playwright/test').Page) => page.getByRole('dialog', { name: 'Profiles' });
+const sheet = (page: import('@playwright/test').Page) => page.getByRole('dialog', { name: 'Switch' });
 
 test('On Business, the New profile row reads 1 of 3, then 2 of 3 businesses, and still opens New profile', { tag: '@portal.business-cap.row-count' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], paid: { plan: 'business', businessCaps: true } });
@@ -22,22 +22,22 @@ test('On Business, the New profile row reads 1 of 3, then 2 of 3 businesses, and
   await step('As a Business subscriber with one business, open the profile sheet', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
     await openProfileSheet(page);
-    await expect(youRow(page, '+ New profile')).toContainText('1 of 3 businesses');
+    await expect(youRow(page, 'Add a business')).toContainText('1 of 3 businesses');
     await expect(sheet(page).getByTestId('new-profile-change-plan')).toHaveCount(0);
   });
 
   await step('Create a second business from New profile', async () => {
-    await youRow(page, '+ New profile').click();
+    await youRow(page, 'Add a business').click();
     await drawer.getByLabel('Name').fill('Nour Print');
     await drawer.getByRole('radio', { name: /Business/ }).check();
-    await drawer.getByRole('button', { name: 'Create profile' }).click();
+    await drawer.getByRole('button', { name: 'Later' }).click();
     await expect(drawer).toHaveCount(0);
     await expect(page.locator('#hp-profile-chip')).toContainText('Nour Print');
   });
 
   await step('Open the profile sheet again', async () => {
     await openProfileSheet(page);
-    const row = youRow(page, '+ New profile');
+    const row = youRow(page, 'Add a business');
     await expect(row).toContainText('2 of 3 businesses');
     await row.click();
     await expect(drawer).toBeVisible();
@@ -50,7 +50,7 @@ test('At 3 of 3 businesses, New profile is inert and Change plan beside it opens
   await step('As a Business subscriber with three businesses, open the profile sheet', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
     await openProfileSheet(page);
-    const row = youRow(page, '+ New profile');
+    const row = youRow(page, 'Add a business');
     await expect(row).toContainText('3 of 3 businesses');
     await expect(row).toHaveAttribute('aria-disabled', 'true');
     await expect(sheet(page).getByTestId('new-profile-change-plan')).toHaveText('Change plan');
@@ -58,7 +58,7 @@ test('At 3 of 3 businesses, New profile is inert and Change plan beside it opens
   });
 
   await step('Choose New profile', async () => {
-    await youRow(page, '+ New profile').focus();
+    await youRow(page, 'Add a business').focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog', { name: 'New profile' })).toHaveCount(0);
     await expect(page).not.toHaveURL(/newProfile/);
@@ -78,15 +78,15 @@ test('A create the server refuses at the plan’s count shows the plan’s limit
   await step('As a Business subscriber at 2 of 3, open New profile and fill in a business', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
     await openProfileSheet(page);
-    await youRow(page, '+ New profile').click();
+    await youRow(page, 'Add a business').click();
     await drawer.getByLabel('Name').fill('Nour Shop');
     await drawer.getByRole('radio', { name: /Business/ }).check();
     await expect(drawer.getByLabel('Name')).toHaveValue('Nour Shop');
   });
 
-  await step('The server refuses it (another tab took the last one); choose Create profile', async () => {
+  await step('The server refuses it (another tab took the last one); choose Later', async () => {
     api.once('POST', /^\/v1\/profiles$/, apiError(409, 'PLAN_LIMIT', { limit: 'businesses', plan: 'business', nextPlan: 'firm', canUpgrade: false, used: 3, cap: 3 }));
-    await drawer.getByRole('button', { name: 'Create profile' }).click();
+    await drawer.getByRole('button', { name: 'Later' }).click();
     await expect(drawer.getByTestId('plan-limit-notice')).toContainText('Business includes 3 businesses');
     expect(api.calls('POST', /^\/v1\/profiles$/)).toHaveLength(1);
   });

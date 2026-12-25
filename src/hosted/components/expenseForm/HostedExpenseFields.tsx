@@ -122,7 +122,7 @@ export function HostedExpenseFields({ expenseForm, eventLine, profileId, timezon
   const [pickedVendorId, setPickedVendorId] = useState<string | null>(null);
   const lastPayment = useVendorLastPayment(profileId, pickedVendorId).data;
   const { control, formState, getValues, setValue, getFieldState } = form;
-  const [selectedClientId, selectedCurrency, allocationNumber, occurredAt, paidWith, paymentAccountId, amountValue, vendorValue, categoryValue] = useWatch({ control, name: ['clientId', 'currency', 'allocationNumber', 'occurredAt', 'paidWith', 'paymentAccountId', 'amount', 'vendor', 'categoryId'] });
+  const [selectedClientId, selectedCurrency, allocationNumber, occurredAt, paidWith, paymentAccountId, amountValue, vendorValue, categoryValue, selectedProjectId] = useWatch({ control, name: ['clientId', 'currency', 'allocationNumber', 'occurredAt', 'paidWith', 'paymentAccountId', 'amount', 'vendor', 'categoryId', 'projectId'] });
   // MUT-303: what a picked vendor filled, for the "from this vendor" line while the field still holds it.
   const [ownFilled, setOwnFilled] = useState<VendorFilled>({});
   const vendorFilled = keptFilled ?? ownFilled;
@@ -249,22 +249,21 @@ export function HostedExpenseFields({ expenseForm, eventLine, profileId, timezon
         )}
       />
       {formState.errors.projectId && <p className="form-error">{formState.errors.projectId.message}</p>}
-      {eventLine}
     </>
   );
 
-  // MUT-2137: Assign to a customer. Off by default; on when the expense already has a customer (the switch follows the
+  // MUT-2137: Assign to a customer. Off by default; on when the expense already has a customer or a project (the switch follows the
   // form until the person flips it). Off drops the customer and matter, said under the switch until saved; on again brings
   // them back. Saving sends null for both (the edit body already does).
   const [assign, setAssign] = useState<boolean | null>(null);
   const [dropped, setDropped] = useState<{ clientId: string; projectId: string } | null>(null);
-  const assignOn = assign ?? Boolean(selectedClientId);
+  const assignOn = assign ?? Boolean(selectedClientId || selectedProjectId);
   const toggleAssign = () => {
     const next = !assignOn;
     setAssign(next);
     if (!next) {
       const values = getValues();
-      setDropped(values.clientId ? { clientId: values.clientId, projectId: values.projectId ?? '' } : null);
+      setDropped(values.clientId || values.projectId ? { clientId: values.clientId ?? '', projectId: values.projectId ?? '' } : null);
       setValue('clientId', '', { shouldDirty: true });
       setValue('projectId', '', { shouldDirty: true });
     } else if (dropped) {
@@ -293,6 +292,8 @@ export function HostedExpenseFields({ expenseForm, eventLine, profileId, timezon
           <div className="form-group">{projectFieldNode}</div>
         </>
       )}
+      {/* An expense is in an event with or without a customer. */}
+      {eventLine}
     </>
   );
 
@@ -407,7 +408,7 @@ export function HostedExpenseFields({ expenseForm, eventLine, profileId, timezon
             {formState.errors.clientId && <p className="form-error">{formState.errors.clientId.message}</p>}
           </>
         }
-        projectField={projectFieldNode}
+        projectField={<>{projectFieldNode}{eventLine}</>}
       />
       </div>
       {paidHow && (

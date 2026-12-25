@@ -36,6 +36,11 @@ export const AUTH_EVENT_KINDS = [
   'device.revoked',
   'device.refused',
   'device.pair_failed',
+  // MUT-1753, MUT-2584 (ADR-782): a Barmajiyat account connected or removed, and every connection or sign-up refused.
+  'identity.linked',
+  'identity.unlinked',
+  'identity.link_refused',
+  'identity.signup_refused',
 ] as const;
 
 export type AuthEventKind = (typeof AUTH_EVENT_KINDS)[number];

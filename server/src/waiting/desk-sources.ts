@@ -24,6 +24,8 @@ export interface DeskWaitingContext {
   clients: readonly DeskClient[];
   /** The books their conversations list (`readableBooksOf`), so Messages counts the same. */
   conversationBooks: readonly string[];
+  /** MUT-2574: of `clients`, the ones whose payroll they open (payroll/access.ts). */
+  payrollClients: readonly string[];
   vatViews(): Promise<Map<string, VatClientView>>;
   on: {
     conversations: boolean;
@@ -39,6 +41,7 @@ type Ctx = DeskWaitingContext;
 
 const hasClients = (ctx: Ctx) => ctx.clients.length > 0;
 const businessIds = (ctx: Ctx) => ctx.clients.filter((c) => c.business).map((c) => c.profileId);
+const payrollIds = (ctx: Ctx) => businessIds(ctx).filter((id) => ctx.payrollClients.includes(id));
 const clientOf = (ctx: Ctx, profileId: string) => {
   const client = ctx.clients.find((c) => c.profileId === profileId);
   return client ? { profileId, name: client.name } : null;
@@ -147,9 +150,9 @@ const holds: WaitingSource<Ctx> = {
 const form101: WaitingSource<Ctx> = {
   id: 'form_101',
   filter: 'CHECK',
-  open: (ctx) => ctx.on.form101 && ACCOUNTANT_REVIEWS_FORM_101 && businessIds(ctx).length > 0,
+  open: (ctx) => ctx.on.form101 && ACCOUNTANT_REVIEWS_FORM_101 && payrollIds(ctx).length > 0,
   async find(ctx) {
-    return found(await form101Items(ctx.store, await ctx.store.form101.listQueueAcross(businessIds(ctx), WAITING_READ), new Map(ctx.clients.map((c) => [c.profileId, c.name]))));
+    return found(await form101Items(ctx.store, await ctx.store.form101.listQueueAcross(payrollIds(ctx), WAITING_READ), new Map(ctx.clients.map((c) => [c.profileId, c.name]))));
   },
 };
 

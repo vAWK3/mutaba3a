@@ -108,7 +108,7 @@ test('From day 30 an unpaid trial is locked to one page, Subscribe or download y
 
   await step('Sign in on day 31', async () => {
     await expect(page.getByRole('heading', { name: 'Subscribe or download your records' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: /sections/i })).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: /sections/i }).getByRole('link')).toHaveText(['Business']);
     expect(api.calls('GET', /\/v1\/expenses$/)).toHaveLength(0);
   });
   await step('Press Download my records', async () => {

@@ -15,38 +15,35 @@ const PHONE = { width: 375, height: 812 };
 
 const world = () => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], clients: 2, invoicing: 'ready', cheques: {} });
 
-test("The ✦ corner's Add tiles open their drawers; a personal profile has fewer; the phone sheet has the same tiles", { tag: '@portal.shell.special-quick-entries' }, async ({ page, step }) => {
+test('+ opens each form over the page; a personal profile has fewer; the phone has the same +', { tag: '@portal.shell.special-quick-entries' }, async ({ page, step }) => {
   const api = world();
-  const corner = page.getByRole('button', { name: 'Special features' });
-  const menu = page.getByRole('menu', { name: 'Special features' });
-  const tile = (name: string) => menu.getByRole('menuitem', { name, exact: true });
+  const plus = page.getByRole('button', { name: 'New', exact: true });
+  const menu = page.getByRole('menu', { name: 'New' });
+  const item = (name: string) => menu.getByRole('menuitem', { name, exact: true });
 
-  await step('On a business profile, press ✦ and Expense, then close the drawer', async () => {
+  await step('On a business profile, press + and Expense, then close the form: the same page', async () => {
     await api.open(page, `/p/${OFFICE_A}/owed`);
-    await corner.click();
-    await expect(menu.locator('.hp-special-tile').first()).toHaveText('Issue a document');
-    await expect(menu.locator('.hp-special-row')).toHaveText(['Reports', 'Currency exchange', 'Groups']);
-    await tile('Expense').click();
+    await plus.click();
+    await item('Expense').click();
     await expect(menu).toHaveCount(0);
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/expenses\\?newExpense=true$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?create=expense$`));
     await expect(page.getByRole('dialog', { name: 'Record expense' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Record expense' })).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed$`));
   });
 
-  await step('Press ✦ and Cheque in, then ✦ and Cheque out', async () => {
-    await corner.click();
-    await tile('Cheque in').click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?view=received&newIncome=received&by=cheque$`));
+  await step('Press + and Cheque in, then + and Cheque out', async () => {
+    await plus.click();
+    await item('Cheque in').click();
     const income = page.getByRole('dialog', { name: 'New income' });
     await expect(income).toBeVisible();
     // MUT-1942: the drawer is already on the Cheque method, its drop zone showing
     await expect(income.getByRole('radio', { name: 'Cheque' })).toBeChecked();
     await expect(income.getByTestId('cheque-drop')).toBeVisible();
     await page.keyboard.press('Escape');
-    await corner.click();
-    await tile('Cheque out').click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/expenses\\?newExpense=true&paidBy=cheque$`));
+    await plus.click();
+    await item('Cheque out').click();
     const expense = page.getByRole('dialog', { name: 'Record expense' });
     await expect(expense).toBeVisible();
     await expect(expense.getByRole('button', { name: 'Cheque', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -54,54 +51,53 @@ test("The ✦ corner's Add tiles open their drawers; a personal profile has fewe
     await page.keyboard.press('Escape');
   });
 
-  await step('Press ✦ and Issue a document on Expenses', async () => {
-    await corner.click();
-    await tile('Issue a document').click();
-    await expect(page.getByRole('dialog', { name: 'Issue a document' })).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/expenses\\?issueDocument=true$`));
-    await page.keyboard.press('Escape');
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/expenses$`));
+  await step('Press + and Invoice or receipt', async () => {
+    await plus.click();
+    await item('Invoice or receipt').click();
+    const issue = page.getByRole('dialog', { name: 'Issue a document' });
+    await expect(issue).toBeVisible();
+    await issue.getByRole('button', { name: 'Close' }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed$`));
   });
 
-  await step("Open the personal profile's ✦ menu, then press Escape", async () => {
+  await step("Open the personal profile's + menu, then press Escape", async () => {
     await page.goto(`/p/${OFFICE_B}/expenses`);
-    await corner.click();
-    const names = await menu.locator('.hp-special-tile').allTextContents();
-    for (const hidden of ['Issue a document', 'Invoice', 'Cheque in', 'Allocation number']) expect(names).not.toContain(hidden);
-    expect(names).toContain('Expense');
+    await plus.click();
+    await expect(item('Expense')).toBeVisible();
+    for (const hidden of ['Invoice or receipt', 'From another program', 'Cheque in', 'Allocation number']) await expect(item(hidden)).toHaveCount(0);
     await expect(menu.locator('[aria-disabled="true"]')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
-    await expect(corner).toBeFocused();
+    await expect(plus).toBeFocused();
   });
 
-  await step('At 375 px in Arabic, open ✦', async () => {
+  await step('At 375 px in Arabic, open +', async () => {
     await page.setViewportSize(PHONE);
     await page.goto('about:blank');
     await api.open(page, `/p/${OFFICE_A}/expenses`, 'ar');
-    await page.getByRole('button', { name: 'ميزات خاصة' }).click();
-    const sheet = page.getByRole('menu', { name: 'ميزات خاصة' });
-    await expect(sheet.locator('.hp-special-tile').first()).toHaveText('إصدار مستند');
-    await expect(sheet.locator('.hp-special-tile', { hasText: 'شيك وارد' })).toBeVisible();
+    await page.getByRole('button', { name: 'جديد', exact: true }).click();
+    const sheet = page.getByRole('menu', { name: 'جديد' });
+    await expect(sheet.getByRole('menuitem', { name: 'فاتورة أو إيصال' })).toBeVisible();
+    await expect(sheet.getByRole('menuitem', { name: 'شيك وارد' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expectNoHorizontalOverflow(page, 'Special corner tiles, Arabic, 375');
+    await expectNoHorizontalOverflow(page, 'The + menu, Arabic, 375');
   });
 });
 
+/** MUT-1941: + › From another program opens the Add invoices drawer over the page; Review walks the dropped batch. */
 const pdf = (name: string) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 qa') });
 
-/** MUT-1941: ✦ › Invoice opens the Add invoices drawer over the page; Review walks the dropped batch. */
-test('✦ › Invoice: drop two PDFs, review 1 of 2, Approve and next twice, two income rows', { tag: '@portal.shell.special-quick-entries' }, async ({ page, step }) => {
+test('+ › From another program: drop two PDFs, review 1 of 2, Approve and next twice, two income rows', { tag: '@portal.shell.special-quick-entries' }, async ({ page, step }) => {
   const api = new IncomeInvoicesApi({ seed: 'empty' });
   const add = page.getByRole('dialog', { name: 'Invoice', exact: true });
   const review = page.getByRole('dialog', { name: 'Invoice issued elsewhere' });
 
-  await step('Press ✦ and Invoice', async () => {
+  await step('Press + and From another program', async () => {
     await api.open(page, INVOICES);
-    await page.getByRole('button', { name: 'Special features' }).click();
-    await page.getByRole('menu', { name: 'Special features' }).getByRole('menuitem', { name: 'Invoice', exact: true }).click();
+    await page.getByRole('button', { name: 'New', exact: true }).click();
+    await page.getByRole('menu', { name: 'New' }).getByRole('menuitem', { name: 'From another program', exact: true }).click();
     await expect(add).toBeVisible();
-    await expect(page).toHaveURL(/addInvoices=true$/);
+    await expect(page).toHaveURL(/create=invoice$/);
     await expect(add.getByRole('button', { name: 'Review' })).toBeDisabled();
   });
 
@@ -121,7 +117,7 @@ test('✦ › Invoice: drop two PDFs, review 1 of 2, Approve and next twice, two
     await expect(review.getByText('2 of 2')).toBeVisible();
     await review.getByRole('button', { name: 'Approve and next' }).click();
     await expect(review).toHaveCount(0);
-    await expect(page).not.toHaveURL(/addInvoices/);
+    await expect(page).not.toHaveURL(/create=/);
     const approved = api.calls('POST', /\/income-invoices\/approve$/).flatMap((c) => (c.body as { items?: unknown[] }).items ?? []);
     expect(approved).toHaveLength(2);
   });

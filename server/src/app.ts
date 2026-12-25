@@ -170,7 +170,7 @@ import { adminAuth, adminRoutes, BAD_ADMIN_TOKENS_PER_MINUTE, jobAuth, MALAFAT_D
 import { adminOAuthClientRoutes } from './routes/admin-oauth-clients.js';
 import { MALAFAT_SIGN_IN_ENDPOINTS, malafatSignInRoutes } from './routes/malafat-sign-in.js';
 import type { EmailCodeClient } from './identity/email-code-client.js';
-import { IDENTITY_SIGN_IN_ENDPOINTS, identitySignInRoutes } from './routes/identity-sign-in.js';
+import { IDENTITY_SIGN_IN_ENDPOINTS, identitySignInRoutes, IDENTITY_LINK_TRIES_PER_HOUR } from './routes/identity-sign-in.js';
 import { TEAM_CONFIRM_ENDPOINTS, TEAM_CONFIRM_ORGANIZATION_INDEPENDENT_ROUTES, teamConfirmRoutes } from './routes/team-confirm.js';
 import type { TeamConfirm } from './identity/team-confirm.js';
 import type { IdentityVerifier } from './identity/token.js';
@@ -258,7 +258,7 @@ import { SHARE_LINK_ENDPOINTS, SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, share
 import { SHARE_LINK_CREATE_POLICY, SHARE_LINK_SUMMARY_POLICY, SHARE_LINK_VIEW_IP_POLICY, SHARE_LINK_VIEW_POLICY, SHARE_LINKS_PER_PROFILE_DEFAULT, shareLinkUnavailable } from './share-links/links.js';
 import { createWelcomeMail, loggedWelcomeEvents, type WelcomeStores } from './email/welcome.js';
 import { SUPPORT_ADDRESS } from './support/inbound-address.js';
-import { defaultSelfServiceOptions, deviceSignupOpen, selfServiceRoutes, type SelfServiceOptions } from './routes/self-service.js';
+import { defaultSelfServiceOptions, deviceSignupOpen, selfServiceRoutes, type SelfServiceOptions, domainScreenOf } from './routes/self-service.js';
 import { adminSignupReviewRoutes } from './routes/admin-signup-reviews.js';
 import { MALAFAT_DELEGATION_OPERATOR_ENDPOINTS, OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, operatorRoutes } from './routes/operator.js';
 import { CONNECTED_APPS_ENDPOINTS, CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, connectedAppRoutes } from './routes/connected-apps.js';
@@ -334,6 +334,7 @@ import type { VatAtRiskRates } from './expenses/vat-at-risk-load.js';
 import { incomeAmountRoutes } from './routes/income-amounts.js';
 import { incomeWithoutDocumentRoutes } from './routes/income-without-document.js';
 import { BOOKS_CHECK_ENDPOINTS, booksCheckRoutes } from './routes/books-check.js';
+import { payrollGrantOf } from './payroll/access.js';
 import { REVIEW_ENDPOINTS } from './routes/review.js';
 import { REVIEW_ACTION_ENDPOINTS, reviewActionRoutes } from './routes/review-actions.js';
 import { UNASSIGNED_ENDPOINTS, unassignedRoutes } from './routes/unassigned.js';
@@ -1122,7 +1123,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.616.0-mut2463';
+export const API_VERSION = '1.618.0-mut1753';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1521,7 +1522,11 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   {
     // Always mounted so the dark-launch gate can answer 404 while off; the stub is never reached then.
     const offVerifier: IdentityVerifier = { verify: async () => { throw new ApiError('NOT_FOUND', 'Not found'); } };
-    app.route('/', identitySignInRoutes({ store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, twoFactor, verifier: deps.identityVerifier ?? offVerifier, emailCode: deps.emailCode ?? null, partnerProgram }));
+    app.route('/', identitySignInRoutes({
+      store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, twoFactor, verifier: deps.identityVerifier ?? offVerifier, emailCode: deps.emailCode ?? null, partnerProgram,
+      linkLimiter: limiterFor('identityLink', IDENTITY_LINK_TRIES_PER_HOUR, 3_600_000),
+      signup: { enabled: selfService.signupEnabled, openSignup, domainScreen: domainScreenOf(selfService, { now, logger: deps.logger }), mailer, logger: deps.logger, reviewDigest: signupReview.digest, trialEvents },
+    }));
   }
   // MUT-1727: what billing an office's clients needs; the fee routes and the desk (MUT-1779) share it.
   const officeFees = { store: deps.store, events: deps.clientFeeEvents ?? loggedClientFeeEvents(deps.logger) };
@@ -1753,7 +1758,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', incomeAmountRoutes(store));
   // MUT-1060: the books check's report, always in the contract; the dark-launch table answers 404 while BOOKS_CHECK is off.
   // FX rates are read and cached on the store beneath the guard.
-  app.route('/', booksCheckRoutes(store, { fx: deps.booksCheck?.fx ? { store: deps.store, ...deps.booksCheck.fx } : null, logger: deps.logger, scanning: scanOn, clientIdentity: Boolean(deps.clientIdentity), paidWithSince: deps.booksCheck?.paidWithSince ?? null, writeOff: deps.writeOff ?? true, form101: deps.payroll ? { payroll: deps.store.payroll, form101: deps.payroll.form101 ? deps.store.form101 : null } : null, vatAtRisk: vatAtRiskRates ? { rates: vatAtRiskRates } : null, reconcile: deps.booksReconcile ?? false, ledger: deps.generalLedger ? deps.store.generalLedger : null }));
+  app.route('/', booksCheckRoutes(store, { fx: deps.booksCheck?.fx ? { store: deps.store, ...deps.booksCheck.fx } : null, logger: deps.logger, scanning: scanOn, clientIdentity: Boolean(deps.clientIdentity), paidWithSince: deps.booksCheck?.paidWithSince ?? null, writeOff: deps.writeOff ?? true, form101: deps.payroll ? { payroll: deps.store.payroll, form101: deps.payroll.form101 ? deps.store.form101 : null } : null, vatAtRisk: vatAtRiskRates ? { rates: vatAtRiskRates } : null, reconcile: deps.booksReconcile ?? false, ledger: deps.generalLedger ? deps.store.generalLedger : null, opensPayroll: async (userId, organizationId, officeOn) => (await payrollGrantOf(deps.store, userId, organizationId, officeOn)) !== null }));
   for (const route of PORTAL_ROUTES) app.route('/', route(portalRouteDeps));
   // MUT-325: signed in only, so outside PORTAL_ROUTES; signed out, Your data writes the same file from this device.
   app.route('/', recordsExportRoutes(store, { storage: deps.attachments ?? null, scanning: scanOn, logger: deps.logger, threads: accountantThreadsOn }));

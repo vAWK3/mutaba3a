@@ -200,7 +200,7 @@ test('Someone who isn’t an operator never sees the console', { tag: '@portal-s
   await expect(page).toHaveURL(HOME);
   await step('You › Account has no Operator row', async () => {
     await openYou(page, 'account');
-    await expect(page.getByRole('link', { name: /^Sign out or close account/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Sign-in & security/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /^Operator/ })).toHaveCount(0);
   });
   await step('/operator/signups goes to Home, and the server refuses the list with 404', async () => {
@@ -897,6 +897,8 @@ test('Export the overview as CSV with the passkey; it has the same totals', { ta
     const lines = csv.slice(1).trim().split('\r\n');
     expect(lines[0]).toBe('month,plan,payers,near,capped,over,kind,events,kind_payers');
     const solo = lines.find((l) => l.split(',')[1] === 'solo' && l.split(',')[6] === 'DOCUMENT_ISSUED')!.split(',');
+    // Other flows add payers meanwhile: the page is read again beside the file.
+    await page.reload();
     const row = usageList(page, 'Usage by plan').getByRole('listitem', { name: 'Solo' });
     await expect(row).toContainText(`Payers: ${solo[2]}`);
     await expect(row).toContainText(`near a cap: ${solo[3]}`);
@@ -1270,7 +1272,7 @@ test('Operator › Product news: write a draft, preview it per language, approve
     const mail = await mailTo(reader, 'product-news');
     expect(mail.subject).not.toContain('פרסומת');
     expect(mail.subject).toContain('قراءة الإيصالات');
-    expect(mail.html).toContain('Narabnd Studio Ltd');
+    expect(mail.html).toContain('Barmajiyat Ltd');
     const link = mail.text.match(/https?:\/\/[^\s]+\/mail-off\?mail=product-news#[^\s]+/)?.[0];
     expect(link, 'the unsubscribe link').toBeTruthy();
     await page.goto(link!);

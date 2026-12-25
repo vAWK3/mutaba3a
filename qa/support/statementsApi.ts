@@ -1,5 +1,7 @@
 import type { Page, Request, Route } from '@playwright/test';
 import { OFFICE_A, OFFICE_B, openSignedInPortal, type StubProfile, meBody } from './portal';
+import { category } from './portalApi';
+import { waitingBody, waitingItem } from './waitingStub';
 
 /**
  * MUT-793/794 (epic MUT-790): an in-memory API for bank statements over MUT-791/792/1135's routes: the list, one read
@@ -186,7 +188,7 @@ export class StatementsApi {
     if (path.startsWith('/v1/bank-statements') && this.options.off) return error(404, 'NOT_FOUND');
     if (key === 'GET /v1/receipts/counts') return json({ toReview: 0, filed: 0 });
     if (key === 'GET /v1/expense-categories') {
-      return json({ items: [{ id: CATEGORY, name: 'Groceries', color: null, archived: false, version: 1, createdAt: STAMP, updatedAt: STAMP }, { id: OTHER_CATEGORY, name: 'Travel', color: null, archived: false, version: 1, createdAt: STAMP, updatedAt: STAMP }] });
+      return json({ items: [{ ...category(1, 'Groceries'), id: CATEGORY }, { ...category(2, 'Travel'), id: OTHER_CATEGORY }] });
     }
     if (key === 'GET /v1/bank-statements/reads') {
       const item = (id: string) => ({ id, status: this.status, failReason: null, pagesTotal: 2, pagesDone: 2, kind: 'card', accountTail: '4821', statementDate: '2026-12-02', rows: 4, paymentAccountId: null, expiresAt: this.status === 'CONFIRMED' ? null : '2026-12-10T00:00:00.000Z', createdAt: STAMP, periodFrom: '2026-11-03', periodTo: '2026-12-01', total: '-421530', currency: 'ILS', hasFile: true });
@@ -237,6 +239,10 @@ export class StatementsApi {
         this.needs = [];
         return json(this.read(id!));
       }
+    }
+    if (key === 'GET /v1/waiting') {
+      const items = this.needs.filter((n) => !this.waived.has(n.id)).map((n) => waitingItem('needs_receipt', n.id, { action: 'ATTACH', opens: { kind: 'EXPENSE', id: n.id }, party: n.title, amountMinor: '4500', currency: 'ILS', at: '2026-11-03T00:00:00.000Z' }));
+      return json(waitingBody(items.length ? [{ source: 'needs_receipt', filter: 'DOCUMENTS', items }] : []));
     }
     if (key === 'GET /v1/expenses/vat-period') return json({ period: this.options.vatPeriod ?? null });
     if (key === 'GET /v1/expenses/needs-receipt') {

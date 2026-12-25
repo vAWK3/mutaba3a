@@ -647,10 +647,11 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
   const payrollOn = useMe().user.features.includes(PAYROLL_FEATURE);
   const payrollStatus = useMonthStatus(undefined, payrollOn);
   const payslips = useMemo(() => {
-    const data = payrollStatus.data;
+    // MUT-2574: gone from Me means gone from the desk, whatever was read before
+    const data = payrollOn ? payrollStatus.data : undefined;
     if (!data || !data.items.some((item) => item.active > 0)) return null;
     return { month: data.month, by: new Map(data.items.map((item) => [item.profileId, item])) };
-  }, [payrollStatus.data]);
+  }, [payrollOn, payrollStatus.data]);
   // MUT-1730: the office's owed figure per client, a column only while the server sends it (an office with ACCOUNTANT_OFFICE on).
   const hasOfficeOwed = items.some((row) => row.client?.officeOwed != null);
   const columns = useMemo<Column<DeskRow>[]>(

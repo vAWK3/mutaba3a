@@ -37,7 +37,7 @@ const STATE_OF: Partial<Record<NonNullable<IncomePageSearch['state']>, IncomeSta
 /** The filters an address asks for. The old views, chips and drawers (`?view=received`, `?state=overdue`, `?writtenOff=1`) name the state they became. */
 export function incomeFiltersOf(search: IncomePageSearch): IncomeFilters {
   const late = search.late || search.state === 'overdue' ? (true as const) : undefined;
-  const fromView: IncomeState = search.writtenOff ? 'written-off' : search.view === 'to-issue' ? 'to-issue' : search.view === 'owed' || search.status === 'OPEN' || late ? 'to-collect' : search.view === 'received' || search.status === 'SETTLED' ? 'collected' : 'all';
+  const fromView: IncomeState = search.writtenOff ? 'written-off' : search.view === 'to-issue' ? 'to-issue' : search.status === 'SETTLED' ? 'collected' : search.view === 'owed' || search.status === 'OPEN' || late ? 'to-collect' : search.view === 'received' ? 'collected' : 'all';
   const state = (search.state && STATE_OF[search.state]) ?? fromView;
   const month = search.month ? monthBounds(search.month) : undefined;
   // To issue has no type, project or other program to choose; late is money to collect.

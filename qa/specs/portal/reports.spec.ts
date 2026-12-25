@@ -87,14 +87,14 @@ test('In the first month Received heads the page, then Spent, Kept, Owed now, th
     await expect(hero(page).locator('.hp-report-received .sr-only')).toHaveText('₪1,500');
     await expect(hero(page).locator('.hp-report-pair .sr-only')).toHaveText(['₪400', '₪1,100']);
     await expect(hero(page)).toContainText(`${monthName(THIS_MONTH, true)} · so far`);
-    await expect(page.getByText(/Owed to you now/)).toBeVisible();
+    await expect(page.getByText(/To collect now/)).toBeVisible();
     await expect(page.locator('body')).not.toContainText(/billed/i);
   });
 
   await step('Received and spent are drawn per day, the days still to come faint', async () => {
-    const chart = page.getByRole('group', { name: 'Received and spent per day. Arrow keys move between days.' });
+    const chart = page.getByRole('group', { name: 'Collected and spent per day. Arrow keys move between days.' });
     await expect(chart).toBeVisible();
-    await expect(page.getByText('Received', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Collected', { exact: true }).first()).toBeVisible();
     const daysLeft = new Date(Date.UTC(Number(THIS_MONTH.slice(0, 4)), Number(THIS_MONTH.slice(5, 7)), 0)).getUTCDate() - Number(TODAY.slice(8, 10));
     await expect(chart.locator('.hp-daybar-future')).toHaveCount(daysLeft);
   });
@@ -120,7 +120,7 @@ test('With two complete months, Lately lists up to three insights and Year opens
     const items = (await lately.getByRole('listitem').allTextContents()).map(plain);
     expect(items).toEqual([
       `Food: ₪300.00 in ${named(month(-1))}, ₪200.00 more than ${named(month(-2))}.`,
-      'Client 1 paid 100% of what you received in the last 3 months.',
+      'Client 1 paid 100% of what you collected in the last 3 months.',
       'Clients typically pay in full 12 days after you log what they owe.',
     ]);
   });
@@ -129,7 +129,7 @@ test('With two complete months, Lately lists up to three insights and Year opens
     const year = page.getByRole('radio', { name: 'Year' });
     await expect(year).not.toHaveAttribute('aria-disabled', 'true');
     await year.click();
-    await expect(page.getByRole('group', { name: 'Received and spent per month. Arrow keys move between months.' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Collected and spent per month. Arrow keys move between months.' })).toBeVisible();
   });
 });
 
@@ -294,7 +294,7 @@ test('With one complete month, Lately is a factual recap of it, and the teaser n
   await step('Lately recaps last month, with no comparison; the teaser names the month the rest unlocks', async () => {
     const lately = page.locator('section', { has: page.getByRole('heading', { name: 'Lately' }) });
     await expect(lately.getByRole('listitem')).toHaveCount(1);
-    expect((await lately.getByRole('listitem').allTextContents()).map(plain)).toEqual([`In ${named(month(-1))}: ₪800.00 received, ₪250.00 spent. Most spending went to Food. Client 1 paid the most.`]);
+    expect((await lately.getByRole('listitem').allTextContents()).map(plain)).toEqual([`In ${named(month(-1))}: ₪800.00 collected, ₪250.00 spent. Most spending went to Food. Client 1 paid the most.`]);
     await expect(lately.locator('.hp-teaser')).toContainText(`More insights unlock in ${named(month(1))}.`);
   });
 });
@@ -316,9 +316,9 @@ test('Lately rotates: insights seen on 3 earlier visits make way for the trend, 
     await expect(lately.getByRole('listitem').first()).toContainText('Your best month in the last year');
     const items = (await lately.getByRole('listitem').allTextContents()).map(plain);
     expect(items).toEqual([
-      `Your best month in the last year was ${named(month(-2))}: ₪1,200.00 received.`,
-      `Received in ${named(month(-1))}: ₪900.00, ₪300.00 less than ${named(month(-2))}.`,
-      'Over the last 3 months you received about ₪1,033.33 a month.',
+      `Your best month in the last year was ${named(month(-2))}: ₪1,200.00 collected.`,
+      `Collected in ${named(month(-1))}: ₪900.00, ₪300.00 less than ${named(month(-2))}.`,
+      'Over the last 3 months you collected about ₪1,033.33 a month.',
     ]);
   });
 });
@@ -342,7 +342,7 @@ test('With a rate missing, each currency stands on its own and the lists say whi
 
 test('The chart answers the keyboard and says each day\'s values; reduced motion shows the figures at once', { tag: '@portal.reports.chart-keyboard' }, async ({ page, step }) => {
   const api = world({ reports: { [OFFICE_A]: thisMonth() } });
-  const chart = page.getByRole('group', { name: 'Received and spent per day. Arrow keys move between days.' });
+  const chart = page.getByRole('group', { name: 'Collected and spent per day. Arrow keys move between days.' });
 
   await step('Open Reports with motion on: the bars grow in from nothing', async () => {
     await openReports(page, api);
@@ -355,11 +355,11 @@ test('The chart answers the keyboard and says each day\'s values; reduced motion
     await page.keyboard.press('Home');
     await expect(chart.getByRole('button').first()).toBeFocused();
     const firstName = await chart.getByRole('button').first().getAttribute('aria-label');
-    expect(plain(firstName ?? '')).toMatch(/: received ₪1,500\.00, spent ₪400\.00$/);
+    expect(plain(firstName ?? '')).toMatch(/: collected ₪1,500\.00, spent ₪400\.00$/);
     await page.keyboard.press('ArrowRight');
     await expect(chart.getByRole('button').nth(1)).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect.poll(async () => plain((await page.locator('.hp-report-selected').textContent()) ?? '')).toContain('Received ₪0.00 · Spent ₪0.00');
+    await expect.poll(async () => plain((await page.locator('.hp-report-selected').textContent()) ?? '')).toContain('Collected ₪0.00 · Spent ₪0.00');
   });
 
   await step('With reduced motion the figures are final at once', async () => {

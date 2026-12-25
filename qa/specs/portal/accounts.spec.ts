@@ -1,6 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, office } from '../../support/portal';
 import { FakeApi, category } from '../../support/portalApi';
+import { pickCategory } from '../../support/categoryPicker';
 
 /** MUT-1473 (MUT-1472, ADR-482): the account line, over the in-memory API (which keeps the last 4 digits only). */
 
@@ -16,7 +17,7 @@ type P = import('@playwright/test').Page;
 const fillAndChooseCard = async (page: P) => {
   const drawer = page.getByRole('dialog', { name: 'Record expense' });
   await drawer.getByPlaceholder('0.00').fill('12.50');
-  await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
+  await pickCategory(drawer.getByLabel('Category'), 'Office supplies');
   await drawer.getByRole('group', { name: 'How was it paid?' }).getByRole('button', { name: 'Card' }).click();
 };
 

@@ -49,7 +49,7 @@ export const OPERATOR_ONLY: readonly Listed[] = [
   },
   {
     reason: 'Sign-in: keyed by the identity provider’s uid.',
-    methods: ['barmajiyatIdentities.findByUid', 'barmajiyatIdentities.link'],
+    methods: ['barmajiyatIdentities.findByUid', 'barmajiyatIdentities.link', 'barmajiyatIdentities.unlink'],
   },
   {
     reason: 'The malware scan worker: a queue across organizations, by file id.',
@@ -360,7 +360,7 @@ export const CALLER_CHECKS: readonly Listed[] = [
   },
   {
     reason: 'by the desk’s key or office id: routes build it from the signed-in accountant',
-    methods: ['clientRecords.listFor', 'clientRecords.rangesOf', 'clientRecords.setRanges', 'clientRecords.managedBy', 'clientRecords.reassignManager', 'clientRecords.dropMember', 'clientRecords.allClientsOf', 'clientRecords.setAllClients'],
+    methods: ['clientRecords.listFor', 'clientRecords.rangesOf', 'clientRecords.setRanges', 'clientRecords.managedBy', 'clientRecords.reassignManager', 'clientRecords.dropMember', 'clientRecords.allClientsOf', 'clientRecords.setAllClients', 'clientRecords.payrollAllowed', 'clientRecords.setPayrollAllowed', 'clientRecords.payrollAllowedIn'],
   },
   {
     reason: 'by office id: routes/customers.ts passes the caller’s office',

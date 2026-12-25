@@ -580,6 +580,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.292.0': 'c5159349e18e5fc199c2ddf1994428564e7d12ec9b4683f076e28ebd938f2e08',
   // MUT-2491 (epic MUT-2509): bill_created and bill_payment_recorded say place to_pay. The phone's fixture carries the same bytes.
   '2.293.0': '01d207fd0e7a5d77d07af76a674add9c09ef39a44d676f3be51c903684307fbb',
+  // MUT-2574: office_payroll_access_changed (on), portal only.
+  '2.294.0': '33df2f41a401a46ba333349a80786ca72b7b0ce9bfeefe5d54af9bc6a3714712',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -941,6 +943,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       team_access_granted: ['portal'],
       // BAR-69 (2.218.0): the removed-from-team screen on the portal and the phone.
       team_access_lost: ['portal', 'ios', 'android'],
+      office_payroll_access_changed: ['portal'],
       client_manager_reassigned: ['portal'],
       accountant_entry_recorded: ['portal', 'ios', 'android'],
       accountant_entry_amended: ['portal', 'ios', 'android'],

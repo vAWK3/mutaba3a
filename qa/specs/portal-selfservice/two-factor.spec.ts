@@ -209,6 +209,9 @@ test('a password reset asks for the second step before the new password is set',
 
   await step('Forgot your password?: ask for the link and open it', async () => {
     await page.goto('/sign-in');
+    // MUT-2318: the link sits with the password, one of the ways in after the email
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.getByRole('button', { name: 'Password', exact: true }).click();
     await page.getByRole('link', { name: 'Forgot your password?' }).click();
     await page.getByLabel('Email').fill(email);
     await page.getByRole('button', { name: 'Send link' }).click();

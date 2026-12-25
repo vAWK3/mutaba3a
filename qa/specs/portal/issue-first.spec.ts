@@ -18,12 +18,12 @@ test('Income leads with Issue document on the suggested type and a tapped type s
 
   await step('Open Income on a business that issues, with issue first on', async () => {
     await api.open(page, `/p/${OFFICE_A}/owed`);
-    await expect(page.getByRole('button', { name: 'Issue document' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Issue document' }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Record without document' })).toBeVisible();
   });
 
   await step('Choose Issue document', async () => {
-    await page.getByRole('button', { name: 'Issue document' }).click();
+    await page.getByRole('button', { name: 'Issue document' }).first().click();
     const drawer = page.getByRole('dialog', { name: 'Issue a document' });
     await expect(drawer.getByRole('radio', { name: 'Transaction invoice' })).toHaveAttribute('aria-checked', 'true');
   });

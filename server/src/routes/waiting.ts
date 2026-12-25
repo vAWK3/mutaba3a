@@ -7,6 +7,7 @@ import { ApiError } from '../errors.js';
 import { featureOn } from '../feature-grants.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { isBusinessProfile } from '../personal-profile.js';
+import { payrollClientsOf } from '../payroll/access.js';
 import type { LedgerStore, VatClientView } from '../repositories/ports.js';
 import { CurrencySchema, ErrorEnvelopeSchema } from '../schemas.js';
 import { VAT_PERIOD_KINDS } from '../vat-periods/types.js';
@@ -146,10 +147,12 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
       const rows = books.rows.filter((r) => r.status === 'active' && !r.needsPlan);
       const ids = rows.map((r) => r.profileId);
       const conversations = c.get('accountantThreads');
-      const [organizations, approval, conversationBooks] = await Promise.all([
+      const [organizations, approval, conversationBooks, payrollClients] = await Promise.all([
         ids.length > 0 ? store.organizations.getByIds(ids) : [],
         store.provision.approvalOf(userId),
         conversations ? readableBooksOf({ store, accountantPlan: plan, pushEnabled: false }, userId, now) : [],
+        // MUT-2574: whose Form 101s they may check.
+        options.form101 ? payrollClientsOf(store, userId, ids, c.get('accountantOffice')) : [],
       ]);
       const byId = new Map(organizations.map((o) => [o.id, o]));
       let views: Promise<Map<string, VatClientView>> | null = null;
@@ -163,6 +166,7 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
             return o ? [{ profileId: r.profileId, name: r.name, business: o.personalOwnerUserId === null, timezone: o.timezone }] : [];
           }),
           conversationBooks,
+          payrollClients,
           vatViews: () => (views ??= store.vatPeriods.viewsOf(ids)),
           on: {
             conversations,

@@ -21,15 +21,12 @@ test("A firm submitter's portal is their Expenses", { tag: '@portal.firm-roles.s
       await expect(page).toHaveURL(EXPENSES);
     }
   });
-  await step('The pill shows Expenses only, and the More menu holds Reports only', async () => {
-    const pill = page.getByRole('navigation', { name: 'Sections' });
-    await expect(pill.getByRole('link')).toHaveText(['Expenses']);
-    // MUT-1661: Reports is the More menu's first row for every role; a submitter gets nothing else
-    await page.getByRole('button', { name: 'Special features' }).click();
-    await expect(page.getByRole('menu', { name: 'Special features' }).locator('.hp-special-row')).toHaveText(['Reports']);
-    // MUT-1935: of the Add tiles a submitter has Expense (and Cheque out where cheques are on), never Issue a document
-    await expect(page.locator('.hp-special-tile', { hasText: 'Expense' })).toBeVisible();
-    await expect(page.locator('.hp-special-tile', { hasText: 'Issue a document' })).toHaveCount(0);
+  await step('The sidebar holds Expenses and Waiting for you, and + makes an expense, never a document', async () => {
+    await expect(page.getByRole('navigation', { name: 'Sections' }).locator('.hp-nav-name')).toHaveText(['Expenses', 'Waiting for you']);
+    await page.getByRole('button', { name: 'New', exact: true }).click();
+    const menu = page.getByRole('menu', { name: 'New' });
+    await expect(menu.getByRole('menuitem', { name: 'Expense', exact: true })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Invoice or receipt' })).toHaveCount(0);
   });
 });
 
@@ -37,10 +34,10 @@ test('A firm bookkeeper keeps the whole portal', { tag: '@portal.firm-roles.book
   await step('As a firm bookkeeper, open the profile', async () => {
     await openSignedInPortal(page, { profiles: [firmAs('BOOKKEEPER')], path: `/p/${OFFICE_A}` });
   });
-  await step('Home opens, and the pill shows Home, Income, Expenses and Customers, with the firm marked Member in the profile chip', async () => {
+  await step('Home opens, and the sidebar has Home, Income, Expenses and Customers, with the firm marked Member in the profile chip', async () => {
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
-    const pill = page.getByRole('navigation', { name: 'Sections' });
-    await expect(pill.getByRole('link')).toHaveCount(4);
+    const names = page.getByRole('navigation', { name: 'Sections' }).locator('.hp-nav-name');
+    for (const name of ['Home', 'Waiting for you', 'Income', 'Expenses', 'Customers', 'Reports']) await expect(names.getByText(name, { exact: true })).toBeVisible();
     // MUT-1658: the sheet marks a firm you belong to Member; the firm link lives on the profile's settings page
     await page.getByRole('button', { name: /^Profile:/ }).click();
     await expect(page.getByRole('dialog').getByText('Member', { exact: true })).toBeVisible();
@@ -65,10 +62,13 @@ test('A bookkeeper issues a transaction invoice and cancels it', { tag: '@portal
     await drawer.getByLabel('Description').fill('Sent twice');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('500');
     await page.getByTestId('issue-submit').click();
+    // the price list offers to keep a typed line before it shows the document
+    await page.getByRole('button', { name: 'Not now' }).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Transaction invoice PR-0001');
   });
   await step('Cancel it with a reason', async () => {
-    await page.getByTestId('payment-request-cancel').click();
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: /^Cancel transaction invoice/ }).click();
     await page.getByLabel('Reason (optional)').fill('sent twice');
     await page.getByTestId('payment-request-cancel-confirm').click();
     await expect(page.getByTestId('issued-status')).toHaveText('Cancelled');

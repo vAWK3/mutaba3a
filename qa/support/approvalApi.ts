@@ -1,6 +1,7 @@
 import type { Page, Request, Route } from '@playwright/test';
 import { OFFICE_A, meBody, openSignedInPortal, type StubProfile } from './portal';
 import { category, type StubNotification } from './portalApi';
+import { waitingBody, waitingItem } from './waitingStub';
 
 /**
  * MUT-307 (firm-books §5): an in-memory API for expense approval: a firm's expenses with their approval state, the
@@ -129,6 +130,11 @@ export class ApprovalApi {
       const row = bell!.find((n) => n.id === decodeURIComponent(readMark[1]!));
       if (row) row.read = true;
       return { status: 204, body: '' };
+    }
+    if (method === 'GET' && path === '/v1/waiting') {
+      const waits = this.options.viewer !== 'SUBMITTER' ? this.expenses.filter((e) => e.approval === 'PENDING') : [];
+      const items = waits.map((e) => waitingItem('expense_approval', e.id, { action: 'APPROVE', opens: { kind: 'EXPENSE', id: e.id }, party: e.vendor ?? e.title, currency: e.currency }));
+      return json(waitingBody(items.length ? [{ source: 'expense_approval', filter: 'APPROVE', items }] : []));
     }
     if (method === 'GET' && path === '/v1/expense-categories') return json({ items: [{ ...CATEGORY, expenseCount: this.expenses.length }] });
     if (method === 'GET' && path === '/v1/expenses') {

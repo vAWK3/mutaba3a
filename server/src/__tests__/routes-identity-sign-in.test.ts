@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CodeSend, CodeVerdict } from '../identity/email-code-client.js';
 import type { IdentityClaims, IdentityVerifier } from '../identity/token.js';
+import { defaultSelfServiceOptions } from '../routes/self-service.js';
 import { COOKIE, harness, json, person, read, SAME_ORIGIN, T0 } from './helpers/oauth-agent.js';
 
 /** BAR-38 (ADR-541, ADR-711 d5): Sign in with Barmajiyat Identity, against a fake Identity (tokens are keys of a map). */
@@ -8,10 +9,10 @@ import { COOKIE, harness, json, person, read, SAME_ORIGIN, T0 } from './helpers/
 function setup() {
   const tokens = new Map<string, IdentityClaims>();
   const verifier: IdentityVerifier = { verify: async (t) => tokens.get(t) ?? null };
-  const h = harness({ app: { identityVerifier: verifier } });
+  const h = harness({ app: { identityVerifier: verifier, selfService: { ...defaultSelfServiceOptions(), signupEnabled: true, openSignup: true } } });
   const identity = (uid: string, extra: Partial<IdentityClaims> = {}) => {
     const token = `token-for-${uid}-`.padEnd(24, 'x');
-    tokens.set(token, { uid, email: null, emailVerified: false, authTime: null, ...extra });
+    tokens.set(token, { uid, email: null, emailVerified: false, authTime: T0, ...extra });
     return token;
   };
   const signIn = (idToken: string, extra: Record<string, unknown> = {}, headers: Record<string, string> = SAME_ORIGIN) => h.app.request('/v1/auth/identity', json({ idToken, ...extra }, headers));
@@ -220,7 +221,7 @@ describe('the email-code link proof', () => {
     };
     const tokens = new Map<string, IdentityClaims>();
     const h = harness({ app: { identityVerifier: { verify: async (t) => tokens.get(t) ?? null }, emailCode } });
-    const identity = (uid: string, extra: Partial<IdentityClaims> = {}) => { const t = `token-for-${uid}-`.padEnd(24, 'x'); tokens.set(t, { uid, email: null, emailVerified: false, authTime: null, ...extra }); return t; };
+    const identity = (uid: string, extra: Partial<IdentityClaims> = {}) => { const t = `token-for-${uid}-`.padEnd(24, 'x'); tokens.set(t, { uid, email: null, emailVerified: false, authTime: T0, ...extra }); return t; };
     const post = (path: string, body: Record<string, unknown>) => h.app.request(path, json(body, SAME_ORIGIN));
     return { h, sent, identity, post };
   }
@@ -230,10 +231,10 @@ describe('the email-code link proof', () => {
     return { p, email: (await h.store.users.getById(p.userId))!.email };
   }
 
-  it('sends a code to the shared verified address, then links on the right code (no fresh sign-in needed)', async () => {
+  it('sends a code to the shared verified address, then links on the right code (a sign-in up to 30 minutes old will do)', async () => {
     const c = withCode();
     const { p, email } = await verifiedPerson(c.h);
-    const token = c.identity('uid-1', { email, emailVerified: true, authTime: new Date(T0.getTime() - 3_600_000) });
+    const token = c.identity('uid-1', { email, emailVerified: true, authTime: new Date(T0.getTime() - 29 * 60_000) });
     const sent = await c.post('/v1/auth/identity/link/code', { idToken: token, email });
     expect(sent.status).toBe(200);
     expect(await read(sent)).toEqual({ sent: true, resendAfterSeconds: 60 });
