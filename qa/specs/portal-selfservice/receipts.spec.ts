@@ -365,6 +365,6 @@ test('With AI reading on, a receipt read completely gets a category from my own 
     expect(second!.suggested?.categoryId).toBeUndefined();
     expect(second!.vendorDefaults?.categoryId).toBe(own.id);
     await page.reload();
-    await expect(page.getByLabel('Category')).toHaveValue(own.id);
+    await expect(page.getByLabel('Category')).toHaveValue(own.name);
   });
 });

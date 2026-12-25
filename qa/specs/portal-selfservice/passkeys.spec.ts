@@ -356,7 +356,7 @@ test('Not now hides the suggestion for 30 days; after the third Not now it never
 });
 
 test('Add a passkey from the suggestion, then sign in with it', { tag: '@portal-selfservice.passkeys.suggest-add' }, async ({ page, step }) => {
-  const { authenticator } = await signedInForSuggestion(page);
+  const { email, authenticator } = await signedInForSuggestion(page);
   await step('Press Add a passkey on the card; the device confirms with no password asked', async () => {
     await suggestion(page).getByRole('button', { name: 'Add a passkey' }).click();
     await expect(page.getByText('Passkey added')).toBeVisible();
@@ -368,7 +368,7 @@ test('Add a passkey from the suggestion, then sign in with it', { tag: '@portal-
     await signOut(page, authenticator);
   });
   await step('Sign in with a passkey: Home, and no card', async () => {
-    await signInWithPasskey(page, authenticator);
+    await signInWithPasskey(page, authenticator, email);
     await reachHome(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
     await expect(suggestion(page)).toHaveCount(0);
