@@ -37,7 +37,7 @@ describe('GET /v1/entitlements', () => {
     expect(body).toMatchObject({ profileId: w.profileId, version: 1 });
     expect(body.items.map((i) => i.key)).toEqual(CATALOG_KEYS.filter((k) => visibleTo(null, k)));
     // MUT-1843: Makhzan's items are Makhzan's and the operator's to see, until MUT-1850 shows them to the owner.
-    expect(CATALOG_KEYS.filter((k) => !visibleTo(null, k))).toEqual(['docs.requests', 'docs.signatures']);
+    expect(CATALOG_KEYS.filter((k) => !visibleTo(null, k))).toEqual(['docs.requests', 'docs.signatures', 'docs.requests_per_month']);
     expect(body.items.find((i) => i.key === 'hr.work_hours')).toEqual({ key: 'hr.work_hours', on: false, limits: {}, sources: [] });
     expect(res.headers.get('etag')).toBe('W/"1"');
   });

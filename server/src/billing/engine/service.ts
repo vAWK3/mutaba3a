@@ -1,0 +1,411 @@
+import { createHash, randomUUID } from 'node:crypto';
+import type { Logger } from '../../logger.js';
+import type { Catalog } from './contract/catalog.schema.js';
+import { dayOf, startOfDay, type Month } from './contract/calendar.js';
+import type { PaymentMethod } from './contract/engine/types.js';
+import { BillHeld, type Collected, type Collector } from './collector.js';
+import { emptyOrg, EngineError, Ledger, type EnginePerson, type EngineRules, type OrgState, type OwnDocument, type State } from './ledger.js';
+import type { Answer, EngineStore, EngineTx, Payment, PaymentLine, Scope, StoredCommand } from './store.js';
+
+/** What a person's own plan and MTB3A's grants already give an organization, read from today's facts. */
+export type PersonFacts = Pick<OrgState, 'covered' | 'granted'> & { /** Apps the person had a trial of on their own. */ trialled?: readonly string[] };
+export interface FactsReader {
+  of(orgIds: readonly string[], now: Date): Promise<ReadonlyMap<string, PersonFacts>>;
+  /** Organizations after `cursor`, by id, that may have any. */
+  idsAfter(cursor: string | undefined, limit: number): Promise<string[]>;
+}
+
+export interface EngineServiceOptions {
+  store: EngineStore;
+  collector: Collector;
+  facts: FactsReader;
+  catalog: Catalog;
+  logger: Pick<Logger, 'info' | 'warn' | 'error'>;
+  now?: () => Date;
+  rules?: Partial<EngineRules>;
+  /** Something needs the operator: a payment is held. */
+  alert?: (paymentId: string) => void;
+  /** Something was written, so there may be news for the billing service. It must not throw. */
+  written?: () => void;
+}
+
+/** The answer isn't known yet: the door says so, and asks again with the same key. */
+export class EngineBusy extends Error {
+  constructor() { super('a payment is still being made'); }
+}
+
+const PAGE = 24;
+const BATCH = 50;
+/** Counts come on the morning of the 4th and belong on the same document, so the card waits for noon. */
+const COLLECT_HOUR = 12;
+/** A payment older than this and still waiting was left behind by a crash. */
+const LEFT_BEHIND_MS = 2 * 60_000;
+const ANSWER_DAYS = 30;
+const FILE_MINUTES = 5;
+
+/** A write: the ledger's method and what it is called with. `orgId`, `accountId`: what it touches. */
+export interface Write {
+  op: StepOp;
+  args: unknown[];
+  person: EnginePerson;
+  key: string;
+  /** What the key stands for: the whole request. */
+  request: unknown;
+  orgId?: string;
+  accountId?: string;
+  status?: number;
+}
+const STEP_OPS = ['createAccount', 'editAccount', 'setManager', 'inviteManager', 'withdrawManagerInvite', 'takeUpManagerInvites', 'giveAccount', 'setPayer', 'askPayer', 'approve', 'deny', 'withdraw', 'stopPaying', 'keepPaying', 'handover', 'putLine', 'endLine'] as const;
+type StepOp = (typeof STEP_OPS)[number] | 'setQuantity';
+
+const hashOf = (request: unknown) => createHash('sha256').update(canonical(request)).digest('hex');
+/** JSON with sorted keys, so the same request always reads the same. */
+function canonical(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map((x) => canonical(x ?? null)).join(',')}]`;
+  if (v !== null && typeof v === 'object') return `{${Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => `${JSON.stringify(k)}:${canonical(x)}`).join(',')}}`;
+  return JSON.stringify(v) ?? 'null';
+}
+
+/**
+ * MUT-2571: the billing engine. The rules are in `ledger.ts`; here are the clock, the store and the card. Nothing asks
+ * Stripe inside a write: a payment row is written first, the card is asked, then a second write says how it went.
+ */
+export class BillingEngine {
+  private readonly o: EngineServiceOptions;
+  private readonly now: () => Date;
+  constructor(options: EngineServiceOptions) {
+    this.o = options;
+    this.now = options.now ?? (() => new Date());
+  }
+
+  private async commit<T>(fn: (tx: EngineTx) => Promise<T>): Promise<T> {
+    const out = await this.o.store.write(fn);
+    this.o.written?.();
+    return out;
+  }
+
+  // ─── State and rules ──────────────────────────────────────────────────────
+
+  private ledger(state: State, facts: ReadonlyMap<string, PersonFacts>, now: Date): Ledger {
+    for (const [id, f] of facts) {
+      const has = f.covered.length > 0 || f.granted.length > 0 || !!f.trialled?.length;
+      if (!state.orgs[id] && has) state.orgs[id] = emptyOrg(dayOf(now));
+      const org = state.orgs[id];
+      if (!org) continue;
+      Object.assign(org, structuredClone({ covered: f.covered, granted: f.granted }));
+      // The person had the trial on their own: the organization gets no second one.
+      for (const app of [...f.covered.map((c) => c.app), ...(f.trialled ?? [])]) if (!org.trials.includes(app)) org.trials.push(app);
+    }
+    return new Ledger({ state, now, catalog: this.o.catalog, newId: (prefix) => `${prefix}_${randomUUID().replaceAll('-', '')}`, known: new Set(facts.keys()), ...(this.o.rules ? { rules: this.o.rules } : {}) });
+  }
+
+  /** What one call sees. It changes nothing. */
+  async look<T>(scope: Scope, ask: (ledger: Ledger) => T): Promise<T> {
+    await this.passDays();
+    const now = this.now();
+    const [state, facts] = await Promise.all([this.o.store.read(scope), this.o.facts.of(scope.orgIds ?? [], now)]);
+    return ask(this.ledger(state, facts, now));
+  }
+
+  /** What is on. A change nobody wrote here (a person's plan began or ended) gets its version and event now. */
+  async entitlements(orgId: string) {
+    const versionOf = (l: Ledger) => { const before = l.entitlements(orgId); l.notice(); return { before, after: l.entitlements(orgId) }; };
+    const seen = await this.look({ orgIds: [orgId] }, versionOf);
+    if (seen.before.version === seen.after.version) return seen.after;
+    return this.change([orgId], this.now(), (l) => { l.notice(); return l.entitlements(orgId); });
+  }
+
+  /** One write to some organizations that asks no card. */
+  private async change<T>(orgIds: readonly string[], now: Date, fn: (ledger: Ledger) => T, extra: Scope = {}, also?: (tx: EngineTx) => Promise<void>): Promise<T> {
+    const facts = await this.o.facts.of(orgIds, now);
+    return this.commit(async (tx) => {
+      const before = await tx.load({ orgIds, ...extra });
+      const ledger = this.ledger(structuredClone(before), facts, now);
+      const out = fn(ledger);
+      await tx.save(before, ledger.state, now);
+      await also?.(tx);
+      return out;
+    });
+  }
+
+  // ─── Writes a person or the door asks for ─────────────────────────────────
+
+  async write(w: Write): Promise<Answer> {
+    const hash = hashOf(w.request);
+    await this.passDays();
+    // Three rounds: finish somebody else's payment, collect what is due, then this one.
+    for (let round = 0; round < 4; round++) {
+      // Whoever pays or whatever is on changes only after this month's document has been tried.
+      if (w.orgId !== undefined && w.op !== 'setQuantity') for (const d of await this.o.store.toCollect(dayOf(this.now()), w.orgId)) if (d.status === 'due') await this.collectDocument(d.id);
+      const r = await this.tryWrite(w, hash);
+      if ('answer' in r) return r.answer;
+      let own: Answer | null = null;
+      for (const p of r.finish) own = (await this.finish(p)) ?? own;
+      if (own) return own;
+    }
+    throw new EngineBusy();
+  }
+
+  private async tryWrite(w: Write, hash: string): Promise<{ answer: Answer } | { finish: Payment[] }> {
+    const now = this.now();
+    const orgIds = w.orgId !== undefined ? [w.orgId] : [];
+    const facts = await this.o.facts.of(orgIds, now);
+    return this.commit(async (tx) => {
+      const kept = await tx.answer(w.key);
+      if (kept && kept.hash !== hash) throw new EngineError('IDEMPOTENCY_CONFLICT');
+      if (kept) return { answer: { status: kept.status, body: kept.body } };
+      const before = await tx.load(this.scopeOf(w));
+      const waiting = w.op === 'setQuantity' ? [] : await tx.waiting({ orgIds, accountIds: w.accountId !== undefined ? [w.accountId] : [] });
+      // Money may have been taken for a held one: nothing more is charged here until the operator has looked.
+      if (waiting.some((p) => p.status === 'held')) throw new EngineBusy();
+      if (waiting.length) return { finish: waiting };
+      const state = structuredClone(before);
+      const ledger = this.ledger(state, facts, now);
+      const command: StoredCommand = { op: w.op, args: w.args, person: w.person, key: w.key, hash, status: w.status ?? 200 };
+      const answer = this.run(ledger, command);
+      const bill = this.billOf(ledger);
+      if (bill) {
+        const payment: Payment = { id: `pay_${randomUUID().replaceAll('-', '')}`, kind: 'step', orgIds, documentId: null, command, ...bill, status: 'pending', stripeInvoiceId: null, createdAt: now, finishedAt: null };
+        await tx.putPayment(payment);
+        return { finish: [payment] };
+      }
+      await tx.save(before, ledger.state, now);
+      await tx.keepAnswer(w.key, hash, answer, now);
+      return { answer };
+    });
+  }
+  /** The person's address always: it is kept with them, and may have been somebody else's. */
+  private scopeOf({ orgId, accountId, person }: Pick<Write, 'orgId' | 'accountId' | 'person'>): Scope {
+    return { ...(orgId !== undefined ? { orgIds: [orgId] } : {}), ...(accountId !== undefined ? { accountIds: [accountId] } : {}), ...(person.email !== undefined ? { email: person.email } : {}) };
+  }
+  private run(ledger: Ledger, c: StoredCommand): Answer {
+    ledger.met(c.person);
+    ledger.mode = c.op === 'setQuantity' ? 'schedule' : 'step';
+    if (c.op !== 'setQuantity' && !(STEP_OPS as readonly string[]).includes(c.op)) throw new Error(`unknown step ${c.op}`);
+    const call = ledger[c.op as StepOp] as (...args: unknown[]) => unknown;
+    return { status: c.status, body: call.apply(ledger, c.args) ?? { ok: true } };
+  }
+
+  /** What the card must pay for the step that just ran; null for nothing. */
+  private billOf(ledger: Ledger): Pick<Payment, 'accountId' | 'currency' | 'lines' | 'taxMinor' | 'totalMinor'> | null {
+    const rows = [...ledger.taken].map((k) => ledger.state.charges[k]!);
+    const totalMinor = rows.reduce((n, c) => n + c.totalMinor, 0);
+    if (totalMinor === 0) return null;
+    return { accountId: rows[0]!.accountId!, currency: rows[0]!.currency, lines: rows.map(lineOf), taxMinor: rows.reduce((n, c) => n + c.taxMinor, 0), totalMinor };
+  }
+
+  // ─── The card ─────────────────────────────────────────────────────────────
+
+  /** Asks the card and writes how it went. A step's answer; null for a document, or when another call got there first. */
+  private async finish(p: Payment): Promise<Answer | null> {
+    let result: Collected;
+    try {
+      const customer = await this.customerOf(p.accountId);
+      const { billTo } = (await this.o.store.read({ accountIds: [p.accountId] })).accounts[p.accountId]!;
+      result = p.totalMinor === 0 ? { paid: true, stripeInvoiceId: '' } : await this.o.collector.collect({ id: p.id, customer, billTo, currency: p.currency, lines: p.lines, taxMinor: p.taxMinor, totalMinor: p.totalMinor, since: p.createdAt });
+    } catch (err) {
+      if (err instanceof BillHeld) await this.hold(p, err);
+      else this.o.logger.warn({ paymentId: p.id, code: (err as { code?: unknown }).code ?? null, name: (err as Error).name }, 'billing engine: the card could not be asked; it is asked again');
+      throw new EngineBusy();
+    }
+    try {
+      return p.kind === 'step' ? await this.finishStep(p, result) : await this.finishDocument(p, result);
+    } catch (err) {
+      if (err instanceof EngineError && err.code === 'PAYMENT_FAILED') throw err;
+      // The money was taken and the step no longer fits. Nothing is guessed: the operator looks.
+      if (result.paid) await this.hold(p, err as Error, result.stripeInvoiceId);
+      throw new EngineBusy();
+    }
+  }
+  private async hold(p: Payment, err: Error, stripeInvoiceId: string | null = null): Promise<void> {
+    await this.commit((tx) => tx.putPayment({ ...p, status: 'held', stripeInvoiceId, finishedAt: this.now() }));
+    this.o.logger.error({ paymentId: p.id, accountId: p.accountId, reason: err.message }, 'billing engine: a payment needs the operator');
+    this.o.alert?.(p.id);
+  }
+  private done(p: Payment, result: Collected): Payment {
+    return { ...p, command: null, status: result.paid ? 'paid' : 'declined', stripeInvoiceId: result.paid ? result.stripeInvoiceId || null : null, finishedAt: this.now() };
+  }
+
+  private async finishStep(p: Payment, result: Collected): Promise<Answer | null> {
+    const c = p.command!;
+    const facts = await this.o.facts.of(p.orgIds, p.createdAt);
+    const out = await this.commit(async (tx): Promise<Answer | null | 'declined'> => {
+      if ((await tx.payment(p.id))?.status !== 'pending') return tx.answer(c.key);
+      await tx.putPayment(this.done(p, result));
+      if (!result.paid) return 'declined';
+      const [orgId] = p.orgIds;
+      const before = await tx.load(this.scopeOf({ ...(orgId !== undefined ? { orgId } : {}), accountId: p.accountId, person: c.person }));
+      const state = structuredClone(before);
+      // The same moment as the first time, so the same rules give the same amounts.
+      const ledger = this.ledger(state, facts, p.createdAt);
+      const answer = this.run(ledger, c);
+      const bill = this.billOf(ledger);
+      if (bill?.totalMinor !== p.totalMinor || bill.accountId !== p.accountId) throw new Error('the step changed after it was paid');
+      for (const key of ledger.taken) ledger.state.invoices[ledger.state.charges[key]!.invoiceId!]!.stripeInvoiceId = result.stripeInvoiceId;
+      await tx.save(before, ledger.state, this.now());
+      await tx.keepAnswer(c.key, c.hash, answer, this.now());
+      return answer;
+    });
+    // Its organization's days were not passed while the payment waited.
+    this.passed = '';
+    if (out === 'declined') throw new EngineError('PAYMENT_FAILED');
+    return out && { status: out.status, body: out.body };
+  }
+
+  private async finishDocument(p: Payment, result: Collected): Promise<null> {
+    await this.change(p.orgIds, this.now(), (l) => {
+      const doc = l.state.invoices[p.documentId!];
+      if (doc?.paymentId !== p.id) return;
+      if (result.paid && result.stripeInvoiceId) doc.stripeInvoiceId = result.stripeInvoiceId;
+      l.collected(doc.id, result.paid);
+    }, { documentIds: [p.documentId!] }, async (tx) => { if ((await tx.payment(p.id))?.status === 'pending') await tx.putPayment(this.done(p, result)); });
+    return null;
+  }
+
+  /** Tries the account's card for one document. */
+  private async collectDocument(id: string): Promise<void> {
+    const payment = await this.commit(async (tx) => {
+      const before = await tx.load({ documentIds: [id] });
+      const state = structuredClone(before);
+      const doc = state.invoices[id];
+      if (!doc || doc.paymentId !== undefined || (doc.status !== 'due' && doc.status !== 'open')) return null;
+      const rows = Object.values(state.charges).filter((c) => c.invoiceId === id);
+      const p: Payment = {
+        id: `pay_${randomUUID().replaceAll('-', '')}`, kind: 'document', accountId: doc.accountId, orgIds: [...new Set(rows.map((c) => c.orgId))], documentId: id, command: null,
+        currency: doc.currency, lines: rows.map(lineOf), taxMinor: doc.taxMinor, totalMinor: doc.totalMinor, status: 'pending', stripeInvoiceId: null, createdAt: this.now(), finishedAt: null,
+      };
+      doc.paymentId = p.id;
+      await tx.save(before, state, this.now());
+      await tx.putPayment(p);
+      return { p, card: state.accounts[doc.accountId]!.paymentMethod !== null };
+    });
+    if (!payment) return;
+    if (payment.card) await this.finish(payment.p);
+    else await this.finishDocument(payment.p, { paid: false });
+  }
+
+  private async customerOf(accountId: string): Promise<string> {
+    const account = (await this.o.store.read({ accountIds: [accountId] })).accounts[accountId]!;
+    if (account.stripeCustomerId !== null) return account.stripeCustomerId;
+    const customer = await this.o.collector.customer(accountId, account.billTo);
+    await this.change([], this.now(), (l) => { l.state.accounts[accountId]!.stripeCustomerId = customer; }, { accountIds: [accountId] });
+    return customer;
+  }
+
+  /** The hosted page for a card. */
+  async cardSession(accountId: string, uid: string, returnTo: string) {
+    const { currency } = await this.look({ accountIds: [accountId] }, (l) => l.forCard(accountId, uid));
+    return this.o.collector.cardPage({ accountId, customer: await this.customerOf(accountId), currency, returnTo });
+  }
+  /** Stripe says a card page is finished. False when the page isn't the engine's. */
+  async cardPageDone(sessionId: string): Promise<boolean> {
+    const saved = await this.o.collector.savedCard(sessionId);
+    if (!saved) return false;
+    const account = (await this.o.store.read({ accountIds: [saved.accountId] })).accounts[saved.accountId];
+    if (!account || account.stripeCustomerId !== saved.customer) return false;
+    await this.saveCard(saved.accountId, saved.method);
+    return true;
+  }
+  /** Another card, and what is unpaid is tried on it at once. */
+  async saveCard(accountId: string, method: PaymentMethod): Promise<void> {
+    await this.change([], this.now(), (l) => l.cardSaved(accountId, method), { accountIds: [accountId] });
+    await this.collect(accountId);
+  }
+
+  async invoiceFile(id: string, uid: string): Promise<{ url: string; expiresAt: string }> {
+    const doc: OwnDocument = await this.look({ documentIds: [id] }, (l) => l.forFile(id, uid));
+    // Nothing to download before it is paid: a refused try leaves no document.
+    if (doc.stripeInvoiceId === undefined) throw new EngineError('INVOICE_NOT_FOUND');
+    return { url: await this.o.collector.invoiceFile(doc.stripeInvoiceId), expiresAt: new Date(this.now().getTime() + FILE_MINUTES * 60_000).toISOString() };
+  }
+
+  // ─── The schedule ─────────────────────────────────────────────────────────
+
+  /** The day whose work this instance has seen done for everyone. */
+  private passed = '';
+  /** Every organization's days up to today: the 4th's charges, ends of trials and graces. Asks no card. */
+  async passDays(): Promise<void> {
+    const now = this.now();
+    const day = dayOf(now);
+    if (this.passed === day) return;
+    for (;;) {
+      const ids = await this.o.store.behind(day, BATCH);
+      if (!ids.length) break;
+      await this.change(ids, now, (l) => l.catchUp(ids));
+    }
+    this.passed = day;
+  }
+
+  /** Tries the card for every document whose time has come; for one account's at once. One failing document stops no other. */
+  async collect(accountId?: string): Promise<{ tried: number; busy: number }> {
+    const day = dayOf(this.now());
+    let tried = 0, busy = 0;
+    for (const d of await this.o.store.toCollect(day)) {
+      const noon = startOfDay(d.issuedOn).getTime() + COLLECT_HOUR * 3_600_000;
+      if (accountId === undefined && d.status === 'due' && this.now().getTime() < noon) continue;
+      if (accountId !== undefined && (await this.o.store.read({ documentIds: [d.id] })).invoices[d.id]?.accountId !== accountId) continue;
+      tried++;
+      await this.collectDocument(d.id).catch((err: unknown) => {
+        busy++;
+        if (!(err instanceof EngineBusy)) this.o.logger.error({ err, documentId: d.id }, 'billing engine: a document could not be collected');
+      });
+    }
+    return { tried, busy };
+  }
+
+  /** What Cloud Scheduler runs every few minutes. Safe to run twice at once, and to miss. */
+  async job(): Promise<{ finished: number; tried: number; busy: number }> {
+    const now = this.now();
+    let finished = 0;
+    this.passed = '';
+    for (const p of await this.o.store.waitingPayments(new Date(now.getTime() - LEFT_BEHIND_MS))) {
+      await this.finish(p).then(() => { finished++; }, (err: unknown) => { if (err instanceof EngineError) finished++; });
+    }
+    await this.passDays();
+    // A service off for not paying starts again with a new document once it is paid: a second round takes it.
+    const first = await this.collect();
+    const second = first.tried ? await this.collect() : { tried: 0, busy: 0 };
+    await this.newsFromPlans();
+    await this.o.store.prune(new Date(now.getTime() - ANSWER_DAYS * 86_400_000));
+    return { finished, tried: first.tried + second.tried, busy: first.busy + second.busy };
+  }
+  /** A person's plan that began or ended changes what their organizations have, and nobody wrote it here. */
+  private async newsFromPlans(): Promise<void> {
+    for (let cursor: string | undefined; ;) {
+      const ids = await this.idsAfter(cursor, BATCH);
+      if (!ids.length) return;
+      const now = this.now();
+      const changed = await this.look({ orgIds: ids }, (l) => { const was = new Map(Object.entries(l.state.orgs).map(([id, o]) => [id, o.version])); l.notice(); return ids.filter((id) => (l.state.orgs[id]?.version ?? 0) !== (was.get(id) ?? 0)); });
+      if (changed.length) await this.change(changed, now, (l) => l.notice());
+      cursor = ids.at(-1);
+    }
+  }
+  private async idsAfter(cursor: string | undefined, limit: number): Promise<string[]> {
+    const [mine, theirs] = await Promise.all([this.o.store.orgIdsAfter(cursor, limit), this.o.facts.idsAfter(cursor, limit)]);
+    return [...new Set([...mine, ...theirs])].sort().slice(0, limit);
+  }
+
+  // ─── Lists over every organization ────────────────────────────────────────
+
+  async countedLines(unit: string | undefined, month: Month) {
+    const orgIds = await this.o.store.countedOrgIds();
+    return this.look({ orgIds }, (l) => l.countedLines(unit, month));
+  }
+  /** The operator's list, a page at a time, by id. */
+  async orgsToday(cursor?: string) {
+    const items = [];
+    for (let after = cursor; ;) {
+      const ids = await this.idsAfter(after, BATCH);
+      if (!ids.length) return { items };
+      const rows = await this.look({ orgIds: ids }, (l) => l.orgsToday());
+      for (const o of rows.filter((r) => ids.includes(r.orgId))) {
+        if (items.length === PAGE) return { items, nextCursor: items.at(-1)!.orgId };
+        items.push(o);
+      }
+      after = ids.at(-1);
+    }
+  }
+}
+
+const lineOf = (c: PaymentLine): PaymentLine =>
+  ({ orgId: c.orgId, line: c.line, month: c.month, amountMinor: c.amountMinor, taxMinor: c.taxMinor, ...(c.quantity !== undefined ? { quantity: c.quantity } : {}) });

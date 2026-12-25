@@ -115,6 +115,7 @@ export const NOT_API_FLAGS: Record<string, string> = {
   issuing_signing_key: 'a Cloud KMS key; the local stand-in below signs with the development authority (ISSUING_SIGNER=dev)',
   stripe_enabled: 'Stripe secrets and webhook; NO LOCAL FAKE (see NO_LOCAL_FAKE)',
   support_ai_drafts: 'Claude through a key; NO LOCAL FAKE (see NO_LOCAL_FAKE)',
+  billing_engine_enabled: 'needs Stripe, two service secrets and the billing service; NO LOCAL FAKE (see NO_LOCAL_FAKE)',
 };
 
 /**
@@ -124,6 +125,7 @@ export const NOT_API_FLAGS: Record<string, string> = {
 export const NO_LOCAL_FAKE: Record<string, string> = {
   stripe_enabled: 'Stripe: no STRIPE_SECRET_KEY locally; billing runs only on a sandbox key (qa/support/billing-live.mjs)',
   support_ai_drafts: 'Support AI drafts: SUPPORT_AI_DRAFTS_ENABLED stays off; it needs RECEIPT_AI_ANTHROPIC_API_KEY or Vertex',
+  billing_engine_enabled: 'Billing engine: BILLING_ENGINE stays off; it needs STRIPE_SECRET_KEY, and its own tests run it on a fake card processor',
 };
 
 /** Telemetry stays off locally, whatever production says. */

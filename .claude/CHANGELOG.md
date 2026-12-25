@@ -1,3 +1,11 @@
+## 2026-12-25 - Barmajiyat's billing engine, off until its switch (MUT-2571, ADR-784)
+- Why: every app asks Barmajiyat's billing service what an organization has and owes, and it had no engine to ask.
+- Added: `/engine/v1/**` (the platform's contract 0.6.0) and `POST /jobs/v1/billing-engine` every 5 minutes, behind `BILLING_ENGINE`; off, both answer 404 and nothing else changes. Ten `suite_*` tables. Money through Stripe, one charge per organization, line and month. `npm run billing:vendor` / `billing:check` copy the contract, its test and the catalog from barmajiyat-platform.
+- Changed: with the switch on, a business's own `mtb3a.*` line gives it a plan. `docs.requests_per_month` joins the catalog (Makhzan's only).
+- Not done here: turning it on (needs three secrets and `terraform apply`), moving today's subscribers (BAR-152), the pages (MUT-2591), Israeli collection (MUT-2183).
+- API 1.619.0-mut2571. Migration `20261225220000_mut2571_billing_engine` (adds only).
+- Files: `server/src/billing/engine/**`, `server/src/billing/{entitlement.ts,stripe/{sync,invoice-mirror}.ts}`, `server/src/routes/billing-engine-job.ts`, `server/infrastructure/terraform/billing_engine.tf`.
+
 ## 2026-12-25 - An untyped business profile is a business; unread news marks the phone's bell (MUT-2592, MUT-2492)
 - Why: operator and Malafat profiles with no stored type read as neither kind, so the phone skipped its Business pages. With `phone_nav` on, an unread notification left no mark on the bell, and accountants had no News.
 - Changed: `profileTypeOf` answers BUSINESS for an untyped non-personal profile; no stored data changes. Phone: nothing waiting and unread news puts a dot on the bell, which opens News; accountants' News also lists receipts that came in (wireframe approved by Basel 2026-12-25).

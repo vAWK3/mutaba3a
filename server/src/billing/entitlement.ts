@@ -7,6 +7,8 @@
  *   1 MALAFAT   CONNECTED Malafat integration          → ACTIVE (Malafat's add-on pays, MAL-870)
  *   2 OPERATOR  an unrevoked, unexpired grant           → ACTIVE
  *   3 STRIPE    a covering subscription, active/past_due → ACTIVE / GRACE (until its period end + 7 days, MUT-360)
+ *     ORGANIZATION (MUT-2571, BILLING_ENGINE on) the profile's own mtb3a.* line, if no plan of the person's
+ *               ranks as high                         → ACTIVE
  *   3b PILOT_GRACE (MUT-1102, ADR-388, PILOT_END on) the owner's own pilot grant ended by expiry within the grace
  *               (7 local days), no live grant, never paid   → ACTIVE, the grant's tier, until the grace ends
  *   4 TRIAL     trialStartedAt + 14 days > now          → ACTIVE
@@ -42,16 +44,17 @@ export type ProfileBillingTier = ProfilePlanTier;
 /** MUT-702 (ADR-275): what a running trial, and the trial's read-only and locked ends, resolve to. */
 export const TRIAL_TIER: ProfileBillingTier = 'BUSINESS';
 export type EntitlementState = 'ACTIVE' | 'GRACE' | 'READ_ONLY' | 'LOCKED';
-export type EntitlementSource = 'MALAFAT' | 'OPERATOR' | 'STRIPE' | 'TRIAL' | 'STARTER' | 'NONE' | 'PILOT_GRACE';
-/** The sources the API sends (EntitlementSourceSchema): PILOT_GRACE is never sent. */
-export type WireEntitlementSource = Exclude<EntitlementSource, 'PILOT_GRACE'>;
+export type EntitlementSource = 'MALAFAT' | 'OPERATOR' | 'STRIPE' | 'TRIAL' | 'STARTER' | 'NONE' | 'PILOT_GRACE' | 'ORGANIZATION';
+/** The sources the API sends (EntitlementSourceSchema): PILOT_GRACE and ORGANIZATION are never sent. */
+export type WireEntitlementSource = Exclude<EntitlementSource, 'PILOT_GRACE' | 'ORGANIZATION'>;
 
 /**
  * MUT-1102 (plan T3): what `billing.source` says on the wire. The pilot grace is an operator grant's tier kept for a
- * week, and phones in the field parse an unknown source as null, so it goes out as OPERATOR.
+ * week, and phones in the field parse an unknown source as null, so it goes out as OPERATOR. MUT-2571: a line of the
+ * organization's own is paid for, so it goes out as STRIPE.
  */
 export function wireSource(source: EntitlementSource): WireEntitlementSource {
-  return source === 'PILOT_GRACE' ? 'OPERATOR' : source;
+  return source === 'PILOT_GRACE' ? 'OPERATOR' : source === 'ORGANIZATION' ? 'STRIPE' : source;
 }
 
 /** MUT-1102: an operator grant covers the profile, live or in its pilot grace (the readers that mean "a grant covers"). */
@@ -148,6 +151,13 @@ export interface GrantFact {
   cohort?: string | null;
 }
 
+/** MUT-2571: the plan an organization has by its own line in Barmajiyat's billing (billing/engine). `until`: when it ends, if that is known. */
+export interface OrganizationLineFact {
+  organizationId: string;
+  tier: Extract<BillingTier, 'SOLO' | 'BUSINESS' | 'FIRM'>;
+  until: Date | null;
+}
+
 export interface BillingFacts {
   subscriptions: readonly SubscriptionFact[];
   grants: readonly GrantFact[];
@@ -155,6 +165,8 @@ export interface BillingFacts {
   trialStarts: ReadonlyMap<string, Date | null>;
   /** MUT-731: owner id → when they chose "Continue free on Starter" (null: never). Absent: nobody chose. */
   starterChosen?: ReadonlyMap<string, Date | null>;
+  /** MUT-2571: only while BILLING_ENGINE is on. */
+  lines?: readonly OrganizationLineFact[];
 }
 
 /** MUT-731 (ADR-284): the server's STARTER_PLAN. Off resolves exactly as before Starter existed. */
@@ -206,11 +218,16 @@ export function resolveEntitlement(profile: ProfileFacts, allFacts: BillingFacts
   const accountant = accountantCovers(profile) ? allFacts : NO_FACTS;
   const grants = [...facts.grants, ...accountant.grants.filter((g) => g.tier === 'ACCOUNTANT')] as readonly ProfileGrantFact[];
   const grant = bestGrant(grants.filter((g) => grantCovers(g, profile) && grantIsLive(g, now)));
-  if (grant) return { state: 'ACTIVE', source: 'OPERATOR', tier: grant.tier, until: grant.expiresAt };
+  // MUT-2571: paid for this organization alone, so it counts wherever nothing of the person's gives as much.
+  const line = facts.lines?.find((l) => l.organizationId === profile.organizationId);
+  const byLine = (over: ProfileBillingTier | undefined): Entitlement | null => (line && (over === undefined || RANK[line.tier] > RANK[over]) ? { state: 'ACTIVE', source: 'ORGANIZATION', tier: line.tier, until: line.until } : null);
+  if (grant) return byLine(grant.tier) ?? { state: 'ACTIVE', source: 'OPERATOR', tier: grant.tier, until: grant.expiresAt };
 
   const subscriptions = facts.subscriptions.filter((s) => subscriptionCovers(s, profile));
   const withAccountant = [...subscriptions, ...(accountant.subscriptions.filter((s) => s.tier === 'ACCOUNTANT' && subscriptionCovers(s, profile)) as ProfileSubscriptionFact[])];
   const covering = bestSubscription(withAccountant.filter((s) => coveringState(s) !== undefined && !periodOver(s, now) && !pausedNow(s, now)));
+  const own = byLine(covering?.tier);
+  if (own) return own;
   if (covering) return { state: coveringState(covering)!, source: 'STRIPE', tier: covering.tier, until: covering.currentPeriodEnd };
 
   // MUT-1102 (ADR-388, plan T1): after a paid plan, before the trial and the lapse rows.

@@ -91,6 +91,8 @@ import { withoutReceiptSummariesOf } from '../expenses/without-receipt.js';
 import { presetKeyForName, presetNameKeys } from '../expenses/presets.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey, VENDOR_NAME_SCAN_CAP, VENDOR_PREFILTER_ROWS } from '../vendors/keys.js';
 import { bestVendorSuggestions } from './memory.js';
+import { organizationLines } from '../billing/engine/lines.js';
+import { PrismaEngineStore } from '../billing/engine/prisma-store.js';
 import { SENTRY_RULES } from '../observability/sentry-rules.js';
 import { ForeignKeyViolation, InsufficientCapacity, LockConflict, StateConflict, UniqueViolation } from './memory.js';
 import { resolveClaim } from './idempotency-claim.js';
@@ -585,10 +587,12 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-731 (ADR-284): `starterPlan` is the server's STARTER_PLAN (BillingRepository.starterPlan). Absent = off. */
   constructor(
     private readonly prisma: PrismaClient,
-    options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting; postWrites?: PostingOptions } = {},
+    options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting; postWrites?: PostingOptions; billingEngine?: boolean } = {},
   ) {
     this.planLimitRows = cachedRows(async () => (await this.prisma.planLimitChange.findMany({ orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toPlanLimitRow), options.onPlanLimitsError ? { onError: options.onPlanLimitsError } : {});
     this.posting = options.posting ?? null;
+    this.billingEngine = options.billingEngine ? new PrismaEngineStore(prisma) : null;
+    this.organizationLines = this.billingEngine && organizationLines(this.billingEngine, () => new Date());
     if (options.postWrites) this.prisma = withPosting(prisma, options.postWrites);
     (this.billing as { starterPlan: boolean }).starterPlan = options.starterPlan === true;
     (this.billing as { pilotEnd: boolean }).pilotEnd = options.pilotEnd === true;
@@ -598,8 +602,11 @@ export class PrismaLedgerStore implements LedgerStore {
 
   /** MUT-1281: the ledger's posting rules, for `generalLedger.sync`; null posts nothing. `postWrites` (MUT-1282) makes every money write post. Both are GENERAL_LEDGER's. */
   private readonly posting: PrismaPosting | null;
+  /** MUT-2571: BILLING_ENGINE's own tables, over this store's connections (the database has few); null while it is off. */
+  readonly billingEngine: PrismaEngineStore | null;
+  private readonly organizationLines: ReturnType<typeof organizationLines> | null;
 
-  static connect(databaseUrl: string, options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting; postWrites?: PostingOptions } = {}): PrismaLedgerStore {
+  static connect(databaseUrl: string, options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting; postWrites?: PostingOptions; billingEngine?: boolean } = {}): PrismaLedgerStore {
     // ADR-091 (MUT-148): a minimal error never prints the query input into a log line or an error report.
     // MUTABA3A-API-4: a read is retried once when Postgres closed an idle connection (P1017).
     return new PrismaLedgerStore(withReadRetry(new PrismaClient({ datasources: { db: { url: databaseUrl } }, errorFormat: SENTRY_RULES.serverPrismaErrorFormat })), options);
@@ -8422,13 +8429,14 @@ export class PrismaLedgerStore implements LedgerStore {
     factsFor: async ({ ownerUserIds, organizationIds }) => {
       const owners = [...ownerUserIds];
       const orgs = [...organizationIds];
-      const [subscriptions, grants, people] = await Promise.all([
+      const [subscriptions, grants, people, lines] = await Promise.all([
         this.prisma.billingSubscription.findMany({
           where: { OR: [{ billingAccount: { userId: { in: owners } } }, { organizationId: { in: orgs } }] },
           include: { billingAccount: { select: { userId: true } } },
         }),
         this.prisma.entitlementGrant.findMany({ where: { OR: [{ userId: { in: owners } }, { organizationId: { in: orgs } }] } }),
         this.prisma.user.findMany({ where: { id: { in: owners } }, select: { id: true, trialStartedAt: true, starterChosenAt: true, activeBusinessIds: true } }),
+        this.organizationLines && orgs.length > 0 ? this.organizationLines(orgs) : null,
       ]);
       return {
         subscriptions: subscriptions.map(({ billingAccount, ...sub }) => ({ ...sub, userId: billingAccount.userId })),
@@ -8436,6 +8444,7 @@ export class PrismaLedgerStore implements LedgerStore {
         trialStarts: new Map(people.map((p) => [p.id, p.trialStartedAt] as const)),
         starterChosen: new Map(people.map((p) => [p.id, p.starterChosenAt] as const)),
         activeBusinesses: new Map(people.map((p) => [p.id, [...p.activeBusinessIds]] as const)),
+        ...(lines ? { lines } : {}),
       };
     },
     ownedBusinessesOf: async (ownerUserIds) => {

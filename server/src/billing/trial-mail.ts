@@ -224,7 +224,7 @@ async function skipReason(options: TrialMailRunOptions, facts: PageFacts, userId
   const { store } = options;
   const profiles = facts.profilesOf.get(userId) ?? [];
   const own = profiles.filter((p) => profileOwnerOf(p.organization) === userId).map((p) => facts.entitlements.get(p.organization.id)!);
-  if (own.some((e) => e.source === 'STRIPE')) return 'paying';
+  if (own.some((e) => e.source === 'STRIPE' || e.source === 'ORGANIZATION')) return 'paying';
   // MUT-1102: a pilot in its grace is covered like the grant it came from.
   if (own.some((e) => e.source === 'MALAFAT' || grantSource(e.source))) return 'covered';
   // MUT-731 (eng review #12): an ended trial resolves to Starter, still decided by the trial alone.

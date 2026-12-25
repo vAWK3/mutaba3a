@@ -1532,3 +1532,33 @@ variable "email_code_service_secret" {
   type        = string
   default     = ""
 }
+
+variable "billing_engine_enabled" {
+  description = "MUT-2571: sets BILLING_ENGINE=true and creates the 5-minute Cloud Scheduler job that runs POST /jobs/v1/billing-engine: this server is Barmajiyat's billing engine for barmajiyat-platform/services/billing. false (default) = /engine/v1/** and the job answer 404 and nobody's plan is read from it. Needs Stripe, identity_project_id, billing_service_url, billing_engine_token_secret and billing_events_secret. The scheduler_paused switch still applies."
+  type        = bool
+  default     = false
+}
+
+variable "billing_service_url" {
+  description = "MUT-2571: the billing service's base URL (barmajiyat-platform/services/billing on Cloud Run), where the engine sends its signed events. Used only with billing_engine_enabled."
+  type        = string
+  default     = ""
+}
+
+variable "billing_engine_token_secret" {
+  description = "MUT-2571: the id of the EXISTING Secret Manager secret holding the key the billing service calls the engine with (at least 32 characters). Created by hand, only referenced here. Used only with billing_engine_enabled."
+  type        = string
+  default     = ""
+}
+
+variable "billing_engine_operator_token_secret" {
+  description = "MUT-2571: the id of the EXISTING Secret Manager secret holding the operator's key for GET /engine/v1/orgs (moving subscribers, BAR-152). Empty (default) = that route is closed. Used only with billing_engine_enabled."
+  type        = string
+  default     = ""
+}
+
+variable "billing_events_secret" {
+  description = "MUT-2571: the id of the EXISTING Secret Manager secret the engine signs its events with; the billing service holds the same one. Created by hand, only referenced here. Used only with billing_engine_enabled."
+  type        = string
+  default     = ""
+}

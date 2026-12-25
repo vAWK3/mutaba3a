@@ -56,6 +56,7 @@ locals {
   # MUT-1962 (ADR-554): the daily business identity drift count.
   business_identity_drift_job = "mutaba3a-business-identity-drift${local.suffix}"
   team_reconcile_job          = "mutaba3a-team-reconcile${local.suffix}"
+  billing_engine_job          = "mutaba3a-billing-engine${local.suffix}"
   # MUT-767 (ADR-300): the daily sweep of accounts an accountant created that nobody claimed.
   accountant_unclaimed_sweep_job = "mutaba3a-accountant-unclaimed-sweep${local.suffix}"
   # MUT-580 (ADR-374): the daily expiry of partner referrals with no first payment after 90 days.
@@ -1795,6 +1796,26 @@ resource "google_cloud_run_v2_service" "api" {
             }
           }
         }
+        # MUT-2571: Barmajiyat's billing engine; off (default) = /engine/v1/** and its job answer 404 (billing_engine.tf).
+        dynamic "env" {
+          for_each = var.billing_engine_enabled ? { BILLING_ENGINE = "true", BILLING_SERVICE_URL = var.billing_service_url } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = local.billing_engine_secrets
+          content {
+            name = env.key
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
         # MUT-595 (ADR-254 D1): Sign in with Malafat; off = its routes answer 404.
         dynamic "env" {
           for_each = var.malafat_sign_in ? { MALAFAT_SIGN_IN = "true" } : {}
@@ -2213,6 +2234,7 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_passkey_service_secret,
     google_secret_manager_secret_iam_member.api_reads_email_code_service_secret,
     google_secret_manager_secret_iam_member.api_reads_team_service_secret,
+    google_secret_manager_secret_iam_member.api_reads_billing_engine,
     google_secret_manager_secret_iam_member.api_reads_job_token,
     google_secret_manager_secret_iam_member.api_reads_stripe_secret_key,
     google_secret_manager_secret_iam_member.api_reads_stripe_webhook_secret,
