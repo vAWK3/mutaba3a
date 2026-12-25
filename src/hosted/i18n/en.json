@@ -9873,7 +9873,7 @@
       "bell": "Notifications",
       "bellUnread": "Notifications, new",
       "message": "Message from {accountant}",
-      "inquiry": "{accountant} asked about a document",
+      "inquiry": "Question from {accountant}",
       "receiptDeleted": "Receipt deleted",
       "markAllRead": "Mark all read",
       "money": {
