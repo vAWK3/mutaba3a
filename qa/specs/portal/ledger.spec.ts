@@ -28,33 +28,35 @@ test('Receivables opens on what is still open, and its filters narrow it in the 
       receivable(4, { customerId: C2, gross: '75.00', currency: 'USD', origin: 'INSTALLMENT' }),
     ],
   });
-  const table = page.getByRole('table', { name: 'Owed' });
+  const table = page.getByRole('table', { name: 'To collect' });
+  // The Income sections also have a Collected tab: these are the list's own.
+  const status = page.getByRole('tablist').filter({ has: page.getByRole('tab', { name: 'Open', exact: true }) });
 
   await step('Open the Owed list: the open ones, newest figures from the server', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`);
     await expect(table.getByRole('row')).toHaveCount(4);
     await expect(table.getByRole('row', { name: /Logo redesign/ })).toContainText('Overdue');
-    await expect(table.getByRole('row', { name: /Annual audit/ })).toContainText('Partly received');
+    await expect(table.getByRole('row', { name: /Annual audit/ })).toContainText('Partly collected');
     await expect(table.getByRole('row', { name: /Annual audit/ })).toContainText('500.00');
-    await expect(page.getByRole('tab', { name: 'Open' })).toHaveAttribute('aria-selected', 'true');
+    await expect(status.getByRole('tab', { name: 'Open' })).toHaveAttribute('aria-selected', 'true');
     expect(api.last('GET', /^\/v1\/receivables$/)?.query.get('status')).toBe('OPEN');
   });
 
   await step('Choose Settled', async () => {
-    await page.getByRole('tab', { name: 'Settled' }).click();
+    await status.getByRole('tab', { name: 'Collected' }).click();
     await expect(page).toHaveURL(/status=SETTLED/);
     await expect(table.getByRole('row')).toHaveCount(2);
     await expect(table).toContainText('Website');
-    await expect(table).toContainText('Settled');
+    await expect(table).toContainText('Collected');
   });
 
   await step('Back to All, then pick Client 1: the matter filter offers only that client’s matters', async () => {
-    await page.getByRole('tab', { name: 'All' }).click();
+    await status.getByRole('tab', { name: 'All' }).click();
     await expect(table.getByRole('row')).toHaveCount(5);
-    await page.getByLabel('Client').selectOption({ label: 'Client 1' });
+    await page.getByLabel('Client', { exact: true }).selectOption({ label: 'Client 1' });
     await expect(page).toHaveURL(new RegExp(`customerId=${C1}`));
     await expect(table.getByRole('row')).toHaveCount(3);
-    await expect(page.getByLabel('Matter').getByRole('option')).toHaveText(['All', 'Logo redesign', 'Website']);
+    await expect(page.getByLabel('Project').getByRole('option')).toHaveText(['All', 'Logo redesign', 'Website']);
     expect(api.last('GET', /^\/v1\/receivables$/)?.query.get('customerId')).toBe(C1);
   });
 
@@ -84,7 +86,7 @@ test('Payments lists what was received, and a row opens to show which receivable
       payment(3, { customerId: C2, amount: '90.00', number: 'PAY-0003', status: 'REVERSED' }),
     ],
   });
-  const table = page.getByRole('table', { name: 'Money in' });
+  const table = page.getByRole('table', { name: 'Collected' });
 
   await step('Open Payments', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
@@ -103,9 +105,9 @@ test('Payments lists what was received, and a row opens to show which receivable
 
   await step('A payment applied nowhere says so', async () => {
     await table.getByRole('row', { name: /PAY-0002/ }).getByRole('button', { name: 'Show where this payment went' }).click();
-    await expect(page.getByText('Not applied to any receivable yet.')).toBeVisible();
+    await expect(page.getByText('Not applied to anything to collect yet.')).toBeVisible();
     await table.getByRole('row', { name: /PAY-0002/ }).getByRole('button', { name: 'Hide where this payment went' }).click();
-    await expect(page.getByText('Not applied to any receivable yet.')).toHaveCount(0);
+    await expect(page.getByText('Not applied to anything to collect yet.')).toHaveCount(0);
   });
 
   await step('Show only reversed payments', async () => {
@@ -117,7 +119,7 @@ test('Payments lists what was received, and a row opens to show which receivable
   });
 
   await step('Received-from date goes to the server as receivedAfter', async () => {
-    await page.getByLabel('Received from').fill('2026-10-01');
+    await page.getByLabel('Collected from').fill('2026-10-01');
     await expect(page).toHaveURL(/receivedFrom=2026-10-01/);
     await expect.poll(() => api.last('GET', /^\/v1\/payments$/)?.query.get('receivedAfter')).toBe('2026-10-01');
   });
@@ -205,7 +207,7 @@ test('A Malafat-fed profile’s income lists say why nothing can be added there'
 
   await step('Open the Owed list on the Malafat-fed firm', async () => {
     await api.open(page, `/p/${FIRM}/receivables`);
-    await expect(page.getByRole('table', { name: 'Owed' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'To collect' })).toBeVisible();
     await expect(note).toBeVisible();
     await expect(page.getByRole('button', { name: '+ Add income' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Record payment/ })).toHaveCount(0);
@@ -213,7 +215,7 @@ test('A Malafat-fed profile’s income lists say why nothing can be added there'
 
   await step('Payments says the same, with no Add income', async () => {
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
-    await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Received' }).click();
+    await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Collected' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
     await expect(note).toBeVisible();
     await expect(page.getByRole('button', { name: '+ Add income' })).toHaveCount(0);

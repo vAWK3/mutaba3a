@@ -350,13 +350,14 @@ test('The desk puts the client who needs the accountant first, with the counts s
 
   await step('Read the columns and the order', async () => {
     const table = page.getByRole('table', { name: 'Client books' });
-    for (const name of ['Client', 'Contact', 'Last filed', 'Status', 'Invoices', 'Receipts']) await expect(table.getByRole('columnheader', { name })).toBeVisible();
+    // MUT-1631: the identity desk is the smaller table; the counts since the last filed period are not on it
+    for (const name of ['Client', 'No.', 'Type', 'ID / Company no.', 'Withholding file', 'Phone', 'Status']) await expect(table.getByRole('columnheader', { name, exact: true })).toBeVisible();
+    for (const name of ['Contact', 'Last filed', 'Invoices', 'Receipts']) await expect(table.getByRole('columnheader', { name, exact: true })).toHaveCount(0);
     await expect(deskRow(page, 'Late Co')).toContainText('Waiting for documents');
     await expect(deskRow(page, 'Late Co')).toContainText('Late 5d');
     await expect(deskRow(page, 'Soon Co')).toContainText('Due in 3d');
-    await expect(deskRow(page, 'Soon Co')).toContainText("2 can't claim");
     await expect(deskRow(page, 'Sent Co')).toContainText('Ready');
-    await expect(deskRow(page, 'Filed Co')).toContainText('Jul – Aug 2026');
+    await expect(deskRow(page, 'Filed Co')).toContainText('Sep – Oct 2026');
     await expect(deskRow(page, 'Filed Co')).toContainText('Filed');
   });
 
@@ -401,9 +402,12 @@ test('Contact shows the email and phone, and the accountant adds a phone note fo
   const api = triageApi();
   await api.open(page, '/client-books');
 
-  await step('Read the Contact column', async () => {
-    await expect(deskRow(page, 'Late Co')).toContainText('late@example.ps');
+  await step('Read the Phone column, and the email in the client’s details', async () => {
     await expect(deskRow(page, 'Late Co')).toContainText('+972 52 111 2222');
+    await deskRow(page, 'Late Co').getByRole('button', { name: 'Open details of Late Co' }).click();
+    const details = page.getByRole('dialog', { name: 'Late Co' });
+    await expect(details.getByTestId('client-drawer')).toContainText('late@example.ps');
+    await details.getByRole('button', { name: 'Close' }).click();
     await expect(deskRow(page, 'Soon Co')).toContainText('+972 50 765 4321');
     await expect(deskRow(page, 'Sent Co').getByRole('button', { name: 'Contact Sent Co' })).toHaveText('Add phone');
   });
@@ -411,6 +415,7 @@ test('Contact shows the email and phone, and the accountant adds a phone note fo
   await step('Try a number that is not a phone', async () => {
     await deskRow(page, 'Sent Co').getByRole('button', { name: 'Contact Sent Co' }).click();
     const drawer = page.getByRole('dialog', { name: 'Contact' });
+    await expect(drawer).toContainText('sent@example.ps');
     await drawer.getByLabel('Phone number').fill('call me');
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer.getByText('Check the number')).toBeVisible();
@@ -684,7 +689,7 @@ test('Office staff open clients’ payroll only while an office owner allows it'
     const toggle = page.getByRole('switch', { name: 'رواتب العملاء' });
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     await expectNoHorizontalOverflow(page);
-    await expectOnlyKnownAxeViolations(page);
+    await expectOnlyKnownAxeViolations(page, 'portalSignedIn');
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     mirror(false);

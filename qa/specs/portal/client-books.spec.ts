@@ -1,7 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A } from '../../support/portal';
-import { BAKERY, ClientBooksApi, OFFICE_PROFILE, RANA, RENT, STUDIO, type StubClient, type StubInvoice } from '../../support/clientBooksApi';
+import { BAKERY, ClientBooksApi, OFFICE_PROFILE, RANA, RENT, STUDIO, openClientBooks, type StubClient, type StubInvoice } from '../../support/clientBooksApi';
 import { OfficeWritesStub } from '../../support/officeWritesStub';
 import { RequestsStub, inviteRow } from '../../support/requestsStub';
 import { pickCategory } from '../../support/categoryPicker';
@@ -17,15 +17,16 @@ const PHONE = { width: 375, height: 812 };
 test('Client books lists every client book, and an ended one fades until removed', { tag: '@portal.client-books.list' }, async ({ page, step }) => {
   const api = new ClientBooksApi();
 
-  await step('Open Client books from the corner', async () => {
+  await step('Open Client books from the profile switcher', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
-    await page.getByRole('link', { name: 'Client books' }).click();
+    await openClientBooks(page);
     await expect(page).toHaveURL(/\/client-books$/);
     const rows = page.getByRole('table', { name: 'Client books' }).getByRole('row');
     await expect(rows.nth(1)).toContainText('Rana Haddad');
     await expect(rows.nth(1)).toContainText('Studio');
-    await expect(rows.nth(1)).toContainText('23');
-    await expect(page.getByRole('navigation', { name: 'Client books or my books' })).toBeVisible();
+    // MUT-1631: the identity desk shows no counts; the row carries the VAT period and the row's download
+    await expect(rows.nth(1).getByTestId('client-open-drawer')).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Clients' })).toHaveAttribute('aria-current', 'page');
   });
 
   await step('See an ended client, Remove it and confirm', async () => {
@@ -63,7 +64,8 @@ test('A client book reads one client, read-only, by whole months and type', { ta
   await step('Open Rana Haddad · Studio', async () => {
     await api.open(page, `/client-books/${STUDIO}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Rana Haddad · Studio' })).toBeVisible();
-    await expect(page.getByText(/Read-only · since/)).toBeVisible();
+    await expect(page.getByTestId('client-book-read-only')).toHaveText('Read-only');
+    await expect(page.getByTestId('client-book-read-only')).toHaveAttribute('title', /^Read-only · since /);
     const totals = page.getByRole('region', { name: /Totals for/ });
     await expect(totals.getByText('Spent')).toHaveCount(2);
     await expect(page.getByRole('table', { name: 'Entries' }).getByText('Office rent')).toBeVisible();
@@ -240,14 +242,19 @@ test('A refused download comes back to the client book with the message', { tag:
 });
 
 test('A firm client\'s We owe is read in the book, per currency, read-only', { tag: '@portal.client-books.payables' }, async ({ page, step }) => {
-  const api = new ClientBooksApi({ clients: [{ ...RANA, payables: [{ currency: 'ILS', outstanding: '117.00', overdue: '50.00' }, { currency: 'JOD', outstanding: '20.500', overdue: '0.000' }] }, { ...RANA, profileId: BAKERY, name: 'Bakery', ownerName: 'Lina Sabbagh' }] });
+  const balance = (currency: string, payables: string) => ({ currency, receivables: '0.00', billedWithoutTaxInvoice: '0.00', payables, outputVat: '0.00', inputVat: '0.00', inputVatWithTaxInvoice: '0.00' });
+  const api = new ClientBooksApi({ clients: [{ ...RANA, books: { currencies: [balance('ILS', '117.00'), balance('JOD', '20.500')] }, payables: [{ currency: 'ILS', outstanding: '117.00', overdue: '50.00' }, { currency: 'JOD', outstanding: '20.500', overdue: '0.000' }] }, { ...RANA, profileId: BAKERY, name: 'Bakery', ownerName: 'Lina Sabbagh' }] });
 
   await step('Open a client that is a firm with bills in two currencies', async () => {
     await api.open(page, `/client-books/${STUDIO}`);
     const owe = page.getByTestId('client-payables');
-    await expect(owe.locator('dl')).toHaveCount(2);
-    await expect(owe).toContainText('117.00');
-    await expect(owe).toContainText('20.500');
+    // MUT-2071: the payables are on the books band, per currency; the section keeps what is overdue
+    const band = page.getByTestId('client-books-balance');
+    await expect(band.locator('dl')).toHaveCount(2);
+    await expect(band).toContainText('117.00');
+    await expect(band).toContainText('20.500');
+    await expect(owe.locator('dl')).toHaveCount(1);
+    await expect(owe).toContainText('50.00');
     const read = api.calls('GET', '/v1/summaries/payables').at(-1)!;
     expect(read.headers['x-mutaba3a-profile']).toBe(STUDIO);
     expect(api.calls('POST', '/v1/bills')).toHaveLength(0);
@@ -285,12 +292,11 @@ test('A business client\'s book reads the accountant\'s terms, in Arabic and in 
     for (const word of ['חייבים', 'זכאים', 'מע״מ עסקאות', 'מע״מ תשומות']) await expect(band).toContainText(word);
   });
 
-  await step('Without business terms the band is as before', async () => {
-    const before = new ClientBooksApi({ clients: [BOOKS_CLIENT] });
-    await before.open(page, `/client-books/${STUDIO}`);
-    await expect(page.getByTestId('client-payables')).toContainText('We owe');
-    await expect(page.getByTestId('client-books-balance')).toHaveCount(0);
-    expect(before.calls('GET', '/v1/summaries/books')).toHaveLength(0);
+  await step('With nothing overdue, the payables are on the band alone', async () => {
+    const english = new ClientBooksApi({ clients: [BOOKS_CLIENT], features: ['business_terms'] });
+    await english.open(page, `/client-books/${STUDIO}`);
+    await expect(page.getByTestId('client-books-balance')).toContainText('234.00');
+    await expect(page.getByTestId('client-payables')).toHaveCount(0);
   });
 });
 
@@ -622,7 +628,7 @@ test('The office records an expense in a client book and amends it', { tag: '@po
     await api.open(page, `/client-books/${STUDIO}`);
     const band = page.getByTestId('client-book-band');
     await expect(band.getByRole('heading', { level: 1, name: 'Rana Haddad · Studio' })).toBeVisible();
-    await expect(band.getByRole('link', { name: 'Client books' })).toBeVisible();
+    await expect(band.getByRole('link', { name: 'Clients, as you left them' })).toBeVisible();
     await expect(page.getByTestId('client-book-record')).toBeVisible();
   });
 

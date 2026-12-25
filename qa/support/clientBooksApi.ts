@@ -255,6 +255,12 @@ export interface ClientBooksOptions {
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const error = (status: number, code: string, details: unknown = null) => json({ error: { code, message: code, details, requestId: 'qa' } }, status);
 
+/** MUT-2540: the accountant's desk is a row of the profile switcher. */
+export async function openClientBooks(page: Page): Promise<void> {
+  await page.locator('#hp-profile-chip').click();
+  await page.getByRole('dialog', { name: 'Switch' }).getByRole('button', { name: /Accounting office$/ }).click();
+}
+
 export class ClientBooksApi {
   readonly log: Logged[] = [];
   signedIn: boolean;
@@ -530,6 +536,14 @@ export class ClientBooksApi {
     }
     // The phone reminders and mail groups on You › Notifications read these; this stub has none, so the group stays hidden (not an empty answer it would render).
     if (['GET /v1/me/reminders', 'GET /v1/me/reminders/daily-checkin', 'GET /v1/me/mail-prefs', 'GET /v1/me/get-started'].includes(key)) return error(404, 'NOT_FOUND');
+    // MUT-1412: one client's registration details, as the desk's drawer reads them; opening it marks them seen
+    const taxIdentity = /^\/v1\/clients\/([0-9a-f-]{36})\/tax-identity(\/seen)?$/.exec(url.pathname);
+    const identified = taxIdentity ? this.clients.find((c) => c.profileId === taxIdentity[1]) : undefined;
+    if (identified && method === 'POST' && taxIdentity![2]) return { status: 204, body: '' };
+    if (identified && method === 'GET' && !taxIdentity![2]) {
+      const { legalName = identified.name, tradeName = null, businessType = null, companyNumber = null, idLast4 = null, withholdingFileNumber = null, changedByClient = [] } = identified.identity ?? {};
+      return json({ legalName, tradeName, businessType, incomeTaxTrack: null, activity: null, companyNumber, idNumber: idLast4 ? { last4: idLast4 } : null, withholdingFileNumber, vatFileNumber: null, answeredAt: null, laterAt: null, fieldChanges: {}, changedByAccountant: [], version: 1, warnings: [], changedByClient });
+    }
     const profile = headers['x-mutaba3a-profile'];
     if (profile && profile !== OFFICE_A) return this.clientRead(key, url, profile);
     // A share link's visitor

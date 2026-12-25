@@ -9,10 +9,9 @@ test('Build the first budget from six months of records', { tag: '@portal.budget
   const w = await budgetWorld();
   await sixMonths(w);
   const drawer = page.getByRole('dialog', { name: '2027 budget' });
-  await step('Open ✦ More and press Budget: the builder is open, filled from the last 6 months', async () => {
+  await step('Press Budget in the sidebar: the builder is open, filled from the last 6 months', async () => {
     await openAs(page, w, `/p/${w.studio}`);
-    await page.getByRole('button', { name: 'Special features' }).click();
-    await page.getByRole('menuitem', { name: 'Budget' }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Budget' }).click();
     await expect(drawer.getByText('From the last 6 months')).toBeVisible();
     await expect(drawer.getByLabel('Amount for Office Rent (ILS)')).toHaveValue('4200');
     await expect(drawer.getByLabel('Amount for Software & Subscriptions (USD)')).toHaveValue('310');

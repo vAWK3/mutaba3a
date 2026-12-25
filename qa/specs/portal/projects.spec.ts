@@ -23,11 +23,11 @@ test('Create a project with no customer and land on its page', { tag: '@portal.p
   const api = world({ projects: [] });
   const drawer = page.getByRole('dialog', { name: 'New project' });
 
-  await step('Open Projects from the ✦ menu', async () => {
+  await step('Open Projects from the sidebar', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await page.getByRole('button', { name: 'Special features' }).click();
-    await expect(page.getByRole('menuitem', { name: /^Groups/ })).toHaveCount(0);
-    await page.getByRole('menuitem', { name: /^Projects/ }).click();
+    const sidebar = page.getByRole('navigation', { name: 'Sections' });
+    await expect(sidebar.getByRole('link', { name: /^Groups/ })).toHaveCount(0);
+    await sidebar.getByRole('link', { name: 'Projects' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/projects$`));
   });
 

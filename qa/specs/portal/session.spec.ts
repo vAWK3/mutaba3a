@@ -3,7 +3,10 @@ import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, payment, receivable } from '../../support/portalApi';
 import { LANDING_HOME } from '../../support/landing';
-import { openYouEnd, youRow } from '../../support/you';
+import { openYou } from '../../support/you';
+
+/** MUT-2540: Sign out is a row of the Settings list itself. */
+const signOutRow = (page: import('@playwright/test').Page) => page.locator('nav.hp-settings-list').getByRole('button', { name: /^Sign out/ });
 
 /**
  * The portal session (mut-43-auth-states.md): AuthGate sends a signed-out
@@ -71,21 +74,21 @@ test('Sign out: a failure keeps you signed in and says so; then it ends the sess
 
   await step('Open Payments signed in', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await expect(page.getByRole('table', { name: 'Money in' })).toContainText('PAY-0001');
+    await expect(page.getByRole('table', { name: 'Collected' })).toContainText('PAY-0001');
   });
 
   await step('Sign out while offline: still signed in, and told why', async () => {
     api.once('DELETE', /^\/v1\/sessions\/current$/, 'abort');
-    await openYouEnd(page);
-    await youRow(page, 'Sign out').click();
+    await openYou(page, 'app');
+    await signOutRow(page).click();
     await expect(page.getByRole('alert')).toContainText("Couldn't sign out. Check your connection and try again.");
     // Still signed in, on the Sign out or close account screen where Sign out was pressed
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/settings/end`));
-    await expect(youRow(page, 'Sign out')).toBeEnabled();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/settings$`));
+    await expect(signOutRow(page)).toBeEnabled();
   });
 
   await step('Sign out again from You › Account, still open: the website opens in English', async () => {
-    await youRow(page, 'Sign out').click();
+    await signOutRow(page).click();
     await expect(page).toHaveURL(LANDING_HOME.en);
     expect(api.calls('DELETE', /^\/v1\/sessions\/current$/)).toHaveLength(2);
   });
@@ -111,14 +114,14 @@ test('Signing out in one tab signs the other tab out at once', { tag: '@portal.s
 
   await step('Open Payments in this tab and the Owed list in another', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await expect(page.getByRole('table', { name: 'Money in' })).toContainText('PAY-0001');
+    await expect(page.getByRole('table', { name: 'Collected' })).toContainText('PAY-0001');
     await api.open(other, `/p/${OFFICE_A}/owed?status=SETTLED`);
-    await expect(other.getByRole('table', { name: 'Owed' })).toBeVisible();
+    await expect(other.getByRole('table', { name: 'To collect' })).toBeVisible();
   });
 
   await step('Sign out in the other tab', async () => {
-    await openYouEnd(other);
-    await youRow(other, 'Sign out').click();
+    await openYou(other, 'app');
+    await signOutRow(other).click();
     await expect(other).toHaveURL(LANDING_HOME.en);
   });
 
@@ -139,9 +142,9 @@ test('A session that expires mid-use goes to sign-in and returns to the same vie
     await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
   });
 
-  await step('The session expires on the server; choose Settled', async () => {
+  await step('The session expires on the server; choose Collected', async () => {
     api.signedIn = false;
-    await page.getByRole('tab', { name: 'Settled' }).click();
+    await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Collected' }).click();
   });
 
   await step('Sign-in says the session ended and remembers the view', async () => {
@@ -149,12 +152,13 @@ test('A session that expires mid-use goes to sign-in and returns to the same vie
     await expect(page.getByRole('note')).toHaveText("You've been signed out. Sign in again to continue.");
     const url = new URL(page.url());
     expect(url.searchParams.get('reason')).toBe('expired');
-    expect(url.searchParams.get('next')).toBe(`/p/${OFFICE_A}/owed?status=SETTLED`);
+    expect(url.searchParams.get('next')).toBe(`/p/${OFFICE_A}/owed?view=received`);
   });
 
-  await step('Sign in: back on settled receivables', async () => {
+  await step('Sign in: back on Collected', async () => {
     await signIn(page);
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?status=SETTLED$`));
-    await expect(page.getByRole('table', { name: 'Owed' })).toContainText('Settled');
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?view=received$`));
+    // signed in through the form: the release switches are not on this session, so the table keeps its old name
+    await expect(page.getByRole('table', { name: 'Money in' })).toContainText('PAY-0001');
   });
 });

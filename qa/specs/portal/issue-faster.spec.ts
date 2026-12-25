@@ -131,7 +131,8 @@ test('Issuing from a quote keeps the quote’s order number, not the customer’
 
   await step('Open the quote and choose Issue from quote', async () => {
     await api.open(page, `/p/${OFFICE_A}/documents/issued/${QUOTE}`);
-    await page.getByTestId('issued-main-action').click();
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Issue from quote' }).click();
     await expect(drawer.getByTestId('issue-order-ref')).toHaveValue('QUOTE-PO-9');
   });
 

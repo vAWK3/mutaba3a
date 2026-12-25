@@ -229,9 +229,9 @@ test('The Tax Authority guide opens beside Connect again when the connection has
  * switch, the 14-day gap); the stub offers it while 5 seeded expenses stand without a receipt. No scan guide exists yet,
  * so the banner shows without Show me how.
  */
-test('Home offers the scan tip once: one line and Not now, gone for good after it', { tag: '@portal.guides.prompt-scan-banner' }, async ({ page, step }) => {
+test('Home offers the scan tip once: one line, Not now and Fewer like this, gone for good after it', { tag: '@portal.guides.prompt-scan-banner' }, async ({ page, step }) => {
   const expenses = [1, 2, 3, 4, 5].map((n) => expense(n, { amount: `${n * 10}.00`, occurredOn: '2026-11-01' }));
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], expenses, featurePrompt: { guideId: null } });
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], expenses, featurePrompt: { guideId: null }, moments: true });
   const banner = (name: string) => page.getByRole('region', { name });
 
   await step('Open Home in Arabic with five expenses that have no receipt', async () => {
@@ -239,10 +239,11 @@ test('Home offers the scan tip once: one line and Not now, gone for good after i
     await expect(banner('احفظ الإيصال مع المصروف')).toBeVisible();
   });
 
-  await step('Read the banner: one line, Not now, and no Show me how without a guide', async () => {
+  await step('Read the banner: one line, Not now, Fewer like this, and no Show me how without a guide', async () => {
     const region = banner('احفظ الإيصال مع المصروف');
     await expect(region.getByRole('button', { name: 'ليس الآن' })).toBeVisible();
-    await expect(region.getByRole('button')).toHaveCount(1);
+    await expect(region.getByRole('button')).toHaveCount(2);
+    await expect(region.locator('.hp-tip-fewer')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');
     await attachScreenshot(page, 'ar-portal-prompt-scan-banner');
   });

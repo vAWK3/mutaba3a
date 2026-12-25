@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, uid } from '../../support/portalApi';
@@ -27,6 +28,17 @@ const world = (options: { seeded?: boolean; starterAt?: number } = {}) =>
   });
 
 const issued = (api: FakeApi) => api.log.filter((l) => l.method === 'POST' && l.path === '/v1/issued-documents').map((l) => l.body as Record<string, unknown>);
+
+// MUT-2217: after issuing, newly typed lines are offered for the price list; these flows are about the document, so Not now.
+test.beforeEach(async ({ page }) => {
+  await page.addLocatorHandler(page.getByTestId('save-for-next-skip'), (skip) => skip.click());
+});
+
+/** MUT-1590: Issue from quote, in the quote page's Actions menu while its main button is Send. */
+async function chooseFromQuote(page: Page) {
+  await page.getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name: 'Issue from quote' }).click();
+}
 
 test('Issue a quote with two lines, valid for 30 days', { tag: '@portal.issuing.quote-issue' }, async ({ page, step }) => {
   const api = world({ seeded: false });
@@ -60,7 +72,10 @@ test('Issue a quote with two lines, valid for 30 days', { tag: '@portal.issuing.
     expect(sent).toMatchObject({ docType: 'QUOTE', customerId: C1 });
     expect(sent.validUntil).toBe(new Date(Date.parse(`${String(sent.documentDate)}T00:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10));
     await expect(page.getByTestId('issued-status-line')).toContainText('Until');
-    await expect(page.getByTestId('issued-main-action')).toHaveText('Issue from quote');
+    await expect(page.getByTestId('issued-main-action')).toHaveText('Send');
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Issue from quote' })).toBeVisible();
+    await page.keyboard.press('Escape');
     expect(api.log.some((l) => l.method === 'POST' && l.path.startsWith('/v1/receivables'))).toBe(false);
   });
 });
@@ -109,7 +124,7 @@ test('Issue a whole quote as a tax invoice, as quoted', { tag: '@portal.issuing.
 
   await step('Open quote QT-0007 and choose Issue from quote', async () => {
     await api.open(page, quotePage);
-    await page.getByTestId('issued-main-action').click();
+    await chooseFromQuote(page);
     await expect(drawer.getByTestId('issue-quote-source')).toContainText('Issued from quote QT-0007');
     await expect(drawer.getByLabel('Description').first()).toHaveValue('Brand identity');
     await expect(drawer.getByTestId('issue-quote-remaining-after')).toContainText('₪0.00');
@@ -124,7 +139,10 @@ test('Issue a whole quote as a tax invoice, as quoted', { tag: '@portal.issuing.
     await page.getByTestId('issued-from-quote').getByRole('link').click();
     await expect(page.getByTestId('issued-status')).toHaveText('Issued');
     await expect(page.getByTestId('quote-conversions')).toContainText('100% · As quoted');
-    await expect(page.getByTestId('issued-main-action')).not.toHaveText('Issue from quote');
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await expect(page.getByRole('menuitem', { name: 'View the PDF' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Issue from quote' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
   });
 });
 
@@ -134,7 +152,7 @@ test('Issue 50% as a payment request, then the rest as a tax invoice', { tag: '@
 
   await step('Open quote QT-0007, choose Issue from quote, Payment request, Percent 50, and Issue the payment request', async () => {
     await api.open(page, quotePage);
-    await page.getByTestId('issued-main-action').click();
+    await chooseFromQuote(page);
     await drawer.getByRole('radio', { name: 'Transaction invoice' }).click();
     await drawer.getByRole('radio', { name: 'Percent' }).click();
     await drawer.getByTestId('issue-quote-share-value').fill('50');
@@ -148,7 +166,7 @@ test('Issue 50% as a payment request, then the rest as a tax invoice', { tag: '@
   });
 
   await step('Open the quote again, choose Issue from quote, keep All and Tax invoice, and Issue the tax invoice', async () => {
-    await page.getByTestId('issued-main-action').click();
+    await chooseFromQuote(page);
     await expect(drawer.getByLabel('Description')).toHaveValue('Remaining balance of quote QT-0007');
     await drawer.getByTestId('issue-submit').click();
     await page.getByTestId('issued-from-quote').getByRole('link').click();
@@ -163,7 +181,7 @@ test('A lowered price asks why; Negotiated and a note are kept on the issued doc
 
   await step('Open quote QT-0007 and choose Issue from quote', async () => {
     await api.open(page, quotePage);
-    await page.getByTestId('issued-main-action').click();
+    await chooseFromQuote(page);
     await expect(drawer.getByRole('textbox', { name: 'Price' }).first()).toHaveValue('4000.00');
     await expect(drawer.getByTestId('issue-quote-why')).toHaveCount(0);
   });
@@ -197,7 +215,7 @@ test('Cancelling a 50% payment request returns its share to the quote', { tag: '
 
   await step('Issue 50% of quote QT-0007 into a payment request', async () => {
     await api.open(page, quotePage);
-    await page.getByTestId('issued-main-action').click();
+    await chooseFromQuote(page);
     await drawer.getByRole('radio', { name: 'Transaction invoice' }).click();
     await drawer.getByRole('radio', { name: 'Percent' }).click();
     await drawer.getByTestId('issue-quote-share-value').fill('50');
@@ -216,7 +234,10 @@ test('Cancelling a 50% payment request returns its share to the quote', { tag: '
     await expect(row).toHaveClass(/hp-quote-conversion--returned/);
     await expect(row).toContainText('Returned');
     await expect(page.getByTestId('issued-status-line')).toContainText('Until');
-    await expect(page.getByTestId('issued-main-action')).toHaveText('Issue from quote');
+    await expect(page.getByTestId('issued-main-action')).toHaveText('Send');
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Issue from quote' })).toBeVisible();
+    await page.keyboard.press('Escape');
   });
 });
 
@@ -226,7 +247,7 @@ test('On Starter at 3 of 3, issuing from a quote meets the usual cap notice and 
 
   await step('On a Starter profile with 3 documents this month, open quote QT-0007 and choose Issue from quote', async () => {
     await api.open(page, quotePage);
-    await page.getByTestId('issued-main-action').click();
+    await chooseFromQuote(page);
     await expect(drawer.getByTestId('plan-limit-notice')).toBeVisible();
     await expect(drawer.getByTestId('issue-submit')).toHaveCount(0);
     expect(issued(api)).toHaveLength(0);

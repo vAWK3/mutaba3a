@@ -37,6 +37,11 @@ async function openCheque(page: import('@playwright/test').Page, api: FakeApi) {
   return drawer;
 }
 
+// MUT-2217: after issuing, newly typed lines are offered for the price list; these flows are about the document, so Not now.
+test.beforeEach(async ({ page }) => {
+  await page.addLocatorHandler(page.getByTestId('save-for-next-skip'), (skip) => skip.click());
+});
+
 test('a cheque typed in: the drop zone first, Type it last, and the cheque goes with its income in one write', { tag: '@portal.cheques.type-it' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2, cheques: {} });
   let drawer: Awaited<ReturnType<typeof openCheque>>;
@@ -110,6 +115,10 @@ test('three cheque photos are read in place, the one Check this is fixed, and Sa
   expect(body.cheques[1]?.branch).toBe('600');
 });
 
+// MUT-2549: the Cheques page holds both lists; a row opens the cheque's record, with its next steps.
+const chequeRow = (page: import('@playwright/test').Page, number: string) => page.getByRole('table', { name: 'Cheques' }).getByRole('row').filter({ hasText: number });
+const closeRecord = (page: import('@playwright/test').Page) => page.getByRole('button', { name: 'Close' }).first().click();
+
 test('Received › To clear lists by due date, past due first, and asks Cleared? only after the due date', { tag: '@portal.cheques.to-clear' }, async ({ page, step }) => {
   const api = new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio')],
@@ -123,23 +132,28 @@ test('Received › To clear lists by due date, past due first, and asks Cleared?
     },
   });
 
-  await step('Open Received and choose To clear', async () => {
-    await api.open(page, `/p/${OFFICE_A}/payments`);
-    await page.getByRole('tablist', { name: 'To clear' }).getByRole('tab', { name: /To clear/ }).click();
-    await expect(page.getByTestId('to-clear')).toBeVisible();
-    await expect(page.getByRole('table', { name: 'Due · past due' })).toBeVisible();
-    await expect(page.getByRole('table', { name: 'Later' })).toBeVisible();
-    await expect(page.getByTestId('to-clear-sum')).toBeVisible();
+  await step('Open Cheques: by due date, the past due one first and marked', async () => {
+    await api.open(page, `/p/${OFFICE_A}/cheques`);
+    const rows = page.getByRole('table', { name: 'Cheques' }).locator('tbody').getByRole('row');
+    await expect(rows).toContainText(['004811', '004812', '004813']);
+    await expect(chequeRow(page, '004811')).toContainText('Past due');
+    await expect(chequeRow(page, '004812')).not.toContainText('Past due');
+    await expect(page.getByTestId('cheque-totals')).toBeVisible();
   });
 
-  await step('The deposited cheque past its due date asks Cleared?; the one due later offers only Bounced', async () => {
-    await expect(page.getByTestId('cheque-clearAsk-c0000000-0000-4000-8000-000000000001')).toHaveText('Cleared?');
-    await expect(page.getByTestId('cheque-clearAsk-c0000000-0000-4000-8000-000000000003')).toHaveCount(0);
-    await expect(page.getByTestId('cheque-bounce-c0000000-0000-4000-8000-000000000003')).toBeVisible();
+  await step('The deposited cheque past its due date can be marked cleared; the one due later offers only Returned', async () => {
+    await chequeRow(page, '004811').click();
+    await expect(page.getByTestId('cheque-record-clearAsk')).toBeVisible();
+    await closeRecord(page);
+    await chequeRow(page, '004813').click();
+    await expect(page.getByTestId('cheque-record-bounce')).toBeVisible();
+    await expect(page.getByTestId('cheque-record-clearAsk')).toHaveCount(0);
+    await closeRecord(page);
   });
 
   await step('Press Deposited on the cheque in hand', async () => {
-    await page.getByTestId('cheque-deposit-c0000000-0000-4000-8000-000000000002').click();
+    await chequeRow(page, '004812').click();
+    await page.getByTestId('cheque-record-deposit').click();
     await expect(page.getByTestId('toast-live')).toContainText('deposited');
     const post = api.last('POST', /\/v1\/cheques\/c0000000-0000-4000-8000-000000000002\/deposit$/);
     expect(post?.headers['if-match']).toBe('1');
@@ -150,10 +164,10 @@ test('Bounced says the amount is owed again, and Undo takes it back', { tag: '@p
   const id = 'c0000000-0000-4000-8000-000000000001';
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2, cheques: { rows: [row({ id, number: '004811', maturityOn: daysAfter(TODAY, 5), state: 'DEPOSITED' })] } });
 
-  await step('Open Received › To clear and press Bounced', async () => {
-    await api.open(page, `/p/${OFFICE_A}/payments`);
-    await page.getByRole('tablist', { name: 'To clear' }).getByRole('tab', { name: /To clear/ }).click();
-    await page.getByTestId(`cheque-bounce-${id}`).click();
+  await step('Open the cheque on Cheques and press Returned', async () => {
+    await api.open(page, `/p/${OFFICE_A}/cheques`);
+    await chequeRow(page, '004811').click();
+    await page.getByTestId('cheque-record-bounce').click();
     await page.getByTestId('bounce-reason-2').click();
     await page.getByTestId('bounce-save').click();
     await expect(page.getByTestId('toast-live')).toContainText('Marked as bounced');
@@ -162,7 +176,7 @@ test('Bounced says the amount is owed again, and Undo takes it back', { tag: '@p
 
   await step('Press Undo', async () => {
     await page.getByTestId('toast-live').getByRole('button', { name: 'Undo' }).click();
-    await expect(page.getByTestId(`cheque-bounce-${id}`)).toBeVisible();
+    await expect(chequeRow(page, '004811')).toContainText('Deposited');
     expect(api.last('POST', new RegExp(`/v1/cheques/${id}/undo-bounce$`))?.headers['if-match']).toBe('2');
   });
 });
@@ -171,10 +185,10 @@ test('Bounced asks for the bank’s reason first: a reason is required, then the
   const id = 'c0000000-0000-4000-8000-000000000001';
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2, cheques: { rows: [row({ id, number: '004811', maturityOn: daysAfter(TODAY, 5), state: 'DEPOSITED' })] } });
 
-  await step('Open Received › To clear and press Bounced', async () => {
-    await api.open(page, `/p/${OFFICE_A}/payments`);
-    await page.getByRole('tablist', { name: 'To clear' }).getByRole('tab', { name: /To clear/ }).click();
-    await page.getByTestId(`cheque-bounce-${id}`).click();
+  await step('Open the cheque on Cheques and press Returned', async () => {
+    await api.open(page, `/p/${OFFICE_A}/cheques`);
+    await chequeRow(page, '004811').click();
+    await page.getByTestId('cheque-record-bounce').click();
     await expect(page.getByRole('dialog', { name: 'Bounced cheque' })).toBeVisible();
   });
 
@@ -203,9 +217,8 @@ test('an emailed cheque waits To confirm at the top; Confirm opens it prefilled 
     cheques: { intakes: [{ id: 'd0000000-0000-4000-8000-000000000001', classifiedAs: 'CHEQUE_RECEIVED', fields: read(1).fields, confidence: read(1, {}, 0.7).confidence, customerId: C1, receivedOn: TODAY }] },
   });
 
-  await step('Open Received › To clear', async () => {
-    await api.open(page, `/p/${OFFICE_A}/payments`);
-    await page.getByRole('tablist', { name: 'To clear' }).getByRole('tab', { name: /To clear/ }).click();
+  await step('Open Cheques', async () => {
+    await api.open(page, `/p/${OFFICE_A}/cheques`);
     const group = page.getByTestId('to-confirm');
     await expect(group).toBeVisible();
     await expect(group.getByText('Client 1')).toBeVisible();
@@ -227,7 +240,7 @@ test('an emailed cheque waits To confirm at the top; Confirm opens it prefilled 
     expect(post?.body).toMatchObject({ customerId: C1, branch: '600', receivedOn: TODAY });
     expect(post?.headers['if-match']).toBe('1');
     await expect(page.getByTestId('to-confirm')).toHaveCount(0);
-    await expect(page.getByRole('table', { name: 'Later' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Cheques' })).toContainText('Client 1');
   });
 });
 
@@ -237,23 +250,23 @@ test('Deposited and Cleared each have an Undo that sends undo-deposit and undo-c
   const id = 'c0000000-0000-4000-8000-000000000001';
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2, cheques: { rows: [row({ id, number: '004811', maturityOn: daysAfter(TODAY, -2), state: 'IN_HAND' })] } });
 
-  await step('Open Received › To clear and press Deposited, then Undo', async () => {
-    await api.open(page, `/p/${OFFICE_A}/payments`);
-    await page.getByRole('tablist', { name: 'To clear' }).getByRole('tab', { name: /To clear/ }).click();
-    await page.getByTestId(`cheque-deposit-${id}`).click();
+  await step('Open the cheque and press Deposited, then Undo', async () => {
+    await api.open(page, `/p/${OFFICE_A}/cheques`);
+    await chequeRow(page, '004811').click();
+    await page.getByTestId('cheque-record-deposit').click();
     await expect(page.getByTestId('toast-live')).toContainText('deposited');
     await page.getByTestId('toast-live').getByRole('button', { name: 'Undo' }).click();
-    await expect(page.getByTestId(`cheque-deposit-${id}`)).toBeVisible();
+    await expect(page.getByTestId('cheque-record-deposit')).toBeVisible();
     expect(api.last('POST', new RegExp(`/v1/cheques/${id}/undo-deposit$`))?.headers['if-match']).toBe('2');
   });
 
   await step('Press Deposited again, then Cleared?, then Undo', async () => {
-    await page.getByTestId(`cheque-deposit-${id}`).click();
-    await expect(page.getByTestId(`cheque-clearAsk-${id}`)).toBeVisible();
-    await page.getByTestId(`cheque-clearAsk-${id}`).click();
+    await page.getByTestId('cheque-record-deposit').click();
+    await expect(page.getByTestId('cheque-record-clearAsk')).toBeVisible();
+    await page.getByTestId('cheque-record-clearAsk').click();
     await expect(page.getByTestId('toast-live')).toContainText('Cheque cleared');
     await page.getByTestId('toast-live').getByRole('button', { name: 'Undo' }).click();
-    await expect(page.getByTestId(`cheque-clearAsk-${id}`)).toBeVisible();
+    await expect(page.getByTestId('cheque-record-clearAsk')).toBeVisible();
     expect(api.last('POST', new RegExp(`/v1/cheques/${id}/undo-clear$`))?.headers['if-match']).toBe('5');
   });
 });
@@ -323,9 +336,8 @@ test('an emailed cheque shows its picture beside its fields in the review', { ta
     cheques: { intakes: [{ id: 'd0000000-0000-4000-8000-000000000001', classifiedAs: 'CHEQUE_RECEIVED', fields: read(1).fields, confidence: read(1).confidence, customerId: C1, receivedOn: TODAY, imageFileId: file.id }] },
   });
 
-  await step('Open Received › To clear and press Confirm on the emailed cheque', async () => {
-    await api.open(page, `/p/${OFFICE_A}/payments`);
-    await page.getByRole('tablist', { name: 'To clear' }).getByRole('tab', { name: /To clear/ }).click();
+  await step('Open Cheques and press Confirm on the emailed cheque', async () => {
+    await api.open(page, `/p/${OFFICE_A}/cheques`);
     await page.getByTestId('cheque-confirm-d0000000-0000-4000-8000-000000000001').click();
   });
 
@@ -400,7 +412,8 @@ test('Owed › Record payment with two cheques offers one receipt for both, issu
 
   await step('Open Owed, press Record payment, choose Cheque and upload two photos', async () => {
     await api.open(page, `/p/${OFFICE_A}/owed`);
-    await page.getByRole('button', { name: /^Record payment for/ }).first().click();
+    await page.getByTestId('income-row').filter({ hasText: 'Client 1' }).locator('button.hp-idoc-row').click();
+    await page.getByTestId('record-payment-open').click();
     pay = page.getByRole('dialog', { name: /Record payment/ });
     await pay.getByRole('radio', { name: 'Cheque' }).click();
     await pay.getByTestId('cheque-input').setInputFiles(photos.slice(0, 2));
@@ -575,9 +588,9 @@ test('an expense paid by cheque: Type it under the answer, saved with its cheque
     expect(api.last('POST', '/v1/expenses')?.body).toMatchObject({ paidWith: 'CHEQUE', amount: '480', cheque: { number: '4820', payeeName: 'Al-Quds Office Supplies' } });
   });
 
-  await step('Open Expenses › To clear', async () => {
+  await step('Open the old Expenses › To clear address: Cheques to suppliers lists it', async () => {
     await page.goto(`/p/${OFFICE_A}/expenses?view=clear`);
-    await expect(page.getByTestId('to-clear')).toContainText('Al-Quds Office Supplies');
+    await expect(page.getByRole('table', { name: 'Cheques' })).toContainText('Al-Quds Office Supplies');
   });
 
   await step('Open a receipt waiting To review, choose Cheque and Type it, then Approve and file', async () => {
@@ -597,9 +610,9 @@ test('an expense paid by cheque: Type it under the answer, saved with its cheque
     expect(api.last('POST', /\/approve$/)?.body).toMatchObject({ paidWith: 'CHEQUE', cheque: { number: '4821' } });
   });
 
-  await step('Open Expenses › To clear: the receipt’s cheque is listed too', async () => {
+  await step('The receipt’s cheque is listed too', async () => {
     await page.goto(`/p/${OFFICE_A}/expenses?view=clear`);
-    await expect(page.getByTestId('to-clear')).toContainText('4821');
+    await expect(page.getByRole('table', { name: 'Cheques' })).toContainText('4821');
   });
 });
 
@@ -616,26 +629,28 @@ test('Expenses › To clear: by due date, past due first; Cleared? takes the che
     },
   });
 
-  await step('Open Expenses and choose To clear', async () => {
-    await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: /To clear/ }).click();
-    await expect(page.getByRole('table', { name: 'Due · past due' })).toBeVisible();
-    await expect(page.getByRole('table', { name: 'Later' })).toBeVisible();
-    await expect(page.getByTestId('to-clear-sum')).toBeVisible();
+  await step('Open Cheques › To suppliers: by due date, past due first', async () => {
+    await api.open(page, `/p/${OFFICE_A}/cheques?list=to`);
+    const rows = page.getByRole('table', { name: 'Cheques' }).locator('tbody').getByRole('row');
+    await expect(rows).toContainText(['004811', '004812', '004813']);
+    await expect(chequeRow(page, '004811')).toContainText('Past due');
+    await expect(page.getByTestId('cheque-totals')).toBeVisible();
   });
 
-  await step('The cheque past due asks Cleared?; one due later offers Cleared', async () => {
-    await expect(page.getByTestId(`cheque-clearAsk-${ids[0]}`)).toHaveText('Cleared?');
-    await expect(page.getByTestId(`cheque-clear-${ids[1]}`)).toHaveText('Cleared');
-  });
-
-  await step('Press Cleared? on all three; the chip goes and the list says Nothing to clear', async () => {
-    await page.getByTestId(`cheque-clearAsk-${ids[0]}`).click();
+  await step('Mark all three cleared, the past due one first', async () => {
+    await chequeRow(page, '004811').click();
+    await page.getByTestId('cheque-record-clearAsk').click();
     await expect(page.getByTestId('toast-live')).toContainText('Cheque cleared');
     expect(api.last('POST', new RegExp(`/v1/cheques/${ids[0]}/clear$`))?.headers['if-match']).toBe('1');
-    await page.getByTestId(`cheque-clear-${ids[1]}`).click();
-    await page.getByTestId(`cheque-clear-${ids[2]}`).click();
-    await expect(page.getByText('Nothing to clear.')).toBeVisible();
+    await closeRecord(page);
+    for (const number of ['004812', '004813']) {
+      await chequeRow(page, number).click();
+      await page.getByTestId('cheque-record-clear').click();
+      await expect(page.getByTestId('cheque-record')).toContainText('Cleared');
+      await closeRecord(page);
+    }
+    await expect(page.getByRole('table', { name: 'Cheques' }).getByText('Cleared', { exact: true })).toHaveCount(3);
+    expect(api.calls('POST', /\/clear$/)).toHaveLength(3);
   });
 });
 
@@ -650,17 +665,19 @@ test('Returned reopens the bill and marks its payment; Undo puts it back as Paid
     await expect(dialogOf(page, 'Al-Quds Office Supplies').locator('.hp-bill-pill-in').getByText('Paid', { exact: true })).toBeVisible();
   });
 
-  await step('Open Expenses › To clear, press Returned, then Undo in the notice', async () => {
-    await page.goto(`/p/${OFFICE_A}/expenses?view=clear`);
-    await page.getByTestId(/cheque-return-/).click();
+  await step('Open the cheque on Cheques › To suppliers, press Returned, then Undo in the notice', async () => {
+    await page.goto(`/p/${OFFICE_A}/cheques?list=to`);
+    await page.getByRole('table', { name: 'Cheques' }).locator('tbody').getByRole('row').click();
+    await page.getByTestId('cheque-record-return').click();
     await expect(page.getByTestId('toast-live')).toContainText('Cheque returned · Bill to pay again');
     await page.getByTestId('toast-live').getByRole('button', { name: 'Undo' }).click();
     await expect.poll(() => api.calls('POST', /\/undo-return$/).length).toBe(1);
   });
 
   await step('Press Returned again and open the bill: it owes the money again and the payment says Cheque returned', async () => {
-    await page.goto(`/p/${OFFICE_A}/expenses?view=clear`);
-    await page.getByTestId(/cheque-return-/).click();
+    await page.goto(`/p/${OFFICE_A}/cheques?list=to`);
+    await page.getByRole('table', { name: 'Cheques' }).locator('tbody').getByRole('row').click();
+    await page.getByTestId('cheque-record-return').click();
     await expect(page.getByTestId('toast-live')).toContainText('Cheque returned · Bill to pay again');
     await page.goto(`/p/${OFFICE_A}/expenses/bills?bill=${BILL.id}`);
     const drawer = dialogOf(page, 'Al-Quds Office Supplies');

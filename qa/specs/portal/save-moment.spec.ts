@@ -17,10 +17,12 @@ const INCOME = /^\/v1\/income$/;
 async function startExpense(page: Page, step: Step, profile: StubProfile = office(OFFICE_A, 'Nour Studio'), language: 'en' | 'ar' = 'en') {
   const api = new FakeApi({ profiles: [profile], clients: 1, categories: [office_] });
   const record = language === 'en' ? 'Record expense' : 'تسجيل مصروف';
+  // A business with bills says Add expense on its list; the drawer it opens is still Record expense.
+  const add = language === 'en' ? /^(Record|Add) expense$/ : /^(تسجيل مصروف|إضافة مصروف)$/;
   const drawer = page.getByRole('dialog', { name: record });
   await step(language === 'en' ? 'Open Expenses and choose Record expense' : 'Open Expenses in Arabic and choose تسجيل مصروف', async () => {
     await api.open(page, `/p/${profile.id}/expenses`, language);
-    await page.getByRole('button', { name: record }).first().click();
+    await page.getByRole('button', { name: add }).first().click();
     await expect(drawer).toBeVisible();
   });
   return { api, drawer };
