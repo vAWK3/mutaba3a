@@ -7,6 +7,13 @@
 - Setting: `YOUR_YEAR` / Terraform `your_year`, false; `your_year` in `/v1/me`. Migration `20261225050000_mut2462_regular_items`, additive. API 1.616.0-mut2463. Records file format 51.
 - Files: server/src/regular-items/**, server/src/routes/{regular-items,own-you,savings-goals}.ts, server/src/repositories/{memory,prisma}-regular-items.ts, server/src/budgets/{suggest,read}.ts.
 
+## 2026-12-25 - Server: Microsoft 365 forwards to receipts@ file again, and .htm/.html receipts are taken (MUT-2593, ADR-783)
+- Why: on 2026-12-24 production refused 13 of Basel's forwards (`not_addressed`, `spf_not_aligned`). They were government receipts attached as .htm.
+- Fixed: Cloudflare writes two SPF results, the server name's and then the sender's; we read the first. The sender's (`smtp.mailfrom`) is read now. Comments and quoted text in the header are ignored, and two results that claim a sender count as none.
+- Added: a receipt attached as an HTML page is read as text and filed as a PDF (receipts@ only). Nothing in the page is run or fetched. The same page sent again files once.
+- No migration, no contract change, no new dependency, no flag.
+- Files: server/src/email/inbound/{auth,html-attachment,mime,pipeline,split}.ts, server/src/receipts/intake.ts.
+
 ## 2026-12-25 - You's Home opens on the goal (MUT-2455 piece 3, epic MUT-2445, ADR-775), behind `portal_nav` and `savings_goals`
 - Why: Basel picked Home A: the goal and this month's one press first.
 - Added: the main goal and the other goals; beside them the first four things that wait and This month (came in, spent, set aside, left), hidden until Show. No Receipts / In & out switch there; `?view=in-out` still opens In & out.
