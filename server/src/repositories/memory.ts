@@ -44,6 +44,8 @@ import { MemoryAccountantMessages } from './memory-accountant-messages.js';
 import { INCOME_INVOICE_LIVE_STATUSES, matchesExpected, MemoryIncomeInvoices } from './memory-income-invoices.js';
 import { CLIENT_NAME_SCAN_MAX, clientByName } from '../income-invoices/match.js';
 import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
+import { memoryPayrollHours } from './memory-payroll-hours.js';
+import type { PayrollHoursRepository } from '../payroll/hours/records.js';
 import { MemoryBusinessPapers } from './memory-business-papers.js';
 import { MemoryDocumentRequests } from './memory-document-requests.js';
 import { MemoryReviews } from './memory-reviews.js';
@@ -9277,12 +9279,30 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     () => this.events,
     this.directory,
-    (employeeId) => this.form101.dropEmployee(employeeId),
+    (employeeId) => {
+      this.form101.dropEmployee(employeeId);
+      this.payrollHoursRows.dropEmployee(employeeId);
+    },
     {
       expense: (id) => this.salaryExpenseView(this.exps.get(id)),
       expensesOf: (organizationId) => [...this.exps.values()].filter((e) => e.organizationId === organizationId).flatMap((e) => this.salaryExpenseView(e) ?? []),
     },
   );
+
+  /** MUT-2431 (ADR-780): months of hours filed to an accountant's access, sealed. */
+  private readonly payrollHoursRows = memoryPayrollHours({
+    employee: (id) => this.directory.rows.get(id),
+    livePayslip: (organizationId, employeeId, month, scanning) => this.payroll.livePayslipFacts(organizationId, employeeId, month, scanning),
+    payslipFiledAt: (payslipId) => this.payroll.payslipFiledAt(payslipId),
+    grantActive: (grantId, organizationId) => {
+      const grant = this.accountantGrantMap.get(grantId);
+      return grant?.organizationId === organizationId && grant.status === 'ACTIVE';
+    },
+    connected: (organizationId, provider) => [...this.ints.values()].some((i) => i.organizationId === organizationId && i.provider === provider && i.status === 'CONNECTED'),
+    audit: (rows, at) => this.pushEvents([...rows], at),
+    record: (event) => this.partnerEventRows.record(event),
+  });
+  readonly payrollHours: PayrollHoursRepository = this.payrollHoursRows.repository;
 
   /** MUT-1575: a live expense as payroll's memory repository reads it (the Postgres joins, in memory). */
   private salaryExpenseView(e: ExpenseRecord | undefined) {
@@ -10602,6 +10622,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const map of maps) for (const [key, row] of map) if (inDeleted(row)) map.delete(key);
     // MUT-992: the deleted profiles' employees and checklist items (ON DELETE CASCADE); their files went with `files`.
     this.payroll.dropProfiles(deleted);
+    this.payrollHoursRows.dropProfiles(deleted);
     // MUT-1901: their Form 101 versions (ON DELETE CASCADE).
     this.form101.dropProfiles(deleted);
     // MUT-1406: the deleted profiles' tax identities (ON DELETE CASCADE).

@@ -1205,6 +1205,12 @@ variable "payroll" {
   default     = false
 }
 
+variable "payroll_hours" {
+  description = "MUT-2431 (epic MUT-1747, ADR-780): sets PAYROLL_HOURS=true: an HR app (Mthool) files approved months of hours to the accountant's office. false (default) = its routes answer 404 and no payroll.* event is recorded. Needs payroll and the mut2431 migration, and partner_webhooks for the per-minute check of expense changes. Stays false until the accountant can see the hours in the portal (MUT-2575, MUT-2576); then on Basel's command (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "client_identity" {
   description = "MUT-1406 (epic MUT-1400, ADR-474): sets CLIENT_IDENTITY=true: a business profile's tax identity (names, business type, company and ID numbers, withholding and VAT files) for owners, and /v1/me's taxIdentityState. false (default) = every route answers 404. Needs the MUT-1406 migration applied first and the ID backfill job run once after it (docs/operations/before-release.md); PROFILE_PII_KEY is generated in client_identity.tf. Turned on after QA, on Basel's command."
   type        = bool

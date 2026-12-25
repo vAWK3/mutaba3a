@@ -1123,6 +1123,15 @@ describe('registrationNumberWarning (MUT-1886)', () => {
   });
 });
 
+describe('loadConfig — PAYROLL_HOURS (MUT-2431)', () => {
+  it('is off unless "true", and only beside PAYROLL', () => {
+    expect(loadConfig(base).PAYROLL_HOURS).toBe(false);
+    expect(loadConfig({ ...base, PAYROLL: 'true', PAYROLL_HOURS: 'true' }).PAYROLL_HOURS).toBe(true);
+    expect(() => loadConfig({ ...base, PAYROLL_HOURS: 'true' })).toThrow('PAYROLL_HOURS');
+    expect(() => loadConfig({ ...base, PAYROLL: 'false', PAYROLL_HOURS: 'true' })).toThrow('turn PAYROLL on first');
+  });
+});
+
 describe('loadConfig — FORM_101 (MUT-1901)', () => {
   it('is off unless "true", and only beside PAYROLL', () => {
     expect(loadConfig(base).FORM_101).toBe(false);

@@ -1,6 +1,6 @@
 # Payroll hours: an approved month on the accountant's desk (MUT-2431)
 
-**Status:** planned, not built. Behind `PAYROLL_HOURS`. For Mthool (MTHOOL-38). It replaces the proposal in Mthool's ADR 0006; what differs is at the end.
+**Status:** built on the server, off (`PAYROLL_HOURS`). For Mthool (MTHOOL-38). It replaces the proposal in Mthool's ADR 0006; what differs is at the end.
 
 An HR app files each employee's approved month to the business's accountant. The accountant files the payslip, someone pays it, and the app reads both back. Nothing here is a ledger posting: money goes through `payroll-posting.md`.
 

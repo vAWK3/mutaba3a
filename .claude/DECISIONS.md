@@ -557,7 +557,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-772 | A push makes a sound only when a person is waiting; several of one kind arrive as one (MUT-2514, epic MUT-2509; amends ADR-350 and ADR-559), 2026-12-25 | Accepted (planner's plan and correction on MUT-2514). Server part built. For everyone, no flag. Number re-checked at merge. | 2026-12-25 |
 | ADR-773 | Books by month is today's period record; any ended month can be handed over, and the owner hears when it is taken (MUT-2519, epic MUT-2509; amends ADR-343), 2026-12-25 | Accepted (planner's plan on MUT-2519). Server part built. The notice's text is a draft for Basel. Number re-checked at merge. | 2026-12-25 |
 | ADR-774 | Documents asked for through Makhzan: the client's rows, the office's to see; a webhook only leaves work for a sweep (MUT-2398, epic MUT-1840; completes ADR-766), 2026-12-25 | Accepted (build plan in Makhzan's `docs/build/release-1.md` section 5; Basel, 2026-12-22 and 2026-12-24). Server part built, off without its settings. Number r… | 2026-12-25 |
-| ADR-780 | An approved month of hours is filed to one accountant's access, sealed, and never shown to the business (MUT-2431, epic MUT-1747; builds on ADR-395, ADR-396, ADR-518, ADR-547, ADR-565, ADR-628), 2026-12-25 | Proposed (planner, MUT-2431). The number is re-checked at merge. | 2026-12-25 |
+| ADR-780 | An approved month of hours is filed to one accountant's access, sealed, and never shown to the business (MUT-2431, epic MUT-1747; builds on ADR-395, ADR-396, ADR-518, ADR-547, ADR-565, ADR-628), 2026-12-25 | Accepted (Basel's decisions of 2026-12-25; server built, off). The number is re-checked at merge. | 2026-12-25 |
 <!-- index:end -->
 
 ---
@@ -13509,7 +13509,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 ## ADR-780: An approved month of hours is filed to one accountant's access, sealed, and never shown to the business (MUT-2431, epic MUT-1747; builds on ADR-395, ADR-396, ADR-518, ADR-547, ADR-565, ADR-628), 2026-12-25
 
-**Status:** Proposed (planner, MUT-2431). The number is re-checked at merge.
+**Status:** Accepted (Basel, 2026-12-25). The server is built behind `PAYROLL_HOURS`, off. The number is re-checked at merge.
 
 **Context.** Mthool files the approved month to the accountant's desk (MTHOOL-38), with sick periods by date. Basel, 2026-12-23: an owner who doesn't hold Mthool's HR manager role may not read the sick fields, so MTB3A keeps them from the profile's owner and co-owners and shows them to the accountant office only.
 
@@ -13524,3 +13524,11 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Alternatives rejected.** *Hide only the sick fields from the owner:* leaks by subtraction. *An event at each expense write:* the expense changes from many places (edit, statement match, delete, move), and one missed is a month stuck on Paid. *Keep every version:* more health data than the work needs; Mthool has the history.
 
 **Consequences.** One table, additive. The app must confirm who receives the month. A payslip's own PDF usually prints sick days, and the owner can open payslips (ADR-395): settled by Basel on 2026-12-25: they go on opening them (sick days accumulated, taken this month and the balance, never dates).
+
+**Settled while building the server (2026-12-25).**
+- While a replacement payslip waits for its scan, the one before it goes on counting. Read literally, the contract's state table would send `payroll.reverted` on every replacement, which its event table does not list.
+- An expense moved to another day while the month is paid sends `payroll.paid` again, so `paidOn` can be corrected; the contract names no event for it.
+- Reads answer what was last told, after comparing, so a state and its `stateVersion` always belong together.
+- A month sent to another accountant carries no earlier figures: the new one never saw them.
+- The digest is keyed from `PAYROLL_PII_KEY`, like the seal. Changing that key makes filed months unreadable and the same figures read as other ones, so months must be filed again under a higher version.
+- The repository is refused to every principal by the store guard (`operator`), figures included; `payroll/hours/` runs beneath it and holds the readers' rule itself (`readers.ts`), which MUT-2575 uses.

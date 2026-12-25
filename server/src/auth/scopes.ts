@@ -61,8 +61,14 @@ export type SessionOnlyScope = (typeof SESSION_ONLY_SCOPES)[number];
  */
 export const DEVICE_ONLY_SCOPES = ['issuing:device'] as const;
 export type DeviceOnlyScope = (typeof DEVICE_ONLY_SCOPES)[number];
+/**
+ * MUT-2431 (ADR-780): scopes only an app's own service token holds. Not in SCOPES, so no key is ever issued one: an owner
+ * could be handed a key, file a guess at an employee's month, and learn from the answer whether it was right.
+ */
+export const SERVICE_ONLY_SCOPES = ['payroll:file'] as const;
+export type ServiceOnlyScope = (typeof SERVICE_ONLY_SCOPES)[number];
 /** Anything a partner app's credential may hold. */
-export type PartnerScope = KeyScope | DeviceOnlyScope;
+export type PartnerScope = KeyScope | DeviceOnlyScope | ServiceOnlyScope;
 
 /** Anything requireScope can demand. */
 export type Scope = KeyScope | SessionOnlyScope;

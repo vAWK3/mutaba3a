@@ -1,3 +1,8 @@
+## MUT-2431 (2026-12-25): months of hours from an HR app (server, ADR-780)
+- `payroll/hours/__tests__/hours-rules.test.ts`: the pure rules: the same figures, the seal, where a month stands, which event a change makes, how a call is decided.
+- `__tests__/helpers/payroll-hours-contract.ts`, run by `routes-payroll-hours.test.ts` (memory) and `routes-payroll-hours-prisma.test.ts` (Postgres, test:db): outcomes, refusals, two calls at once, who reads, each way back (edit, delete, move, withdraw, infected), a check that never ran, disconnect and reconnect, the switch off, isolation, purge. Postgres alone: an event refused inside the transaction, and no figure in any column.
+- `payroll-hours-never-leave.test.ts`: marker values searched for in every answer, notice, audit row, log line, Sentry report, event, stored row, every published GET (owner, co-owner, bookkeeper, owner and accountant, operator, admin, jobs, accountant) and every MCP tool; and which files may touch the table, the seal and the service. A new importer fails here: MUT-2575 adds its route on purpose.
+
 ## MUT-2544, MUT-2548: the portal needs an account (2026-12-24)
 - `session/__tests__/auth-states.test.tsx`: a 401 on `/`, on `/?billing=true&step=subscribe`, on `/?guide=` and on a profile page, then signing in lands on exactly that; `/welcome` and `/carry-over`; sign out to the website in ar, en and he, in another tab, on a failed DELETE, and to sign-in in a build that names no website; an expired session unchanged; a stored `mut-mode` ignored.
 - `session/__tests__/{landingUrl,signedIn}.test.ts`; `recordsExport/__tests__/` (the Download, read back with the server codec's own decode); `scripts/__tests__/check-bundles.test.ts` (IndexedDB refused).

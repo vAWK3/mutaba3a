@@ -136,6 +136,10 @@ export const OPERATOR_ONLY: readonly Listed[] = [
     methods: ['taxIdentities.listIdBackfill', 'taxIdentities.setBackfilledId'],
   },
   {
+    reason: 'What an app is told of its filed months (MUT-2431): a queue across organizations, by filing id, and each row names its own.',
+    methods: ['payrollHours.untold', 'payrollHours.tell'],
+  },
+  {
     reason: 'The posting engine, its replay and the partner feed: run by the server on the profile it is posting for.',
     methods: ['generalLedger.sync', 'generalLedger.audit', 'generalLedger.replay', 'generalLedger.partner'],
   },

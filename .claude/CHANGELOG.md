@@ -1,3 +1,12 @@
+## 2026-12-25 - An HR app files approved months of hours to the accountant (MUT-2431 server part, epic MUT-1747, ADR-780), off
+- Why: Mthool's approved month has to reach the business's accountant (MTHOOL-38), and Mthool has to hear when the payslip is filed and paid, without the business reading a figure.
+- Added, under `/partner/v1/{provider}/profiles/{profileId}/payroll`: `GET /accountants`, `PUT` and `GET /hours/{month}`, `GET /filings/{filingId}`. The app's service token only, by a new scope no key can hold, `payroll:file`.
+- Added: `payroll.payslip_filed`, `payroll.paid` and `payroll.reverted` on the partner feed and webhook, found by comparing each filed month with its payslip and expense: after a payslip change, before a read or the feed, and in the minute's job.
+- The figures are one sealed value in `payroll_hours_filings`. No route shows them yet: that is MUT-2575 and MUT-2576.
+- Changed: `partnerLedgerCaller` is `partnerProfileCaller` (platform/partner-door.ts), used by both. The ledger's answers are the same.
+- Setting: `PAYROLL_HOURS` / Terraform `payroll_hours`, false; refused without `PAYROLL`. Migration `20261225020000_mut2431_payroll_hours`, additive. API 1.612.0-mut2431. Analytics 2.288.0: `payroll_hours_received`.
+- Files: server/src/payroll/hours/**, server/src/routes/{partner-payroll,partner-ledger,partner-business-identity,payroll,audit}.ts, server/src/repositories/{prisma,memory}-payroll-hours.ts, server/src/platform/{partner-door,partner-apps}.ts, server/src/platform/webhooks/**, server/src/auth/{scopes,store-guard}.ts, server/src/logger.ts.
+
 ## 2026-12-25 - The accountant's screens for document requests (MUT-1850, epic MUT-1840)
 - Why: the server could ask a client for documents (MUT-2398) and nothing showed it. The next portal release waits for these screens.
 - Added: a Documents tab in a client's book (ask drawer, link and code shown once, request drawer with view, send back, add to business papers, add all, the replace warning, remind, cancel); the desk's counts under a client's name and Request documents on the row.

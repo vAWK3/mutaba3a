@@ -373,6 +373,7 @@ model Organization {
   /// MUT-993: upload links for the business's employees (ON DELETE CASCADE).
   employeeUploadLinks        EmployeeUploadLink[]
   payslips                   Payslip[]
+  payrollHoursFilings        PayrollHoursFiling[]
   form101Versions            Form101Version[]
   form101Invitations         Form101Invitation[]
   /// MUT-791: statements uploaded to be read into transactions; kept 7 days, then swept with their files.
@@ -3326,6 +3327,8 @@ model AccountantGrant {
   canWrite             Boolean               @default(true)
   /// MUT-2001 (ADR-626): the owner's invite, or the person accepting an accountant's request.
   origin               AccountantGrantOrigin @default(OWNER_INVITE)
+  /// MUT-2431: months of hours filed to this access.
+  hoursFilings         PayrollHoursFiling[]
   createdAt            DateTime
 
   @@index([organizationId])
@@ -5329,7 +5332,8 @@ model PartnerEvent {
   provider       IntegrationProvider
   integrationId  String              @db.Uuid
   organizationId String              @db.Uuid
-  /// business_identity.changed | customer.changed | matter.created | entitlements.changed | ledger_event.posted, held, reversed
+  /// business_identity.changed | customer.changed | matter.created | entitlements.changed | ledger_event.posted, held, reversed |
+  /// employee.created, updated, ended | payroll.payslip_filed, paid, reverted
   type           String              @db.VarChar(64)
   version        Int
   /// MUT-1899: the customer or project of customer.changed / matter.created
@@ -6353,6 +6357,7 @@ model DirectoryEmployee {
   items              EmployeeChecklistItem[]
   uploadLinks        EmployeeUploadLink[]
   payslips           Payslip[]
+  hoursFilings       PayrollHoursFiling[]
   form101Versions    Form101Version[]
   form101Invitations Form101Invitation[]
 
@@ -6472,6 +6477,45 @@ model Payslip {
   @@index([organizationId, month])
   @@index([expenseId])
   @@map("payslips")
+}
+
+/// MUT-2431 (epic MUT-1747, ADR-780): an approved month of hours an HR app filed for one employee, to one accountant's
+/// access (`grantId`; null once that access is gone: nobody reads it until it is filed again). The figures hold dates of
+/// sickness, so they are one sealed value (PAYROLL_PII_KEY, context mutaba3a/payroll-hours/v1), never logged, and only
+/// payroll/hours/ reads this table. The current version only. `announced*` and `stateVersion` are what the app was last
+/// told; the payslip and its expense say where the month really stands.
+model PayrollHoursFiling {
+  id                 String              @id @default(uuid()) @db.Uuid
+  organizationId     String              @db.Uuid
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId         String              @db.Uuid
+  employee           DirectoryEmployee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  /// 'YYYY-MM' (CHECK in the migration).
+  month              String              @db.VarChar(7)
+  /// The app that filed it.
+  provider           IntegrationProvider
+  grantId            String?             @db.Uuid
+  grant              AccountantGrant?    @relation(fields: [grantId], references: [id], onDelete: SetNull)
+  version            Int
+  figuresSealed      String
+  /// HMAC of the figures with the business, employee and month: "the same figures?" without opening them.
+  figuresDigest      String              @db.VarChar(64)
+  firstFiledAt       DateTime
+  /// When the current version arrived; a payslip filed before it is outdated.
+  figuresAt          DateTime
+  updatedAt          DateTime
+  stateVersion       Int                 @default(1)
+  /// hours_filed | payslip_filed | paid (CHECK in the migration)
+  announcedState     String              @default("hours_filed") @db.VarChar(16)
+  /// A plain id: a payslip row outlives its replacement.
+  announcedPayslipId String?             @db.Uuid
+  /// YYYY-MM-DD, the expense's day.
+  announcedPaidOn    String?             @db.VarChar(10)
+
+  @@unique([employeeId, month])
+  @@index([organizationId, month])
+  @@index([grantId])
+  @@map("payroll_hours_filings")
 }
 
 /// MUT-1901 (epic MUT-1884, story MUT-1887): one electronic Form 101 (the Tax Authority's 2026 rules, ref 2026-000058).

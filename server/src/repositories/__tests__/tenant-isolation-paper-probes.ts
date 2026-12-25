@@ -4,7 +4,7 @@ import { Form101Sealer } from '../../payroll/form101/seal.js';
 import { FORM_101_RULES_VERSION } from '../../payroll/form101/types.js';
 import { parseSearchTerm } from '../../search/global-search.js';
 import { FROM, MARK, PAGE, TO, TODAY, at, noAudit } from './tenant-isolation-values.js';
-import { DAY_START, allocationGrant, allocationHold, auditRow, checklist, digest, employee, consent, device, image, importFile, paperFile, paperType, requestReading, payMethod, payrollFile, policy, quoteDraft, schedule, stamp, taxConnection, taxIdentity, uniformFile, upload } from './tenant-isolation-papers.js';
+import { DAY_START, allocationGrant, allocationHold, auditRow, checklist, digest, employee, hoursCall, consent, device, image, importFile, paperFile, paperType, requestReading, payMethod, payrollFile, policy, quoteDraft, schedule, stamp, taxConnection, taxIdentity, uniformFile, upload } from './tenant-isolation-papers.js';
 import { collector, type Call } from './tenant-isolation-probe.js';
 import { TAX_ID } from './tenant-isolation-world.js';
 
@@ -15,6 +15,20 @@ const FORMS = new Form101Sealer('test-payroll-pii-key-0123456789abcdef');
 
 // Payroll and people
 const person = (c: Call) => ({ organizationId: c.org, employeeId: c.w.papers.staff.id });
+// MUT-2431: a refusal names back the employee the call carried.
+write('payrollHours.file', ({ s, org, w }) => s.payrollHours.file(hoursCall(org, w.papers.grant.id, w.papers.staff.id, '2026-11', 2)), 'to A’s accountant');
+write('payrollHours.file', async ({ s, org, user, w }) => {
+  // The caller's own accountant, A's employee.
+  const tokenDigest = digest();
+  const invited = await s.accountantGrants.invite({ organizationId: org, inviteEmail: `${randomUUID()}@office.ps`, locale: 'ar', invitedByUserId: user, tokenDigest, at: at(1), expiresAt: at(9_999), max: 50, auditFor: noAudit });
+  if (invited.kind !== 'created') throw new Error('grant');
+  const { user: accountant } = await s.users.create({ email: `${randomUUID()}@office.ps`, displayName: 'Accountant', passwordHash: null, locale: 'ar', personal: { name: 'Personal', slug: `p-${randomUUID()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(1) });
+  await s.accountantGrants.accept({ tokenDigest, accountantUserId: accountant.id, at: at(2), auditFor: noAudit });
+  return s.payrollHours.file(hoursCall(org, invited.grant.id, w.papers.staff.id, '2026-11', 3));
+}, 'A’s employee', (w) => [w.papers.staff.id]);
+read('payrollHours.list', async ({ s, org, w }) => [...(await s.payrollHours.list(org, 'MTHOOL', { filingId: w.papers.hoursFilingId })), ...(await s.payrollHours.list(org, 'MTHOOL', { month: '2026-11' }))]);
+read('payrollHours.sealedFor', ({ s, org, w }) => s.payrollHours.sealedFor(org, '2026-11', w.papers.grant.id));
+
 // The queue needs a sent form, so the probe sends one first: on A's employee, which B is refused, and B's queue stays empty.
 write('form101.listQueueAcross', async (c) => {
   const id = randomUUID();

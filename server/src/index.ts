@@ -7,6 +7,7 @@ import { momentsSettingsFrom } from './moments/settings.js';
 import { trialPilotEndsAtOf } from './billing/accountant-trial.js';
 import { RouteMeter } from './usage/route-meter.js';
 import { IdNumberVault } from './payroll/id-number.js';
+import { HoursSealer } from './payroll/hours/figures.js';
 import { profileIdVault } from './pii/sealed-id.js';
 import { TwoFactorKeys, TWO_FACTOR_POLICY } from './auth/two-factor.js';
 import { assertPacksFor, HttpTaxAuthorityClient, RegistryLookup, TokenBox } from './jurisdictions/index.js';
@@ -447,6 +448,8 @@ const app = createApp({
   // MUT-992: payroll, dark unless PAYROLL; ID numbers sealed with PAYROLL_PII_KEY (dev: derived from the pepper).
   // MUT-1901: electronic Form 101 under it, dark unless FORM_101 (config refuses FORM_101 without PAYROLL).
   payroll: config.PAYROLL ? { vault: new IdNumberVault(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER), form101: config.FORM_101, form101Sealer: new Form101Sealer(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`), form101Signing: { kind: config.FORM_101_SIGNER, trustAnchors: trustAnchorsFrom(config.FORM_101_TRUST_ANCHORS) } } : null,
+  // MUT-2431: months of hours from an HR app, dark unless PAYROLL_HOURS; sealed with payroll's key under their own context.
+  payrollHours: config.PAYROLL_HOURS ? { sealer: new HoursSealer(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`) } : null,
   // MUT-1902: the employee's Form 101 codes by SMS (the MUT-1436 transport, log in development), only while FORM_101 is on.
   form101Sms: config.FORM_101 ? { transport: smsTransport, senderId: config.SMS_SENDER_ID } : null,
   // MUT-1406: a business profile's tax identity, dark unless CLIENT_IDENTITY; ID numbers sealed with PROFILE_PII_KEY (dev: derived from the pepper).

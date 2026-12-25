@@ -1331,6 +1331,9 @@ export const STORE_ACCESS: StoreAccess = {
     listFileKeys: 'operator',
     purgeEmployee: 'operator',
   },
+  // MUT-2431 (ADR-780): filed hours. payroll/hours/ runs beneath the guard (the app has no person, and the reader's rule is its
+  // own), so every guard refuses every principal: a session of the business, a key, an agent, a share link.
+  payrollHours: { file: 'operator', list: 'operator', untold: 'operator', tell: 'operator', sealedFor: 'operator' },
   // MUT-1901 (epic MUT-1884): Form 101. The owner's and the accountant's reads are session only (their doors check payroll
   // access first); the employee's writes (MUT-1902) run beneath the guard with the invitation standing in, so every guard
   // refuses them.

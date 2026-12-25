@@ -42,6 +42,22 @@ const SENSITIVE_KEYS = [
   'holderName',
   'branchCode',
   'transferAccount',
+  // MUT-2431 (ADR-780): an employee's hours and leave, and the body that carries them: the days nobody accounts for are sick
+  // days. `days` and `minutes` are ordinary words elsewhere, so they are covered by `employees`, `perDay` and `figures`.
+  'employees',
+  'figures',
+  'earlier',
+  'figuresSealed',
+  'perDay',
+  'overtimeMinutes',
+  'vacationDays',
+  'vacationLeft',
+  'sickDays',
+  'sickLeft',
+  'sickPeriods',
+  'unpaidLeaveDays',
+  'otherLeaveDays',
+  'paidHolidayDays',
 ];
 const MAX_DEPTH = 3;
 

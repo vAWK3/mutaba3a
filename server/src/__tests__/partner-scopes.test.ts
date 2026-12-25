@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEVICE_ONLY_SCOPES, isKeyScope, MALAFAT_OPTIONAL_SCOPES, MALAFAT_REQUIRED_SCOPES, SCOPES, SESSION_ONLY_SCOPES } from '../auth/scopes.js';
+import { DEVICE_ONLY_SCOPES, isKeyScope, MALAFAT_OPTIONAL_SCOPES, MALAFAT_REQUIRED_SCOPES, SCOPES, SERVICE_ONLY_SCOPES, SESSION_ONLY_SCOPES } from '../auth/scopes.js';
 import { allowedScopes, CREDENTIAL_KINDS, hasCapability, INTEGRATION_PROVIDERS, PARTNER_APPS, partnerScopeTable } from '../platform/partner-apps.js';
 import { authorizeDelegated, connectDelegated, delegatedHarness, lawyer, malafatFirm, refreshDelegated } from './helpers/delegated.js';
 import { ADMIN, harness, json, read, type Harness } from './helpers/operator-harness.js';
@@ -13,7 +13,7 @@ describe('the scope table', () => {
     const person = ['business:read', 'business:write', 'entitlements:read'];
     expect(partnerScopeTable()).toEqual({
       MALAFAT: { apiKey: malafat, service: malafat, delegated: person, device: [] },
-      MTHOOL: { apiKey: keyOf('MTHOOL'), service: keyOf('MTHOOL'), delegated: person, device: [] },
+      MTHOOL: { apiKey: keyOf('MTHOOL'), service: [...keyOf('MTHOOL'), 'payroll:file'], delegated: person, device: [] },
       SONDOK: { apiKey: keyOf('SONDOK'), service: keyOf('SONDOK'), delegated: person, device: ['issuing:device', 'entitlements:read', 'ledger:post'] },
       // MUT-1843 (ADR-755): Makhzan asks what a business has, and nothing else.
       DOCS: { apiKey: [], service: ['entitlements:read'], delegated: [], device: [] },
@@ -25,8 +25,10 @@ describe('the scope table', () => {
       for (const kind of CREDENTIAL_KINDS) {
         const held = PARTNER_APPS[app].grants[kind] as readonly string[];
         if (kind !== 'device') for (const s of DEVICE_ONLY_SCOPES) expect(held).not.toContain(s);
+        // MUT-2431: nor a service token's off the token.
+        if (kind !== 'service') for (const s of SERVICE_ONLY_SCOPES) expect(held).not.toContain(s);
         for (const s of SESSION_ONLY_SCOPES) expect(held).not.toContain(s);
-        for (const s of held) expect(isKeyScope(s) || (DEVICE_ONLY_SCOPES as readonly string[]).includes(s)).toBe(true);
+        for (const s of held) expect(isKeyScope(s) || ([...DEVICE_ONLY_SCOPES, ...SERVICE_ONLY_SCOPES] as readonly string[]).includes(s)).toBe(true);
       }
       expect(PARTNER_APPS[app].grants.device.length > 0).toBe(hasCapability(app, 'devices'));
       expect(PARTNER_APPS[app].grants.delegated).not.toContain('ledger:read');
@@ -65,7 +67,7 @@ describe('issuing an API key', () => {
   it('never issues a device’s or a session’s scope to a key (they are not in the vocabulary)', async () => {
     const h = harness();
     const id = await org(h);
-    for (const scope of [...DEVICE_ONLY_SCOPES, ...SESSION_ONLY_SCOPES]) expect((await issue(h, id, { provider: 'SONDOK', scopes: [scope] })).status).toBe(422);
+    for (const scope of [...DEVICE_ONLY_SCOPES, ...SERVICE_ONLY_SCOPES, ...SESSION_ONLY_SCOPES]) expect((await issue(h, id, { provider: 'SONDOK', scopes: [scope] })).status).toBe(422);
   });
 
   it('issues each app the whole of its own set', async () => {
@@ -107,7 +109,7 @@ describe('a delegated token’s partner scopes', () => {
   it('refuses the books, a grant of add-ons, a device’s scope, and a partner scope without read', async () => {
     const h = await delegatedHarness();
     const firm = await malafatFirm(h);
-    for (const scope of ['read write ledger:post', 'read ledger:read', 'read entitlements:grant', 'read issuing:device', 'read payments:write', 'read nonsense:scope', 'write entitlements:read']) {
+    for (const scope of ['read write ledger:post', 'read ledger:read', 'read entitlements:grant', 'read issuing:device', 'read payroll:file', 'read payments:write', 'read nonsense:scope', 'write entitlements:read']) {
       const res = await authorizeDelegated(h, firm.tenant, { scope });
       expect(errorIn(res), scope).toBe('invalid_scope');
     }

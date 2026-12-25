@@ -1076,6 +1076,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2431 (ADR-780): an HR app files months of hours to the accountant; off = 404. Needs payroll.
+        dynamic "env" {
+          for_each = var.payroll && var.payroll_hours ? { PAYROLL_HOURS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1589 (epic MUT-1584): the issued document's new page; off = /v1/me does not name document_actions.
         dynamic "env" {
           for_each = var.document_actions ? { DOCUMENT_ACTIONS = "true" } : {}

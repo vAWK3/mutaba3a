@@ -40,16 +40,22 @@ export interface PartnerCaller {
   holds(scope: PartnerScope): boolean;
 }
 
+/** What a route asks of its caller: any one of these scopes, and the words for a person's token. */
+export interface PartnerDoorAsk {
+  refusal: string;
+  anyOf: readonly [PartnerScope, ...PartnerScope[]];
+}
+
 /**
- * MUT-1290 (ADR-565 d1): the ledger's partner door. The app's service token opens any profile connected to it; an API key
+ * MUT-1290 (ADR-565 d1), MUT-2431: the door to one connected profile (the ledger, payroll hours). The app's service token opens any profile connected to it; an API key
  * its own profile, in its own app's path; a device the one profile it is paired to. Anything about the profile the caller
  * may not see is the same 404; then the scope (any one of those named), from the key or device itself, or for the service token from the app's set.
- * A person's delegated token is refused: the books are never a person's (ADR-564 G3).
+ * A person's delegated token is refused: neither is ever a person's (ADR-564 G3, ADR-780).
  */
-export async function partnerLedgerCaller(c: Context<AppEnv>, options: PartnerDoorOptions, provider: IntegrationProvider, profileId: string, ...anyOf: [PartnerScope, ...PartnerScope[]]): Promise<PartnerCaller> {
+export async function partnerProfileCaller(c: Context<AppEnv>, options: PartnerDoorOptions, provider: IntegrationProvider, profileId: string, { refusal, anyOf }: PartnerDoorAsk): Promise<PartnerCaller> {
   const service = appServiceToken(c, options.tokens, provider);
   const bearer = await partnerBearer(c, options.bearer);
-  if (bearer?.kind === 'delegated') throw new ApiError('PRINCIPAL_NOT_ACCEPTED', 'The books take the app’s own credential, not a person’s token');
+  if (bearer?.kind === 'delegated') throw new ApiError('PRINCIPAL_NOT_ACCEPTED', refusal);
 
   let caller: Pick<PartnerCaller, 'kind' | 'credentialId'>;
   let held: readonly string[] | null = null;

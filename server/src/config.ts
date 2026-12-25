@@ -850,6 +850,11 @@ const envSchema = z.object({
   /** MUT-992 (epic MUT-989, ADR-395): payroll (employees, their documents). Off: every payroll route answers 404. */
   PAYROLL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2431 (epic MUT-1747, ADR-780): an HR app files approved months of hours to the accountant's office, under payroll.
+   * Off until the accountant can see them (MUT-2576); refused without PAYROLL. Off: the routes answer 404 and nothing is told.
+   */
+  PAYROLL_HOURS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1901 (epic MUT-1884, ADR "Electronic Form 101"): employees fill and sign Form 101 in MTB3A, under payroll. Off
    * until the Tax Authority lists the system and the data-protection review is done; refused without PAYROLL. Off:
    * every Form 101 route answers 404 and /v1/me never names `form_101`. Only "true" turns it on.
@@ -1464,6 +1469,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.TEAM_CONFIRM && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET && config.IDENTITY_PROJECT_ID && config.IDENTITY_RETURN_URL)) refuse('TEAM_CONFIRM', 'team changes need TEAM_SERVICE_URL, TEAM_SERVICE_SECRET, IDENTITY_PROJECT_ID and IDENTITY_RETURN_URL');
   if (config.ONE_BUSINESS_IDENTITY && !config.CLIENT_IDENTITY) refuse('ONE_BUSINESS_IDENTITY', 'Business details own the identity: turn CLIENT_IDENTITY on first');
   if (config.FORM_101 && !config.PAYROLL) refuse('FORM_101', 'Form 101 lives inside payroll: turn PAYROLL on first');
+  if (config.PAYROLL_HOURS && !config.PAYROLL) refuse('PAYROLL_HOURS', 'months of hours are filed under payroll: turn PAYROLL on first');
   if (config.FORM_101_SIGNER === 'inApp' && !config.FORM_101_SIGNER_A) refuse('FORM_101_SIGNER', 'signing in the app waits for the Tax Authority: turn FORM_101_SIGNER_A on first');
   if (config.FORM_101 && config.FORM_101_SIGNER === 'upload' && config.NODE_ENV === 'production' && !/BEGIN CERTIFICATE/.test(config.FORM_101_TRUST_ANCHORS ?? '')) refuse('FORM_101_TRUST_ANCHORS', 'uploaded signatures are checked against the licensed CAs: set their PEM bundle');
   if (config.PAYROLL && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PAYROLL_PII_KEY) {

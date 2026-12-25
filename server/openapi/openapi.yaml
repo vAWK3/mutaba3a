@@ -73,6 +73,7 @@ x-partner-scopes:
       - entitlements:grant
       - ledger:read
       - ledger:post
+      - payroll:file
     delegated:
       - business:read
       - business:write
@@ -139,7 +140,7 @@ webhooks:
         - Partner apps
       summary: Something changed on a connected profile (MUT-1783)
       description: |-
-        Sent to the address the operator registered for the connection, soon after the change and at the latest within a minute. It says what changed, never the value: read again. `employee.created`, `employee.updated` and `employee.ended` (MUT-1822) go only to apps that may read the people directory: `entityId` is the employee, `version` the change’s `seq` in the directory’s own feed, and an app hears of its own writes too. Every notice is also in GET /partner/v1/{provider}/events, where `seq` is this `id`.
+        Sent to the address the operator registered for the connection, soon after the change and at the latest within a minute. It says what changed, never the value: read again. `employee.created`, `employee.updated` and `employee.ended` (MUT-1822) go only to apps that may read the people directory: `entityId` is the employee, `version` the change’s `seq` in the directory’s own feed, and an app hears of its own writes too. `payroll.payslip_filed`, `payroll.paid` and `payroll.reverted` (MUT-2431) go only to apps that may file months of hours: `entityId` is the filing, `version` its `stateVersion`; set the state from what you read, not from the type. Every notice is also in GET /partner/v1/{provider}/events, where `seq` is this `id`.
 
         Check it before anything else: `MTB3A-Signature: t=<unix seconds>,v1=<hex>` (two `v1` while a secret is being replaced).
         1. Take the raw body, byte for byte, before parsing it.
@@ -174,7 +175,7 @@ webhooks:
                 entityId:
                   type: string
                   format: uuid
-                  description: The customer, matter, ledger event or employee of an entity event
+                  description: The customer, matter, ledger event, employee or payroll filing of an entity event
                 at:
                   type: string
                   format: date-time
@@ -183,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.611.0-mut2531
+  version: 1.612.0-mut2431
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -199,9 +200,9 @@ info:
 
     Maintenance (MUT-551): while the server's maintenance switch is on, every request carrying `X-App-Platform` answers 503 MAINTENANCE, sign-in included, before the minimum-build check. The portal and API keys are untouched.
 
-    409 CONFLICT responses carry details.reason, one of: VERSION_MISMATCH, CURRENCY_LOCKED, CUSTOMER_MISMATCH, HAS_ACTIVE_PROJECTS, PREVIEW_STALE, INTEGRATION_NOT_CONNECTED, RATE_ALREADY_SET, AGREEMENT_HAS_POSTED_RECEIVABLES, AGREEMENT_CANCELLED, PROJECT_HAS_OUTSTANDING, ALREADY_REVERSED, PROPOSAL_OPEN, PROPOSAL_NOT_OPEN, CATEGORY_NAME_TAKEN, ALREADY_SETTLED, ALREADY_ALLOCATED, REVERSED_BY_MALAFAT, ENTRY_KIND_MISMATCH, RECEIPT_ALREADY_FILED, OUTCOME_ALREADY_RECORDED, OUTCOME_NOT_RECORDED, OUTCOME_HAS_PAYMENTS, ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, COVERED_BY_MALAFAT, COVERED_BY_GRANT, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP, PASSKEY_EXISTS, INSTALLMENT_VOIDED, PAYMENT_NOT_POSTED, ALREADY_INVITED, ACCOUNTANT_LIMIT, ALREADY_HAS_ACCESS, ACCOUNT_EXISTS, HAS_DOCUMENT, NOT_A_FIRM, NOT_A_BUSINESS, BILL_HAS_PAYMENTS, POSTED_BY_BILL, RECEIPT_NOT_READY, STATEMENT_NOT_READY, ALREADY_CONFIRMED, STATEMENT_NOT_CONFIRMED, UNDO_TOO_LATE.
+    409 CONFLICT responses carry details.reason, one of: VERSION_MISMATCH, CURRENCY_LOCKED, CUSTOMER_MISMATCH, HAS_ACTIVE_PROJECTS, PREVIEW_STALE, INTEGRATION_NOT_CONNECTED, RATE_ALREADY_SET, AGREEMENT_HAS_POSTED_RECEIVABLES, AGREEMENT_CANCELLED, PROJECT_HAS_OUTSTANDING, ALREADY_REVERSED, PROPOSAL_OPEN, PROPOSAL_NOT_OPEN, CATEGORY_NAME_TAKEN, ALREADY_SETTLED, ALREADY_ALLOCATED, REVERSED_BY_MALAFAT, ENTRY_KIND_MISMATCH, RECEIPT_ALREADY_FILED, OUTCOME_ALREADY_RECORDED, OUTCOME_NOT_RECORDED, OUTCOME_HAS_PAYMENTS, ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, COVERED_BY_MALAFAT, COVERED_BY_GRANT, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP, PASSKEY_EXISTS, INSTALLMENT_VOIDED, PAYMENT_NOT_POSTED, ALREADY_INVITED, ACCOUNTANT_LIMIT, ALREADY_HAS_ACCESS, ACCOUNT_EXISTS, HAS_DOCUMENT, NOT_A_FIRM, NOT_A_BUSINESS, BILL_HAS_PAYMENTS, POSTED_BY_BILL, RECEIPT_NOT_READY, STATEMENT_NOT_READY, ALREADY_CONFIRMED, STATEMENT_NOT_CONFIRMED, UNDO_TOO_LATE, NO_ACCOUNTANT, ACCOUNTANT_CHANGED, VERSION_OLD, VERSION_REUSED.
 
-    422 VALIDATION_FAILED responses raised by business rules carry details.reason, one of: PASSWORD_COMMON, AMOUNT_INVALID, VAT_RATE_MISSING, INSTALLMENTS_DO_NOT_SUM, PERCENTS_DO_NOT_SUM, MIXED_INSTALLMENT_BASIS, NO_INSTALLMENTS, TOO_MANY_INSTALLMENTS, NON_POSITIVE_INSTALLMENT, CURRENCY_MISMATCH, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOT_MANUAL, NOT_FIXED, NOT_RECURRING, SUPPLEMENT_EXCEEDS_UNPOSTED, NEW_INSTALLMENT_REQUIRED, NEGATIVE_NEW_INSTALLMENT, BILLING_DAY_INVALID, START_MONTH_INVALID, END_MONTH_INVALID, END_BEFORE_START, DATE_INVALID, TRIGGER_DATE_REQUIRED, ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_EXCEEDS_OUTSTANDING, ALLOCATION_DUPLICATE, RECEIVABLE_NOT_FOUND, RECEIVABLE_NOT_OPEN, RECEIVABLE_CUSTOMER_MISMATCH, PAYMENT_NOT_POSTED, NO_UNALLOCATED_FUNDS, CREDIT_EXCEEDS_OUTSTANDING, REPLACES_NOT_REVERSED, REPLACES_CUSTOMER_MISMATCH, NO_ELIGIBLE_RECEIVABLES, CUSTOMER_NOT_FOUND, CHANGE_EFFECTIVE_INVALID, CHANGE_NOTHING_CHANGED, FINAL_MONTH_INVALID, PREVIEW_TOKEN_REQUIRED, UPLOAD_INCOMPLETE, UPLOAD_MISMATCH, ATTACHMENT_TARGET_REQUIRED, ATTACHMENT_TARGET_AMBIGUOUS, MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, ATTACHMENT_NOT_READY, PROJECT_NOT_FOUND, PROFILE_REQUIRED, PROJECT_CUSTOMER_MISMATCH, CATEGORY_NOT_FOUND, CATEGORY_ARCHIVED, TOO_MANY_RECEIPTS, CUSTOMER_REQUIRED_FOR_OWED, CUSTOMER_REQUIRED, CUSTOMER_NOT_LINKED, CUSTOMER_OR_SKIP_REQUIRED, REASON_RESERVED, EXTERNAL_REFERENCE_NOT_ALLOWED, PAYMENT_HAS_NO_CUSTOMER, COMMISSION_RATE_INVALID, NOT_CONTINGENCY, OUTCOME_DATE_INVALID, COMMISSION_LABEL_REQUIRED, SCHEDULE_REQUIRED, NAME_REQUIRED, GROUP_RANGE_TOO_LONG, GROUP_LIMIT, GROUP_ID_REQUIRED, AMOUNT_REQUIRED, SAME_CURRENCY, COUNTRY_NEEDS_BUSINESS, PASSKEY_NOT_VERIFIED, PERIOD_INVALID, RECEIPT_NUMBER_INVALID, RECEIPT_NUMBER_NOT_ALLOWED, REDUCTION_EXCEEDS_OPEN, USE_CANCEL, REASON_REQUIRED, DRAFT_CONFLICT, DRAFT_REQUIRED, AGREEMENT_TYPE_MISMATCH, PRICING_BASIS_MISMATCH, PAYMENT_NOT_CORRECTABLE, NOTHING_TO_CORRECT, POSTED_INSTALLMENT_CHANGED, SELF_INVITE, INVITE_ADDRESS_REFUSED, VENDOR_REQUIRED, DUE_BEFORE_ISSUE, ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH (schema failures carry the zod issues in details instead).
+    422 VALIDATION_FAILED responses raised by business rules carry details.reason, one of: EMPLOYEE_UNKNOWN, DAY_TOO_LONG, PASSWORD_COMMON, AMOUNT_INVALID, VAT_RATE_MISSING, INSTALLMENTS_DO_NOT_SUM, PERCENTS_DO_NOT_SUM, MIXED_INSTALLMENT_BASIS, NO_INSTALLMENTS, TOO_MANY_INSTALLMENTS, NON_POSITIVE_INSTALLMENT, CURRENCY_MISMATCH, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOT_MANUAL, NOT_FIXED, NOT_RECURRING, SUPPLEMENT_EXCEEDS_UNPOSTED, NEW_INSTALLMENT_REQUIRED, NEGATIVE_NEW_INSTALLMENT, BILLING_DAY_INVALID, START_MONTH_INVALID, END_MONTH_INVALID, END_BEFORE_START, DATE_INVALID, TRIGGER_DATE_REQUIRED, ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_EXCEEDS_OUTSTANDING, ALLOCATION_DUPLICATE, RECEIVABLE_NOT_FOUND, RECEIVABLE_NOT_OPEN, RECEIVABLE_CUSTOMER_MISMATCH, PAYMENT_NOT_POSTED, NO_UNALLOCATED_FUNDS, CREDIT_EXCEEDS_OUTSTANDING, REPLACES_NOT_REVERSED, REPLACES_CUSTOMER_MISMATCH, NO_ELIGIBLE_RECEIVABLES, CUSTOMER_NOT_FOUND, CHANGE_EFFECTIVE_INVALID, CHANGE_NOTHING_CHANGED, FINAL_MONTH_INVALID, PREVIEW_TOKEN_REQUIRED, UPLOAD_INCOMPLETE, UPLOAD_MISMATCH, ATTACHMENT_TARGET_REQUIRED, ATTACHMENT_TARGET_AMBIGUOUS, MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, ATTACHMENT_NOT_READY, PROJECT_NOT_FOUND, PROFILE_REQUIRED, PROJECT_CUSTOMER_MISMATCH, CATEGORY_NOT_FOUND, CATEGORY_ARCHIVED, TOO_MANY_RECEIPTS, CUSTOMER_REQUIRED_FOR_OWED, CUSTOMER_REQUIRED, CUSTOMER_NOT_LINKED, CUSTOMER_OR_SKIP_REQUIRED, REASON_RESERVED, EXTERNAL_REFERENCE_NOT_ALLOWED, PAYMENT_HAS_NO_CUSTOMER, COMMISSION_RATE_INVALID, NOT_CONTINGENCY, OUTCOME_DATE_INVALID, COMMISSION_LABEL_REQUIRED, SCHEDULE_REQUIRED, NAME_REQUIRED, GROUP_RANGE_TOO_LONG, GROUP_LIMIT, GROUP_ID_REQUIRED, AMOUNT_REQUIRED, SAME_CURRENCY, COUNTRY_NEEDS_BUSINESS, PASSKEY_NOT_VERIFIED, PERIOD_INVALID, RECEIPT_NUMBER_INVALID, RECEIPT_NUMBER_NOT_ALLOWED, REDUCTION_EXCEEDS_OPEN, USE_CANCEL, REASON_REQUIRED, DRAFT_CONFLICT, DRAFT_REQUIRED, AGREEMENT_TYPE_MISMATCH, PRICING_BASIS_MISMATCH, PAYMENT_NOT_CORRECTABLE, NOTHING_TO_CORRECT, POSTED_INSTALLMENT_CHANGED, SELF_INVITE, INVITE_ADDRESS_REFUSED, VENDOR_REQUIRED, DUE_BEFORE_ISSUE, ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH (schema failures carry the zod issues in details instead).
     A DATE_INVALID on a range check also carries details.bound: past when the date is more than ten years (3660 days) before the organization's today (the floor on every money date, MUT-227), future when it is later than allowed.
 
     Amounts are canonical decimal strings in the project currency; dates are YYYY-MM-DD in the organization timezone. VAT rates are basis points (1800 = 18 %).
@@ -42342,7 +42343,10 @@ components:
             - employee.created
             - employee.updated
             - employee.ended
-          description: "MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. MUT-1822: `employee.*` (re-read GET /partner/v1/{provider}/people/employees/{entityId}) goes to apps that may read the people directory; `version` is the change’s `seq` in GET /partner/v1/{provider}/people/events. Since 1.602.0-mut1822. Ignore a type you do not know."
+            - payroll.payslip_filed
+            - payroll.paid
+            - payroll.reverted
+          description: "MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. MUT-1822: `employee.*` (re-read GET /partner/v1/{provider}/people/employees/{entityId}) goes to apps that may read the people directory; `version` is the change’s `seq` in GET /partner/v1/{provider}/people/events. Since 1.602.0-mut1822. MUT-2431: `payroll.*` (re-read GET /partner/v1/{provider}/profiles/{profileId}/payroll/filings/{entityId}; `version` is that answer’s `stateVersion`) goes to apps that may file months of hours. Since 1.612.0-mut2431. Ignore a type you do not know."
         profileId:
           type: string
           format: uuid
@@ -42350,7 +42354,7 @@ components:
           type: string
           nullable: true
           format: uuid
-          description: The customer, project, ledger event or employee of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.
+          description: The customer, project, ledger event, employee or payroll filing of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.
         version:
           type: integer
           description: The version the change produced; re-read when yours is older.
@@ -42892,6 +42896,330 @@ components:
         - debit
         - credit
         - balance
+    PayrollAccountantList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+                description: The access the business gave; ended and given again, it is a new id
+              name:
+                type: string
+                description: The office’s, or the accountant’s own where there is no office
+              since:
+                type: string
+                example: 2026-10-04
+            required:
+              - id
+              - name
+              - since
+      required:
+        - items
+    PayrollHoursFiled:
+      type: object
+      properties:
+        month:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              employeeId:
+                type: string
+                format: uuid
+              filingId:
+                type: string
+                format: uuid
+                description: Stays the same for the employee and month through every version
+              version:
+                type: integer
+              outcome:
+                type: string
+                enum:
+                  - filed
+                  - unchanged
+                  - replaced
+                  - moved
+              state:
+                $ref: "#/components/schemas/PayrollHoursState"
+            required:
+              - employeeId
+              - filingId
+              - version
+              - outcome
+              - state
+      required:
+        - month
+        - items
+    PayrollHoursState:
+      type: string
+      enum:
+        - hours_filed
+        - payslip_filed
+        - paid
+      description: "`hours_filed`: no payslip yet. `payslip_filed`: a payslip whose file passed the scan. `paid`: that payslip’s expense says how it was paid."
+    FilePayrollHoursRequest:
+      type: object
+      properties:
+        schemaVersion:
+          type: number
+          enum:
+            - 3
+        month:
+          type: string
+          example: 2026-11
+          description: YYYY-MM
+        accountantId:
+          type: string
+          format: uuid
+          description: An `id` from GET …/payroll/accountants
+        employees:
+          type: array
+          items:
+            $ref: "#/components/schemas/PayrollHoursEmployee"
+          minItems: 1
+          maxItems: 300
+      required:
+        - schemaVersion
+        - month
+        - accountantId
+        - employees
+      additionalProperties: false
+      description: "MUT-2431: approved months of hours for the accountant’s office. Unknown fields are refused, so a name, a reason or a salary can’t be sent by mistake."
+    PayrollHoursEmployee:
+      type: object
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+          description: The people directory’s id
+        version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          description: Per employee and month
+        amended:
+          type: boolean
+        days:
+          type: number
+          minimum: 0
+          maximum: 31
+          description: 0 to 31, at most two decimals
+        minutes:
+          type: integer
+          minimum: 0
+          description: The figure that counts; `perDay` adds up to it
+        perDay:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+                example: 2026-11-01
+                description: YYYY-MM-DD
+              minutes:
+                type: integer
+                minimum: 0
+                description: Up to 2880; more is 422 DAY_TOO_LONG
+              sessions:
+                type: array
+                nullable: true
+                items:
+                  type: object
+                  properties:
+                    start:
+                      type: string
+                      format: date-time
+                      example: 2026-11-01T08:02:00+02:00
+                    end:
+                      type: string
+                      format: date-time
+                      example: 2026-11-01T16:02:00+02:00
+                      description: After `start`; may be on the next day
+                    autoClosed:
+                      type: boolean
+                      description: "Nobody checked out: the end is not a real check-out"
+                  required:
+                    - start
+                    - end
+                    - autoClosed
+                  additionalProperties: false
+                minItems: 1
+                maxItems: 50
+                description: The shifts behind the day, in order; null = not known. Never checked against `minutes`.
+            required:
+              - date
+              - minutes
+              - sessions
+            additionalProperties: false
+          maxItems: 31
+        overtimeMinutes:
+          type: object
+          nullable: true
+          properties:
+            band1:
+              type: integer
+              minimum: 0
+            band2:
+              type: integer
+              minimum: 0
+            rest:
+              type: integer
+              minimum: 0
+          required:
+            - band1
+            - band2
+            - rest
+          additionalProperties: false
+          description: Null = not known
+        vacationDays:
+          type: number
+          minimum: 0
+          maximum: 31
+          description: 0 to 31, at most two decimals
+        vacationLeft:
+          type: number
+          nullable: true
+          minimum: -999
+          maximum: 999
+          description: −999 to 999, at most two decimals; null = not known
+        sickDays:
+          type: number
+          minimum: 0
+          maximum: 31
+          description: 0 to 31, at most two decimals
+        sickLeft:
+          type: number
+          nullable: true
+          minimum: -999
+          maximum: 999
+          description: −999 to 999, at most two decimals; null = not known
+        sickPeriods:
+          type: array
+          items:
+            type: object
+            properties:
+              from:
+                type: string
+                example: 2026-11-01
+                description: YYYY-MM-DD
+              to:
+                type: string
+                nullable: true
+                example: 2026-11-01
+                description: Null = goes on after the month
+              days:
+                type: number
+                minimum: 0
+                maximum: 31
+                description: This month’s
+            required:
+              - from
+              - to
+              - days
+            additionalProperties: false
+          maxItems: 31
+        unpaidLeaveDays:
+          type: number
+          minimum: 0
+          maximum: 31
+          description: 0 to 31, at most two decimals
+        otherLeaveDays:
+          type: number
+          minimum: 0
+          maximum: 31
+          description: 0 to 31, at most two decimals
+        paidHolidayDays:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 31
+          description: Null = not known
+      required:
+        - employeeId
+        - version
+        - amended
+        - days
+        - minutes
+        - perDay
+        - overtimeMinutes
+        - vacationDays
+        - vacationLeft
+        - sickDays
+        - sickLeft
+        - sickPeriods
+        - unpaidLeaveDays
+        - otherLeaveDays
+        - paidHolidayDays
+      additionalProperties: false
+    PayrollHoursMonth:
+      type: object
+      properties:
+        month:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PayrollHoursFiling"
+      required:
+        - month
+        - items
+    PayrollHoursFiling:
+      type: object
+      properties:
+        filingId:
+          type: string
+          format: uuid
+        employeeId:
+          type: string
+          format: uuid
+        month:
+          type: string
+        version:
+          type: integer
+          description: The hours’ version
+        state:
+          $ref: "#/components/schemas/PayrollHoursState"
+        stateVersion:
+          type: integer
+          description: "Only rises: keep the highest seen and ignore a lower one"
+        accountantCurrent:
+          type: boolean
+          description: "False: the accountant it was filed to no longer has access; file it again"
+        payslipFiledAt:
+          type: string
+          nullable: true
+          format: date-time
+        payslipOutdated:
+          type: boolean
+          description: The payslip is older than the hours
+        paidOn:
+          type: string
+          nullable: true
+          example: 2026-12-09
+          description: The day on the expense
+        url:
+          type: string
+          description: The employee in MTB3A, for somebody who may see payroll there
+      required:
+        - filingId
+        - employeeId
+        - month
+        - version
+        - state
+        - stateVersion
+        - accountantCurrent
+        - payslipFiledAt
+        - payslipOutdated
+        - paidOn
+        - url
     OperatorSignupReviewList:
       allOf:
         - $ref: "#/components/schemas/SignupReviewList"
@@ -99081,7 +99409,7 @@ paths:
       tags:
         - Jobs
       summary: Tell connected apps what changed (MUT-1783, every minute)
-      description: "Reads every connected profile’s entitlements, so a change nobody wrote is recorded, then sends what is due. Two runs at once send each event once. PARTNER_WEBHOOKS off: does nothing and answers zeros."
+      description: "Reads every connected profile’s entitlements, so a change nobody wrote is recorded, and compares every filed month of hours with what its app was told (MUT-2431), then sends what is due. Two runs at once send each event once. PARTNER_WEBHOOKS off: does nothing and answers zeros."
       security:
         - jobToken: []
       responses:
@@ -100423,6 +100751,306 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: "VALIDATION_FAILED: a bad period, or details.reason CASH_ILS_ONLY"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: PARTNER_SERVICE_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/payroll/accountants:
+    get:
+      tags:
+        - Partner apps
+      summary: Who a month of hours can be filed to
+      description: "The accesses through which somebody with no role in the business reads its payroll. Show the name before the first filing and after a change: the business chooses its accountant. MUT-2431 (ADR-780). Since 1.612.0-mut2431."
+      security:
+        - serviceToken: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile the app maps its tenant to.
+          required: true
+          description: The MTB3A profile the app maps its tenant to.
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The accountants, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollAccountantList"
+        "401":
+          description: UNAUTHENTICATED or SERVICE_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "INSUFFICIENT_SCOPE: not the service token of an app that may hold `payroll:file`; PRINCIPAL_NOT_ACCEPTED: a person’s token"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: not connected to this app, not a business, no such filing, or off on this server; all the same answer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, and `details.issues` with a path, a code and a rule; never a value"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: 120 filings and 1200 reads an hour per profile (details.retryAfterSeconds)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: PARTNER_SERVICE_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/payroll/hours/{month}:
+    put:
+      tags:
+        - Partner apps
+      summary: File or replace employees’ approved months of hours
+      description: |-
+        To one accountant’s access; nobody else reads the figures, the business included. All or nothing; employees left out are untouched. At most 300 employees and 1 MiB (413) a call: send a larger month in several.
+
+        `version` is the idempotency, so there is no Idempotency-Key: the same version with the same figures is `unchanged`, or `moved` when another accountant is named; a higher one is `replaced`. Send the same request again when an answer is lost. MUT-2431 (ADR-780). Since 1.612.0-mut2431.
+      security:
+        - serviceToken: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile the app maps its tenant to.
+          required: true
+          description: The MTB3A profile the app maps its tenant to.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            example: 2026-11
+            description: YYYY-MM
+          required: true
+          description: YYYY-MM
+          name: month
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilePayrollHoursRequest"
+      responses:
+        "200":
+          description: Each employee’s outcome, in the order sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollHoursFiled"
+        "401":
+          description: UNAUTHENTICATED or SERVICE_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "INSUFFICIENT_SCOPE: not the service token of an app that may hold `payroll:file`; PRINCIPAL_NOT_ACCEPTED: a person’s token"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: not connected to this app, not a business, no such filing, or off on this server; all the same answer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT, details.reason: NO_ACCOUNTANT; ACCOUNTANT_CHANGED; VERSION_OLD or VERSION_REUSED (details.employeeIds, never which figure)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED, details.reason: MONTH_IN_FUTURE; EMPLOYEE_UNKNOWN, EMPLOYEE_NOT_ACTIVE_IN_MONTH or DAY_TOO_LONG (details.employeeIds, never the day or the figure); or `details.field`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: 120 filings and 1200 reads an hour per profile (details.retryAfterSeconds)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: PARTNER_SERVICE_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Partner apps
+      summary: Where every employee filed for a month stands
+      description: States, days and ids; never a figure. Empty when nothing was filed. MUT-2431 (ADR-780). Since 1.612.0-mut2431.
+      security:
+        - serviceToken: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile the app maps its tenant to.
+          required: true
+          description: The MTB3A profile the app maps its tenant to.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            example: 2026-11
+            description: YYYY-MM
+          required: true
+          description: YYYY-MM
+          name: month
+          in: path
+      responses:
+        "200":
+          description: The month
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollHoursMonth"
+        "401":
+          description: UNAUTHENTICATED or SERVICE_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "INSUFFICIENT_SCOPE: not the service token of an app that may hold `payroll:file`; PRINCIPAL_NOT_ACCEPTED: a person’s token"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: not connected to this app, not a business, no such filing, or off on this server; all the same answer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, and `details.issues` with a path, a code and a rule; never a value"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: 120 filings and 1200 reads an hour per profile (details.retryAfterSeconds)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: PARTNER_SERVICE_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/payroll/filings/{filingId}:
+    get:
+      tags:
+        - Partner apps
+      summary: Where one employee’s month stands
+      description: Read it on a `payroll.*` event, whose `entityId` is the filing and `version` its `stateVersion`. MUT-2431 (ADR-780). Since 1.612.0-mut2431.
+      security:
+        - serviceToken: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile the app maps its tenant to.
+          required: true
+          description: The MTB3A profile the app maps its tenant to.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: filingId
+          in: path
+      responses:
+        "200":
+          description: The filing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollHoursFiling"
+        "401":
+          description: UNAUTHENTICATED or SERVICE_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "INSUFFICIENT_SCOPE: not the service token of an app that may hold `payroll:file`; PRINCIPAL_NOT_ACCEPTED: a person’s token"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: not connected to this app, not a business, no such filing, or off on this server; all the same answer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, and `details.issues` with a path, a code and a rule; never a value"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: 120 filings and 1200 reads an hour per profile (details.retryAfterSeconds)"
           content:
             application/json:
               schema:

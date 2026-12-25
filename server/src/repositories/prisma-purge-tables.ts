@@ -148,6 +148,8 @@ export const PURGE_PROFILE_TABLES = [
   'employee_checklist_items',
   // MUT-993: the employees' upload links (before the employees they name; also ON DELETE CASCADE).
   'employee_upload_links',
+  // MUT-2431: months of hours filed to the accountant (also ON DELETE CASCADE, with the profile and with the employee).
+  'payroll_hours_filings',
   // MUT-994: the payslips (before the employees they name; also ON DELETE CASCADE).
   'payslips',
   // MUT-1901: the Form 101 children, attachments, versions and invitations (before the employees they name; also ON DELETE

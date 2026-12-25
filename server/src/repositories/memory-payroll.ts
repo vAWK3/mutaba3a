@@ -397,6 +397,21 @@ export class MemoryPayroll implements PayrollRepository {
     return p.expenseId && expense ? { expenseId: p.expenseId, paid: expense.paidWith !== null } : null;
   }
 
+  /** MUT-2431: the live payslip of a month with its file's scan and the day it was paid, as Postgres joins them for a filed month of hours. */
+  livePayslipFacts(organizationId: string, employeeId: string, month: string, scanning: boolean): { id: string; scan: 'passed' | 'pending' | 'failed'; paidOn: IsoDate | null } | null {
+    const p = this.#livePayslip(employeeId, month);
+    if (!p || p.organizationId !== organizationId) return null;
+    const file = this.#files.get(p.attachmentId);
+    const ready = file && file.status === 'READY' && !file.deletedAt;
+    const scan = !ready ? 'failed' : !scanning || file.scanStatus === 'CLEAN' ? 'passed' : (file.scanStatus ?? 'PENDING') === 'PENDING' ? 'pending' : 'failed';
+    const expense = p.expenseId ? this.#expenses?.expense(p.expenseId) : undefined;
+    return { id: p.id, scan, paidOn: expense && expense.organizationId === organizationId && expense.paidWith !== null ? expense.occurredOn : null };
+  }
+
+  payslipFiledAt(payslipId: string): Date | null {
+    return this.#payslips.get(payslipId)?.uploadedAt ?? null;
+  }
+
   /** The expense ids a live payslip proves (Needs receipt and Books check read it; Postgres: the partial unique index's rows). */
   hasLivePayslipFor(expenseId: string): boolean {
     for (const p of this.#payslips.values()) if (p.expenseId === expenseId && !p.supersededAt && !p.withdrawnAt) return true;

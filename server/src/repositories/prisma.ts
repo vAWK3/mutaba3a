@@ -34,6 +34,7 @@ import { prismaAccountantMessageTemplates } from './prisma-accountant-message-te
 import { prismaAccountantMessages } from './prisma-accountant-messages.js';
 import { prismaAccountantRequests } from './prisma-accountant-requests.js';
 import { prismaPayroll } from './prisma-payroll.js';
+import { prismaPayrollHours } from './prisma-payroll-hours.js';
 import { prismaPeople } from './prisma-people.js';
 import { prismaForm101 } from './prisma-form101.js';
 import { FINAL_REJECTION_PREFIX, keyDigestOf } from '../email/key-digest.js';
@@ -8000,6 +8001,8 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly accountantRequests = prismaAccountantRequests(() => this.prisma);
   /** MUT-992 (epic MUT-989): employees, their checklist and their files (rows of `attachments` of the payroll kinds). */
   readonly payroll = prismaPayroll(() => this.prisma);
+  /** MUT-2431 (ADR-780): months of hours filed to an accountant's access, sealed. */
+  readonly payrollHours = prismaPayrollHours(() => this.prisma);
   /** MUT-2012: business papers and their links. */
   readonly businessPapers = prismaBusinessPapers(() => this.prisma);
   /** MUT-2398: document requests through Makhzan. */

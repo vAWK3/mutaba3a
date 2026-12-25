@@ -13,7 +13,7 @@ import { accountCard, trialBalance } from '../general-ledger/reports.js';
 import { LedgerTrialBalanceSchema, PartnerLedgerAccountCardSchema, PartnerLedgerAccountsSchema, PartnerLedgerBalancesQuerySchema, PartnerLedgerCardQuerySchema } from '../general-ledger/schemas.js';
 import { parseLimit } from '../pagination.js';
 import { requestFingerprint, requireKey } from '../idempotency.js';
-import { partnerLedgerCaller, type PartnerCaller, type PartnerDoorOptions } from '../platform/partner-door.js';
+import { partnerProfileCaller, type PartnerCaller, type PartnerDoorOptions } from '../platform/partner-door.js';
 import type { AuditActorType } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, IntegrationProviderSchema } from '../schemas.js';
 
@@ -49,6 +49,7 @@ const DOOR_ERRORS = {
   404: errorResponse('Not connected to this app, not a business profile, its books are not open, or off on this server'),
   503: errorResponse('PARTNER_SERVICE_NOT_CONFIGURED'),
 };
+const PERSON_REFUSED = 'The books take the app’s own credential, not a person’s token';
 const SINCE = ' MUT-1290 (ADR-565). Since 1.542.0-mut1290.';
 
 export interface PartnerLedgerOptions extends PartnerDoorOptions {
@@ -92,7 +93,7 @@ export function partnerLedgerRoutes(options: PartnerLedgerOptions): OpenAPIHono<
     }),
     async (c) => {
       const { provider, profileId } = c.req.valid('param');
-      const caller = await partnerLedgerCaller(c, options, provider, profileId, 'ledger:post');
+      const caller = await partnerProfileCaller(c, options, provider, profileId, { refusal: PERSON_REFUSED, anyOf: ['ledger:post'] });
       const eventId = requireKey(c, 'a ledger event');
       const body = c.req.valid('json');
       if ((RESERVED_EVENT_TYPES as readonly string[]).includes(body.type)) throw new ApiError('EVENT_TYPE_NOT_ENABLED', 'This event type is not taken yet', { type: body.type });
@@ -134,7 +135,7 @@ export function partnerLedgerRoutes(options: PartnerLedgerOptions): OpenAPIHono<
     }),
     async (c) => {
       const { provider, profileId, eventId } = c.req.valid('param');
-      const caller = await partnerLedgerCaller(c, options, provider, profileId, 'ledger:post', 'ledger:read');
+      const caller = await partnerProfileCaller(c, options, provider, profileId, { refusal: PERSON_REFUSED, anyOf: ['ledger:post', 'ledger:read'] });
       const event = await store.generalLedger.partner(profileId, (tx) => tx.event(profileId, provider, eventId));
       if (!event) throw new ApiError('NOT_FOUND', 'Not found');
       const entry = event.entryId ? await store.generalLedger.getEntry(profileId, event.entryId) : null;
@@ -155,7 +156,7 @@ export function partnerLedgerRoutes(options: PartnerLedgerOptions): OpenAPIHono<
     });
   /** The door for a read, then the books: open and with their history in, or 404. */
   async function reader(c: Context<AppEnv>, params: z.infer<typeof Params>): Promise<PartnerCaller & { chart: ChartSnapshot; books: GlBooks }> {
-    const caller = await partnerLedgerCaller(c, options, params.provider, params.profileId, 'ledger:read');
+    const caller = await partnerProfileCaller(c, options, params.provider, params.profileId, { refusal: PERSON_REFUSED, anyOf: ['ledger:read'] });
     const chart = await store.generalLedger.read(params.profileId);
     if (chart.books?.status !== 'ACTIVE') throw new ApiError('NOT_FOUND', 'Not found');
     return { ...caller, chart, books: chart.books };
