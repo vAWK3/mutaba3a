@@ -15,6 +15,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 /** Each group's heading; a word the portal already has keeps its key. */
 export const SOURCE_TITLE: Record<WaitingSource, string> = {
   review: 'hosted.review.title',
+  invoice_copy: 'hosted.invoices.tabs.invoices',
   sent_back: 'hosted.waiting.source.sent_back',
   cheque_intake: 'hosted.waiting.source.cheque_intake',
   form_101: 'hosted.employees.form101.partTab',
@@ -48,6 +49,7 @@ export function titleOf(source: WaitingSource, item: WaitingItem, t: T, language
   const party = item.party ? isolate(item.party) : null;
   switch (source) {
     case 'review':
+    case 'invoice_copy':
       return `${t(`hosted.review.kind.${item.opens.params?.kind ?? 'UNKNOWN'}`)} ${party ?? t('hosted.review.unnamed')}`;
     case 'accountant_request':
       return t('hosted.invites.request.title', { name: party ?? '' }).trim();

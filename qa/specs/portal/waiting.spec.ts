@@ -105,3 +105,17 @@ test('a takeover offer is counted and opens the profile’s Owners', { tag: '@po
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/owners`));
   });
 });
+
+/** MUT-2523 (ADR-781): not yet run. */
+test('invoice copies are their own group and open in Check', { tag: '@portal.waiting.invoice-copies' }, async ({ page, step }) => {
+  const copy = waitingItem('invoice_copy', id(7), { action: 'CHECK', opens: { kind: 'REVIEW_ITEM', id: `invoice:${id(7)}`, params: { source: 'POS', kind: 'INVOICE_COPY', direction: 'IN' } }, party: 'Cedar Print', amountMinor: '118000', currency: 'ILS' });
+  await step('As the owner, open Waiting for you with an invoice copy waiting', async () => {
+    await world([{ source: 'invoice_copy', filter: 'CHECK', items: [copy] }]).open(page, WAITING);
+    await expect(page.getByRole('group', { name: 'Waiting for you' }).getByRole('button', { name: 'Check1' })).toBeVisible();
+    await expect(page.getByRole('region', { name: /Invoices/ })).toBeVisible();
+  });
+  await step('Press its row', async () => {
+    await page.getByRole('region', { name: /Invoices/ }).getByRole('button', { name: /Cedar Print/ }).click();
+    await expect(page).toHaveURL(new RegExp(`${WAITING}\\?filter=check&item=invoice`));
+  });
+});

@@ -93437,16 +93437,16 @@ export interface components {
             /** @enum {string} */
             kind: "message" | "inquiry" | "request" | "reminder";
             /**
-             * @description MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
+             * @description MUT-2523: `invoices_arrived` (subject null; `count`; target `receipts`) since 1.614.0-mut2523, left out for a phone that does not send `X-Mutaba3a-Notices: invoices`. MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
              * @enum {string|null}
              */
-            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | "member_joined" | "period_taken" | null;
+            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | "member_joined" | "period_taken" | "invoices_arrived" | null;
             /** Format: uuid */
             profileId: string | null;
             profileName: string | null;
             /** @description An accountant’s name (message, inquiry, request, and since MUT-2084 the `accountant_accepted` reminder) or a period key (`period_ready`, `receipts_asked`). Never an amount or a document’s text. */
             subject: string | null;
-            /** @description MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.605.0-mut2525. */
+            /** @description MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.605.0-mut2525. MUT-2523: how many invoices (`invoices_arrived`), since 1.614.0-mut2523. */
             count?: number;
             /**
              * @description MUT-2525: `expense_decided` only. Since 1.605.0-mut2525.
@@ -111839,7 +111839,7 @@ export interface components {
             /** @description The sources that could not be read this time: say so, never "nothing waits". */
             failed: {
                 /** @enum {string} */
-                source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+                source: "review" | "invoice_copy" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
                 /** @enum {string} */
                 filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
             }[];
@@ -111851,7 +111851,7 @@ export interface components {
         };
         WaitingGroup: {
             /** @enum {string} */
-            source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+            source: "review" | "invoice_copy" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
             /** @enum {string} */
             filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
             count: number;

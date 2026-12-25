@@ -17,18 +17,20 @@ export interface NotificationContext {
   joinNotices: boolean;
   /** MUT-2519: whether this client can word and open the `period_taken` row. */
   takenNotices: boolean;
+  /** MUT-2523: whether this client can word the `invoices_arrived` row. */
+  invoiceNotices: boolean;
 }
 
-export type ClientNotices = Pick<NotificationContext, 'approvalNotices' | 'joinNotices' | 'takenNotices'>;
+export type ClientNotices = Pick<NotificationContext, 'approvalNotices' | 'joinNotices' | 'takenNotices' | 'invoiceNotices'>;
 
 /**
- * MUT-2525 (ADR-767), MUT-2528, MUT-2519: a phone (X-App-Platform) from before it can word a bell row would light its dot for nothing,
- * so it gets the row only once it names it in `X-Mutaba3a-Notices` (`approvals`, `joined`, `taken`). The portal always does.
+ * MUT-2525 (ADR-767), MUT-2528, MUT-2519, MUT-2523: a phone (X-App-Platform) from before it can word a bell row would light its dot for nothing,
+ * so it gets the row only once it names it in `X-Mutaba3a-Notices` (`approvals`, `joined`, `taken`, `invoices`). The portal always does.
  */
 export function clientNotices(header: (name: string) => string | undefined): ClientNotices {
   const portal = !header('x-app-platform');
   const named = namedNotices(header);
-  return { approvalNotices: portal || named.has('approvals'), joinNotices: portal || named.has('joined'), takenNotices: portal || named.has('taken') };
+  return { approvalNotices: portal || named.has('approvals'), joinNotices: portal || named.has('joined'), takenNotices: portal || named.has('taken'), invoiceNotices: portal || named.has('invoices') };
 }
 
 /** What the client names in `X-Mutaba3a-Notices`. MUT-2514: `channels` on `POST /v1/push-devices` = it has the Android channels. */

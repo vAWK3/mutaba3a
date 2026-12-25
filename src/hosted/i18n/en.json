@@ -9860,7 +9860,11 @@
         },
         "expense_returned": "Expense sent back",
         "member_joined": "Someone joined {client}",
-        "period_taken": "Taken by your accountant"
+        "period_taken": "Taken by your accountant",
+        "invoices_arrived": {
+          "one": "{count} invoice arrived",
+          "other": "{count} invoices arrived"
+        }
       }
     },
     "budget": {

@@ -90,3 +90,13 @@ describe('with Waiting for you (MUT-2542)', () => {
     expect(isNews(item({ kind: 'message' }), P)).toBe(false);
   });
 });
+
+describe('invoice copies arrived (MUT-2523)', () => {
+  it('waits to be checked: not news, and opens Waiting for you’s Check, or To review without it', () => {
+    const arrived = item({ reminderKind: 'invoices_arrived', count: 3, target: { type: 'receipts', profileId: P } });
+    expect(isReminderKind('invoices_arrived')).toBe(true);
+    expect(isNews(arrived, P)).toBe(false);
+    expect(destinationOf(arrived, true)).toEqual({ kind: 'page', to: `/p/${P}/waiting`, search: { filter: 'check' } });
+    expect(destinationOf(arrived, false)).toEqual({ kind: 'page', to: `/p/${P}/expenses` });
+  });
+});
