@@ -1515,6 +1515,7 @@
     },
     "moneyPages": {
       "copies": "העתקים מתוכנה אחרת",
+      "total": "סה״כ",
       "totals": "סיכומים",
       "toCollectState": "לגבייה",
       "collected": "התקבל",
@@ -1531,10 +1532,7 @@
       "type": "סוג",
       "project": "פרויקט",
       "external": "מתוכנה אחרת",
-      "toCollect": "לגבייה",
-      "late": "באיחור",
       "lateFilter": "באיחור",
-      "collectedIn": "התקבל ב{month}",
       "toPay": "לתשלום",
       "spentIn": "הוצא ב{month}",
       "notInvoiced": "טרם הופקה חשבונית",

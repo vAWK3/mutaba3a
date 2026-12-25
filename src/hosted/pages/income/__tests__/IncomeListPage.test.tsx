@@ -23,12 +23,12 @@ const owed = (o: Record<string, unknown> = {}) => ({
   source: 'owed', id: '7a000000-0000-4000-8000-000000000001', number: 'CHG-43', title: 'Logo design', customerId: C1, client: 'Layla', date: '2026-11-04', dueDate: '2099-01-01', overdue: false,
   amount: '1200.00', left: '1200.00', currency: 'ILS', state: 'TO_COLLECT', mark: 'WITHOUT_DOCUMENT', ...o,
 });
-const TOTALS = { totals: [{ currency: 'ILS', toCollect: '4000.00', late: '300.00', collected: '90.00' }, { currency: 'USD', toCollect: '50.00', late: '0.00', collected: '0.00' }], collectedMonth: '2026-12' };
+const TOTALS = [{ currency: 'ILS', amount: '2370.00' }, { currency: 'USD', amount: '50.00' }];
 
 function setup(items: unknown[] | Handler = [document(1)], { path = '/owed', features = ON, p = BUSINESS, routes = {} }: { path?: string; features?: string[]; p?: P; routes?: Record<string, Handler> } = {}) {
   const m = me([p]);
   m.user.features = features;
-  const rows: Handler = typeof items === 'function' ? items : () => ok({ items, nextCursor: null });
+  const rows: Handler = typeof items === 'function' ? items : () => ok({ items, nextCursor: null, rowTotals: TOTALS });
   const stub = stubApi({
     ...emptyProfileRoutes(),
     'GET /v1/me': () => ok(m),
@@ -39,10 +39,10 @@ function setup(items: unknown[] | Handler = [document(1)], { path = '/owed', fea
     'GET /v1/issued-documents': () => ok({ items: [doc(1)], nextCursor: null }),
     'GET /v1/documents-due': () => ok({ view: 'to-issue', groups: [], counts: { total: 0, byKind: {} } }),
     'GET /v1/income/without-document': () => ok({ currencies: [], items: [], nextCursor: null }),
-    'GET /v1/income/amounts': (r) => (r.url.searchParams.get('count') === 'only' ? ok({ items: [], nextCursor: null, ...TOTALS }) : rows(r)),
+    'GET /v1/income/amounts': rows,
     ...routes,
   });
-  const lists = () => stub.calls.filter((c) => c.url.pathname === '/v1/income/amounts' && c.url.searchParams.get('count') !== 'only');
+  const lists = () => stub.calls.filter((c) => c.url.pathname === '/v1/income/amounts');
   return { stub, asked: () => Object.fromEntries(lists().at(-1)!.url.searchParams), ...renderPortal(`/p/${ORG_A}${path}`) };
 }
 
@@ -70,13 +70,29 @@ describe('Income of the new navigation (MUT-2539)', () => {
     expect(trackPortal).toHaveBeenCalledWith('money_list_viewed', { page: 'income', state: 'written_off' });
   });
 
-  it('says the server’s totals, one line per currency', async () => {
-    setup();
-    const totals = await screen.findByTestId('income-totals');
-    const lines = within(totals).getAllByRole('listitem');
-    expect(lines).toHaveLength(2);
-    expect(lines[0]).toHaveTextContent(/4,000\.00.*to collect.*300\.00.*late.*90\.00.*collected in December/);
-    expect(lines[1]).toHaveTextContent(/50\.00.*to collect/);
+  it('has the total as the first row under the headings, one amount per currency, read as Total, and no line above the list (MUT-2616)', async () => {
+    const { asked } = setup();
+    const row = await screen.findByTestId('income-totals');
+    expect(asked()).toMatchObject({ rowTotals: 'true' });
+    expect(row.parentElement!.firstElementChild).toBe(row);
+    const total = within(row).getByRole('group', { name: 'Total' });
+    expect(total).toHaveTextContent(/2,370\.00.*50\.00/);
+    expect([...total.querySelectorAll('[data-total]')].map((x) => x.getAttribute('data-total'))).toEqual(['ILS', 'USD']);
+    expect(window.document.querySelector('.hp-money-totals')).toBeNull();
+    expect(screen.queryByText(/collected in/)).toBeNull();
+  });
+
+  it('follows the filters: the total is the one that came with the rows shown', async () => {
+    const { user } = setup((r) => ok({ items: [document(1)], nextCursor: null, rowTotals: [{ currency: 'ILS', amount: r.url.searchParams.get('state') === 'unpaid' ? '999.00' : '2370.00' }] }));
+    expect(await screen.findByTestId('income-totals')).toHaveTextContent('2,370.00');
+    await user.click(screen.getByRole('tab', { name: 'To collect' }));
+    await waitFor(() => expect(screen.getByTestId('income-totals')).toHaveTextContent('999.00'));
+  });
+
+  it('has no total with no rows', async () => {
+    setup(() => ok({ items: [], nextCursor: null, rowTotals: [] }));
+    await screen.findByText('No income yet.');
+    expect(screen.queryByTestId('income-totals')).toBeNull();
   });
 
   it('searches and filters on the server, shows what is on and clears it', async () => {
@@ -113,8 +129,7 @@ describe('Income of the new navigation (MUT-2539)', () => {
   });
 
   it('has no currency to choose in a one-currency book', async () => {
-    const rows: Handler = (r) => ok(r.url.searchParams.get('count') === 'only' ? { items: [], nextCursor: null, totals: [TOTALS.totals[0]], collectedMonth: '2026-12' } : { items: [document(1)], nextCursor: null });
-    setup(undefined, { routes: { 'GET /v1/income/amounts': rows } });
+    setup(() => ok({ items: [document(1)], nextCursor: null, rowTotals: [TOTALS[0]] }));
     await screen.findByTestId('income-totals');
     expect(screen.queryByRole('combobox', { name: 'Currency' })).toBeNull();
   });

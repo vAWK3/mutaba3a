@@ -17828,6 +17828,8 @@ export interface paths {
                     notSent?: "true" | "false";
                     /** @description Only with `list=full`: adds `totals`. Since 1.594.0-mut2539. */
                     totals?: "true";
+                    /** @description Only with `list=full`: adds `rowTotals` to the first page. Since 1.623.0-mut2616. */
+                    rowTotals?: "true";
                     customerId?: string;
                     /** @description MUT-664 */
                     currency?: components["schemas"]["Currency"] & unknown;
@@ -96586,6 +96588,8 @@ export interface components {
             totals?: components["schemas"]["IncomeTotals"][];
             /** @description YYYY-MM, with `totals`. */
             collectedMonth?: string;
+            /** @description Only with `rowTotals=true` and no cursor: the total of every row the filters and the search keep, all pages, one per currency; empty with no rows. Each row adds what it leads with: what is left to collect under `state=unpaid` or `overdue`, else its amount less the credit notes on it. Since 1.623.0-mut2616. */
+            rowTotals?: components["schemas"]["IncomeRowTotal"][];
         };
         IncomeAmountItem: {
             /** @enum {string} */
@@ -97162,6 +97166,11 @@ export interface components {
             late: string;
             /** @description Received in `collectedMonth`. */
             collected: string;
+        };
+        IncomeRowTotal: {
+            currency: components["schemas"]["Currency"];
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
         };
         BooksCheckRunResponse: {
             run: components["schemas"]["BooksCheckRun"];

@@ -1584,6 +1584,7 @@
     },
     "moneyPages": {
       "copies": "نسخ من برنامج آخر",
+      "total": "المجموع",
       "totals": "المجاميع",
       "toCollectState": "للتحصيل",
       "collected": "محصَّل",
@@ -1600,10 +1601,7 @@
       "type": "النوع",
       "project": "المشروع",
       "external": "من برنامج آخر",
-      "toCollect": "للتحصيل",
-      "late": "متأخر",
       "lateFilter": "متأخر",
-      "collectedIn": "حُصّل في {month}",
       "toPay": "للدفع",
       "spentIn": "أُنفق في {month}",
       "notInvoiced": "لم تُصدر فاتورته بعد",
