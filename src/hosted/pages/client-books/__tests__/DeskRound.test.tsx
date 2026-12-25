@@ -113,6 +113,26 @@ describe('the VAT period in the client’s book', () => {
     for (const read of reads) expect(read.url.search).toMatch(/2026-09-01.*2026-11-01/);
   });
 
+  it('MUT-2527: an older period handed over late is taken first, then the latest shows', async () => {
+    const OLD = '2026-B2';
+    const late = period('CLIENT_DONE', { periodKey: OLD, firstMonth: 3, lastMonth: 4, startDate: '2026-03-01', endDate: '2026-04-30' });
+    let taken = false;
+    const { user, api } = portal(`/client-books/${BAKERY}`, {
+      routes: {
+        'GET /v1/clients/vat-periods': () => ok({ items: [{ ...vat(BAKERY, 'OPEN'), handedOver: taken ? [] : [late] }] }),
+        [`GET /v1/clients/${BAKERY}/vat-periods/${OLD}/missing-receipts`]: () => ok({ count: 0 }),
+        [`POST /v1/clients/${BAKERY}/vat-periods/${OLD}/review`]: () => {
+          taken = true;
+          return ok({ ...late, state: 'CONFIRMED' });
+        },
+      },
+    });
+    expect(await strip()).toHaveTextContent('VAT · Mar – Apr 2026');
+    await user.click(await confirmButton('Confirm'));
+    await waitFor(async () => expect(await strip()).toHaveTextContent('VAT · Sep – Oct 2026'));
+    expect(api.calls.filter((c) => c.url.pathname.endsWith('/review'))).toHaveLength(1);
+  });
+
   it('keeps a period named in the address', async () => {
     const { api } = portal(`/client-books/${BAKERY}?preset=custom&from=2026-07&to=2026-07`);
     await strip();

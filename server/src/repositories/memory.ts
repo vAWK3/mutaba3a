@@ -2186,12 +2186,8 @@ export class MemoryLedgerStore implements LedgerStore {
       const r = this.vatRecords.get(`${organizationId}|${periodKey}`);
       return r ? { ...r } : null;
     },
-    confirmedOf: async (organizationIds) => {
-      const wanted = new Set(organizationIds);
-      const out = new Map<string, VatPeriodRecord[]>();
-      for (const r of this.vatRecords.values()) if (wanted.has(r.organizationId) && r.state === 'CONFIRMED') out.set(r.organizationId, [...(out.get(r.organizationId) ?? []), { ...r }]);
-      return out;
-    },
+    confirmedOf: async (organizationIds) => this.vatRecordsIn(organizationIds, 'CONFIRMED'),
+    handedOverOf: async (organizationIds) => this.vatRecordsIn(organizationIds, 'CLIENT_DONE'),
     recordsOf: async (organizationId) => [...this.vatRecords.values()].filter((r) => r.organizationId === organizationId).map((r) => ({ ...r })),
     latestOf: async (organizationIds, options) => {
       const wanted = new Set(organizationIds);
@@ -2238,6 +2234,13 @@ export class MemoryLedgerStore implements LedgerStore {
       if (r) r.followUpSentAt = at;
     },
   };
+
+  private vatRecordsIn(organizationIds: readonly string[], state: VatPeriodRecord['state']): Map<string, VatPeriodRecord[]> {
+    const wanted = new Set(organizationIds);
+    const out = new Map<string, VatPeriodRecord[]>();
+    for (const r of this.vatRecords.values()) if (wanted.has(r.organizationId) && r.state === state) out.set(r.organizationId, [...(out.get(r.organizationId) ?? []), { ...r }]);
+    return out;
+  }
 
   /** MUT-1002 (ADR-385). */
   readonly dailyCheckin: DailyCheckinRepository = {

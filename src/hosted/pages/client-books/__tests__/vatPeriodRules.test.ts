@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientVat, VatPeriodView } from '../vatPeriodRules';
-import { allVatConfirmed, canReview, canSayDone, clientVatVisible, deskStatusOf, filingCounts, lastFiledWords, matchesFiling, matchesVatFilter, vatDueWords, vatFilterCounts, vatPeriodWords, VAT_CONFIRMED_SHOWN_DAYS } from '../vatPeriodRules';
+import { allVatConfirmed, canReview, canSayDone, clientVatVisible, deskStatusOf, filingCounts, lastFiledWords, matchesFiling, matchesVatFilter, toTakeFirst, vatDueWords, vatFilterCounts, vatPeriodWords, VAT_CONFIRMED_SHOWN_DAYS } from '../vatPeriodRules';
 
 /** MUT-783: the VAT period rules, pure. */
 const period = (over: Partial<VatPeriodView> = {}): VatPeriodView => ({
@@ -8,6 +8,16 @@ const period = (over: Partial<VatPeriodView> = {}): VatPeriodView => ({
   state: 'OPEN', note: null, announcedAt: '2026-11-01T06:00:00.000Z', doneAt: null, ...over,
 });
 const item = (profileId: string, p: VatPeriodView | null): ClientVat => ({ profileId, kind: p ? p.kind : 'NONE', chosenKind: null, period: p });
+
+describe('toTakeFirst (MUT-2527)', () => {
+  it('puts the oldest period handed over late before the latest one, and leaves the rest alone', () => {
+    const late = period({ periodKey: '2026-B2', firstMonth: 3, lastMonth: 4, state: 'CLIENT_DONE' });
+    const latest = item('a', period());
+    expect(toTakeFirst({ ...latest, handedOver: [late] }).period).toBe(late);
+    expect(toTakeFirst({ ...latest, handedOver: [] })).toEqual({ ...latest, handedOver: [] });
+    expect(toTakeFirst(latest)).toBe(latest);
+  });
+});
 
 describe('vatPeriodWords', () => {
   it('names two months, one month and the year', () => {

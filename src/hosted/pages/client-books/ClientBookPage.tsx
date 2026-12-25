@@ -33,7 +33,7 @@ import { trackBookPanelOpened } from '../../analytics/clientBookAnalytics';
 import { ClientBookPanel } from './ClientBookPanel';
 import { ClientPeriodStrip } from './ClientPeriodStrip';
 import { wholeDeskOrder } from './deskRules';
-import { vatPeriodSearch } from './vatPeriodRules';
+import { toTakeFirst, vatPeriodSearch } from './vatPeriodRules';
 import { useBooksCheckAccess } from '../../data/booksCheckQueries';
 import { ExpenseDrawer } from '../../components/ExpenseDrawer';
 import { AddClientDrawer } from '../../components/AddClientDrawer';
@@ -186,7 +186,11 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   const vatOffer = vatPeriods.data?.items.find((item) => item.profileId === profileId)?.vatDetailed ?? null;
   // MUT-1288: the books open on the last ended VAT period until a period is chosen; the rest of the book on this month.
   const periodChosen = Boolean(search.preset || search.from || search.to);
-  const vatItem = vatPeriods.data?.items.find((item) => item.profileId === profileId);
+  const vatItemOf = (id: string) => {
+    const item = vatPeriods.data?.items.find((one) => one.profileId === id);
+    return item && toTakeFirst(item);
+  };
+  const vatItem = vatItemOf(profileId);
   const period = periodChosen ? periodOf(search, current) : showLedger ? ledgerPeriod(vatOffer, current) : nav && vatItem?.period ? periodOf(vatPeriodSearch(vatItem.period), current) : periodOf(search, current);
   // MUT-1173: the Documents zip of a period too large to stream is prepared in the background, per client and period.
   const documentsJob = useDocumentsZipJob(profileId, { from: period.from, to: period.to }, language, 'client_books');
@@ -265,7 +269,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
     void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, panel }), resetScroll: false } as never);
   };
   const closePanel = () => void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, panel: undefined }), replace: true, resetScroll: false } as never);
-  const nextId = nav ? nextToConfirm(order, profileId, (id) => vatPeriods.data?.items.find((item) => item.profileId === id)?.period?.state) : null;
+  const nextId = nav ? nextToConfirm(order, profileId, (id) => vatItemOf(id)?.period?.state) : null;
   const goNext = (id: string) => {
     setBookTravel(travelSide('next', direction));
     setLastBook(id);

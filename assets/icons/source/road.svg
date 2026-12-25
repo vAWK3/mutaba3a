@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path id="edge-left" d="M3 21L9 3"/>
+  <path id="edge-right" d="M21 21L15 3"/>
+  <path id="lane" d="M12 4v1.5M12 18.500v1.5"/>
+  <circle id="nuqta" cx="12" cy="12" r="2.25" fill="currentColor" stroke="none"/>
+</svg>

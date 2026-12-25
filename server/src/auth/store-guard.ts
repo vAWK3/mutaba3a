@@ -1529,6 +1529,7 @@ export const STORE_ACCESS: StoreAccess = {
     viewsOf: 'sessionOnly',
     latestOf: 'sessionOnly',
     confirmedOf: 'sessionOnly',
+    handedOverOf: 'sessionOnly',
     markDone: 'sessionOnly',
     review: 'sessionOnly',
     markFollowUpSent: 'operator',

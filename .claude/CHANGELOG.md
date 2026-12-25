@@ -4,7 +4,7 @@
 - Added: suggestions from three full months of logged entries, each with what it is based on; costs once a year to tick, by country, without amounts. One put away, or whose item was removed, stays away.
 - Added: `thisMonth.logged`, what was really logged for an item this month, so a plan never counts both.
 - Added (MUT-2463, ADR-778): `GET /v1/year-outlook`: the 12 months after this one, what each needs and leaves, the income the year needs, tight months with their causes, what an owner should take each month, and ranges with reasons where history is short or patchy.
-- Setting: `YOUR_YEAR` / Terraform `your_year`, false; `your_year` in `/v1/me`. Migration `20261225050000_mut2462_regular_items`, additive. API 1.615.0-mut2463. Records file format 51.
+- Setting: `YOUR_YEAR` / Terraform `your_year`, false; `your_year` in `/v1/me`. Migration `20261225050000_mut2462_regular_items`, additive. API 1.616.0-mut2463. Records file format 51.
 - Files: server/src/regular-items/**, server/src/routes/{regular-items,own-you,savings-goals}.ts, server/src/repositories/{memory,prisma}-regular-items.ts, server/src/budgets/{suggest,read}.ts.
 
 ## 2026-12-25 - You's Home opens on the goal (MUT-2455 piece 3, epic MUT-2445, ADR-775), behind `portal_nav` and `savings_goals`
@@ -16,6 +16,25 @@
 - `FiguresReveal`'s `Reveal` takes any figures; the business Home is unchanged.
 - QA `portal.goals.home` written, not run.
 - Files: src/hosted/pages/home/you/**, src/hosted/pages/home/business/FiguresReveal.tsx, src/hosted/pages/views/HomePage.tsx, server/src/savings-goals/plan.ts, server/src/routes/savings-goals.ts, server/src/issuing/quote-rounds.ts.
+
+## 2026-12-25 - The phone navigation words are approved; `road` icon mirrored (MUT-2510, epic MUT-2509)
+- Why: Basel approved the words with the recommended choices (inbox `mut-2510-1224191323`), acceptance criterion 5.
+- Glossary: the phone navigation rows are approved; `your-year` in Hebrew is השנה שלי.
+- Added: the `road` icon (Your year on You's bar, MUT-2511), byte-identical from the phone repo.
+- Files: `docs/i18n/glossary.{md,json}`, `assets/icons/source/road.svg`, `src/components/icons/generated/{RoadIcon.tsx,index.ts}`.
+
+## 2026-12-25 - A month handed over late reaches the accountant's lists (MUT-2527 server part, epic MUT-2509)
+- Why: the accountant's lists showed only each client's latest period, so an older month handed over late (MUT-2519) reached them by mail and push only.
+- Added: `GET /v1/clients/vat-periods` items gain `handedOver` (every earlier period waiting to be taken, oldest first); `GET /v1/clients/waiting` `vat_ready` lists each period handed over, first sent first; `canRecordIncome` on the client rows (`/v1/me`, `GET /v1/clients`): false for a book Malafat feeds.
+- Portal: a client's book shows an older handed-over period first; its strip, drawer and Confirm use that period's key.
+- API 1.615.0-mut2527, additive. No migration, no flag. Analytics 2.292.0: `waiting_filter_changed` and `waiting_item_finished` take the filters `vat` and `clients`.
+- Files: `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/routes/vat-periods.ts`, `server/src/waiting/desk-sources.ts`, `server/src/accountants/grants.ts`, `src/hosted/pages/client-books/*`.
+
+## 2026-12-25 - Two endings for the phone's approval loop (MUT-2526 server part, epic MUT-2509)
+- Why: the phone ends Send for approval and a cleared approval run with a short line, counted as moments.
+- Added: catalog 1.22.0 `notice.expense_sent`, `notice.approvals_cleared` (phone, in the sheet, never interrupting). Analytics 2.291.0: both ids on `moment_shown` and `moment_answered`.
+- No API change, no migration.
+- Files: server/src/moments/{catalog.json,catalog.ts}, docs/analytics/events.json, the two pin tests.
 
 ## 2026-12-25 - Goals on the portal (MUT-2461, epic MUT-2445, ADR-776), behind `portal_nav` and `savings_goals`
 - Why: You can save for something on the phone's build and not on the portal; both turn on together.
