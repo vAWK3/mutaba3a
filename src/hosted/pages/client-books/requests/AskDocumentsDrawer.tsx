@@ -9,14 +9,16 @@ import { Drawer } from '../../../components/Drawer';
 import { Skeleton, Unreachable } from '../../../components/QueryView';
 import { useToast } from '../../../components/Toast';
 import { useAttemptKey } from '../../../data/attemptKey';
-import { useRefetchRequests, useRequestOptions } from '../../../data/requestQueries';
+import { useMonthRefused, useRefetchRequests, useRequestOptions, useRequestUsage } from '../../../data/requestQueries';
 import { LinkAndCode } from './LinkAndCode';
+import { BiggerPlan, MonthBanner, MonthUsedUp } from './MonthLimit';
 import { Problem } from './Problem';
-import { askBody, askValid, choiceNamed, choicesOf, NAME_MAX, requestProblem, typedKey } from './requestRules';
+import { askBody, askValid, biggerPlanUrl, choiceNamed, choicesOf, leftThisMonth, monthRefusal, NAME_MAX, requestProblem, typedKey, usedUp, type Month, type MonthRefusal } from './requestRules';
 
 /**
  * MUT-1850 (Basel 2026-12-25, side A): what to ask a client for and how it reaches them. By email Makhzan sends it; by
- * link and code the two are shown once, here, to pass on.
+ * link and code the two are shown once, here, to pass on. MUT-2591 (side A): how many requests are left this month; when
+ * they are used up it says so in place of the form, or beside it once something was typed.
  */
 interface Props {
   client: AccountantClientWithStats;
@@ -28,7 +30,8 @@ interface Props {
 export function AskDocumentsDrawer({ client, onClose, onMade }: Props) {
   const { t } = useLanguage();
   const options = useRequestOptions(client.profileId, true);
-  if (options.data?.canSend) return <AskForm client={client} options={options.data} onClose={onClose} onMade={onMade} />;
+  const month = useRequestUsage(client.profileId);
+  if (options.data?.canSend) return <AskForm client={client} options={options.data} month={month.data} onClose={onClose} onMade={onMade} />;
   return (
     <Drawer title={t('hosted.docRequests.ask')} onClose={onClose} closeLabel={t('common.close')}>
       {options.isError ? <Unreachable onRetry={() => void options.refetch()} /> : options.isPending ? <Skeleton rows={6} /> : <Problem code="off" />}
@@ -36,11 +39,12 @@ export function AskDocumentsDrawer({ client, onClose, onMade }: Props) {
   );
 }
 
-function AskForm({ client, options, onClose, onMade }: Props & { options: DocumentRequestOptions }) {
+function AskForm({ client, options, month, onClose, onMade }: Props & { options: DocumentRequestOptions; month: Month }) {
   const { t, language } = useLanguage();
   const ids = useId();
   const showToast = useToast();
   const refetch = useRefetchRequests(client.profileId);
+  const monthRefused = useMonthRefused(client.profileId);
   const attempt = useAttemptKey();
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [added, setAdded] = useState<string[]>([]);
@@ -52,6 +56,7 @@ function AskForm({ client, options, onClose, onMade }: Props & { options: Docume
   const [askName] = useState(() => name === '');
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [refused, setRefused] = useState<MonthRefusal | null>(null);
   const [made, setMade] = useState<{ requestId: string; link: DocumentRequestLink } | null>(null);
   const open = useRef(true);
   useEffect(() => {
@@ -60,6 +65,13 @@ function AskForm({ client, options, onClose, onMade }: Props & { options: Docume
       open.current = false;
     };
   }, []);
+
+  // Send goes while it sends and when the month is full, and a plan button goes when it isn't: the keyboard stays in the drawer.
+  const full = usedUp(month);
+  const whoRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (document.activeElement === document.body) whoRef.current?.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
+  }, [sending, full]);
 
   const phone = options.recipient.phone ?? client.contactPhone ?? client.ownerPhone ?? null;
   if (made) {
@@ -105,6 +117,7 @@ function AskForm({ client, options, onClose, onMade }: Props & { options: Docume
     if (!askValid(form) || sending) return;
     const body = askBody(form);
     setProblem(null);
+    setRefused(null);
     setSending(true);
     try {
       const request = await api.askForDocuments(client.profileId, body, attempt.keyFor(body));
@@ -124,6 +137,12 @@ function AskForm({ client, options, onClose, onMade }: Props & { options: Docume
         if (open.current) onMade(request.id);
       }
     } catch (error) {
+      const refusal = monthRefusal(error);
+      if (refusal) {
+        setRefused(refusal);
+        monthRefused(refusal);
+        return;
+      }
       const code = requestProblem(error);
       setProblem(code);
       if (code === 'typeGone' || code === 'off') void refetch();
@@ -132,27 +151,60 @@ function AskForm({ client, options, onClose, onMade }: Props & { options: Docume
     }
   };
 
+  const who = (
+    <div ref={whoRef} className="hp-req-month">
+      <p className="hp-muted">
+        <bdi dir="auto">{client.name}</bdi>
+        {name && !askName && (
+          <>
+            {' · '}
+            <bdi dir="auto">{name}</bdi>
+          </>
+        )}
+      </p>
+      {month && !usedUp(month) && (
+        <p className="hp-muted" data-testid="request-month-left">
+          {t('hosted.docRequests.month.left', { n: String(leftThisMonth(month)) })}
+        </p>
+      )}
+    </div>
+  );
+  const planUrl = biggerPlanUrl(month);
+  // Nothing typed yet: the form gives way. Otherwise it stays, whichever came first, the typing or the number.
+  const untouched = ticked.size === 0 && added.length === 0 && typed === '' && dueOn === '' && byEmail && email === (options.recipient.email ?? '') && (!askName || name === '');
+  if (full && untouched) {
+    return (
+      <Drawer title={t('hosted.docRequests.ask')} onClose={onClose} closeLabel={t('common.close')} footer={planUrl ? <BiggerPlan url={planUrl} /> : undefined}>
+        <div className="hp-req-form">
+          {who}
+          <MonthUsedUp nextMonthStartsOn={month.nextMonthStartsOn} />
+        </div>
+      </Drawer>
+    );
+  }
+  // Refused, and the month can't be read: what the refusal said is all there is, and Send stays to try again.
+  const said = full ? month : month ? null : refused;
+
   return (
     <Drawer
       title={t('hosted.docRequests.ask')}
       onClose={onClose}
       closeLabel={t('common.close')}
       footer={
-        <Button type="button" className="hp-req-main" disabled={!askValid(form)} isLoading={sending} onClick={() => void send()} data-testid="request-send">
-          {t(byEmail ? 'hosted.docRequests.send' : 'hosted.docRequests.createLink')}
-        </Button>
+        <>
+          {said && !sending && <MonthBanner nextMonthStartsOn={said.nextMonthStartsOn} refused={refused !== null} />}
+          {full && !sending ? (
+            planUrl && <BiggerPlan url={planUrl} />
+          ) : (
+            <Button type="button" className="hp-req-main" disabled={!askValid(form)} isLoading={sending} onClick={() => void send()} data-testid="request-send">
+              {t(byEmail ? 'hosted.docRequests.send' : 'hosted.docRequests.createLink')}
+            </Button>
+          )}
+        </>
       }
     >
       <div className="hp-req-form">
-        <p className="hp-muted">
-          <bdi dir="auto">{client.name}</bdi>
-          {name && !askName && (
-            <>
-              {' · '}
-              <bdi dir="auto">{name}</bdi>
-            </>
-          )}
-        </p>
+        {who}
         <Problem code={problem} />
         <fieldset className="hp-req-ticks">
           <legend className="sr-only">{t('hosted.docRequests.documents')}</legend>

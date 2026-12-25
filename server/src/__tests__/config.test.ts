@@ -1200,6 +1200,12 @@ describe('loadConfig: Makhzan (MUT-2398)', () => {
     expect(wrong).not.toThrow(/only-the-secret-part/);
   });
 
+  it('knows where Makhzan’s pages are, over https on production (MUT-2591)', () => {
+    expect(loadConfig(base).MAKHZAN_PAGES_URL).toBe('https://makhzan.brmajiyat.com');
+    expect(loadConfig({ ...base, MAKHZAN_PAGES_URL: 'http://localhost:5183' }).MAKHZAN_PAGES_URL).toBe('http://localhost:5183');
+    expect(() => loadConfig({ ...base, NODE_ENV: 'production', MAKHZAN_PAGES_URL: 'http://localhost:5183' })).toThrow(/MAKHZAN_PAGES_URL: .*https only on production/);
+  });
+
   it('speaks plain http to a local Makhzan only', () => {
     const local = { ...base, ...makhzan, MAKHZAN_URL: 'http://127.0.0.1:8798' };
     expect(loadConfig(local).MAKHZAN_URL).toBe(local.MAKHZAN_URL);

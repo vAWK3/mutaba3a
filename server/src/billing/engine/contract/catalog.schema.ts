@@ -12,6 +12,8 @@ const lineId = z.string().regex(/^(mtb3a|malafat|mthool|makhzan)\.[a-z][a-z0-9_]
 export const priceSchema = z.strictObject({
   currency: z.string().regex(/^[A-Z]{3}$/),
   amountMinor: z.int().min(0),
+  /** Charged instead in an organization's first year with a plan of the app. */
+  firstYearMinor: z.int().min(0).optional(),
   interval: z.enum(INTERVALS),
   from: day,
   /** The last day it is offered. Whoever subscribed inside the row keeps it. */
@@ -58,6 +60,8 @@ export const catalogSchema = z
         // Units are counted by closed month, so there is no yearly per-unit price.
         if (l.kind === 'per_unit' && l.prices.some((p) => p.interval === 'year')) issue(`${l.line}: a per-unit price is monthly`);
         for (const p of l.prices) if (p.to !== undefined && p.to < p.from) issue(`${l.line}: a price ends before it starts`);
+        if (!l.plan && l.prices.some((p) => p.firstYearMinor !== undefined)) issue(`${l.line}: only a plan has a first-year price`);
+        for (const p of l.prices) if (p.firstYearMinor !== undefined && p.firstYearMinor >= p.amountMinor) issue(`${l.line}: a first-year price is lower than the price`);
         if (overlaps(l)) issue(`${l.line}: two prices in one currency and interval overlap`);
         for (const other of [...(l.includes ?? []), ...(l.requires ?? [])]) if (!ids.has(other)) issue(`${l.line} names ${other}, which is not in the catalog`);
       }

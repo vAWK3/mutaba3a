@@ -7333,6 +7333,11 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - `server/src/__tests__/routes-document-requests.test.ts`: `doc_request_sent` once, `doc_request_completed` on the webhook, on opening, and after a lost answer.
 - release-qa: `portal.document-requests.ask-email|ask-link|follow|desk`, on `qa/support/documentRequestsStub.ts`.
 
+## MUT-2591: Makhzan's monthly limit (2026-12-25)
+- `server/src/makhzan/__tests__/client.test.ts`: the month, a plan page at another address, a refusal's numbers. `routes-document-requests.test.ts`: no limit, some left, used up, refused and the same key after a bigger plan, Makhzan silent, an older one, not the owner, a foreign plan page, earlier requests still working.
+- Portal: `Requests.test.tsx` (each drawer state, coming back to the tab, Arabic and Hebrew), `requestRules.test.ts`.
+- release-qa: `portal.document-requests.monthly-limit|monthly-limit-colleague`.
+
 ## MUT-2523: invoice copies arrive, server part (2026-12-25, ADR-781)
 - `server/src/__tests__/routes-invoice-arrivals.test.ts`: ten mails in a minute are one notification and one row, an hour apart two, nothing for an upload, the phone's `invoices` header, the three languages, the `invoice_copy` source with `/v1/review` unchanged.
 - Portal: `WaitingPage.test.tsx` (the Invoices group opens in To review), `notificationRules.test.ts`.
@@ -7344,4 +7349,5 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - `server/src/billing/engine/contract/__tests__/conformance.ts` is the platform's own suite, vendored: it runs over HTTP on the memory store (`conformance.test.ts`) and on Postgres (`prisma-engine.test.ts`, `test:db`).
 - `service.test.ts`: a lost answer, a crash after the money was taken, a held bill, a refused card, keys, another customer's card page. `stripe-collector.test.ts`: Stripe's SDK over a fake network; a lost answer at each step still pays once. `events.test.ts`: signature, retry, a service that is down. `facts.test.ts`: what a person's plan covers, and MTB3A's gates.
 - `server/src/__tests__/routes-billing-engine.test.ts`: the switch off and on, the job, the front door, the catalog's keys.
+- The first-year price is in the vendored suite (`a first-year price`): its last day through plan changes and restarts, monthly and yearly, and what a preview says of it.
 - Not covered: Stripe itself (test mode, before the switch is turned on).

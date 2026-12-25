@@ -82851,7 +82851,7 @@ export interface paths {
         put?: never;
         /**
          * Ask a client for documents
-         * @description Makhzan makes the request and, when `recipient.email` is given, emails the client. Without an email, call `…/link` next for the link and the code to pass on. Needs a grant that writes and Makhzan on for the office (409 CONFLICT reason REQUESTS_OFF). 409 reason TYPE_NOT_OFFERED: a saved type was removed; read the options again. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398.
+         * @description Makhzan makes the request and, when `recipient.email` is given, emails the client. Without an email, call `…/link` next for the link and the code to pass on. Needs a grant that writes and Makhzan on for the office (409 CONFLICT reason REQUESTS_OFF). 409 reason TYPE_NOT_OFFERED: a saved type was removed; read the options again. 409 reason MONTHLY_LIMIT, with `used`, `limit` and `nextMonthStartsOn` (since 1.622.0-mut2591): the office’s Makhzan requests this month are used up; the same key works after a bigger plan or in the next month. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398.
          */
         post: {
             parameters: {
@@ -82895,7 +82895,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason REQUESTS_OFF, TYPE_NOT_OFFERED or TYPE_LIST_FULL */
+                /** @description CONFLICT, details.reason REQUESTS_OFF, TYPE_NOT_OFFERED, TYPE_LIST_FULL or MONTHLY_LIMIT */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -82969,6 +82969,63 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["DocumentRequestOptions"];
                     };
+                };
+                /** @description Not one of your office’s clients, not a request of your office, or Makhzan is not connected on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/document-requests/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many of your office’s Makhzan requests are left this month
+         * @description Asked of Makhzan each time; the count is the office’s, over all its clients. 204: nothing to show, because Makhzan limits nobody, did not answer or is not on for the office, or this grant only reads. MUT-2591. Additive since 1.622.0-mut2591.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description This month */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentRequestUsage"];
+                    };
+                };
+                /** @description Nothing to show */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Not one of your office’s clients, not a request of your office, or Makhzan is not connected on this server */
                 404: {
@@ -113126,6 +113183,17 @@ export interface components {
             }[] | null;
             /** @description Makhzan’s page where types are renamed and removed; only for who it lets in. */
             manageUrl: string | null;
+        };
+        DocumentRequestUsage: {
+            used: number;
+            /** @description Requests a month. The office’s, over all its clients. */
+            limit: number;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            nextMonthStartsOn: string;
+            /** @description Makhzan’s plan page, to open in a new tab; only with `mayChange`. Null: there is nothing bigger to offer, or no page. */
+            planUrl: string | null;
+            /** @description This person owns the office, so may change its Makhzan plan. */
+            mayChange: boolean;
         };
         DocumentRequest: {
             /** Format: uuid */

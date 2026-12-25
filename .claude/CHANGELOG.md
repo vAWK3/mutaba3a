@@ -4,6 +4,21 @@
 - QA `portal.business-cap.included-account` written, not run.
 - Files: src/hosted/{data,components,shell,i18n}/**, qa/**.
 
+## 2026-12-25 - Makhzan's monthly limit where a request is made (MUT-2591, ADR-774; design MAKH-73, side A)
+- Why: Makhzan counts an office's requests by month and can refuse one over its plan. MTB3A showed only a general failure.
+- Added: the ask drawer says how many requests are left this month. When they are used up it says so with the day the next month starts: in place of the form, or above the button with the form kept once something was typed. The office's owner gets a link to Makhzan's plan page in a new tab; nobody else does. The number is read again when the tab comes back to the front.
+- Added: `GET /v1/clients/{profileId}/document-requests/usage` (204 = nothing to show: no limit, no answer, an older Makhzan, not on for the office, read-only). Asking answers 409 `CONFLICT`, reason `MONTHLY_LIMIT`, with `used`, `limit`, `nextMonthStartsOn`; its Idempotency-Key is released, so the same request goes out once there is room.
+- Setting: `MAKHZAN_PAGES_URL`, default `https://makhzan.brmajiyat.com`: a plan page anywhere else is dropped. `MAKHZAN_URL` is the API's own address and serves no pages.
+- No Makhzan plan or price is shown in MTB3A, and nothing in MTB3A's plans says its requests are included (checked).
+- API 1.622.0-mut2591. No migration, no flag: nothing shows until Makhzan's own `MONTHLY_LIMIT` is on. `schema.d.ts` also catches up on MUT-2571's job route.
+- Files: `server/src/{makhzan/{client,contract},routes/document-requests,idempotency,config,index}.ts`, `src/hosted/pages/client-books/requests/{AskDocumentsDrawer,MonthLimit}.tsx`, `requestRules.ts`, `src/hosted/data/requestQueries.ts`, `src/hosted/i18n/*.json`, `qa/**`.
+
+## 2026-12-25 - Barmajiyat's billing engine: a lower price in the first year (MUT-2571, BAR-207, ADR-784 d11)
+- Why: Makhzan's plans are 20% off in a business's first year (Basel).
+- Changed: contract 0.7.0. A price row may have `firstYearMinor`; a line and a preview answer `later`, the first charge at the full price. Makhzan's prices are up, to cover signatures. ADR-786 d3: no tax outside Israel (Basel).
+- No migration: the day the year began is in the organization's stored state. Off, as the engine is.
+- Files: `server/src/billing/engine/{ledger.ts,prisma-store.ts,contract/**}`.
+
 ## 2026-12-25 - "Receipts read" opens the receipt (MUT-2606, ADR-788)
 - Why: every "Receipts read" row in the bell closed the panel and did nothing: the push was sent with no profile, so the row had nowhere to go.
 - Fixed: the push names the profile (and the receipt). The bell resolves each row from its event key when read, so rows already stored work too: one receipt opens it, several waiting of an upload batch open the list, a deleted one reads "Receipt deleted". Additive `target.receiptId` / `target.deleted`. API 1.621.0-mut2606. No migration.

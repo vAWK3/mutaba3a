@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { z } from 'zod';
-import { MakhzanLinkSchema, MakhzanRequestSchema, MakhzanTypeSchema, MakhzanTypesSchema, type MakhzanActor, type MakhzanLink, type MakhzanRequest, type NewRequest } from './contract.js';
+import { MakhzanLinkSchema, MakhzanRequestSchema, MakhzanTypeSchema, MakhzanTypesSchema, MakhzanUsageSchema, type MakhzanActor, type MakhzanLink, type MakhzanRequest, type MakhzanUsage, type NewRequest } from './contract.js';
 
 /**
  * MUT-2398: MTB3A's client for Makhzan, server to server, acting for the business that asks (`orgId`, an office's profile
@@ -13,7 +13,7 @@ export class MakhzanRefused extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
-    readonly details: { retryAfterSeconds?: number; max?: number } = {},
+    readonly details: { retryAfterSeconds?: number; max?: number; used?: number; limit?: number; nextMonthStartsOn?: string } = {},
   ) {
     super(`Makhzan refused: ${code}`);
     this.name = 'MakhzanRefused';
@@ -47,12 +47,16 @@ export interface MakhzanClient {
   file(orgId: string, id: string, itemId: string): Promise<MakhzanFile>;
   documentTypes(orgId: string): Promise<z.infer<typeof MakhzanTypesSchema>>;
   addDocumentType(orgId: string, name: string): Promise<z.infer<typeof MakhzanTypeSchema>>;
+  /** MUT-2591: this month's requests. An older Makhzan has no such route and refuses with 404. */
+  usage(orgId: string): Promise<MakhzanUsage & { planUrl: string | null }>;
 }
 
 export interface MakhzanConfig {
   baseUrl: string;
   /** `mtb3a.<secret>`, as Makhzan gives it. Never logged. */
   serviceKey: string;
+  /** Where Makhzan's pages are, when not at `baseUrl` (production serves them apart). A plan page anywhere else is dropped. */
+  pagesUrl?: string;
   fetch?: typeof globalThis.fetch;
   timeoutMs?: number;
   fileTimeoutMs?: number;
@@ -69,6 +73,8 @@ const idOf = (value: string): string => {
   if (!UUID.test(value)) throw new MakhzanUnavailable('bad_id');
   return value;
 };
+const count = (value: unknown): number | undefined => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined);
+const day = (value: unknown): string | undefined => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined);
 const positive = (value: unknown): number | undefined => (typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined);
 
 /** The body, or null past `max` bytes: read as it arrives, so an endless answer is dropped at the cap. */
@@ -98,6 +104,7 @@ async function readCapped(res: Response, max: number): Promise<Uint8Array | null
 export function createMakhzanClient(config: MakhzanConfig): MakhzanClient {
   const doFetch = config.fetch ?? globalThis.fetch;
   const origin = new URL(config.baseUrl).origin;
+  const pagesOrigin = new URL(config.pagesUrl ?? config.baseUrl).origin;
   const timeoutMs = config.timeoutMs ?? TIMEOUT_MS;
 
   interface Call {
@@ -143,7 +150,16 @@ export function createMakhzanClient(config: MakhzanConfig): MakhzanClient {
     const nested = (typeof error.details === 'object' && error.details !== null ? error.details : {}) as Record<string, unknown>;
     const retryAfterSeconds = positive(error.retryAfterSeconds) ?? positive(nested.retryAfterSeconds);
     const max = positive(error.max) ?? positive(nested.max);
-    return new MakhzanRefused(res.status, code, { ...(retryAfterSeconds ? { retryAfterSeconds } : {}), ...(max ? { max } : {}) });
+    const used = count(error.used) ?? count(nested.used);
+    const limit = count(error.limit) ?? count(nested.limit);
+    const nextMonthStartsOn = day(error.nextMonthStartsOn) ?? day(nested.nextMonthStartsOn);
+    return new MakhzanRefused(res.status, code, {
+      ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+      ...(max ? { max } : {}),
+      ...(used === undefined ? {} : { used }),
+      ...(limit === undefined ? {} : { limit }),
+      ...(nextMonthStartsOn ? { nextMonthStartsOn } : {}),
+    });
   }
 
   function jsonOf(bytes: Uint8Array | null): unknown {
@@ -163,6 +179,8 @@ export function createMakhzanClient(config: MakhzanConfig): MakhzanClient {
 
   /** An address a person is sent to: https, but for a local Makhzan. */
   const openable = (url: string): boolean => new URL(url).protocol === 'https:' || (origin.startsWith('http:') && new URL(url).protocol === 'http:');
+  /** Makhzan's own page, or nothing: https (http only where the pages are configured so, on a local Makhzan). */
+  const ownPage = (url: string | null | undefined): string | null => (url && URL.canParse(url) && new URL(url).origin === pagesOrigin ? url : null);
   const requests = (orgId: string) => `${idOf(orgId)}/requests`;
   const one = (orgId: string, id: string) => `${requests(orgId)}/${idOf(id)}`;
 
@@ -188,6 +206,10 @@ export function createMakhzanClient(config: MakhzanConfig): MakhzanClient {
     async documentTypes(orgId) {
       const list = await json(MakhzanTypesSchema, `${idOf(orgId)}/document-types`);
       return { ...list, manageUrl: list.manageUrl && openable(list.manageUrl) ? list.manageUrl : null };
+    },
+    async usage(orgId) {
+      const usage = await json(MakhzanUsageSchema, `${idOf(orgId)}/usage`);
+      return { ...usage, planUrl: ownPage(usage.planUrl) };
     },
     addDocumentType: async (orgId, name) => json(MakhzanTypeSchema, `${idOf(orgId)}/document-types`, { method: 'POST', body: { name } }),
   };

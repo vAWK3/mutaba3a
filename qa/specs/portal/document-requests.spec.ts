@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { ClientBooksApi, RANA, STUDIO } from '../../support/clientBooksApi';
-import { arrived, DocumentRequestsStub, MAKHZAN_CODE, MAKHZAN_LINK, type StubRequest } from '../../support/documentRequestsStub';
+import { arrived, DocumentRequestsStub, MAKHZAN_CODE, MAKHZAN_LINK, MAKHZAN_PLAN, type StubRequest } from '../../support/documentRequestsStub';
 
 /** MUT-1850: the accountant's side of document requests, with a stand-in for Makhzan behind the in-memory API. */
 type Page = import('@playwright/test').Page;
@@ -97,5 +97,52 @@ test('The desk counts requests and asks from the row', { tag: '@portal.document-
   await step('Press Request documents on the row', async () => {
     await page.getByRole('link', { name: /^Request documents from/ }).click();
     await expect(page.getByRole('dialog', { name: 'Request documents' })).toBeVisible();
+  });
+});
+
+test('The monthly limit: what is left, refused while sending, a bigger plan, sent', { tag: '@portal.document-requests.monthly-limit' }, async ({ page, step, context }) => {
+  await context.route('https://makhzan.example.test/**', (route) => route.fulfill({ contentType: 'text/plain', body: 'Makhzan' }));
+  const { api, requests } = await world(page);
+  requests.month = { used: 19, limit: 20, mayChange: true };
+  await step('Open Request documents with one request left and fill it in', async () => {
+    await api.open(page, `/client-books/${STUDIO}?view=documents&docRequest=new`);
+    await expect(page.getByTestId('request-month-left')).toHaveText('Requests left this month: 1');
+    await drawer(page).getByRole('checkbox', { name: "Owner's ID" }).check();
+  });
+  await step('A colleague uses the last one; press Send', async () => {
+    requests.month!.used = 20;
+    await page.getByTestId('request-send').click();
+    await expect(page.getByTestId('request-month-refused')).toContainText('Request not sent');
+    await expect(page.getByTestId('request-month-refused')).toContainText('Next month starts');
+    await expect(drawer(page).getByRole('checkbox', { name: "Owner's ID" })).toBeChecked();
+  });
+  await step('Open the plan page in a new tab, buy, come back and send', async () => {
+    const opened = context.waitForEvent('page');
+    await page.getByTestId('request-bigger-plan').click();
+    const plan = await opened;
+    expect(plan.url()).toBe(MAKHZAN_PLAN);
+    requests.month!.limit = 40;
+    await plan.close();
+    await page.bringToFront();
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+    await expect(page.getByTestId('request-month-left')).toHaveText('Requests left this month: 20');
+    await page.getByTestId('request-send').click();
+    await expect(drawer(page).getByTestId('requested-document')).toHaveCount(1);
+  });
+});
+
+test('Used up: the day, and no way to buy for somebody who is not the owner', { tag: '@portal.document-requests.monthly-limit-colleague' }, async ({ page, step }) => {
+  const { api, requests } = await world(page, [arrived()]);
+  requests.month = { used: 20, limit: 20, mayChange: false };
+  await step('Press Request documents', async () => {
+    await api.open(page, `/client-books/${STUDIO}?view=documents&docRequest=new`);
+    await expect(page.getByTestId('request-month-used-up')).toContainText('Next month starts');
+    await expect(page.getByTestId('request-bigger-plan')).toHaveCount(0);
+    await expect(page.getByTestId('request-send')).toHaveCount(0);
+  });
+  await step('Close it and open an earlier request', async () => {
+    await page.keyboard.press('Escape');
+    await page.getByTestId('request-row').click();
+    await expect(drawer(page).getByTestId('requested-document')).toHaveCount(4);
   });
 });

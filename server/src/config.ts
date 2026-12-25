@@ -692,6 +692,8 @@ const envSchema = z.object({
   MAKHZAN_URL: z.string().url().optional(),
   MAKHZAN_SERVICE_KEY: z.string().regex(/^mtb3a\.\S{8,}$/, 'must be the whole key, mtb3a.<secret>').optional(),
   MAKHZAN_WEBHOOK_SECRET: z.string().min(16).optional(),
+  /** MUT-2591: where Makhzan's own pages are. The way to a bigger plan is offered only when it is an address there. */
+  MAKHZAN_PAGES_URL: z.string().url().default('https://makhzan.brmajiyat.com'),
   /** MUT-2010: a customer accepts a quote on its public link (the quote link routes, `acceptance` on quotes); needs QUOTES on. Off (the default): its routes answer 404 and /v1/me never names `quote_accept`. */
   QUOTE_ACCEPT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2008: documents repeated on a schedule (the repeat routes, REPEAT items in To issue, fromRepeat on the issue). Off (the default): its routes answer 404 and /v1/me never names `repeat_documents`. */
@@ -1479,6 +1481,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   const makhzan = [config.MAKHZAN_URL, config.MAKHZAN_SERVICE_KEY, config.MAKHZAN_WEBHOOK_SECRET];
   if (makhzan.some(Boolean) && !makhzan.every(Boolean)) refuse('MAKHZAN_URL', 'Makhzan needs MAKHZAN_URL, MAKHZAN_SERVICE_KEY and MAKHZAN_WEBHOOK_SECRET, or none of them');
   if (deployedEnv && config.MAKHZAN_URL && !config.MAKHZAN_URL.startsWith('https://')) refuse('MAKHZAN_URL', `the key and clients' documents travel to it: https only on ${config.NODE_ENV}`);
+  if (deployedEnv && !config.MAKHZAN_PAGES_URL.startsWith('https://')) refuse('MAKHZAN_PAGES_URL', `people are sent there: https only on ${config.NODE_ENV}`);
   if (Boolean(config.PASSKEY_SERVICE_URL) !== Boolean(config.PASSKEY_SERVICE_SECRET)) refuse('PASSKEY_SERVICE_URL', 'the passkey service needs both PASSKEY_SERVICE_URL and PASSKEY_SERVICE_SECRET, or neither');
   if (config.BILLING_ENGINE) {
     for (const name of ['STRIPE_SECRET_KEY', 'IDENTITY_PROJECT_ID', 'BILLING_ENGINE_TOKEN', 'BILLING_SERVICE_URL', 'BILLING_EVENTS_SECRET'] as const) if (!config[name]) refuse(name, 'BILLING_ENGINE needs it');

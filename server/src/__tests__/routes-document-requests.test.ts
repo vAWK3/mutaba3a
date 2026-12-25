@@ -7,7 +7,7 @@ import { scanAll } from '../attachments/__tests__/scan-support.js';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { businessOf, DAY, idem, issuingHarness, JOB, json, person, read, shared, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
-import { CODE, delivery, FakeMakhzan, HOOK_SECRET, LINK, PDF } from './helpers/makhzan.js';
+import { CODE, delivery, FakeMakhzan, HOOK_SECRET, LINK, NEXT_MONTH, PDF } from './helpers/makhzan.js';
 
 /**
  * MUT-2398 (ADR-774): an office asks a client for documents through Makhzan, MTB3A hears back, fetches the files and can
@@ -267,6 +267,92 @@ describe('who may (MUT-2398)', () => {
     expect((await hook(w, { id: randomUUID(), type: 'request.sent', orgId: w.a.officeId, requestId: randomUUID(), version: 1 })).status).toBe(503);
     expect((await w.h.app.request('/jobs/v1/makhzan/sweep', { method: 'POST', headers: JOB })).status).toBe(404);
     expect((await w.h.app.request('/v1/business-papers/types', { headers: w.a.who.on(w.c.profileId) })).status).toBe(404);
+  });
+});
+
+describe('the monthly limit (MUT-2591)', () => {
+  const PLAN = 'https://makhzan.example.test/app/o/1/plan';
+  const usage = async (w: World, who: Person = w.a.who) => {
+    const res = await get(w, '/usage', who);
+    return res.status === 200 ? read(res) : res.status;
+  };
+
+  it('tells the office’s owner what is left and where a bigger plan is, and asks about the office, not the client', async () => {
+    const w = await world();
+    w.makhzan.month = { used: 11, limit: 20, planUrl: PLAN };
+    expect(await usage(w)).toEqual({ used: 11, limit: 20, nextMonthStartsOn: NEXT_MONTH, planUrl: PLAN, mayChange: true });
+    expect(w.makhzan.calls.at(-1)!.path).toBe(`/v1/orgs/${w.a.officeId}/usage`);
+    expect((await ask(w)).status).toBe(201);
+    expect(await usage(w)).toMatchObject({ used: 12, limit: 20 });
+    w.makhzan.month = { used: 20, limit: 20 };
+    expect(await usage(w)).toEqual({ used: 20, limit: 20, nextMonthStartsOn: NEXT_MONTH, planUrl: null, mayChange: true });
+  });
+
+  it('has nothing to show where nobody is limited, Makhzan is silent or old, or the office may not send', async () => {
+    const w = await world();
+    expect(await usage(w)).toBe(204);
+    w.makhzan.month = { used: 7, limit: null, planUrl: PLAN };
+    expect(await usage(w)).toBe(204);
+    w.makhzan.month.limit = 20;
+    for (const down of ['unreachable', 'slow', 500, 401] as const) {
+      w.makhzan.down = down;
+      expect(await usage(w)).toBe(204);
+    }
+    w.makhzan.down = null;
+    expect(await usage(w)).toMatchObject({ used: 7 });
+    expect((await w.h.app.request(`/v1/profiles/${w.c.profileId}/accountants/${w.grantId}/write`, json({ canWrite: false }, w.c.owner.auth, 'PUT'))).status).toBe(200);
+    const asked = w.makhzan.calls.length;
+    expect(await usage(w)).toBe(204);
+    const other = await officeOf(w.h, false);
+    await link(w.h, w.c, other);
+    expect(await usage(w, other.who)).toBe(204);
+    expect(await usage(w, w.c.owner)).toBe(404);
+    expect(await usage(w, await person(w.h))).toBe(404);
+    expect(w.makhzan.calls).toHaveLength(asked);
+    expect(await usage(await world({ makhzan: null }))).toBe(404);
+  });
+
+  it('gives a colleague the number and the day, never the way to buy', async () => {
+    const w = await world({ accountantOffice: true });
+    w.makhzan.month = { used: 20, limit: 20, planUrl: PLAN };
+    const role = await w.h.store.memberships.find(w.a.who.userId, w.a.officeId);
+    const find = w.h.store.memberships.find.bind(w.h.store.memberships);
+    // A colleague who works the client: the same grant, another role in the office.
+    w.h.store.memberships.find = async (userId, organizationId) => (organizationId === w.a.officeId && userId === w.a.who.userId ? { ...role!, role: 'BOOKKEEPER' } : find(userId, organizationId));
+    expect(await usage(w)).toEqual({ used: 20, limit: 20, nextMonthStartsOn: NEXT_MONTH, planUrl: null, mayChange: false });
+  });
+
+  it('drops a plan page that is not Makhzan’s own, and keeps the number', async () => {
+    const w = await world();
+    for (const planUrl of ['https://evil.example.test/plan', 'http://makhzan.example.test/plan', 'https://makhzan.example.test.evil.test/plan', 'javascript:alert(1)', 'nowhere', 42]) {
+      w.makhzan.month = { used: 1, limit: 5, planUrl };
+      expect(await usage(w)).toEqual({ used: 1, limit: 5, nextMonthStartsOn: NEXT_MONTH, planUrl: null, mayChange: true });
+    }
+  });
+
+  it('a request over the limit is refused with the day, makes nothing, and the same key works once there is room', async () => {
+    const w = await world();
+    const before = await received(w);
+    w.makhzan.month = { used: 5, limit: 5, planUrl: PLAN };
+    const key = idem();
+    for (let i = 0; i < 2; i++) {
+      const res = await ask(w, {}, w.a.who, key);
+      expect(res.status).toBe(409);
+      expect((await read(res)).error).toMatchObject({ code: 'CONFLICT', details: { reason: 'MONTHLY_LIMIT', used: 5, limit: 5, nextMonthStartsOn: NEXT_MONTH } });
+    }
+    expect((await read(await get(w))).requests).toHaveLength(1);
+    // What was sent keeps working.
+    expect((await get(w, `/${before.made.id}`)).status).toBe(200);
+    expect((await post(w, `/${before.made.id}/documents/${before.made.documents[0].id}/send-back`, { submission: 1, reason: 'Not readable' })).status).toBe(200);
+    w.makhzan.upload(before.id);
+    await hook(w, w.makhzan.event(before.id));
+    expect(await sweep(w)).toMatchObject({ events: 1, files: 1 });
+
+    w.makhzan.month.limit = 20;
+    const made = await ask(w, {}, w.a.who, key);
+    expect([made.status, made.headers.get('idempotent-replayed')]).toEqual([201, null]);
+    expect((await ask(w, {}, w.a.who, key)).headers.get('idempotent-replayed')).toBe('true');
+    expect((await read(await get(w))).requests).toHaveLength(2);
   });
 });
 

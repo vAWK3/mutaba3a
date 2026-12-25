@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Barmajiyat billing engine port
-  version: 0.6.0
+  version: 0.7.0
   description: |
     What a billing engine serves and the billing door (`services/billing`) calls (BAR-143, docs/bar-123/plan.md §4.2). MTB3A's
     server serves it; `src/engine/reference.ts` is a stand-in for tests. An engine must pass `src/engine/conformance.ts`.
@@ -1539,6 +1539,7 @@ components:
         taxMinor: { $ref: '#/components/schemas/Minor' }
         totalMinor: { $ref: '#/components/schemas/Minor' }
         currency: { $ref: '#/components/schemas/Currency' }
+        later: { type: object, required: [on, amountMinor, taxMinor, totalMinor], description: "The first charge at the full price. There only while what is charged is a first-year price", properties: { on: { $ref: '#/components/schemas/Day' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
     Subscription:
       type: object
       required: [orgId, status, lines, covered]
@@ -1594,6 +1595,7 @@ components:
         taxMinor: { $ref: '#/components/schemas/Minor' }
         totalMinor: { $ref: '#/components/schemas/Minor' }
         nextFull: { type: object, required: [on, amountMinor], properties: { on: { $ref: '#/components/schemas/Day' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
+        later: { type: object, description: "The first charge at the full price. There only while what is charged is a first-year price", required: [on, amountMinor], properties: { on: { $ref: '#/components/schemas/Day' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
     Quantity:
       type: object
       required: [quantity, digest]

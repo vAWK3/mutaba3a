@@ -69,6 +69,29 @@ describe('the Makhzan client (MUT-2398)', () => {
     expect(JSON.stringify(err) + String(err)).not.toMatch(/Rami|Lease/);
   });
 
+  it('reads the month, and gives a plan page only at the pages’ own address (MUT-2591)', async () => {
+    const MONTH = { used: 12, limit: 20, nextMonthStartsOn: '2027-01-01', plan: 'basic' };
+    const at = async (planUrl: unknown, pagesUrl?: string) => {
+      const fetch = vi.fn(async () => json({ ...MONTH, planUrl }));
+      return (await createMakhzanClient({ baseUrl: 'https://api.makhzan.example.test', serviceKey: KEY, ...(pagesUrl ? { pagesUrl } : {}), fetch: fetch as unknown as typeof globalThis.fetch }).usage(ORG)).planUrl;
+    };
+    const { api, fetch } = client(() => json(MONTH));
+    expect(await api.usage(ORG)).toMatchObject({ used: 12, limit: 20, nextMonthStartsOn: '2027-01-01', planUrl: null });
+    expect(fetch.mock.calls[0]![0]).toBe(`https://api.makhzan.example.test/v1/orgs/${ORG}/usage`);
+    const PAGES = 'https://makhzan.example.test';
+    expect(await at(`${PAGES}/app/o/1/plan`, PAGES)).toBe(`${PAGES}/app/o/1/plan`);
+    expect(await at('https://api.makhzan.example.test/plan')).toBe('https://api.makhzan.example.test/plan');
+    for (const bad of ['https://api.makhzan.example.test/plan', 'http://makhzan.example.test/plan', 'https://makhzan.example.test:8443/plan', 'javascript:alert(1)', '/plan', '', null, 7]) expect(await at(bad, PAGES)).toBeNull();
+    expect(await failure(client(() => json({ ...MONTH, nextMonthStartsOn: 'soon' })).api.usage(ORG))).toMatchObject({ reason: 'unexpected_answer' });
+    expect(await failure(client(() => json({ error: { code: 'NOT_FOUND' } }, 404)).api.usage(ORG))).toBeInstanceOf(MakhzanRefused);
+  });
+
+  it('a refusal for the month carries its numbers and the day, and drops a day that is not one (MUT-2591)', async () => {
+    const refused = (extra: object) => failure(client(() => json({ error: { code: 'MONTHLY_LIMIT', ...extra } }, 409)).api.createRequest(ORG, REQUEST, 'k'));
+    expect(await refused({ used: 5, limit: 5, nextMonthStartsOn: '2027-01-01' })).toMatchObject({ code: 'MONTHLY_LIMIT', details: { used: 5, limit: 5, nextMonthStartsOn: '2027-01-01' } });
+    expect((await refused({ used: 0, limit: 0, nextMonthStartsOn: 'Rami' }) as MakhzanRefused).details).toEqual({ used: 0, limit: 0 });
+  });
+
   it('takes a file up to its cap, and a sealed one only when its fingerprint holds', async () => {
     const bytes = new TextEncoder().encode('%PDF-1.4 sealed');
     const headers = { 'content-type': 'application/pdf; charset=binary', 'makhzan-submission': '2' };
