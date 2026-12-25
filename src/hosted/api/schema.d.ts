@@ -29890,7 +29890,7 @@ export interface paths {
         get?: never;
         /**
          * Set the first number of a document type
-         * @description D3: for a business moving from another tool. Refused with 409 (reason HAS_DOCUMENTS) once a document of that type exists.
+         * @description D3: for a business moving from another tool. Refused with 409 (reason HAS_DOCUMENTS) once a document of that type exists. MUT-2601: a saved number also answers the numbering question (PUT /v1/issuing/numbering), so the same number sent again accepts it.
          */
         put: {
             parameters: {
@@ -69415,6 +69415,63 @@ export interface paths {
                     };
                 };
                 /** @description This is off on this server (TEAM_RECONCILER_ENABLED) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/billing-engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Barmajiyat’s billing engine: the day’s changes, the cards that are due, and the news (every 5 minutes)
+         * @description MUT-2571. Idempotent. Off (BILLING_ENGINE) it answers 404 after the job token.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingEngineJob"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description This is off on this server (BILLING_ENGINE) */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -109886,6 +109943,18 @@ export interface components {
             oldestUnmirroredSeconds: number | null;
             /** @description Changes MTB3A holds no timestamp for (first seed, role change, removal). */
             undatedChanges: number;
+        };
+        BillingEngineJob: {
+            /** @description Payments a crash had left without an answer, now finished. */
+            finished: number;
+            /** @description Documents a card was tried for. */
+            tried: number;
+            /** @description Documents that could not be collected this time. */
+            busy: number;
+            /** @description Events the billing service took. */
+            sent: number;
+            /** @description Events it did not take; they are sent again. */
+            failed: number;
         };
         DailyCheckinSweepSummary: {
             looked: number;

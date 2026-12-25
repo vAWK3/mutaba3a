@@ -13729,3 +13729,15 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Alternatives rejected.** *One address on the billing account for everything it pays for:* the payer's country would set a business's rules and invoice. *The provider chosen by the card or payment method:* Basel, "always according to the billing address itself, regardless of method of payment". *Waiting for the Israeli gateway before the per-business price:* nobody pays today, so Israel starts on Stripe and the row changes later with no card to move.
 
 **Consequences.** The engine's records change while it is still off and nobody pays (MUT-2640): bill-to moves off the billing account, and the Stripe-named columns become `provider` and `providerRef`, in one additive migration and a rename. The engine port and the table are BAR-219. Open with the accountant (MUT-2184): whether Israeli VAT on our price follows the bill-to, as here, or the sold-to; it is one field of the row either way. Zero-value and 100%-discount tax invoices remain MUT-2183's question.
+
+---
+
+## ADR-787: A saved starting number answers the numbering question (MUT-2601; amends MUT-646), 2026-12-25
+
+**Status:** Accepted.
+
+**Context.** Issuing waits for `issuing_setup.numberingAnsweredAt`, which only `PUT /v1/issuing/numbering` set. A managed firm sets its numbers in Malafat, whose card calls `PUT /v1/issuing/starting-numbers/{docType}`.
+
+**Decision.** A successful starting-numbers call sets the mark (first stamp wins), with a changed number or the same one. A migration sets it for firms whose audit trail already has a saved number. No new endpoint: a client that accepts the suggested numbers sends them as they are.
+
+**Consequences.** One saved type answers for all of them, as `numbering` with one entry in `starts` already did. `PUT /v1/issuing/numbering {alreadyIssuing:false}` stays unfit for "accept": it puts every type without documents back to 1.

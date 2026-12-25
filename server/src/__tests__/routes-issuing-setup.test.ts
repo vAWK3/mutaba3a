@@ -66,6 +66,15 @@ describe('invoicing setup (MUT-646)', () => {
     expect((await read(await h.app.request('/v1/issued-documents', { headers: w.on }))).items.map((d: { number: number }) => d.number)).toEqual([1]);
   });
 
+  it('MUT-2601: a starting number saved in a portal session answers the numbering question too', async () => {
+    const h = issuingHarness();
+    const w = await profile(h);
+    expect((await h.app.request('/v1/issuer', json(ISSUER, w.on, 'PUT'))).status).toBe(200);
+    expect((await h.app.request('/v1/issuing/starting-numbers/TAX_INVOICE', json({ start: 12 }, w.on, 'PUT'))).status).toBe(200);
+    expect(await setup(h, w.on)).toMatchObject({ canIssue: true, missing: [], steps: { numbering: 'done' } });
+    expect((await read(await h.app.request('/v1/issued-documents', json(w.body, { ...w.on, ...idem() })))).number).toBe(12);
+  });
+
   it('MUT-1617: details missing an address, a city, or both phone and email still block issuing, and the 409 names the fields', async () => {
     const h = issuingHarness();
     const w = await profile(h);
