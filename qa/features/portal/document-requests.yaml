@@ -48,8 +48,8 @@ features:
     tier: secondary
     tickets: [MUT-1850]
     steps:
-      - Open Client books with one overdue request
+      - Open Client books with one late request
       - Press Request documents on the client's row
     expect:
-      - The counts sit under the client's name and only Overdue is coloured
+      - The counts sit under the client's name and only Late is coloured
       - The ask drawer opens on the client's page

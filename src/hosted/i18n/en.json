@@ -82,7 +82,7 @@
       "state": {
         "open": "Waiting for the client",
         "completed": "Completed",
-        "overdue": "Overdue",
+        "overdue": "Late",
         "declined": "Declined by the client",
         "cancelled": "Cancelled",
         "notDelivered": "Email not delivered"
@@ -106,7 +106,7 @@
       },
       "desk": {
         "open": "Open: {n}",
-        "overdue": "Overdue: {n}",
+        "overdue": "Late: {n}",
         "completed": "Completed: {n}",
         "declined": "Declined: {n}",
         "notDelivered": "Not delivered: {n}",

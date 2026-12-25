@@ -242,7 +242,7 @@ describe('the desk', () => {
     portal('/client-books', { 'GET /v1/clients/document-requests': () => ok({ clients: [{ profileId: STUDIO, open: 2, overdue: 1, completed: 3, declined: 0, notDelivered: 0 }] }) });
     const counts = await screen.findByTestId('desk-requests');
     expect(counts).toHaveTextContent('Open: 2 · Completed: 3');
-    expect(within(counts).getByText('Overdue: 1')).toHaveClass('badge-overdue');
+    expect(within(counts).getByText('Late: 1')).toHaveClass('badge-overdue');
     expect(counts).not.toHaveTextContent('Declined');
     expect(await screen.findByRole('link', { name: 'Request documents from Olive Cafe' })).toHaveAttribute('href', expect.stringContaining('docRequest=new'));
   });

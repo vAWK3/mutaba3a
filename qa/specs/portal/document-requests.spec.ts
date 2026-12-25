@@ -92,7 +92,7 @@ test('The desk counts requests and asks from the row', { tag: '@portal.document-
   await step('Open Client books', async () => {
     await api.open(page, '/client-books');
     await expect(page.getByTestId('desk-requests')).toContainText('Open: 1');
-    await expect(page.getByTestId('desk-requests')).toContainText('Overdue: 1');
+    await expect(page.getByTestId('desk-requests')).toContainText('Late: 1');
   });
   await step('Press Request documents on the row', async () => {
     await page.getByRole('link', { name: /^Request documents from/ }).click();
