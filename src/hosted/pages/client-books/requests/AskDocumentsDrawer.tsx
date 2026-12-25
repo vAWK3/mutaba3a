@@ -66,6 +66,13 @@ function AskForm({ client, options, month, onClose, onMade }: Props & { options:
     };
   }, []);
 
+  // Send goes while it sends and when the month is full, and a plan button goes when it isn't: the keyboard stays in the drawer.
+  const full = usedUp(month);
+  const whoRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (document.activeElement === document.body) whoRef.current?.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
+  }, [sending, full]);
+
   const phone = options.recipient.phone ?? client.contactPhone ?? client.ownerPhone ?? null;
   if (made) {
     return (
@@ -145,7 +152,7 @@ function AskForm({ client, options, month, onClose, onMade }: Props & { options:
   };
 
   const who = (
-    <div className="hp-req-month">
+    <div ref={whoRef} className="hp-req-month">
       <p className="hp-muted">
         <bdi dir="auto">{client.name}</bdi>
         {name && !askName && (
@@ -162,7 +169,6 @@ function AskForm({ client, options, month, onClose, onMade }: Props & { options:
       )}
     </div>
   );
-  const full = usedUp(month);
   const planUrl = biggerPlanUrl(month);
   // Nothing typed yet: the form gives way. Otherwise it stays, whichever came first, the typing or the number.
   const untouched = ticked.size === 0 && added.length === 0 && typed === '' && dueOn === '' && byEmail && email === (options.recipient.email ?? '') && (!askName || name === '');

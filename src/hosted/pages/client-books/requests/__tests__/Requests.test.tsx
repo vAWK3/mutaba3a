@@ -239,10 +239,16 @@ describe('the monthly limit (MUT-2591)', () => {
     expect(screen.queryByTestId('request-send')).not.toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Owner’s ID' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Power of attorney' })).toBeChecked();
+    // Send went with the keyboard on it: focus stays in the drawer, and one step back is the plan.
+    expect(await drawer()).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByTestId('request-bigger-plan')).toHaveFocus();
     now = month({ used: 20, limit: 40 });
     refuse = false;
     backInFront();
-    await user.click(await screen.findByTestId('request-send'));
+    const send = await screen.findByTestId('request-send');
+    expect(await drawer()).toHaveFocus();
+    await user.click(send);
     await waitFor(() => expect(locationOf(router)).toContain(`docRequest=${REQUEST}`));
     const [first, second] = bodyOf(stub, 'POST', BASE);
     expect(second).toEqual(first);
