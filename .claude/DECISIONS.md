@@ -13501,7 +13501,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 2. **Reports stays for everyone; Customers and Projects show only where You already holds some**, in the sidebar and in +. Their addresses always open.
 3. **Nothing hides You.** With the sidebar on, the Hide switch and "Show personal expenses" are gone and You is listed though it was hidden before. `personalHidden` is kept: business lists, totals and the landing order still read it.
 4. **Your year does not hold the rest back.** Budget stays in You's sidebar until that page is built.
-5. **"Left this month" on Home A = came in − spent − set aside**, actual figures, per currency, from the server.
+5. **"Left this month" on Home A = came in − spent − set aside**, actual figures, per currency, from the server: `GET /v1/savings-goals?soFar=true`, asked for only on Show (ADR-641). Spent leaves out what a goal paid for, since that money was set aside before.
 6. **The glossary's words for setting aside** (توفير / לחסוך), not the wireframe's.
 7. **Goals turn on for the phone and the portal together** (`savings_goals`).
 

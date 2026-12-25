@@ -27,6 +27,9 @@ export function useGoals(profileId: string, enabled = true) {
   return { ...query, data };
 }
 
+/** This month's figures on You's Home, in one reading of their own: asked for on Show, and never kept while hidden (ADR-641). */
+export const monthFiguresKey = (profileId: string, month: string) => profileKey(profileId, 'savings-month', month);
+
 export const useGoal = (profileId: string, goalId: string) => useQuery({ queryKey: goalsKey(profileId, 'one', goalId), queryFn: ({ signal }) => api.savingsGoal(profileId, goalId, signal) });
 
 /** A 409 or 404 says the page is out of date: read again. */

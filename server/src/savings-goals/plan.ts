@@ -267,3 +267,26 @@ function inBase(rows: readonly Flow[], { base, perBase }: Pick<OutlookInput, 'ba
   }
   return BigInt(Math.round(total));
 }
+
+/** The current month so far, in one currency. */
+export interface MonthSoFar {
+  currency: Currency;
+  cameInMinor: bigint;
+  /** Without what goals paid for: that money was set aside before, so it isn't taken from what is left a second time. */
+  spentMinor: bigint;
+  setAsideMinor: bigint;
+  leftMinor: bigint;
+}
+
+/** What came in, was spent and was set aside in `month`, per currency and never converted; `base` first, though all of it is 0 (ADR-775 d5). */
+export function monthSoFar(input: { month: IsoMonth; base: Currency; income: MonthFlow[]; spending: MonthFlow[]; setAside: Flow[] }): MonthSoFar[] {
+  const inMonth = (f: MonthFlow) => f.month === input.month;
+  const totals = (flows: Flow[], currency: string) => sum(flows.filter((f) => f.currency === currency));
+  const income = input.income.filter(inMonth);
+  const spending = input.spending.filter(inMonth);
+  const others = [...new Set([...income, ...spending, ...input.setAside].map((f) => f.currency))].filter((c) => c !== input.base).sort();
+  return [input.base, ...(others as Currency[])].map((currency) => {
+    const [cameInMinor, spentMinor, setAsideMinor] = [totals(income, currency), totals(spending, currency), totals(input.setAside, currency)];
+    return { currency, cameInMinor, spentMinor, setAsideMinor, leftMinor: cameInMinor - spentMinor - setAsideMinor };
+  });
+}

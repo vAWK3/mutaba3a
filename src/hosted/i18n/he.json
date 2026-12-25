@@ -7080,6 +7080,7 @@
       "issue": { "why": "הצעת מחיר, חשבונית או קבלה ללקוח" },
       "recent": { "documents": "מסמכים אחרונים", "customers": "לקוחות אחרונים", "fromSupplier": "מספק" },
       "month": { "title": "החודש הזה", "private": "מוסתר כדי שאנשים לידכם לא יראו" },
+      "you": {"cameIn": "נכנס", "spent": "יצא", "setAside": "נחסך", "left": "נשאר", "otherGoals": "יעדים אחרים"},
       "failed": "לא ניתן לטעון",
       "retry": "נסו שוב",
       "toReview": {

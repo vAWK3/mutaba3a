@@ -2129,6 +2129,8 @@ export const api = {
 
   // Goals (MUT-2456, MUT-2461): You's own, session-only. Every write takes an Idempotency-Key; a change also takes If-Match.
   savingsGoals: (profileId: string, signal?: AbortSignal) => request<Schemas['SavingsGoalList']>('GET', '/v1/savings-goals', { profileId, signal }),
+  /** MUT-2455: the goals with this month's actual figures, for You's Home on Show. */
+  savingsMonthSoFar: (profileId: string) => request<Schemas['SavingsGoalList']>('GET', '/v1/savings-goals?soFar=true', { profileId }),
   savingsGoal: (profileId: string, goalId: string, signal?: AbortSignal) => request<Schemas['SavingsGoalDetail']>('GET', `/v1/savings-goals/${encodeURIComponent(goalId)}`, { profileId, signal }),
   createSavingsGoal: (profileId: string, body: Schemas['NewSavingsGoal'], idempotencyKey: string) => request<Schemas['SavingsGoalAnswer']>('POST', '/v1/savings-goals', { profileId, body, idempotencyKey }),
   updateSavingsGoal: (profileId: string, goalId: string, version: number, body: Schemas['SavingsGoalPatch'], idempotencyKey: string) =>

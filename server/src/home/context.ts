@@ -72,7 +72,7 @@ export function homeShared(input: Pick<HomeContext, 'store' | 'organization' | '
     repeatDue: once(async () => (input.canIssue && input.repeat ? (await repeatDueOf(store, organization, input.repeat.now)).map((r) => ({ customerId: r.schedule.customerId, date: r.date, scheduleId: r.schedule.id })) : [])),
     toIssue: once(async () => (input.canIssue ? toIssueListOf(store, organization) : { items: [], action: 'ISSUE' as const })),
     periods: once(async () => {
-      const [views, receipts] = await Promise.all([store.vatPeriods.viewsOf([organization.id]), store.expenseReceipts.countByFilingStatus(organization.id)]);
+      const [views, receipts] = await Promise.all([store.vatPeriods.viewsOf([organization.id]), store.expenseReceipts.countByFilingStatus(organization.id, { unknown: false })]);
       return periodBlockOf(store, organization.id, views.get(organization.id) ?? NO_VAT_VIEW, today, receipts.toReview);
     }),
   };

@@ -7233,6 +7233,7 @@
       "issue": { "why": "عرض سعر أو فاتورة أو إيصال لزبون" },
       "recent": { "documents": "آخر المستندات", "customers": "آخر الزبائن", "fromSupplier": "من مورّد" },
       "month": { "title": "هذا الشهر", "private": "مخفي كي لا يراه من بجانبك" },
+      "you": {"cameIn": "الوارد", "spent": "المصروف", "setAside": "توفير", "left": "المتبقي", "otherGoals": "أهداف أخرى"},
       "failed": "تعذّر التحميل",
       "retry": "حاول مجددًا",
       "toReview": {

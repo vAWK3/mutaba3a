@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.612.0-mut2431
+  version: 1.613.0-mut2455
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -19190,6 +19190,11 @@ components:
           $ref: "#/components/schemas/ScanStatus"
         filingStatus:
           $ref: "#/components/schemas/ReceiptFilingStatus"
+        unassigned:
+          type: boolean
+          enum:
+            - true
+          description: "MUT-2547: set while the person has said they don’t know whose file this is. It is on Unassigned and not To review, though `filingStatus` stays TO_REVIEW. Since 1.613.0-mut2455."
         receivedOn:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
@@ -28050,6 +28055,11 @@ components:
             $ref: "#/components/schemas/SavingsGoal"
         month:
           $ref: "#/components/schemas/SavingsMonth"
+        soFar:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavingsMonthSoFar"
+          description: Only with `soFar=true`. Actual figures up to today, one row per currency, You’s own first; never converted.
       required:
         - goals
         - month
@@ -28325,6 +28335,33 @@ components:
         - left
         - paidFromGoals
         - rates
+    SavingsMonthSoFar:
+      type: object
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        cameIn:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        spent:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "Without what goals paid for: that money was set aside before."
+        setAside:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Net, over the goals in this currency.
+        left:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: cameIn − spent − setAside; may be negative.
+      required:
+        - currency
+        - cameIn
+        - spent
+        - setAside
+        - left
     SavingsGoalAnswer:
       type: object
       properties:
@@ -83448,6 +83485,16 @@ paths:
       security:
         - session: []
         - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - "true"
+            description: "MUT-2455: also what came in, was spent and set aside this month. Home asks for it only when the person shows the amounts."
+          required: false
+          description: "MUT-2455: also what came in, was spent and set aside this month. Home asks for it only when the person shows the amounts."
+          name: soFar
+          in: query
       responses:
         "200":
           description: The goals

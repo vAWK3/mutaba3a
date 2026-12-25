@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useLanguage } from '../../lib/i18n/core';
 import type { ReceiptListItem } from '../api/client';
 import type { ReceiptSort } from '../data/filters';
-import { nextSort, vendorOf } from '../data/receiptFilters';
+import { nextSort, receiptStatusKey, vendorOf } from '../data/receiptFilters';
 import { DecimalAmount } from '../format/DecimalAmount';
 import { formatDay, formatInstantTime } from '../format/dates';
 import { libraryFlagOf } from '../lib/booksCheckView';
@@ -139,7 +139,7 @@ export function ReceiptsTable({ profileId, items, sort, onSort, onOpen, pathOf, 
           const flag = status === 'to_review' ? libraryFlagOf(item.id, item.checks) : null;
           return (
             <span className="hp-receipts-status">
-              <span className={`hp-receipt-chip hp-receipt-chip-${status}`}>{t(`hosted.receipts.status.${status}`)}</span>
+              <span className={`hp-receipt-chip hp-receipt-chip-${status}`}>{t(receiptStatusKey(item))}</span>
               {flag && (
                 <span className={`hp-bc-chip hp-bc-chip-${flag.tone}`} data-books-check-flag={flag.key}>
                   {t(`hosted.booksCheck.lib.${flag.key}`)}

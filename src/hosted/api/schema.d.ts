@@ -38356,7 +38356,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description MUT-2455: also what came in, was spent and set aside this month. Home asks for it only when the person shows the amounts. */
+                    soFar?: "true";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -98267,6 +98270,11 @@ export interface components {
             status: components["schemas"]["AttachmentStatus"];
             scanStatus?: components["schemas"]["ScanStatus"];
             filingStatus: components["schemas"]["ReceiptFilingStatus"];
+            /**
+             * @description MUT-2547: set while the person has said they don’t know whose file this is. It is on Unassigned and not To review, though `filingStatus` stays TO_REVIEW. Since 1.613.0-mut2455.
+             * @enum {boolean}
+             */
+            unassigned?: true;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             receivedOn: string;
             suggested: components["schemas"]["ReceiptSuggestion"];
@@ -101993,6 +102001,8 @@ export interface components {
         SavingsGoalList: {
             goals: components["schemas"]["SavingsGoal"][];
             month: components["schemas"]["SavingsMonth"];
+            /** @description Only with `soFar=true`. Actual figures up to today, one row per currency, You’s own first; never converted. */
+            soFar?: components["schemas"]["SavingsMonthSoFar"][];
         };
         SavingsGoal: {
             /** Format: uuid */
@@ -102103,6 +102113,17 @@ export interface components {
             /** @description What this month’s purchases took from goals. */
             paidFromGoals: string | null;
             rates: components["schemas"]["BudgetRates"];
+        };
+        SavingsMonthSoFar: {
+            currency: components["schemas"]["Currency"];
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            cameIn: string;
+            /** @description Without what goals paid for: that money was set aside before. */
+            spent: string;
+            /** @description Net, over the goals in this currency. */
+            setAside: string;
+            /** @description cameIn − spent − setAside; may be negative. */
+            left: string;
         };
         SavingsGoalAnswer: {
             goal: components["schemas"]["SavingsGoal"];
