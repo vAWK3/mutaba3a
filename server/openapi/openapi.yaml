@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.625.0-mut2619
+  version: 1.626.0-mut2651
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -1102,6 +1102,8 @@ components:
           nullable: true
           items:
             $ref: "#/components/schemas/ProfileOwner"
+        keptOnAccountClose:
+          type: boolean
         ownerInvites:
           type: array
           nullable: true
@@ -40943,7 +40945,13 @@ components:
       allOf:
         - $ref: "#/components/schemas/Organization"
         - type: object
-          properties: {}
+          properties:
+            firmOwnerUserId:
+              type: string
+              nullable: true
+              format: uuid
+          required:
+            - firmOwnerUserId
     CreateOrganizationRequest:
       type: object
       properties:
@@ -40959,6 +40967,10 @@ components:
         timezone:
           type: string
           minLength: 1
+        ownerEmail:
+          type: string
+          format: email
+          description: "MUT-2651 (ADR-791): the active account that owns the new firm. Required: without it 422 reason OWNER_REQUIRED, and an address with no active account is 422 reason OWNER_NOT_FOUND. The person joins as OWNER. Since 1.626.0-mut2651."
       required:
         - name
         - defaultCurrency
@@ -99563,7 +99575,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: The organization is a profile this user owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE)
+          description: The organization is a profile this user owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE), or a firm nobody created whose only member they are (LAST_OWNER, since 1.626.0-mut2651)
           content:
             application/json:
               schema:

@@ -107,6 +107,10 @@ export interface Organization {
   profileType: ProfileType | null;
   /** MUT-182: If-Match for PATCH /v1/profiles/{id}. */
   version: number;
+  /** MUT-2651 (ADR-791): the named owner of a firm nobody created (firm-owner.ts). Optional: absent reads null. */
+  firmOwnerUserId?: string | null;
+  /** MUT-2651: false only on a firm the one-time script still has to name. Optional: absent reads true. */
+  firmOwnerAuto?: boolean;
   /** MUT-594 (ADR-254 D2): members come from Malafat's sync since this instant; null = managed in MTB3A. */
   memberSyncAt: Date | null;
   /** MUT-1899 (ADR-662 d7): MTB3A owns this Malafat-synced profile's money since this instant; null = Malafat's ledger. */

@@ -109,6 +109,8 @@ describe('users CLI (npm run provision:user and friends)', () => {
     const b = await org(h.store, 'Firm B');
     await h.run(['create', '--email', 'nour@firm.ps', '--name', 'Nour', '--organization-id', a.id]);
     const user = (await h.store.users.findByEmail('nour@firm.ps'))!;
+    // MUT-2651: a firm keeps a person, so Firm B has a second one before Nour is taken out.
+    await h.run(['create', '--email', 'omar@firm.ps', '--name', 'Omar', '--organization-id', b.id]);
 
     expect(await h.run(['grant', '--email', 'NOUR@firm.ps', '--organization-id', b.id])).toBe(0);
     expect(await h.store.memberships.find(user.id, b.id)).not.toBeNull();

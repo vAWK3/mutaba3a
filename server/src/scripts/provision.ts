@@ -7,7 +7,9 @@ import { INTEGRATION_PROVIDERS, PARTNER_APPS } from '../platform/partner-apps.js
  * the admin API of a running service. Prints the secret once.
  *
  *   npm run provision -- --url https://<portal origin> --name "Sader Law Firm" \
- *       --currency ILS --timezone Asia/Jerusalem --key-name "Malafat"
+ *       --owner nour@firm.ps --currency ILS --timezone Asia/Jerusalem --key-name "Malafat"
+ *
+ * MUT-2651: `--owner` is the email of the account that owns the new firm; make it first (`npm run provision:user`).
  *
  * `--no-key` creates the organization only (a firm that does not use Malafat
  * gets no live key printed to a terminal); `make create business` uses it.
@@ -19,6 +21,7 @@ const { values } = parseArgs({
   options: {
     url: { type: 'string', default: 'http://localhost:8787' },
     name: { type: 'string' },
+    owner: { type: 'string' },
     slug: { type: 'string' },
     currency: { type: 'string', default: 'ILS' },
     timezone: { type: 'string', default: 'Asia/Jerusalem' },
@@ -55,8 +58,13 @@ if (!organizationId) {
     console.error('--name is required when --organization-id is not given');
     process.exit(1);
   }
+  if (!values.owner) {
+    console.error('--owner <email> is required: every firm has one owner (make the account first with `npm run provision:user`)');
+    process.exit(1);
+  }
   const org = await call<{ id: string; slug: string }>('/admin/v1/organizations', {
     name: values.name,
+    ownerEmail: values.owner,
     ...(values.slug ? { slug: values.slug } : {}),
     defaultCurrency: values.currency,
     timezone: values.timezone,

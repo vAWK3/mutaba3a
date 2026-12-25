@@ -81,12 +81,15 @@ const client = createMutaba3aClient({ baseUrl: BASE });
 // ---------- Provisioning (operator) ----------
 const RUN = Date.now().toString(36);
 const TENANT = `tenant-e2e-${RUN}`;
-const org = await admin<{ id: string; slug: string }>('/admin/v1/organizations', { name: 'E2E Law Firm', slug: `e2e-${RUN}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+// MUT-2651: every firm has one owner.
+const OWNER = `e2e-owner-${RUN}@firm.test`;
+await admin('/admin/v1/users', { email: OWNER, displayName: 'E2E Owner', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', locale: 'en' });
+const org = await admin<{ id: string; slug: string }>('/admin/v1/organizations', { ownerEmail: OWNER, name: 'E2E Law Firm', slug: `e2e-${RUN}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
 const issued = await admin<{ secret: string; apiKey: { id: string; scopes: string[] } }>(`/admin/v1/organizations/${org.id}/api-keys`, { name: 'Malafat', scopes: ALL_SCOPES });
 const KEY = issued.secret;
 const narrow = await admin<{ secret: string }>(`/admin/v1/organizations/${org.id}/api-keys`, { name: 'narrow', scopes: ['customers:read'] });
 const NARROW = narrow.secret;
-const other = await admin<{ id: string }>('/admin/v1/organizations', { name: 'Other Firm', slug: `other-${RUN}`, defaultCurrency: 'USD', timezone: 'Asia/Jerusalem' });
+const other = await admin<{ id: string }>('/admin/v1/organizations', { ownerEmail: OWNER, name: 'Other Firm', slug: `other-${RUN}`, defaultCurrency: 'USD', timezone: 'Asia/Jerusalem' });
 const otherKey = await admin<{ secret: string }>(`/admin/v1/organizations/${other.id}/api-keys`, { name: 'Malafat', scopes: ALL_SCOPES });
 const OTHER = otherKey.secret;
 check('admin: organization + full key + narrow key + second organization provisioned', Boolean(KEY && NARROW && OTHER));

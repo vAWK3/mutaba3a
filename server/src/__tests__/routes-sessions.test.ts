@@ -450,6 +450,8 @@ describe('organization selection (X-Mutaba3a-Profile)', () => {
     const cross = await h.app.request(`/v1/customers/${b.customer.id}`, { headers: withSession(token, { 'x-mutaba3a-profile': a.org.id }) });
     expect(cross.status).toBe(404);
 
+    // MUT-2651: a firm keeps a person, so it needs a second one before the first can be taken out.
+    await person(h, a.org.id);
     await h.app.request(`/admin/v1/users/${p.id}/memberships/${a.org.id}`, { method: 'DELETE', headers: admin });
     expect((await h.app.request('/v1/customers', { headers: withSession(token, { 'x-mutaba3a-profile': a.org.id }) })).status).toBe(404);
   });

@@ -375,6 +375,8 @@ export interface AppDependencies {
   rateLimiter: RateLimiter;
   adminToken: string;
   keyEnvironment: ApiKeyEnvironment;
+  /** MUT-2651: whether the operator needs `ownerEmail` for a new firm. Absent = required (`firmOwnerPolicy`). */
+  requireFirmOwner?: boolean;
   version: string;
   /** Injectable clock so tests can control expiry and rate windows. */
   now?: () => Date;
@@ -1129,7 +1131,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.625.0-mut2619';
+export const API_VERSION = '1.626.0-mut2651';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -2112,7 +2114,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   if (deps.receiptReading && deps.attachments) app.route('/', chequeReadRoutes({ store, rawStore: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, model: deps.receiptAi ? (deps.receiptAiModel ?? null) : null, limitEvents: aiLimitEvents }));
   // Outside PORTAL_ROUTES on purpose: the signed-out portal's backend fetches it over the network, and must never serve it itself.
   app.route('/', publicFxRateRoutes({ rates: deps.fxRates ?? null, ipLimiter: deps.publicFxIpLimiter ?? limiterFor('publicFxIp', PUBLIC_FX_POLICY.ipPerMinute), trustedProxyHops: sessions.trustedProxyHops, ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}), ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}) }));
-  app.route('/', adminRoutes({ store, adminToken: deps.adminToken, keyEnvironment: deps.keyEnvironment }));
+  app.route('/', adminRoutes({ store, adminToken: deps.adminToken, keyEnvironment: deps.keyEnvironment, requireFirmOwner: deps.requireFirmOwner }));
   app.route('/', adminOAuthClientRoutes({ store, logger: deps.logger, issuer: sessions.portalOrigin ?? null, localHttp: deps.oauthClientLocalHttp ?? false }));
   app.route('/', adminUserRoutes({ store, logger: deps.logger, sessions, terms, reporter, mailer, alerts: securityAlerts, push: deps.push ?? DISABLED_PUSH, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
   // MUT-1151 (ADR-420): the incident register and the two-step coverage list.

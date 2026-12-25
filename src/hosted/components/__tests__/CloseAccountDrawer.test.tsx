@@ -43,6 +43,11 @@ describe('closeAccountImpactOf (MUT-333)', () => {
     });
   });
 
+  it('MUT-2651: never says a firm nobody created is deleted, though the person is its only owner', () => {
+    const named = profile({ id: 'f', name: 'Sader Law', owned: true, type: 'BUSINESS', keptOnAccountClose: true, owners: [{ userId: ME_ID, name: 'Nour', email: 'nour@firm.ps', creator: true }] });
+    expect(closeAccountImpactOf(me([named]))).toEqual({ deletes: [], passesOn: [], leaves: ['Sader Law'] });
+  });
+
   it('names the deletion day in the language, allowing for the hourly job', () => {
     expect(closingDayLabel(DELETE_AFTER, 'en')).toBe('December 1, 2026');
     expect(closingDayLabel('2026-12-01T22:30:00.000Z', 'en')).toBe('December 2, 2026');

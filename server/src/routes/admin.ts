@@ -5,6 +5,8 @@ import { generateApiKey, type ApiKeyEnvironment } from '../auth/api-key.js';
 import type { AppEnv } from '../auth/middleware.js';
 import { assertIsoDate } from '../agreements/compose.js';
 import { ApiError, ownedProfileConflict } from '../errors.js';
+import { normalizeEmail } from '../auth/users.js';
+import { firmOwnerPolicy } from '../operator/firm-owner-policy.js';
 import { requestClientIp, type RequestPathSettings } from '../auth/sessions.js';
 import type { RateLimiter } from '../rate-limit.js';
 
@@ -53,6 +55,8 @@ export interface AdminOptions {
   store: LedgerStore;
   adminToken: string;
   keyEnvironment: ApiKeyEnvironment;
+  /** MUT-2651: whether a new firm needs `ownerEmail`. Absent = `firmOwnerPolicy` (required). */
+  requireFirmOwner?: boolean | undefined;
 }
 
 /** MUT-2233: failed admin and job token tries one address may make per minute before it is refused with 429. */
@@ -168,6 +172,10 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
     async (c) => {
       const body = c.req.valid('json');
       const slug = body.slug ?? slugify(body.name);
+      // MUT-2651 (ADR-791): no firm without an owner. Checked before anything is made.
+      const owner = body.ownerEmail ? await store.users.findByEmail(normalizeEmail(body.ownerEmail)) : null;
+      if (body.ownerEmail && owner?.status !== 'ACTIVE') throw new ApiError('VALIDATION_FAILED', 'No active account has this address', { reason: 'OWNER_NOT_FOUND', field: 'ownerEmail' });
+      if (!owner && (options.requireFirmOwner ?? firmOwnerPolicy.required)) throw new ApiError('VALIDATION_FAILED', 'Name the person who owns this firm (ownerEmail)', { reason: 'OWNER_REQUIRED', field: 'ownerEmail' });
       try {
         const org = await store.organizations.create({ name: body.name, slug, defaultCurrency: body.defaultCurrency, timezone: body.timezone });
         await store.audit.append({
@@ -179,7 +187,12 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
           entityId: org.id,
           requestId: c.get('requestId'),
         });
-        return c.json(serializeAdminOrganization(org), 201);
+        if (owner) {
+          // The firm's first member is its named owner (firm-owner.ts), set as the membership commits.
+          await store.memberships.grant(owner.id, org.id, c.get('now')());
+          await store.audit.append({ organizationId: org.id, actorType: 'ADMIN', actorId: null, action: 'membership.granted', entityType: 'user', entityId: owner.id, metadata: { role: 'OWNER' }, requestId: c.get('requestId') });
+        }
+        return c.json(serializeAdminOrganization((await store.organizations.getById(org.id)) ?? org), 201);
       } catch (err) {
         if (err instanceof UniqueViolation) throw new ApiError('CONFLICT', `Slug "${slug}" is already in use`);
         throw err;

@@ -1,3 +1,9 @@
+## 2026-12-26 - Every firm has one owner (MUT-2651, ADR-791)
+- Why: firms made by an operator or Malafat had no owner, so nobody could be told apart from the other partners.
+- Changed: `firmOwnerUserId`, kept by a database trigger; operator creation needs an owner; `npm run owners:assign` (dry run by default) names one on older firms. API 1.626.0-mut2651: `ownerEmail` on admin create, `firmOwnerUserId` on admin organizations, `keptOnAccountClose` on profiles.
+- Migration `20261226000000_mut2651_firm_owner` (additive). The script has not run anywhere but a local test database.
+- Files: server/{prisma,src/{firm-owner.ts,co-owners.ts,routes/admin*,repositories/**,scripts/{assign-firm-owners,provision}.ts}}, src/hosted/data/closeAccount.ts, docs
+
 ## 2026-12-25 - The bell says what happened with the money, with Mark all read (MUT-2619, ADR-790)
 - Why: the bell was a column of identical "Receipts read" rows.
 - Changed: a receipt row names its amount and supplier, or says it is still to review; receipts read together are one row with a count; approval rows with one expense name it; money received that someone else (or Malafat) recorded is a new row (bell only, no push). "Mark all read" on the portal (phone: its own branch).
