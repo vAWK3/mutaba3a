@@ -82,7 +82,7 @@ import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
 import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { QuoteLinkPage } from './pages/quote-link/QuoteLinkPage';
 import { BusinessPaperLinkPage } from './pages/business-paper-link/BusinessPaperLinkPage';
-import { isSubmitter, mayApproveExpenses } from './data/roleAccess';
+import { isSubmitter } from './data/roleAccess';
 import { useQuotesPlace } from './data/quotePlaceQueries';
 import { QuotesPage } from './pages/quotes/QuotesPage';
 import { parseQuotes, type QuotesSearch } from './pages/quotes/quotesRules';
@@ -752,8 +752,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     path: '/expenses/approve',
     component: function Approve() {
       const profile = useProfile();
-      // MUT-2542: the queue is Waiting for you's Approve
-      return useWaitingOn() && mayApproveExpenses(profile) ? <Navigate to={`/p/${profile.id}/waiting`} search={{ filter: 'approve' }} replace /> : <ApprovalQueuePage />;
+      // MUT-2542: the queue is Waiting for you's Approve. An owner with no staff has no role, and their old link opens it too
+      return useWaitingOn() && !isSubmitter(profile) ? <Navigate to={`/p/${profile.id}/waiting`} search={{ filter: 'approve' }} replace /> : <ApprovalQueuePage />;
     },
   });
 

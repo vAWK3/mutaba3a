@@ -101,7 +101,7 @@ test('a takeover offer is counted and opens the profile’s Owners', { tag: '@po
     await expect(page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Waiting for you, 1' })).toBeVisible();
   });
   await step('Open it: the Owners section', async () => {
-    await page.getByRole('button', { name: /Basel Sader/ }).click();
+    await page.getByRole('link', { name: /Basel Sader/ }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/owners`));
   });
 });

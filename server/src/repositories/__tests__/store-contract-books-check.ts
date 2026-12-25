@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ENGINE_VERSION, type Finding, type RunCounts } from '../../books-check/types.js';
+import { BooksCheckActionSchema, BooksCheckRuleSchema } from '../../schemas.js';
 import { vendorNameKey } from '../../vendors/keys.js';
 import type { CreateExpenseInput, LedgerStore } from '../ports.js';
 
@@ -67,6 +68,20 @@ export function describeLedgerStoreBooksCheckContract(name: string, makeStore: (
     store.booksCheck.startRun({ organizationId, trigger: uploadBatchId ? 'BATCH' : 'ON_DEMAND', uploadBatchId, engineVersion: ENGINE_VERSION, requestedByUserId: null, startedAt: at }, new Date(at.getTime() - 5 * 60_000));
 
   describe(`${name} LedgerStore books-check contract (MUT-1060)`, () => {
+    it('MUT-2583: keeps a finding of every rule and every action: no name is longer than its column', async () => {
+      const store = await makeStore();
+      const { organizationId } = await profile(store);
+      const { run } = (await start(store, organizationId, T0))!;
+      const all = [
+        ...BooksCheckActionSchema.options.map((action) => ({ ...finding(`action:${action}`, []), action })),
+        ...BooksCheckRuleSchema.options.map((rule) => ({ ...finding(`rule:${rule}`, []), rule })),
+      ];
+      expect(await store.booksCheck.finishRun(run.id, all, counts, plus(1))).not.toBeNull();
+      const kept = await store.booksCheck.latest(organizationId);
+      expect(new Set(kept!.findings.map((f) => f.action))).toEqual(new Set(BooksCheckActionSchema.options));
+      expect(new Set(kept!.findings.map((f) => f.rule))).toEqual(new Set(BooksCheckRuleSchema.options));
+    });
+
     it('reads the window: To-review receipts, receipts on expenses in it, live expenses and conversions, vendors with name keys', async () => {
       const store = await makeStore();
       const { userId, organizationId } = await profile(store);
