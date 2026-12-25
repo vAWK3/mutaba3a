@@ -5069,6 +5069,7 @@
         "bill_payment": "תשלום לספק",
         "refund": "החזר",
         "cheque": "שיק",
+        "own_withdrawal": "משיכה פרטית",
         "partner_event": "אפליקציה שותפה",
         "year_close": "סגירת שנה"
       },

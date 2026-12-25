@@ -12,7 +12,7 @@ export type GlActorType = (typeof ACTOR_TYPES)[number];
  * lines read (a payment settles an income at that income's home value). `receipt_invoice` is the VAT of a tax invoice issued for money already received.
  */
 export const SOURCE_TYPES = [
-  'receivable', 'receivable_write_off', 'receivable_credit', 'bill', 'expense', 'supplier_credit', 'conversion', 'payment', 'receipt_invoice', 'bill_payment', 'refund', 'cheque',
+  'receivable', 'receivable_write_off', 'receivable_credit', 'bill', 'expense', 'supplier_credit', 'conversion', 'payment', 'receipt_invoice', 'bill_payment', 'refund', 'cheque', 'own_withdrawal',
 ] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
 
@@ -116,8 +116,11 @@ export interface EntryPage {
   nextCursor: EntryCursor | null;
 }
 
-/** Where a line posts, in the books' own terms: a system account, whatever the mapping says today, or an account already chosen (a partner event, MUT-1290). */
-export type AccountChoice = { accountId: string } | { role: SystemRole } | { map: MappingKind; key: string; paymentAccountKind?: 'CARD' | 'BANK' };
+/**
+ * Where a line posts, in the books' own terms: a system account, whatever the mapping says today, or an account already chosen (a partner event, MUT-1290).
+ * MUT-2531: or an account of the books' template that has no system role, by its code; `otherwise` when these books don't have it.
+ */
+export type AccountChoice = { accountId: string } | { role: SystemRole } | { code: string; otherwise: SystemRole } | { map: MappingKind; key: string; paymentAccountKind?: 'CARD' | 'BANK' };
 
 export interface ProposedLine {
   to: AccountChoice;

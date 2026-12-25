@@ -8067,7 +8067,7 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-1599: internal notes on issued documents. */
   readonly budgets = prismaBudgets(() => this.prisma);
   readonly savingsGoals = prismaSavingsGoals(() => this.prisma);
-  readonly ownWithdrawals = prismaOwnWithdrawals(() => this.prisma);
+  readonly ownWithdrawals = prismaOwnWithdrawals(() => this.prisma, lockOpenPeriod);
   readonly documentNotes = prismaDocumentNotes(() => this.prisma);
   readonly moments = prismaMoments(() => this.prisma);
   /** MUT-1232 (ADR-444): when people did the things the goals count. */

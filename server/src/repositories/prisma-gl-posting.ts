@@ -6,6 +6,7 @@ import { POSTING_RULES } from '../general-ledger/rules/index.js';
 import { sourceReader, type RecordFinder } from '../general-ledger/sources.js';
 import type { PrismaPosting } from './prisma-general-ledger.js';
 import { prismaJournalTx } from './prisma-gl-journal.js';
+import { toOwnWithdrawal } from './prisma-own-withdrawals.js';
 import type { ChequeRecord, SupplierCreditApplicationRecord, SupplierCreditRecord } from './ports.js';
 
 type Tx = Prisma.TransactionClient;
@@ -28,6 +29,7 @@ function prismaRecordFinder(tx: Tx): RecordFinder {
         ...(await tx.supplierCredit.findMany({ where: of, select: { id: true, issueDate: true, currency: true } })).map((r) => dated('supplier_credit', r.id, r.issueDate, r.currency)),
         ...(await tx.conversion.findMany({ where: of, select: { id: true, occurredOn: true, currency: true, toCurrency: true } })).map((r) => dated('conversion', r.id, r.occurredOn, r.currency, r.toCurrency)),
         ...(await tx.cheque.findMany({ where: of, select: { id: true, stateOn: true, currency: true } })).map((r) => dated('cheque', r.id, r.stateOn, r.currency)),
+        ...(await tx.ownWithdrawal.findMany({ where: of, select: { id: true, occurredOn: true, currency: true } })).map((r) => dated('own_withdrawal', r.id, r.occurredOn, r.currency)),
         ...(await tx.issuedDocument.findMany({ where: of, select: { id: true, documentDate: true, currency: true } })).map((r) => dated('receipt_invoice', r.id, r.documentDate, r.currency)),
       ];
     },
@@ -47,6 +49,10 @@ function prismaRecordFinder(tx: Tx): RecordFinder {
     conversion: (organizationId, id) => tx.conversion.findFirst({ where: { id, organizationId, deletedAt: null } }),
     cheque: async (organizationId, id) => (await tx.cheque.findFirst({ where: { id, organizationId } })) as ChequeRecord | null,
     chequeOf: async (organizationId, owner) => (await tx.cheque.findFirst({ where: { organizationId, ...owner } })) as ChequeRecord | null,
+    ownWithdrawal: async (organizationId, id) => {
+      const row = await tx.ownWithdrawal.findFirst({ where: { id, organizationId } });
+      return row && toOwnWithdrawal(row);
+    },
     paymentAccountKind: async (organizationId, id) => (await tx.paymentAccount.findFirst({ where: { id, organizationId }, select: { kind: true } }))?.kind ?? null,
     async documents(organizationId, by) {
       const rows = await tx.issuedDocument.findMany({
@@ -88,6 +94,7 @@ export const MONEY_TABLES = {
   supplierCreditApplication: { columns: ['creditId'], refs: (row) => ref('supplier_credit', row.creditId) },
   conversion: own('conversion'),
   cheque: own('cheque'),
+  ownWithdrawal: own('own_withdrawal'),
   // It posts nothing itself: only a tax invoice for money already received has VAT of its own (rules/income.ts).
   issuedDocument: own('receipt_invoice'),
 } as const satisfies Partial<Record<Uncapitalize<Prisma.ModelName>, MoneyTable>>;
@@ -190,7 +197,9 @@ async function write(tx: Tx, touched: Touched, model: MoneyModel, operation: str
   switch (operation) {
     case 'create':
     case 'update':
-    case 'upsert': {
+    case 'upsert':
+    // The deleted row, as the statement gives it back: its entry is reversed (MUT-2531).
+    case 'delete': {
       const moves = operation === 'update' && typeof args.data === 'object' && args.data !== null && 'organizationId' in args.data;
       if (moves) note([(await delegate.findUnique!({ where: args.where, select: columns })) as Row | null].filter((r) => r !== null));
       const row = await delegate[operation]!(args.select ? { ...args, select: { ...args.select, ...columns } } : args);

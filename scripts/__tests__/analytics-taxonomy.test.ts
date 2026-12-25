@@ -564,6 +564,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.284.0': '8388d3d6bc027f24e83f100fa4358e2cedf74d35f35122f6dad258578346d94e',
   // MUT-2519 (epic MUT-2509): moment_shown and moment_answered gain push_period_taken. The phone's fixture is re-synced by the ticket's phone part.
   '2.285.0': '51ab22d45737c221dc060198b1555b690c92a897a350d1b4f1e999cfb7113cf0',
+  // MUT-2531 (epic MUT-2445): gl_entry_posted.source_type gains own_withdrawal (a server event). The phone's fixture must carry the same bytes.
+  '2.286.0': 'd0d4b8b50fda4689873ca7995ac3136cd03101f92e1924b6ebf409055fa0f61f',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

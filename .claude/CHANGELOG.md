@@ -1,3 +1,11 @@
+## 2026-12-25 - Pay yourself posts to the general ledger (MUT-2531, epic MUT-2445, ADR-564 amendment)
+- Why: `own_withdrawals` recorded what a sole trader took, but open books didn't show it. Both switches are still off; this had to be in before both are on.
+- Added: source type `own_withdrawal`: debit 3200 Owner's drawings, credit the bank. Edit, undo, replay, books check, reports and the uniform file follow, since they read the same rules. In a company's or a nonprofit's books it goes to 2900 Suspense.
+- Changed: a withdrawal dated in a closed month is refused (409 `PERIOD_CLOSED`) when recorded, changed or undone, with or without books. 3200 can't be archived, deleted or made a group in a sole trader's books.
+- The ledger's client now takes a `delete` that gives its row back (`prisma-gl-posting.ts`); `deleteMany` on a money table is still refused.
+- API 1.611.0-mut2531: one more `sourceType`. Analytics 2.286.0: `gl_entry_posted.source_type`. No migration, no flag turned on.
+- Files: server/src/general-ledger/{journal,engine,mappings,chart,templates,sources,reader}.ts, server/src/general-ledger/rules/{index,money}.ts, server/src/repositories/{prisma,memory}-{gl-posting,own-withdrawals}.ts, src/hosted/i18n/{ar,en,he}.json.
+
 ## 2026-12-25 - An accountant's office asks a client for documents through Makhzan (MUT-2398 server part, epic MUT-1840, ADR-774), off
 - Why: MUT-1850 (the screens) and MUT-2396 (signing a quote) both need MTB3A's server to talk to Makhzan, so it is built once.
 - Added: `/v1/clients/{profileId}/document-requests` (ask, link and code, remind, cancel, send back, open a file, add to business papers, add all) and `/v1/clients/document-requests` for the desk; `POST /webhooks/makhzan`; the every-minute sweep `POST /jobs/v1/makhzan/sweep`, which reads the request, fetches each file and has it scanned.

@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { addMonths } from '../../dates.js';
 import type { SourceType } from '../../general-ledger/journal.js';
 import { postManualEntry } from '../../general-ledger/manual.js';
 import { dryRunReplay } from '../../general-ledger/replay/dry-run.js';
 import { previewReplay, replayHandler } from '../../general-ledger/replay/job.js';
 import type { ReplayProgress } from '../../general-ledger/replay/records.js';
-import { trialBalance, type ReportAccount } from '../../general-ledger/reports.js';
+import { balanceSheet, profitAndLoss, trialBalance, type ReportAccount } from '../../general-ledger/reports.js';
 import { openBooks, putMapping } from '../../general-ledger/service.js';
 import { closeYear, reopenYear } from '../../general-ledger/year-close.js';
 import { withIssuingCurrencies } from '../../issuing/foreign-currency.js';
 import { composeDocument } from '../../issuing/compose.js';
 import { IL_PACK } from '../../jurisdictions/il/index.js';
-import type { AuditEventInput, CreateAdjustmentReceivableInput, CreateBillInput, CreateExpenseInput, CreatePaymentInput, IssueDocumentInput, LedgerStore, NewCheque, RecordBillPaymentInput } from '../ports.js';
+import type { AuditEventInput, CreateAdjustmentReceivableInput, CreateBillInput, CreateExpenseInput, CreatePaymentInput, IssueDocumentInput, LedgerStore, NewCheque, NewOwnWithdrawal, RecordBillPaymentInput } from '../ports.js';
 
 /**
  * MUT-1282 contract, in memory and on Postgres: every money write of a profile with books posts its entry, by the rule
@@ -486,6 +487,40 @@ export function describePostingStoreContract(name: string, makeStore: () => Prom
       await sound(w);
     });
 
+    it('brings in what the owner took before (MUT-2531), then follows it: earlier years inside the opening entry, a closed month, dollars, one taken after', async () => {
+      const w = await world({ books: false });
+      await rates(w);
+      const take = (occurredOn: string, amountMinor: bigint, currency = 'ILS') => w.store.ownWithdrawals.create({ organizationId: w.organizationId, personUserId: w.userId, amountMinor, currency, occurredOn, note: null, noteFrom: null }, at());
+      const [earlier, dollars, closed] = [await take('2025-08-01', 700n), await take('2025-06-02', 1000n, 'USD'), await take('2026-02-10', 300n)];
+      const undone = await take('2026-02-11', 999n);
+      await w.store.ownWithdrawals.remove({ organizationId: w.organizationId }, undone.id, 1);
+      await w.store.organizations.closeMonth(w.organizationId, '2026-02', null, at(), { actorId: w.userId, requestId: null });
+      expect((await previewReplay(w.store, w.organization, at())).records).toBe(3);
+      const plan = await dryRunReplay(w.store, w.organization, at());
+      expect([plan.records, plan.withoutRate, plan.refused]).toEqual([{ own_withdrawal: 3 }, [], []]);
+      expect(plan.accounts.map((a) => [a.code, a.debitMinor - a.creditMinor])).toEqual([['1200', -5000n], ['3200', 5000n]]);
+
+      await open(w);
+      expect(await replay(w, { again: true })).toMatchObject({ total: 3, done: 3, withoutRate: 0, refused: 0 });
+      expect((await w.all()).map((e) => [e.kind, e.entryDate, e.sourceId]).sort()).toEqual([['OPENING', '2026-01-01', null], ['SOURCE', '2026-02-10', closed.id]]);
+      // An earlier year's drawings are still drawings, not a loss.
+      expect(await home(w)).toEqual({ 1200: -5000n, 3200: 5000n });
+      await sound(w);
+
+      const later = await take('2026-12-10', 200n);
+      expect(await w.kindsOf(later.id)).toEqual(['SOURCE']);
+      expect(await home(w)).toEqual({ 1200: -5200n, 3200: 5200n });
+      // Closing February closed every month before it too; they reopen one by one, from the last.
+      for (let month = '2026-02'; month >= '2025-06'; month = addMonths(month, -1)) await w.store.organizations.reopenMonth(w.organizationId, month, 'late', at(), { actorId: w.userId, requestId: null });
+      const side = { organizationId: w.organizationId };
+      expect((await w.store.ownWithdrawals.remove(side, earlier.id, 1)).kind).toBe('removed');
+      expect((await w.store.ownWithdrawals.update(side, dollars.id, 1, { amountMinor: 500n }, at())).kind).toBe('updated');
+      expect(await home(w)).toEqual({ 1200: -2500n, 3200: 2500n });
+      await sound(w);
+      await replay(w);
+      expect(await home(w)).toEqual({ 1200: -2500n, 3200: 2500n });
+    });
+
     it('changes nothing when run again, or when a step runs twice', async () => {
       const [once, twice] = [await history(), await history()];
       for (const w of [once, twice]) await open(w);
@@ -554,6 +589,19 @@ export function describePostingStoreContract(name: string, makeStore: () => Prom
       await sound(w);
     });
 
+    it('takes money the owner took meanwhile, once (MUT-2531)', async () => {
+      const w = await world({ books: false });
+      await w.store.ownWithdrawals.create({ organizationId: w.organizationId, personUserId: w.userId, amountMinor: 300n, currency: 'ILS', occurredOn: '2026-03-01', note: null, noteFrom: null }, at());
+      await open(w);
+      const made: string[] = [];
+      await replay(w, { between: async () => void made.push((await w.store.ownWithdrawals.create({ organizationId: w.organizationId, personUserId: w.userId, amountMinor: 10n, currency: 'ILS', occurredOn: made.length % 2 ? '2026-04-01' : '2025-04-01', note: null, noteFrom: null }, at())).id) });
+      expect(made.length).toBeGreaterThan(1);
+      for (const id of made) expect(await w.kindsOf(id)).toEqual(['SOURCE']);
+      const taken = 300n + 10n * BigInt(made.length);
+      expect(await home(w)).toEqual({ 1200: -taken, 3200: taken });
+      await sound(w);
+    });
+
     it('races a person’s writes without losing or doubling one', async () => {
       const w = await history();
       await open(w);
@@ -565,6 +613,112 @@ export function describePostingStoreContract(name: string, makeStore: () => Prom
       await Promise.all([replay(w), ...writes, w.store.receivables.softDeleteAdjustment(w.organizationId, w.open26.id, at()), w.store.receivables.softDeleteAdjustment(w.organizationId, w.open25.id, at())]);
       await sound(w);
       expect((await home(w))['1300']).toBe(24000n + 6n * 1180n);
+    });
+  });
+
+  describe(`${name} what the owner takes (MUT-2531)`, () => {
+    type World = Awaited<ReturnType<typeof world>>;
+    const take = (w: World, over: Partial<NewOwnWithdrawal> = {}) => w.store.ownWithdrawals.create({ organizationId: w.organizationId, personUserId: w.userId, amountMinor: 500000n, currency: 'ILS', occurredOn: '2026-12-09', note: null, noteFrom: null, ...over }, at());
+    const setType = (w: World, businessType: 'COMPANY' | 'EXEMPT') =>
+      w.store.taxIdentities.put(w.organizationId, { legalName: null, tradeName: null, businessType, incomeTaxTrack: null, activity: 'SERVICES', companyNumber: null, withholdingFileNumber: null, vatFileNumber: null, fieldChanges: {}, answered: null }, null, at());
+    const closeMonth = (w: World, month: string, through: string | null = null) => w.store.organizations.closeMonth(w.organizationId, month, through, at(), { actorId: w.userId, requestId: null });
+    const agrees = async (w: World) => expect(await w.store.generalLedger.audit(w.organizationId)).toEqual({ outOfSync: [], orphans: [], rates: [], controls: [], partnerEventsHeld: 0 });
+    const reports = async (w: World) => {
+      const accounts = (await w.store.generalLedger.read(w.organizationId)).accounts.map((a): ReportAccount => ({ id: a.id, code: a.code, names: { ar: a.nameAr, en: a.nameEn, he: a.nameHe }, type: a.type, systemRole: a.systemRole }));
+      const lines = await w.store.generalLedger.reportLines(w.organizationId, { to: '2026-12-31' });
+      return { trial: trialBalance(accounts, lines, '2026-12-01'), profit: profitAndLoss(accounts, lines, '2026-12-01', false), sheet: balanceSheet(accounts, lines) };
+    };
+
+    it('posts to owner’s drawings out of the bank; an edit and an undo, from either side, correct it', async () => {
+      const w = await world();
+      const [business, person] = [{ organizationId: w.organizationId }, { personUserId: w.userId }];
+      const made = await take(w);
+      expect(await w.posted('own_withdrawal', made.id)).toEqual(['2026-12-09', 'Cr 1200 500000', 'Dr 3200 500000']);
+      expect((await w.store.ownWithdrawals.update(person, made.id, 1, { amountMinor: 450000n, occurredOn: '2026-12-08' }, at())).kind).toBe('updated');
+      expect(await w.posted('own_withdrawal', made.id)).toEqual(['2026-12-08', 'Cr 1200 450000', 'Dr 3200 450000']);
+      expect(await w.kindsOf(made.id)).toEqual(['SOURCE', 'REVERSAL', 'SOURCE']);
+      // The same change sent again, a note, and an undo at an old version move nothing.
+      expect((await w.store.ownWithdrawals.update(person, made.id, 1, { amountMinor: 450000n }, at())).kind).toBe('stale');
+      expect((await w.store.ownWithdrawals.update(business, made.id, 2, { note: 'December', noteFrom: 'BUSINESS' }, at())).kind).toBe('updated');
+      expect((await w.store.ownWithdrawals.remove(business, made.id, 2)).kind).toBe('stale');
+      expect(await w.kindsOf(made.id)).toHaveLength(3);
+      await agrees(w);
+      expect(await w.store.ownWithdrawals.remove(business, made.id, 3)).toEqual({ kind: 'removed' });
+      expect(await w.store.ownWithdrawals.remove(person, made.id, 3)).toEqual({ kind: 'not_found' });
+      expect(await w.kindsOf(made.id)).toEqual(['SOURCE', 'REVERSAL', 'SOURCE', 'REVERSAL']);
+      expect(await w.balances()).toEqual({});
+      await agrees(w);
+    });
+
+    it('lowers the equity and the bank, never the profit, and touches no income, expense or VAT account', async () => {
+      const w = await world();
+      await w.pay({ amountMinor: 1000000n });
+      const before = await reports(w);
+      await take(w);
+      const after = await reports(w);
+      expect(after.profit).toEqual(before.profit);
+      expect(after.trial.rows.find((r) => r.account.code === '3200')).toMatchObject({ account: { names: { ar: 'مسحوبات صاحب المصلحة', en: 'Owner’s drawings', he: 'משיכות בעל העסק' }, type: 'EQUITY' }, debit: 500000n, closing: 500000n });
+      expect(after.trial.totals.closing).toBe(0n);
+      expect(after.sheet.equity.rows.map((r) => [r.account.code, r.amount])).toEqual([['3200', -500000n]]);
+      expect([after.sheet.assets.total, after.sheet.earnings, after.sheet.totalEquity]).toEqual([500000n, 1000000n, 500000n]);
+      expect(await w.balances()).toEqual({ '1200 ILS': 500000n, '3200 ILS': 500000n, '4000 ILS': -1000000n });
+    });
+
+    it('leaves the account records with no method are mapped to, in its own currency at the day’s rate', async () => {
+      const w = await world();
+      const cash = (await w.store.generalLedger.read(w.organizationId)).accounts.find((a) => a.code === '1100')!;
+      await putMapping(w.store, w.organizationId, { kind: 'PAYMENT_METHOD', key: 'OTHER', accountId: cash.id, expectedVersion: null });
+      const dollars = await take(w, { amountMinor: 10000n, currency: 'USD' });
+      expect(await w.posted('own_withdrawal', dollars.id)).toEqual(['2026-12-09', 'Cr 1100 38000', 'Dr 3200 38000']);
+      expect(await w.balances()).toEqual({ '1100 USD': -10000n, '3200 USD': 10000n });
+    });
+
+    it('a closed month refuses a new one, a change into or out of it, and an undo; the record and the books stay', async () => {
+      const w = await world();
+      const side = { organizationId: w.organizationId };
+      const november = await take(w, { occurredOn: '2026-11-20' });
+      const december = await take(w);
+      expect((await closeMonth(w, '2026-11')).kind).toBe('closed');
+      const count = (await w.all()).length;
+      const { update, remove } = w.store.ownWithdrawals;
+      for (const write of [
+        () => take(w, { occurredOn: '2026-11-30' }), () => update(side, november.id, 1, { amountMinor: 1n }, at()), () => update(side, november.id, 1, { occurredOn: '2026-12-01' }, at()),
+        () => update(side, december.id, 1, { occurredOn: '2026-11-30' }, at()), () => remove(side, november.id, 1), () => remove({ personUserId: w.userId }, november.id, 1),
+      ]) await expect(write()).rejects.toThrow(/2026-11 is closed/);
+      expect(await w.store.ownWithdrawals.listByBusiness(w.organizationId, {})).toEqual([december, november]);
+      expect((await w.all()).length).toBe(count);
+      expect((await remove(side, december.id, 1)).kind).toBe('removed');
+      await agrees(w);
+    });
+
+    it('a business with no books keeps the same record and posts nothing; its closed month refuses too', async () => {
+      const w = await world({ books: false });
+      const made = await take(w, { occurredOn: '2026-11-20' });
+      expect((await w.store.ownWithdrawals.update({ organizationId: w.organizationId }, made.id, 1, { amountMinor: 1n }, at())).kind).toBe('updated');
+      expect((await closeMonth(w, '2026-11')).kind).toBe('closed');
+      await expect(w.store.ownWithdrawals.remove({ organizationId: w.organizationId }, made.id, 2)).rejects.toThrow(/2026-11 is closed/);
+      expect(await w.all()).toEqual([]);
+    });
+
+    it('in a company’s books it waits in suspense: 3200 there is the share premium', async () => {
+      const w = await world({ books: false });
+      await setType(w, 'COMPANY');
+      await openBooks(w.store, w.organization, { at: at(), status: 'ACTIVE' });
+      expect((await w.store.generalLedger.read(w.organizationId)).books?.template).toBe('COMPANY');
+      await take(w);
+      const codes = new Map((await w.store.generalLedger.read(w.organizationId)).accounts.map((a) => [a.id, a.code]));
+      expect((await w.all()).flatMap((e) => e.lines.map((l) => `${l.debitMinor > 0n ? 'Dr' : 'Cr'} ${codes.get(l.accountId)}`))).toEqual(['Cr 1200', 'Dr 2900']);
+    });
+
+    // Postgres only: the memory store has no two writes at once.
+    it.runIf(name === 'Prisma')('two undos and an edit at once: one lands, and the books follow it', async () => {
+      const w = await world();
+      const { id } = await take(w);
+      const side = { organizationId: w.organizationId };
+      const { update, remove } = w.store.ownWithdrawals;
+      const results = await Promise.all([remove(side, id, 1), update({ personUserId: w.userId }, id, 1, { amountMinor: 1n }, at()), remove({ personUserId: w.userId }, id, 1)]);
+      expect(results.filter((r) => r.kind === 'removed' || r.kind === 'updated')).toHaveLength(1);
+      await agrees(w);
     });
   });
 

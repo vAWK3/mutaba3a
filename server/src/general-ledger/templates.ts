@@ -65,9 +65,14 @@ const COMMON: readonly TemplateAccount[] = [
   account('5900', '3690', 'فروق التقريب', 'Rounding', 'הפרשי עיגול', 'ROUNDING'),
 ];
 
+/** MUT-2531: what a sole trader takes from the business (rules/money.ts). A company's 3200 is another account. */
+export const DRAWINGS_CODE = '3200';
+/** The books of a sole trader, by the template they opened from. */
+export const keepsDrawings = (template: string): boolean => template === 'LICENSED' || template === 'EXEMPT';
+
 const OWNERS_CAPITAL: readonly TemplateAccount[] = [
   account('3100', '9910', 'رأس مال صاحب المصلحة', 'Owner’s capital', 'הון בעל העסק'),
-  account('3200', '9910', 'مسحوبات صاحب المصلحة', 'Owner’s drawings', 'משיכות בעל העסק'),
+  account(DRAWINGS_CODE, '9910', 'مسحوبات صاحب المصلحة', 'Owner’s drawings', 'משיכות בעל העסק'),
 ];
 
 const EXTRAS: Record<DealerType, readonly TemplateAccount[]> = {

@@ -10,6 +10,8 @@ MUT-1283. How the operator opens the books of a business that already has record
 4. Posts this year's records one by one, in date order, also into months already closed.
 5. Marks the books active.
 
+What the owner took (Pay yourself, MUT-2531) is among the records, `own_withdrawal` in the dry run: owner's drawings (3200) against the bank, never an expense. Those of earlier years stay in drawings inside the opening entry. It comes in whether `own_withdrawals` is on or off. Open the books only with a server release that has MUT-2531 (API 1.611.0 or later).
+
 Records written meanwhile post by themselves. Stopping it, or running it again, changes nothing.
 
 ## Before the flag goes on: rehearse on a copy
@@ -35,6 +37,7 @@ It writes nothing. Read:
 - **left out, refused by its posting rule**: stop, and open a bug with the record's type and id. The books would lack it.
 - **left out, no exchange rate stored**: fine when its day is in the list of days the run fetches first.
 - **the accounts**: does the bank or cash balance look possible? A business that never recorded its opening bank balance shows a wrong one; the accountant corrects it with a journal entry.
+- **2900 Suspense**: money the owner took, in books that open as a company or a nonprofit. The accountant says whether it was a salary, a dividend or a loan.
 
 Then:
 

@@ -4961,6 +4961,7 @@
         "bill_payment": "Bill payment",
         "refund": "Refund",
         "cheque": "Cheque",
+        "own_withdrawal": "Owner's withdrawal",
         "partner_event": "Partner app",
         "year_close": "Year close"
       },

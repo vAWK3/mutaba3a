@@ -5293,6 +5293,7 @@
         "bill_payment": "دفع فاتورة مورّد",
         "refund": "استرداد",
         "cheque": "شيك",
+        "own_withdrawal": "سحب شخصي",
         "partner_event": "تطبيق شريك",
         "year_close": "إغلاق السنة"
       },
