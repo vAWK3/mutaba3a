@@ -150,6 +150,7 @@ export async function seedPapers(store: LedgerStore, a: { org: string; user: str
   await store.idempotency.claim({ organizationId: org, key: 'shared', operation: 'op', fingerprint: 'a-fingerprint', at: new Date() });
   await store.vatPeriods.setOwnerRhythm({ organizationId: org, kind: 'MONTHLY', setBy: 'OWNER', recordsDueDay: null, userId: user, at: at(1) });
   await store.vatPeriods.announce({ organizationId: org, periodKey: '2026-M1', at: at(1), followUpDueAt: null });
+  await store.vatPeriods.markDone({ organizationId: org, periodKey: '2026-M1', userId: user, at: at(2) });
 
   await store.issuing.putTaxConnection(taxConnection(org, user));
   const uniform = uniformFile(org, user);

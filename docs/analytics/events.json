@@ -1,5 +1,5 @@
 {
-  "version": "2.291.0",
+  "version": "2.292.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3979,14 +3979,14 @@
       "emitters": ["ios", "android"],
       "description": "MUT-2510 (epic MUT-2509, contract 2.276.0): a filter was chosen on Waiting for you (MUT-2515).",
       "properties": {
-        "filter": { "type": "enum", "values": ["all", "check", "approve", "documents", "pay", "messages", "news"] }
+        "filter": { "type": "enum", "values": ["all", "check", "approve", "documents", "pay", "messages", "news", "vat", "clients"], "description": "`vat` and `clients` are across an accountant's clients (MUT-2527, contract 2.292.0)." }
       }
     },
     "waiting_item_finished": {
       "emitters": ["ios", "android"],
       "description": "MUT-2510 (epic MUT-2509, contract 2.276.0): an item was finished from Waiting for you (MUT-2515). Never a name, an amount or an id.",
       "properties": {
-        "filter": { "type": "enum", "values": ["all", "check", "approve", "documents", "pay", "messages", "news"] },
+        "filter": { "type": "enum", "values": ["all", "check", "approve", "documents", "pay", "messages", "news", "vat", "clients"], "description": "`vat` and `clients` are across an accountant's clients (MUT-2527, contract 2.292.0)." },
         "action": { "type": "enum", "values": ["check", "fix", "approve", "open", "invoice", "attach", "pay", "deposit", "answer", "ask", "decide", "resend"], "description": "The action of `GET /v1/waiting`." },
         "was_next": { "type": "boolean", "description": "It was opened as the next one offered." },
         "list_cleared": { "type": "boolean", "description": "Nothing of its kind is left." }

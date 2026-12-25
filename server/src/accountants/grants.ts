@@ -1,5 +1,6 @@
 import { closingSince, profileOwner } from '../access/owner-closing.js';
 import { ownedProfileConflict } from '../errors.js';
+import { profileWriterOf } from '../auth/writability.js';
 import { addMonths, monthOf, todayIn } from '../dates.js';
 import { readableClientIds } from '../billing/accountant-plan.js';
 import { isBusinessProfile, isYou, profileOwnerOf } from '../personal-profile.js';
@@ -103,6 +104,8 @@ export interface ClientProfileFacts {
   /** MUT-762 (desk v2): the owner's account email and own phone; null when there is no owner account (an operator firm). */
   ownerEmail: string | null;
   ownerPhone: string | null;
+  /** MUT-2527: Malafat is the writer of record; read only for a grant that writes. */
+  malafatFed: boolean;
   /** When the owner asked to close their account (MUT-333); null when they aren't closing. */
   closingSince: Date | null;
 }
@@ -121,14 +124,17 @@ export interface AccountantClientRow {
   needsPlan: boolean;
   /** MUT-1725 (ADR-512 d5): the grant's write level; published only while ACCOUNTANT_WRITE is on (`withWriteLevel`). */
   canWrite?: boolean;
+  /** MUT-2527: money received may be recorded with no client named: `canWrite` on a profile Malafat doesn't feed. Published as `canWrite` is. */
+  canRecordIncome?: boolean;
 }
 
-/** MUT-1725: client rows as published: `canWrite` only while ACCOUNTANT_WRITE is on, so off answers exactly as before. */
-export function withWriteLevel<T extends { canWrite?: boolean }>(rows: readonly T[], on: boolean): T[] {
+/** MUT-1725: client rows as published: `canWrite` and `canRecordIncome` only while ACCOUNTANT_WRITE is on, so off answers exactly as before. */
+export function withWriteLevel<T extends { canWrite?: boolean; canRecordIncome?: boolean }>(rows: readonly T[], on: boolean): T[] {
   if (on) return [...rows];
   return rows.map((r) => {
     const row = { ...r };
     delete row.canWrite;
+    delete row.canRecordIncome;
     return row;
   });
 }
@@ -208,7 +214,7 @@ function outranks(grant: AccountantGrantRecord, held: AccountantGrantRecord): bo
 
 /** `order` sorts: the accept instant for an active row, the end instant for an ended one. */
 function clientRowOf(grant: AccountantGrantRecord, facts: ClientProfileFacts, locked: boolean): { row: AccountantClientRow; order: number } {
-  const { organization, ownerName, closingSince } = facts;
+  const { organization, ownerName, closingSince, malafatFed } = facts;
   const endedAt = grant.status === 'REVOKED' ? grant.revokedAt : closingSince;
   const endedReason = grant.status === 'REVOKED' ? 'revoked' : closingSince ? 'closed' : null;
   const shared = grant.acceptedAt ?? grant.createdAt;
@@ -223,6 +229,7 @@ function clientRowOf(grant: AccountantGrantRecord, facts: ClientProfileFacts, lo
     endedAt: endedReason && endedAt ? endedAt.toISOString() : null,
     needsPlan: endedReason ? false : locked,
     canWrite: !endedReason && grant.canWrite,
+    canRecordIncome: !endedReason && grant.canWrite && !malafatFed,
   };
   return { row, order: (endedReason ? (endedAt ?? shared) : shared).getTime() };
 }
@@ -234,9 +241,9 @@ async function profileFactsOf(store: LedgerStore, grants: readonly AccountantGra
     [...byProfile.values()].map(async (grant): Promise<[string, ClientProfileFacts] | null> => {
       const organization = await store.organizations.getById(grant.organizationId);
       if (!organization) return null;
-      const owner = await profileOwner(store, organization);
+      const [owner, writer] = await Promise.all([profileOwner(store, organization), grant.status === 'ACTIVE' && grant.canWrite ? profileWriterOf(store, organization.id) : null]);
       const ownerName = owner?.displayName ?? (await displayNameOf(store, grant.invitedByUserId));
-      return [organization.id, { organization, ownerName, ownerEmail: owner?.email ?? null, ownerPhone: owner?.phone ?? null, closingSince: closingSince(owner) }];
+      return [organization.id, { organization, ownerName, ownerEmail: owner?.email ?? null, ownerPhone: owner?.phone ?? null, malafatFed: writer === 'MALAFAT', closingSince: closingSince(owner) }];
     }),
   );
   return new Map(facts.filter((f) => f !== null));

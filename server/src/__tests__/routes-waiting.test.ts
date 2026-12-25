@@ -277,6 +277,22 @@ describe('GET /v1/clients/waiting', () => {
     expect((await desk(h, accountant)).total).toBe(0);
   });
 
+  it('MUT-2527: an older month handed over late waits too, the first sent first, and leaves once taken', async () => {
+    const { h, owner, profileId } = await setup({ vatPeriodReminders: true });
+    const accountant = await shared(h, owner, profileId);
+    await h.store.vatPeriods.announce({ organizationId: profileId, periodKey: '2026-B2', at: new Date('2026-05-01T00:00:00Z'), followUpDueAt: null });
+    await announce(h, profileId);
+    const done = (key: string) => h.app.request(`/v1/profiles/${profileId}/vat-periods/${key}/done`, json({}, owner.auth));
+    expect((await done(PERIOD)).status).toBe(200);
+    h.setNow(new Date(h.now().getTime() + 60_000));
+    expect((await done('2026-B2')).status).toBe(200);
+    const ready = group(await desk(h, accountant), 'vat_ready');
+    expect(ready.count).toBe(2);
+    expect(ready.items.map((i: Loose) => [i.opens.id, i.period.firstMonth])).toEqual([[PERIOD, 9], ['2026-B2', 3]]);
+    expect((await h.app.request(`/v1/clients/${profileId}/vat-periods/2026-B2/review`, json({ decision: 'CONFIRMED' }, accountant.auth))).status).toBe(200);
+    expect(group(await desk(h, accountant), 'vat_ready').items.map((i: Loose) => i.opens.id)).toEqual([PERIOD]);
+  });
+
   it('nothing of a client who ended the access, of another accountant’s, or of one never shared', async () => {
     const { h, owner, profileId } = await setup({ vatPeriodReminders: true });
     const accountant = await shared(h, owner, profileId);

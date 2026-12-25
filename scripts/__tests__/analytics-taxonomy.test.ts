@@ -576,6 +576,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.290.0': 'ec544697f470db568805733432108f721cdaa292e464275fe3ca711c533e35c7',
   // MUT-2526 (epic MUT-2509): moment_shown and moment_answered gain notice_expense_sent and notice_approvals_cleared. The phone's fixture carries the same bytes.
   '2.291.0': '701893d32e3e138178c315380a46f201bd5f9427f18b5a67bc328bc3ef0ee35b',
+  // MUT-2527: the waiting filters vat and clients, across an accountant's clients.
+  '2.292.0': 'c5159349e18e5fc199c2ddf1994428564e7d12ec9b4683f076e28ebd938f2e08',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

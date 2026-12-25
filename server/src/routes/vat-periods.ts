@@ -103,6 +103,13 @@ export function periodView(record: VatPeriodRecord, country: string | null): Vie
   };
 }
 
+/** MUT-2527: what the client handed over besides the period the desk shows, the oldest period first. */
+export function earlierHandedOver(records: readonly VatPeriodRecord[], view: Pick<VatClientView, 'country' | 'latest'>): View[] {
+  return records
+    .filter((r) => r.periodKey !== view.latest?.periodKey)
+    .flatMap((r) => periodView(r, view.country) ?? [])
+    .sort((a, b) => a.endDate.localeCompare(b.endDate));
+}
 
 function audit(organizationId: string, actorId: string, action: string, periodKey: string | null, extra: Record<string, string> = {}, requestId: string | null = null): AuditEventInput {
   return { organizationId, actorType: 'USER', actorId, action, entityType: 'vat_period', entityId: null, metadata: { ...(periodKey ? { periodKey } : {}), ...extra }, requestId };
@@ -330,7 +337,7 @@ export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: Ledger
       path: '/v1/clients/vat-periods',
       tags: ['VAT periods'],
       summary: 'Your active clients: how often each files VAT, and where its latest period stands',
-      description: 'MUT-782 (ADR-343). One read for the whole desk (three queries however many clients). Ended and closing clients, and those past the free client books of a lapsed Accountant plan (ADR-251), are not listed. Additive since 1.215.0-mut782.',
+      description: 'MUT-782 (ADR-343). One read for the whole desk (a fixed number of queries however many clients). MUT-2527 (since 1.615.0-mut2527): `handedOver` lists the earlier periods a client handed over that you have not taken. Ended and closing clients, and those past the free client books of a lapsed Accountant plan (ADR-251), are not listed. Additive since 1.215.0-mut782.',
       security: SESSION_ONLY,
       responses: {
         200: { description: 'One item per active client', content: { 'application/json': { schema: ClientVatPeriodsResponseSchema } } },
@@ -343,13 +350,13 @@ export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: Ledger
       const plan = planConfig.on ? resolveAccountantPlan(user.id, await store.billing.factsFor({ ownerUserIds: [user.id], organizationIds: [] }), c.get('now')()) : null;
       const books = await clientBooksOf(store, user.id, plan ? clientCapOf(plan, planConfig) : null, undefined, undefined, false, c.get('accountantOffice'));
       const profileIds = books.rows.filter((r) => r.status === 'active' && !r.needsPlan).map((r) => r.profileId);
-      const views = await store.vatPeriods.viewsOf(profileIds);
+      const [views, handedOver] = await Promise.all([store.vatPeriods.viewsOf(profileIds), store.vatPeriods.handedOverOf(profileIds)]);
       const detailed = options.vatDetailed ? await vatDetailedOfClients(profileIds, views, c.get('now')()) : new Map<string, VatDetailedMonths | null>();
       return c.json(
         {
           items: profileIds.flatMap((profileId) => {
             const view = views.get(profileId);
-            return view ? [{ profileId, kind: effectiveKind(view), chosenKind: view.chosenKind, setBy: view.setBy, recordsDueDay: view.recordsDueDay, period: view.latest ? periodView(view.latest, view.country) : null, vatDetailed: detailed.get(profileId) ?? null }] : [];
+            return view ? [{ profileId, kind: effectiveKind(view), chosenKind: view.chosenKind, setBy: view.setBy, recordsDueDay: view.recordsDueDay, period: view.latest ? periodView(view.latest, view.country) : null, handedOver: earlierHandedOver(handedOver.get(profileId) ?? [], view), vatDetailed: detailed.get(profileId) ?? null }] : [];
           }),
         },
         200,
