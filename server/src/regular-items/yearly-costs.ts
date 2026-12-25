@@ -2,7 +2,7 @@ import type { UserLocale } from '../repositories/ports.js';
 
 /**
  * MUT-2462: costs most people have once a year, offered to tick. Data: a country's list changes here and nowhere else. No
- * amounts, since any would be made up. The Arabic and Hebrew names are drafts until Basel approves them.
+ * amounts, since any would be made up. Basel approved the Arabic and Hebrew names on 2026-12-25.
  */
 export interface YearlyCost {
   key: string;
