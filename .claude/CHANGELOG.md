@@ -4,6 +4,13 @@
 - No migration: the day the year began is in the organization's stored state. Off, as the engine is.
 - Files: `server/src/billing/engine/{ledger.ts,prisma-store.ts,contract/**}`.
 
+## 2026-12-25 - Starting numbers saved from Malafat count as the numbering answer (MUT-2601, ADR-787)
+- Why: Malafat's Numbering card saves through `starting-numbers`, which never set `numberingAnsweredAt`, so the portal and phone said the numbering was missing and issuing was refused.
+- Fixed: a saved starting number (changed or the same) sets the mark. Migration `20261225070000_mut2601_numbering_answered` sets it for firms that already saved one; no number changes. API 1.620.0-mut2601.
+- Open: accepting the suggested numbers without changing one needs Malafat's card to send the request (MAL ticket linked to MUT-2601).
+- QA `portal-selfservice.issuing-api.numbering-from-malafat` written, not run.
+- Files: server/src/routes/issuing.ts, server/prisma/migrations/20261225070000_mut2601_numbering_answered/, qa/**.
+
 ## 2026-12-25 - Decisions: one core with a jurisdiction layer per organization, and a payment provider per jurisdiction (ADR-785, ADR-786; BAR-216, MUT-2639, MUT-2640)
 - Why: Basel's suite rule of 2026-12-25. An organization's own billing address selects its layer (Israel is the only one); any other country gets core rules and can issue. Billing has three roles (sold-to, bill-to, payer), and a table per jurisdiction names the provider, seller and invoice issuer, with Stripe as the default.
 - Changed: decisions only, nothing built. ADR-785 overrides ADR-287 d1 and d4; ADR-786 overrides ADR-288 d1 and d4 and ADR-604 d1 in part, amends ADR-784 (the engine: bill-to on the bill, provider-neutral records), and records the 2026-12-18 Israeli billing decision. MUT-2417, MUT-2418 and MUT-2420 are reworded from "the profile's address country" to the billing address.
