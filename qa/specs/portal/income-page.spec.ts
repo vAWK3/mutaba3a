@@ -66,7 +66,7 @@ test('A delivery note waits under To issue until its invoice is made', { tag: '@
 });
 
 test('A delivery note invoiced another way leaves To issue and comes back', { tag: '@portal.income-documents.income-note-not-for-invoice' }, async ({ page, step }) => {
-  const api = world([...DOCS, NOTE], { documentTypes: { offer: 'CHIP' } });
+  const api = world([...DOCS, NOTE], { documentTypes: { offer: 'CHIP' }, documentFeatures: { send: true, actions: true } });
   let noteId = '';
   await step('Open To issue with a delivery note no invoice bills and press Not for invoice', async () => {
     await api.open(page, `${INCOME}?view=documents&state=to-issue`, 'en');
