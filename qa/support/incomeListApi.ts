@@ -47,7 +47,10 @@ export function fullIncome(docs: readonly Doc[], entries: readonly IncomeEntrySe
   const kept = all.filter((r) => (!state || (state === 'overdue' ? r.late : r.state === state))
     && (!q('customerId') || r.customerId === q('customerId')) && (!q('currency') || r.currency === q('currency')) && (!q('docType') || r.docType === q('docType')) && (q('source') !== 'external' || r.external)
     && (q('notSent') !== 'true' || r.notSent) && (!q('from') || r.date >= q('from')!) && (!q('to') || r.date <= q('to')!) && (!words || r.words.includes(words)));
-  if (q('totals') !== 'true') return q('count') === 'only' ? { items: [], nextCursor: null, count: kept.length } : { items: kept.map((r) => r.item), nextCursor: null };
+  // MUT-2616: the total row, each row adding what it leads with.
+  const leftOnly = state === 'unpaid' || state === 'overdue';
+  const rowTotals = q('rowTotals') === 'true' ? { rowTotals: [...new Set(kept.map((r) => r.currency))].sort().map((currency) => ({ currency, amount: money(kept.filter((r) => r.currency === currency).reduce((n, r) => n + (leftOnly ? r.left : r.amount), 0)) })) } : {};
+  if (q('totals') !== 'true') return q('count') === 'only' ? { items: [], nextCursor: null, count: kept.length } : { items: kept.map((r) => r.item), nextCursor: null, ...rowTotals };
   const month = today.slice(0, 7);
   const scope = all.filter((r) => (!q('customerId') || r.customerId === q('customerId')) && (!q('currency') || r.currency === q('currency')));
   const totals = [...new Set(scope.map((r) => r.currency))].map((currency) => {

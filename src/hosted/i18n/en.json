@@ -1492,6 +1492,7 @@
     },
     "moneyPages": {
       "copies": "Copies from another program",
+      "total": "Total",
       "totals": "Totals",
       "toCollectState": "To collect",
       "collected": "Collected",
@@ -1508,10 +1509,7 @@
       "type": "Type",
       "project": "Project",
       "external": "From another program",
-      "toCollect": "to collect",
-      "late": "late",
       "lateFilter": "Late",
-      "collectedIn": "collected in {month}",
       "toPay": "to pay",
       "spentIn": "spent in {month}",
       "notInvoiced": "not invoiced yet",

@@ -22,20 +22,22 @@ test('Income has its states, search and totals, and keeps them in the address', 
     await expect(page.getByTestId('income-row')).toHaveCount(3);
     await api.open(page, INCOME, 'en');
     await expect(page.getByRole('tab')).toHaveText(['All', 'To collect', 'Collected', 'To issue', 'Written off']);
-    await expect(page.getByTestId('income-totals')).toContainText('3,540.00');
-    await expect(page.getByTestId('income-totals')).toContainText('collected in December');
+    await expect(page.getByRole('group', { name: 'Total' })).toContainText('4,366.00');
   });
   await step('Choose To collect, then Late', async () => {
     await page.getByRole('tab', { name: 'To collect' }).click();
     await expect(page.getByTestId('income-row')).toHaveCount(2);
+    await expect(page.getByTestId('income-totals')).toContainText('3,540.00');
     await page.getByTestId('income-filter-late').click();
     await expect(page.getByTestId('income-row')).toHaveCount(1);
+    await expect(page.getByTestId('income-totals')).toContainText('2,360.00');
     await expect(page).toHaveURL(/late=true/);
   });
   await step('Search for a customer on All', async () => {
     await page.getByRole('tab', { name: 'All' }).click();
     await page.getByPlaceholder('Search income').fill('client 1');
     await expect(page.getByTestId('income-row')).toHaveCount(2);
+    await expect(page.getByTestId('income-totals')).toContainText('2,006.00');
     await expect(page).toHaveURL(/q=client/);
   });
   await step('Open the old address of what is overdue', async () => {
@@ -70,11 +72,11 @@ test('A delivery note invoiced another way leaves To issue and comes back', { ta
   let noteId = '';
   await step('Open To issue with a delivery note no invoice bills and press Not for invoice', async () => {
     await api.open(page, `${INCOME}?view=documents&state=to-issue`, 'en');
-    const totals = await page.getByTestId('income-totals').textContent();
+    await expect(page.getByTestId('income-totals')).toHaveCount(0);
     noteId = (await page.getByTestId('income-row').locator('[data-doc-id]').getAttribute('data-doc-id'))!;
     await page.getByTestId('income-not-for-invoice').click();
     await expect(page.getByTestId('income-row')).toHaveCount(0);
-    await expect(page.getByTestId('income-totals')).toHaveText(totals!);
+    await expect(page.getByTestId('income-totals')).toHaveCount(0);
   });
   await step('Press Undo, then Not for invoice again', async () => {
     await page.getByRole('button', { name: 'Undo' }).click();

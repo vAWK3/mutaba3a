@@ -1,3 +1,10 @@
+## 2026-12-25 - Income's total is the table's first row and follows the filters (MUT-2616, ADR-789)
+- Why: the line above the Income table always said the same whatever was filtered.
+- Changed: the line is gone. The first row under the headings is the total of everything the filters and the search keep, all pages, one amount per currency; no rows, no total. It stays in view while scrolling and is read as a total.
+- Additive `rowTotals=true` on `GET /v1/income/amounts`; `totals` unchanged. API 1.623.0-mut2616. No migration, no flag.
+- QA `portal.income-documents.income-page` updated, not run.
+- Files: server/src/{income/income-row-totals.ts,routes/income-amounts.ts,app.ts}, src/hosted/{pages/income/**,data/issuedQueries.ts,i18n/*.json,api/schema.d.ts}, qa/**.
+
 ## 2026-12-25 - An included account never reaches a plan screen (MUT-2607)
 - Why: an account included free opened Change plan with every plan disabled: upgrade buttons chose the pane from the plan's name, not from whether there was a subscription to change.
 - Fixed: one rule (`data/planMove.ts`) behind every way in. The Billing drawer renders Change plan only when the server offers a move, else Subscribe or the status view. An included account gets no Upgrade button or Change plan link; at its business count it is offered Write to us. Paying accounts change plan as before. No API change.

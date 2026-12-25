@@ -15,7 +15,6 @@ import { FilterToggle } from '../../components/FilterToggle';
 import { IncomeDrawerHost } from '../../components/IncomeDrawerHost';
 import { IssueDocumentDrawer } from '../../components/IssueDocumentDrawer';
 import { IssuedSelectionBar } from '../../components/IssuedSelectionBar';
-import { MoneyTotals } from '../../components/MoneyTotals';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import { useToast } from '../../components/Toast';
@@ -24,7 +23,7 @@ import { INCOME_DOC_TYPES, splitIncomeDrawer, type IncomePageSearch } from '../.
 import { incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
 import { useNoteMark } from '../../data/noteMark';
 import { BULK_SEND_MAX } from '../../data/issuedBulkSend';
-import { useIncomeList, useIncomeTotals } from '../../data/issuedQueries';
+import { useIncomeList } from '../../data/issuedQueries';
 import { ISSUED_ZIP_MAX_FILES, useIssuedZip } from '../../data/issuedZip';
 import { useCanIssue } from '../../data/issuingAccess';
 import { useCustomerDirectory, useProjectDirectory } from '../../data/queries';
@@ -32,7 +31,7 @@ import { useReceiptSelection } from '../../data/receiptSelection';
 import { useIssuedBulkSend } from '../../data/useIssuedBulkSend';
 import { useOnline } from '../../data/useOnline';
 import { useUndoWriteOff, useWriteOffOn } from '../../data/writeOffQueries';
-import { formatMonthName, todayInZone } from '../../format/dates';
+import { todayInZone } from '../../format/dates';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { DocumentsDuePage } from '../views/DocumentsDuePage';
 import { IssuedDocumentPage } from '../views/IssuedDocuments';
@@ -42,6 +41,7 @@ import '../views/incomeDocuments.css';
 import './incomeList.css';
 import { IncomeHeaderActions } from './IncomeHeaderActions';
 import { IncomeListRowItem } from './IncomeListRows';
+import { IncomeTotalRow } from './IncomeTotalRow';
 import { INCOME_STATES, incomeFiltersOf, incomeListRow, incomeNarrowed, incomeQueryOf, incomeSearchOf, type IncomeFilters, type IncomeListRow, type IncomeState } from './incomePlace';
 import { useNoteInvoice } from './useNoteInvoice';
 
@@ -50,7 +50,7 @@ const STATE_WORD: Record<IncomeState, string> = { all: 'all', 'to-collect': 'toC
 /**
  * MUT-2539 (epic MUT-2445, ADR-763): Income of the new navigation. Every document that stands for money, the entries with
  * none, another program's invoices, delivery notes still to invoice and what was written off, in one list with its states,
- * search and filters in the address. The totals and the filters are the server's, over the whole list. Picking documents
+ * search and filters in the address. The filters and the total row (MUT-2616) are the server's, over the whole list. Picking documents
  * brings the bar of the issued list (send, ZIP). To issue adds what is due a document (DocumentsDuePage) under the notes, and
  * Without document closes All and Collected: its drawer is the one place that takes a Not for invoice mark back off.
  */
@@ -81,7 +81,8 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
   const projects = useProjectDirectory(profile.id, undefined, 'all');
   const query = incomeQueryOf(filters);
   const list = useIncomeList(profile.id, query);
-  const totals = useIncomeTotals(profile.id, { ...(filters.customerId ? { customerId: filters.customerId } : {}), ...(filters.projectId ? { projectId: filters.projectId } : {}), ...(filters.currency ? { currency: filters.currency } : {}) });
+  // The first page carries the total of everything the filters keep, so it cannot lag behind the rows.
+  const rowTotals = list.data?.pages[0]?.rowTotals ?? [];
   const items = useMemo(() => list.data?.pages.flatMap((page) => page.items), [list.data]);
   const words = useMemo(() => ({ today, walkIn: t('common.walkInCustomer'), noClient: t('hosted.documentsDue.noClient') }), [today, t]);
   const rows = useMemo(() => items?.map((item) => incomeListRow(item, words)), [items, words]);
@@ -135,17 +136,7 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
 
   const openedId = drawer.income ?? drawer.payment;
   const opened = openedId ? items?.find((item) => item.source !== 'document' && item.id === openedId && item.state !== 'WRITTEN_OFF') : undefined;
-  const month = totals.data?.collectedMonth;
-  const lines = (totals.data?.totals ?? []).map((line) => ({
-    currency: line.currency,
-    parts: [
-      { key: 'to-collect', amount: line.toCollect, word: t('hosted.moneyPages.toCollect') },
-      { key: 'late', amount: line.late, word: t('hosted.moneyPages.late') },
-      { key: 'collected', amount: line.collected, word: t('hosted.moneyPages.collectedIn', { month: month ? formatMonthName(month, language) : '' }) },
-    ],
-  }));
-
-  const manyCurrencies = new Set([...lines, ...(rows ?? [])].map((x) => x.currency)).size > 1;
+  const manyCurrencies = new Set([...rowTotals, ...(rows ?? [])].map((x) => x.currency)).size > 1;
   // A Malafat firm's Bookkeeper records payments against an Owed they may not change: the row opens that instead.
   const openOwed = (row: IncomeListRow) => (redate.owed ? () => openOver({ income: row.id }) : canSettle && row.word === 'UNPAID' ? () => openOver({ settle: row.id }) : undefined);
 
@@ -181,7 +172,6 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
         )}
         <ExportListButton profile={profile} list="documents" filters={{ ...query, list: 'full' }} />
       </FilterBar>
-      <MoneyTotals lines={lines} testId="income-totals" />
       <QueryView
         queries={[list]}
         data={rows}
@@ -222,6 +212,7 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
                 </div>
               </div>
               <ul className="hp-idoc-list">
+                <IncomeTotalRow totals={rowTotals} />
                 {r.map((row) => (
                   <IncomeListRowItem
                     key={row.key}

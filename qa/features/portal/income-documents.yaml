@@ -9,7 +9,7 @@ tier: secondary
 paths:
   - src/hosted/pages/income/IncomePage.tsx
   - src/hosted/pages/income/IncomeViewSwitch.tsx
-  - src/hosted/pages/income/{IncomeListPage,IncomeListRows,IncomeHeaderActions}.tsx
+  - src/hosted/pages/income/{IncomeListPage,IncomeListRows,IncomeHeaderActions,IncomeTotalRow}.tsx
   - src/hosted/pages/income/{incomePlace,startFromNote,useNoteInvoice}.ts
   - src/hosted/data/noteMark.ts
   - src/hosted/analytics/noteMark.ts
@@ -156,18 +156,18 @@ features:
       - The attach drawer opens beside the entry's drawer, not inside its form
       - Attaching posts the invoice once and closes the attach drawer
   - id: income-page
-    title: With the new navigation, Income has its states, search, filters and totals, all in the address
+    title: With the new navigation, Income has its states, search, filters and a total row, all in the address
     tier: secondary
-    tickets: [MUT-2539]
+    tickets: [MUT-2539, MUT-2616]
     steps:
       - Open Income with the new navigation on
       - Choose To collect, then Late
       - Search for a customer on All
       - Open the old address of what is overdue
     expect:
-      - The tabs are All, To collect, Collected, To issue and Written off, and the totals say what is to collect, late and collected this month
-      - Only what is late stays, and the address says so
-      - Only that customer's rows stay
+      - The tabs are All, To collect, Collected, To issue and Written off, and the first row under the headings is the total of the rows shown, one amount per currency
+      - Only what is late stays, the total is what is left of it, and the address says so
+      - Only that customer's rows stay, and the total follows
       - The old address opens To collect with Late on
   - id: income-note-invoice
     title: A delivery note waits under To issue, and Make the invoice bills it
@@ -190,7 +190,7 @@ features:
       - Press Undo, then Not for invoice again
       - Open the note's page and press Back to invoice
     expect:
-      - The note leaves To issue and the totals stay as they were
+      - The note leaves To issue, and a note with no prices has no total
       - Undo brings the note back to To issue
       - The note's page says Not for invoice, and after Back to invoice it is under To issue again
   - id: income-external-written-off

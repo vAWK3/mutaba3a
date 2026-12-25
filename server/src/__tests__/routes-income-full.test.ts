@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
+import { documentFigures, sumByCurrency } from '../income/income-row-totals.js';
 import { ADMIN, businessOf, idem, issuingHarness, json, person, read, type Loose } from './helpers/accountants.js';
 
 /**
@@ -52,7 +53,7 @@ describe('GET /v1/income/amounts?list=full (MUT-2539)', () => {
   it('refuses its own filters without list=full, and answers as before without it', async () => {
     const w = await setup();
     await w.note();
-    for (const q of ['docType=TAX_INVOICE', 'source=external', 'totals=true', 'state=written-off', 'state=to-issue', 'notSent=true']) {
+    for (const q of ['docType=TAX_INVOICE', 'source=external', 'totals=true', 'rowTotals=true', 'state=written-off', 'state=to-issue', 'notSent=true']) {
       expect((await w.h.app.request(`/v1/income/amounts?${q}`, { headers: w.on })).status, q).toBe(422);
     }
     expect(await read(await w.h.app.request('/v1/income/amounts', { headers: w.on }))).toEqual({ items: [], nextCursor: null });
@@ -209,6 +210,121 @@ describe('GET /v1/income/amounts?list=full (MUT-2539)', () => {
     } while (cursor);
     expect(paged).toEqual(all);
     expect((await w.get('&count=only')).count).toBe(4);
+  });
+});
+
+/** What the listed rows lead with, added up here the long way: the figure each row draws, per currency. */
+function rowsAddUpTo(items: Loose[], leftOnly: boolean) {
+  const cents = (v: string) => Math.round(Number(v) * 100);
+  const sums = new Map<string, number>();
+  for (const i of items) {
+    const d = i.document;
+    if (d && d.docType === 'DELIVERY_NOTE' && Number(d.gross) === 0) continue;
+    const figure = d
+      ? leftOnly ? cents(d.outstanding) : cents(d.gross) - (i.creditNotes ?? []).reduce((sum: number, n: Loose) => sum + cents(n.amount), 0)
+      : cents(leftOnly ? i.left : i.amount);
+    const currency = d ? d.currency : i.currency;
+    sums.set(currency, (sums.get(currency) ?? 0) + figure);
+  }
+  return [...sums].sort().map(([currency, v]) => ({ currency, amount: (v / 100).toFixed(2) }));
+}
+
+describe('the total row: rowTotals (MUT-2616)', () => {
+  const totalOf = async (w: World, query = '') => (await w.get(`&rowTotals=true${query}`)).rowTotals as Loose[];
+
+  async function book() {
+    const w = await setup();
+    const project = await (async () => {
+      const res = await w.post('/v1/projects', { name: 'Villa', customerId: w.lina, currency: 'ILS' });
+      expect(res.status, await res.clone().text()).toBeLessThan(300);
+      return (await read(res)).id as string;
+    })();
+    const lina = await w.issue({ customerId: w.lina, documentDate: '2026-11-01', lines: line('200.00'), dueDate: '2026-12-01' });
+    const late = await w.issue({ documentDate: '2026-11-04', dueDate: '2026-11-04' });
+    await creditNote(w, late, '100.00');
+    const paid = await w.issue({ docType: 'TAX_INVOICE_RECEIPT', documentDate: '2026-11-05', lines: line('10.00'), payment: { method: 'CASH', receivedOn: '2026-11-05' } });
+    const owed = await w.income('owed', '300.00', '2026-11-02', { customerId: w.lina, projectId: project });
+    await w.income('received', '40.00', '2026-11-03', { currency: 'USD' });
+    await w.attach('owed', await w.income('owed', '7000.00', '2026-11-01'), '2041');
+    const off = await w.income('owed', '55.00', '2026-10-28');
+    expect((await w.post(`/v1/receivables/${off}/write-off`, { reason: 'WONT_PAY' })).status).toBe(200);
+    await w.note({ documentDate: '2026-11-05' });
+    return { w, project, lina, late, paid, owed };
+  }
+
+  it('follows every filter and the search, and is always what the listed rows add up to', async () => {
+    const { w, project } = await book();
+    const all = await totalOf(w);
+    expect(all).toEqual(rowsAddUpTo((await w.get()).items, false));
+    expect(all.map((t) => t.currency)).toEqual(['ILS', 'USD']);
+    const queries = [
+      'state=unpaid', 'state=overdue', 'state=paid', 'state=to-issue', 'state=written-off', 'docType=TAX_INVOICE', 'docType=CREDIT_NOTE',
+      'source=external', 'notSent=true', `customerId=${w.lina}`, `projectId=${project}`, 'currency=USD', 'from=2026-11-04', 'to=2026-11-02',
+      'q=lina', 'q=2041', 'amountMin=200.00&amountMax=400.00&currency=ILS',
+    ];
+    for (const query of queries) {
+      const got = await totalOf(w, `&${query}`);
+      const leftOnly = /state=(unpaid|overdue)/.test(query);
+      expect(got, query).toEqual(rowsAddUpTo((await w.get(`&${query}`)).items, leftOnly));
+      expect(got, query).not.toEqual(all);
+    }
+  });
+
+  it('adds what is left under To collect and Late, net of the credit note on the invoice', async () => {
+    const { w, late } = await book();
+    const rows = await w.get('&state=overdue');
+    expect(ids(rows)).toEqual([late.id]);
+    expect(rowOf(rows, late.id).document).toMatchObject({ gross: '1180.00', outstanding: '1062.00' });
+    expect(await totalOf(w, '&state=overdue')).toEqual([{ currency: 'ILS', amount: '1062.00' }]);
+    expect(await totalOf(w, '&docType=TAX_INVOICE_RECEIPT')).toEqual([{ currency: 'ILS', amount: '11.80' }]);
+    // Part of it is paid: To collect adds the rest, All still adds the whole invoice less its credit note.
+    const whole = await totalOf(w, '&docType=TAX_INVOICE');
+    await w.issue({ docType: 'RECEIPT', documentDate: '2026-11-05', appliesToDocumentId: late.id, payment: { method: 'CASH', receivedOn: '2026-11-05' }, lines: line('62.00') });
+    expect(await totalOf(w, '&state=overdue')).toEqual([{ currency: 'ILS', amount: '1000.00' }]);
+    expect(await totalOf(w, '&docType=TAX_INVOICE')).toEqual(whole);
+  });
+
+  it('covers the rows past the first page, comes with the first page only, and counts an invoice and its Owed once', async () => {
+    const { w, lina } = await book();
+    const whole = await totalOf(w);
+    const first = await w.get('&rowTotals=true&limit=1');
+    expect(first.items).toHaveLength(1);
+    expect(first.rowTotals).toEqual(whole);
+    expect(await w.get(`&rowTotals=true&limit=1&cursor=${first.nextCursor}`)).not.toHaveProperty('rowTotals');
+    expect((await w.get('&rowTotals=true&count=only')).rowTotals).toEqual(whole);
+    // The invoice has an Owed of its own: its document is the one row, and its money is in the total once.
+    const rows = await w.get(`&customerId=${w.lina}&currency=ILS&q=236`);
+    expect(ids(rows)).toEqual([lina.id]);
+    expect(await totalOf(w, `&customerId=${w.lina}&currency=ILS&q=236`)).toEqual([{ currency: 'ILS', amount: '236.00' }]);
+  });
+
+  it('is empty with no rows, leaves out a note with no prices, and leaves the older totals as they were', async () => {
+    const w = await setup();
+    expect(await totalOf(w)).toEqual([]);
+    await w.note({ lines: [{ description: 'Flour', kind: 'GOODS', quantity: '3', unit: 'bag' }] });
+    expect((await w.get()).items).toHaveLength(1);
+    expect(await totalOf(w)).toEqual([]);
+    const cancelled = await w.note();
+    expect((await w.post(`/v1/issued-documents/${cancelled.id}/cancel`, { reason: 'Returned' })).status).toBe(200);
+    expect(await totalOf(w, '&docType=DELIVERY_NOTE')).toEqual([{ currency: 'ILS', amount: '0.00' }]);
+    await w.income('owed', '80.00', '2026-11-01');
+    const body = await w.get('&rowTotals=true&totals=true&state=paid');
+    expect(body.rowTotals).toEqual([]);
+    expect(body.totals).toEqual([{ currency: 'ILS', toCollect: '80.00', late: '0.00', collected: '0.00' }]);
+    expect(await w.get('&totals=true')).not.toHaveProperty('rowTotals');
+  });
+
+  it('reads every page of documents, not only the first', async () => {
+    const doc = (grossMinor: bigint) => ({ id: String(grossMinor), docType: 'TAX_INVOICE', currency: 'ILS', grossMinor });
+    const store = {
+      issuing: {
+        list: async (_org: string, _filter: unknown, page: { cursor: unknown }) => (page.cursor ? { items: [doc(5n)], nextCursor: null } : { items: [doc(2n)], nextCursor: { createdAt: new Date(), id: 'next' } }),
+        linkedDocuments: async () => [],
+        cancellationsOf: async () => new Map(),
+      },
+    };
+    const figures = await documentFigures(store as never, 'org', {}, { today: '2026-11-06', leftOnly: false });
+    expect(sumByCurrency(figures)).toEqual([{ currency: 'ILS', minor: 7n }]);
   });
 });
 

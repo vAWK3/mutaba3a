@@ -13757,3 +13757,12 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** One batched read per list. A row whose profile the person can no longer see is left out, as other kinds are. MUT-2619 (one row per batch, counts) can build on `target.receiptId`.
 
+## ADR-789: Income's total is the table's first row, added up from the list's own filter (MUT-2616; amends ADR-763), 2026-12-25
+
+**Status:** Accepted.
+
+**Context.** ADR-763 showed to collect, late and collected this month above the list, narrowed by customer, project and currency only, so the figures did not match the rows under them.
+
+**Decision.** `rowTotals=true` (with `list=full`) adds, on the first page only, one total per currency over every row the filters and the search keep. The server builds it from the same document filter and matched entries as the list. A row adds what it leads with: what is left to collect under To collect and Late, else its amount less the credit notes on it. The portal draws it as the first, sticky row. `totals` stays for older clients. Expenses is to get the same row under its own ticket.
+
+**Consequences.** The documents are read through `issuing.list` page by page, so no new SQL can drift from the list, at a cost that grows with the matching documents (a row on MUT-2475). Under All and Written off a written-off invoice adds its whole amount, as its row shows it.

@@ -4,6 +4,7 @@ import { requireScope, type AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { endOfMonth, monthOf } from '../dates.js';
 import { compareRows, matchesRow, type IncomeRow, type IncomeRowFilter, type IncomeRowKey } from '../income/income-list.js';
+import { documentFigures, entryFigures, sumByCurrency } from '../income/income-row-totals.js';
 import { incomeTotalsOf, type IncomeTotals } from '../income/income-totals.js';
 import { UNDOCUMENTED_MARKS, UNDOCUMENTED_STATES } from '../income/undocumented-amounts.js';
 import { incomeRowsOf, undocumentedAmountsOf } from '../income/undocumented-load.js';
@@ -29,7 +30,9 @@ import { assertProfileMatches } from './without-bucket.js';
 const SINCE = 'Since 1.521.0-mut2386.';
 /** MUT-2539 (ADR-763): what `list=full` adds; without it the answer is what it always was. */
 const FULL_SINCE = 'Since 1.594.0-mut2539.';
-const FULL_ONLY = ['docType', 'projectId', 'source', 'notSent', 'totals'] as const;
+const FULL_ONLY = ['docType', 'projectId', 'source', 'notSent', 'totals', 'rowTotals'] as const;
+/** MUT-2616 (ADR-789): the total of the rows the filters keep. */
+const ROWS_SINCE = 'Since 1.623.0-mut2616.';
 /** The types that stand for no amount, or whose money another row shows: listed as documents when asked for by type. */
 const LISTED_BY_TYPE: ReadonlySet<string> = new Set(['CREDIT_NOTE', 'RECEIPT', 'DELIVERY_NOTE']);
 
@@ -43,6 +46,7 @@ const QuerySchema = z.object({
   source: z.enum(['external']).optional().openapi({ description: `Only with \`list=full\`: external keeps what was issued in another program. ${FULL_SINCE}` }),
   notSent: issued.notSent.openapi({ description: `Only with \`list=full\`: true keeps the documents neither sent nor shared. ${FULL_SINCE}` }),
   totals: z.enum(['true']).optional().openapi({ description: `Only with \`list=full\`: adds \`totals\`. ${FULL_SINCE}` }),
+  rowTotals: z.enum(['true']).optional().openapi({ description: `Only with \`list=full\`: adds \`rowTotals\` to the first page. ${ROWS_SINCE}` }),
   customerId: issued.customerId,
   currency: issued.currency,
   from: issued.from.openapi({ description: 'Dated on or after: a document’s date, an Owed’s posting day, the day money was received.' }),
@@ -72,6 +76,8 @@ const TotalsSchema = z
     collected: AmountSchema.openapi({ description: 'Received in `collectedMonth`.' }),
   })
   .openapi('IncomeTotals');
+
+const RowTotalSchema = z.object({ currency: CurrencySchema, amount: AmountSchema }).openapi('IncomeRowTotal');
 
 const EntrySchema = z
   .object({
@@ -116,6 +122,7 @@ const ResponseSchema = z
     count: z.number().int().min(0).max(9999).optional().openapi({ description: 'Only with `count=only`: how many rows the filters keep, capped at 9999.' }),
     totals: z.array(TotalsSchema).optional().openapi({ description: `Only with \`totals=true\`: one block per currency over the whole business, narrowed by \`customerId\`, \`projectId\` and \`currency\` alone. ${FULL_SINCE}` }),
     collectedMonth: z.string().optional().openapi({ description: 'YYYY-MM, with `totals`.' }),
+    rowTotals: z.array(RowTotalSchema).optional().openapi({ description: `Only with \`rowTotals=true\` and no cursor: the total of every row the filters and the search keep, all pages, one per currency; empty with no rows. Each row adds what it leads with: what is left to collect under \`state=unpaid\` or \`overdue\`, else its amount less the credit notes on it. ${ROWS_SINCE}` }),
   })
   .openapi('IncomeAmounts');
 
@@ -162,13 +169,17 @@ export function incomeAmountRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           ? { totals: (await incomeTotalsOf(store, organization.id, { ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.projectId ? { projectId: q.projectId } : {}), ...(q.currency ? { currency: q.currency } : {}) }, { from: `${month}-01`, to: endOfMonth(today) }, today)).map(serializeTotals), collectedMonth: month }
           : {};
 
+      // One filter for the page of documents and for their total.
+      const listFilter: IssuedDocumentFilter = { ...documentFilter, ...(documentState || notSent ? { status: { today, ...(documentState ? { state: documentState } : {}), ...(notSent ? { notSent: true } : {}) } } : {}) };
+      const rowTotals = q.rowTotals === 'true' && !q.cursor ? { rowTotals: await rowTotalsOf(store, organization.id, withDocuments ? listFilter : null, entries, today, documentState === 'unpaid' || documentState === 'overdue') } : {};
+
       if (q.count === 'only') {
         const counts = withDocuments ? await store.issuing.counts(organization.id, documentFilter, { today, notSent, withNotSent: false }) : null;
-        return c.json({ items: [], nextCursor: null, count: cappedCount((counts ? (documentState ? counts[documentState] : counts.all) : 0) + entries.length), ...totals }, 200);
+        return c.json({ items: [], nextCursor: null, count: cappedCount((counts ? (documentState ? counts[documentState] : counts.all) : 0) + entries.length), ...totals, ...rowTotals }, 200);
       }
 
       const at = q.cursor ? decodeCursor(q.cursor) : { document: null, entry: null };
-      const documents = !withDocuments ? { items: [] } : await store.issuing.list(organization.id, { ...documentFilter, sort: 'date_desc', ...(documentState || notSent ? { status: { today, ...(documentState ? { state: documentState } : {}), ...(notSent ? { notSent: true } : {}) } } : {}) }, { limit: q.limit + 1, cursor: at.document });
+      const documents = !withDocuments ? { items: [] } : await store.issuing.list(organization.id, { ...listFilter, sort: 'date_desc' }, { limit: q.limit + 1, cursor: at.document });
       const after = at.entry ? entries.filter((row) => compareRows(row, at.entry!) > 0) : entries;
       const { kept, more } = merge(documents.items, after.slice(0, q.limit + 1), q.limit);
 
@@ -198,6 +209,7 @@ export function incomeAmountRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           items: kept.map((k) => (k.document ? { source: 'document' as const, document: itemOf.get(k.document.id)!, ...extras?.get(k.document.id) } : entryOf.get(`${k.entry!.kind}:${k.entry!.id}`)!)),
           nextCursor: more ? encodeCursor(next) : null,
           ...totals,
+          ...rowTotals,
         },
         200,
       );
@@ -274,6 +286,11 @@ async function documentExtras(store: LedgerStore, organization: Organization, do
       ] as const;
     }),
   );
+}
+
+async function rowTotalsOf(store: LedgerStore, organizationId: string, documents: IssuedDocumentFilter | null, entries: readonly IncomeRow[], today: string, leftOnly: boolean) {
+  const figures = documents ? await documentFigures(store, organizationId, { ...documents, sort: 'date_desc' }, { today, leftOnly }) : [];
+  return sumByCurrency([...figures, ...entryFigures(entries, leftOnly)]).map((t) => ({ currency: t.currency as Currency, amount: formatMoney({ minor: t.minor, currency: t.currency as Currency }) }));
 }
 
 function serializeWrittenOff(r: ReceivableRecord) {
