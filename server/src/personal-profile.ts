@@ -152,9 +152,12 @@ export async function memberProfilesOf(store: Pick<LedgerStore, 'memberships' | 
   return organizations.flatMap((organization, i) => (organization ? [{ organization, role: memberships[i]!.role }] : []));
 }
 
-/** A profile's type, counting an unstamped MUT-120 profile as the PERSONAL it always is. */
-export function profileTypeOf(organization: Pick<Organization, 'profileType' | 'personalOwnerUserId'>): ProfileType | null {
-  return organization.profileType ?? (organization.personalOwnerUserId ? 'PERSONAL' : null);
+/**
+ * A profile's type. One with none stored is the PERSONAL an unstamped MUT-120 profile always is, or else a business
+ * (MUT-2592: business and firm are one, so an operator or Malafat profile is a business too).
+ */
+export function profileTypeOf(organization: Pick<Organization, 'profileType' | 'personalOwnerUserId'>): ProfileType {
+  return organization.profileType ?? (organization.personalOwnerUserId ? 'PERSONAL' : 'BUSINESS');
 }
 
 /** What a type change removed, read inside its transaction before the delete (qa-reconcile D4): enough for support to put it back by hand. */

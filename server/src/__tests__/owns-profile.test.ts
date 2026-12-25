@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canCoOwn, ownsProfile } from '../personal-profile.js';
+import { canCoOwn, ownsProfile, profileTypeOf } from '../personal-profile.js';
 import type { MembershipRole, Organization } from '../repositories/ports.js';
 
 /**
@@ -17,6 +17,18 @@ const unstampedBuiltIn: Org = { ownerUserId: null, personalOwnerUserId: CREATOR,
 const operatorFirm: Org = { ownerUserId: null, personalOwnerUserId: null, profileType: null, memberSyncAt: null };
 /** MUT-594: a firm whose members Malafat syncs. */
 const malafatFirm: Org = { ownerUserId: null, personalOwnerUserId: null, profileType: null, memberSyncAt: new Date('2026-11-12T10:00:00Z') };
+
+describe('profileTypeOf', () => {
+  it.each([
+    ['a Business profile', business, 'BUSINESS'],
+    ['a Personal profile', ownedPersonal, 'PERSONAL'],
+    ['an unstamped built-in personal profile', unstampedBuiltIn, 'PERSONAL'],
+    ['an untyped operator profile (MUT-2592)', operatorFirm, 'BUSINESS'],
+    ['an untyped Malafat profile (MUT-2592)', malafatFirm, 'BUSINESS'],
+  ] as const)('%s → %s', (_label, org, expected) => {
+    expect(profileTypeOf(org)).toBe(expected);
+  });
+});
 
 describe('canCoOwn', () => {
   it.each([
