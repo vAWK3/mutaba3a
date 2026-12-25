@@ -301,6 +301,8 @@ model Organization {
   budgetLineChanges     BudgetLineChange[]
   savingsGoals          SavingsGoal[]
   savingsGoalEntries    SavingsGoalEntry[]
+  regularItems          RegularItem[]
+  regularDismissals     RegularDismissal[]
   ownWithdrawals        OwnWithdrawal[]
   expenseReceipts       ExpenseReceipt[]
   conversions           Conversion[]
@@ -4415,12 +4417,14 @@ model AccountantClientRecord {
 
 /// MUT-1549 (ADR-512, design §15.2): what an office's owner opened to a staff member: `allClients` lets a BOOKKEEPER open
 /// every client the office holds (the auditor). Absent = only the clients they manage. Removed with the membership.
+/// MUT-2574: `payroll` lets a BOOKKEEPER open the payroll of the clients they work; a change of role turns it off.
 model OfficeMemberScope {
   officeOrganizationId String       @db.Uuid
   office               Organization @relation(fields: [officeOrganizationId], references: [id], onDelete: Cascade)
   userId               String       @db.Uuid
   user                 User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   allClients           Boolean      @default(false)
+  payroll              Boolean      @default(false)
   updatedAt            DateTime
 
   @@id([officeOrganizationId, userId])
@@ -7809,6 +7813,47 @@ model SavingsGoalEntry {
   @@index([organizationId, occurredOn(sort: Desc)])
   @@index([goalId])
   @@map("savings_goal_entries")
+}
+
+/// MUT-2462 (epic MUT-2447, ADR-777): what comes in or goes out regularly on a person's You.
+model RegularItem {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// REGULAR_KINDS.
+  kind           String       @db.VarChar(12)
+  name           String?      @db.VarChar(80)
+  currency       String       @db.VarChar(3)
+  /// Null until the person adds it. The bottom of the range when upToMinor is set.
+  amountMinor    BigInt?
+  upToMinor      BigInt?
+  intervalMonths Int          @db.SmallInt
+  /// YYYY-MM.
+  startMonth     String       @db.VarChar(7)
+  endMonth       String?      @db.VarChar(7)
+  /// What a logged entry is recognised by. Plain ids: one that was deleted recognises nothing.
+  categoryId     String?      @db.Uuid
+  vendorId       String?      @db.Uuid
+  customerId     String?      @db.Uuid
+  /// The suggestion it was added from.
+  suggestionKey  String?      @db.VarChar(120)
+  version        Int          @default(1)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, suggestionKey])
+  @@map("regular_items")
+}
+
+/// MUT-2462: a suggestion the person put away.
+model RegularDismissal {
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  key            String       @db.VarChar(120)
+  createdAt      DateTime     @default(now())
+
+  @@id([organizationId, key])
+  @@map("regular_dismissals")
 }
 
 /// MUT-1515 (epic MUT-1513, ADR-743): one budget per profile and financial year.

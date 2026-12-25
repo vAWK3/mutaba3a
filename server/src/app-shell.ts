@@ -140,6 +140,8 @@ export interface ApiShellDependencies {
   personalYou?: boolean;
   /** MUT-2456 (SAVINGS_GOALS, epic MUT-2446, ADR-750): `savings_goals` in /v1/me features and the goals' routes. Absent = off: 404. */
   savingsGoals?: boolean;
+  /** MUT-2462 (YOUR_YEAR, epic MUT-2447, ADR-777): `your_year` in /v1/me features and the regular items' routes. Absent = off: 404. */
+  yourYear?: boolean;
   /** MUT-2452 (OWN_WITHDRAWALS, epic MUT-2445, ADR-750 d5): `own_withdrawals` in /v1/me features and Pay yourself's routes. Absent = off: 404. */
   ownWithdrawals?: boolean;
   /** MUT-1288 (GENERAL_LEDGER): `general_ledger` in /v1/me features, for accountants and bookkeepers. Absent = off. */
@@ -288,6 +290,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('oneProfile', deps.oneProfile ?? false);
     c.set('personalYou', deps.personalYou ?? false);
     c.set('savingsGoals', deps.savingsGoals ?? false);
+    c.set('yourYear', deps.yourYear ?? false);
     c.set('ownWithdrawals', deps.ownWithdrawals ?? false);
     c.set('generalLedger', deps.generalLedger ?? false);
     c.set('partnerApps', deps.partnerApps ?? false);

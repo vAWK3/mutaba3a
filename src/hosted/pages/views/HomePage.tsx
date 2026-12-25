@@ -6,10 +6,12 @@ import { trackPortal } from '../../analytics/portalAnalytics';
 import { splitIncomeDrawer, type HomeSearch } from '../../data/filters';
 import { incomeAffordancesFor } from '../../data/incomeAffordances';
 import { useProfile, useWriteGate } from '../../session/me';
+import { useGoalsPlace } from '../../data/goalsPlace';
 import { useBusinessHome } from '../../data/profileHomeQueries';
 import { BusinessHome } from '../home/business/BusinessHome';
 import { HomeInOut } from '../home/HomeInOut';
 import { HomeTodo } from '../home/HomeTodo';
+import { YouHome } from '../home/you/YouHome';
 import { HomeViewSwitch } from '../home/HomeViewSwitch';
 import { PageHeader } from './shared';
 
@@ -34,6 +36,8 @@ export function HomePage({ search, setSearch }: HomePageProps) {
   const { writable } = useWriteGate();
   const { kinds } = incomeAffordancesFor(profile, writable);
   const business = useBusinessHome(profile);
+  // MUT-2455: You's Home, where Goals is on; `?view=in-out` still opens In & out
+  const you = useGoalsPlace(profile);
   const { filters, drawer } = splitIncomeDrawer(search);
   // Home's income is most often money that came in; Owed where that is the only kind this profile records
   const onAddIncome =
@@ -48,7 +52,7 @@ export function HomePage({ search, setSearch }: HomePageProps) {
   return (
     <>
       <PageHeader help="home" title={t('hosted.destinations.home')} headingRef={heading}>
-        {!business && (
+        {!business && !you && (
           <HomeViewSwitch
             view={filters.view ?? 'todo'}
             onChange={(view) => {
@@ -64,6 +68,8 @@ export function HomePage({ search, setSearch }: HomePageProps) {
       <LandingNotices heading={heading} />
       {filters.view === 'in-out' ? (
         <HomeInOut profile={profile} />
+      ) : you ? (
+        <YouHome profile={profile} heading={heading} />
       ) : business ? (
         <BusinessHome profile={profile} onAddIncome={onAddIncome} heading={heading} />
       ) : (

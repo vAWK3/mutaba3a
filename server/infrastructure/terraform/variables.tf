@@ -973,6 +973,12 @@ variable "personal_you" {
   default     = false
 }
 
+variable "your_year" {
+  description = "MUT-2462 (epic MUT-2447, ADR-777): sets YOUR_YEAR=true: `your_year` in /v1/me and /v1/regular-items, on a person's own You. Needs migration mut2462. false (default) = off, 404."
+  type        = bool
+  default     = false
+}
+
 variable "savings_goals" {
   description = "MUT-2456 (epic MUT-2446, ADR-750): sets SAVINGS_GOALS=true: `savings_goals` in /v1/me and /v1/savings-goals, a person's goals on their own You. Needs migrations mut2456 and mut2458. false (default) = the routes answer 404. The signed-out portal follows this line (deploy.sh). Turn on only with the phone build that has MUT-2457 and MUT-2458."
   type        = bool

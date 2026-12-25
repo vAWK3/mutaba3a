@@ -25,14 +25,14 @@ export class GoalsStub {
   }
 
   async install(api: FakeApi): Promise<void> {
-    await api.stub('**/v1/savings-goals', (route) => {
+    await api.stub('**/v1/savings-goals*', (route) => {
       if (route.request().method() === 'POST') {
         const body = route.request().postDataJSON() as Json;
         this.sent.push(body);
         this.goals = [aGoal({ name: body.name, kind: body.kind, amount: body.amount, opening: '0.00', saved: '0.00', remaining: body.amount, percent: 0 }), ...this.goals];
         return route.fulfill(reply({ goal: this.goals[0], month: this.month }, 201));
       }
-      return route.fulfill(reply({ goals: this.goals, month: this.month }));
+      return route.fulfill(reply({ goals: this.goals, month: this.month, ...(route.request().url().includes('soFar=true') ? { soFar: [{ currency: 'ILS', cameIn: '12000.00', spent: '5340.00', setAside: '0.00', left: '6660.00' }] } : {}) }));
     });
     await api.stub(`**/v1/savings-goals/${TRIP}`, (route) => route.fulfill(reply({ goal: this.goals[0], month: this.month, entries: this.entries })));
     await api.stub(`**/v1/savings-goals/${TRIP}/entries`, (route) => {

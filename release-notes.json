@@ -1,4 +1,26 @@
 {
+  "0.25.0": {
+    "en": [
+      "New sidebar: every page in one place, and + to create anything new.",
+      "Waiting for you: everything that needs you, in one list.",
+      "Quotes, cheques, suppliers and bank statements each have their own page.",
+      "Search everything from one place.",
+      "Goals: save for a trip, a car or anything else, month by month.",
+      "Accountants see a client's business papers.",
+      "Accounting offices: staff can open clients' payroll only after an office owner allows it, on the Team page.",
+      "Improvements and fixes."
+    ],
+    "ar": [
+      "قائمة جانبية جديدة: كل الصفحات في مكان واحد، وزر + لإضافة أي جديد.",
+      "بانتظارك: كل ما يحتاج إليك في قائمة واحدة.",
+      "لعروض الأسعار والشيكات والموردين وكشوف الحساب صفحة لكل منها.",
+      "ابحث في كل شيء من مكان واحد.",
+      "الأهداف: وفّر لرحلة أو سيارة أو أي هدف آخر، شهرًا بعد شهر.",
+      "يرى المحاسب مستندات العمل الخاصة بعميله.",
+      "في مكاتب المحاسبة: لا يفتح الموظفون رواتب العملاء إلا بعد أن يتيحها لهم أحد مالكي المكتب، من صفحة الفريق.",
+      "تحسينات وإصلاحات."
+    ]
+  },
   "0.24.0": {
     "en": [
       "Budget: set an amount for each category, and see every month what you spent and what is left.",

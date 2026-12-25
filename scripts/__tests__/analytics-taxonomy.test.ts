@@ -578,6 +578,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.291.0': '701893d32e3e138178c315380a46f201bd5f9427f18b5a67bc328bc3ef0ee35b',
   // MUT-2527: the waiting filters vat and clients, across an accountant's clients.
   '2.292.0': 'c5159349e18e5fc199c2ddf1994428564e7d12ec9b4683f076e28ebd938f2e08',
+  // MUT-2491 (epic MUT-2509): bill_created and bill_payment_recorded say place to_pay. The phone's fixture carries the same bytes.
+  '2.293.0': '01d207fd0e7a5d77d07af76a674add9c09ef39a44d676f3be51c903684307fbb',
+  // MUT-2574: office_payroll_access_changed (on), portal only.
+  '2.294.0': '33df2f41a401a46ba333349a80786ca72b7b0ce9bfeefe5d54af9bc6a3714712',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -939,6 +943,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       team_access_granted: ['portal'],
       // BAR-69 (2.218.0): the removed-from-team screen on the portal and the phone.
       team_access_lost: ['portal', 'ios', 'android'],
+      office_payroll_access_changed: ['portal'],
       client_manager_reassigned: ['portal'],
       accountant_entry_recorded: ['portal', 'ios', 'android'],
       accountant_entry_amended: ['portal', 'ios', 'android'],
@@ -1347,7 +1352,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   it('MUT-309: bill_payment_recorded carries the currency, whether it paid in full, which payment it is and where; never the amount or the vendor', () => {
     const props = contract.events?.bill_payment_recorded?.properties ?? {};
     const shape = Object.fromEntries(Object.entries(props).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
-    expect(shape).toEqual({ currency: 'currency', paid_in_full: 'boolean', part_number: 'integer', place: ['drawer'] });
+    expect(shape).toEqual({ currency: 'currency', paid_in_full: 'boolean', part_number: 'integer', place: ['drawer', 'to_pay'] });
   });
 
   it('MUT-575: the accountant and share-link events carry exactly their agreed properties', () => {

@@ -88,4 +88,9 @@ export interface ClientRecordRepository {
   /** MUT-1549: whether an office owner let this staff member open every client. */
   allClientsOf(officeId: string, userId: string): Promise<boolean>;
   setAllClients(officeId: string, userId: string, allClients: boolean, at: Date): Promise<void>;
+  /** MUT-2574: whether an office owner lets this staff member open clients' payroll. A change of role turns it off. */
+  payrollAllowed(officeId: string, userId: string): Promise<boolean>;
+  setPayrollAllowed(officeId: string, userId: string, payroll: boolean, at: Date): Promise<void>;
+  /** MUT-2574: everyone in the office it is on for, as user ids. */
+  payrollAllowedIn(officeId: string): Promise<string[]>;
 }

@@ -578,6 +578,8 @@ const app = createApp({
   personalYou: config.PERSONAL_YOU,
   // MUT-2456 (epic MUT-2446, ADR-750): goals and the money set aside, dark unless SAVINGS_GOALS.
   savingsGoals: config.SAVINGS_GOALS,
+  // MUT-2462 (epic MUT-2447, ADR-777): Your year, dark unless YOUR_YEAR.
+  yourYear: config.YOUR_YEAR,
   // MUT-2452 (epic MUT-2445, ADR-750): Pay yourself, dark unless OWN_WITHDRAWALS.
   ownWithdrawals: config.OWN_WITHDRAWALS,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.

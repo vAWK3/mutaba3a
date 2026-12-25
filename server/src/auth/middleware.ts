@@ -277,6 +277,8 @@ export type AppEnv = {
     personalYou: boolean;
     /** MUT-2456 (app-shell.ts, from SAVINGS_GOALS, ADR-750): a person's goals. */
     savingsGoals: boolean;
+    /** MUT-2462 (app-shell.ts, from YOUR_YEAR, ADR-777): Your year. */
+    yourYear: boolean;
     /** MUT-2452 (app-shell.ts, from OWN_WITHDRAWALS, ADR-750): Pay yourself. */
     ownWithdrawals: boolean;
     /** MUT-1288 (app-shell.ts, from GENERAL_LEDGER): /v1/me names `general_ledger` for an accountant or a Bookkeeper. */

@@ -222,7 +222,7 @@ describe('account managers (MUT-1549)', () => {
     expect((await scope(h, staff, staff.userId, true)).status).toBe(403);
     const opened = await scope(h, accountant, staff.userId, true);
     expect(opened.status).toBe(200);
-    expect(await read(opened)).toEqual({ userId: staff.userId, allClients: true });
+    expect(await read(opened)).toEqual({ userId: staff.userId, allClients: true, payroll: false });
     expect(await expensesStatus(h, staff, profileId)).toBe(200);
     expect(await expensesStatus(h, staff, second)).toBe(200);
     expect((await clientIds(h, staff)).sort()).toEqual([profileId, second].sort());

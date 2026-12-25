@@ -58,6 +58,7 @@ import { prismaOfficeEntries } from './prisma-office-entries.js';
 import { prismaBudgets } from './prisma-budgets.js';
 import { prismaOwnWithdrawals } from './prisma-own-withdrawals.js';
 import { prismaSavingsGoals } from './prisma-savings-goals.js';
+import { prismaRegularItems } from './prisma-regular-items.js';
 import { prismaDocumentNotes } from './prisma-document-notes.js';
 import { prismaAccountingExport } from './prisma-accounting-export.js';
 import { withPosting, type PostingOptions } from './prisma-gl-posting.js';
@@ -726,6 +727,7 @@ export class PrismaLedgerStore implements LedgerStore {
           // MUT-373: an owned profile's co-owners stay OWNER.
           const owners = teamOwnersOf(current, input.ownerUserIds, members.filter((m) => m.role === 'OWNER').map((m) => m.userId));
           await tx.membership.updateMany({ where: { organizationId: id, userId: { in: owners } }, data: { role: 'OWNER' } });
+          await endStaffPayroll(tx, id, owners);
           await tx.membership.updateMany({ where: { organizationId: id, userId: { notIn: owners } }, data: { role: 'BOOKKEEPER' } });
           if (owner) {
             await tx.userFeatureGrant.upsert({
@@ -4415,6 +4417,7 @@ export class PrismaLedgerStore implements LedgerStore {
           if (!current) return { kind: 'not_found' as const };
           if (current === input.role) return { kind: 'unchanged' as const, membership: toMembership(await tx.membership.findUniqueOrThrow({ where: key })) };
           const row = await tx.membership.update({ where: key, data: { role: input.role } });
+          await endStaffPayroll(tx, input.organizationId, [input.userId]);
           await tx.auditEvent.createMany({ data: auditRows([roleChangedAudit(input.audit, current, input.role)], input.at) });
           return { kind: 'updated' as const, membership: toMembership(row), from: current };
         }),
@@ -4561,6 +4564,7 @@ export class PrismaLedgerStore implements LedgerStore {
             result.removed++;
             if (seat.userId) {
               await tx.membership.deleteMany({ where: { userId: seat.userId, organizationId } });
+              await endStaffPayroll(tx, organizationId, [seat.userId]);
               await revokeOAuthGrantsWhereInTx(tx, { userId: seat.userId, tenantId }, 'member_removed', at, []);
             }
           }
@@ -8083,6 +8087,7 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-1599: internal notes on issued documents. */
   readonly budgets = prismaBudgets(() => this.prisma);
   readonly savingsGoals = prismaSavingsGoals(() => this.prisma);
+  readonly regularItems = prismaRegularItems(() => this.prisma);
   readonly ownWithdrawals = prismaOwnWithdrawals(() => this.prisma, lockOpenPeriod);
   readonly documentNotes = prismaDocumentNotes(() => this.prisma);
   readonly moments = prismaMoments(() => this.prisma);
@@ -9888,6 +9893,7 @@ async function revokeOAuthGrantsAuditedInTx(tx: Prisma.TransactionClient, userId
 /** MUT-594: a seat's membership, created or re-roled by D3. */
 async function upsertSeatMembershipInTx(tx: Prisma.TransactionClient, userId: string, organizationId: string, role: MembershipRole, at: Date): Promise<void> {
   await tx.membership.upsert({ where: { userId_organizationId: { userId, organizationId } }, create: { userId, organizationId, role, createdAt: at }, update: { role } });
+  if (role !== 'BOOKKEEPER') await endStaffPayroll(tx, organizationId, [userId]);
 }
 
 function toSignInCode(row: Prisma.SignInCodeGetPayload<object>): SignInCodeRecord {
@@ -13076,6 +13082,11 @@ function chequesByOwner(rows: readonly ChequeRecord[], key: 'paymentId' | 'billP
 async function dropOfficeMember(tx: Prisma.TransactionClient, officeId: string, userId: string): Promise<void> {
   await tx.accountantClientRecord.updateMany({ where: { officeOrganizationId: officeId, managerUserId: userId }, data: { managerUserId: null } });
   await tx.officeMemberScope.deleteMany({ where: { officeOrganizationId: officeId, userId } });
+}
+
+/** MUT-2574: a member who stops being staff loses clients' payroll for good: back as staff, an owner decides again. */
+async function endStaffPayroll(tx: Prisma.TransactionClient, officeId: string, userIds: readonly string[]): Promise<void> {
+  await tx.officeMemberScope.updateMany({ where: { officeOrganizationId: officeId, userId: { in: [...userIds] }, payroll: true }, data: { payroll: false } });
 }
 
 /** MUT-2009: a `contact_imports` row as the port's record (the Json columns typed). */

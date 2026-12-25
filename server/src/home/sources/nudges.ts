@@ -12,7 +12,7 @@ export async function nudgeCards(ctx: HomeContext): Promise<HomeCandidate[]> {
   const [missing, documents, receipts] = await Promise.all([
     setupMissingOf(ctx),
     ctx.canIssue ? store.issuing.list(organization.id, {}, { limit: 1, cursor: null }) : Promise.resolve(null),
-    store.expenseReceipts.countByFilingStatus(organization.id),
+    store.expenseReceipts.countByFilingStatus(organization.id, { unknown: false }),
   ]);
   const out: HomeCandidate[] = [];
   if (missing.length > 0) out.push({ id: 'nudge_business_details', type: 'nudge_business_details', urgency: 'nudge', target: { route: 'profile_invoicing', params: { missing: missing.join(',') } } });

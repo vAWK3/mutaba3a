@@ -2129,6 +2129,8 @@ export const api = {
 
   // Goals (MUT-2456, MUT-2461): You's own, session-only. Every write takes an Idempotency-Key; a change also takes If-Match.
   savingsGoals: (profileId: string, signal?: AbortSignal) => request<Schemas['SavingsGoalList']>('GET', '/v1/savings-goals', { profileId, signal }),
+  /** MUT-2455: the goals with this month's actual figures, for You's Home on Show. */
+  savingsMonthSoFar: (profileId: string) => request<Schemas['SavingsGoalList']>('GET', '/v1/savings-goals?soFar=true', { profileId }),
   savingsGoal: (profileId: string, goalId: string, signal?: AbortSignal) => request<Schemas['SavingsGoalDetail']>('GET', `/v1/savings-goals/${encodeURIComponent(goalId)}`, { profileId, signal }),
   createSavingsGoal: (profileId: string, body: Schemas['NewSavingsGoal'], idempotencyKey: string) => request<Schemas['SavingsGoalAnswer']>('POST', '/v1/savings-goals', { profileId, body, idempotencyKey }),
   updateSavingsGoal: (profileId: string, goalId: string, version: number, body: Schemas['SavingsGoalPatch'], idempotencyKey: string) =>
@@ -2202,6 +2204,9 @@ export const api = {
   // MUT-1549 (ADR-512 d4): an office partner names a client's account manager, or moves one member's clients to another.
   setClientManager: (profileId: string, managerUserId: string | null) =>
     request<{ profileId: string; managerUserId: string | null }>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/manager`, { body: { managerUserId } }),
+  // MUT-2574 (ADR-395 d2): an office owner lets a staff member open clients' payroll, or stops it.
+  setMemberPayroll: (userId: string, payroll: boolean) =>
+    request<Schemas['OfficeMemberScope']>('PUT', `/v1/accountant-office/members/${encodeURIComponent(userId)}/scope`, { body: { payroll } }),
   // MUT-1548 (ADR-512): name one of your own Business profiles as your office, or create one.
   setUpOffice: (body: { profileId: string } | { name: string; defaultCurrency: string; timezone: string }) =>
     request<{ office: { profileId: string; role: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER' } }>('PUT', '/v1/accountant-office', { body }),

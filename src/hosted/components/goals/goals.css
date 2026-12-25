@@ -52,3 +52,21 @@
 @media (max-width: 760px) {
   .hp-goals { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "facts" "all"; grid-template-rows: none; gap: var(--space-5); }
 }
+
+/* MUT-2455: You's Home. Two equal columns, one where the page is narrow. */
+.hp-home-you { display: block; }
+.hp-home-you-col { display: flex; flex-direction: column; gap: var(--space-5); min-inline-size: 0; }
+.hp-home-you-col + .hp-home-you-col { margin-block-start: var(--space-5); }
+.hp-home-you-goal { display: grid; gap: var(--space-1); color: var(--text); text-decoration: none; border-radius: var(--radius-lg); }
+.hp-home-you-name { margin-block-start: var(--space-1); font-size: var(--text-title); font-weight: var(--weight-bold); overflow-wrap: anywhere; }
+.hp-home-you-state { color: var(--muted); }
+.hp-home-you-others { margin-block-start: var(--space-5); }
+.hp-home-you-others ul { list-style: none; margin: 0; }
+.hp-home-you-other { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-block-size: 44px; padding-block: var(--space-2); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.hp-home-you-goal:focus-visible, .hp-home-you-other:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); }
+.hp-home-you-first { display: grid; justify-items: start; gap: var(--space-3); }
+.hp-home-you-first > p { margin: 0; }
+@media (min-width: 1000px) {
+  .hp-home-you { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); align-items: start; }
+  .hp-home-you-col + .hp-home-you-col { margin-block-start: 0; }
+}

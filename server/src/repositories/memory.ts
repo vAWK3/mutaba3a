@@ -15,10 +15,11 @@ import { isProofKind } from '../expenses/backing.js';
 import { MemoryOfficeEntries } from './memory-office-entries.js';
 import { memoryOwnWithdrawals } from './memory-own-withdrawals.js';
 import { memorySavingsGoals, type SavingsGoalMaps } from './memory-savings-goals.js';
+import { memoryRegularItems } from './memory-regular-items.js';
 import { memoryBudgets, type BudgetMaps, type BudgetSettingsRecord } from './memory-budgets.js';
 import { withoutYouNote } from '../own-withdrawals/note.js';
 import { CURRENT_STORE_SNAPSHOT_VERSION } from '../records-file/format.js';
-import type { OwnWithdrawalRecord, OwnWithdrawalRepository, SavingsGoalEntryRecord, SavingsGoalRecord, SavingsGoalRepository } from './ports.js';
+import type { OwnWithdrawalRecord, OwnWithdrawalRepository, RegularItemRecord, RegularItemRepository, SavingsGoalEntryRecord, SavingsGoalRecord, SavingsGoalRepository } from './ports.js';
 import type { BudgetLineChangeRecord, BudgetLineRecord, BudgetRecord, BudgetRepository } from './ports.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
@@ -551,6 +552,7 @@ export interface LocalSnapshotMaps {
   /** MUT-2456 (format 48): what the person saves for, and the money set aside. */
   savingsGoals: Map<string, SavingsGoalRecord>;
   savingsGoalEntries: Map<string, SavingsGoalEntryRecord>;
+  regularItems: Map<string, RegularItemRecord>;
   /** MUT-2452 (format 49): what the person took from their businesses. */
   ownWithdrawals: Map<string, OwnWithdrawalRecord>;
 }
@@ -976,6 +978,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-373: an owned profile's co-owners stay OWNER.
       const owners = teamOwnersOf(org, input.ownerUserIds, members.filter((m) => m.role === 'OWNER').map((m) => m.userId));
       for (const m of members) m.role = owners.includes(m.userId) ? 'OWNER' : 'BOOKKEEPER';
+      for (const userId of owners) this.clientRecords.endStaffPayroll(id, userId);
       if (owner) this.featureGrants.set(`${owner}:team_access`, { userId: owner, feature: 'team_access', grantedBy: TEAM_SWITCH_GRANTED_BY, grantedAt: at, revokedAt: null });
       await this.audit.append(firmAuditRow(id, 'firm.enabled', audit, { ownerUserIds: owners }));
       return { kind: 'updated', organization: { ...org }, changed: true };
@@ -5260,6 +5263,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (existing.role === input.role) return { kind: 'unchanged', membership: { ...existing } };
       const membership: MembershipRecord = { ...existing, role: input.role };
       this.members.set(key, membership);
+      this.clientRecords.endStaffPayroll(input.organizationId, input.userId);
       this.events.push({ id: randomUUID(), createdAt: input.at, ...roleChangedAudit(input.audit, existing.role, input.role) });
       return { kind: 'updated', membership: { ...membership }, from: existing.role };
     },
@@ -5412,6 +5416,7 @@ export class MemoryLedgerStore implements LedgerStore {
         result.removed++;
         if (seat.userId) {
           this.members.delete(membershipKey(seat.userId, organizationId));
+          this.clientRecords.endStaffPayroll(organizationId, seat.userId);
           const userId = seat.userId;
           this.revokeOAuthGrantsWhere((g) => g.userId === userId && g.tenantId === tenantId, 'member_removed', at);
         }
@@ -5528,6 +5533,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const existing = this.members.get(key);
     if (existing) existing.role = role;
     else this.members.set(key, { userId, organizationId, role, createdAt: at });
+    if (role !== 'BOOKKEEPER') this.clientRecords.endStaffPayroll(organizationId, userId);
   }
 
   readonly audit: AuditRepository = {
@@ -5845,6 +5851,10 @@ export class MemoryLedgerStore implements LedgerStore {
     const expense = this.exps.get(id);
     return expense?.organizationId === organizationId && expense.deletedAt === null;
   });
+  /** MUT-2462 (ADR-777): what is regular; the snapshot holds the items. */
+  private readonly regularItemRows = new Map<string, RegularItemRecord>();
+  private readonly regularDismissedRows = new Map<string, { organizationId: string; key: string }>();
+  readonly regularItems: RegularItemRepository = memoryRegularItems(this.regularItemRows, this.regularDismissedRows);
   /** MUT-2007: saved items, newest-used first. */
   private readonly savedItemRows = new Map<string, SavedItemRecord>();
   readonly savedItems: SavedItemRepository = {
@@ -10645,6 +10655,7 @@ export class MemoryLedgerStore implements LedgerStore {
       this.contactImportMap,
       this.budgetMaps.budgets, this.budgetMaps.budgetLines, this.budgetMaps.budgetLineChanges, this.budgetMaps.budgetSettings,
       this.savingsGoalMaps.savingsGoals, this.savingsGoalMaps.savingsGoalEntries, this.ownWithdrawalRows,
+      this.regularItemRows, this.regularDismissedRows,
     ];
     // MUT-1515: a transfer to a deleted profile goes with it (ON DELETE CASCADE).
     for (const [id, l] of this.budgetMaps.budgetLines) if (l.transferProfileId && deleted.has(l.transferProfileId)) this.budgetMaps.budgetLines.delete(id);
@@ -11387,7 +11398,7 @@ export class MemoryLedgerStore implements LedgerStore {
       pays: m.pays, allocs: liveAllocations(m.allocs), credits: m.credits, counters: m.counters, props: m.props, exps: m.exps, expCats: m.expCats, expReceipts: m.expReceipts,
       convs: m.convs, expGroups: m.expGroups, groupMarks: m.groupMarks, groupProjects: m.groupProjects, vendors: m.vendors, vendorNames: m.vendorNames, refunds: m.refunds,
       paymentAccounts: m.paymentAccounts, cheques: m.cheques, budgets: m.budgets, budgetLines: m.budgetLines, budgetLineChanges: m.budgetLineChanges, budgetSettings: m.budgetSettings,
-      savingsGoals: m.savingsGoals, savingsGoalEntries: m.savingsGoalEntries, ownWithdrawals: m.ownWithdrawals,
+      savingsGoals: m.savingsGoals, savingsGoalEntries: m.savingsGoalEntries, ownWithdrawals: m.ownWithdrawals, regularItems: m.regularItems,
     };
   }
 
@@ -11740,6 +11751,7 @@ export class MemoryLedgerStore implements LedgerStore {
         ...this.budgetMaps,
         ...this.savingsGoalMaps,
         ownWithdrawals: this.ownWithdrawalRows,
+        regularItems: this.regularItemRows,
         inbox: this.inbox,
         vendors: this.vendorMap,
         vendorNames: this.vendorNames,
@@ -11794,6 +11806,7 @@ export class MemoryLedgerStore implements LedgerStore {
     replaceMap(this.budgetMaps.budgetSettings, maps.budgetSettings);
     replaceMap(this.savingsGoalMaps.savingsGoals, maps.savingsGoals);
     replaceMap(this.savingsGoalMaps.savingsGoalEntries, maps.savingsGoalEntries);
+    replaceMap(this.regularItemRows, maps.regularItems);
     replaceMap(this.ownWithdrawalRows, maps.ownWithdrawals);
     replaceMap(this.inbox, maps.inbox);
     replaceMap(this.vendorMap, maps.vendors);

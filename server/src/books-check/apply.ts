@@ -7,6 +7,7 @@ import { ownsProfile } from '../personal-profile.js';
 import type { BooksCheckFindingRecord, BooksCheckFixAllRecord, BooksCheckUndoStep, ExpenseRecord, LedgerStore, Organization, PaymentMethod, UpdateExpensePatch } from '../repositories/ports.js';
 import { otherRecordIds } from './engine.js';
 import { dataFingerprint } from './fingerprint.js';
+import { isPayrollFinding } from './payroll-findings.js';
 import { siblingProfiles } from './siblings.js';
 import { assertAccountFits } from '../payment-accounts/rules.js';
 
@@ -41,6 +42,8 @@ export interface ApplyContext {
   requestId: string | null;
   /** MUT-1284: the books, beneath the guard; absent while GENERAL_LEDGER is off. */
   ledger?: Pick<LedgerStore['generalLedger'], 'sync'> | null;
+  /** MUT-2574: the person may not open this client's payroll. */
+  payrollHidden?: boolean;
 }
 
 export interface Applied {
@@ -56,7 +59,8 @@ const notOwner = () => new ApiError('READ_ONLY_PROFILE', 'Only an owner of that 
 
 async function mustFinding(ctx: ApplyContext, id: string): Promise<BooksCheckFindingRecord> {
   const finding = await ctx.store.booksCheck.getFinding(ctx.organizationId, id);
-  if (!finding) throw new ApiError('NOT_FOUND', 'No such finding');
+  // MUT-2574: a payroll finding does not exist for someone who may not open the client's payroll.
+  if (!finding || (ctx.payrollHidden && isPayrollFinding(finding))) throw new ApiError('NOT_FOUND', 'No such finding');
   return finding;
 }
 

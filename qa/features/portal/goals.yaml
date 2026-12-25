@@ -7,6 +7,7 @@ paths:
   - src/hosted/pages/goals/GoalsPage.tsx
   - src/hosted/pages/goals/goalsSearch.ts
   - src/hosted/components/goals/**
+  - src/hosted/pages/home/you/**
   - src/hosted/data/goalQueries.ts
   - src/hosted/data/goalRules.ts
   - src/hosted/data/goalsPlace.ts
@@ -32,3 +33,18 @@ features:
       - Open a goal in Arabic at 375 px
     expect:
       - The words are Arabic, right to left, and nothing scrolls sideways
+  - id: home
+    title: "You's Home opens on the main goal; the month's amounts stay hidden until asked for (MUT-2455)"
+    tier: secondary
+    tickets: [MUT-2455]
+    paths:
+      - src/hosted/pages/views/HomePage.tsx
+      - src/hosted/pages/home/business/FiguresReveal.tsx
+    steps:
+      - Open Home on You
+      - Press Set aside, then Show
+      - Open Home in Arabic at 375 px
+    expect:
+      - The goal's picture leads, with its months to go, and no amount shows under This month
+      - The month says Done, and Show gives what came in, was spent, was set aside and is left
+      - Nothing scrolls sideways

@@ -2071,7 +2071,7 @@ export const SecurityAlertSchema = z
   .object({
     id: z.string().uuid(),
     /** Plain string so a client never rejects a kind a newer server adds; clients show the kinds they know. */
-    kind: z.string().openapi({ example: 'new_device', description: 'locked_out, two_factor_failed, new_device, two_factor_off, two_factor_reset, tax_authority_connected, tax_authority_disconnected, tax_authority_refresh_refused, identity_linked (since 1.617.0-mut1753: a Barmajiyat account was connected)' }),
+    kind: z.string().openapi({ example: 'new_device', description: 'locked_out, two_factor_failed, new_device, two_factor_off, two_factor_reset, tax_authority_connected, tax_authority_disconnected, tax_authority_refresh_refused, identity_linked (since 1.618.0-mut1753: a Barmajiyat account was connected)' }),
     at: z.string().datetime(),
     /** new_device: the device's label ("Safari · macOS"); else null. */
     device: z.string().nullable(),
@@ -6524,6 +6524,7 @@ export const ExpenseReceiptSchema = z
     status: AttachmentStatusSchema,
     scanStatus: ScanStatusSchema.optional(),
     filingStatus: ReceiptFilingStatusSchema,
+    unassigned: z.literal(true).optional().openapi({ description: 'MUT-2547: set while the person has said they don’t know whose file this is. It is on Unassigned and not To review, though `filingStatus` stays TO_REVIEW. Since 1.613.0-mut2455.' }),
     receivedOn: IsoDateSchema,
     suggested: ReceiptSuggestionSchema.nullable(),
     approved: ApprovedReceiptFieldsSchema.nullable(),

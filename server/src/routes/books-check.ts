@@ -8,6 +8,7 @@ import { RULES, type Rule } from '../books-check/types.js';
 import { booksCheckWindowOf, DEFAULT_BOOKS_CHECK_WINDOW, filterByWindow, type BooksCheckWindow } from '../books-check/window.js';
 import { countsOf } from '../books-check/engine.js';
 import { todayIn } from '../dates.js';
+import { isPayrollFinding, runWithoutPayroll } from '../books-check/payroll-findings.js';
 import { newestRunView, startRun, type BooksCheckRunDeps } from '../books-check/run.js';
 import { isIsoMonth } from '../dates.js';
 import { ApiError } from '../errors.js';
@@ -74,6 +75,8 @@ export interface BooksCheckRouteOptions {
   reconcile?: boolean;
   /** MUT-1284 (GENERAL_LEDGER on): R22–R26 and R23's fix, beneath the guard. */
   ledger?: LedgerSource | null;
+  /** MUT-2574: whether an accountant opens this client's payroll, beneath the guard (payroll/access.ts). */
+  opensPayroll: (userId: string, organizationId: string, officeOn: boolean) => Promise<boolean>;
 }
 
 const CountsByRuleSchema = z.object(Object.fromEntries(RULES.map((r) => [r, z.number().int()])) as Record<Rule, z.ZodNumber>).openapi('BooksCheckCountsByRule');
@@ -277,6 +280,12 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
     return { organization, access, userId: user.id };
   }
 
+  /** MUT-2574: office staff who may not open the client's payroll don't read it here either. The business's own people are unchanged. */
+  async function payrollHidden(c: Context<AppEnv>): Promise<boolean> {
+    const { organization, user, membershipRole } = sessionAuth(c);
+    return membershipRole === null && !(await options.opensPayroll(user.id, organization.id, c.get('accountantOffice')));
+  }
+
   function runDeps(c: Context<AppEnv>): BooksCheckRunDeps {
     const now = c.get('now');
     return { store, ledger: options.ledger ?? null, paidWithSince: options.paidWithSince ?? null, writeOff: options.writeOff ?? false, form101: options.form101 ?? null, vatAtRisk: options.vatAtRisk ? { store, rates: options.vatAtRisk.rates } : null, reconcile: { store, on: options.reconcile ?? false }, taxIdentities: options.clientIdentity ? store.taxIdentities : null, fx: options.fx ? { store: options.fx.store, url: options.fx.url, timeoutMs: options.fx.timeoutMs, logger: options.logger, now } : null, logger: options.logger, now };
@@ -303,7 +312,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
     async (c) => {
       const { organization, userId } = await accessOf(c);
       const { run, created } = await startRun(runDeps(c), organization, { trigger: 'ON_DEMAND', userId });
-      return c.json({ run: serializeRun(run) }, created ? 201 : 202);
+      return c.json({ run: serializeRun((await payrollHidden(c)) ? runWithoutPayroll(run) : run) }, created ? 201 : 202);
     },
   );
 
@@ -325,11 +334,12 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
       const { organization, access } = await accessOf(c);
       const window: BooksCheckWindow = c.req.valid('query').window ?? booksCheckWindowOf(c.get('identity').user.booksCheckWindow) ?? DEFAULT_BOOKS_CHECK_WINDOW;
       const today = todayIn(organization.timezone, c.get('now')());
-      const [stored, newest] = await Promise.all([store.booksCheck.latest(organization.id), store.booksCheck.newestRun(organization.id)]);
+      const [all, newest, hidden] = await Promise.all([store.booksCheck.latest(organization.id), store.booksCheck.newestRun(organization.id), payrollHidden(c)]);
+      const stored = all && hidden ? { run: runWithoutPayroll(all.run), findings: all.findings.filter((f) => !isPayrollFinding(f)) } : all;
       const newestView = newest ? newestRunView(newest, c.get('now')()) : null;
       // MUT-1654 (D11): the run keeps the widest window; every view filters it by the finding's own day.
       const windowed = stored ? { ...stored, findings: filterByWindow(stored.findings, today, window) } : null;
-      const allDismissed = access === 'full' ? await store.booksCheck.dismissedFindings(organization.id) : [];
+      const allDismissed = access === 'full' ? (await store.booksCheck.dismissedFindings(organization.id)).filter((f) => !hidden || !isPayrollFinding(f)) : [];
       const windowedDismissed = filterByWindow(allDismissed, today, window);
       const subjects = access === 'full' && windowed ? await loadSubjects(store, organization.id, [...windowed.findings, ...windowedDismissed], options.scanning !== false) : null;
       // MUT-2089: a finding whose record was deleted since the run (or is out of the caller's view) is left out, and the
@@ -370,10 +380,10 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
       const { month } = c.req.valid('query');
       if (!isIsoMonth(month)) throw new ApiError('VALIDATION_FAILED', '`month` is YYYY-MM', { field: 'month' });
       const { organization, access } = await accessOf(c);
-      const latest = await store.booksCheck.latest(organization.id);
+      const [latest, hidden] = await Promise.all([store.booksCheck.latest(organization.id), payrollHidden(c)]);
       const counts = zeroCounts();
-      for (const f of latest?.findings ?? []) if (f.subjectOn?.startsWith(`${month}-`)) counts[f.rule] += 1;
-      return c.json({ access, month, run: latest ? serializeRun(latest.run) : null, counts }, 200);
+      for (const f of latest?.findings ?? []) if (!(hidden && isPayrollFinding(f)) && f.subjectOn?.startsWith(`${month}-`)) counts[f.rule] += 1;
+      return c.json({ access, month, run: latest ? serializeRun(hidden ? runWithoutPayroll(latest.run) : latest.run) : null, counts }, 200);
     },
   );
 
@@ -401,7 +411,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
   async function writerOf(c: Context<AppEnv>): Promise<ApplyContext> {
     const { organization, access, userId } = await accessOf(c);
     if (access !== 'full') throw new ApiError('PLAN_REQUIRED', 'Fixing the books check comes with Solo, Business or Firm', { feature: 'booksCheck', nextPlan: BOOKS_CHECK_NEXT_PLAN });
-    return { store, ledger: options.ledger ?? null, organizationId: organization.id, userId, now: c.get('now')(), requestId: c.get('requestId') };
+    return { store, ledger: options.ledger ?? null, organizationId: organization.id, userId, now: c.get('now')(), requestId: c.get('requestId'), payrollHidden: await payrollHidden(c) };
   }
 
   const fixRoute = <P extends z.ZodObject, S extends z.ZodType>(path: string, summary: string, description: string, params: P, schema: S, operation: string) =>
