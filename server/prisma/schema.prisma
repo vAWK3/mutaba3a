@@ -213,6 +213,13 @@ model Organization {
   owner                   User?        @relation("OwnedProfiles", fields: [ownerUserId], references: [id], onDelete: Restrict)
   /// MUT-182: set exactly when ownerUserId is (CHECK); picks the expense preset.
   profileType             ProfileType?
+  /// MUT-2651 (ADR-792): the named owner of a firm nobody created (both owner columns above null). Says who the owner
+  /// is, grants nothing. Kept by the `memberships` constraint trigger (migration mut2651_firm_owner).
+  firmOwnerUserId         String?      @db.Uuid
+  firmOwner               User?        @relation("NamedFirmOwners", fields: [firmOwnerUserId], references: [id], onDelete: SetNull)
+  /// MUT-2651: name an owner as soon as the firm has a member. False only on a firm that had members and no owner
+  /// when the migration ran: the one-time script names those, after Basel reads its dry run.
+  firmOwnerAuto           Boolean      @default(true)
   /// MUT-182: If-Match for PATCH /v1/profiles/{id}.
   version                 Int          @default(1)
   /// MUT-300 (ADR-099): firm features are on from this instant; null = off. Set only by an
@@ -413,6 +420,7 @@ model Organization {
   supportThreads             SupportThread[]
 
   @@index([ownerUserId])
+  @@index([firmOwnerUserId])
   @@map("organizations")
 }
 
@@ -692,6 +700,7 @@ model User {
   personalProfile  Organization?       @relation("PersonalProfile")
   /// MUT-182: every profile this user owns, the personal one included.
   ownedProfiles    Organization[]      @relation("OwnedProfiles")
+  namedFirms       Organization[]      @relation("NamedFirmOwners")
   /// MUT-300: firm-feature requests this user made (MUT-333: SET NULL when the account is deleted).
   firmRequests     Organization[]      @relation("FirmRequests")
   /// MUT-763: the accounts this person (an approved accountant) created for customers.

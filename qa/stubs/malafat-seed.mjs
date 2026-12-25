@@ -89,8 +89,13 @@ async function hop(url, headers = {}) {
 /** The firm's organization key (Malafat's), kept for the issuing steps. */
 let orgKey = '';
 
+/** MUT-2651: every firm has one owner; this account owns the QA office and never signs in. */
+const FIRM_OWNER_EMAIL = 'qa-firm-owner@malafat.qa';
+
 async function firm() {
-  const org = await call('POST', '/admin/v1/organizations', { headers: ADMIN, body: { name: OFFICE.tenant_name, defaultCurrency: CURRENCY, timezone: TIMEZONE } });
+  // 409: a seeded database already has the account.
+  await call('POST', '/admin/v1/users', { headers: ADMIN, body: { email: FIRM_OWNER_EMAIL, displayName: 'QA Firm Owner', defaultCurrency: CURRENCY, timezone: TIMEZONE, locale: 'ar' }, expect: [201, 409] });
+  const org = await call('POST', '/admin/v1/organizations', { headers: ADMIN, body: { ownerEmail: FIRM_OWNER_EMAIL, name: OFFICE.tenant_name, defaultCurrency: CURRENCY, timezone: TIMEZONE } });
   const organizationId = org.json.id;
   const key = await call('POST', `/admin/v1/organizations/${organizationId}/api-keys`, { headers: ADMIN, body: { name: 'Malafat (QA stub)', scopes: values.issuing ? ['integration:write', 'customers:write', 'projects:write'] : ['integration:write'] } });
   const auth = { authorization: `Bearer ${key.json.secret}` };

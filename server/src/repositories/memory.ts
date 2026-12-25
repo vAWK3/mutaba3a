@@ -1,4 +1,6 @@
 import { bellFieldsOf } from '../receipts/bell-target.js';
+import { firmOwnerAudit, isUncreatedFirm, settledFirmOwner } from '../firm-owner.js';
+import { FirmMembers } from './memory-firm-owner.js';
 import type { OrganizationLineFact } from '../billing/entitlement.js';
 import { isWalkInSalesCustomer, walkInSalesCustomer, walkInSalesCustomerIdOf } from '../customers/walk-in.js';
 import { linesOfDocument } from '../issuing/payment-lines.js';
@@ -690,7 +692,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly people = new Map<string, UserRecord>();
   /** MUT-2266 (ADR-703): `User.acquisition`, by user id; written only by redeemSignup. */
   private readonly siteAcquisitions = new Map<string, SiteAcquisition>();
-  private readonly members = new Map<string, MembershipRecord>();
+  private readonly members = new FirmMembers((organizationId) => this.settleFirmOwner(organizationId));
   /** MUT-594/595: Malafat seats, outside the snapshot (a device never has Malafat). Keyed `provider NUL tenant NUL subject`. */
   private readonly seats = new Map<string, ExternalIdentityRecord>();
   /** MUT-618: emailed sign-in codes, with their digest and use. */
@@ -984,6 +986,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-373: an owned profile's co-owners stay OWNER.
       const owners = teamOwnersOf(org, input.ownerUserIds, members.filter((m) => m.role === 'OWNER').map((m) => m.userId));
       for (const m of members) m.role = owners.includes(m.userId) ? 'OWNER' : 'BOOKKEEPER';
+      this.members.changed(id);
       for (const userId of owners) this.clientRecords.endStaffPayroll(id, userId);
       if (owner) this.featureGrants.set(`${owner}:team_access`, { userId: owner, feature: 'team_access', grantedBy: TEAM_SWITCH_GRANTED_BY, grantedAt: at, revokedAt: null });
       await this.audit.append(firmAuditRow(id, 'firm.enabled', audit, { ownerUserIds: owners }));
@@ -5555,12 +5558,33 @@ export class MemoryLedgerStore implements LedgerStore {
     },
   };
 
+  /** MUT-2651 (ADR-792): `settle_firm_owner` of the migration, over this store's rows. */
+  private settleFirmOwner(organizationId: string): void {
+    const org = this.orgs.get(organizationId);
+    if (!org || !isUncreatedFirm(org)) return;
+    const current = org.firmOwnerUserId ?? null;
+    if (current === null && org.firmOwnerAuto === false) return;
+    const candidates = [...this.members.values()]
+      .filter((m) => m.organizationId === organizationId)
+      .flatMap((m) => {
+        const person = this.people.get(m.userId);
+        return person ? [{ userId: m.userId, role: m.role, status: person.status, closing: person.closure != null, userCreatedAt: person.createdAt }] : [];
+      });
+    const next = settledFirmOwner(current, candidates);
+    if (next === current) return;
+    org.firmOwnerUserId = next;
+    org.firmOwnerAuto = next === null;
+    if (next) this.pushEvents([firmOwnerAudit(organizationId, next, current ? 'owner_left' : 'had_none', current && this.people.has(current) ? current : null)], new Date());
+  }
+
   /** MUT-594: a seat's membership, created or re-roled (the Prisma store's upsert). */
   private seatMembership(userId: string, organizationId: string, role: MembershipRole, at: Date): void {
     const key = membershipKey(userId, organizationId);
     const existing = this.members.get(key);
-    if (existing) existing.role = role;
-    else this.members.set(key, { userId, organizationId, role, createdAt: at });
+    if (existing) {
+      existing.role = role;
+      this.members.changed(organizationId);
+    } else this.members.set(key, { userId, organizationId, role, createdAt: at });
     if (role !== 'BOOKKEEPER') this.clientRecords.endStaffPayroll(organizationId, userId);
   }
 

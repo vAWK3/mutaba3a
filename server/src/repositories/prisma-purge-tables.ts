@@ -452,6 +452,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'invoice_copy_addresses.ownerUserId': 'anonymize',
   'expenses.createdByUserId': 'anonymize',
   'organizations.firmRequestedByUserId': 'anonymize',
+  // MUT-2651: the firm stays; its next member is named at commit (mut2651 triggers).
+  'organizations.firmOwnerUserId': 'anonymize',
   'payments.createdByUserId': 'anonymize',
   // MUT-308: bills and bill payments the person entered on a firm that survives keep their money, lose the name.
   'bills.createdByUserId': 'anonymize',
