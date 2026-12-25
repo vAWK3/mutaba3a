@@ -198,8 +198,8 @@ async function write(tx: Tx, touched: Touched, model: MoneyModel, operation: str
     case 'create':
     case 'update':
     case 'upsert':
-    // The deleted row, as the statement gives it back: its entry is reversed (MUT-2531).
     case 'delete': {
+      // A delete gives its row back, so its entry is reversed (MUT-2531).
       const moves = operation === 'update' && typeof args.data === 'object' && args.data !== null && 'organizationId' in args.data;
       if (moves) note([(await delegate.findUnique!({ where: args.where, select: columns })) as Row | null].filter((r) => r !== null));
       const row = await delegate[operation]!(args.select ? { ...args, select: { ...args.select, ...columns } } : args);
