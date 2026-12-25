@@ -124,7 +124,7 @@ describe('pickers and counts', () => {
 
   it('keeps the bell from naming a hidden Personal\'s reminders', async () => {
     const s = await setup();
-    const ctx = { store: s.store, userId: s.userId, userEmail: 'x@y.z', now: NOW, accountantRequests: false, approvalNotices: true, joinNotices: true, takenNotices: true, hoursNotices: true, hoursDesk: null };
+    const ctx = { store: s.store, userId: s.userId, userEmail: 'x@y.z', now: NOW, accountantRequests: false, approvalNotices: true, joinNotices: true, takenNotices: true, invoiceNotices: true, hoursNotices: true, hoursDesk: null };
     expect(await profileNameFor(ctx, s.personal)).not.toBeNull();
     await s.setHidden(true);
     expect(await profileNameFor(ctx, s.personal)).toBeNull();

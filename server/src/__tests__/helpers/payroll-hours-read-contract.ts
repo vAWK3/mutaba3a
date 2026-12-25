@@ -53,7 +53,8 @@ export function describePayrollHoursRead(name: string, makeStore: () => LedgerSt
       const p = await person(h, { displayName: `A ${role.toLowerCase()}` });
       await h.store.features.grant({ userId: w.owner.userId, feature: 'team_access', grantedBy: 'test', at: h.now(), audit: [] });
       await h.store.memberships.grant(p.userId, profileId, h.now());
-      expect((await h.store.memberships.setRole({ organizationId: profileId, userId: p.userId, role, at: h.now(), audit: { organizationId: profileId, actorType: 'USER', actorId: w.owner.userId, action: 'member.role_changed', entityType: 'user', entityId: p.userId, requestId: null } })).kind).toBe('updated');
+      await h.store.memberships.setRole({ organizationId: profileId, userId: p.userId, role, at: h.now(), audit: { organizationId: profileId, actorType: 'USER', actorId: w.owner.userId, action: 'member.role_changed', entityType: 'user', entityId: p.userId, requestId: null } });
+      expect((await h.store.memberships.find(p.userId, profileId))!.role).toBe(role);
       return p;
     };
     return { ask, month, waiting, bell, me, phone, channels, views, makeOwner, member };
@@ -85,7 +86,7 @@ export function describePayrollHoursRead(name: string, makeStore: () => LedgerSt
       const sent = { a: hoursFor(a), b: hoursFor(b, { overtimeMinutes: null, vacationLeft: null }) };
       const filed = await w.file([sent.a, sent.b]);
       const arrived = h.now().toISOString();
-      const figures = ({ employeeId: _e, version: _v, ...rest }: typeof sent.a) => rest;
+      const figures = (s: typeof sent.a) => Object.fromEntries(Object.entries(s).filter(([key]) => key !== 'employeeId' && key !== 'version'));
       const itemOf = (i: 0 | 1, s: typeof sent.a) => ({ employeeId: s.employeeId, filingId: filed[i]!.filingId, version: 1, figuresAt: arrived, payslipOutdated: false, figures: figures(s), changed: null });
       const res = await ask(w.accountant);
       expect(res.headers.get('cache-control')).toBe('private, no-store');

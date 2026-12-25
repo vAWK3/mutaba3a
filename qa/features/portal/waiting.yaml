@@ -73,3 +73,16 @@ features:
     expect:
       - The sidebar counts it
       - The profile's Owners section opens
+  - id: invoice-copies
+    title: "Invoice copies from another program are their own group and open in Check (MUT-2523)"
+    tier: secondary
+    tickets: [MUT-2523]
+    paths:
+      - src/hosted/pages/waiting/WaitingPage.tsx
+      - server/src/waiting/profile-sources.ts
+    steps:
+      - As the owner, open Waiting for you with an invoice copy waiting
+      - Press its row
+    expect:
+      - The group is named Invoices and Check counts it
+      - The page opens on the Check filter with that item

@@ -51,3 +51,14 @@ features:
     expect:
       - The row reads "Taken by your accountant", with no person's name
       - The business opens
+  - id: invoices-arrived
+    title: Invoice copies arrived; the bell's row counts them and opens Check
+    tier: secondary
+    tickets: [MUT-2523]
+    steps:
+      - As the owner, open Expenses after invoice copies arrived by email
+      - Press the bell
+      - Press the arrived row
+    expect:
+      - The row reads "3 invoices arrived", with no supplier or amount
+      - What waits to be checked opens

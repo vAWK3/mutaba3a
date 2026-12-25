@@ -2,6 +2,7 @@ import { test, expect } from '../../support/qa';
 import { attachScreenshot, expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A } from '../../support/portal';
 import { CAFE, CARD_PROFILE, ClientBooksApi, STUDIO, type StubClient, type StubVat } from '../../support/clientBooksApi';
+import { MessagesStub } from '../../support/messagesStub';
 import { ConversationsStub } from '../../support/conversationsStub';
 import { waitingBody, waitingItem } from '../../support/waitingStub';
 
@@ -105,7 +106,7 @@ test('a row has its setup, its held invoices and the same actions on a narrow sc
 
 test('a new conversation starts from Conversations', { tag: '@portal.client-books.new-conversation' }, async ({ page, step }) => {
   const conversations = new ConversationsStub({ [OFFICE_A]: 'Sami Khoury' });
-  const api = world({ features: ['portal_nav', 'accountant_messages', 'accountant_threads'], conversations });
+  const api = world({ features: ['portal_nav', 'accountant_messages', 'accountant_threads'], conversations, messages: new MessagesStub() });
   await step('Open Conversations and press New message', async () => {
     await api.open(page, '/client-books?view=messages&tab=conversations');
     await page.getByRole('button', { name: 'New message' }).click();

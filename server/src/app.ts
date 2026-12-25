@@ -328,6 +328,7 @@ import { bankStatementRoutes, STATEMENT_READ_JOB_PATH } from './routes/bank-stat
 import { createInvoiceReader, type InvoiceReader } from './income-invoices/reading/job.js';
 import { INCOME_INVOICE_READ_JOB_PATH, incomeInvoiceRoutes } from './routes/income-invoices.js';
 import { invoiceCopiesRoutes } from './routes/invoice-copies.js';
+import { createArrivalNotice } from './income-invoices/arrival-notice.js';
 import { invoiceCopiesUpkeep, type InvoiceCopiesDeps } from './email/inbound/invoice-copies.js';
 import { needsReceiptRoutes } from './routes/needs-receipt.js';
 import type { VatAtRiskRates } from './expenses/vat-at-risk-load.js';
@@ -2005,6 +2006,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       return reader ? (record) => reader.requested(record) : null;
     },
     mailer,
+    arrived: createArrivalNotice({ store: deps.store, eventPush, logger: deps.logger }),
     plansLink: inboundPipeline.plansLink,
     logger: deps.logger,
     reportError: inboundPipeline.reportError,

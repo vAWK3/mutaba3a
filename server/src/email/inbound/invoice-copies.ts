@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { AttachmentStorage } from '../../attachments/storage.js';
 import { hasFeature } from '../../features.js';
 import { copiesLocalPartOf } from '../../income-invoices/copies-address.js';
+import type { ArrivalNotice } from '../../income-invoices/arrival-notice.js';
 import { fileCopyBody, fileCopyDocuments, type CopyDocument, type EmailIntakeDeps } from '../../income-invoices/email-intake.js';
 import { invoiceInboxKindAllowed } from '../../income-invoices/gate.js';
 import type { Logger } from '../../logger.js';
@@ -49,6 +50,8 @@ export interface InvoiceCopiesDeps {
   /** The invoice reader's ask (made after the inbound routes, so read late); null leaves the read to the sweep. */
   requestRead: () => ((record: IncomeInvoiceRecord) => Promise<void>) | null;
   mailer: Mailer | null;
+  /** MUT-2523: tells the owners that copies arrived. Never throws. */
+  arrived?: ArrivalNotice;
   /** The portal's plans page, the held notice's button; null (no PORTAL_ORIGIN) sends no notice. */
   plansLink: string | null;
   logger: Logger;
@@ -192,6 +195,7 @@ async function fileRow(deps: InvoiceCopiesDeps, row: InvoiceCopyEmailRecord, org
       const done = await fileCopyBody(intakeDeps(deps), { emailId: row.id, organizationId: organization.id, uploadedByUserId: ownerUserId, document: parsed.body, from: [from], at: now });
       if (done.kind !== 'filed') return { outcome: 'NOT_OPEN', current: done.kind === 'not_open' ? done.email : null };
       await dropOriginal(deps, row, 'NO_ATTACHMENT');
+      await deps.arrived?.(organization.id, now);
       return { outcome: 'NO_ATTACHMENT', items: done.items.length };
     }
     await deps.store.invoiceCopies.settle(row.id, { outcome: 'NO_ATTACHMENT', from: [from], rawStorageKey: null }, now);
@@ -208,6 +212,7 @@ async function fileRow(deps: InvoiceCopiesDeps, row: InvoiceCopyEmailRecord, org
   const done = await fileCopyDocuments(intakeDeps(deps), { emailId: row.id, organizationId: organization.id, uploadedByUserId: ownerUserId, documents: fresh, usage, from: [from], at: now });
   if (done.kind === 'filed') {
     await dropOriginal(deps, row, 'FILED');
+    await deps.arrived?.(organization.id, now);
     return { outcome: 'FILED', items: done.items.length };
   }
   if (done.kind === 'not_open') return { outcome: 'NOT_OPEN', current: done.email };

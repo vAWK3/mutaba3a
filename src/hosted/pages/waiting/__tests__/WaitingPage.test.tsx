@@ -80,6 +80,17 @@ describe('the page', () => {
     expect(within(await screen.findByRole('region', { name: /Bills due/ })).getAllByRole('listitem')).toHaveLength(4);
   });
 
+  it('shows invoice copies as their own group, and Check opens them in To review', async () => {
+    const copy = item('invoice_copy', ID(7), { action: 'CHECK', opens: { kind: 'REVIEW_ITEM', id: `invoice:${ID(7)}`, params: { source: 'POS', kind: 'INVOICE_COPY', direction: 'IN' } }, party: 'Cedar' });
+    const { user, router, api } = portal(PAGE, waiting([group('invoice_copy', 'CHECK', [copy])]));
+    const copies = await screen.findByRole('region', { name: /Invoices/ });
+    expect(await chips()).toEqual(['All', 'Check1']);
+    await user.click(within(copies).getByRole('button', { name: /Cedar/ }));
+    await waitFor(() => expect(locationOf(router)).toContain(`${PAGE}?filter=check&item=invoice%3A${ID(7)}`));
+    await waitFor(() => expect(api.count('GET /v1/review')).toBeGreaterThan(0));
+    expect(screen.queryByRole('region', { name: /^Invoices/ })).not.toBeInTheDocument();
+  });
+
   it('says when nothing waits, and when the open filter is done', async () => {
     portal(PAGE, waiting([]));
     expect(await screen.findByText('Nothing is waiting for you.')).toBeInTheDocument();

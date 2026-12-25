@@ -3,7 +3,7 @@
 - Added: `GET /v1/clients/{profileId}/payroll/hours?month=`: every employee filed, with the days and their sessions, sick periods, what changed and whether the payslip is older. `hidden` for an accountant with any role in the business; the owner's door has no such route.
 - Added: push and bell kind `payroll_hours_filed` (the client's name and the month), once per person, client and month in 24 hours; a phone gets the bell row with `X-Mutaba3a-Notices: hours`. Waiting source `payroll_hours` on the desk. `payroll_hours` in `/v1/me` for who opens clients' payroll.
 - Audited `payroll.hours.viewed` once per person, client, month and day.
-- API 1.615.0-mut2575. No migration. Analytics 2.292.0 (`payroll_hours_notice_sent {channel}`), moments 1.21.0. Behind `PAYROLL_HOURS`. The portal has the group's name and the bell's sentence only; the screen is MUT-2576.
+- API 1.615.0-mut2575. No migration. Analytics 2.293.0 (`payroll_hours_notice_sent {channel}`), moments 1.23.0. Behind `PAYROLL_HOURS`. The portal has the group's name and the bell's sentence only; the screen is MUT-2576.
 - Files: server/src/payroll/hours/{desk,notice,readers,records,schemas,service}.ts, server/src/routes/{payroll,partner-payroll,waiting,notifications,me}.ts, server/src/push/**, server/src/notifications/**, server/src/waiting/**, server/src/repositories/**, src/hosted/{notifications,pages/waiting,i18n}/**.
 
 ## 2026-12-25 - Office staff open clients' payroll only when an office owner allows it (MUT-2574, epic MUT-1747, ADR-395 d2)
@@ -11,9 +11,15 @@
 - Added: "Clients' payroll" on each staff member's row of the office's Team page, off until an owner turns it on. `PUT /v1/accountant-office/members/{userId}/scope` takes `payroll`; `GET /v1/members` gives an office owner `clientPayroll` per staff member. Audited `office.member_payroll_changed`, ids and on/off.
 - Changed: without it, staff get 404 on every `/v1/clients/{id}/payroll/*` route, and no payslip counts, `payroll` feature, Form 101 in Waiting, Form 101 push, or R15/R16 in the client's Books check. A month of hours can be filed only to an access where somebody may open payroll.
 - The rule is `opensPayrollThrough` in `server/src/payroll/access.ts`. Office owners and an accountant without an office are unchanged. No flag: staff lose payroll at the release until an owner allows it.
-- Migration `20261225030000_mut2574_staff_payroll`, additive. API 1.613.0-mut2574. Analytics 2.291.0: `office_payroll_access_changed {on}`.
+- Migration `20261225030000_mut2574_staff_payroll`, additive. API 1.613.0-mut2574. Analytics 2.292.0: `office_payroll_access_changed {on}`.
 - QA `portal.accountant-desk.staff-payroll` written, not run.
 - Files: server/src/payroll/{access,hours/readers}.ts, server/src/accountants/office.ts, server/src/books-check/{payroll-findings,apply}.ts, server/src/routes/{accountant-office,members,payroll,payroll-form101,waiting,me,books-check}.ts, server/src/repositories/**, src/hosted/pages/members/**, src/hosted/data/memberQueries.ts, qa/**.
+
+## 2026-12-25 - Two endings for the phone's approval loop (MUT-2526 server part, epic MUT-2509)
+- Why: the phone ends Send for approval and a cleared approval run with a short line, counted as moments.
+- Added: catalog 1.22.0 `notice.expense_sent`, `notice.approvals_cleared` (phone, in the sheet, never interrupting). Analytics 2.291.0: both ids on `moment_shown` and `moment_answered`.
+- No API change, no migration.
+- Files: server/src/moments/{catalog.json,catalog.ts}, docs/analytics/events.json, the two pin tests.
 
 ## 2026-12-25 - Goals on the portal (MUT-2461, epic MUT-2445, ADR-776), behind `portal_nav` and `savings_goals`
 - Why: You can save for something on the phone's build and not on the portal; both turn on together.
@@ -22,6 +28,12 @@
 - Analytics 2.289.0: the portal emits the eight goal events; `more_item_opened` gains `goal` and `set_aside`, `quick_entry_completed` gains `set_aside`.
 - No API change, no migration. QA `portal.goals.{set-aside,arabic}` written, not run.
 - Files: src/hosted/pages/goals/**, src/hosted/components/goals/**, src/hosted/data/goal*.ts, src/hosted/router.tsx, src/hosted/shell/**, docs/analytics/events.json, qa/**.
+
+## 2026-12-25: MUT-2523, invoice copies arrive and are told once (server part, epic MUT-2509, ADR-781)
+- `GET /v1/waiting` has `invoice_copy` as its own source under Check; the portal shows it as the Invoices group.
+- Owners get `invoices_arrived` (push and bell) once a batch when copies arrive by email; silent, 15-minute grouping, draft words in ar, en, he.
+- API 1.614.0-mut2523, analytics 2.290.0, moments 1.21.0. No migration, no flag.
+- Why: a business that issues elsewhere closes the month in one list. Files: `server/src/income-invoices/arrival-notice.ts`, `server/src/waiting/profile-sources.ts`, `server/src/push/*`, `src/hosted/pages/waiting/*`, `src/hosted/notifications/*`.
 
 ## 2026-12-25 - An HR app files approved months of hours to the accountant (MUT-2431 server part, epic MUT-1747, ADR-780), off
 - Why: Mthool's approved month has to reach the business's accountant (MTHOOL-38), and Mthool has to hear when the payslip is filed and paid, without the business reading a figure.

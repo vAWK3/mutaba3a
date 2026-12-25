@@ -9862,7 +9862,11 @@
         "expense_returned": "Expense sent back",
         "member_joined": "Someone joined {client}",
         "period_taken": "Taken by your accountant",
-        "payroll_hours_filed": "{client}: hours for {month} are in"
+        "payroll_hours_filed": "{client}: hours for {month} are in",
+        "invoices_arrived": {
+          "one": "{count} invoice arrived",
+          "other": "{count} invoices arrived"
+        }
       }
     },
     "budget": {

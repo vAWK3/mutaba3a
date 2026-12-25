@@ -36,6 +36,7 @@ export const PUSH_SOUND: Readonly<Record<PushKind, boolean>> = {
   member_joined: false,
   period_taken: false,
   payroll_hours_filed: false,
+  invoices_arrived: false,
 };
 
 /** The phone's Android channels: on Android the channel, not the message, decides the sound. */

@@ -118,7 +118,7 @@ export function hoursIssues(issues: ReadonlyArray<{ code?: string | undefined; p
 
 /** MUT-2575: one client's month as the accountant it was filed to reads it. */
 export const HoursReadQuerySchema = z.object({ month });
-const { employeeId: _employeeId, version: _version, ...figureFields } = EmployeeHoursSchema.shape;
+const figureFields = EmployeeHoursSchema.omit({ employeeId: true, version: true }).shape;
 const total = z.number().nullable().optional();
 const PayrollHoursReadSchema = z
   .object({

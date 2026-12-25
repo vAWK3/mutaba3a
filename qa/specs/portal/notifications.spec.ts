@@ -104,3 +104,25 @@ test('Taken by your accountant is one row that opens the business', { tag: '@por
     await expect(page).toHaveURL(new RegExp(`/p/${FIRM}$`));
   });
 });
+
+/** MUT-2523 (ADR-781): not yet run. */
+test('3 invoices arrived is one row that opens what waits', { tag: '@portal.notifications.invoices-arrived' }, async ({ page, step }) => {
+  const api = new ApprovalApi({
+    viewer: 'OWNER',
+    expenses: [],
+    bell: [{ ...row, id: 'reminder:i1', reminderKind: 'invoices_arrived', subject: null, count: 3, target: { type: 'receipts', profileId: FIRM } }],
+  });
+
+  await step('As the owner, open Expenses after invoice copies arrived by email', async () => {
+    await api.open(page, `/p/${FIRM}/expenses`);
+    await expect(page.getByTestId('bell-dot')).toBeVisible();
+  });
+  await step('Press the bell', async () => {
+    await page.getByRole('button', { name: /^Notifications/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Notifications' }).getByText('3 invoices arrived')).toBeVisible();
+  });
+  await step('Press the arrived row', async () => {
+    await page.getByRole('button', { name: /3 invoices arrived/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${FIRM}/(expenses|waiting)`));
+  });
+});

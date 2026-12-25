@@ -286,7 +286,11 @@ export async function openSignedInPortal(
     if (method === 'GET' && pathname === '/v1/expenses/needs-receipt') return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
     // MUT-1575: the owner's Business details row reads the issuing setup ({missing: []}); unstubbed it is a 404, as on a server with issuing off (the page-shaped fallback below crashed it).
     if (method === 'GET' && pathname === '/v1/issuing/setup') return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
-    if (method === 'GET') return route.fulfill(json({ items: [], nextCursor: null }));
+    if (method === 'GET') {
+      // A guess: a page that expects another shape breaks on it, so the run's log names the read.
+      console.warn(`[qa] nothing answers GET ${pathname}: sent an empty list`);
+      return route.fulfill(json({ items: [], nextCursor: null }));
+    }
     return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
   });
   if (chooseLanguage) await page.addInitScript(

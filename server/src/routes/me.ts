@@ -362,7 +362,7 @@ export async function buildMe(
   /** MUT-2525 (APPROVAL_NOTICES, ADR-767): `approval_notices` in features. */
   approvalNoticesOn = false,
   /** MUT-2525, MUT-2528: the bell rows this client can word, so they count in its dot. */
-  notices: ClientNotices = { approvalNotices: true, joinNotices: true, takenNotices: true, hoursNotices: true },
+  notices: ClientNotices = { approvalNotices: true, joinNotices: true, takenNotices: true, invoiceNotices: true, hoursNotices: true },
   /** MUT-2575 (PAYROLL_HOURS): `payroll_hours` in features for whoever opens a client's payroll, and the bell's months. Null = off. */
   hoursDesk: HoursDesk | null = null,
 ) {

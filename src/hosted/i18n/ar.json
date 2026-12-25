@@ -10570,7 +10570,15 @@
         "expense_returned": "أُعيد المصروف للتصحيح",
         "member_joined": "انضم أحدهم إلى «{client}»",
         "period_taken": "استلمه المحاسب",
-        "payroll_hours_filed": "وصلت ساعات العمل عن {month}: {client}"
+        "payroll_hours_filed": "وصلت ساعات العمل عن {month}: {client}",
+        "invoices_arrived": {
+          "zero": "وصلت {count} فواتير",
+          "one": "وصلت فاتورة",
+          "two": "وصلت فاتورتان",
+          "few": "وصلت {count} فواتير",
+          "many": "وصلت {count} فاتورة",
+          "other": "وصلت {count} فاتورة"
+        }
       }
     },
     "budget": {
