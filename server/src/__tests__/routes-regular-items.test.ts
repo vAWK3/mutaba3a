@@ -69,7 +69,8 @@ describe('suggestions', () => {
       { kind: 'COST', name: 'Landlord', amount: '4200.00', upTo: null, intervalMonths: 1, startMonth: '2026-12', basedOn: { kind: 'SUPPLIER', months: ['2026-09', '2026-10', '2026-11'] } },
       { kind: 'INCOME', name: null, amount: '9000.00', basedOn: { kind: 'RECEIVED' } },
     ]);
-    const { key, basedOn: _, ...rent } = suggestions[0];
+    const { key, basedOn, ...rent } = suggestions[0];
+    expect(basedOn).toBeDefined();
     const body = { ...rent, suggestionKey: key };
     const { item } = await w.ok('POST', '/v1/regular-items', body);
     expect(item).toMatchObject({ name: 'Landlord', thisMonth: { logged: null } });
@@ -85,7 +86,8 @@ describe('suggestions', () => {
     await w.history();
     const [cost, income] = (await w.list()).suggestions;
     await w.ok('PUT', '/v1/regular-items/dismissed', { key: income.key, dismissed: true });
-    const { key, basedOn: _, ...facts } = cost;
+    const { key, basedOn, ...facts } = cost;
+    expect(basedOn).toBeDefined();
     const { item } = await w.ok('POST', '/v1/regular-items', { ...facts, suggestionKey: key });
     await w.ok('DELETE', `/v1/regular-items/${item.id}`, undefined, 1);
     expect((await w.list()).suggestions).toEqual([]);
