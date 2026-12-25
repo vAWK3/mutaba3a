@@ -1,3 +1,8 @@
+## 2026-12-25 - The "malware signatures are stale" alert stops firing after every deploy
+- Why: the alert watched each Cloud Run revision on its own, so each revision a release replaced went absent 6 hours later and alerted, then "recovered" about 7 days on. 17 false alerts since 2026-12-06; the updates themselves succeeded every 2 hours.
+- Fixed: the alert sums all revisions into one series, so it fires only when the whole scanner has had no update for 6 hours. Terraform only, live after the next `terraform apply`.
+- Files: server/infrastructure/terraform/{scanner.tf,tests/scanner.tftest.hcl}.
+
 ## 2026-12-25 - Connecting a Barmajiyat account is safe, and the person is told (MUT-1753, MUT-2584, ADR-782)
 - Why: a connection was saved before the account's second step, and nobody was told about it.
 - Changed: the connection is saved with the session, after the second step. The Barmajiyat sign-in must be recent (10 minutes, 30 to connect). Unreadable keys answer 503. Starting an account follows the sign-up rules. An operator is connected by script only. 10 tries an hour per Barmajiyat account.

@@ -155,3 +155,19 @@ run "the_sweep_runs_every_minute_and_the_api_is_wired" {
     error_message = "The API gets QUARANTINE_BUCKET."
   }
 }
+
+run "the_stale_signature_alert_watches_the_scanner_not_each_revision" {
+  command = plan
+
+  variables {
+    alert_email = "ops@example.com"
+  }
+
+  assert {
+    condition = (
+      google_monitoring_alert_policy.clamav_mirror_stale[0].conditions[0].condition_absent[0].aggregations[0].cross_series_reducer == "REDUCE_SUM"
+      && length(coalesce(google_monitoring_alert_policy.clamav_mirror_stale[0].conditions[0].condition_absent[0].aggregations[0].group_by_fields, [])) == 0
+    )
+    error_message = "Every revision's updates count as one series: a revision that a release replaced must not raise the alert."
+  }
+}
