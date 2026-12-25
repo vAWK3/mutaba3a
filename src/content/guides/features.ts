@@ -23,6 +23,10 @@ export const HELP_FEATURES = [
   'issue-document',
   'bill-payment',
   'settings',
+  // MUT-2608: the phone's Business, Goals and Events pages.
+  'business',
+  'goals',
+  'events',
 ] as const;
 
 export type HelpFeature = (typeof HELP_FEATURES)[number];

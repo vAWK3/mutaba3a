@@ -46,7 +46,7 @@ describe('the guide files', () => {
   it('every hero and step scene is drawn, and has its -rtl drawing unless it is direction-neutral', () => {
     const problems: string[] = [];
     for (const guide of guidesOf()) {
-      for (const scene of [guide.hero, ...guide.steps.map((s) => s.scene)]) {
+      for (const scene of [guide.hero, ...guide.steps.map((s) => s.scene)].filter((s): s is string => s !== undefined)) {
         if (!Object.hasOwn(SCENE_ART, scene)) problems.push(`${guide.id}: scene "${scene}" is not drawn`);
         else if (scene.startsWith('guide-') && !hasRtlTwin(scene)) problems.push(`${guide.id}: scene "${scene}" has no -rtl drawing`);
       }

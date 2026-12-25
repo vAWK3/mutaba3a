@@ -1,3 +1,8 @@
+## 2026-12-26 - A guide for every main page on the phone (MUT-2608)
+- Why: the "?" is on every main page of the phone, and none may open an empty sheet.
+- Changed: help features `business`, `goals`, `events`; phone-only guides `your-business-page`, `save-for-a-goal`, `what-an-event-costs`, `your-customers`, `your-clients-books` (ar, en, he). A phone-only guide may ship without pictures; the portal drawer and help page skip a missing one. Analytics 2.296.0 adds the ids.
+- Needs illustrations: business page, goals, events, client books.
+
 ## 2026-12-26 - Every firm has one owner (MUT-2651, ADR-792)
 - Why: firms made by an operator or Malafat had no owner, so nobody could be told apart from the other partners.
 - Changed: `firmOwnerUserId`, kept by a database trigger; operator creation needs an owner; `npm run owners:assign` (dry run by default) names one on older firms. API 1.627.0-mut2651: `ownerEmail` on admin create, `firmOwnerUserId` on admin organizations, `keptOnAccountClose` on profiles.
