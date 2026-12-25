@@ -1581,6 +1581,8 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-member-you { margin-inline-start: var(--space-2); }
 .hp-member-role { width: auto; min-width: 9rem; min-height: 44px; }
 .hp-member-row > .hp-passkey-text { flex-basis: 10rem; }
+.hp-member-switch { flex: 1 1 100%; }
+.hp-member-switch .hp-you-row { min-height: 44px; padding-inline: 0; }
 .hp-member-error { flex: 1 1 100%; display: flex; align-items: center; gap: var(--space-2); margin: 0; }
 @media (max-width: 480px) { .hp-member-head { flex-wrap: wrap; } .hp-member-role { flex: 1 1 100%; } }
 /* MUT-312 (DR7): a closed month's pill is lavender (theme tokens, so dark mode follows). */

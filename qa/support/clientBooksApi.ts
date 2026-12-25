@@ -189,6 +189,8 @@ export interface StubOffice {
   members: Array<{ userId: string; name: string; role: 'OWNER' | 'BOOKKEEPER' }>;
   /** Client profile id -> the manager's user id (absent / null: the partners). */
   managers: Record<string, string | null>;
+  /** MUT-2574: the staff an owner lets open clients' payroll, by user id. Shared by reference, so an owner's stub and a staff member's agree. */
+  payrollStaff?: Set<string>;
 }
 
 export interface ClientBooksOptions {
@@ -295,6 +297,10 @@ export class ClientBooksApi {
     return this.log.filter((call) => call.method === method && call.path === path);
   }
 
+  private payrollClosed(): boolean {
+    return this.office !== null && this.office.role !== 'OWNER' && this.office.payrollStaff !== undefined && !this.office.payrollStaff.has(QA_USER_ID);
+  }
+
   private profiles(): StubProfile[] {
     const own: StubProfile = this.options.businessProfile ? office(OFFICE_A, 'Sami Khoury') : { ...office(OFFICE_A, 'Sami Khoury'), type: 'PERSONAL' };
     return this.office ? [own, { ...office(OFFICE_PROFILE, this.officeName), firm: true, accountantOffice: true, role: this.office.role }] : [own];
@@ -305,7 +311,7 @@ export class ClientBooksApi {
     const base = meBody(this.profiles(), language, undefined, undefined, this.roles);
     return {
       ...base,
-      user: { ...base.user, phone: this.ownPhone, ...(this.options.features ? { features: this.options.features } : {}), ...(this.options.operator ? { operator: true } : {}) },
+      user: { ...base.user, phone: this.ownPhone, ...(this.options.features ? { features: this.payrollClosed() ? this.options.features.filter((f) => f !== 'payroll' && f !== 'form_101') : this.options.features } : {}), ...(this.options.operator ? { operator: true } : {}) },
       ...(this.office ? { office: { profileId: OFFICE_PROFILE, role: this.office.role } } : this.options.officeSetup ? { office: null } : {}),
       clients: this.clients.map((c) => this.clientRow(c)),
       ...(this.options.conversations ? { accountantUnread: this.options.conversations.unreadByProfile() } : {}),
@@ -374,6 +380,9 @@ export class ClientBooksApi {
 
   private answer(method: string, path: string, url: URL, body: Record<string, unknown> | null, headers: Record<string, string>, language: 'en' | 'ar' | 'he') {
     const key = `${method} ${path}`;
+    // MUT-2574: payroll doesn't exist for staff an owner has not let in
+    if (this.payrollClosed() && /^\/v1\/clients\/[^/]+\/payroll/.test(path)) return error(404, 'NOT_FOUND');
+    if (this.payrollClosed() && key === 'GET /v1/clients/payroll/month-status') return json({ month: '2026-11', items: [] });
     if (key !== 'GET /v1/me') {
       const extended = this.options.extend?.(method, path, url, body);
       if (extended) return extended;
@@ -450,7 +459,13 @@ export class ClientBooksApi {
       this.office = { role: 'OWNER', members: [{ userId: QA_USER_ID, name: 'Nour Haddad', role: 'OWNER' }], managers: {} };
       return json({ office: { profileId: OFFICE_PROFILE, role: 'OWNER' } });
     }
-    if (this.office && key === 'GET /v1/members') return json({ managedInMalafat: false, items: this.office.members.map((m) => ({ name: m.name, role: m.role, malafatRole: null, pending: false, you: m.userId === QA_USER_ID, kind: 'member', userId: m.userId })) });
+    if (this.office && key === 'GET /v1/members') return json({ managedInMalafat: false, items: this.office.members.map((m) => ({ name: m.name, role: m.role, malafatRole: null, pending: false, you: m.userId === QA_USER_ID, kind: 'member', userId: m.userId, ...(this.office?.role === 'OWNER' && this.office.payrollStaff && m.role === 'BOOKKEEPER' ? { clientPayroll: this.office.payrollStaff.has(m.userId) } : {}) })) });
+    const scopePath = /^\/v1\/accountant-office\/members\/([0-9a-f-]{36})\/scope$/.exec(path);
+    if (this.office?.payrollStaff && method === 'PUT' && scopePath) {
+      if (body?.payroll === true) this.office.payrollStaff.add(scopePath[1]!);
+      else this.office.payrollStaff.delete(scopePath[1]!);
+      return json({ userId: scopePath[1], allClients: false, payroll: body?.payroll === true });
+    }
     const managerPath = /^\/v1\/clients\/([0-9a-f-]{36})\/manager$/.exec(path);
     if (this.office && method === 'PUT' && managerPath) {
       this.office.managers[managerPath[1]!] = (body?.managerUserId as string | null) ?? null;

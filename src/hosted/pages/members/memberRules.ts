@@ -28,9 +28,14 @@ export function pendingFor(items: readonly ProfileMember[], email: string): Prof
   return items.find((item) => isInvitation(item) && item.name.toLowerCase() === wanted);
 }
 
-/** The list with one member's role changed (the optimistic write, and its undo). */
+/** The list with one member's role changed (the optimistic write, and its undo). MUT-2574: a new role starts without clients' payroll. */
 export function withRole(list: ProfileMembers, userId: string, role: FirmRole): ProfileMembers {
-  return { ...list, items: list.items.map((item) => (item.userId === userId ? { ...item, role } : item)) };
+  return { ...list, items: list.items.map((item) => (item.userId === userId ? { ...item, role, clientPayroll: undefined } : item)) };
+}
+
+/** MUT-2574: the list with one staff member's payroll switch changed. */
+export function withPayroll(list: ProfileMembers, userId: string, clientPayroll: boolean): ProfileMembers {
+  return { ...list, items: list.items.map((item) => (item.userId === userId ? { ...item, clientPayroll } : item)) };
 }
 
 export function withoutMember(list: ProfileMembers, member: Pick<ProfileMember, 'userId' | 'invitationId'>): ProfileMembers {

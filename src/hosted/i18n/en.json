@@ -7283,6 +7283,7 @@
     },
     "office": {
       "team": "Team",
+      "payroll": "Clients' payroll",
       "setup": {
         "cta": "Set up your office",
         "title": "Your office",

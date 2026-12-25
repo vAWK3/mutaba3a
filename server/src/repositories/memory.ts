@@ -976,6 +976,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-373: an owned profile's co-owners stay OWNER.
       const owners = teamOwnersOf(org, input.ownerUserIds, members.filter((m) => m.role === 'OWNER').map((m) => m.userId));
       for (const m of members) m.role = owners.includes(m.userId) ? 'OWNER' : 'BOOKKEEPER';
+      for (const userId of owners) this.clientRecords.endStaffPayroll(id, userId);
       if (owner) this.featureGrants.set(`${owner}:team_access`, { userId: owner, feature: 'team_access', grantedBy: TEAM_SWITCH_GRANTED_BY, grantedAt: at, revokedAt: null });
       await this.audit.append(firmAuditRow(id, 'firm.enabled', audit, { ownerUserIds: owners }));
       return { kind: 'updated', organization: { ...org }, changed: true };
@@ -5243,6 +5244,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (existing.role === input.role) return { kind: 'unchanged', membership: { ...existing } };
       const membership: MembershipRecord = { ...existing, role: input.role };
       this.members.set(key, membership);
+      this.clientRecords.endStaffPayroll(input.organizationId, input.userId);
       this.events.push({ id: randomUUID(), createdAt: input.at, ...roleChangedAudit(input.audit, existing.role, input.role) });
       return { kind: 'updated', membership: { ...membership }, from: existing.role };
     },
@@ -5395,6 +5397,7 @@ export class MemoryLedgerStore implements LedgerStore {
         result.removed++;
         if (seat.userId) {
           this.members.delete(membershipKey(seat.userId, organizationId));
+          this.clientRecords.endStaffPayroll(organizationId, seat.userId);
           const userId = seat.userId;
           this.revokeOAuthGrantsWhere((g) => g.userId === userId && g.tenantId === tenantId, 'member_removed', at);
         }
@@ -5499,6 +5502,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const existing = this.members.get(key);
     if (existing) existing.role = role;
     else this.members.set(key, { userId, organizationId, role, createdAt: at });
+    if (role !== 'BOOKKEEPER') this.clientRecords.endStaffPayroll(organizationId, userId);
   }
 
   readonly audit: AuditRepository = {

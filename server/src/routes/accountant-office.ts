@@ -20,14 +20,14 @@ import { ownedProfileCap } from './profiles.js';
  *   PUT /v1/accountant-office    { profileId } | { name, defaultCurrency, timezone, taxIdentity? } → { office }
  *   PUT /v1/clients/{profileId}/manager                 MUT-1549: a partner names the client's manager (or null)
  *   POST /v1/clients/manager-reassign                   MUT-1549: one member's clients move to another, in one write
- *   PUT /v1/accountant-office/members/{userId}/scope    MUT-1549: a partner opens every client to a staff member
+ *   PUT /v1/accountant-office/members/{userId}/scope    MUT-1549: a partner opens every client to a staff member; MUT-2574: and clients' payroll
  *   PUT /v1/clients/{profileId}/customer-link           MUT-1726: the office links the client to a customer on its books (or unlinks)
  *
  * ACCOUNTANT_OFFICE off: 404 before authentication (the dark-launch gate, app.ts).
  */
 export const ACCOUNTANT_OFFICE_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([
   'PUT /v1/accountant-office',
-  // MUT-1549: account managers and a staff member's "all clients".
+  // MUT-1549: account managers and a staff member's "all clients"; MUT-2574: and their clients' payroll.
   'PUT /v1/clients/:profileId/manager',
   'POST /v1/clients/manager-reassign',
   'PUT /v1/accountant-office/members/:userId/scope',
@@ -39,6 +39,7 @@ const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const SINCE = ' MUT-1548 (ADR-512). Additive since 1.386.0-mut1548.';
 const SINCE_1549 = ' MUT-1549 (ADR-512 d4). Additive since 1.387.0-mut1549.';
+const SINCE_2574 = ' MUT-2574 (ADR-395 d2). Additive since 1.613.0-mut2574.';
 const SINCE_1726 = ' MUT-1726 (ADR-512, design §17.1). Additive since 1.389.0-mut1726.';
 
 const PickOfficeSchema = z.object({ profileId: z.string().uuid() }).strict();
@@ -61,8 +62,15 @@ export const SetClientManagerRequestSchema = z.object({ managerUserId: z.string(
 export const ClientManagerSchema = z.object({ profileId: z.string().uuid(), managerUserId: z.string().uuid().nullable() }).openapi('ClientManager');
 export const ReassignManagerRequestSchema = z.object({ fromUserId: z.string().uuid(), toUserId: z.string().uuid().nullable() }).strict().openapi('ReassignManagerRequest');
 export const ReassignManagerResultSchema = z.object({ moved: z.number().int() }).openapi('ReassignManagerResult');
-export const OfficeMemberScopeRequestSchema = z.object({ allClients: z.boolean() }).strict().openapi('OfficeMemberScopeRequest');
-export const OfficeMemberScopeSchema = z.object({ userId: z.string().uuid(), allClients: z.boolean() }).openapi('OfficeMemberScope');
+export const OfficeMemberScopeRequestSchema = z
+  .object({
+    allClients: z.boolean().optional(),
+    payroll: z.boolean().optional().openapi({ description: 'Whether they open the payroll of the clients they work. Since 1.613.0-mut2574.' }),
+  })
+  .strict()
+  .refine((b) => b.allClients !== undefined || b.payroll !== undefined, { message: 'name allClients or payroll' })
+  .openapi('OfficeMemberScopeRequest');
+export const OfficeMemberScopeSchema = z.object({ userId: z.string().uuid(), allClients: z.boolean(), payroll: z.boolean() }).openapi('OfficeMemberScope');
 export const SetCustomerLinkRequestSchema = z
   .object({ customerId: z.string().uuid().nullable().openapi({ description: 'A customer on the office’s books; null unlinks (the customer stays).' }) })
   .strict()
@@ -213,8 +221,8 @@ export function accountantOfficeRoutes(store: LedgerStore, options: { linker?: C
       method: 'put',
       path: '/v1/accountant-office/members/{userId}/scope',
       tags: ['Accountants'],
-      summary: 'Open every client to a staff member',
-      description: `A partner switches \`allClients\` on for a bookkeeper of the office (the auditor): they then open every client, not only the ones they manage. Off again: only theirs. Not a bookkeeper of the office: 422 VALIDATION_FAILED, details.reason NOT_OFFICE_STAFF. Staff get 403 READ_ONLY_PROFILE, details.reason NOT_OWNER.${SINCE_1549}`,
+      summary: 'Open every client, or clients’ payroll, to a staff member',
+      description: `A partner switches \`allClients\` on for a bookkeeper of the office (the auditor): they then open every client, not only the ones they manage. Off again: only theirs. \`payroll\` on lets them open the payroll of the clients they work, Form 101 included; off (as it starts), every payroll route is 404 for them from their next request. What the body leaves out stays. A change of role turns \`payroll\` off. Not a bookkeeper of the office: 422 VALIDATION_FAILED, details.reason NOT_OFFICE_STAFF. Staff get 403 READ_ONLY_PROFILE, details.reason NOT_OWNER.${SINCE_1549}${SINCE_2574}`,
       security: SESSION_ONLY,
       request: { params: UserParam, body: { required: true, content: { 'application/json': { schema: OfficeMemberScopeRequestSchema } } } },
       responses: {
@@ -227,13 +235,21 @@ export function accountantOfficeRoutes(store: LedgerStore, options: { linker?: C
     async (c) => {
       const { officeId, userId: actorId } = await partnerOffice(c);
       const { userId } = c.req.valid('param');
-      const { allClients } = c.req.valid('json');
+      const change = c.req.valid('json');
       const membership = await store.memberships.find(userId, officeId);
       if (membership?.role !== 'BOOKKEEPER') throw new ApiError('VALIDATION_FAILED', 'Not a bookkeeper of the office', { reason: 'NOT_OFFICE_STAFF', field: 'userId' });
       const at = c.get('now')();
-      await store.clientRecords.setAllClients(officeId, userId, allClients, at);
-      await store.audit.append(officeAudit(officeId, actorId, 'office.member_scope_set', { userId, allClients }, c.get('requestId')));
-      return c.json({ userId, allClients }, 200);
+      const before = { allClients: await store.clientRecords.allClientsOf(officeId, userId), payroll: await store.clientRecords.payrollAllowed(officeId, userId) };
+      if (change.allClients !== undefined) {
+        await store.clientRecords.setAllClients(officeId, userId, change.allClients, at);
+        await store.audit.append(officeAudit(officeId, actorId, 'office.member_scope_set', { userId, allClients: change.allClients }, c.get('requestId')));
+      }
+      // MUT-2574: audited only when it changes; ids and on/off, nothing else.
+      if (change.payroll !== undefined && change.payroll !== before.payroll) {
+        await store.clientRecords.setPayrollAllowed(officeId, userId, change.payroll, at);
+        await store.audit.append(officeAudit(officeId, actorId, 'office.member_payroll_changed', { userId, payroll: change.payroll }, c.get('requestId')));
+      }
+      return c.json({ userId, allClients: change.allClients ?? before.allClients, payroll: change.payroll ?? before.payroll }, 200);
     },
   );
 

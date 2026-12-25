@@ -1,3 +1,12 @@
+## 2026-12-25 - Office staff open clients' payroll only when an office owner allows it (MUT-2574, epic MUT-1747, ADR-395 d2)
+- Why: Basel settled it on 2026-12-15 and it was never built: every staff member opened the payroll of each client they manage.
+- Added: "Clients' payroll" on each staff member's row of the office's Team page, off until an owner turns it on. `PUT /v1/accountant-office/members/{userId}/scope` takes `payroll`; `GET /v1/members` gives an office owner `clientPayroll` per staff member. Audited `office.member_payroll_changed`, ids and on/off.
+- Changed: without it, staff get 404 on every `/v1/clients/{id}/payroll/*` route, and no payslip counts, `payroll` feature, Form 101 in Waiting, Form 101 push, or R15/R16 in the client's Books check. A month of hours can be filed only to an access where somebody may open payroll.
+- The rule is `opensPayrollThrough` in `server/src/payroll/access.ts`. Office owners and an accountant without an office are unchanged. No flag: staff lose payroll at the release until an owner allows it.
+- Migration `20261225030000_mut2574_staff_payroll`, additive. API 1.613.0-mut2574. Analytics 2.289.0: `office_payroll_access_changed {on}`.
+- QA `portal.accountant-desk.staff-payroll` written, not run.
+- Files: server/src/payroll/{access,hours/readers}.ts, server/src/accountants/office.ts, server/src/books-check/{payroll-findings,apply}.ts, server/src/routes/{accountant-office,members,payroll,payroll-form101,waiting,me,books-check}.ts, server/src/repositories/**, src/hosted/pages/members/**, src/hosted/data/memberQueries.ts, qa/**.
+
 ## 2026-12-25 - An HR app files approved months of hours to the accountant (MUT-2431 server part, epic MUT-1747, ADR-780), off
 - Why: Mthool's approved month has to reach the business's accountant (MTHOOL-38), and Mthool has to hear when the payslip is filed and paid, without the business reading a figure.
 - Added, under `/partner/v1/{provider}/profiles/{profileId}/payroll`: `GET /accountants`, `PUT` and `GET /hours/{month}`, `GET /filings/{filingId}`. The app's service token only, by a new scope no key can hold, `payroll:file`.

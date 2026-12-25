@@ -39,6 +39,7 @@ import { canCoOwn, isYou, ownsProfile, profileOwnerOf } from '../personal-profil
 import { customersPayByTransferOf, hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
 import { clientBooksOf, withWriteLevel } from '../accountants/grants.js';
+import { payrollClientsOf } from '../payroll/access.js';
 import { officeViewOf } from '../accountants/office.js';
 import { receiptAiViewFor } from '../receipts/ai/view.js';
 import { teamRefusal, withOwnerTeamAccess, withOwnerTeamAccessOne } from '../firm.js';
@@ -445,7 +446,10 @@ export async function buildMe(
   // MUT-2381: from the answers just read; costs a query only for a sign-up's no of the last days.
   const marketingAsk = askAt !== null && (await marketingAskDue(store, user.id, consentAnswers, askAt));
   // MUT-992 (ADR-395): payroll opens for the owner of a business profile, and for an accountant with an active client.
-  if (payrollOn && !features.includes('payroll') && (loaded.some(({ organization, membership }) => organization.personalOwnerUserId === null && ownsProfile(organization, user.id, membership.role)) || clients?.rows.some((row) => row.status === 'active'))) {
+  // MUT-2574: and among those clients, one whose payroll they open.
+  const ownsBusiness = loaded.some(({ organization, membership }) => organization.personalOwnerUserId === null && ownsProfile(organization, user.id, membership.role));
+  const opensClientPayroll = async () => (await payrollClientsOf(store, user.id, (clients?.rows ?? []).filter((row) => row.status === 'active').map((row) => row.profileId), accountantOfficeOn)).length > 0;
+  if (payrollOn && !features.includes('payroll') && (ownsBusiness || (await opensClientPayroll()))) {
     features.push('payroll');
   }
   // MUT-1288 (ADR-564 G3): the books are the accountant's and the Bookkeeper's; an owner is never told they exist.

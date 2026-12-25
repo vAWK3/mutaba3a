@@ -78393,7 +78393,7 @@ export interface paths {
         };
         /**
          * The business’s employees, with their checklist progress
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). ID numbers appear as their last 4 only. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). ID numbers appear as their last 4 only. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
          */
         get: {
             parameters: {
@@ -78438,7 +78438,7 @@ export interface paths {
         put?: never;
         /**
          * Add an employee
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
          */
         post: {
             parameters: {
@@ -78517,7 +78517,7 @@ export interface paths {
         };
         /**
          * One employee, with the full ID number and the checklist
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
          */
         get: {
             parameters: {
@@ -78564,7 +78564,7 @@ export interface paths {
         post?: never;
         /**
          * Delete an employee
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
          */
         delete: {
             parameters: {
@@ -78609,7 +78609,7 @@ export interface paths {
         head?: never;
         /**
          * Edit, end or reopen an employee
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
          */
         patch: {
             parameters: {
@@ -78691,7 +78691,7 @@ export interface paths {
         head?: never;
         /**
          * Mark a checklist item Confirmed or Not applicable, or reopen it
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
          */
         patch: {
             parameters: {
@@ -78761,7 +78761,7 @@ export interface paths {
         put?: never;
         /**
          * Start uploading a file for a checklist item: a short-lived signed PUT URL
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
          */
         post: {
             parameters: {
@@ -78844,7 +78844,7 @@ export interface paths {
         put?: never;
         /**
          * Finish an upload: the item is Uploaded with this file
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
          */
         post: {
             parameters: {
@@ -78922,7 +78922,7 @@ export interface paths {
         };
         /**
          * A 60-second signed link to the item’s file
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
          */
         get: {
             parameters: {
@@ -79005,7 +79005,7 @@ export interface paths {
         put?: never;
         /**
          * A new upload link for the employee to send their own documents
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). MUT-993: valid 14 days; the employee's previous link stops working in the same step. The token is in this answer only (the server keeps its digest): put it in the link's fragment. Audited (payroll.link.created, and payroll.link.revoked for the one it replaced). Additive since 1.272.0-mut993.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). MUT-993: valid 14 days; the employee's previous link stops working in the same step. The token is in this answer only (the server keeps its digest): put it in the link's fragment. Audited (payroll.link.created, and payroll.link.revoked for the one it replaced). Additive since 1.272.0-mut993.
          */
         post: {
             parameters: {
@@ -79050,7 +79050,7 @@ export interface paths {
         };
         /**
          * Revoke the employee’s upload link
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). MUT-993: the link stops working at once (audited). No live link: 204, nothing changes. Additive since 1.272.0-mut993.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). MUT-993: the link stops working at once (audited). No live link: 204, nothing changes. Additive since 1.272.0-mut993.
          */
         delete: {
             parameters: {
@@ -79105,7 +79105,7 @@ export interface paths {
         };
         /**
          * The employee’s live payslips, newest month first
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). A replaced or withdrawn payslip is not listed (its file stays in the audit trail). MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). A replaced or withdrawn payslip is not listed (its file stays in the audit trail). MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         get: {
             parameters: {
@@ -79151,7 +79151,7 @@ export interface paths {
         put?: never;
         /**
          * Start filing a payslip for a month: a short-lived signed PUT URL
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-1575 (ADR-628): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-1575 (ADR-628): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         post: {
             parameters: {
@@ -79242,7 +79242,7 @@ export interface paths {
         put?: never;
         /**
          * Finish filing: the payslip is live for its month
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-1575 (ADR-628): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-1575 (ADR-628): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         post: {
             parameters: {
@@ -79335,7 +79335,7 @@ export interface paths {
         post?: never;
         /**
          * Withdraw a live payslip
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-1575 (ADR-628): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-1575 (ADR-628): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         delete: {
             parameters: {
@@ -79391,7 +79391,7 @@ export interface paths {
         };
         /**
          * A 60-second signed link to a live payslip
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.downloaded. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.downloaded. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         get: {
             parameters: {
@@ -79472,7 +79472,7 @@ export interface paths {
         put?: never;
         /**
          * Read a payslip’s net pay and list the Salaries expenses it could attach to
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Reads the PDF's text layer in memory (no OCR, no model, no third party): a proposal only, nothing is stored and the text never leaves the call. A scanned or unreadable payslip answers status NONE so the person types the amount. Only once the file is scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.read with the status code only. MUT-1575 (ADR-628). Additive.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). Reads the PDF's text layer in memory (no OCR, no model, no third party): a proposal only, nothing is stored and the text never leaves the call. A scanned or unreadable payslip answers status NONE so the person types the amount. Only once the file is scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.read with the status code only. MUT-1575 (ADR-628). Additive.
          */
         post: {
             parameters: {
@@ -79550,7 +79550,7 @@ export interface paths {
         get?: never;
         /**
          * Link a live payslip to the salary expense it proves
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The expense is the profile's own, made by POST /v1/expenses (or an existing Salaries expense). One live payslip per expense and one expense per payslip; repeating the same pair changes nothing; another pair answers 409 CONFLICT, details.reason EXPENSE_ALREADY_LINKED. No amount is stored on the payslip or the employee (ADR-396 d1). Audited payroll.payslip.expense_linked. MUT-1575 (ADR-628). Additive.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). The expense is the profile's own, made by POST /v1/expenses (or an existing Salaries expense). One live payslip per expense and one expense per payslip; repeating the same pair changes nothing; another pair answers 409 CONFLICT, details.reason EXPENSE_ALREADY_LINKED. No amount is stored on the payslip or the employee (ADR-396 d1). Audited payroll.payslip.expense_linked. MUT-1575 (ADR-628). Additive.
          */
         put: {
             parameters: {
@@ -79695,7 +79695,7 @@ export interface paths {
         };
         /**
          * The desk: for each client, the employees active in a month and how many have a payslip
-         * @description An accountant (session). Your active clients readable under the Accountant plan, as GET /v1/clients/vat-periods lists them; two grouped reads however many clients (ADR-343 d10). `month` defaults to the previous month until the 15th (Asia/Jerusalem), then the current one. Clients with no employees answer 0 and 0. MUT-994. Additive since 1.273.0-mut994.
+         * @description An accountant (session). Your active clients readable under the Accountant plan, as GET /v1/clients/vat-periods lists them; two grouped reads however many clients (ADR-343 d10). `month` defaults to the previous month until the 15th (Asia/Jerusalem), then the current one. Clients with no employees answer 0 and 0. Office staff an owner has not let open clients’ payroll get none of the office’s clients (MUT-2574). MUT-994. Additive since 1.273.0-mut994.
          */
         get: {
             parameters: {
@@ -81769,8 +81769,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Open every client to a staff member
-         * @description A partner switches `allClients` on for a bookkeeper of the office (the auditor): they then open every client, not only the ones they manage. Off again: only theirs. Not a bookkeeper of the office: 422 VALIDATION_FAILED, details.reason NOT_OFFICE_STAFF. Staff get 403 READ_ONLY_PROFILE, details.reason NOT_OWNER. MUT-1549 (ADR-512 d4). Additive since 1.387.0-mut1549.
+         * Open every client, or clients’ payroll, to a staff member
+         * @description A partner switches `allClients` on for a bookkeeper of the office (the auditor): they then open every client, not only the ones they manage. Off again: only theirs. `payroll` on lets them open the payroll of the clients they work, Form 101 included; off (as it starts), every payroll route is 404 for them from their next request. What the body leaves out stays. A change of role turns `payroll` off. Not a bookkeeper of the office: 422 VALIDATION_FAILED, details.reason NOT_OFFICE_STAFF. Staff get 403 READ_ONLY_PROFILE, details.reason NOT_OWNER. MUT-1549 (ADR-512 d4). Additive since 1.387.0-mut1549. MUT-2574 (ADR-395 d2). Additive since 1.613.0-mut2574.
          */
         put: {
             parameters: {
@@ -88616,7 +88616,7 @@ export interface paths {
         };
         /**
          * The employee’s live Form 101 invitation for a tax year
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). Masked contact, dates, whether the passcode is set and any lock; null when there is none. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). Masked contact, dates, whether the passcode is set and any lock; null when there is none. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
          */
         get: {
             parameters: {
@@ -88664,7 +88664,7 @@ export interface paths {
         put?: never;
         /**
          * Invite the employee to fill Form 101 for a tax year
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). The employee's mobile or e-mail (where the one-time code goes; stored sealed). One live invitation per employee and year: this one replaces the last in the same step. The token is in this answer only: put it in the link's fragment (/101#token). The link works 14 days until the employee's first sign-in, then until stopped, replaced, or the employee's end day. Audited (payroll.form101.invited). 422 F101_CONTACT_INVALID, F101_TAX_YEAR. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). The employee's mobile or e-mail (where the one-time code goes; stored sealed). One live invitation per employee and year: this one replaces the last in the same step. The token is in this answer only: put it in the link's fragment (/101#token). The link works 14 days until the employee's first sign-in, then until stopped, replaced, or the employee's end day. Audited (payroll.form101.invited). 422 F101_CONTACT_INVALID, F101_TAX_YEAR. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
          */
         post: {
             parameters: {
@@ -88722,7 +88722,7 @@ export interface paths {
         };
         /**
          * Stop the employee’s Form 101 invitation for a tax year
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). The link stops working at once (audited); the forms already sent stay. None live: 204, nothing changes. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). The link stops working at once (audited); the forms already sent stay. None live: 204, nothing changes. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
          */
         delete: {
             parameters: {
@@ -88779,7 +88779,7 @@ export interface paths {
         };
         /**
          * Form 101s waiting for review
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). Sent forms (EMPLOYEE_SIGNED), oldest first, 50 a page (`next` is the cursor). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). Sent forms (EMPLOYEE_SIGNED), oldest first, 50 a page (`next` is the cursor). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
          */
         get: {
             parameters: {
@@ -88840,7 +88840,7 @@ export interface paths {
         };
         /**
          * The employee’s Form 101 versions (the archive)
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). Every version, newest year first; with taxYear, `missing` says the year has no accepted form. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). Every version, newest year first; with taxYear, `missing` says the year has no accepted form. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
          */
         get: {
             parameters: {
@@ -88902,7 +88902,7 @@ export interface paths {
         };
         /**
          * One Form 101 version to review
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). The form, its documents and the declaration (audited: payroll.form101.viewed). ID and passport numbers as their last 4 unless reveal=true (audited: payroll.form101.revealed). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). The form, its documents and the declaration (audited: payroll.form101.viewed). ID and passport numbers as their last 4 unless reveal=true (audited: payroll.form101.revealed). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
          */
         get: {
             parameters: {
@@ -88965,7 +88965,7 @@ export interface paths {
         };
         /**
          * A document the employee attached
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). A 60-second link (audited: payroll.form101.document_opened). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). A 60-second link (audited: payroll.form101.document_opened). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
          */
         get: {
             parameters: {
@@ -89027,7 +89027,7 @@ export interface paths {
         };
         /**
          * A Form 101 version’s PDF
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). to-sign: the locked file to sign with your own certificate (an empty signature field on the employer’s box); copy: the employee’s copy; signed: the accepted form. A 60-second link (audited). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). to-sign: the locked file to sign with your own certificate (an empty signature field on the employer’s box); copy: the employee’s copy; signed: the accepted form. A 60-second link (audited). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
          */
         get: {
             parameters: {
@@ -89092,7 +89092,7 @@ export interface paths {
         put?: never;
         /**
          * Accept: upload the form signed with your own certificate (U)
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). The to-sign PDF signed in Adobe, Foxit or ComsignTrust with an approved electronic signature, as the request body (application/pdf, at most 15 MB). Accepted only when it is the locked file (an incremental update of its bytes), intact, and signed by a certificate a licensed Israeli CA issued, valid when it signed: 422 F101_WRONG_FILE, F101_NO_SIGNATURE, F101_MODIFIED, F101_UNTRUSTED_CERT, F101_CERT_EXPIRED. Then the version is ACCEPTED, the employee told, form101_accepted. 404 while this server signs in the app. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). The to-sign PDF signed in Adobe, Foxit or ComsignTrust with an approved electronic signature, as the request body (application/pdf, at most 15 MB). Accepted only when it is the locked file (an incremental update of its bytes), intact, and signed by a certificate a licensed Israeli CA issued, valid when it signed: 422 F101_WRONG_FILE, F101_NO_SIGNATURE, F101_MODIFIED, F101_UNTRUSTED_CERT, F101_CERT_EXPIRED. Then the version is ACCEPTED, the employee told, form101_accepted. 404 while this server signs in the app. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
          */
         post: {
             parameters: {
@@ -89175,7 +89175,7 @@ export interface paths {
         put?: never;
         /**
          * Accept and sign in the app (A)
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). MTB3A signs on the employer’s behalf (the signing date printed on the form), audited with your id. 503 SIGNING_UNAVAILABLE, details.reason F101_SIGNING_PENDING when the time-stamp authority is down: nothing changed, try again. 404 unless this server signs in the app (FORM_101_SIGNER=inApp). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). MTB3A signs on the employer’s behalf (the signing date printed on the form), audited with your id. 503 SIGNING_UNAVAILABLE, details.reason F101_SIGNING_PENDING when the time-stamp authority is down: nothing changed, try again. 404 unless this server signs in the app (FORM_101_SIGNER=inApp). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
          */
         post: {
             parameters: {
@@ -89254,7 +89254,7 @@ export interface paths {
         put?: never;
         /**
          * Reject with a reason
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). The employee is told (the employer’s name only) and starts a new version from this one; the rejected version stays in the archive. form101_rejected. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404). The employee is told (the employer’s name only) and starts a new version from this one; the rejected version stays in the archive. form101_rejected. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
          */
         post: {
             parameters: {
@@ -102362,6 +102362,7 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string | null;
             expired?: boolean;
+            clientPayroll?: boolean;
         };
         MonthClose: {
             closedThrough: string | null;
@@ -112103,9 +112104,12 @@ export interface components {
             /** Format: uuid */
             userId: string;
             allClients: boolean;
+            payroll: boolean;
         };
         OfficeMemberScopeRequest: {
-            allClients: boolean;
+            allClients?: boolean;
+            /** @description Whether they open the payroll of the clients they work. Since 1.613.0-mut2574. */
+            payroll?: boolean;
         };
         ClientCustomerLink: {
             /** Format: uuid */

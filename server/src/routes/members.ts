@@ -30,6 +30,8 @@ const MemberSchema = z
     expiresAt: z.string().datetime().nullable().optional(),
     /** MUT-306: an invitation past its 7 days (Resend, or Revoke to free its seat). Additive since 1.261.0-mut306. */
     expired: z.boolean().optional(),
+    /** MUT-2574: on an accountant’s office, for its OWNER: whether this BOOKKEEPER opens clients’ payroll. Absent on anyone else’s row and for anyone else. Additive since 1.613.0-mut2574. */
+    clientPayroll: z.boolean().optional(),
   })
   .openapi('ProfileMember');
 
@@ -51,14 +53,18 @@ export function memberRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 200: { description: 'Members', content: { 'application/json': { schema: MembersSchema } } }, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user, firmRole } = sessionAuth(c);
+      const { organization, user, firmRole, membershipRole } = sessionAuth(c);
       // MUT-305 (firm-books.md §4.2 members row): a SUBMITTER doesn't see who else is on the firm.
       if (firmRole && !roleAllows(firmRole, 'members', 'read')) throw roleNotPermitted(firmRole, { domain: 'members' });
       const nameOf = async (userId: string) => (await store.users.getById(userId))?.displayName ?? '';
+      // MUT-2574: an office owner's switch per staff member (PUT /v1/accountant-office/members/{userId}/scope).
+      const switches = c.get('accountantOffice') && organization.accountantOfficeAt != null && membershipRole === 'OWNER';
+      const payrollStaff = switches ? new Set(await store.clientRecords.payrollAllowedIn(organization.id)) : null;
+      const payrollOf = (userId: string | null, role: MembershipRole | null) => (payrollStaff && userId && role === 'BOOKKEEPER' ? { clientPayroll: payrollStaff.has(userId) } : {});
       if (!isMalafatFirm(organization)) {
         const memberships = await store.memberships.listByOrganization(organization.id);
         const items: Member[] = await Promise.all(
-          memberships.map(async (m) => ({ name: await nameOf(m.userId), role: m.role, malafatRole: null, pending: false, you: m.userId === user.id, kind: 'member' as const, userId: m.userId, invitationId: null, expiresAt: null })),
+          memberships.map(async (m) => ({ name: await nameOf(m.userId), role: m.role, malafatRole: null, pending: false, you: m.userId === user.id, kind: 'member' as const, userId: m.userId, invitationId: null, expiresAt: null, ...payrollOf(m.userId, m.role) })),
         );
         // MUT-306: the firm's OWNER also sees its pending invitations, expired ones included (Resend or Revoke).
         const now = c.get('now')();
@@ -90,6 +96,7 @@ export function memberRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           userId: s.userId,
           invitationId: null,
           expiresAt: null,
+          ...payrollOf(s.userId, s.userId ? (roleOf.get(s.userId) ?? null) : null),
         })),
       );
       return c.json({ managedInMalafat: true, items: inListOrder(items) }, 200);

@@ -6,7 +6,7 @@ import { localTimestamper } from '../issuing/pdf/sign/timestamp.js';
 import { memoryForm101Events } from '../payroll/form101/events.js';
 import { signEmployerField } from '../payroll/form101/signer.js';
 import { MemorySmsTransport } from '../sms/transports/memory.js';
-import { json, read, SAME_ORIGIN } from './helpers/accountants.js';
+import { businessOf, json, person, read, SAME_ORIGIN, type Person } from './helpers/accountants.js';
 import { addEmployee, call, clientBase, ownerBase, payrollHarness, payrollSetup, TEST_VAULT, type PayrollHarness } from './helpers/payroll.js';
 
 /**
@@ -19,11 +19,11 @@ const SESSION = 'x-form101-session';
 const PASSWORD = 'a long enough passcode';
 const EMPLOYEE_PART = { hasIlId: true, idNumber: KNOWN_ID, lastName: 'Khoury', firstName: 'Lina', birthDate: '1990-04-01', street: 'Herzl', houseNumber: '5', city: 'Haifa', phone: '048123456', mobile: '0521234567', sex: 'F', maritalStatus: 'SINGLE', ilResident: true, kibbutzMember: 'NO' };
 
-async function harness(signing: { kind: 'upload' | 'inApp'; documentSigner?: DocumentSigner } = { kind: 'upload' }) {
+async function harness(signing: { kind: 'upload' | 'inApp'; documentSigner?: DocumentSigner } = { kind: 'upload' }, accountantOffice = false) {
   const dev = await devSigningAuthority();
   const sms = new MemorySmsTransport();
   const events = memoryForm101Events();
-  const h = payrollHarness({ payroll: { vault: TEST_VAULT, form101: true, form101Signing: { kind: signing.kind, trustAnchors: [dev.root.chain.at(-1)!], retryDelaysMs: [1] } }, form101Sms: { transport: sms, senderId: 'MTB3A' }, form101Events: events, ...(signing.documentSigner ? { documentSigner: signing.documentSigner } : {}) });
+  const h = payrollHarness({ payroll: { vault: TEST_VAULT, form101: true, form101Signing: { kind: signing.kind, trustAnchors: [dev.root.chain.at(-1)!], retryDelaysMs: [1] } }, form101Sms: { transport: sms, senderId: 'MTB3A' }, form101Events: events, accountantOffice, ...(signing.documentSigner ? { documentSigner: signing.documentSigner } : {}) });
   return { h, sms, events, dev };
 }
 
@@ -84,6 +84,26 @@ describe('the queue and the read', () => {
     expect(doc.status).toBe(200);
     const actions = (await h.store.audit.listByOrganization(f.profileId, 200)).map((e) => e.action);
     expect(actions).toEqual(expect.arrayContaining(['payroll.form101.viewed', 'payroll.form101.revealed', 'payroll.form101.document_opened']));
+  });
+});
+
+describe('an accountant’s office (MUT-2574)', () => {
+  it('a sent form waits on staff only while an owner lets them open clients’ payroll', async () => {
+    const { h, sms } = await harness({ kind: 'upload' }, true);
+    const f = await sentForm(h, sms);
+    const officeId = await businessOf(h, f.accountant, 'Khoury Accounting');
+    await h.store.accountantGrants.adoptOffice({ accountantUserId: f.accountant.userId, organizationId: officeId, at: h.now() });
+    await h.store.features.grant({ userId: f.accountant.userId, feature: 'team_access', grantedBy: 'test', at: h.now(), audit: [] });
+    const staff = await person(h);
+    await h.store.memberships.grant(staff.userId, officeId, h.now());
+    const scope = async (body: unknown) => expect((await h.app.request(`/v1/accountant-office/members/${staff.userId}/scope`, json(body, f.accountant.auth, 'PUT'))).status).toBe(200);
+    await scope({ allClients: true });
+    const waits = async (p: Person) => ((await read(await h.app.request('/v1/clients/waiting', { headers: p.auth }))).groups as Array<{ source: string }>).some((g) => g.source === 'form_101');
+    expect([await waits(f.accountant), await waits(staff)]).toEqual([true, false]);
+    await scope({ payroll: true });
+    expect(await waits(staff)).toBe(true);
+    await scope({ payroll: false });
+    expect(await waits(staff)).toBe(false);
   });
 });
 

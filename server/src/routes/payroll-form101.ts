@@ -96,7 +96,7 @@ export function payrollForm101Routes(options: PayrollForm101RouteOptions): OpenA
   for (const door of ['owner', 'accountant'] as const) {
     const prefix = PREFIX[door];
     const tags = ['Form 101'];
-    const who = door === 'owner' ? 'Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter).' : 'An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books).';
+    const who = door === 'owner' ? 'Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter).' : 'An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404).';
     const errors = { ...(door === 'owner' ? { 403: errorResponse('READ_ONLY_PROFILE, details.reason NOT_OWNER') } : { 402: errorResponse('ACCOUNTANT_PLAN_REQUIRED') }), 404: errorResponse('No such business profile or employee for you, or Form 101 is off on this server (FORM_101)') };
 
     app.openapi(

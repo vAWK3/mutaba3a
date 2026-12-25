@@ -253,3 +253,43 @@ describe('Arabic, first', () => {
     expect(await firmRow(user, /^الملف:/, 'الملفات', /^الفريق/)).toBeInTheDocument();
   });
 });
+
+describe("clients' payroll on an accountant's office (MUT-2574)", () => {
+  const office = (role: HostedProfile['role'] = 'OWNER', over: Partial<HostedProfile> = {}) => ({ 'GET /v1/me': () => ok(me([{ ...firm(role), accountantOffice: true, ...over }])), 'GET /v1/clients': () => ok({ items: [] }) });
+  const STAFF = { ...LINA, clientPayroll: false };
+  const PATH = '/v1/accountant-office/members/u-lina/scope';
+  const toggle = () => screen.findByRole('switch', { name: "Clients' payroll" });
+
+  it('the owner turns it on for a staff member: only staff rows have it, off to begin with', async () => {
+    const items = [person({}), STAFF, SAMI, PENDING];
+    const { user, stub, set } = portal('OWNER', items, { ...office(), [`PUT ${PATH}`]: () => { set([person({}), { ...STAFF, clientPayroll: true }, SAMI, PENDING]); return ok({ userId: 'u-lina', allClients: false, payroll: true }); } });
+    const control = await toggle();
+    expect(row('Lina Nasser')).toContainElement(control);
+    expect(control).toHaveAttribute('aria-checked', 'false');
+    control.focus();
+    await user.keyboard(' ');
+    await waitFor(() => expect(track).toHaveBeenCalledWith('office_payroll_access_changed', { on: true }));
+    expect(stub.calls.find((c) => c.method === 'PUT' && c.url.pathname === PATH)?.body).toEqual({ payroll: true });
+    expect(await toggle()).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('a failed change goes back and says so', async () => {
+    const { user } = portal('OWNER', [person({}), STAFF], { ...office(), [`PUT ${PATH}`]: () => fail(500, 'INTERNAL') });
+    await user.click(await toggle());
+    expect(await within(row('Lina Nasser')).findByRole('alert')).toBeInTheDocument();
+    await waitFor(async () => expect(await toggle()).toHaveAttribute('aria-checked', 'false'));
+    expect(track).not.toHaveBeenCalledWith('office_payroll_access_changed', expect.anything());
+  });
+
+  it('is there on a team Malafat manages, where nothing else can be changed', async () => {
+    portal('OWNER', [], { ...office(), 'GET /v1/members': () => ok({ managedInMalafat: true, items: [person({}), STAFF] }) });
+    expect(await toggle()).not.toHaveAttribute('aria-disabled');
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+  });
+
+  it('is not there for staff, who are not told', async () => {
+    portal('BOOKKEEPER', [person({ you: false }), LINA], office('BOOKKEEPER'));
+    await screen.findByText('Lina Nasser');
+    expect(screen.queryByRole('switch', { name: "Clients' payroll" })).not.toBeInTheDocument();
+  });
+});

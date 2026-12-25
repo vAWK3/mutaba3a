@@ -570,6 +570,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.287.0': 'b90108e1d0f56c95ce3a0100ed303710f77df2665b3c4fde6b4eef05771786ee',
   // MUT-2431 (epic MUT-1747): serverEvents payroll_hours_received {provider, employees band, outcome}. The phone's fixture must carry the same bytes.
   '2.288.0': '54268593c8e09806a55bd62f3a74a56e85f8bfc04ea858964385588df86de3d9',
+  // MUT-2574: office_payroll_access_changed (on), portal only.
+  '2.289.0': '63a54f3ffc221242af44f985c24cdcd2340bb431fad743e19254d90a79db6807',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -931,6 +933,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       team_access_granted: ['portal'],
       // BAR-69 (2.218.0): the removed-from-team screen on the portal and the phone.
       team_access_lost: ['portal', 'ios', 'android'],
+      office_payroll_access_changed: ['portal'],
       client_manager_reassigned: ['portal'],
       accountant_entry_recorded: ['portal', 'ios', 'android'],
       accountant_entry_amended: ['portal', 'ios', 'android'],

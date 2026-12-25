@@ -1426,6 +1426,9 @@ export const STORE_ACCESS: StoreAccess = {
     dropMember: 'sessionOnly',
     allClientsOf: 'sessionOnly',
     setAllClients: 'sessionOnly',
+    payrollAllowed: 'sessionOnly',
+    setPayrollAllowed: 'sessionOnly',
+    payrollAllowedIn: 'sessionOnly',
     // MUT-1726: the office links a client book to a customer on its books; a customer read names the client book it bills
     // (a read of the profile's own rows: the office's).
     setCustomerLink: 'sessionOnly',

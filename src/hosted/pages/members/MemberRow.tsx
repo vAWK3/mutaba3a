@@ -3,6 +3,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import type { FirmRole, ProfileMember } from '../../api/client';
 import { InPlaceConfirm, useConfirmStep } from '../../components/InPlaceConfirm';
+import { RowSwitch } from '../../components/YouRows';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { inviteEnds } from '../accountant-invite/inviteState';
 import { FIRM_ROLES, isExpired, isInvitation, type MemberFailure } from './memberRules';
@@ -22,13 +23,16 @@ export interface MemberRowProps {
   failure: MemberFailure | null;
   /** MUT-1551: on an accountant office, how many clients this member manages. */
   clientCount?: number | null;
+  /** MUT-2574: on an accountant office, for its owner: turns clients' payroll on or off for a staff member. */
+  onPayroll?: (member: ProfileMember, on: boolean) => void;
+  payrollBusy?: boolean;
   onRole: (member: ProfileMember, role: FirmRole) => void;
   onRemove: (member: ProfileMember) => Promise<boolean>;
   onResend: (member: ProfileMember) => void;
   onRevoke: (member: ProfileMember) => Promise<boolean>;
 }
 
-export function MemberRow({ member, editable, lastOwner, failure, clientCount, onRole, onRemove, onResend, onRevoke }: MemberRowProps) {
+export function MemberRow({ member, editable, lastOwner, failure, clientCount, onPayroll, payrollBusy, onRole, onRemove, onResend, onRevoke }: MemberRowProps) {
   const { t, language } = useLanguage();
   const tp = useTp();
   const { open, ask, cancel, triggerRef } = useConfirmStep();
@@ -88,6 +92,12 @@ export function MemberRow({ member, editable, lastOwner, failure, clientCount, o
               {invited ? t('hosted.members.revoke') : member.you ? t('hosted.members.leave') : t('hosted.members.remove')}
             </button>
           )}
+        </div>
+      )}
+      {/* The server sends `clientPayroll` for staff only, and to an owner of the office only */}
+      {!open && onPayroll && member.clientPayroll !== undefined && (
+        <div className="hp-member-switch">
+          <RowSwitch label={t('hosted.office.payroll')} on={member.clientPayroll} busy={payrollBusy} onToggle={() => onPayroll(member, !member.clientPayroll)} />
         </div>
       )}
       {open && (
