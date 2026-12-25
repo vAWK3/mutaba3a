@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220">
+  <g id="seal">
+    <circle id="medal" cx="160" cy="200" r="18" fill="#FFFCF7" stroke="#795DBA" stroke-width="3"/>
+    <circle id="medal-inner" cx="160" cy="200" r="12" fill="none" stroke="#795DBA" stroke-width="2" stroke-dasharray="1 5.28" stroke-linecap="round"/>
+    <circle id="nuqta" cx="160" cy="200" r="6" fill="#E89960"/>
+  </g>
+</svg>

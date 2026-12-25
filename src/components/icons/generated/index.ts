@@ -53,6 +53,7 @@ export { ForwardIcon } from './ForwardIcon';
 export { GeneralLedgerIcon } from './GeneralLedgerIcon';
 export { GeneralLedgerRtlIcon } from './GeneralLedgerRtlIcon';
 export { GetStartedIcon } from './GetStartedIcon';
+export { GoalIcon } from './GoalIcon';
 export { GridIcon } from './GridIcon';
 export { GuideIcon } from './GuideIcon';
 export { HelpArIcon } from './HelpArIcon';

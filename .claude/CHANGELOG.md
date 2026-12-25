@@ -1,3 +1,11 @@
+## 2026-12-25 - Goals on the portal (MUT-2461, epic MUT-2445, ADR-776), behind `portal_nav` and `savings_goals`
+- Why: You can save for something on the phone's build and not on the portal; both turn on together.
+- Added: Goals on You: the picture filling up, this month's amount (set aside, change, skip, undo), ways on after a missed month, What if, history, add and take out money, "still set aside?", bought with the real expense, finished goals. New goal and Set aside for a goal in +.
+- Added: thirteen goal pictures and the goal icon from the phone's set; colour tokens `cloud` and `glow`.
+- Analytics 2.289.0: the portal emits the eight goal events; `more_item_opened` gains `goal` and `set_aside`, `quick_entry_completed` gains `set_aside`.
+- No API change, no migration. QA `portal.goals.{set-aside,arabic}` written, not run.
+- Files: src/hosted/pages/goals/**, src/hosted/components/goals/**, src/hosted/data/goal*.ts, src/hosted/router.tsx, src/hosted/shell/**, docs/analytics/events.json, qa/**.
+
 ## 2026-12-25 - An HR app files approved months of hours to the accountant (MUT-2431 server part, epic MUT-1747, ADR-780), off
 - Why: Mthool's approved month has to reach the business's accountant (MTHOOL-38), and Mthool has to hear when the payslip is filed and paid, without the business reading a figure.
 - Added, under `/partner/v1/{provider}/profiles/{profileId}/payroll`: `GET /accountants`, `PUT` and `GET /hours/{month}`, `GET /filings/{filingId}`. The app's service token only, by a new scope no key can hold, `payroll:file`.
