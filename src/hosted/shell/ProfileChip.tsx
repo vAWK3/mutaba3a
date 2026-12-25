@@ -1,5 +1,7 @@
 import { useT } from '../../lib/i18n/core';
 import type { HostedProfile } from '../api/client';
+import { usePortalNav } from '../session/features';
+import { navKindOf } from './places';
 import { useProfileDrawers } from './ProfileDrawers';
 import { ringColorOf } from './YouIsland';
 import { useUnreadByProfile } from '../conversations/useConversations';
@@ -17,11 +19,12 @@ export const PROFILE_SHEET_ID = 'hp-profile-sheet';
  */
 export function ProfileChip({ profile, glance, name: shownName }: { profile: HostedProfile | null; glance: boolean; /** MUT-2540: the accountant's desk names itself. */ name?: string }) {
   const t = useT();
+  const nav = usePortalNav();
   const drawers = useProfileDrawers();
   const open = drawers.state.profiles === true;
   const unread = useUnreadByProfile();
   const dot = useDotPhase(!glance && profile !== null && (unread.get(profile.id) ?? 0) > 0);
-  const name = shownName ?? (glance || !profile ? t('hosted.shell.chip.allProfiles') : profile.name);
+  const name = shownName ?? (glance || !profile ? t('hosted.shell.chip.allProfiles') : nav && navKindOf(profile) === 'you' ? t('hosted.nav.you') : profile.name);
   return (
     <button
       type="button"

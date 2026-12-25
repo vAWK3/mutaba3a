@@ -1,5 +1,5 @@
 {
-  "version": "2.286.0",
+  "version": "2.287.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -4089,7 +4089,7 @@
   },
   "serverEvents": {
     "doc_request_sent": {
-      "description": "MUT-1850 (epic MUT-1840, contract 2.286.0): an accountant's office asked a client for documents, once per request. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never a name, an email, a document's name, a link or a code.",
+      "description": "MUT-1850 (epic MUT-1840, contract 2.287.0): an accountant's office asked a client for documents, once per request. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never a name, an email, a document's name, a link or a code.",
       "properties": {
         "source_app": {
           "type": "enum",
@@ -4109,7 +4109,7 @@
       }
     },
     "doc_request_completed": {
-      "description": "MUT-1850 (contract 2.286.0): every document of a request arrived; counted when the API first reads it as completed, so also again after one was sent back. Sent only from a production API (ADR-236). No person profile; never a name or an id.",
+      "description": "MUT-1850 (contract 2.287.0): every document of a request arrived; counted when the API first reads it as completed, so also again after one was sent back. Sent only from a production API (ADR-236). No person profile; never a name or an id.",
       "properties": {
         "source_app": {
           "type": "enum",
@@ -4185,10 +4185,10 @@
       }
     },
     "gl_entry_posted": {
-      "description": "MUT-1282 (epic MUT-1277, contract 2.237.0): a money write posted to a business profile's books, once per kind and source type in the write; sent by the API after the commit (GENERAL_LEDGER, books open). Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never an amount, a currency, a name or an id.",
+      "description": "MUT-1282 (epic MUT-1277, contract 2.237.0): a money write posted to a business profile's books, once per kind and source type in the write; sent by the API after the commit (GENERAL_LEDGER, books open). Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never an amount, a currency, a name or an id. MUT-2531 (contract 2.286.0): source_type `own_withdrawal`, what an owner took from the business.",
       "properties": {
         "kind": { "type": "enum", "values": ["source", "reversal"], "description": "A new entry, or one that undoes an earlier entry." },
-        "source_type": { "type": "enum", "values": ["receivable", "receivable_write_off", "receivable_credit", "bill", "expense", "supplier_credit", "conversion", "payment", "receipt_invoice", "bill_payment", "refund", "cheque"], "description": "The kind of record behind it." },
+        "source_type": { "type": "enum", "values": ["receivable", "receivable_write_off", "receivable_credit", "bill", "expense", "supplier_credit", "conversion", "payment", "receipt_invoice", "bill_payment", "refund", "cheque", "own_withdrawal"], "description": "The kind of record behind it." },
         "entries": { "type": "integer", "description": "How many such entries the write posted." }
       }
     },

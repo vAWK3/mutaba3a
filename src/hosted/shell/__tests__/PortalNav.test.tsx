@@ -177,3 +177,56 @@ describe('Settings', () => {
     expect(await screen.findByRole('link', { name: /Nour settings/ })).toHaveAttribute('href', `/p/${ORG_A}/profiles/${ORG_A}`);
   });
 });
+
+describe('You (MUT-2455)', () => {
+  const you = profile({ id: ORG_B, name: 'Nour', type: 'PERSONAL', isPersonalDefault: true, owned: true, writerOfRecord: null });
+  const one = () => ok({ items: [{ id: 'x' }], nextCursor: null });
+  const hidden = (body: Me): Me => ({ ...body, user: { ...body.user, personalHidden: true } });
+
+  it('has its own places, without a business’s', async () => {
+    portal(`/p/${ORG_B}/budget`, person([you, studio]));
+    const nav = await sidebar();
+    await waitFor(() => expect(names(nav)).toEqual(['Home', 'Waiting for you', 'Budget', 'Events', 'Reports', 'Expenses', 'Income', 'Statements', 'Currency exchange']));
+    expect(await screen.findByRole('button', { name: 'Profile: You' })).toBeInTheDocument();
+  });
+
+  it('shows Customers and Projects where it has them', async () => {
+    portal(`/p/${ORG_B}/budget`, person([you]), { 'GET /v1/customers': one, 'GET /v1/projects': one });
+    await waitFor(async () => expect(names(await sidebar())).toEqual(expect.arrayContaining(['Customers', 'Projects'])));
+  });
+
+  it('keeps its bar full without Goals', async () => {
+    narrow();
+    portal(`/p/${ORG_B}/budget`, person([you]));
+    expect(names(await sidebar())).toEqual(['Home', 'Income', 'Expenses']);
+  });
+
+  it('comes first in the switcher, then the businesses, though it was hidden before', async () => {
+    const { user, router } = portal(`/p/${ORG_A}/projects`, hidden(person([studio, you])));
+    await user.click(await screen.findByRole('button', { name: 'Profile: Rimal Studio' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Switch' });
+    expect([...sheet.querySelectorAll('[data-profile-row] [dir="auto"]')].map((row) => row.textContent)).toEqual(['You', 'Rimal Studio']);
+    expect(within(sheet).getByRole('heading', { name: 'Businesses' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'Add a business' })).toBeInTheDocument();
+    expect(within(sheet).queryByRole('button', { name: 'Show personal expenses' })).toBeNull();
+    await user.click(within(sheet).getByRole('button', { name: /^You/ }));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}`));
+  });
+
+  it('has no Hide switch in its settings', async () => {
+    portal(`/p/${ORG_B}/profiles/${ORG_B}`, person([you, studio]));
+    await screen.findByTestId('profile-page');
+    expect(screen.queryByRole('switch', { name: 'Hide personal expenses' })).toBeNull();
+  });
+
+  it('is where a person with no business lands, hidden or not', async () => {
+    const { router } = portal('/', hidden(person([you])));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}`));
+  });
+
+  it.each(['/clients', '/projects', '/reports', '/budget', '/owed', '/expenses', '/events', '/statements', '/conversions', '/waiting', '/settings'])('still opens %s, in the sidebar or not', async (path) => {
+    const { router } = portal(`/p/${ORG_B}${path}`, person([you, studio]));
+    await sidebar();
+    expect(router.state.location.pathname).toBe(`/p/${ORG_B}${path}`);
+  });
+});

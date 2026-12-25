@@ -125,7 +125,7 @@ const GROUP_OF_TYPE: Partial<Record<AccountType, AccountGroup>> = { INCOME: 'inc
 /** What an entry is, in the file's 15 characters (1356). */
 const ENTRY_LABELS: Record<string, string> = {
   receivable: 'חיוב לקוח', receivable_write_off: 'חוב אבוד', receivable_credit: 'זיכוי לקוח', payment: 'תקבול', receipt_invoice: 'חשבונית מס', refund: 'החזר ללקוח', bill: 'חשבון ספק', bill_payment: 'תשלום לספק',
-  supplier_credit: 'זיכוי מספק', expense: 'הוצאה', conversion: 'המרת מטבע', cheque: 'שיק',
+  supplier_credit: 'זיכוי מספק', expense: 'הוצאה', conversion: 'המרת מטבע', cheque: 'שיק', own_withdrawal: 'משיכה פרטית',
 };
 const labelOf = (e: GlEntryView): string => (e.kind === 'REVERSAL' ? 'ביטול פקודה' : e.kind === 'OPENING' ? 'יתרות פתיחה' : e.kind === 'YEAR_CLOSE' ? 'סגירת שנה' : ((e.kind === 'SOURCE' && ENTRY_LABELS[e.sourceType ?? '']) || 'פקודת יומן'));
 

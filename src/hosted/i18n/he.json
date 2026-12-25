@@ -5176,6 +5176,7 @@
         "bill_payment": "תשלום לספק",
         "refund": "החזר",
         "cheque": "שיק",
+        "own_withdrawal": "משיכה פרטית",
         "partner_event": "אפליקציה שותפה",
         "year_close": "סגירת שנה"
       },
@@ -10603,6 +10604,9 @@
         "issuing": "הפקה"
       },
       "allBusinesses": "כל העסקים שלי",
+      "you": "אני",
+      "businesses": "עסקים",
+      "addBusiness": "הוספת עסק",
       "create": {
         "issue_document": "חשבונית או קבלה",
         "quote": "הצעת מחיר",

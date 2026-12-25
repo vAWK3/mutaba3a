@@ -352,7 +352,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 |---|---|---|---|---|---|---|
 | Profile settings | Create a profile (type) and preview a type change | ProfileCreateDrawer, ProfileEditForm | Profile new, Profile details | both |  | |
 | Profile settings | Switch the current profile | ProfileChip (with `portal_nav` on, the name in the top bar only switches; MUT-2540) | Profile chip; with `phone_nav` on, the name in the top bar (MUT-2513) | both |  | |
-| Profile settings | Manage and hide profiles (hide Personal) | ?manageProfiles | Hide Personal switch | both |  | |
+| Profile settings | Manage and hide profiles (hide Personal) | ?manageProfiles (with `portal_nav` on, You can't be hidden; MUT-2455) | Hide Personal switch | both |  | |
 | Profile settings | Set the default profile | Logging starts in (LoggingStartsInRows, WhereLoggingStartsDialog) | Account > Ways (setDefaultProfile) | both | Portal components/LoggingStartsInRows.tsx calls api.updateProfilePreferences({defaultProfileId}); phone providers/profile_preference_providers.dart setDefaultProfile (Account > Ways). |  |
 | Profile settings | Edit profile details (name, logo, currency, type) | P/profiles/$id | Profile > Details | both |  | |
 | Profile settings | Edit business details and tax identity | BusinessDetailsDrawer | Business details | both |  | |

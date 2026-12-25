@@ -5068,6 +5068,7 @@
         "bill_payment": "Bill payment",
         "refund": "Refund",
         "cheque": "Cheque",
+        "own_withdrawal": "Owner's withdrawal",
         "partner_event": "Partner app",
         "year_close": "Year close"
       },
@@ -10418,6 +10419,9 @@
         "issuing": "Issuing"
       },
       "allBusinesses": "All my businesses",
+      "you": "You",
+      "businesses": "Businesses",
+      "addBusiness": "Add a business",
       "create": {
         "issue_document": "Invoice or receipt",
         "quote": "Quote",

@@ -1,4 +1,5 @@
 import { ApiError } from '../errors.js';
+import { DRAWINGS_CODE, keepsDrawings } from './templates.js';
 import { CONTROL_ROLES, type AccountType, type ChartSnapshot, type GlAccount, type GlBooks, type MappingKind } from './records.js';
 
 /** MUT-1280: the chart's rules, pure over a snapshot. */
@@ -57,10 +58,13 @@ export function newAccount(snapshot: ChartSnapshot, organizationId: string, id: 
   return { id, organizationId, code: input.code, nameAr: input.nameAr, nameEn: input.nameEn, nameHe: input.nameHe, type: input.type, parentId, form6111Code: input.form6111Code ?? null, systemRole: null, allowManual: true, archivedAt: null, version: 1 };
 }
 
+/** MUT-2531: a sole trader's drawings account has no system role, but Pay yourself posts to it by its code. */
+const isDrawings = (snapshot: ChartSnapshot, account: GlAccount): boolean => account.code === DRAWINGS_CODE && snapshot.books !== null && keepsDrawings(snapshot.books.template);
+
 /** A parent stops taking postings, so it can't be an account that already takes them (a system one, a mapped one, one with lines). */
 function assertMayGroup(snapshot: ChartSnapshot, parentId: string, type: AccountType): void {
   const parent = snapshot.accounts.find((a) => a.id === parentId);
-  const reason = !parent ? 'UNKNOWN_PARENT' : parent.type !== type ? 'PARENT_TYPE' : parent.archivedAt ? 'PARENT_ARCHIVED' : parent.systemRole || snapshot.mappings.some((m) => m.accountId === parentId) || snapshot.usedAccountIds.has(parentId) ? 'PARENT_POSTS' : null;
+  const reason = !parent ? 'UNKNOWN_PARENT' : parent.type !== type ? 'PARENT_TYPE' : parent.archivedAt ? 'PARENT_ARCHIVED' : parent.systemRole || isDrawings(snapshot, parent) || snapshot.mappings.some((m) => m.accountId === parentId) || snapshot.usedAccountIds.has(parentId) ? 'PARENT_POSTS' : null;
   if (reason) throw new ApiError('VALIDATION_FAILED', 'This account can’t group others', { reason, field: 'parentId' });
 }
 
@@ -72,7 +76,7 @@ export function patched(account: GlAccount, patch: AccountPatch): GlAccount {
 
 /** The refusals shared by archive and delete: a system account stays, and so does one something posts to. */
 function assertRemovable(snapshot: ChartSnapshot, account: GlAccount): void {
-  if (account.systemRole) throw new ApiError('SYSTEM_ACCOUNT', 'A system account can’t be archived or deleted', { systemRole: account.systemRole });
+  if (account.systemRole || isDrawings(snapshot, account)) throw new ApiError('SYSTEM_ACCOUNT', 'A system account can’t be archived or deleted', { systemRole: account.systemRole });
   if (snapshot.mappings.some((m) => m.accountId === account.id)) throw new ApiError('CONFLICT', 'Records are mapped to this account; map them elsewhere first', { reason: 'ACCOUNT_MAPPED' });
   if (snapshot.accounts.some((a) => a.parentId === account.id && !a.archivedAt)) throw new ApiError('CONFLICT', 'This account groups others', { reason: 'ACCOUNT_HAS_CHILDREN' });
 }

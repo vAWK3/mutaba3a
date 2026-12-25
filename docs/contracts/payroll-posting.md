@@ -113,4 +113,4 @@ Outside the books nothing changes: the Salaries expense stays the money that lef
 
 ## Not in this contract
 
-The approved month on the accountant's desk, and `payslip.filed` and `month.paid` back to the app (MTHOOL-38), are not ledger postings. They need their own endpoint and events.
+The approved month on the accountant's desk, and `payslip.filed` and `month.paid` back to the app (MTHOOL-38), are not ledger postings. They are in `payroll-hours.md` (MUT-2431, planned).

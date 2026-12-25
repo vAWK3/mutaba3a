@@ -48,8 +48,28 @@ describe('placesFor', () => {
     expect(ids(facts({ role: 'SUBMITTER' }, { built: BUILT }))).toEqual(['expenses', 'waiting']);
   });
 
-  it('keeps today’s pages for Personal, without Business or suppliers', () => {
-    const personal = ids(facts({ type: 'PERSONAL', isPersonalDefault: true }));
+  it('gives You its own sidebar: Customers and Projects only with records, Budget until Your year is built (MUT-2455)', () => {
+    const you = { type: 'PERSONAL', isPersonalDefault: true } as const;
+    const goals = { features: [...ALL, 'savings_goals'] };
+    expect(shape(facts(you))).toEqual([
+      ['top', ['home', 'waiting']],
+      ['plan', ['budget', 'events', 'reports']],
+      ['money', ['expenses', 'income', 'statements', 'exchange']],
+    ]);
+    expect(shape(facts(you, { records: { customers: true, projects: true } }))).toEqual([
+      ['top', ['home', 'waiting']],
+      ['plan', ['budget', 'events', 'projects', 'reports']],
+      ['money', ['expenses', 'income', 'statements', 'exchange']],
+      ['people', ['customers']],
+    ]);
+    expect(shape(facts(you, { ...goals, built: BUILT }))[1]).toEqual(['plan', ['goals', 'year', 'events', 'reports']]);
+    expect(ids(facts(you, { built: BUILT }))).not.toContain('goals');
+  });
+
+  it('keeps today’s pages for another profile typed Personal, without Business or suppliers', () => {
+    const personal = ids(facts({ type: 'PERSONAL' }, { features: [...ALL, 'savings_goals'], built: { ...PAGE_BUILT, goals: true, year: true } }));
+    expect(personal).not.toContain('goals');
+    expect(personal).not.toContain('year');
     expect(personal).toEqual(expect.arrayContaining(['home', 'expenses', 'income', 'exchange', 'customers', 'reports', 'budget', 'projects', 'events']));
     for (const id of ['business', 'suppliers', 'quotes', 'cheques', 'unassigned']) expect(personal).not.toContain(id);
   });
@@ -68,6 +88,8 @@ describe('placesFor', () => {
   it('leaves a locked profile only its Business page', () => {
     expect(ids(facts({}, { locked: true }))).toEqual(['business']);
     expect(ids(facts({ type: 'PERSONAL' }, { locked: true }))).toEqual([]);
+    // You has no Business page and is never left without places
+    expect(ids(facts({ isPersonalDefault: true }, { locked: true }))).toContain('expenses');
   });
 });
 
@@ -75,7 +97,7 @@ describe('navKindOf', () => {
   it('reads the role before the type', () => {
     expect(navKindOf(profile({ role: 'SUBMITTER' }))).toBe('submitter');
     expect(navKindOf(profile({ type: 'PERSONAL' }))).toBe('personal');
-    expect(navKindOf(profile({ isPersonalDefault: true }))).toBe('personal');
+    expect(navKindOf(profile({ type: 'PERSONAL', isPersonalDefault: true }))).toBe('you');
     expect(navKindOf(profile())).toBe('business');
   });
 });

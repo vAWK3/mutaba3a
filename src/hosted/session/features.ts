@@ -40,3 +40,6 @@ export const PORTAL_NAV_FEATURE = 'portal_nav';
 export function usePortalNav(): boolean {
   return useMeOrNull()?.user.features.includes(PORTAL_NAV_FEATURE) === true;
 }
+
+/** MUT-2456 (epic MUT-2445): `savings_goals` in /v1/me's features: goals, on You only. */
+export const SAVINGS_GOALS_FEATURE = 'savings_goals';

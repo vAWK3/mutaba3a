@@ -549,11 +549,15 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-762 | A file nobody recognised waits in Unassigned, still To review, with a suggestion nobody applies but a person (MUT-2547, epic MUT-2445; applies ADR-503, ADR-525), 2026-12-24 | Accepted. Basel, 2026-12-24: files with no customer are in the page for review; what was reviewed and is still unknown has a separate page, to assign, move or … | 2026-12-24 |
 | ADR-763 | Income and Expenses are one list each, with states, filters and totals from the server; a delivery note becomes an invoice (MUT-2539, epic MUT-2445; amends ADR-730 and ADR-486, applies ADR-757), 2026-12-24 | Accepted. Basel, 2026-12-24, on the ticket: the states of Income, credit notes under the invoice they reduce, delivery notes under To issue, another program's … | 2026-12-24 |
 | ADR-764 | Quotes are a place of their own, negotiated in rounds until confirmed; never part of Income (MUT-2545, epic MUT-2445; overrides ADR-607 decisions 1 and 5, applies ADR-655, ADR-757), 2026-12-24 | Accepted. Basel, 2026-12-24, in MUT-2545. Built behind `portal_nav`, off by default. The number is re-checked at merge. | 2026-12-24 |
-| ADR-766 | Custom document types: Makhzan owns one list per business that asks (the accountant's office, `AccountantGrant.officeOrganizationId`); a profile keeps a copy of the types it uses (MUT-2400, epic MUT-1840), 2026-12-24 | Accepted. Basel, 2026-12-24. Dark until MUT-2398 connects Makhzan. The number is re-checked at merge (765 is MUT-2546's). | 2026-12-24 |
-| ADR-767 | Approval notices to approvers and to the sender, outside the one-a-day push limit (MUT-2525, epic MUT-2509; amends ADR-531), 2026-12-24 | Accepted (daily-limit exception: Basel, 2026-12-24). Built, off. The texts wait for Basel. The number is re-checked at merge. | 2026-12-24 |
+| ADR-765 | One search over what a person's lists already show them; the words stay in the request's body (MUT-2546, epic MUT-2445; applies ADR-757, ADR-758), 2026-12-24 | Accepted for the build. Built behind `portal_nav`, off by default. The number is re-checked at merge. | 2026-12-24 |
+| ADR-766 | Custom document types are Makhzan's list; a profile keeps what it uses (MUT-2400), 2026-12-24 |  | 2026-12-24 |
+| ADR-767 | Approval notices, told to approvers and to the sender, outside the one-a-day push limit (MUT-2525, epic MUT-2509; amends ADR-531), 2026-12-24 | Accepted (the daily-limit exception: Basel, 2026-12-24). Built, off (`APPROVAL_NOTICES`). The texts wait for Basel. Number re-checked at merge. | 2026-12-24 |
 | ADR-770 | A delivery note marked "not for invoice" is a row beside the note, cleared by its invoice (MUT-2568, epic MUT-2445; applies ADR-763), 2026-12-24 | Accepted. Basel, 2026-12-24. Built behind `portal_nav`, off by default. | 2026-12-24 |
+| ADR-771 | Whoever invited a co-owner or a firm member hears that they joined; the lock screen names the business (MUT-2528, epic MUT-2509; amends ADR-352), 2026-12-24 | Accepted (planner's plan on MUT-2528). The push and bell line is a draft for Basel. | 2026-12-24 |
 | ADR-772 | A push makes a sound only when a person is waiting; several of one kind arrive as one (MUT-2514, epic MUT-2509; amends ADR-350 and ADR-559), 2026-12-25 | Accepted (planner's plan and correction on MUT-2514). Server part built. For everyone, no flag. Number re-checked at merge. | 2026-12-25 |
-| ADR-774 | Documents asked for through Makhzan: the client's rows, the office's to see; a webhook only leaves work for a sweep (MUT-2398, epic MUT-1840; completes ADR-766), 2026-12-25 | Accepted (build plan, Makhzan `docs/build/release-1.md` section 5; Basel, 2026-12-22 and 2026-12-24). Server part built, off without its settings. Number re-checked at merge. | 2026-12-25 |
+| ADR-773 | Books by month is today's period record; any ended month can be handed over, and the owner hears when it is taken (MUT-2519, epic MUT-2509; amends ADR-343), 2026-12-25 | Accepted (planner's plan on MUT-2519). Server part built. The notice's text is a draft for Basel. Number re-checked at merge. | 2026-12-25 |
+| ADR-774 | Documents asked for through Makhzan: the client's rows, the office's to see; a webhook only leaves work for a sweep (MUT-2398, epic MUT-1840; completes ADR-766), 2026-12-25 | Accepted (build plan in Makhzan's `docs/build/release-1.md` section 5; Basel, 2026-12-22 and 2026-12-24). Server part built, off without its settings. Number r… | 2026-12-25 |
+| ADR-780 | An approved month of hours is filed to one accountant's access, sealed, and never shown to the business (MUT-2431, epic MUT-1747; builds on ADR-395, ADR-396, ADR-518, ADR-547, ADR-565, ADR-628), 2026-12-25 | Proposed (planner, MUT-2431). The number is re-checked at merge. | 2026-12-25 |
 <!-- index:end -->
 
 ---
@@ -12781,6 +12785,17 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Not built.** The owner's screen (MUT-1291; the operator pairs with `npm run partner:device` until then), telling the owner of a pairing beyond the auth log, and devices on the ledger door (MUT-1290 adds `ledger:post`'s store methods to the guard).
 
 **Reversible:** flag off closes every route and token. The enum value and the document columns stay.
+### ADR-564 amendment (MUT-2531, 2026-12-25): what the owner takes
+1. **Pay yourself posts** (`own_withdrawal`): debit 3200 Owner’s drawings, credit the bank, on the day the money was taken. Drawings are equity: the profit, the VAT and every expense stay as they were. This replaces ADR-750's "not posted to the general ledger".
+2. **The account the money leaves** is the one of any record with no method (`PAYMENT_METHOD:OTHER`, the bank until the accountant maps it): the record doesn't say cash or bank, and nothing is guessed from it.
+3. **3200 is found by its code,** not by a system role: a role is a Postgres enum that every chart must hold, and a company has no drawings. In a sole trader's books it can't be archived, deleted or made a group (`SYSTEM_ACCOUNT`, `PARENT_POSTS`).
+4. **Books opened as a company or a nonprofit:** a withdrawal made while the type was a sole trader's goes to 2900 Suspense. There the same money may be a salary, a dividend or a loan, and the accountant says which.
+5. **A closed month refuses it,** like an expense or a payment and with or without books: recording, changing (old and new date) and undoing answer 409 `PERIOD_CLOSED`.
+6. **History.** The replay reads withdrawals. Those of earlier years are inside the opening entry and stay in 3200, not in retained earnings. A year's close leaves 3200 alone; taking it to capital is the accountant's hand-written entry.
+7. **No person in the journal:** the entry names the record only. A business with several owners has one drawings account.
+
+*For the accountant to confirm:* the bank when nobody said how the money left, suspense in a company's books, 3200 left open at the year's end, one account for all owners.
+
 ### ADR-564 amendment (MUT-1286, 2026-12-23): hand-written entries
 - Only a `MANUAL` entry is reversed by hand. A record's entry follows the record: reversing it by hand would make the next write post it again.
 - A foreign line takes the given rate (`rateSource` `manual`) or the day's published rate; with neither it is refused. A converting leftover is posted to Rounding only when the lines are in one currency at one rate and balance in it.
@@ -13085,6 +13100,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **Sole traders only** (Basel, 2026-12-24): the business type is LICENSED or EXEMPT. COMPANY, PARTNERSHIP and NONPROFIT are refused with 409 `NOT_SOLE_TRADER`: a company pays its owner a salary, a dividend or a loan, and we don't go into those yet. With no type given the reason is `BUSINESS_TYPE_MISSING`, so the app can ask. If the type changes later, old records stay and can be corrected or undone; no new ones.
 - The type is the tax identity's. A profile's issuing details alone don't count: they show a partnership as a licensed dealer.
 - **Not posted to the general ledger.** A business with books open has withdrawals its books don't show, until the tech-debt ticket posts them to the owner's drawings account.
+  > **2026-12-25:** posted since MUT-2531 (ADR-564 amendment). A closed month refuses a withdrawal too.
 - **The record is on its own table, not a payment or an expense**, so the business's totals leave it out without being told to. What reads it is named: `own-withdrawals/income.ts` for You, `budgets/vs-actual.ts` for the plan.
 - **Views across profiles count it as nothing.** `readActivityWindow` and `readProfileFigures`, which the verdict and the monthly summary read, never see it. The feed across profiles shows it once, on You, and only when asked (`include=own_withdrawals`), so older apps meet no kind they don't know.
 - **A note belongs to the side it was last written on.** One written on You is shown to its writer only, left out of the business's export, and erased with the account.
@@ -13475,3 +13491,36 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 10. **No feature flag.** The three settings turn it on for the server, the operator's `docs.requests` for an office.
 
 **Consequences.** News takes up to a minute; opening a request older than a minute reads it at once. How long our copies stay, and telling Makhzan when a client is deleted, is MUT-2579. Signing (MUT-2396) uses the same client: it already sends a document to sign and fetches the sealed one.
+
+## ADR-775: You is a sidebar of its own, always in the switcher; Goals and the new Home come before Your year (MUT-2455, epic MUT-2445; amends ADR-638 d4 and ADR-757), 2026-12-25
+
+**Status:** Accepted (Basel, 2026-12-25). Behind `portal_nav`.
+
+**Decision.**
+1. **You is the built-in Personal** (`isPersonalDefault`), a kind of its own (`navKindOf` = `you`). Another profile typed Personal keeps its sidebar. The switcher lists You first, then Businesses, then Add a business.
+2. **Reports stays for everyone; Customers and Projects show only where You already holds some**, in the sidebar and in +. Their addresses always open.
+3. **Nothing hides You.** With the sidebar on, the Hide switch and "Show personal expenses" are gone and You is listed though it was hidden before. `personalHidden` is kept: business lists, totals and the landing order still read it.
+4. **Your year does not hold the rest back.** Budget stays in You's sidebar until that page is built.
+5. **"Left this month" on Home A = came in − spent − set aside**, actual figures, per currency, from the server.
+6. **The glossary's words for setting aside** (توفير / לחסוך), not the wireframe's.
+7. **Goals turn on for the phone and the portal together** (`savings_goals`).
+
+**Consequences.** + on You makes only the person's own records: no documents, bills, cheques, suppliers or employees. Switching from a business's Customers or Projects opens You's Home, because what You holds isn't known before it opens.
+
+## ADR-780: An approved month of hours is filed to one accountant's access, sealed, and never shown to the business (MUT-2431, epic MUT-1747; builds on ADR-395, ADR-396, ADR-518, ADR-547, ADR-565, ADR-628), 2026-12-25
+
+**Status:** Proposed (planner, MUT-2431). The number is re-checked at merge.
+
+**Context.** Mthool files the approved month to the accountant's desk (MTHOOL-38), with sick periods by date. Basel, 2026-12-23: an owner who doesn't hold Mthool's HR manager role may not read the sick fields, so MTB3A keeps them from the profile's owner and co-owners and shows them to the accountant office only.
+
+**Decision.**
+1. **The contract is `docs/contracts/payroll-hours.md`.** Not a ledger event and not `ledger:post`: a scope of its own, `payroll:file`, for the app's service token only.
+2. **No figure reaches the business, sick or not.** Days worked beside vacation and unpaid leave give the sick days by subtraction. The owner's payroll door has no hours route. An accountant who also has a role in the business is refused too.
+3. **Filed to one access.** A filing carries the accountant grant it was sent to, and only people working through it read it. An owner picks the accountant, so without this they could end the access, invite a second address of their own, and read every past month.
+4. **Sealed as one value** with the payroll key (`PAYROLL_PII_KEY`, its own context). A query, export, log or operator tool that forgets the rule gets ciphertext. A keyed digest answers "same figures?".
+5. **Only the current version is kept.** The one thing kept of the version before is the earlier value of the figures that changed, inside the sealed value, for the accountant.
+6. **State is derived, announced by comparison.** Payslip and expense already say it (ADR-628 d7). A reconcile compares what is true with what was last announced and records the event: after a payslip write, and every minute for the rest. No expense write path learns about payroll.
+
+**Alternatives rejected.** *Hide only the sick fields from the owner:* leaks by subtraction. *An event at each expense write:* the expense changes from many places (edit, statement match, delete, move), and one missed is a month stuck on Paid. *Keep every version:* more health data than the work needs; Mthool has the history.
+
+**Consequences.** One table, additive. The app must confirm who receives the month. A payslip's own PDF usually prints sick days, and the owner can open payslips (ADR-395): settled by Basel on 2026-12-25: they go on opening them (sick days accumulated, taken this month and the balance, never dates).

@@ -121,6 +121,7 @@ Home-currency amounts at the line's rate. "Pay acct" = the payment account's map
 | Cheque received (`Cheque` RECEIVED) | state DEPOSITED or CLEARED | `stateOn` | Dr Bank / Cr Cheques in hand (the payment posted Dr Cheques in hand) |
 | Cheque received BOUNCED | state change | `stateOn` | Dr Cheques in hand… reversed: Dr Customers / Cr Bank or Cheques in hand (the bounce's new income record posts as income only if it is a fee) |
 | Cheque issued (`Cheque` ISSUED) | state CLEARED | `stateOn` | Dr Cheques issued / Cr Bank (the bill payment or expense posted Cr Cheques issued) |
+| What the owner takes (`OwnWithdrawal`, Pay yourself, MUT-2531) | create, edit, undo (the row is deleted) | `occurredOn` | Dr Owner’s drawings 3200 (equity) / Cr Pay acct of a record with no method (the bank). In books opened as a company or a nonprofit: Dr Suspense 2900 |
 | Bank statement confirm | — | — | nothing of its own (posts through the expenses and payments it creates) |
 | Payslip (MUT-1575) | — | — | nothing of its own; the salary expense it creates posts as an expense |
 | Opening balances (replay) | replay | 1 January of the first open year | Balance-sheet accounts from history before that year; P&L before it to Retained earnings |

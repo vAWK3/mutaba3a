@@ -202,9 +202,10 @@ export class MemoryJournal implements MemoryJournalPort {
     };
   }
 
-  /** Every record that ever posted. */
+  /** Every record that ever posted, or is inside the opening entry. */
   sources(organizationId: string): SourceRef[] {
-    return this.#of(organizationId).flatMap((e) => (e.kind === 'SOURCE' ? [{ type: e.sourceType as SourceRef['type'], id: e.sourceId! }] : []));
+    const posted = this.#of(organizationId).filter((e) => e.kind === 'SOURCE');
+    return [...posted, ...[...this.#openingOf(organizationId).values()].map((r) => r.entry)].map((e) => ({ type: e.sourceType as SourceRef['type'], id: e.sourceId! }));
   }
 
   #reversalOf(organizationId: string, id: string): string | null {

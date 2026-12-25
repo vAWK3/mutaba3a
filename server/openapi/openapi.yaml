@@ -183,7 +183,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.610.0-mut2398
+  version: 1.611.0-mut2531
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -55025,7 +55025,7 @@ components:
           properties:
             type:
               type: string
-              description: "The record behind it: receivable, receivable_write_off, receivable_credit, bill, expense, supplier_credit, conversion, payment, receipt_invoice, bill_payment, refund, cheque."
+              description: "The record behind it: receivable, receivable_write_off, receivable_credit, bill, expense, supplier_credit, conversion, payment, receipt_invoice, bill_payment, refund, cheque, own_withdrawal."
             id:
               type: string
               format: uuid
@@ -113684,6 +113684,7 @@ paths:
               - bill_payment
               - refund
               - cheque
+              - own_withdrawal
           required: false
           name: sourceType
           in: query
@@ -115269,6 +115270,7 @@ paths:
               - bill_payment
               - refund
               - cheque
+              - own_withdrawal
           required: false
           name: sourceType
           in: query

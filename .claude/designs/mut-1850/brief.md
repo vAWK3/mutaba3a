@@ -22,7 +22,7 @@ Epic MUT-1840. Server: MUT-2398 (ADR-774), MUT-2400 (ADR-766). Drawing approved 
 - WhatsApp: the client's international number; a local number opens the chat picker (`wa.me/?text=`), as the
   server's `whatsappDigits` rule can't dial it. The message is in the client's language and never has the code.
 - A typed name is ticked at once and saved by the server with the request (`savesNewTypes`).
-- Events `doc_request_sent`, `doc_request_completed {source_app}` are the server's (contract 2.286.0).
+- Events `doc_request_sent`, `doc_request_completed {source_app}` are the server's (contract 2.287.0).
 - Phone: MUT-1851 (client side). Accountant's side on the phone: a parity gap, listed in `docs/surface-parity.md`.
 
 ## QA scenarios (portal)

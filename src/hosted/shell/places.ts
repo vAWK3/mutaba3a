@@ -2,7 +2,7 @@ import type { HostedProfile } from '../api/client';
 import { isSubmitter, maySeeExpenseGroups, maySeeProjects } from '../data/roleAccess';
 import { LEDGER_FEATURE } from '../data/ledgerFeature';
 import { BUDGET_FEATURE } from '../pages/budget/budgetRules';
-import { EXPENSE_EVENTS_FEATURE, PROJECTS_FEATURE } from '../session/features';
+import { EXPENSE_EVENTS_FEATURE, PROJECTS_FEATURE, SAVINGS_GOALS_FEATURE } from '../session/features';
 
 /**
  * The portal's places (MUT-2540, epic MUT-2445, ADR-757): what the sidebar lists, for whom, in which group, and which
@@ -34,8 +34,8 @@ export type PlaceId =
   | 'goals' | 'year' | 'reports' | 'ledger' | 'budget' | 'projects' | 'events'
   | 'business';
 export type PlaceGroup = 'top' | 'money' | 'people' | 'plan' | 'business';
-/** Whose sidebar it is: the open profile's kind, or a firm submitter. An accountant's desk has its own (`deskPlacesFor`). */
-export type NavKind = 'business' | 'personal' | 'submitter';
+/** Whose sidebar it is: a business, You (the person's own Personal, MUT-2455), another profile typed Personal, or a firm submitter. An accountant's desk has its own (`deskPlacesFor`). */
+export type NavKind = 'business' | 'you' | 'personal' | 'submitter';
 export type PlaceIcon =
   | 'home' | 'inbox' | 'missing' | 'income' | 'quote' | 'cheque' | 'expense' | 'statement' | 'convert' | 'people' | 'truck'
   | 'pin' | 'calendar' | 'insights' | 'ledger' | 'budget' | 'matter' | 'trip' | 'briefcase' | 'needsReview'
@@ -81,7 +81,7 @@ const TODAY: Partial<Record<PlaceId, Pick<Place, 'path' | 'label' | 'icon'>>> = 
 
 const isBuilt = (id: PlaceId, built: Partial<Record<PlaceId, boolean>>): boolean => built[id] !== false;
 
-/** The groups of each kind, in the design's order. Personal keeps today's pages until You (MUT-2455) replaces them. */
+/** The groups of each kind, in the design's order. A profile typed Personal that is not You keeps its pages. */
 export const GROUPS: Record<NavKind, ReadonlyArray<{ group: PlaceGroup; places: readonly PlaceId[] }>> = {
   business: [
     { group: 'top', places: ['home', 'waiting', 'unassigned'] },
@@ -89,6 +89,12 @@ export const GROUPS: Record<NavKind, ReadonlyArray<{ group: PlaceGroup; places: 
     { group: 'people', places: ['customers', 'suppliers'] },
     { group: 'plan', places: ['reports', 'ledger', 'budget', 'projects', 'events'] },
     { group: 'business', places: ['business'] },
+  ],
+  you: [
+    { group: 'top', places: ['home', 'waiting'] },
+    { group: 'plan', places: ['goals', 'year', 'budget', 'events', 'projects', 'reports'] },
+    { group: 'money', places: ['expenses', 'income', 'statements', 'exchange'] },
+    { group: 'people', places: ['customers'] },
   ],
   personal: [
     { group: 'top', places: ['home', 'waiting'] },
@@ -103,7 +109,13 @@ type NavProfile = Pick<HostedProfile, 'role' | 'type' | 'isPersonalDefault'>;
 
 export function navKindOf(profile: NavProfile): NavKind {
   if (isSubmitter(profile)) return 'submitter';
-  return profile.isPersonalDefault || profile.type === 'PERSONAL' ? 'personal' : 'business';
+  if (profile.isPersonalDefault) return 'you';
+  return profile.type === 'PERSONAL' ? 'personal' : 'business';
+}
+
+export interface YouRecords {
+  customers: boolean;
+  projects: boolean;
 }
 
 export interface PlaceFacts {
@@ -114,13 +126,21 @@ export interface PlaceFacts {
   locked?: boolean;
   /** Statements are on for the profile (the server's answer). */
   statements?: boolean;
+  /** You only: what it already holds. Customers and Projects show there only with records (Basel, 2026-12-25). */
+  records?: YouRecords;
   /** Tests only: which pages are built. */
   built?: Partial<Record<PlaceId, boolean>>;
 }
 
 /** The person's features and role decide; the server stays the authority. */
-function allowed(id: PlaceId, { profile, features, statements = true }: PlaceFacts): boolean {
+function allowed(id: PlaceId, { profile, features, statements = true, records, built = PAGE_BUILT }: PlaceFacts): boolean {
   const has = (feature: string) => features.includes(feature);
+  if (navKindOf(profile) === 'you') {
+    if (id === 'customers' && !records?.customers) return false;
+    if (id === 'projects' && !records?.projects) return false;
+    // Your year holds the budget once it is built
+    if (id === 'budget' && isBuilt('year', built)) return false;
+  }
   switch (id) {
     case 'statements':
       return statements;
@@ -131,6 +151,10 @@ function allowed(id: PlaceId, { profile, features, statements = true }: PlaceFac
       return has('quotes');
     case 'cheques':
       return has('cheques');
+    case 'goals':
+      return navKindOf(profile) === 'you' && has(SAVINGS_GOALS_FEATURE);
+    case 'year':
+      return navKindOf(profile) === 'you';
     case 'budget':
       return has(BUDGET_FEATURE);
     case 'ledger':
@@ -153,9 +177,10 @@ export interface PlaceSection<Id extends string = PlaceId, Group extends string 
 /** The sidebar of the open profile: only places this person can use and whose page exists; an empty group is dropped. */
 export function placesFor(facts: PlaceFacts): PlaceSection[] {
   const built = facts.built ?? PAGE_BUILT;
-  return GROUPS[navKindOf(facts.profile)].flatMap(({ group, places }) => {
+  const kind = navKindOf(facts.profile);
+  return GROUPS[kind].flatMap(({ group, places }) => {
     const shown = places.flatMap((id): Place[] => {
-      if (facts.locked && id !== 'business') return [];
+      if (facts.locked && kind !== 'you' && id !== 'business') return [];
       const done = isBuilt(id, built);
       const today = TODAY[id];
       if (!done && !today) return [];

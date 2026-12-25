@@ -8,7 +8,7 @@ import {
   DIMENSION_KEYS, refKey, SOURCE_TYPES, type AccountChoice, type GlEntry, type GlEntryDraft, type GlLine, type LineDimensions, type PostedEntry, type Posting, type Proposal,
   type ProposedLine, type SourceRef, type SourceRule,
 } from './journal.js';
-import { resolveAccount } from './mappings.js';
+import { accountFor } from './mappings.js';
 import type { ChartSnapshot, GlBooks } from './records.js';
 
 /**
@@ -80,7 +80,7 @@ export interface SyncResult {
 const RANK = new Map(SOURCE_TYPES.map((type, i) => [type, i]));
 
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
-const choiceKey = (to: AccountChoice) => ('accountId' in to ? to.accountId : 'role' in to ? to.role : `${to.map}:${to.key}:${to.paymentAccountKind ?? ''}`);
+const choiceKey = (to: AccountChoice) => ('accountId' in to ? to.accountId : 'role' in to ? to.role : 'code' in to ? `code:${to.code}` : `${to.map}:${to.key}:${to.paymentAccountKind ?? ''}`);
 const dimensionsOf = (line: { dimensions?: LineDimensions | undefined }) => DIMENSION_KEYS.map((key) => line.dimensions?.[key] ?? null);
 
 /**
@@ -105,7 +105,7 @@ type Chart = Pick<ChartSnapshot, 'accounts' | 'mappings'>;
 
 function accountIdOf(chart: Chart, to: AccountChoice): string {
   if ('accountId' in to) return to.accountId;
-  const account = 'role' in to ? chart.accounts.find((a) => a.systemRole === to.role) : resolveAccount(chart, to.map, to.key, to.paymentAccountKind);
+  const account = accountFor(chart, to);
   if (!account) throw new PostingRefused(`general ledger: no account for ${choiceKey(to)}`);
   return account.id;
 }

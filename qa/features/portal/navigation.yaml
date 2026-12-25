@@ -53,6 +53,25 @@ features:
     expect:
       - The list has no settings row and no gear
       - Events of the second business opens
+  - id: you
+    title: "You has its own sidebar and + menu, comes first in the switcher and can't be hidden (MUT-2455)"
+    tier: secondary
+    tickets: [MUT-2455]
+    paths:
+      - src/hosted/data/youRecords.ts
+      - src/hosted/shell/ProfileSheet.tsx
+      - src/hosted/shell/create/createEntries.ts
+      - src/hosted/components/HidePersonalRow.tsx
+    steps:
+      - Open Expenses of a business, on an account that had hidden Personal
+      - Press the name and choose You
+      - Press +
+      - Press the name and choose the business, open Cheques, then choose You again
+    expect:
+      - The list reads You, then Businesses, then Add a business, with no Show personal expenses
+      - You's Expenses opens; the sidebar has no Business, Quotes, Cheques, Suppliers or Unassigned, and no Customers or Projects while You has none
+      - The + menu holds only the person's own records
+      - From Cheques, You opens at its Home
   - id: business
     title: "Business holds the organization's pages, and Back returns to where the person came from (MUT-2540)"
     tier: secondary

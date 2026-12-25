@@ -39,7 +39,7 @@ export type SearchScope = { kind: 'business'; profileId: string; name: string } 
 export function scopesOf(me: Me, profile: HostedProfile | null, desk: boolean, deskOpen: boolean): SearchScope[] {
   if (desk) return [{ kind: 'clients' }];
   const here = profile && billingGateOf(me, profile) !== 'locked' ? profile : null;
-  const elsewhere = me.profiles.some((p) => p.id !== here?.id && navKindOf(p) !== 'personal' && billingGateOf(me, p) !== 'locked');
+  const elsewhere = me.profiles.some((p) => p.id !== here?.id && navKindOf(p) !== 'personal' && navKindOf(p) !== 'you' && billingGateOf(me, p) !== 'locked');
   const scopes: SearchScope[] = [...(here ? [{ kind: 'business' as const, profileId: here.id, name: here.name }] : []), ...(elsewhere ? [{ kind: 'all' as const }] : [])];
   if (scopes.length > 0) return scopes;
   if (deskOpen) return [{ kind: 'clients' }];
