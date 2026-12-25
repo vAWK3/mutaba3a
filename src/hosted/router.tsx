@@ -374,7 +374,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       // MUT-2539: the copies address has its place on Business; its old address opens it there.
       if (onBusiness && search.copies) return <Navigate to={`/p/${profile.id}/business`} search={{ copies: 1 } as never} replace />;
       if (businessTerms && !facts.ready) return <Skeleton />;
-      if (facts.documents) {
+      // With To review on, an opened invoice keeps this page (its review is only here); closing it goes on to Waiting for you.
+      if (facts.documents && !(reviewOn && search.invoice)) {
         const { view: registered, ...inbox } = search;
         return <Navigate to={`/p/${profile.id}/owed`} search={{ view: 'documents', ...(registered ? {} : { state: 'to-review', ...inbox }) } as never} replace />;
       }

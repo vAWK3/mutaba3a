@@ -1,7 +1,7 @@
 /* MUT-1728: the acting-for band, the office-wrote mark and the book's travel (D2 client-book-travel, ANIMATION-SPEC §15). */
 
 /* The band: opaque ink, the heavier material that marks someone else's books (apple-design AD10). Light and dark follow --m-ink / --m-canvas. */
-.hp-book-band { display: flex; align-items: center; gap: var(--space-3); flex-basis: 100%; min-height: 56px; padding-inline: var(--space-4); border-radius: var(--radius-md); background: var(--m-ink); color: var(--m-canvas); }
+.hp-book-band { display: flex; align-items: center; gap: var(--space-3); flex-basis: 100%; min-inline-size: 0; min-height: 56px; padding-inline: var(--space-4); border-radius: var(--radius-md); background: var(--m-ink); color: var(--m-canvas); }
 .hp-book-band a, .hp-book-band button { color: inherit; }
 .hp-band-back { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; font-size: var(--text-label); text-decoration: none; border-radius: var(--radius-sm); }
 .hp-band-back:hover { text-decoration: underline; }
@@ -13,6 +13,13 @@
 .hp-band-position { min-inline-size: 5ch; text-align: center; font-family: var(--font-mono); font-size: var(--text-label); font-variant-numeric: tabular-nums; }
 .hp-band-name { margin: 0; color: inherit; flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-body); font-weight: 600; }
 .hp-band-chip { flex: none; padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); border: 1px solid color-mix(in oklab, var(--m-canvas) 55%, transparent); font-size: var(--text-label); }
+/* A phone: the way back and the arrows on one line, the client's name on the next (40% + 60% + the gap never share a line). */
+@media (max-width: 600px) {
+  .hp-book-band { flex-wrap: wrap; row-gap: 0; padding-block: var(--space-1) var(--space-2); }
+  .hp-band-back { flex: 1 1 40%; min-inline-size: 0; }
+  .hp-band-steps { flex: none; }
+  .hp-band-name { flex-basis: 60%; }
+}
 /* Chevrons point in the reading direction (AD1): ‹ at the start, › at the end, in both directions of text. */
 .hp-band-chev--start, .hp-band-arrow--previous .hp-band-chev { transform: scaleX(-1); }
 [dir="rtl"] .hp-band-chev--start, [dir="rtl"] .hp-band-arrow--previous .hp-band-chev { transform: none; }
