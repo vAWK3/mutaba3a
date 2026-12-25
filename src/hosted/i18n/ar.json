@@ -11386,7 +11386,10 @@
         "customer-drawer": "الزبون",
         "issue-document": "إصدار مستند",
         "bill-payment": "الفاتورة",
-        "settings": "الإعدادات"
+        "settings": "الإعدادات",
+        "business": "المصلحة",
+        "goals": "الأهداف",
+        "events": "المناسبات"
       }
     },
     "search": {

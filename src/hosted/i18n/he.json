@@ -10809,7 +10809,10 @@
         "customer-drawer": "לקוח",
         "issue-document": "הפקת מסמך",
         "bill-payment": "חשבונית ספק",
-        "settings": "הגדרות"
+        "settings": "הגדרות",
+        "business": "העסק",
+        "goals": "יעדים",
+        "events": "אירועים"
       }
     },
     "search": {

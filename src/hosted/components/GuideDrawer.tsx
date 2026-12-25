@@ -82,12 +82,12 @@ function GuideBody({ guide, line }: { guide: Guide; line: (text: LocalizedText) 
   const t = useT();
   return (
     <div className="hp-guide" data-testid="guide-body">
-      <Scene name={asScene(guide.hero)} size={120} className="hp-guide-hero hp-guide-rise hp-guide-rise-1" />
+      {guide.hero && <Scene name={asScene(guide.hero)} size={120} className="hp-guide-hero hp-guide-rise hp-guide-rise-1" />}
       <p className="hp-guide-lead hp-guide-rise hp-guide-rise-2">{line(guide.lead)}</p>
       <ol className="hp-guide-steps">
         {guide.steps.map((step, i) => (
           <li key={i} className={i === 0 ? 'hp-guide-step hp-guide-rise hp-guide-rise-3' : 'hp-guide-step'}>
-            <Scene name={asScene(step.scene)} size={120} />
+            {step.scene && <Scene name={asScene(step.scene)} size={120} />}
             <span>{line(step.text)}</span>
           </li>
         ))}
