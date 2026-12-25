@@ -10,6 +10,8 @@ import { NewBillDrawer } from '../../components/bills/NewBillDrawer';
 import { ConversionDrawer } from '../../components/ConversionDrawer';
 import { Drawer } from '../../components/Drawer';
 import { ExpenseDrawer } from '../../components/ExpenseDrawer';
+import { NewGoalDrawer } from '../../components/goals/GoalFormDrawer';
+import { SetAsideDrawer } from '../../components/goals/SetAsideDrawer';
 import { GroupDrawer } from '../../components/groups/GroupDrawer';
 import { IncomeDrawerHost } from '../../components/IncomeDrawerHost';
 import { AddInvoicesDrawer } from '../../components/invoices/AddInvoicesDrawer';
@@ -183,6 +185,20 @@ function Form({ id, profile, writable, title }: { id: CreateId; profile: HostedP
           }}
         />
       );
+    case 'goal':
+    case 'set_aside': {
+      const GoalDrawer = id === 'goal' ? NewGoalDrawer : SetAsideDrawer;
+      return (
+        <GoalDrawer
+          profile={profile}
+          onClose={close}
+          onSaved={(goal) => {
+            markQuickEntrySaved();
+            goTo('/goals', { goal });
+          }}
+        />
+      );
+    }
     case 'project':
       return (
         <ProjectDrawer

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, type ComponentType, type KeyboardEvent } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import {
-  AddIcon, AllocationCheckIcon, ChequeIcon, ClientIcon, ConvertIcon, EmployeesIcon, ExpenseIcon, FileIcon, IncomeIcon, MatterIcon,
+  AddIcon, AllocationCheckIcon, ChequeIcon, ClientIcon, ConvertIcon, EmployeesIcon, ExpenseIcon, FileIcon, GoalIcon, IncomeIcon, MatterIcon,
   StatementIcon, TaxInvoiceIcon, TripIcon, UploadIcon,
 } from '../../../components/icons/generated';
 import type { IconProps } from '../../../components/icons/generated/types';
@@ -41,6 +41,8 @@ const ICONS: Partial<Record<CreateId, ComponentType<IconProps>>> = {
   customer: ClientIcon,
   supplier: TruckGlyph,
   employee: EmployeesIcon,
+  goal: GoalIcon,
+  set_aside: GoalIcon,
   project: MatterIcon,
   event: TripIcon,
   allocation_check: AllocationCheckIcon,

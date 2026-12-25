@@ -28,6 +28,8 @@
   --m-peach-strong: oklch(0.75 0.12 55); /* #E89960 */
   --m-butter: oklch(0.93 0.07 95); /* #F6E8B3 */
   --m-butter-ink: oklch(0.419 0.083 74.8); /* #67450A */
+  --m-cloud: oklch(0.981 0.012 79.8); /* #FDF8F0 */
+  --m-glow: oklch(0.928 0.091 94.1); /* #FBE7A1 */
   /* The mark's four fills (MUT-206): the bloom loader paints its pieces with these. The dot is primary;
      the petals are the mark's own lavender/rose/peach, brighter than the soft grounds above. */
   --m-mark-dot: oklch(0.55 0.14 295); /* #795DBA */
@@ -107,6 +109,8 @@
     --m-peach-strong: oklch(0.78 0.11 55); /* #EEA471 */
     --m-butter: oklch(0.4 0.06 85); /* #57451E */
     --m-butter-ink: oklch(0.9 0.09 95); /* #F0DE99 */
+    --m-cloud: oklch(0.951 0.015 80.7); /* #F4EEE4 */
+    --m-glow: oklch(0.899 0.09 95.3); /* #F0DE99 */
     --m-mark-dot: oklch(0.92 0.07 95); /* #F3E5B0 */
     --m-mark-lavender: oklch(0.78 0.1 295); /* #BCABF1 */
     --m-mark-rose: oklch(0.78 0.11 10); /* #F499A7 */
@@ -146,6 +150,8 @@
   --m-peach-strong: oklch(0.78 0.11 55); /* #EEA471 */
   --m-butter: oklch(0.4 0.06 85); /* #57451E */
   --m-butter-ink: oklch(0.9 0.09 95); /* #F0DE99 */
+  --m-cloud: oklch(0.951 0.015 80.7); /* #F4EEE4 */
+  --m-glow: oklch(0.899 0.09 95.3); /* #F0DE99 */
   --m-mark-dot: oklch(0.92 0.07 95); /* #F3E5B0 */
   --m-mark-lavender: oklch(0.78 0.1 295); /* #BCABF1 */
   --m-mark-rose: oklch(0.78 0.11 10); /* #F499A7 */

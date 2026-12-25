@@ -93,6 +93,13 @@ describe('the Documents tab', () => {
     expect(stub.calls.some((c) => c.url.pathname === `${BASE}/options`)).toBe(false);
   });
 
+  it('an answer without a list means no tab, never a broken page', async () => {
+    portal(`/client-books/${STUDIO}`, { [`GET ${BASE}`]: () => ok({}) });
+    expect(await screen.findAllByText(/Olive Cafe/)).not.toHaveLength(0);
+    expect(screen.queryByText('This page stopped working')).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Documents' })).toBeNull();
+  });
+
   it('is not there where the office may not send and never asked', async () => {
     const { stub } = portal(`/client-books/${STUDIO}`, { [`GET ${BASE}/options`]: () => ok({ ...OPTIONS, canSend: false }) });
     await screen.findByTestId('client-book-band');

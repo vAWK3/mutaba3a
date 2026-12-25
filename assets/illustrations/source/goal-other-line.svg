@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <g id="sky">
+    <rect x="0" y="0" width="320" height="200" fill="#F4F2FB"/>
+  </g>
+  <g id="dawn">
+    <path d="M32 150a128 128 0 0 1 256 0z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M66 150a94 94 0 0 1 188 0z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="160" cy="128" r="44" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="rays">
+    <path d="M160 72V60M120 88l-9-10M200 88l9-10M104 126l-13-4M216 126l13-4" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="star">
+    <path d="M160 6Q165.88 21.12 181 27Q165.88 32.88 160 48Q154.12 32.88 139 27Q154.12 21.12 160 6z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="stars">
+    <path d="M50 21Q52.52 27.48 59 30Q52.52 32.52 50 39Q47.48 32.52 41 30Q47.48 27.48 50 21z" fill="#F4F2FB" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M276 34Q278.8 41.2 286 44Q278.8 46.8 276 54Q273.2 46.8 266 44Q273.2 41.2 276 34z" fill="#F4F2FB" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M98 47Q99.4 50.6 103 52Q99.4 53.4 98 57Q96.6 53.4 93 52Q96.6 50.6 98 47z" fill="#F4F2FB" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M228 8Q229.68 12.32 234 14Q229.68 15.68 228 20Q226.32 15.68 222 14Q226.32 12.32 228 8z" fill="#F4F2FB" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M20 77Q21.4 80.6 25 82Q21.4 83.4 20 87Q18.6 83.4 15 82Q18.6 80.6 20 77z" fill="#F4F2FB" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M304 99Q305.4 102.6 309 104Q305.4 105.4 304 109Q302.6 105.4 299 104Q302.6 102.6 304 99z" fill="#F4F2FB" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="birds">
+    <path d="M52 68q8-9 15 0q7-9 15 0M236 76q7-8 13 0q6-8 13 0" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="hills-back">
+    <path d="M-4 130q62-28 128 4q18 8 36 8t36-8q66-32 128-4v74H-4z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="hills-front">
+    <path d="M-4 156q70-30 164-6q94-24 164 6v48H-4z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="path">
+    <path d="M157 155h7q-3 7 15 13q32 14 17 36h-78q-8-22 38-33q21-7 1-16z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M160 198q8-10 6-20" stroke-dasharray="5 10" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="flowers">
+    <circle cx="30" cy="180" r="7" fill="#F4F2FB" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="30" cy="180" r="2.5" fill="#F4F2FB" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="62" cy="193" r="5" fill="#F4F2FB" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="62" cy="193" r="1.8" fill="#F4F2FB" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="92" cy="176" r="4" fill="#F4F2FB" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="92" cy="176" r="1.4" fill="#F4F2FB" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="234" cy="180" r="5" fill="#F4F2FB" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="234" cy="180" r="1.8" fill="#F4F2FB" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="262" cy="194" r="5" fill="#F4F2FB" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="262" cy="194" r="1.8" fill="#F4F2FB" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="294" cy="178" r="7" fill="#F4F2FB" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="294" cy="178" r="2.5" fill="#F4F2FB" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

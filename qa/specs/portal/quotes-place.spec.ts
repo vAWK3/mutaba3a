@@ -3,6 +3,7 @@ import { attachScreenshot, expectNoHorizontalOverflow } from '../../support/bran
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, uid } from '../../support/portalApi';
 import { QuotesStub } from '../../support/quotesStub';
+import { waitingBody, waitingItem } from '../../support/waitingStub';
 
 /** MUT-2545 (ADR-764, portal_nav on): the Quotes page, a quote's rounds, a quote kept unsent, and changes asked from the link. Written with the build, not run yet. */
 const PAGE = `/p/${OFFICE_A}/quotes`;
@@ -122,5 +123,39 @@ test('The customer asks for changes from the link', { tag: '@portal.quotes-place
     await expect(page.getByTestId('quote-link-asked')).toContainText('Without hosting');
     await expect(page.getByRole('button', { name: 'Accept quote' })).toBeVisible();
     await expectNoHorizontalOverflow(page, 'Quote link, 390');
+  });
+});
+
+test('A customer’s request for changes waits for the owner, and leads to the next round', { tag: '@portal.quotes-place.asked-waits' }, async ({ page, step }) => {
+  const api = world();
+  const stub = new QuotesStub();
+  const asked = new Date().toISOString();
+  stub.rounds = [{ id: QUOTE, displayNumber: 'QT-0007', round: 1, date: daysAgo(4), sentAt: asked, currency: 'ILS', amount: '4000.00', difference: null, added: [], removed: [], requests: [{ note: 'Without hosting', at: asked }], acceptance: null }];
+  await stub.install(api);
+  api.patchAnswer(`**/v1/issued-documents/${QUOTE}`, (body) => ({ ...body, quoteRound: { round: 1, rounds: 1, latestId: QUOTE, replacedById: null } }));
+  await api.stub('**/v1/waiting', (route) =>
+    route.fulfill({ json: waitingBody([{ source: 'quote_changes_asked', filter: 'DOCUMENTS', items: [waitingItem('quote_changes_asked', QUOTE, { action: 'ANSWER', opens: { kind: 'DOCUMENT', id: QUOTE }, party: 'Al-Nour Development', number: 'QT-0007', amountMinor: '400000', currency: 'ILS', at: asked, note: 'Without hosting' })] }]) }));
+  const group = page.getByRole('region', { name: /Quotes with changes asked/ });
+  await step('Open Waiting for you: the quote, who asked and what they wrote', async () => {
+    await api.open(page, `/p/${OFFICE_A}/waiting`);
+    await expect(page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Waiting for you, 1' })).toBeVisible();
+    await expect(group.getByRole('listitem')).toHaveCount(1);
+    for (const text of ['Al-Nour Development', 'QT-0007', 'Without hosting', 'Answer']) await expect(group).toContainText(text);
+    await attachScreenshot(page, 'portal-quote-asked-waits');
+  });
+  await step('Press it: the quote, with the request in its round', async () => {
+    await group.getByRole('listitem').getByRole('button').or(group.getByRole('listitem').getByRole('link')).first().click();
+    await expect(page).toHaveURL(new RegExp(`/documents/issued/${QUOTE}`));
+    await expect(page.getByTestId('quote-round')).toContainText('Without hosting');
+  });
+  await step('Press Send a new round', async () => {
+    await page.getByRole('button', { name: 'Send a new round' }).click();
+    await expect(page.getByTestId('issue-quote-round')).toContainText('Round 2');
+  });
+  await step('In Arabic at 375 px the group fits', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await api.open(page, `/p/${OFFICE_A}/waiting`, 'ar');
+    await expect(page.getByRole('region', { name: /عروض أسعار مطلوب تعديلها/ })).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'Changes asked, Arabic, 375');
   });
 });

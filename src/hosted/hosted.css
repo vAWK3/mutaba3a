@@ -647,6 +647,8 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 .hp-desk-result-end { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
 .hp-desk-results-note { margin: 0; padding: var(--space-2); }
 .hp-tabs { margin: 0 0 var(--space-4); }
+/* More states than fit in a row go on the next one, never past the screen's edge */
+.segment-tabs.hp-tabs { flex-wrap: wrap; max-inline-size: 100%; }
 
 .hp-strip-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .hp-strip {

@@ -3,9 +3,17 @@
 - Added: "Clients' payroll" on each staff member's row of the office's Team page, off until an owner turns it on. `PUT /v1/accountant-office/members/{userId}/scope` takes `payroll`; `GET /v1/members` gives an office owner `clientPayroll` per staff member. Audited `office.member_payroll_changed`, ids and on/off.
 - Changed: without it, staff get 404 on every `/v1/clients/{id}/payroll/*` route, and no payslip counts, `payroll` feature, Form 101 in Waiting, Form 101 push, or R15/R16 in the client's Books check. A month of hours can be filed only to an access where somebody may open payroll.
 - The rule is `opensPayrollThrough` in `server/src/payroll/access.ts`. Office owners and an accountant without an office are unchanged. No flag: staff lose payroll at the release until an owner allows it.
-- Migration `20261225030000_mut2574_staff_payroll`, additive. API 1.613.0-mut2574. Analytics 2.289.0: `office_payroll_access_changed {on}`.
+- Migration `20261225030000_mut2574_staff_payroll`, additive. API 1.613.0-mut2574. Analytics 2.291.0: `office_payroll_access_changed {on}`.
 - QA `portal.accountant-desk.staff-payroll` written, not run.
 - Files: server/src/payroll/{access,hours/readers}.ts, server/src/accountants/office.ts, server/src/books-check/{payroll-findings,apply}.ts, server/src/routes/{accountant-office,members,payroll,payroll-form101,waiting,me,books-check}.ts, server/src/repositories/**, src/hosted/pages/members/**, src/hosted/data/memberQueries.ts, qa/**.
+
+## 2026-12-25 - Goals on the portal (MUT-2461, epic MUT-2445, ADR-776), behind `portal_nav` and `savings_goals`
+- Why: You can save for something on the phone's build and not on the portal; both turn on together.
+- Added: Goals on You: the picture filling up, this month's amount (set aside, change, skip, undo), ways on after a missed month, What if, history, add and take out money, "still set aside?", bought with the real expense, finished goals. New goal and Set aside for a goal in +.
+- Added: thirteen goal pictures and the goal icon from the phone's set; colour tokens `cloud` and `glow`.
+- Analytics 2.289.0: the portal emits the eight goal events; `more_item_opened` gains `goal` and `set_aside`, `quick_entry_completed` gains `set_aside`.
+- No API change, no migration. QA `portal.goals.{set-aside,arabic}` written, not run.
+- Files: src/hosted/pages/goals/**, src/hosted/components/goals/**, src/hosted/data/goal*.ts, src/hosted/router.tsx, src/hosted/shell/**, docs/analytics/events.json, qa/**.
 
 ## 2026-12-25 - An HR app files approved months of hours to the accountant (MUT-2431 server part, epic MUT-1747, ADR-780), off
 - Why: Mthool's approved month has to reach the business's accountant (MTHOOL-38), and Mthool has to hear when the payslip is filed and paid, without the business reading a figure.

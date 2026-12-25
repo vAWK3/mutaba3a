@@ -66,3 +66,21 @@ features:
     expect:
       - The page names the quote this one replaces
       - The note is shown with its time, and the quote can still be accepted
+  - id: asked-waits
+    title: "A customer's request for changes to a quote is in Waiting for you, and leads to the next round (MUT-2572)"
+    tier: secondary
+    tickets: [MUT-2572]
+    paths:
+      - src/hosted/pages/waiting/waitingRules.ts
+      - src/hosted/pages/waiting/waitingWords.ts
+      - server/src/waiting/profile-sources.ts
+    steps:
+      - Open Waiting for you after a customer asked for changes from the link
+      - Press the quote
+      - Press Send a new round
+      - Open Waiting for you in Arabic at 375 px
+    expect:
+      - Quotes with changes asked holds the quote, with the customer, the number and what they wrote
+      - The quote opens with the request in its round
+      - The new round starts from this one
+      - The Arabic group fits, with nothing scrolling sideways

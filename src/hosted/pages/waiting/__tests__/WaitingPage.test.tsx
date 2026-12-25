@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, never, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import type { Expense, HostedProfile } from '../../../api/client';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
@@ -209,6 +209,14 @@ describe('Approve', () => {
     await user.click(within(drawer).getByRole('button', { name: 'Reject' }));
     expect(await screen.findByRole('textbox', { name: /Reason/ })).toBeInTheDocument();
   });
+});
+
+it('/expenses/approve opens the page for an owner with no staff too, and a submitter’s expenses for a submitter', async () => {
+  const { router } = portal(`/p/${ORG_A}/expenses/approve`, waiting([]), { p: studio({ role: null }) });
+  await waitFor(() => expect(locationOf(router)).toBe(`${PAGE}?filter=approve`));
+  cleanup();
+  const theirs = portal(`/p/${ORG_A}/expenses/approve`, waiting([]), { p: studio({ role: 'SUBMITTER' }) });
+  await waitFor(() => expect(locationOf(theirs.router)).toBe(`/p/${ORG_A}/expenses`));
 });
 
 describe('a submitter', () => {

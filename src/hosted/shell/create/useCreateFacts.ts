@@ -9,7 +9,7 @@ import { useReceiptsAvailability } from '../../data/receiptQueries';
 import { maySeeProjects } from '../../data/roleAccess';
 import { useYouRecords } from '../../data/youRecords';
 import { employeesOpen } from '../../pages/employees/employeeRules';
-import { PROJECTS_FEATURE } from '../../session/features';
+import { PROJECTS_FEATURE, SAVINGS_GOALS_FEATURE } from '../../session/features';
 import { useMe, useWritableFor } from '../../session/me';
 import { navKindOf } from '../places';
 import { useQuickEntryFacts } from '../useQuickEntryFacts';
@@ -44,5 +44,6 @@ export function useCreateFacts(profile: HostedProfile): CreateFacts {
     addsCustomers: canAddClient(profile, writable),
     addsEmployees: writable && employeesOpen(me, profile),
     projects: me.user.features.includes(PROJECTS_FEATURE) && maySeeProjects(profile),
+    goals: me.user.features.includes(SAVINGS_GOALS_FEATURE),
   };
 }

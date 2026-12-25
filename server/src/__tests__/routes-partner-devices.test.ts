@@ -174,7 +174,7 @@ describe('the pairing code', () => {
     const listed = await (await h.app.request(`/v1/profiles/${w.profileId}/devices`, { headers: w.owner.auth })).text();
     for (const text of [row, listed, JSON.stringify(await h.store.audit.listByOrganization(w.profileId, 50))]) {
       expect(text).not.toContain(d.token);
-      expect(text).not.toContain(d.token.split('_')[3]!);
+      expect(text).not.toContain(d.token.split('_').slice(3).join('_')); // the secret itself may hold a '_'
       expect(text).not.toContain(d.code.replace('-', ''));
     }
     expect(listed).not.toMatch(/tokenHash|codeDigest|prefix/);

@@ -1,3 +1,4 @@
+import { waitingBody } from './waitingStub';
 import { storeZip } from './storeZip';
 import fs from 'node:fs';
 import { BooksCheckStub, type BooksCheckSeed } from './booksCheckStub';
@@ -2501,6 +2502,14 @@ export class FakeApi {
     const q = (key: string) => query.get(key) ?? undefined;
     const named = e.headers['x-mutaba3a-profile'];
     if (named && this.gone.has(named)) return notFound();
+
+    if (method === 'GET' && path === '/v1/waiting') return json(waitingBody([]));
+    // No budget yet, read only: the page itself, without the builder. Flows about budgets use budgetServer.ts.
+    if (method === 'GET' && path === '/v1/budgets') {
+      const year = new Date().getFullYear();
+      const months = (y: number) => Array.from({ length: 12 }, (_, m) => `${y}-${String(m + 1).padStart(2, '0')}`);
+      return json({ budgets: [], startMonth: 1, currentYear: year, years: [year, year + 1].map((y) => ({ fiscalYear: y, months: months(y), allowed: true })), baseCurrency: 'ILS', lineCap: null, canEdit: false, canApprove: false });
+    }
 
     if (resource === 'sessions') {
       if (method === 'POST') {

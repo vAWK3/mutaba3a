@@ -92,6 +92,14 @@
       "oklch": "oklch(0.419 0.083 74.8)",
       "hex": "#67450A"
     },
+    "cloud": {
+      "oklch": "oklch(0.981 0.012 79.8)",
+      "hex": "#FDF8F0"
+    },
+    "glow": {
+      "oklch": "oklch(0.928 0.091 94.1)",
+      "hex": "#FBE7A1"
+    },
     "markDot": {
       "oklch": "oklch(0.55 0.14 295)",
       "hex": "#795DBA"
@@ -329,6 +337,14 @@
     },
     "butterInk": {
       "oklch": "oklch(0.9 0.09 95)",
+      "hex": "#F0DE99"
+    },
+    "cloud": {
+      "oklch": "oklch(0.951 0.015 80.7)",
+      "hex": "#F4EEE4"
+    },
+    "glow": {
+      "oklch": "oklch(0.899 0.09 95.3)",
       "hex": "#F0DE99"
     },
     "markDot": {

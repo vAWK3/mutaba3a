@@ -23,7 +23,7 @@ export const PAGE_BUILT = {
   cheques: true,
   statements: true,
   suppliers: true,
-  goals: false,
+  goals: true,
   year: false,
 } as const satisfies Partial<Record<PlaceId, boolean>>;
 
@@ -38,7 +38,7 @@ export type PlaceGroup = 'top' | 'money' | 'people' | 'plan' | 'business';
 export type NavKind = 'business' | 'you' | 'personal' | 'submitter';
 export type PlaceIcon =
   | 'home' | 'inbox' | 'missing' | 'income' | 'quote' | 'cheque' | 'expense' | 'statement' | 'convert' | 'people' | 'truck'
-  | 'pin' | 'calendar' | 'insights' | 'ledger' | 'budget' | 'matter' | 'trip' | 'briefcase' | 'needsReview'
+  | 'goal' | 'calendar' | 'insights' | 'ledger' | 'budget' | 'matter' | 'trip' | 'briefcase' | 'needsReview'
   | 'clientBooks' | 'messages' | 'fees' | 'employees';
 
 export interface Place<Id extends string = PlaceId> {
@@ -64,7 +64,7 @@ export const PLACES: { readonly [Id in PlaceId]: Place<Id> } = {
   exchange: place('exchange', '/conversions', 'convert'),
   customers: place('customers', '/clients', 'people'),
   suppliers: place('suppliers', '/suppliers', 'truck'),
-  goals: place('goals', '/goals', 'pin'),
+  goals: place('goals', '/goals', 'goal'),
   year: place('year', '/year', 'calendar'),
   reports: place('reports', '/reports', 'insights'),
   ledger: { ...place('ledger', '/ledger', 'ledger'), label: 'hosted.ledgerBooks.tab' },

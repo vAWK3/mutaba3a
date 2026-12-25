@@ -97,6 +97,20 @@ export const MOMENTS = [
   { name: 'marketing-ask-tall', pair: false, tier: 'minimal', rtl: true },
   // MUT-1288 (epic MUT-1277, pick A, 2026-12-22): the accountant's ledger before its books are open.
   { name: 'books-not-open', pair: false, tier: 'minimal', rtl: true },
+  // MUT-2461 (epic MUT-2445): a goal's picture, the line drawing and the colours that rise over it, and the reached seal. They read the same in either direction.
+  { name: 'goal-trip-line', pair: false, tier: 'minimal' },
+  { name: 'goal-trip-colour', pair: false, tier: 'minimal' },
+  { name: 'goal-car-line', pair: false, tier: 'minimal' },
+  { name: 'goal-car-colour', pair: false, tier: 'minimal' },
+  { name: 'goal-home-line', pair: false, tier: 'minimal' },
+  { name: 'goal-home-colour', pair: false, tier: 'minimal' },
+  { name: 'goal-cushion-line', pair: false, tier: 'minimal' },
+  { name: 'goal-cushion-colour', pair: false, tier: 'minimal' },
+  { name: 'goal-wedding-line', pair: false, tier: 'minimal' },
+  { name: 'goal-wedding-colour', pair: false, tier: 'minimal' },
+  { name: 'goal-other-line', pair: false, tier: 'minimal' },
+  { name: 'goal-other-colour', pair: false, tier: 'minimal' },
+  { name: 'goal-reached-still', pair: false, tier: 'minimal' },
 ];
 
 // Mirrors the `color` block in this repo's src/styles/brand/mutaba3a.tokens.json.
@@ -110,7 +124,7 @@ export const APPROVED_PALETTE = new Set(
     '#BAEBD4', '#00513E', '#51B48D',
     '#FFCED5', '#742B35', '#D16B7A',
     '#FED4B9', '#723300', '#E89960',
-    '#F6E8B3', '#67450A',
+    '#F6E8B3', '#67450A', '#FBE7A1',
     '#BCABF1', '#F499A7', '#F5AB77',
   ].map((hex) => hex.toLowerCase()),
 );

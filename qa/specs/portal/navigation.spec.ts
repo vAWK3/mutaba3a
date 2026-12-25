@@ -38,7 +38,7 @@ test('the sidebar lists the places in groups and lights the open one; a submitte
     }
   });
   await step('As a firm submitter the sidebar holds Expenses and Waiting for you', async () => {
-    await world({ profiles: [{ ...malafatFirm(), role: 'SUBMITTER' }] }).open(page, '/');
+    await world({ profiles: [{ ...malafatFirm(), firm: true, role: 'SUBMITTER' }] }).open(page, '/');
     await expect(sections(page).getByRole('link')).toHaveText(['Expenses', 'Waiting for you']);
   });
 });
@@ -50,7 +50,7 @@ test('on a phone the first places sit in a bar and All places opens the rest', {
     await world().open(page, `/p/${OFFICE_A}/owed`);
     await expect(sections(page).getByRole('link')).toHaveText(['Home', 'Income', 'Expenses']);
     await expect(sections(page).getByRole('button', { name: 'New' })).toBeVisible();
-    await expectNoHorizontalOverflow(page);
+    await expectNoHorizontalOverflow(page, 'The bar, 375');
     await attachScreenshot(page, 'portal-navigation-narrow');
   });
   await step('All places opens; Escape closes it back onto the button', async () => {

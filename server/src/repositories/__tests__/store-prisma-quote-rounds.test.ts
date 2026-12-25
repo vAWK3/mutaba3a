@@ -81,6 +81,15 @@ function describeRounds(name: string, makeStore: () => Promise<LedgerStore>) {
       expect(await store.quoteLinks.accept(yes(w, closed.id))).toEqual({ kind: 'refused', reason: 'QUOTE_CANCELLED' });
     });
 
+    it('keeps the order of requests that arrive in the same millisecond, whatever their ids', async () => {
+      const store = await makeStore();
+      const w = await quoteWorld(store);
+      const quote = await w.issued();
+      const ids = [randomUUID(), randomUUID(), randomUUID()].sort().reverse();
+      for (const [i, id] of ids.entries()) await store.quoteLinks.requestChanges({ ...ask(w, quote.id, `note ${i}`), id });
+      expect((await store.quoteLinks.changeRequestsOf(w.org.id, [quote.id])).get(quote.id)!.map((r) => r.id)).toEqual(ids);
+    });
+
     it('keeps what the customer asked, oldest first: the same words once, five a round, none after a yes', async () => {
       const store = await makeStore();
       const w = await quoteWorld(store);

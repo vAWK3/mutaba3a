@@ -63,6 +63,7 @@ describe('placesFor', () => {
       ['people', ['customers']],
     ]);
     expect(shape(facts(you, { ...goals, built: BUILT }))[1]).toEqual(['plan', ['goals', 'year', 'events', 'reports']]);
+    expect(shape(facts(you, goals))[1]).toEqual(['plan', ['goals', 'budget', 'events', 'reports']]);
     expect(ids(facts(you, { built: BUILT }))).not.toContain('goals');
   });
 
