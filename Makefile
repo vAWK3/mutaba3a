@@ -391,11 +391,10 @@ bump-server:
 # ---------------------------------------------------------------------------
 
 release-web: preflight-web
+	@printf '\n$(C_BOLD)Release gate$(C_OFF)\n'
+	@$(RELEASE_GATE) web mini-crm web --env production --dry-run
 	@printf '\n$(C_BOLD)Gates$(C_OFF)\n'
-	@npm run --silent lint
-	@npm run --silent typecheck
-	@npm run --silent test:run
-	@npm run --silent hosted:types:check
+	@scripts/gates-passed.sh check web || { npm run --silent lint && npm run --silent typecheck && npm run --silent test:run && npm run --silent hosted:types:check && scripts/gates-passed.sh save web; }
 	@printf '$(C_GREEN)✓ lint, typecheck, unit tests, api types$(C_OFF)\n'
 	@scripts/bump-version.sh web
 	@version=$$(node -p "require('./package.json').version"); \
@@ -453,11 +452,10 @@ release-web: preflight-web
 # ---------------------------------------------------------------------------
 
 release-server: preflight-server
+	@printf '\n$(C_BOLD)Release gate$(C_OFF)\n'
+	@for surface in api portal; do $(RELEASE_GATE) web mini-crm "$$surface" --env production --dry-run || exit 1; done
 	@printf '\n$(C_BOLD)Gates$(C_OFF)\n'
-	@cd server && npm run --silent lint
-	@cd server && npm run --silent typecheck
-	@cd server && npm run --silent test
-	@cd server && npm run --silent openapi:check
+	@scripts/gates-passed.sh check server || { (cd server && npm run --silent lint && npm run --silent typecheck && npm run --silent test && npm run --silent openapi:check) && scripts/gates-passed.sh save server; }
 	@cd server && npm run --silent build
 	@printf '$(C_GREEN)✓ lint, typecheck, tests, openapi, build$(C_OFF)\n'
 	@scripts/bump-version.sh server
