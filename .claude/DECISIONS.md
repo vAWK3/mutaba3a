@@ -568,6 +568,11 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-784 | Barmajiyat's billing engine is a ledger of our own inside MTB3A's server; an organization pays for its lines, and Stripe only takes the money (MUT-2571; amends ADR-160 D2, ADR-514 d4, ADR-519 and ADR-604 d1 and d3), 2026-12-25 | Accepted (plan BAR-123, barmajiyat-platform `docs/bar-123/plan.md`; Basel, 2026-12-25: build it end to end). Off until `BILLING_ENGINE=true`. Amended by ADR-78… | 2026-12-25 |
 | ADR-785 | One core and a jurisdiction layer per organization; the organization's own billing address selects the layer; no layer means core rules and issuing (BAR-216, MUT-2639, epic MUT-738; overrides ADR-287 d1 and d4), 2026-12-25 | Accepted (Basel, 2026-12-25; his suite rule and his answers on the Review Desk text `mut-2639-jurisdiction-and-provider-layers`). Not built. | 2026-12-25 |
 | ADR-786 | Billing has three roles (sold-to, bill-to, payer), and a jurisdiction table names the payment provider, the seller and the invoice issuer, with Stripe as the default (BAR-216, MUT-2640, epics MUT-2183 and MUT-1748; overrides ADR-288 d1 and d4 and ADR-604 d1 in part; amends ADR-784; records the 2026-12-18 Israeli billing decision), 2026-12-25 | Accepted (Basel, 2026-12-25; the same answers as ADR-785). Not built. | 2026-12-25 |
+| ADR-787 | A saved starting number answers the numbering question (MUT-2601; amends MUT-646), 2026-12-25 | Accepted. | 2026-12-25 |
+| ADR-788 | A "Receipts read" row is resolved from its receipt when it is read (MUT-2606), 2026-12-25 | Accepted. | 2026-12-25 |
+| ADR-789 | Income's total is the table's first row, added up from the list's own filter (MUT-2616; amends ADR-763), 2026-12-25 | Accepted. | 2026-12-25 |
+| ADR-790 | The bell may name amounts, worked out per reader; lock screens still carry none (MUT-2619, epic MUT-2445; amends ADR-631), 2026-12-25 | Accepted (Basel's decision, 2026-12-25). | 2026-12-25 |
+| ADR-791 | Malafat's matters have their own place; they are never projects (MUT-2612, overrides the "one Project" part of ADR-475), 2026-12-26 | Active | 2026-12-26 |
 <!-- index:end -->
 
 ---
@@ -13792,4 +13797,19 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 6. **`POST /v1/me/notifications/read-all`** marks the caller's own: reminder rows, pending requests, money rows, and every unread accountant thread that lights the dot (the same mark Messages writes).
 
 **Consequences.** Building the list reads one record per row (at most 50), as approval rows already did; the dot on `/v1/me` adds one payments query. A money row is not pushed, so it is noticed when the app is open.
+
+## ADR-791: Malafat's matters have their own place; they are never projects (MUT-2612, overrides the "one Project" part of ADR-475), 2026-12-26
+
+**Status:** Active
+
+**Context.** ADR-475 made a matter and a project one record with one screen. A person's project with a customer was announced to Malafat as `matter.created`, and Malafat's matters filled the person's Projects. Basel picked "own place" (2026-12-25).
+
+**Decisions.**
+1. `projects.isMatter` says which it is, set at creation and never changed. Backfill: a MALAFAT reference, or an earlier `matter.created` announcement. The row stays in `projects`; no amount moves.
+2. A matter is what Malafat's key makes, or what a person makes where Malafat is connected and MTB3A holds the money. Only a matter is announced. Malafat's key lists matters only and cannot adopt a project.
+3. `GET /v1/matters` returns fee, collected, to collect and expenses per currency. `/v1/me` `profiles[].matters` says where the word may show; null = nowhere.
+4. After a disconnect matters stay readable; no new one, no link, not offered on new entries.
+5. "Open in Malafat" shows only once Malafat sends its address (`PUT /v1/integration/matter-link`). A matter Malafat has is renamed there.
+
+**Consequences.** Reports are unchanged. With `PROJECTS_V2` off, the portal's older Matter screens stay as they were. Malafat must send the link template.
 

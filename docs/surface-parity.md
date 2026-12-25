@@ -29,7 +29,7 @@ How to read this file:
 | Home | 16 | 1 | 1 | 0 | 1 | 0 | 0 | 19 |
 | Owed and income | 22 | 0 | 0 | 1 | 1 | 0 | 0 | 24 |
 | Payments and cheques | 11 | 0 | 0 | 0 | 1 | 0 | 0 | 12 |
-| Customers | 14 | 3 | 0 | 1 | 2 | 0 | 0 | 20 |
+| Customers | 14 | 4 | 0 | 1 | 2 | 0 | 0 | 21 |
 | Expenses | 25 | 1 | 0 | 0 | 0 | 1 | 0 | 27 |
 | Bills | 9 | 3 | 0 | 0 | 0 | 0 | 0 | 12 |
 | Receipts | 21 | 1 | 0 | 0 | 1 | 3 | 0 | 26 |
@@ -137,6 +137,7 @@ How to read this file:
 | Customers | Look up a client business by number | AddClientView | Client form registry lookup | both |  | |
 | Customers | View client detail (owed, payments, documents) | P/clients/$id | Client screen | both |  | |
 | Customers | Add or pick a matter on a client | ProjectPicker (add/pick) + ClientMatters read-only tab | Target picker matter step (pick); no matter list on client screen | partial | phone picks a matter in target_picker_sheet but cannot add one and has no matter list on the client screen. portal picks and adds in drawers, no matter list on phone. portal ProjectPicker.tsx adds/picks a matter inside income drawers (canCreate) and ClientMatters.tsx is a read-only Matters tab (Malafat owns matters); phone capture/target_picker_sheet.dart has Profile>Client>Matter step to pick, no matter list on the client screen (screens/customer) Decided 2026-12-22: ticket for add a matter in the phone picker; the read-only matter list follows as a smaller ticket. Related: MUT-1895 (Backlog, Malafat matters read-only on phone), MUT-848 (Done, picker bug); no ticket for add-matter in phone picker | MUT-2365, MUT-2366 |
+| Customers | Read Malafat's matters with their money, add one, open it in Malafat | P/matters, the customer's Matters tab | none | gap: phone | MUT-2612 (ADR-791): matters are apart from projects; the phone follows | MUT-2613 |
 | Customers | Set a client's payment ways | CustomerPayMethods | Customer ways sheet | both |  | |
 | Customers | Clear a client's payment ways | CustomerPayMethods | Customer ways sheet (reset) | both |  | |
 | Customers | Set per-client reminders | CustomerReminders (customer page, Remind + history) | customer_remind_section.dart / customer_remind_sheet.dart | both | Portal components/reminders/CustomerReminders.tsx + RemindButton (draft, record, undo, history via data/reminderQueries.ts) and phone screens/customer/customer_remind_section.dart + customer_remind_sheet.dart (customer_reminders_repository.dart: POST /v1/customers/{id}/reminders/draft, /reminders, undo); both are remind-now plus history, not a per-client schedule (none exists on either surface) |  |

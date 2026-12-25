@@ -5,6 +5,11 @@
 - QA `portal.notifications.money-titles` written, not run.
 - Files: server/src/{notifications/**,routes/notifications.ts,repositories/**,auth/store-guard.ts,receipts/bell-target.ts}, src/hosted/{notifications/**,shell/NotificationBell.tsx,i18n/*.json}, docs/**, qa/**.
 
+## Unreleased: Matters apart from Projects (MUT-2612, ADR-791)
+
+- Server (API 1.626.0-mut2612, migration `20261226010000_mut2612_project_is_matter`, safe to run twice): `Project.isMatter`, `GET /v1/matters`, `/v1/me` `profiles[].matters`, `PUT /v1/integration/matter-link`, search group `matters`. Only a matter is announced to Malafat.
+- Portal: a Matters page and place, matters out of Projects, "Matter or project" in the pickers, a Matters tab on a linked customer.
+
 ## 2026-12-25 - Makhzan's plans are on sale from today, not 1 March 2027 (MUT-2571, BAR-207)
 - Why: Basel, 2026-12-25: sell immediately. The March day was a holding date while the prices could still change.
 - Changed: the engine's vendored catalog (2026-12-25.3). Prices are the same. Nothing can be bought until `BILLING_ENGINE` is on.
