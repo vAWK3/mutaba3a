@@ -72,9 +72,8 @@ test('Ask from You › Help, pick Money looks wrong, send, and see the reply-by 
 
 test('A list that fails to load offers Ask for help, and the question carries that request’s id', { tag: '@portal.support.ask-from-error' }, async ({ page, step }) => {
   const api = desk();
-  // The list loads twice before it gives up (one retry), so it fails twice.
-  api.once('GET', /^\/v1\/payments$/, { status: 500, body: { error: { code: 'INTERNAL', message: 'boom', requestId: 'req-qa-1' } } });
-  api.once('GET', /^\/v1\/payments$/, { status: 500, body: { error: { code: 'INTERNAL', message: 'boom', requestId: 'req-qa-1' } } });
+  // Every read of the list fails: the page reads it again as it settles, beyond the first load and its one retry.
+  for (let read = 0; read < 8; read += 1) api.once('GET', /^\/v1\/payments$/, { status: 500, body: { error: { code: 'INTERNAL', message: 'boom', requestId: 'req-qa-1' } } });
 
   await step('Open Received while its list fails to load', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`, 'ar');

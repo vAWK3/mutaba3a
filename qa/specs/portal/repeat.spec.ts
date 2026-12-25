@@ -22,6 +22,11 @@ const due = (dates: string[]) => ({
   counts: { total: dates.length, byKind: { TAX_INVOICE: dates.length } },
 });
 
+// MUT-2217: after issuing, newly typed lines are offered for the price list; these flows are about the document, so Not now.
+test.beforeEach(async ({ page }) => {
+  await page.addLocatorHandler(page.getByTestId('save-for-next-skip'), (skip) => skip.click());
+});
+
 test('Set a repeat from an issued invoice, issue a due date, skip another', { tag: '@portal.repeat.set-issue-skip' }, async ({ page, step }) => {
   const api = new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio')],
@@ -54,8 +59,8 @@ test('Set a repeat from an issued invoice, issue a due date, skip another', { ta
   await api.stub('**/v1/documents-due**', (route) => (route.request().url().includes('/count') ? route.fulfill({ json: { total: dates.length } }) : route.fulfill({ json: due(dates) })));
 
   await step('Open the issued invoice and press Repeat…', async () => {
-    await api.open(page, `/p/${OFFICE_A}/owed?view=documents`);
-    await page.getByTestId('issued-row').first().click();
+    await api.open(page, `/p/${OFFICE_A}/owed`);
+    await page.getByTestId('income-row').filter({ hasText: 'Tax invoice 1001' }).locator('button.hp-idoc-row').click();
     await page.getByTestId('repeat-open').click();
     await expect(page.getByTestId('repeat-summary')).toContainText('Every month');
   });

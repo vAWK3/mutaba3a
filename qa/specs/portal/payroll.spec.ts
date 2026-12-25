@@ -197,7 +197,7 @@ test('An accountant files a payslip and the desk count goes up', { tag: '@portal
   });
 
   await step('Back on the desk the count went up', async () => {
-    await page.getByRole('link', { name: 'Client books' }).first().click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Clients' }).click();
     await expect(page.getByRole('table', { name: 'Client books' }).getByRole('link', { name: '2 of 2' })).toBeVisible();
   });
 

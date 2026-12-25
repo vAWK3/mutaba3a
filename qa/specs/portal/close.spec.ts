@@ -24,7 +24,7 @@ test('An owner closes October, an October edit is refused, and reopening lets it
   await step('Change the October expense: the drawer names the month and keeps the title', async () => {
     await page.goto('about:blank');
     await api.open(page, `/p/${FIRM}/expenses`);
-    await page.getByRole('cell', { name: /Court fee/ }).click();
+    await page.getByRole('region', { name: 'Expenses' }).getByRole('button', { name: /Court fee/ }).click();
     await page.getByLabel('Title').fill('Court fee (stamp)');
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByTestId('closed-month-notice')).toContainText('October 2026 is closed.');
@@ -32,10 +32,10 @@ test('An owner closes October, an October edit is refused, and reopening lets it
   });
 
   await step('Reopen October with a reason', async () => {
-    await page.getByRole('link', { name: 'Reopen October 2026' }).click();
-    await page.getByRole('button', { name: 'Reopen' }).click();
+    const notice = page.getByTestId('closed-month-notice');
+    await notice.getByRole('button', { name: 'Reopen October 2026' }).click();
     await page.getByLabel('Reason').fill('Wrong date on a fee');
-    await page.getByRole('button', { name: 'Reopen October 2026' }).click();
+    await notice.getByRole('button', { name: /^Reopen/ }).click();
     await expect.poll(() => api.calls('POST', '/v1/close/reopen').map((c) => c.body)).toEqual([{ month: '2026-10', reason: 'Wrong date on a fee' }]);
   });
 

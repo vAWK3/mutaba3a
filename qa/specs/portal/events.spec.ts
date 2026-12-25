@@ -42,10 +42,9 @@ test('Create an event from two dates: the Offered step lists what the dates hold
   const api = world({ groups: [] });
   const drawer = page.getByRole('dialog', { name: 'New event' });
 
-  await step('Open Events from the ✦ menu', async () => {
+  await step('Open Events from the sidebar', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await page.getByRole('button', { name: 'Special features' }).click();
-    await page.getByRole('menuitem', { name: /^Events/ }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Events' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/events$`));
     await expect(page.getByRole('heading', { name: 'No events yet' })).toBeVisible();
   });
@@ -182,7 +181,7 @@ test('Filter by a category and leave all of it out in one go, with one Undo', { 
 
   await step('Open the group and click Rent in By category', async () => {
     await api.open(page, groupPath(jordan.id));
-    await page.getByRole('button', { name: /^Rent/ }).click();
+    await page.getByRole('button', { name: /^Rent .*%$/ }).click();
     await expect(page).toHaveURL(new RegExp(`category=${rentCat.id}`));
     await expect(table).not.toContainText('Airport taxi');
     await expect(table).toContainText('Rent deposit');
@@ -296,26 +295,19 @@ test('Edit an event with If-Match, then delete it from the ⋯ menu: no confirm,
   });
 });
 
-test('The ✦ Special menu shows Events after Projects with projects_v2 on, and where Groups was with it off', { tag: '@portal.events.special-row' }, async ({ page, step }) => {
-  const row = (name: string) => page.getByRole('menu', { name: 'Special features' }).getByRole('menuitem', { name });
+test('The sidebar shows Events after Projects', { tag: '@portal.events.special-row' }, async ({ page, step }) => {
+  const links = page.getByRole('navigation', { name: 'Sections' }).getByRole('link');
 
-  await step('With projects_v2 off the row sits where Groups was', async () => {
-    await world().open(page, `/p/${OFFICE_A}/expenses`);
-    await page.getByRole('button', { name: 'Special features' }).click();
-    await expect(row('Events')).toBeVisible();
-    await expect(row('Projects')).toHaveCount(0);
-    await expect(row('Groups')).toHaveCount(0);
-    await row('Events').click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/events$`));
-  });
-
-  await step('With projects_v2 on, Events follows Projects', async () => {
+  await step('Events follows Projects, with no Groups entry, and opens its page', async () => {
     await world({ extraFeatures: ['projects_v2'] }).open(page, `/p/${OFFICE_A}/expenses`);
-    await page.getByRole('button', { name: 'Special features' }).click();
-    const names = await page.getByRole('menu', { name: 'Special features' }).getByRole('menuitem').allTextContents();
+    await expect(links.filter({ hasText: 'Events' })).toBeVisible();
+    const names = await links.allTextContents();
     const at = (name: string) => names.findIndex((n) => n.startsWith(name));
     expect(at('Projects')).toBeGreaterThan(-1);
     expect(at('Events')).toBe(at('Projects') + 1);
+    expect(at('Groups')).toBe(-1);
+    await links.filter({ hasText: 'Events' }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/events$`));
   });
 });
 

@@ -16,6 +16,8 @@ import { pickCategory } from '../../support/categoryPicker';
 const groceries = category(1, 'Groceries');
 const travel = category(2, 'Travel');
 const BASE = `/p/${OFFICE_A}/expenses`;
+/** MUT-2150: with the review inbox the grid opens on Filed; All is where a waiting file is still a card. */
+const LIBRARY = `${BASE}/receipts?status=all`;
 
 const phoneRead = {
   readerVersion: 'phone-1.4',
@@ -54,7 +56,7 @@ test('A receipt with a server-made thumbnail shows it on its card, a PDF too (MU
   const grid = page.getByRole('list', { name: 'Documents' });
 
   await step('Open Expenses › Receipts', async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     await expect(grid.getByRole('listitem')).toHaveCount(3);
   });
 
@@ -74,36 +76,27 @@ test('A receipt with a server-made thumbnail shows it on its card, a PDF too (MU
   });
 });
 
-test('Expenses › Receipts lists the receipts, To review by default with counts, and opens originals large', { tag: '@portal.receipts.gallery' }, async ({ page, step }) => {
+test('Expenses › Receipts lists the receipts, Filed by default with counts, and opens originals large', { tag: '@portal.receipts.gallery' }, async ({ page, step }) => {
   await page.setViewportSize(GRID_VIEWPORT);
   const api = world();
-  const tabs = page.getByRole('navigation', { name: 'Expenses pages' });
   const grid = page.getByRole('list', { name: 'Documents' });
 
-  await step('AC1: Expenses shows a To review chip with its count, and opens on it while receipts wait', async () => {
-    await api.open(page, BASE);
-    await expect(tabs.getByRole('link', { name: /^To review\s*2/ })).toBeVisible();
-    await tabs.getByRole('link', { name: /^To review\s*2/ }).click();
-    await expect(page).toHaveURL(new RegExp(`${BASE}\\?view=review$`));
-  });
-
-  await step('AC1: the gallery lists To review, with the filter counts', async () => {
-    await expect(grid.getByRole('listitem')).toHaveCount(2);
-    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: /To review\s*2/ })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByRole('tab', { name: /Filed\s*1/ })).toBeVisible();
-    expect(api.last('GET', /^\/v1\/receipts$/)?.query.get('filingStatus')).toBe('TO_REVIEW');
-    // The image card's thumbnail is its signed original; the PDF card is a tile
-    await expect(grid.locator('[data-status="to_review"] img')).toHaveCount(1);
-    await expect(grid.getByRole('link', { name: 'Open invoice-1182.pdf' })).toContainText('PDF');
-  });
-
-  await step('AC1: Filed shows the expense on its card; All sends no filter', async () => {
-    await page.getByRole('tab', { name: /Filed/ }).click();
+  await step('AC1: the gallery opens on Filed, with the expense on its card and no To review filter', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await expect(page.getByRole('tab', { name: /Filed\s*1/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: /To review/ })).toHaveCount(0);
     await expect(grid.getByRole('listitem')).toHaveCount(1);
     await expect(grid.getByText('Spinneys')).toBeVisible();
+    expect(api.last('GET', /^\/v1\/receipts$/)?.query.get('filingStatus')).toBe('FILED');
+  });
+
+  await step('AC1: All sends no filter and keeps what waits', async () => {
     await page.getByRole('tab', { name: 'All' }).click();
     await expect(grid.getByRole('listitem')).toHaveCount(3);
     expect(api.last('GET', /^\/v1\/receipts$/)?.query.has('filingStatus')).toBe(false);
+    // The image card's thumbnail is its signed original; the PDF card is a tile
+    await expect(grid.locator('[data-status="to_review"] img')).toHaveCount(1);
+    await expect(grid.getByRole('link', { name: 'Open invoice-1182.pdf' })).toContainText('PDF');
   });
 
   await step('AC1: an image receipt opens large, inline, with Open full size', async () => {
@@ -116,7 +109,7 @@ test('Expenses › Receipts lists the receipts, To review by default with counts
   });
 
   await step('AC1: a PDF receipt shows in an iframe on an inline URL (A8)', async () => {
-    await page.goto(`${BASE}/receipts`);
+    await page.goto(LIBRARY);
     await page.getByRole('link', { name: 'Open invoice-1182.pdf' }).click();
     const frame = page.locator('iframe.hp-receipt-pdf');
     await expect(frame).toHaveAttribute('src', new RegExp(`^${STORAGE}/library/.*disposition=inline`));
@@ -131,8 +124,8 @@ test('Upload a receipt with no expense: it lands in To review', { tag: '@portal.
   const grid = page.getByRole('list', { name: 'Documents' });
 
   await step('Open Expenses › Receipts', async () => {
-    await api.open(page, `${BASE}/receipts`);
-    await expect(grid.getByRole('listitem')).toHaveCount(2);
+    await api.open(page, LIBRARY);
+    await expect(grid.getByRole('listitem')).toHaveCount(3);
   });
 
   await step('AC2: a text file is refused before anything is sent', async () => {
@@ -152,9 +145,9 @@ test('Upload a receipt with no expense: it lands in To review', { tag: '@portal.
   });
 
   await step('AC2: it is under To review, and the count went up', async () => {
-    await expect(grid.getByRole('listitem')).toHaveCount(3);
+    await expect(grid.getByRole('listitem')).toHaveCount(4);
     await expect(page.getByText('1 document added to To review')).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: /^To review\s*3/ })).toBeVisible();
+    await expect(grid.locator('[data-status="to_review"]')).toHaveCount(3);
   });
 });
 
@@ -199,7 +192,7 @@ test('Review a receipt beside the prefilled form, use the vendor typeahead, and 
   const vendor = page.getByLabel('Supplier');
 
   await step('AC3: open a To-review receipt the phone read', async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     await page.getByRole('link', { name: 'Open shufersal.jpg' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Review document' })).toBeVisible();
     await expect(page.getByRole('img', { name: 'Document shufersal.jpg' })).toBeVisible();
@@ -238,7 +231,7 @@ test('Review a receipt beside the prefilled form, use the vendor typeahead, and 
     await pickCategory(page.getByLabel('Category'), 'Groceries');
     await page.getByRole('button', { name: 'Approve and file' }).click();
     await expect(page).toHaveURL(new RegExp(`${BASE}\\?view=receipts&layout=grid$`));
-    await expect(page.getByRole('heading', { name: 'Nothing to review' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Filed\s*3/ })).toHaveAttribute('aria-selected', 'true');
   });
 });
 
@@ -262,18 +255,16 @@ test('A filed receipt opens read-only with its expense, from a direct link', { t
 test('With the receipts library off there is no Receipts tab, and its link says so', { tag: '@portal.receipts.unavailable' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], categories: [groceries] });
 
-  await step('Open Expenses: the tab is Expenses only, and Events is in the ✦ menu', async () => {
+  await step('Open Expenses: the tab is Expenses only, and Events is in the sidebar', async () => {
     await api.open(page, BASE);
     const tabs = page.getByRole('navigation', { name: 'Expenses pages' });
     await expect(tabs.getByRole('link', { name: 'Events' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Special features' }).click();
-    await expect(page.getByRole('menuitem', { name: /^Events/ })).toBeVisible();
-    await page.keyboard.press('Escape');
+    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: /^Events/ })).toBeVisible();
     await expect(tabs.getByRole('link', { name: /^To review/ })).toHaveCount(0);
   });
 
   await step('Open the Receipts link directly: it lands on Receipts, with no To review', async () => {
-    await page.goto(`${BASE}/receipts`);
+    await page.goto(LIBRARY);
     const nav = page.getByRole('navigation', { name: 'Expenses pages' });
     await expect(nav.getByRole('link', { name: /^To review/ })).toHaveCount(0);
     await expect(nav.getByRole('link', { name: 'Documents' })).toHaveAttribute('aria-current', 'page');
@@ -309,9 +300,9 @@ test('Move a To-review receipt to another profile from its card', { tag: '@porta
   const grid = page.getByRole('list', { name: 'Documents' });
   const dialog = page.getByRole('dialog', { name: 'Move document' });
 
-  await step('Open Expenses › Receipts on Nour Studio: two to review', async () => {
-    await api.open(page, `${BASE}/receipts`);
-    await expect(grid.getByRole('listitem')).toHaveCount(2);
+  await step('Open Expenses › Receipts on Nour Studio: two to review and one filed', async () => {
+    await api.open(page, LIBRARY);
+    await expect(grid.getByRole('listitem')).toHaveCount(3);
   });
 
   await step("Open taxi.pdf's ⋯ and choose Move to profile…", async () => {
@@ -329,8 +320,8 @@ test('Move a To-review receipt to another profile from its card', { tag: '@porta
   await step('The card leaves Nour Studio, the count drops, and the toast says where it went', async () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Moved to Cedar Consulting')).toBeVisible();
-    await expect(grid.getByRole('listitem')).toHaveCount(1);
-    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: /To review\s*1/ })).toBeVisible();
+    await expect(grid.getByRole('listitem')).toHaveCount(2);
+    await expect(grid.locator('[data-status="to_review"]')).toHaveCount(1);
     const move = api.last('POST', /^\/v1\/receipts\/[^/]+\/move$/);
     expect(move?.body).toEqual({ profileId: OFFICE_B });
     expect(move?.headers['idempotency-key']).toBeTruthy();
@@ -368,7 +359,7 @@ test('A read-only profile is offered but can\'t be chosen; with every other prof
   const api = moveWorld({ othersLapsed: true });
 
   await step('Open Move on taxi.pdf', async () => {
-    await api.open(page, `${BASE}/receipts?move=${libraryReceipt(1).id}`);
+    await api.open(page, `${LIBRARY}&move=${libraryReceipt(1).id}`);
     await expect(page.getByRole('dialog', { name: 'Move document' })).toBeVisible();
   });
 
@@ -455,7 +446,7 @@ test('In Arabic on a 375 px phone, Move reads right to left and fills the screen
 
   await step('Open Receipts in Arabic on a 375 px wide screen and choose نقل إلى ملف آخر… on a card', async () => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await api.open(page, `${BASE}/receipts`, 'ar');
+    await api.open(page, LIBRARY, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await page.getByRole('button', { name: 'إجراءات أخرى لـ taxi.pdf' }).click();
     await page.getByRole('menuitem', { name: 'نقل إلى ملف آخر…' }).click();
@@ -489,7 +480,7 @@ test('On a firm, a receipt read with a 17 % rate opens the VAT row prefilled, an
   const vat = page.getByTestId('expense-vat');
 
   await step('Open the receipt the reader read at 17 %', async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     await page.getByRole('link', { name: 'Open shufersal.jpg' }).click();
     await expect(page.getByLabel('Amount')).toHaveValue('117.00');
   });
@@ -520,7 +511,7 @@ test('On a firm, a receipt that read a known vendor opens in its currency and VA
   const vat = page.getByTestId('expense-vat');
 
   await step('AC1: open the receipt that read only the vendor', async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     await page.getByRole('link', { name: 'Open bezeq.jpg' }).click();
     await expect(page.getByLabel('Supplier')).toHaveValue('Bezeq');
   });
@@ -550,7 +541,7 @@ test('A receipt from a known vendor opens with its last category filled in, unde
   const first = libraryReceipt(1).id;
 
   await step('Open a receipt from the vendor Egged, last filed under Travel', async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     await page.getByRole('link', { name: 'Open egged.jpg' }).click();
     await expect(page.getByLabel('Category')).toHaveValue(travel.name);
     await expect(page.getByText('Last used for this supplier')).toBeVisible();
@@ -566,7 +557,7 @@ test('A receipt from a known vendor opens with its last category filled in, unde
   });
 
   await step('Open a receipt from Egged in Arabic, choose another category', async () => {
-    await api.open(page, `${BASE}/receipts`, 'ar');
+    await api.open(page, LIBRARY, 'ar');
     await page.getByRole('link', { name: /egged-2\.jpg/ }).click();
     const category = page.getByLabel(/التصنيف/);
     await expect(category).toHaveValue(travel.name);
@@ -594,7 +585,7 @@ test('A receipt in a currency MTB3A doesn\'t take says so, and Approve is refuse
   const approve = new RegExp(`^/v1/receipts/${first}/approve$`);
 
   await step('Open a receipt the reader read in GBP', async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     await page.getByRole('link', { name: 'Open pret.jpg' }).click();
     await expect(page.getByLabel('Supplier')).toHaveValue('Pret');
   });
@@ -648,7 +639,7 @@ test('AI reading: Read on a half-empty receipt fills the gaps, marked to check, 
   const offer = page.getByRole('group', { name: 'Fill the gaps with AI' });
 
   await step('Open a receipt the OCR read only a date from', async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     await page.getByRole('link', { name: 'Open cafe.jpg' }).click();
     await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('24/10/2026');
     await expect(page.getByLabel('Supplier')).toHaveValue('');
@@ -674,7 +665,7 @@ test('AI reading: Read on a half-empty receipt fills the gaps, marked to check, 
 
   await step('Approve and file sends what the person saw, category included', async () => {
     await page.getByRole('button', { name: 'Approve and file' }).click();
-    await expect(page.getByRole('heading', { name: 'Nothing to review' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Filed/ })).toHaveAttribute('aria-selected', 'true');
     expect(api.last('POST', new RegExp(`^/v1/receipts/${first}/approve$`))?.body).toMatchObject({ vendor: 'Cafe Yafa', amount: '42.00', categoryId: groceries.id });
   });
 });
@@ -684,7 +675,7 @@ test('AI reading: Not now hides the offer, and Settings › Privacy & data has t
   const offer = page.getByRole('group', { name: 'Fill the gaps with AI' });
 
   await step('Open the half-empty receipt and press Not now', async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     await page.getByRole('link', { name: 'Open cafe.jpg' }).click();
     await offer.getByRole('button', { name: 'Not now' }).click();
     await expect(offer).toBeHidden();
@@ -721,7 +712,7 @@ test('AI reading: turning it on asks the agreement first; Agree and turn on reco
   const sheet = page.getByRole('complementary', { name: AGREEMENT });
 
   await step('Under You › App, turn on "Read receipts with AI"', async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     await openYou(page, 'privacy');
     await toggle.click();
   });
@@ -750,7 +741,7 @@ test('AI reading: Not now on the agreement leaves it off and sends nothing', { t
   const sheet = page.getByRole('complementary', { name: AGREEMENT });
 
   await step('Open the half-empty receipt and press Read', async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     await page.getByRole('link', { name: 'Open cafe.jpg' }).click();
     await offer.getByRole('button', { name: 'Read' }).click();
     await expect(sheet).toBeVisible();
@@ -776,7 +767,7 @@ test('AI reading: turning it off never asks and saves at once', { tag: '@portal.
   const toggle = page.getByRole('switch', { name: /Read receipts with AI/ });
 
   await step('Under Settings › Privacy & data, "Read receipts with AI" is on', async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     await openYou(page, 'privacy');
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
   });
@@ -803,7 +794,7 @@ test('AI reading: on Starter, the week\'s reads ran out: the fields stay empty, 
   const line = page.getByTestId('receipt-ai-limit');
 
   await step('Open the receipt the reader read only a date from', async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     await page.getByRole('link', { name: 'Open cafe.jpg' }).click();
     await expect(page.getByLabel('Supplier')).toHaveValue('');
   });
@@ -846,7 +837,7 @@ test("A card's ⋯ menu opens whole, past the card's edge, in English and in Ara
   const grid = page.getByRole('list', { name: 'Documents' });
 
   await step("Open Receipts and taxi.pdf's ⋯ menu", async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     await grid.getByRole('button', { name: 'More actions for taxi.pdf' }).click();
   });
 
@@ -860,7 +851,7 @@ test("A card's ⋯ menu opens whole, past the card's edge, in English and in Ara
 
   await step('In Arabic on a 375 px screen, the first card’s menu shows whole and stays on screen', async () => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await api.open(page, `${BASE}/receipts`, 'ar');
+    await api.open(page, LIBRARY, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await page.getByRole('button', { name: /^إجراءات أخرى لـ/ }).first().click();
     await expect(page.getByRole('menuitem', { name: 'نقل إلى ملف آخر…' })).toBeVisible();
@@ -916,7 +907,7 @@ test('Invoice date > Last month narrows the receipts to that month and the count
   await page.clock.setFixedTime(FILTER_DAY);
 
   await step('AC1: the Receipts page lists all four as a table, with a count', async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     await expect(page.locator('tbody tr')).toHaveCount(4);
     await expect(page.getByRole('status').filter({ hasText: 'documents' })).toHaveText('4 documents');
   });
@@ -944,7 +935,7 @@ test('Invoice date > Last month narrows the receipts to that month and the count
 test('Invoice date and Added apply together', { tag: '@portal.receipts.filter-two-dates' }, async ({ page, step }) => {
   const api = datedWorld();
   await page.clock.setFixedTime(FILTER_DAY);
-  await api.open(page, `${BASE}/receipts`);
+  await api.open(page, LIBRARY);
 
   await step('AC1: a custom Invoice date from September to October', async () => {
     await chip(page, 'Invoice date').click();
@@ -969,7 +960,7 @@ test('Invoice date and Added apply together', { tag: '@portal.receipts.filter-tw
 test('No date yet lists the undated receipts; an invoice range leaves them out', { tag: '@portal.receipts.filter-no-date' }, async ({ page, step }) => {
   const api = datedWorld();
   await page.clock.setFixedTime(FILTER_DAY);
-  await api.open(page, `${BASE}/receipts`);
+  await api.open(page, LIBRARY);
 
   await step('AC2: under an invoice range the undated receipt is not listed', async () => {
     await chip(page, 'Invoice date').click();
@@ -992,7 +983,7 @@ test('No date yet lists the undated receipts; an invoice range leaves them out',
 test('Sort by invoice date, newest or oldest, from the list header', { tag: '@portal.receipts.sort-invoice' }, async ({ page, step }) => {
   const api = datedWorld();
   await page.clock.setFixedTime(FILTER_DAY);
-  await api.open(page, `${BASE}/receipts`);
+  await api.open(page, LIBRARY);
   const header = page.getByRole('columnheader', { name: /Invoice date/ });
 
   await step('AC3: the header sorts newest first, undated last', async () => {
@@ -1015,7 +1006,7 @@ test('Desktop width shows the list, tablet width the grid, and there is no toggl
   await page.clock.setFixedTime(FILTER_DAY);
 
   await step('AC4: at 1280 px the receipts are a table with its columns, the added time on a 24-hour clock', async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     await expect(page.getByRole('table', { name: 'Documents' })).toBeVisible();
     for (const name of ['Invoice date', 'Added', 'Supplier', 'Amount', 'Status']) await expect(page.getByRole('columnheader', { name: new RegExp(name) })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Documents' })).toHaveCount(0);
@@ -1041,7 +1032,7 @@ test('Filters live in the URL: a link opens filtered, Back keeps them, Clear fil
   await page.clock.setFixedTime(FILTER_DAY);
 
   await step('AC5: a link with ?inv=lastMonth&sort=invoice_asc opens filtered and sorted', async () => {
-    await api.open(page, `${BASE}/receipts?inv=lastMonth&sort=invoice_asc`);
+    await api.open(page, `${LIBRARY}&inv=lastMonth&sort=invoice_asc`);
     await expect(page.getByRole('button', { name: 'Invoice date: November 2026' })).toBeVisible();
     await expect(page.locator('tbody tr')).toHaveCount(1);
     expect(api.last('GET', /^\/v1\/receipts$/)?.query.get('sort')).toBe('invoice_asc');
@@ -1069,7 +1060,7 @@ test('In Arabic at phone width the chips scroll in their row and the sheet picks
   await page.setViewportSize(PHONE);
 
   await step('AC8: the page opens in Arabic with its chips and no sideways scroll', async () => {
-    await api.open(page, `${BASE}/receipts`, 'ar');
+    await api.open(page, LIBRARY, 'ar');
     await expect(page.getByRole('button', { name: 'تاريخ الفاتورة', exact: true })).toBeVisible();
     await expect(page.getByRole('list', { name: 'المستندات' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -1111,14 +1102,14 @@ function bulkWorld(count: number, options: { readOnly?: boolean } = {}) {
     receipts: [...inRange, ...outside],
   });
 }
-const SEP_OCT = `${BASE}/receipts?invFrom=2026-09-01&invTo=2026-10-31`;
+const SEP_OCT = `${LIBRARY}&invFrom=2026-09-01&invTo=2026-10-31`;
 const checkbox = (page: Page, name: string) => page.getByRole('checkbox', { name: `Select ${name}` });
 const bar = (page: Page) => page.getByRole('region', { name: 'Selected documents' });
 
 test('Select three receipts and download them as one zip', { tag: '@portal.receipts.select-zip' }, async ({ page, step }) => {
   const api = datedWorld();
   await page.clock.setFixedTime(FILTER_DAY);
-  await api.open(page, `${BASE}/receipts`);
+  await api.open(page, LIBRARY);
 
   await step('AC1: the list has a checkbox column; the bar is not there yet', async () => {
     await expect(checkbox(page, 'sep-cafe.jpg')).toBeVisible();
@@ -1155,7 +1146,7 @@ test('Select three receipts and download them as one zip', { tag: '@portal.recei
 test('Click one receipt, Shift-click a later one: the range is selected', { tag: '@portal.receipts.select-range' }, async ({ page, step }) => {
   const api = datedWorld();
   await page.clock.setFixedTime(FILTER_DAY);
-  await api.open(page, `${BASE}/receipts`);
+  await api.open(page, LIBRARY);
   await expect(page.locator('tbody tr').nth(3)).toBeVisible();
   const first = (await rowNames(page))[0]!;
   const third = (await rowNames(page))[2]!;
@@ -1196,7 +1187,8 @@ test('Select the loaded receipts, then all that match the filters, and download 
     const { names } = await zipOf(download);
     expect(names.filter((n) => n.startsWith('receipts/'))).toHaveLength(30);
     const asked = api.last('POST', /^\/v1\/receipts\/zip-ticket$/)?.body as { filter?: Record<string, string> };
-    expect(asked.filter).toMatchObject({ invoiceFrom: '2026-09-01', invoiceTo: '2026-10-31', filingStatus: 'TO_REVIEW' });
+    expect(asked.filter).toMatchObject({ invoiceFrom: '2026-09-01', invoiceTo: '2026-10-31' });
+    expect(asked.filter).not.toHaveProperty('filingStatus');
   });
 
   await step('AC3: unpicking one falls back to the loaded receipts without it', async () => {
@@ -1258,7 +1250,7 @@ test('More than 200 matching: Select all leaves Download off and says the limit,
 test('A read-only viewer selects and downloads, with no write action', { tag: '@portal.receipts.select-read-only' }, async ({ page, step }) => {
   const api = bulkWorld(5, { readOnly: true });
   await page.clock.setFixedTime(FILTER_DAY);
-  await api.open(page, `${BASE}/receipts`);
+  await api.open(page, LIBRARY);
 
   await step('AC7: there is no Upload and no ⋯ menu, but the checkboxes are there', async () => {
     await expect(page.getByRole('button', { name: 'Upload document' })).toHaveCount(0);
@@ -1280,7 +1272,7 @@ test('In Arabic at phone width, Select enters selection and the bar downloads', 
   await page.setViewportSize(PHONE);
 
   await step('AC1: on touch the Select button is the way in; cards then show their checkboxes', async () => {
-    await api.open(page, `${BASE}/receipts`, 'ar');
+    await api.open(page, LIBRARY, 'ar');
     await page.getByRole('button', { name: 'تحديد', exact: true }).click();
     await expect(page.getByRole('checkbox', { name: 'حدّد r001.jpg' })).toBeVisible();
   });
@@ -1302,17 +1294,18 @@ test('In Arabic at phone width, Select enters selection and the bar downloads', 
   });
 });
 
-test('Expenses is one page: To review, Receipts (List and Grid) and the old addresses are views of it', { tag: '@portal.expenses.views' }, async ({ page, step }) => {
+test('Expenses is one page: Receipts (List and Grid) and the old addresses are views of it', { tag: '@portal.expenses.views' }, async ({ page, step }) => {
   await page.setViewportSize(GRID_VIEWPORT);
   const api = world();
   const chips = page.getByRole('navigation', { name: 'Expenses pages' });
 
-  await step('Open Expenses: it opens on To review with its count, and the chips are To review then Receipts', async () => {
+  await step('Open Expenses: it opens on the expenses list, with no To review chip (that is Waiting for you)', async () => {
     await api.open(page, BASE);
     await expect(page).toHaveURL(new RegExp(`${BASE}$`));
-    await expect(chips.getByRole('link').first()).toHaveText(/^To review\s*2/);
-    await expect(chips.getByRole('link', { name: /^To review/ })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByRole('list', { name: 'Documents' }).getByRole('listitem')).toHaveCount(2);
+    await expect(chips.getByRole('link').first()).toHaveText('Documents');
+    await expect(chips.getByRole('link').first()).toHaveAttribute('aria-current', 'page');
+    await expect(chips.getByRole('link', { name: /^To review/ })).toHaveCount(0);
+    await expect(page.getByRole('table', { name: 'Expenses' })).toContainText('₪212.00');
   });
 
   await step('Choose Receipts: the expenses list, then Grid: the gallery, then List again', async () => {
@@ -1342,7 +1335,7 @@ test('A category is added from the receipt review and the filed expense carries 
   const first = libraryReceipt(1).id;
 
   await step('Open the receipt and type a category that does not exist', async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     await page.getByRole('link', { name: 'Open shufersal.jpg' }).click();
     await page.getByRole('combobox', { name: 'Category' }).fill('Snacks');
     await page.getByRole('option', { name: 'New category «Snacks»' }).click();
@@ -1368,10 +1361,11 @@ test('The receipt review follows the supplier-first order with the customer behi
     receipts: [libraryReceipt(1, { filename: 'shufersal.jpg', mimeType: 'image/jpeg', suggested: phoneRead })],
   });
   await step('Open the receipt: Supplier comes before Category, the switch is off', async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     await page.getByRole('link', { name: 'Open shufersal.jpg' }).click();
-    const order = await page.locator('label.form-label').allTextContents();
-    expect(order.findIndex((t) => /Supplier/.test(t))).toBeLessThan(order.findIndex((t) => /Category/.test(t)));
+    const supplier = await page.getByLabel('Supplier').boundingBox();
+    const category = await page.getByRole('combobox', { name: /^Category/ }).boundingBox();
+    expect(supplier!.y).toBeLessThan(category!.y);
     await expect(page.getByRole('switch', { name: 'Assign to a customer' })).toHaveAttribute('aria-checked', 'false');
     await expect(page.getByLabel('Customer')).toHaveCount(0);
   });
@@ -1431,7 +1425,7 @@ test('Delete several To-review files from the selection bar, with one Undo; Sele
   });
 
   await step('select three and Delete: one toast with the count and Undo', async () => {
-    await api.open(page, `${BASE}/receipts`);
+    await api.open(page, LIBRARY);
     for (const n of [1, 2, 3]) await checkbox(page, `scan-${n}.jpg`).click();
     await bar(page).getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByText('3 deleted')).toBeVisible();
@@ -1447,7 +1441,7 @@ test('Delete several To-review files from the selection bar, with one Undo; Sele
 test('A zip the stream refuses sends the page back with the same receipts still selected', { tag: '@portal.receipts.zip-refused-keeps-selection' }, async ({ page, step }) => {
   const api = datedWorld();
   await page.clock.setFixedTime(FILTER_DAY);
-  await api.open(page, `${BASE}/receipts`);
+  await api.open(page, LIBRARY);
   const names = ['sep-cafe.jpg', 'oct-taxi.jpg', 'nov-bezeq.jpg'];
 
   await step('pick three and press Download zip: the stream refuses and the page comes back', async () => {
@@ -1489,7 +1483,7 @@ test('A card still being read turns from Reading… to its read on the gallery w
   };
 
   await step('open the gallery: the card says Reading…', async () => {
-    await api.open(page, `${BASE}/receipts`, 'en', { beforeGoto: reading });
+    await api.open(page, LIBRARY, 'en', { beforeGoto: reading });
     await expect(page.getByText('Reading…', { exact: true })).toBeVisible();
   });
 

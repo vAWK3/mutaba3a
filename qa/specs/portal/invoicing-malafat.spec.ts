@@ -15,6 +15,11 @@ const seeded = (role: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER', missing: Array<'addr
 const setupPath = `/p/${OFFICE_A}/profiles/${OFFICE_A}/invoicing`;
 const MALAFAT = 'https://haddad.malafat.app/**';
 
+// MUT-2217: after issuing, newly typed lines are offered for the price list; these flows are about the document, so Not now.
+test.beforeEach(async ({ page }) => {
+  await page.addLocatorHandler(page.getByTestId('save-for-next-skip'), (skip) => skip.click());
+});
+
 test("A Partner reads the managed setup and completes a missing address in MTB3A's Business details", { tag: '@portal.invoicing-malafat.setup-fix' }, async ({ page, step }) => {
   const api = seeded('OWNER', ['address']);
   let malafatOpened = false;

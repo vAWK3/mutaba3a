@@ -16,21 +16,22 @@ const CONNECTED = { plan: 'solo' as const, connected: true };
 const KNOWN = '245024664';
 
 const specialRow = (page: import('@playwright/test').Page) => page.getByRole('menuitem', { name: /Allocation number/ });
+const openNew = (page: import('@playwright/test').Page) => page.getByRole('button', { name: 'New', exact: true }).click();
 
 async function openCheck(page: import('@playwright/test').Page, api: FakeApi) {
   await api.open(page, `/p/${OFFICE_A}/expenses`);
-  await page.getByRole('button', { name: 'Special features' }).click();
+  await openNew(page);
   await specialRow(page).click();
   const drawer = page.getByRole('dialog', { name: 'Check an allocation number' });
   await expect(drawer).toBeVisible();
   return drawer;
 }
 
-test('The ✦ row opens Check an allocation number; a typed number answers and Add as expense opens the expense filled', { tag: '@portal.expenses.allocation-check-more' }, async ({ page, step }) => {
+test('The New row opens Check an allocation number; a typed number answers and Add as expense opens the expense filled', { tag: '@portal.expenses.allocation-check-more' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [PROFILE], categories: [office_], invoicing: 'ready', taxAuthority: CONNECTED });
   let drawer!: ReturnType<typeof page.getByRole>;
 
-  await step('Open the ✦ Special features menu and press Allocation number', async () => {
+  await step('Open New and press Allocation number', async () => {
     drawer = await openCheck(page, api);
   });
   await step('Type the number and press Check', async () => {
@@ -95,16 +96,16 @@ test('A scan that differs shows what does not match and asks which amount to kee
 test('Not connected, the row opens the Tax Authority step and the expense form has no Fill', { tag: '@portal.expenses.allocation-check-not-connected' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [PROFILE], categories: [office_], invoicing: 'ready', taxAuthority: { plan: 'solo', connected: false } });
 
-  await step('Open the ✦ Special features menu and press Allocation number', async () => {
+  await step('Open New and press Allocation number', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await page.getByRole('button', { name: 'Special features' }).click();
+    await openNew(page);
     await specialRow(page).click();
-    await expect(page).toHaveURL(/step=taxAuthority/);
+    await expect(page.getByRole('dialog').getByText('Tax Authority').first()).toBeVisible();
     await expect(page.getByRole('dialog', { name: 'Check an allocation number' })).toHaveCount(0);
   });
   await step('Open Record expense and type nine digits in the allocation number', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await page.getByRole('button', { name: 'Record expense' }).first().click();
+    await page.getByRole('button', { name: /^(Record|Add) expense$/ }).first().click();
     const drawer = page.getByRole('dialog', { name: 'Record expense' });
     await drawer.getByLabel('Currency').selectOption('ILS');
     await drawer.getByLabel('Allocation number').fill(KNOWN);
@@ -118,7 +119,7 @@ test('Fill puts the reported supplier, date, amount and VAT into the empty field
 
   await step('Open Record expense on an ILS expense', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await page.getByRole('button', { name: 'Record expense' }).first().click();
+    await page.getByRole('button', { name: /^(Record|Add) expense$/ }).first().click();
     await drawer.getByLabel('Currency').selectOption('ILS');
   });
   await step('Type the number in the allocation number and press Fill', async () => {
@@ -138,7 +139,7 @@ test('A number the Tax Authority does not know says Couldn\'t check, and saving 
 
   await step('Open Record expense on an ILS expense', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await page.getByRole('button', { name: 'Record expense' }).first().click();
+    await page.getByRole('button', { name: /^(Record|Add) expense$/ }).first().click();
     await drawer.getByLabel('Currency').selectOption('ILS');
   });
   await step('Type 111111111 in the allocation number and press Fill', async () => {

@@ -84,13 +84,18 @@ test('An accountant sees who is waiting on the desk and confirms a client\'s per
     await expect(rowOf(page, 'Café Nour')).toHaveCount(0);
   });
 
-  await step('Open the client\'s VAT drawer and confirm', async () => {
-    await rowOf(page, 'Bakery').getByRole('button', { name: 'VAT period: Bakery' }).click();
-    const drawer = page.getByRole('dialog', { name: 'Bakery' });
-    await expect(drawer.getByText('Ready')).toBeVisible();
-    await drawer.getByRole('button', { name: 'Confirm' }).click();
-    await expect(drawer.getByText('Filed')).toBeVisible();
-    await expect(drawer.getByRole('button', { name: 'Confirm' })).toHaveCount(0);
+  await step('Open the client\'s book from the status and confirm', async () => {
+    await rowOf(page, 'Bakery').getByRole('link', { name: 'VAT period: Bakery' }).click();
+    const strip = page.getByTestId('client-period-strip');
+    await expect(strip.getByText('Ready')).toBeVisible();
+    await strip.getByRole('button', { name: /^Confirm/ }).click();
+    await expect(strip.getByText('Filed')).toBeVisible();
+    await page.getByTestId('client-book-band').getByRole('link', { name: 'Clients, as you left them' }).click();
+    await page.getByRole('group', { name: 'Status' }).getByRole('button', { name: /^Filed/ }).click();
+    await expect(rowOf(page, 'Bakery')).toContainText('Filed');
+    await rowOf(page, 'Bakery').getByRole('link', { name: 'VAT period: Bakery' }).click();
+    await expect(strip.getByText('Filed')).toBeVisible();
+    await expect(strip.getByRole('button', { name: /^Confirm/ })).toHaveCount(0);
     const [post] = api.calls('POST', `/v1/clients/${CARD_PROFILE}/vat-periods/${KEY}/review`);
     expect(post?.body).toEqual({ decision: 'CONFIRMED' });
   });
@@ -156,7 +161,7 @@ test('A client sees what the accountant did with the period: more needed with th
 /** MUT-1323: the detailed VAT report (PCN874) on the owner's Download a period, for the VAT period that ended. */
 test('The owner downloads the detailed VAT report of the VAT period that ended', { tag: '@portal.vat-period.vat-detailed-download' }, async ({ page, step, analytics }) => {
   const OCTOBER = { key: '2026-M10', from: '2026-10', to: '2026-10' };
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), office(OFFICE_B, 'Studio')], accountants: { [OFFICE_B]: [] }, periodDownloads: true, vatDetailed: OCTOBER, usageConsent: {} });
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), office(OFFICE_B, 'Studio')], accountants: { [OFFICE_B]: [] }, periodDownloads: true, vatDetailed: OCTOBER, usageConsent: {}, moments: true });
   const section = page.locator('section', { has: page.getByRole('heading', { name: 'Download a period' }) }).last();
 
   await step('Open Sharing on a company whose period status names October as the ended VAT period', async () => {

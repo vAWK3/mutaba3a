@@ -31,6 +31,8 @@ const world = (docs: StubIssuedSeed[] = DOCS) =>
 
 const rows = (page: import('@playwright/test').Page) => page.getByTestId('issued-row');
 const numbers = async (page: import('@playwright/test').Page) => (await rows(page).locator('a.hp-issued-doc').allInnerTexts()).map((t) => t.trim().replace(/^.*?(\d{4})$/, '$1'));
+/** Income of the new navigation: one row per document, with its own tick. */
+const incomeRows = (page: import('@playwright/test').Page) => page.getByTestId('income-row');
 const chip = (page: import('@playwright/test').Page, name: string) => page.getByTestId(`issued-chip-${name}`);
 
 test('the state chips carry their counts and narrow the list; Not sent combines with any of them', { tag: '@portal.documents-list.chips' }, async ({ page, step }) => {
@@ -181,17 +183,17 @@ test('a document opens beside the list, with previous and next, and the list kee
 test('select documents and send them together; the plan names what is skipped and what was sent before', { tag: '@portal.documents-list.bulk-send' }, async ({ page, step }) => {
   const api = world();
   await page.clock.setFixedTime(DAY);
-  const row = (n: string) => rows(page).filter({ hasText: n });
+  const row = (n: string) => incomeRows(page).filter({ hasText: n });
 
   await step('Open Documents with document sending on', async () => {
     await api.open(page, LIST);
-    await expect(rows(page)).toHaveCount(6);
+    await expect(incomeRows(page)).toHaveCount(5);
   });
 
   await step('Tick three documents: one never sent, one sent before, one whose client has no email', async () => {
-    await row('1007').getByTestId('issued-check').click();
-    await row('1006').getByTestId('issued-check').click();
-    await row('1005').getByTestId('issued-check').click();
+    await row('1007').getByTestId('income-pick').check();
+    await row('1006').getByTestId('income-pick').check();
+    await row('1005').getByTestId('income-pick').check();
     const bar = page.getByTestId('issued-selbar');
     await expect(bar).toContainText('3 selected');
     await expect(bar.getByTestId('issued-download')).toBeVisible();
@@ -213,17 +215,17 @@ test('select documents and send them together; the plan names what is skipped an
     await expect(page.getByTestId('bulk-result')).toContainText('2 sent');
     await expect(page.getByTestId('bulk-result')).toContainText('1 skipped');
     await page.getByTestId('bulk-show-skipped').click();
-    await expect(page.getByTestId('issued-skipped-chip')).toContainText('Skipped · 1');
-    await expect(rows(page)).toHaveCount(1);
-    await expect(rows(page).first()).toContainText('1005');
-    await expect(page.getByTestId('issued-skip-reason')).toHaveText('No email');
-    await expect(page.getByTestId('issued-selbar')).toBeHidden();
+    await expect(page.getByTestId('issued-selbar')).toContainText('1 selected');
+    await expect(row('1005').getByTestId('income-pick')).toBeChecked();
   });
 
-  await step('Clear the skipped view: the sent documents now read Sent', async () => {
-    await page.getByTestId('issued-skipped-chip').getByRole('button').click();
-    await expect(rows(page)).toHaveCount(6);
-    await expect(row('1007').getByTestId('issued-delivery')).toHaveText('Sent');
+  await step('Press Not sent: only the one left out is still unsent', async () => {
+    await page.getByTestId('income-filter-not-sent').click();
+    // What was never sent: the one left out, and the cancelled 1002; the two that went are gone from here
+    await expect(incomeRows(page)).toHaveCount(2);
+    await expect(row('1005')).toHaveCount(1);
+    await expect(row('1007')).toHaveCount(0);
+    await expect(row('1006')).toHaveCount(0);
     expect(api.bulkSends.filter((s) => !s.dryRun)).toHaveLength(1);
   });
 });
@@ -234,20 +236,20 @@ test('download the selected documents as one zip, or every document the list hol
 
   await step('Open Documents', async () => {
     await api.open(page, LIST);
-    await expect(rows(page)).toHaveCount(6);
+    await expect(incomeRows(page)).toHaveCount(5);
   });
 
   await step('Tick the first row and choose Download', async () => {
-    await rows(page).first().getByTestId('issued-check').click();
+    await incomeRows(page).first().getByTestId('income-pick').check();
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('issued-download').click()]);
     expect(download.suggestedFilename()).toBe('mtb3a-documents-1.zip');
   });
 
   await step('Tick all documents and choose Download', async () => {
-    await page.getByTestId('issued-check-all').click();
-    await expect(page.getByTestId('issued-selbar')).toContainText('6 selected');
+    await page.getByTestId('income-pick-all').click();
+    await expect(page.getByTestId('issued-selbar')).toContainText('5 selected');
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('issued-download').click()]);
-    expect(download.suggestedFilename()).toBe('mtb3a-documents-6.zip');
+    expect(download.suggestedFilename()).toBe('mtb3a-documents-5.zip');
   });
 });
 

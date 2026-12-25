@@ -19,6 +19,10 @@ const C1 = customer(0).id;
 const office_ = category(1, 'Office supplies');
 const travel = category(2, 'Travel');
 
+/** A business with bills reads Expenses as one list of rows with Add expense; everyone else keeps the table and Record expense. */
+const ADD_EXPENSE = /^(Record|Add) expense$/;
+const documentRow = (page: Page, text: RegExp) => page.getByTestId('expense-document-row').filter({ hasText: text });
+
 /**
  * Save an expense on `profile` and open its save confirmation (MUT-628, replacing MUT-338's saved notice: the tone of the
  * confirmation is the profile's, BUSINESS without the firm switch plays like PERSONAL, MUT-338 comment 12272).
@@ -29,7 +33,7 @@ async function saveExpenseAndOpenMoment(page: Page, step: Step, profile: StubPro
 
   await step('Open Expenses and add a new expense', async () => {
     await api.open(page, `/p/${profile.id}/expenses`);
-    await page.getByRole('button', { name: 'Record expense' }).first().click();
+    await page.getByRole('button', { name: ADD_EXPENSE }).first().click();
     await expect(drawer).toBeVisible();
   });
 
@@ -84,6 +88,11 @@ test('Record an expense: the drawer says what is missing, a currency’s own dec
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, categories: [office_, travel] });
   const drawer = page.getByRole('dialog', { name: 'Record expense' });
 
+  const assignCustomer = async () => {
+    const toggle = drawer.getByRole('switch', { name: 'Assign to a customer' });
+    if ((await toggle.count()) > 0 && !(await toggle.isChecked())) await toggle.click();
+  };
+
   await step('Open Expenses: nothing yet', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
     await expect(page.getByRole('heading', { name: 'No expenses recorded on this profile yet' })).toBeVisible();
@@ -114,7 +123,8 @@ test('Record an expense: the drawer says what is missing, a currency’s own dec
   await step('Add a title, a vendor and Client 1, then save', async () => {
     await drawer.getByLabel('Title').fill('Printer paper');
     await drawer.getByLabel('Supplier').fill('Office Depot');
-    await drawer.getByLabel('Client', { exact: true }).fill('Client 1');
+    await assignCustomer();
+    await drawer.getByRole('combobox', { name: 'Customer' }).fill('Client 1');
     await drawer.getByRole('listbox').getByRole('option', { name: 'Client 1', exact: true }).click();
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer).toHaveCount(0);
@@ -143,27 +153,28 @@ test('Record an expense: the drawer says what is missing, a currency’s own dec
   });
 
   const pickClient1AndAddMatter = async (name: string) => {
-    await drawer.getByLabel('Client', { exact: true }).fill('Client 1');
+    await assignCustomer();
+    await drawer.getByRole('combobox', { name: 'Customer' }).fill('Client 1');
     await drawer.getByRole('listbox').getByRole('option', { name: 'Client 1', exact: true }).click();
-    await drawer.getByLabel('Matter').fill(name);
-    await drawer.getByRole('option', { name: new RegExp(`Add matter.*${name}`) }).click();
-    await expect(drawer.getByLabel('Matter')).toHaveValue(name);
+    await drawer.getByRole('combobox', { name: 'Project' }).fill(name);
+    await drawer.getByRole('option', { name: new RegExp(`New project.*${name}`) }).click();
+    await expect(drawer.getByRole('combobox', { name: 'Project' })).toHaveValue(name);
   };
 
-  await step('AC2 (MUT-319): Record another, pick Client 1 and Add matter: the matter is made in ILS', async () => {
+  await step('AC2 (MUT-319): Record another, pick Client 1 and Add matter: the matter is made under that client', async () => {
     await page.getByRole('button', { name: 'Record expense' }).first().click();
     await expect(drawer.getByLabel('Currency')).toHaveValue('ILS');
     await pickClient1AndAddMatter('Lease dispute');
-    expect(api.last('POST', /^\/v1\/projects$/)?.body).toEqual({ customerId: C1, name: 'Lease dispute', currency: 'ILS' });
+    expect(api.last('POST', /^\/v1\/projects$/)?.body).toEqual({ customerId: C1, name: 'Lease dispute' });
     await drawer.getByRole('button', { name: 'Cancel' }).click();
     await expect(drawer).toHaveCount(0);
   });
 
-  await step('AC2 (MUT-319): Change the drawer to EUR first, then Add matter: that matter is made in EUR', async () => {
+  await step('AC2 (MUT-319): Change the drawer to EUR first, then Add matter: it takes no currency either', async () => {
     await page.getByRole('button', { name: 'Record expense' }).first().click();
     await drawer.getByLabel('Currency').selectOption('EUR');
     await pickClient1AndAddMatter('Appeal');
-    expect(api.last('POST', /^\/v1\/projects$/)?.body).toEqual({ customerId: C1, name: 'Appeal', currency: 'EUR' });
+    expect(api.last('POST', /^\/v1\/projects$/)?.body).toEqual({ customerId: C1, name: 'Appeal' });
     await drawer.getByRole('button', { name: 'Cancel' }).click();
     await expect(drawer).toHaveCount(0);
   });
@@ -570,15 +581,15 @@ test('An expense saved with a category, a client and a matter shows all three in
 
   await step('Open the expense', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await page.getByRole('table', { name: 'Expenses' }).getByRole('row', { name: /Court filing fee/ }).click();
+    await documentRow(page, /Court filing fee/).click();
     await expect(drawer).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`expense=${filing.id}`));
   });
 
   await step('The drawer shows category, client and matter', async () => {
-    await expect(drawer.getByLabel('Category').locator('option:checked')).toHaveText('Travel');
-    await expect(drawer.getByLabel('Client')).toHaveValue('Client 1');
-    await expect(drawer.getByLabel('Matter')).toHaveValue('Haddad v. Levi');
+    await expect(drawer.getByRole('combobox', { name: /^Category/ })).toHaveValue('Travel');
+    await expect(drawer.getByRole('combobox', { name: 'Customer' })).toHaveValue('Client 1');
+    await expect(drawer.getByRole('combobox', { name: 'Project' })).toHaveValue('Haddad v. Levi');
   });
 });
 
@@ -848,7 +859,7 @@ test('A firm records an expense with VAT: Standard 17 % on 117 previews and save
 
   await step('AC2: an expense saved before VAT existed opens reading "No VAT recorded"', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await page.getByRole('table', { name: 'Expenses' }).getByRole('row', { name: /Old printer ink/ }).click();
+    await documentRow(page, /Old printer ink/).click();
     const edit = page.getByRole('dialog', { name: 'Edit expense' });
     await expect(edit.getByTestId('expense-vat-summary')).toHaveText('No VAT recorded');
     await edit.getByRole('button', { name: 'Cancel' }).click();
@@ -856,7 +867,7 @@ test('A firm records an expense with VAT: Standard 17 % on 117 previews and save
   });
 
   await step('Open Record expense on a firm profile: the VAT row reads "No VAT recorded"', async () => {
-    await page.getByRole('button', { name: 'Record expense' }).first().click();
+    await page.getByRole('button', { name: ADD_EXPENSE }).first().click();
     await drawer.getByLabel('Amount').fill('117');
     await pickCategory(drawer.getByLabel('Category'), 'Office supplies');
     await expect(vat.getByTestId('expense-vat-summary')).toHaveText('No VAT recorded');
@@ -877,7 +888,7 @@ test('A firm records an expense with VAT: Standard 17 % on 117 previews and save
   });
 
   await step('Reopen it: the row reads VAT 17% with 17.00, and net 100.00 when opened', async () => {
-    await page.getByRole('table', { name: 'Expenses' }).getByRole('row', { name: /117/ }).click();
+    await documentRow(page, /117/).click();
     const edit = page.getByRole('dialog', { name: 'Edit expense' }).getByTestId('expense-vat');
     await expect(edit.getByTestId('expense-vat-summary')).toContainText('VAT 17%');
     await expect(edit.getByTestId('expense-vat-summary')).toContainText('17.00');
@@ -889,12 +900,11 @@ test('A firm records an expense with VAT: Standard 17 % on 117 previews and save
 test('A firm\'s ₪5,000+ ILS expense with VAT and no allocation number is flagged; adding the number clears it (MUT-557)', { tag: '@portal.expenses.allocation-number' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), firm: true, role: 'OWNER' }], categories: [office_, travel] });
   const drawer = page.getByRole('dialog', { name: 'Record expense' });
-  const table = page.getByRole('table', { name: 'Expenses' });
-  const row = table.getByRole('row', { name: /7,080/ });
+  const row = documentRow(page, /7,080/);
 
   await step('Record an ILS expense of 7,080 with Standard VAT at 18 %', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await page.getByRole('button', { name: 'Record expense' }).first().click();
+    await page.getByRole('button', { name: ADD_EXPENSE }).first().click();
     await drawer.getByLabel('Currency').selectOption('ILS');
     await drawer.getByLabel('Amount').fill('7080');
     await pickCategory(drawer.getByLabel('Category'), 'Office supplies');
@@ -960,7 +970,7 @@ test('On a firm, picking a vendor fills its last currency and VAT; a typed amoun
 
   await step('Save an expense from Bezeq in EUR at Standard 16 %', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await page.getByRole('button', { name: 'Record expense' }).first().click();
+    await page.getByRole('button', { name: ADD_EXPENSE }).first().click();
     await drawer.getByLabel('Supplier').fill('Bezeq');
     await drawer.getByLabel(/^Currency/).selectOption('EUR');
     await drawer.getByLabel('Amount').fill('116');
@@ -973,7 +983,7 @@ test('On a firm, picking a vendor fills its last currency and VAT; a typed amoun
   });
 
   await step('Record another and pick Bezeq first: EUR and VAT 16% fill', async () => {
-    await page.getByRole('button', { name: 'Record expense' }).first().click();
+    await page.getByRole('button', { name: ADD_EXPENSE }).first().click();
     await pick('Bezeq');
     await expect(drawer.getByLabel(/^Currency/)).toHaveValue('EUR');
     await expect(vat.getByTestId('expense-vat-summary')).toContainText('VAT 16%');
@@ -988,7 +998,7 @@ test('On a firm, picking a vendor fills its last currency and VAT; a typed amoun
   });
 
   await step('With an amount typed first, picking Bezeq keeps the currency and fills only the VAT', async () => {
-    await page.getByRole('button', { name: 'Record expense' }).first().click();
+    await page.getByRole('button', { name: ADD_EXPENSE }).first().click();
     await drawer.getByLabel('Amount').click(); // the fixture chooses Type it when the ways step blocks it
     const before = await drawer.getByLabel(/^Currency/).inputValue();
     await drawer.getByLabel('Amount').fill('20');
@@ -1098,17 +1108,24 @@ test('Bills and Needs receipt narrow by Supplier and Date, kept in the address',
   const today = todayInJerusalem();
   const first = stubBill(1, today);
   const second = { ...stubBill(2, today), vendor: 'Bezeq' };
-  const api = new FakeApi({ profiles: [business], bills: [first, second] });
+  // One expense with no receipt, so Needs receipt is one of the pages.
+  const api = await documentWorld([backed(9, 'Corner cafe', '30.00', false)], { profiles: [business], bills: [first, second] });
 
-  await step('Open Bills with two open bills from two suppliers', async () => {
+  const rows = page.locator('[data-testid="expense-document-row"][data-source="bill"]');
+  await api.stub('**/v1/suppliers/overview*', (route) =>
+    route.fulfill({ json: { items: [first, second].map((b) => ({ vendorId: b.vendorId, name: b.vendor, openAmounts: [], overdueCount: 0, lastActivityOn: today })), nextCursor: null } }),
+  );
+
+  await step('Open To pay with two open bills from two suppliers', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses?view=bills`);
-    await expect(page.getByRole('table', { name: 'Bills' }).getByRole('row')).toHaveCount(3);
+    await expect(rows).toHaveCount(2);
   });
 
   await step('Choose one Supplier', async () => {
-    await page.getByLabel('Supplier').selectOption('Bezeq');
-    await expect(page).toHaveURL(/supplier=Bezeq/);
-    await expect(page.getByRole('table', { name: 'Bills' }).getByRole('row')).toHaveCount(2);
+    await page.getByLabel('Supplier').selectOption({ label: 'Bezeq' });
+    await expect(page).toHaveURL(new RegExp(`vendorId=${second.vendorId}`));
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText('Bezeq');
   });
 
   await step('Open Needs receipt with a Date range ending in the year 2000', async () => {
@@ -1172,7 +1189,7 @@ test('Log expense answered Not paid yet becomes a bill due in 30 days', { tag: '
   });
   await step('Open Bills', async () => {
     await page.goto(`/p/${OFFICE_A}/expenses?view=bills`);
-    await expect(page.getByRole('table', { name: 'Bills' }).getByRole('row').filter({ hasText: 'Bezeq' })).toContainText('₪230.00');
+    await expect(page.locator('[data-testid="expense-document-row"][data-source="bill"]').filter({ hasText: 'Bezeq' })).toContainText('₪230.00');
   });
 });
 
@@ -1201,7 +1218,7 @@ const creditDrawer = (page: Page) => page.getByRole('dialog', { name: CREDIT_PAR
 const billsAt = `/p/${REVIEW_PROFILE}/expenses?view=bills&bill=${CREDIT_BILL}`;
 
 test('A credit note is applied to the bill it names from the To review drawer, and Undo takes it back', { tag: '@portal.expenses.credit-note-apply' }, async ({ page, step }) => {
-  const api = new ReviewApi({ credits: true });
+  const api = new ReviewApi({ nav: true, credits: true });
   await step('Open To review and the credit note', async () => {
     await api.open(page, REVIEW);
     await page.getByRole('button', { name: new RegExp(CREDIT_PARTY) }).click();
@@ -1230,7 +1247,7 @@ test('A credit note is applied to the bill it names from the To review drawer, a
 });
 
 test('A credit note kept on the supplier is applied later from the supplier\'s bill', { tag: '@portal.expenses.credit-note-keep-open' }, async ({ page, step }) => {
-  const api = new ReviewApi({ credits: true });
+  const api = new ReviewApi({ nav: true, credits: true });
   await step('Open the credit note and keep it as credit', async () => {
     await api.open(page, REVIEW);
     await page.getByRole('button', { name: new RegExp(CREDIT_PARTY) }).click();
@@ -1261,7 +1278,7 @@ test('A credit note kept on the supplier is applied later from the supplier\'s b
 
 /** MUT-1826 (MUT-1809 follow-up, pick A): part applied stays in To review, "Other bill…", and the supplier asked first. */
 test('A credit note applied in part stays in To review with what is left; the rest goes to another bill', { tag: '@portal.expenses.credit-note-partial-apply' }, async ({ page, step }) => {
-  const api = new ReviewApi({ credits: true, otherBill: true });
+  const api = new ReviewApi({ nav: true, credits: true, otherBill: true });
   await step('Open the credit note and apply part of it to the bill it names', async () => {
     await api.open(page, REVIEW);
     await page.getByRole('button', { name: new RegExp(CREDIT_PARTY) }).click();
@@ -1288,7 +1305,7 @@ test('A credit note applied in part stays in To review with what is left; the re
 });
 
 test('A credit note whose read lacks the supplier asks for it first', { tag: '@portal.expenses.credit-note-ask-supplier' }, async ({ page, step }) => {
-  const api = new ReviewApi({ credits: true, askSupplier: true });
+  const api = new ReviewApi({ nav: true, credits: true, askSupplier: true });
   await step('Open the credit note: it asks for the supplier and offers no bill yet', async () => {
     await api.open(page, REVIEW);
     await page.getByRole('button', { name: new RegExp(CREDIT_PARTY) }).click();
@@ -1548,7 +1565,7 @@ async function documentWorld(expenses: Backed[], extra: Partial<FakeApiSeed> = {
 }
 const expensePages = (page: Page) => page.getByRole('navigation', { name: 'Expenses pages' });
 
-test('A business profile’s Expenses keeps the documented ones; the rest wait in Needs receipt', { tag: '@portal.expenses.document-first' }, async ({ page, step }) => {
+test('A business profile’s Expenses marks the ones with no receipt, which also wait in Needs receipt', { tag: '@portal.expenses.document-first' }, async ({ page, step }) => {
   const documented = backed(1, 'Paz fuel', '120.00', true);
   const bare = backed(2, 'Corner cafe', '30.00', false);
   const personal: StubProfile = { ...office(OFFICE_B, 'Home'), type: 'PERSONAL' };
@@ -1557,9 +1574,9 @@ test('A business profile’s Expenses keeps the documented ones; the rest wait i
 
   await step('Record one expense with a receipt and one without, then open Expenses › Documents', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await expect(rows).toHaveCount(1);
-    await expect(rows).toContainText('Paz fuel');
-    expect(api.last('GET', /^\/v1\/expenses$/)?.query.get('receipt')).toBe('with');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.filter({ hasText: 'Paz fuel' }).getByTestId('expense-document-mark')).toHaveCount(0);
+    await expect(rows.filter({ hasText: 'Corner cafe' }).getByTestId('expense-document-mark')).toHaveAttribute('data-mark', 'NEEDS_RECEIPT');
   });
   await step('Open Needs receipt: only the one without a receipt is listed', async () => {
     await expensePages(page).getByRole('link', { name: /Needs receipt/ }).click();

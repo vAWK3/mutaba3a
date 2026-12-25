@@ -89,7 +89,7 @@ export class ReviewApi {
     }
     if (options.claude) {
       this.items.push({
-        id: `entry:${uuid(5)}`, source: 'CLAUDE', kind: 'ENTRY', direction: 'OUT', profileId: PROFILE,
+        id: `inbox:${uuid(5)}`, source: 'CLAUDE', kind: 'ENTRY', direction: 'OUT', profileId: PROFILE,
         read: { party: CLAUDE_PARTY, amountMinor: '18000', currency: 'ILS', date: '2026-12-05' }, readState: 'READ', missing: [], alsoIn: null, rows: null,
         expiresOn: null, arrivedAt: STAMP, opens: { kind: 'INBOX_ENTRY', id: uuid(5) }, documentKind: null, version: 1,
       } as Item);

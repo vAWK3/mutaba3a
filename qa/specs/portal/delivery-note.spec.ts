@@ -13,6 +13,11 @@ const WORLD = {
 };
 const NOTE = { docType: 'DELIVERY_NOTE' as const, number: 1, customerId: C1, customerName: 'Northwind Labs', gross: '0.00', documentDate: new Date().toISOString().slice(0, 10), note: { lines: [{ description: 'Awassi sheep', quantity: '12', unit: 'head' }], exitTime: '05:40' } };
 
+// MUT-2217: after issuing, newly typed lines are offered for the price list; these flows are about the document, so Not now.
+test.beforeEach(async ({ page }) => {
+  await page.addLocatorHandler(page.getByTestId('save-for-next-skip'), (skip) => skip.click());
+});
+
 test('The owner turns the Delivery notes switch off and the drawer follows', { tag: '@portal.delivery-note.switch-owner' }, async ({ page, step }) => {
   const api = new FakeApi({ ...WORLD, documentTypes: { offer: 'CHIP' } });
 
@@ -138,13 +143,15 @@ test('Delivery notes in the documents list and on the client page', { tag: '@por
   const api = new FakeApi({ ...WORLD, documentTypes: { offer: 'CHIP' }, issuedDocs: { [OFFICE_A]: [NOTE] }, extraFeatures: ['issue_first', 'document_actions'], customerSummaries: [customerSummary(C1, { currency: 'ILS', outstanding: '0.00', overdue: '0.00', lastPaymentOn: null, status: 'UP_TO_DATE', matters: [] })] });
 
   await step('Open the documents list of a business that issued delivery notes', async () => {
-    await api.open(page, `/p/${OFFICE_A}/owed?view=documents`);
-    await expect(page.getByTestId('issued-chip-notes')).toBeVisible();
+    await api.open(page, `/p/${OFFICE_A}/owed`);
+    await expect(page.getByTestId('income-row').filter({ hasText: 'Delivery note 200-0001' })).toContainText('not invoiced yet');
   });
 
-  await step('Choose the Delivery notes chip', async () => {
-    await page.getByTestId('issued-chip-notes').click();
-    await expect(page.getByTestId('issued-quantities').first()).toContainText('12 head');
+  await step('Choose the Delivery note type', async () => {
+    // the list names no quantities any more; the note's own page does (@portal.delivery-note.note-page-actions)
+    await page.getByRole('combobox', { name: 'Type' }).selectOption('DELIVERY_NOTE');
+    await expect(page.getByTestId('income-row')).toHaveCount(1);
+    await expect(page.getByTestId('income-row')).toContainText('Delivery note 200-0001');
   });
 
   await step("Open the client's page", async () => {

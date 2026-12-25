@@ -14,15 +14,15 @@ test('A Partner adds Owed on a Malafat firm; it must name a matter', { tag: '@po
   await step('Open the Owed list as a Partner and choose Add income', async () => {
     await api.open(page, `/p/${FIRM}/receivables`);
     await page.locator('[data-income-add]').click();
-    await expect(drawer.getByRole('radio', { name: 'Received' })).toBeVisible();
-    await expect(drawer.getByRole('radio', { name: 'Owed' })).toBeVisible();
+    await expect(drawer.getByRole('radio', { name: 'Collected' })).toBeVisible();
+    await expect(drawer.getByRole('radio', { name: 'To collect' })).toBeVisible();
   });
 
   await step('Choose Owed and save without a matter', async () => {
-    await drawer.getByRole('radio', { name: 'Owed' }).click();
+    await drawer.getByRole('radio', { name: 'To collect' }).click();
     await drawer.getByLabel('Amount').fill('500');
     await drawer.getByRole('button', { name: 'Save income' }).click();
-    await expect(drawer.getByText('Choose the matter')).toBeVisible();
+    await expect(drawer.getByText('Choose the project')).toBeVisible();
   });
   expect(api.calls('POST', /^\/v1\/income$/)).toHaveLength(0);
 });

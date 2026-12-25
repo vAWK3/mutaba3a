@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, receivable } from '../../support/portalApi';
@@ -13,13 +14,20 @@ const api = (clientPreference: string, extra: Partial<ConstructorParameters<type
   new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, clientPreference, invoicing: 'ready', ...extra });
 const settleBodies = (fake: FakeApi) => fake.calls('POST', /\/settle(-and-issue)?$/).map((c) => c.body as Record<string, unknown>);
 
+/** Income of the new navigation is one list: a row opens its drawer, and Record payment is in it. */
+const openRow = (page: Page, index = 0) => page.getByTestId('income-row').filter({ hasText: 'Client 1' }).nth(index).locator('button.hp-idoc-row').click();
+async function recordPayment(page: Page, index = 0) {
+  await openRow(page, index);
+  await page.getByTestId('record-payment-open').click();
+}
+
 test('Settling an owed of an On payment client with the control on issues its document, and the card shows it', { tag: '@portal.income-next-step.dwp-settle' }, async ({ page, step }) => {
   const fake = api('ON_PAYMENT', { receivables: [OWED(1, '3400.00')] });
   const drawer = page.getByRole('dialog', { name: /Record payment/ });
 
   await step("Open Owed and choose Record payment for Rami's 3,400 owed", async () => {
     await fake.open(page, `/p/${OFFICE_A}/receivables`);
-    await page.getByRole('button', { name: /^Record payment for Client 1/ }).click();
+    await recordPayment(page);
     await expect(drawer).toBeVisible();
   });
   await step('Leave "Issue a tax invoice/receipt for this payment" on and record the payment', async () => {
@@ -42,7 +50,7 @@ test('Settling an owed that has a transaction invoice issues the tax invoice/rec
 
   await step('Open Owed and choose Record payment for the owed that has a transaction invoice, of a Transaction invoice first client', async () => {
     await fake.open(page, `/p/${OFFICE_A}/receivables`);
-    await page.getByRole('button', { name: /^Record payment for Client 1/ }).click();
+    await recordPayment(page);
     await expect(drawer).toBeVisible();
   });
   await step('Record the payment', async () => {
@@ -57,7 +65,7 @@ test('Settling a dollar owed with no transaction invoice offers the document; La
   const fake = api('PAYMENT_REQUEST_FIRST', { receivables: [OWED(1, '2000.00', 'USD'), OWED(2, '2000.00', 'USD')] });
   const drawer = page.getByRole('dialog', { name: /Record payment/ });
   const record = async (index: number) => {
-    await page.getByRole('button', { name: /^Record payment for Client 1/ }).nth(index).click();
+    await recordPayment(page, index);
     await expect(drawer).toBeVisible();
     await drawer.getByRole('button', { name: 'Record payment' }).click();
     await expect(drawer.getByTestId('next-step')).toHaveAttribute('data-state', 'offer');
@@ -117,7 +125,7 @@ test('Settling for a No document client says it is kept Without document, with a
 
   await step('Record a payment for an owed of a No document client', async () => {
     await fake.open(page, `/p/${OFFICE_A}/receivables`);
-    await page.getByRole('button', { name: /^Record payment for Client 1/ }).click();
+    await recordPayment(page);
     await expect(drawer.getByTestId('settle-issue')).toHaveCount(0);
     await drawer.getByRole('button', { name: 'Record payment' }).click();
     await expect(drawer.getByRole('link', { name: 'Kept in Without document' })).toBeVisible();
@@ -154,7 +162,7 @@ test('Settling a dollar owed of an On payment client issues the document, with n
 
   await step('Open Record payment for a 2,000 USD owed of an On payment client', async () => {
     await fake.open(page, `/p/${OFFICE_A}/receivables`);
-    await page.getByRole('button', { name: /^Record payment for Client 1/ }).click();
+    await recordPayment(page);
     await expect(drawer.getByTestId('settle-issue')).toBeChecked();
   });
   await step('Record the payment with the control on', async () => {

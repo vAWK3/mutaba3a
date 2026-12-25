@@ -1,10 +1,10 @@
 import { test, expect } from '../../support/qa';
-import { AGENT_PARTIES, CLAUDE_PARTY, CREDIT_PARTY, PARTIES, PROFILE, REVIEW, ReviewApi, CLAUDE_ROWS, CLAUDE_ROW_TO_DECIDE } from '../../support/reviewApi';
+import { AGENT_PARTIES, CLAUDE_PARTY, CREDIT_PARTY, PARTIES, PROFILE, ReviewApi, CLAUDE_ROWS, CLAUDE_ROW_TO_DECIDE } from '../../support/reviewApi';
 
 /** To review (MUT-1491, MUT-1630, epic MUT-1402): the wide drawer and its walk, the route strip, the Home dot, the Invoices redirect. */
 
 test('Open an item in the wide drawer, walk with › and J, confirm with Enter', { tag: '@portal.review.drawer-walk' }, async ({ page, step }) => {
-  const api = new ReviewApi();
+  const api = new ReviewApi({ nav: true });
   await step('Open To review and the stationery receipt, second in the grouped list', async () => {
     await api.open(page);
     // MUT-1491, MUT-1630: the list is grouped by its question, so the receipt asking Income or expense comes first
@@ -29,7 +29,7 @@ test('Open an item in the wide drawer, walk with › and J, confirm with Enter',
 });
 
 test('Answer Income or expense in the route strip', { tag: '@portal.review.route-strip' }, async ({ page, step }) => {
-  const api = new ReviewApi();
+  const api = new ReviewApi({ nav: true });
   await step('Open the receipt that asks Income or expense', async () => {
     await api.open(page);
     await page.getByRole('button', { name: `Receipt ${PARTIES[3]}` }).click();
@@ -40,31 +40,31 @@ test('Answer Income or expense in the route strip', { tag: '@portal.review.route
   });
 });
 
-test('The Home pill shows a dot while items wait', { tag: '@portal.review.home-dot' }, async ({ page, step }) => {
-  const api = new ReviewApi();
-  await step('Open To review: no dot', async () => {
+test('The sidebar counts what waits on Waiting for you', { tag: '@portal.review.home-dot' }, async ({ page, step }) => {
+  const api = new ReviewApi({ nav: true });
+  const sections = page.getByRole('navigation', { name: 'Sections', exact: true });
+  await step('Open To review: it is Waiting for you, counted in the sidebar', async () => {
     await api.open(page);
-    await expect(page.locator('.hp-home-dot')).toHaveAttribute('data-on', 'false');
+    await expect(sections.getByRole('link', { name: 'Waiting for you, 4' })).toBeVisible();
   });
-  await step('Open Expenses: the dot is on', async () => {
+  await step('Open Expenses: the count stays', async () => {
     await page.goto(`/p/${PROFILE}/expenses`);
-    await expect(page.locator('.hp-home-dot')).toHaveAttribute('data-on', 'true');
-    await expect(page.getByRole('link', { name: 'Home, 4 to review' })).toBeVisible();
+    await expect(sections.getByRole('link', { name: 'Waiting for you, 4' })).toBeVisible();
   });
 });
 
 test('The old Invoices address opens To review filtered to Income', { tag: '@portal.review.income-invoices-redirect' }, async ({ page, step }) => {
-  const api = new ReviewApi();
+  const api = new ReviewApi({ nav: true });
   await step('Open /owed/invoices', async () => {
     await api.open(page, `/p/${PROFILE}/owed/invoices`);
-    await expect(page).toHaveURL(new RegExp(`${REVIEW}\\?view=income`));
+    await expect(page).toHaveURL(/\/waiting\?(?=.*filter=check)(?=.*view=income)/);
     await expect(page.getByRole('tab', { name: /^Invoices/ })).toHaveCount(0);
   });
 });
 
 test('What Claude logged is reviewed in the To review drawer like any other source, never on a page of its own', { tag: '@portal.review.from-claude' }, async ({ page, step }) => {
   // MUT-1648: no separate "From Claude" review (MUT-1392 folded in).
-  const api = new ReviewApi({ claude: true });
+  const api = new ReviewApi({ nav: true, claude: true });
   await step('Open To review: the row says From Claude', async () => {
     await api.open(page);
     const title = page.getByRole('button', { name: `Entry ${CLAUDE_PARTY}` });
@@ -76,7 +76,7 @@ test('What Claude logged is reviewed in the To review drawer like any other sour
     const drawer = page.getByRole('dialog');
     await expect(drawer).toContainText(CLAUDE_PARTY);
     await expect(drawer).toContainText('From Claude');
-    await expect(page).toHaveURL(new RegExp(`/p/${PROFILE}/review`));
+    await expect(page).toHaveURL(new RegExp(`/p/${PROFILE}/waiting\\?filter=check`));
   });
   await step('File here files it and it leaves the list', async () => {
     await page.getByRole('dialog').getByRole('button', { name: 'File here' }).click();
@@ -86,7 +86,7 @@ test('What Claude logged is reviewed in the To review drawer like any other sour
 });
 
 test('A receipt already in another profile says Also in Personal; Open, then Keep here files it once', { tag: '@portal.review.also-in-profile' }, async ({ page, step }) => {
-  const api = new ReviewApi({ alsoIn: true });
+  const api = new ReviewApi({ nav: true, alsoIn: true });
   await step('Open To review: the row carries the chip and Open, not Confirm', async () => {
     await api.open(page);
     const row = page.getByRole('listitem').filter({ hasText: PARTIES[1] });
@@ -107,7 +107,7 @@ test('A receipt already in another profile says Also in Personal; Open, then Kee
 
 test('A supplier credit note shows its chip, opens instead of confirming, and the chip corrects it', { tag: '@portal.review.credit-note-kind' }, async ({ page, step }) => {
   // MUT-1799: never a purchase. Receipt makes it confirmable again; Credit note takes Confirm away.
-  const api = new ReviewApi({ creditNote: true });
+  const api = new ReviewApi({ nav: true, creditNote: true });
   const row = () => page.getByRole('listitem').filter({ hasText: CREDIT_PARTY });
   await step('Open To review: the credit note row says Credit note and offers Review, not Confirm', async () => {
     await api.open(page);
@@ -132,7 +132,7 @@ test('A supplier credit note shows its chip, opens instead of confirming, and th
 const CARD = 'Card ··4821';
 
 test('A suggestion sits under Paid with: the statement says the card', { tag: '@portal.review.suggestion-method' }, async ({ page, step }) => {
-  const api = new ReviewApi({ reconcile: true });
+  const api = new ReviewApi({ nav: true, reconcile: true });
   await step('Open To review and the item whose expense the statement shows on a card', async () => {
     await api.open(page);
     await expect(page.getByTestId('review-findings-mark')).toHaveCount(2);
@@ -146,7 +146,7 @@ test('A suggestion sits under Paid with: the statement says the card', { tag: '@
 });
 
 test('Set to the card applies at once with Undo, and Undo brings the line back', { tag: '@portal.review.suggestion-fix-undo' }, async ({ page, step }) => {
-  const api = new ReviewApi({ reconcile: true });
+  const api = new ReviewApi({ nav: true, reconcile: true });
   await step('Open the item and press Set to Card ··4821', async () => {
     await api.open(page);
     await page.getByRole('button', { name: `Receipt ${PARTIES[1]}` }).click();
@@ -165,7 +165,7 @@ test('Set to the card applies at once with Undo, and Undo brings the line back',
 });
 
 test('An item with nothing found shows no line and no mark', { tag: '@portal.review.suggestion-none' }, async ({ page, step }) => {
-  const api = new ReviewApi({ reconcile: true });
+  const api = new ReviewApi({ nav: true, reconcile: true });
   await step('Open the item the statement agrees with', async () => {
     await api.open(page);
     await page.getByRole('button', { name: `Receipt ${PARTIES[0]}` }).click();
@@ -182,7 +182,7 @@ test('An item with nothing found shows no line and no mark', { tag: '@portal.rev
 });
 
 test('A cheque item shows two lines under the cheque block: no photo and not on the bank statement', { tag: '@portal.review.suggestion-cheque' }, async ({ page, step }) => {
-  const api = new ReviewApi({ reconcile: true });
+  const api = new ReviewApi({ nav: true, reconcile: true });
   await step('Open the cheque item', async () => {
     await api.open(page);
     await page.getByRole('button', { name: `Receipt ${PARTIES[2]}` }).click();
@@ -197,7 +197,7 @@ test('A cheque item shows two lines under the cheque block: no photo and not on 
 });
 
 test('Ignore dismisses the finding the Books check holds too, with Undo', { tag: '@portal.review.suggestion-ignore-shared' }, async ({ page, step }) => {
-  const api = new ReviewApi({ reconcile: true });
+  const api = new ReviewApi({ nav: true, reconcile: true });
   await step('Open the item and press Ignore', async () => {
     await api.open(page);
     await page.getByRole('button', { name: `Receipt ${PARTIES[1]}` }).click();
@@ -212,7 +212,7 @@ test('Ignore dismisses the finding the Books check holds too, with Undo', { tag:
 
 // MUT-2236 (epic MUT-2232, ADR-708, wireframe A): written in sprint mode, not yet run (one QA pass runs before the release).
 test('Expenses Claude added wait as their own group; Confirm one, then Confirm all', { tag: '@portal.review.agent-expenses-confirm' }, async ({ page, step }) => {
-  const api = new ReviewApi({ agent: true });
+  const api = new ReviewApi({ nav: true, agent: true });
   const group = page.getByRole('region', { name: 'Expenses from Claude' });
   await step('Open To review with three expenses Claude added', async () => {
     await api.open(page);
@@ -238,7 +238,7 @@ test('Expenses Claude added wait as their own group; Confirm one, then Confirm a
 });
 
 test('Delete on an expense Claude added asks first, then removes it', { tag: '@portal.review.agent-expenses-delete' }, async ({ page, step }) => {
-  const api = new ReviewApi({ agent: true });
+  const api = new ReviewApi({ nav: true, agent: true });
   const group = page.getByRole('region', { name: 'Expenses from Claude' });
   await step('Open To review with three expenses Claude added', async () => {
     await api.open(page);
@@ -256,7 +256,7 @@ test('Delete on an expense Claude added asks first, then removes it', { tag: '@p
 });
 
 test('Home’s Needs you shows «Expenses from Claude» with its count and opens To review', { tag: '@portal.review.agent-expenses-home' }, async ({ page, step }) => {
-  const api = new ReviewApi({ agent: true });
+  const api = new ReviewApi({ nav: true, agent: true });
   await step('Open Home with three expenses Claude added and four other items', async () => {
     await api.open(page, `/p/${PROFILE}`);
     const agent = page.getByRole('region', { name: 'Expenses from Claude' });
@@ -265,14 +265,14 @@ test('Home’s Needs you shows «Expenses from Claude» with its count and opens
   });
   await step('Press Show all beside «Expenses from Claude»', async () => {
     await page.getByRole('region', { name: 'Expenses from Claude' }).getByRole('link').first().click();
-    await expect(page).toHaveURL(new RegExp(`/p/${PROFILE}/review`));
+    await expect(page).toHaveURL(new RegExp(`/p/${PROFILE}/waiting\\?filter=check`));
     await expect(page.getByRole('heading', { name: 'Expenses from Claude · 3' })).toBeVisible();
   });
 });
 
 /** MUT-1391 (epic MUT-432): a card statement Claude sent, confirmed as one group with a profile per row. */
 test('Home says how many rows Claude sent; I choose the missing profile, confirm them all, and the line is gone', { tag: '@portal.review.from-claude-rows' }, async ({ page, step }) => {
-  const api = new ReviewApi({ claudeRows: 'open' });
+  const api = new ReviewApi({ nav: true, claudeRows: 'open' });
   await step('Open Home with a statement Claude sent', async () => {
     await api.open(page, `/p/${PROFILE}`);
     await expect(page.getByRole('region', { name: 'From Claude' })).toContainText('3 rows to review');
@@ -301,7 +301,7 @@ test('Home says how many rows Claude sent; I choose the missing profile, confirm
 });
 
 test('Rows Claude sent into a closed month are refused, and nothing is added', { tag: '@portal.review.from-claude-closed-month' }, async ({ page, step }) => {
-  const api = new ReviewApi({ claudeRows: 'closed-month' });
+  const api = new ReviewApi({ nav: true, claudeRows: 'closed-month' });
   await step('Open the rows from To review and choose the missing profile', async () => {
     await api.open(page);
     await page.getByRole('link', { name: 'From Claude · 3 rows' }).click();
@@ -316,7 +316,7 @@ test('Rows Claude sent into a closed month are refused, and nothing is added', {
 });
 
 test('Rows Claude sent that are gone say so', { tag: '@portal.review.from-claude-gone' }, async ({ page, step }) => {
-  const api = new ReviewApi({ claudeRows: 'gone' });
+  const api = new ReviewApi({ nav: true, claudeRows: 'gone' });
   await step('Open the link of rows that were deleted after 7 days', async () => {
     await api.open(page, `/p/${PROFILE}/expenses/statements/${CLAUDE_ROWS}`);
     await expect(page.getByText("Statement not found")).toBeVisible();

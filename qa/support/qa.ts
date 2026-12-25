@@ -195,6 +195,8 @@ const RELEASE_SWITCHES = releaseSwitches();
 
 /** Runs in the page: adds the features to every answered `GET` and `PATCH /v1/me`. */
 function turnOnSwitches(switches: string[]) {
+  // Not in child frames: Sentry takes an untouched fetch from a hidden iframe, and a patched one there sends nothing
+  if (window.top !== window) return;
   const send = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const response = await send(input, init);
