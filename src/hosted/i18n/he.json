@@ -7545,7 +7545,8 @@
         "byHand": "הוספת ההוצאה ידנית"
       },
       "businesses": {
-        "title": "Starter כולל עסק אחד"
+        "title": "Starter כולל עסק אחד",
+        "ask": "כתבו לנו"
       },
       "upgradeTo": "שדרוג ל-{plan}",
       "includes": "{plan} כולל {items}",

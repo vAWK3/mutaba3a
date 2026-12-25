@@ -8,6 +8,7 @@ import { formatDay } from '../format/dates';
 import { useMe } from '../session/me';
 import { InfoIcon } from '../../components/icons/generated';
 import { UpgradeTo, UpgradeToSolo } from './PlanLimitNotice';
+import { useIncludedAccount } from '../data/useIncludedAccount';
 import { LeftLine } from './StarterPlan';
 
 /**
@@ -28,10 +29,11 @@ function PaidUsageNotice() {
   const t = useT();
   const { language } = useLanguage();
   const billing = useQuery(billingQuery);
+  const included = useIncludedAccount();
   const usage = planUsageOf(billing.data);
   const meter = usage && usage.plan !== 'starter' ? homeNoticeOf(usage, () => false) : null;
   if (!usage || !meter || !billing.data) return null;
-  const next = isSellable(billing.data) && !meter.graceUntil ? nextPlanOf(usage.plan) : null;
+  const next = isSellable(billing.data) && !included && !meter.graceUntil ? nextPlanOf(usage.plan) : null;
   const counted = t('hosted.billing.usage.thisMonth', { usage: t(`hosted.billing.usage.${meter.meter}`, { used: String(meter.used), cap: String(meter.limit) }) });
   const tail = meter.graceUntil ? null : t('hosted.billing.usage.resets', { date: formatDay(usage.resetsOn, language) });
   return (

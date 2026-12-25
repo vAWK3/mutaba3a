@@ -5,12 +5,14 @@ import { useLanguage, useT } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { trackPlanEvent } from '../analytics/portalAnalytics';
 import { billingQuery } from '../data/billingQueries';
+import { useIncludedAccount } from '../data/useIncludedAccount';
 import { usePlanPrice } from '../data/billingPlans';
 import { sellablePlanOf, upgradeOffered, type PlanLimit, type SellablePlan } from '../data/planUsage';
 import { formatDay } from '../format/dates';
 import { useMeOrNull } from '../session/me';
 import { useAccountDrawers } from '../shell/AccountDrawers';
 import { ErrorIcon } from '../../components/icons/generated';
+import { AskUsForBusiness } from './AskUsForBusiness';
 import { Scene } from './Scene';
 
 /**
@@ -67,12 +69,18 @@ function LimitNotice({ limit, onByHand, withUpgrade }: { limit: PlanLimit; onByH
   const { language } = useLanguage();
   const me = useMeOrNull();
   const next = sellablePlanOf(limit.nextPlan);
-  const upgrade = withUpgrade && upgradeOffered(limit) && next !== null;
+  // MUT-2607: an included account has no plan to buy; at its business count it is told who to ask.
+  const included = useIncludedAccount();
+  const offered = upgradeOffered(limit) && !included;
+  const upgrade = withUpgrade && offered && next !== null;
+  const askUs = included && limit.limit === 'businesses';
   const current = me?.plan?.current ?? null;
   useEffect(() => {
     trackPlanEvent('plan_cap_reached', { limit: analyticsLimit(limit.limit), plan: current ?? 'starter' });
-    if (upgradeOffered(limit)) trackPlanEvent('plan_upgrade_offered', { limit: analyticsLimit(limit.limit) });
   }, [limit, current]);
+  useEffect(() => {
+    if (offered) trackPlanEvent('plan_upgrade_offered', { limit: analyticsLimit(limit.limit) });
+  }, [limit, offered]);
   const monthly = limit.limit === 'documents' || limit.limit === 'scans';
   // MUT-733: a paid plan's monthly limit after the gift is a hard cap: the `gift-used` still beside the line.
   const giftUsed = monthly && (current === 'solo' || current === 'business');
@@ -85,8 +93,9 @@ function LimitNotice({ limit, onByHand, withUpgrade }: { limit: PlanLimit; onByH
         </p>
         {monthly && limit.resetsOn && <p>{t(`hosted.planLimit.${limit.limit}.body`, { date: formatDay(limit.resetsOn, language) })}</p>}
         {upgrade && <NextPlanLine plan={next} />}
-        {(upgrade || onByHand) && (
+        {(upgrade || askUs || onByHand) && (
           <div className="hp-lapse-banner-actions">
+            {askUs && <AskUsForBusiness className="btn btn-secondary btn-sm" />}
             {onByHand && (
               <Button variant="secondary" size="sm" onClick={onByHand}>
                 {t('hosted.planLimit.scans.byHand')}
@@ -171,6 +180,7 @@ export function UpgradeTo({ plan, size, variant = 'primary', asLink = false }: {
   const t = useT();
   const drawers = useAccountDrawers();
   const me = useMeOrNull();
+  const included = useIncludedAccount();
   const from = me?.plan?.current ?? 'starter';
   const subscribed = from === 'solo' || from === 'business' || from === 'firm' || from === 'freelancer';
   const upgrade = () => {
@@ -179,6 +189,8 @@ export function UpgradeTo({ plan, size, variant = 'primary', asLink = false }: {
     if (subscribed) drawers.openChangePlan(plan);
     else drawers.openUpgrade(plan);
   };
+  // MUT-2607: never a way into a plan screen for an account with no plan to pick.
+  if (included) return null;
   const label = t('hosted.planLimit.upgradeTo', { plan: t(`hosted.plan.name.${plan}`) });
   if (asLink) {
     return (

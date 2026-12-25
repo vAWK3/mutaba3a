@@ -1,3 +1,9 @@
+## 2026-12-25 - An included account never reaches a plan screen (MUT-2607)
+- Why: an account included free opened Change plan with every plan disabled: upgrade buttons chose the pane from the plan's name, not from whether there was a subscription to change.
+- Fixed: one rule (`data/planMove.ts`) behind every way in. The Billing drawer renders Change plan only when the server offers a move, else Subscribe or the status view. An included account gets no Upgrade button or Change plan link; at its business count it is offered Write to us. Paying accounts change plan as before. No API change.
+- QA `portal.business-cap.included-account` written, not run.
+- Files: src/hosted/{data,components,shell,i18n}/**, qa/**.
+
 ## 2026-12-25 - "Receipts read" opens the receipt (MUT-2606, ADR-788)
 - Why: every "Receipts read" row in the bell closed the panel and did nothing: the push was sent with no profile, so the row had nowhere to go.
 - Fixed: the push names the profile (and the receipt). The bell resolves each row from its event key when read, so rows already stored work too: one receipt opens it, several waiting of an upload batch open the list, a deleted one reads "Receipt deleted". Additive `target.receiptId` / `target.deleted`. API 1.621.0-mut2606. No migration.
