@@ -396,7 +396,7 @@
         "currency": { "type": "currency", "description": "The bill's currency code. Never the amount." },
         "paid_in_full": { "type": "boolean", "description": "true when this payment leaves nothing left on the bill." },
         "part_number": { "type": "integer", "description": "Which payment this is on the bill, counting the ones not reversed: 1 for the first." },
-        "place": { "type": "enum", "values": ["drawer"], "description": "Where it was recorded: the bill drawer's Record payment pane." }
+        "place": { "type": "enum", "values": ["drawer", "to_pay"], "description": "Where it was recorded: the bill drawer's Record payment pane, or (MUT-2491, contract 2.293.0) the phone's Expenses, To pay." }
       }
     },
     "trial_card_prompt_shown": {
@@ -2587,7 +2587,8 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1256: a vendor bill was saved in the new-bill drawer, with or without a receipt. Sent when the server confirms the save. MUT-2415 (epic MUT-2343, contract 2.245.0): the phone sends it too.",
       "properties": {
-        "currency": { "type": "currency", "description": "The bill's currency." }
+        "currency": { "type": "currency", "description": "The bill's currency." },
+        "place": { "type": "enum", "values": ["to_pay"], "description": "MUT-2491 (contract 2.293.0): added from the phone's Expenses, To pay. Not sent elsewhere." }
       }
     },
     "bill_edited": {
