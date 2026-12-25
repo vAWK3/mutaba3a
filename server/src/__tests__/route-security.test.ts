@@ -614,7 +614,7 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/clients/{profileId}/charges',
   'GET /v1/clients/billing',
   // MUT-2398: documents an office asks its clients for through Makhzan (session-only, the client named in the path).
-  'GET /v1/clients/document-requests', 'GET /v1/clients/{profileId}/document-requests', 'POST /v1/clients/{profileId}/document-requests', 'GET /v1/clients/{profileId}/document-requests/options', 'GET /v1/clients/{profileId}/document-requests/{requestId}',
+  'GET /v1/clients/document-requests', 'GET /v1/clients/{profileId}/document-requests', 'POST /v1/clients/{profileId}/document-requests', 'GET /v1/clients/{profileId}/document-requests/options', 'GET /v1/clients/{profileId}/document-requests/usage', 'GET /v1/clients/{profileId}/document-requests/{requestId}',
   'POST /v1/clients/{profileId}/document-requests/{requestId}/link', 'POST /v1/clients/{profileId}/document-requests/{requestId}/remind', 'POST /v1/clients/{profileId}/document-requests/{requestId}/cancel', 'POST /v1/clients/{profileId}/document-requests/{requestId}/add-to-papers',
   'POST /v1/clients/{profileId}/document-requests/{requestId}/documents/{documentId}/send-back', 'GET /v1/clients/{profileId}/document-requests/{requestId}/documents/{documentId}/file', 'POST /v1/clients/{profileId}/document-requests/{requestId}/documents/{documentId}/add-to-papers',
   // MUT-1410: the accountant's door to a client's tax identity (session-only, the client named in the path).

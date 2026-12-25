@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, type DocumentRequestOptions, type RequestedDocument } from '../../../../api/client';
-import { askBody, askValid, canAdd, choiceNamed, choicesOf, documentTag, forEmptyPlaces, requestProblem, requestState, spacedCode, whatsappInvite } from '../requestRules';
+import { askBody, askValid, canAdd, choiceNamed, choicesOf, documentTag, forEmptyPlaces, requestProblem, requestState, spacedCode, whatsappInvite, biggerPlanUrl, leftThisMonth, monthRefusal, usedUp } from '../requestRules';
 
 const options: Pick<DocumentRequestOptions, 'documents' | 'types'> = {
   documents: [{ documentType: 'id_card', labels: { ar: 'هوية صاحب العمل', en: 'Owner’s ID', he: 'תעודת זהות של הבעלים' } }],
@@ -76,6 +76,24 @@ describe('a request’s state', () => {
     expect(requestState({ status: 'PENDING', overdue: true, notDelivered: false }).tone).toBe('overdue');
     expect(requestState({ status: 'PENDING', overdue: true, notDelivered: true }).key).toBe('notDelivered');
     expect(requestState({ status: 'DECLINED', overdue: false, notDelivered: false }).tone).toBe('error');
+  });
+});
+
+describe('the month (MUT-2591)', () => {
+  const month = { used: 12, limit: 20, nextMonthStartsOn: '2027-01-01', planUrl: 'https://makhzan.example.test/plan', mayChange: true };
+  it('is used up at the limit and past it, and nothing is left then', () => {
+    expect([usedUp(month), leftThisMonth(month)]).toEqual([false, 8]);
+    expect([usedUp({ ...month, used: 20 }), usedUp({ ...month, used: 23 }), leftThisMonth({ ...month, used: 23 })]).toEqual([true, true, 0]);
+    expect([usedUp(null), usedUp(undefined)]).toEqual([false, false]);
+  });
+  it('offers a bigger plan only when it is used up, to who may change it, with a page', () => {
+    expect(biggerPlanUrl({ ...month, used: 20 })).toBe(month.planUrl);
+    for (const m of [month, { ...month, used: 20, mayChange: false }, { ...month, used: 20, planUrl: null }, null]) expect(biggerPlanUrl(m)).toBeNull();
+  });
+  it('reads a refusal’s numbers and day, and leaves any other failure alone', () => {
+    expect(monthRefusal(new ApiError(409, 'CONFLICT', 'x', { reason: 'MONTHLY_LIMIT', used: 5, limit: 5, nextMonthStartsOn: '2027-01-01' }))).toEqual({ used: 5, limit: 5, nextMonthStartsOn: '2027-01-01' });
+    expect(monthRefusal(new ApiError(409, 'CONFLICT', 'x', { reason: 'MONTHLY_LIMIT' }))).toEqual({ used: null, limit: null, nextMonthStartsOn: null });
+    for (const e of [new ApiError(409, 'CONFLICT', 'x', { reason: 'REQUESTS_OFF' }), new ApiError(500, 'INTERNAL', 'x'), new Error('x')]) expect(monthRefusal(e)).toBeNull();
   });
 });
 

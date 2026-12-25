@@ -53,3 +53,25 @@ features:
     expect:
       - The counts sit under the client's name and only Late is coloured
       - The ask drawer opens on the client's page
+  - id: monthly-limit
+    title: See how many requests are left, be refused at the limit, choose a bigger plan and send what was typed
+    tier: secondary
+    tickets: [MUT-2591]
+    steps:
+      - Open Request documents with one request left and tick a document
+      - Press Send after a colleague used the last one
+      - Press Choose a bigger Makhzan plan, buy in the new tab, come back and press Send
+    expect:
+      - The drawer says the request was not sent and the day the next month starts; the form is as it was
+      - Makhzan's page opens in a new tab; MTB3A shows no plan or price of Makhzan
+      - Back on the page the number is new and the request goes out
+  - id: monthly-limit-colleague
+    title: At the limit a colleague sees the day and no way to buy; earlier requests still open
+    tier: secondary
+    tickets: [MUT-2591]
+    steps:
+      - Press Request documents with the month used up
+      - Close it and open an earlier request
+    expect:
+      - The drawer says the month is used up and when the next one starts, with no form and no button
+      - The earlier request opens as before

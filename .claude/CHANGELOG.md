@@ -1,3 +1,12 @@
+## 2026-12-25 - Makhzan's monthly limit where a request is made (MUT-2591, ADR-774; design MAKH-73, side A)
+- Why: Makhzan counts an office's requests by month and can refuse one over its plan. MTB3A showed only a general failure.
+- Added: the ask drawer says how many requests are left this month. When they are used up it says so with the day the next month starts: in place of the form, or above the button with the form kept once something was typed. The office's owner gets a link to Makhzan's plan page in a new tab; nobody else does. The number is read again when the tab comes back to the front.
+- Added: `GET /v1/clients/{profileId}/document-requests/usage` (204 = nothing to show: no limit, no answer, an older Makhzan, not on for the office, read-only). Asking answers 409 `CONFLICT`, reason `MONTHLY_LIMIT`, with `used`, `limit`, `nextMonthStartsOn`; its Idempotency-Key is released, so the same request goes out once there is room.
+- Setting: `MAKHZAN_PAGES_URL`, default `https://makhzan.brmajiyat.com`: a plan page anywhere else is dropped. `MAKHZAN_URL` is the API's own address and serves no pages.
+- No Makhzan plan or price is shown in MTB3A, and nothing in MTB3A's plans says its requests are included (checked).
+- API 1.620.0-mut2591. No migration, no flag: nothing shows until Makhzan's own `MONTHLY_LIMIT` is on. `schema.d.ts` also catches up on MUT-2571's job route.
+- Files: `server/src/{makhzan/{client,contract},routes/document-requests,idempotency,config,index}.ts`, `src/hosted/pages/client-books/requests/{AskDocumentsDrawer,MonthLimit}.tsx`, `requestRules.ts`, `src/hosted/data/requestQueries.ts`, `src/hosted/i18n/*.json`, `qa/**`.
+
 ## 2026-12-25 - Decisions: one core with a jurisdiction layer per organization, and a payment provider per jurisdiction (ADR-785, ADR-786; BAR-216, MUT-2639, MUT-2640)
 - Why: Basel's suite rule of 2026-12-25. An organization's own billing address selects its layer (Israel is the only one); any other country gets core rules and can issue. Billing has three roles (sold-to, bill-to, payer), and a table per jurisdiction names the provider, seller and invoice issuer, with Stripe as the default.
 - Changed: decisions only, nothing built. ADR-785 overrides ADR-287 d1 and d4; ADR-786 overrides ADR-288 d1 and d4 and ADR-604 d1 in part, amends ADR-784 (the engine: bill-to on the bill, provider-neutral records), and records the 2026-12-18 Israeli billing decision. MUT-2417, MUT-2418 and MUT-2420 are reworded from "the profile's address country" to the billing address.

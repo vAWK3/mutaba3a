@@ -15,6 +15,8 @@
 .hp-req-add { display: flex; gap: var(--space-2); }
 .hp-req-add .input { flex: 1; min-inline-size: 0; }
 .hp-req-main { flex: 1 1 auto; }
+.hp-req-month { display: grid; gap: var(--space-1); }
+.hp-req-month p { margin: 0; }
 .hp-req-form { display: grid; gap: var(--space-4); }
 .hp-req-form > * { margin-block: 0; min-inline-size: 0; }
 .hp-req-how { display: flex; }

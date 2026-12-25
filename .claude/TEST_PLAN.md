@@ -7333,6 +7333,11 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - `server/src/__tests__/routes-document-requests.test.ts`: `doc_request_sent` once, `doc_request_completed` on the webhook, on opening, and after a lost answer.
 - release-qa: `portal.document-requests.ask-email|ask-link|follow|desk`, on `qa/support/documentRequestsStub.ts`.
 
+## MUT-2591: Makhzan's monthly limit (2026-12-25)
+- `server/src/makhzan/__tests__/client.test.ts`: the month, a plan page at another address, a refusal's numbers. `routes-document-requests.test.ts`: no limit, some left, used up, refused and the same key after a bigger plan, Makhzan silent, an older one, not the owner, a foreign plan page, earlier requests still working.
+- Portal: `Requests.test.tsx` (each drawer state, coming back to the tab, Arabic and Hebrew), `requestRules.test.ts`.
+- release-qa: `portal.document-requests.monthly-limit|monthly-limit-colleague`.
+
 ## MUT-2523: invoice copies arrive, server part (2026-12-25, ADR-781)
 - `server/src/__tests__/routes-invoice-arrivals.test.ts`: ten mails in a minute are one notification and one row, an hour apart two, nothing for an upload, the phone's `invoices` header, the three languages, the `invoice_copy` source with `/v1/review` unchanged.
 - Portal: `WaitingPage.test.tsx` (the Invoices group opens in To review), `notificationRules.test.ts`.

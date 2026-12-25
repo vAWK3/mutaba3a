@@ -13505,6 +13505,8 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** News takes up to a minute; opening a request older than a minute reads it at once. How long our copies stay, and telling Makhzan when a client is deleted, is MUT-2579. Signing (MUT-2396) uses the same client: it already sends a document to sign and fetches the sealed one.
 
+> **As built (MUT-2591, 2026-12-25; API 1.620.0-mut2591):** Makhzan's monthly limit (design MAKH-73, side A, Basel's pick). The number is asked of Makhzan each time and never kept here; no answer shows nothing and stops nobody, since Makhzan itself refuses. A refusal releases its Idempotency-Key, as `PLAN_LIMIT` does. Only an OWNER of the office is offered the plan page, and only at `MAKHZAN_PAGES_URL`. MTB3A shows no Makhzan plan or price.
+
 ## ADR-775: You is a sidebar of its own, always in the switcher; Goals and the new Home come before Your year (MUT-2455, epic MUT-2445; amends ADR-638 d4 and ADR-757), 2026-12-25
 
 **Status:** Accepted (Basel, 2026-12-25). Behind `portal_nav`.

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import type { AccountantClient, AccountantClientWithStats, DocumentRequest, RequestedDocument } from '../../../../api/client';
 import { emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../../i18n/HostedLanguageProvider';
@@ -8,6 +8,8 @@ import { PORTAL_LANGUAGE_KEY } from '../../../../i18n/HostedLanguageProvider';
  * MUT-1850: the accountant's side of document requests, on the client's page and the desk, against stubbed routes
  * (MUT-2398's own tests run the server against a stand-in for Makhzan).
  */
+// The Hebrew portal is a build-time constant, read when its modules load.
+vi.hoisted(() => vi.stubEnv('VITE_HEBREW_UI', 'true'));
 const STUDIO = '55555555-5555-4555-8555-555555555555';
 const REQUEST = '99999999-0000-4999-8999-999999999999';
 const BASE = `/v1/clients/${STUDIO}/document-requests`;
@@ -21,6 +23,8 @@ function client(over: Partial<AccountantClientWithStats> = {}): AccountantClient
   } as AccountantClientWithStats;
 }
 
+// The page's own document, which the maker below hides.
+const document_ = globalThis.document;
 const document = (over: Partial<RequestedDocument> = {}): RequestedDocument => ({
   id: 'd0000000-0000-4000-8000-000000000001', documentType: 'id_card', name: null, status: 'SUBMITTED', submission: 1, rejectReason: null, problem: null, receivedAt: '2026-12-24T10:00:00.000Z',
   file: { state: 'READY', mimeType: 'application/pdf', sizeBytes: 100 }, paper: { kind: 'owner_id', current: null, added: false }, ...over,
@@ -164,6 +168,116 @@ describe('asking', () => {
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(locationOf(router)).toContain(`docRequest=${REQUEST}`));
     expect(screen.queryByTestId('request-code')).not.toBeInTheDocument();
+  });
+});
+
+describe('the monthly limit (MUT-2591)', () => {
+  const PLAN = 'https://makhzan.example.test/app/o/1/plan';
+  const month = (over: object = {}) => ({ used: 12, limit: 20, nextMonthStartsOn: '2027-01-01', planUrl: PLAN, mayChange: true, ...over });
+  const full = (over: object = {}) => month({ used: 20, ...over });
+  const refusal = () => fail(409, 'CONFLICT', { reason: 'MONTHLY_LIMIT', used: 20, limit: 20, nextMonthStartsOn: '2027-01-01' });
+  const ask = (routes: Record<string, Handler>) => portal(`/client-books/${STUDIO}?view=documents&docRequest=new`, routes);
+  const drawer = () => screen.findByRole('dialog', { name: 'Request documents' });
+  const backInFront = () => act(() => void document_.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+
+  it('says how many are left, and offers nothing to buy', async () => {
+    ask({ [`GET ${BASE}/usage`]: () => ok(month()) });
+    expect(await screen.findByTestId('request-month-left')).toHaveTextContent('Requests left this month: 8');
+    expect(screen.getByTestId('request-send')).toBeInTheDocument();
+    expect(screen.queryByTestId('request-bigger-plan')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['nobody is limited', () => new Response(null, { status: 204 })],
+    ['the server is older', () => fail(404, 'NOT_FOUND')],
+    ['it fails', () => fail(500, 'INTERNAL')],
+    ['it never answers', () => new Promise<Response>(() => {})],
+  ])('shows the form as it was where %s', async (_, usage) => {
+    const { user, stub } = ask({ [`GET ${BASE}/usage`]: usage as Handler, [`POST ${BASE}`]: () => ok(request(), 201), [`GET ${BASE}/${REQUEST}`]: () => ok(request()) });
+    const box = await within(await drawer()).findByRole('checkbox', { name: 'Owner’s ID' });
+    await waitFor(() => expect(stub.count(`GET ${BASE}/usage`)).toBeGreaterThan(0));
+    for (const id of ['request-month-left', 'request-month-used-up', 'request-month-refused']) expect(screen.queryByTestId(id)).not.toBeInTheDocument();
+    await user.click(box);
+    await user.click(screen.getByTestId('request-send'));
+    await waitFor(() => expect(bodyOf(stub, 'POST', BASE)).toHaveLength(1));
+  });
+
+  it('at the limit says so instead of the form, and the form is back once a bigger plan was bought in the other tab', async () => {
+    let now = full();
+    ask({ [`GET ${BASE}/usage`]: () => ok(now) });
+    expect(await screen.findByTestId('request-month-used-up')).toHaveTextContent(/requests are used up.*Next month starts .*January/);
+    expect(within(await drawer()).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('request-send')).not.toBeInTheDocument();
+    const plan = screen.getByRole('link', { name: 'Choose a bigger Makhzan plan' });
+    expect(plan).toHaveAttribute('href', PLAN);
+    expect(plan).toHaveAttribute('target', '_blank');
+    expect(plan).toHaveAttribute('rel', 'noopener noreferrer');
+    now = month({ used: 20, limit: 40 });
+    backInFront();
+    expect(await screen.findByTestId('request-month-left')).toHaveTextContent('Requests left this month: 20');
+    expect(screen.getByRole('checkbox', { name: 'Owner’s ID' })).toBeInTheDocument();
+  });
+
+  it('gives somebody who is not the owner the day and no button', async () => {
+    ask({ [`GET ${BASE}/usage`]: () => ok(full({ mayChange: false, planUrl: null })) });
+    expect(await screen.findByTestId('request-month-used-up')).toHaveTextContent('January');
+    expect(within(await drawer()).queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('request-send')).not.toBeInTheDocument();
+  });
+
+  it('refused while sending: says so with the day, keeps what was typed, and sends after a bigger plan', async () => {
+    let now = month({ used: 19 });
+    let refuse = true;
+    const { user, stub, router } = ask({ [`GET ${BASE}/usage`]: () => ok(now), [`POST ${BASE}`]: () => (refuse ? refusal() : ok(request(), 201)), [`GET ${BASE}/${REQUEST}`]: () => ok(request()) });
+    await screen.findByTestId('request-month-left');
+    await user.click(screen.getByRole('checkbox', { name: 'Owner’s ID' }));
+    await user.type(screen.getByTestId('request-other'), 'Power of attorney{Enter}');
+    now = full();
+    await user.click(screen.getByTestId('request-send'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Request not sent\. This month’s Makhzan requests are used up\. Next month starts .*January/);
+    expect(screen.getByTestId('request-bigger-plan')).toHaveAttribute('href', PLAN);
+    expect(screen.queryByTestId('request-send')).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Owner’s ID' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Power of attorney' })).toBeChecked();
+    now = month({ used: 20, limit: 40 });
+    refuse = false;
+    backInFront();
+    await user.click(await screen.findByTestId('request-send'));
+    await waitFor(() => expect(locationOf(router)).toContain(`docRequest=${REQUEST}`));
+    const [first, second] = bodyOf(stub, 'POST', BASE);
+    expect(second).toEqual(first);
+  });
+
+  it('refused with no number to read: the message stands and Send can be tried again', async () => {
+    const { user } = ask({ [`POST ${BASE}`]: refusal });
+    await user.click(await screen.findByRole('checkbox', { name: 'Owner’s ID' }));
+    await user.click(screen.getByTestId('request-send'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/January/);
+    expect(screen.getByTestId('request-send')).toBeEnabled();
+    expect(screen.queryByTestId('request-bigger-plan')).not.toBeInTheDocument();
+  });
+
+  it('never takes away a form somebody started', async () => {
+    let now = month();
+    const { user } = ask({ [`GET ${BASE}/usage`]: () => ok(now) });
+    await screen.findByTestId('request-month-left');
+    await user.type(screen.getByTestId('request-other'), 'Lea');
+    now = full();
+    backInFront();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^This month’s Makhzan requests are used up/);
+    expect(screen.getByTestId('request-other')).toHaveValue('Lea');
+  });
+
+  it.each([
+    ['ar', 'اكتمل عدد طلبات مخزن لهذا الشهر', 'يبدأ الشهر التالي في 1 كانون الثاني', 'اختيار برنامج أكبر في مخزن'],
+    ['he', 'בקשות מחסן לחודש זה נוצלו', 'החודש הבא מתחיל ב־1 בינואר', 'בחירת מסלול גדול יותר במחסן'],
+  ])('says it in %s', async (language, said, next, bigger) => {
+    localStorage.setItem(PORTAL_LANGUAGE_KEY, language);
+    ask({ [`GET ${BASE}/usage`]: () => ok(full()) });
+    const panel = await screen.findByTestId('request-month-used-up');
+    await waitFor(() => expect(panel).toHaveTextContent(said));
+    expect(panel).toHaveTextContent(next);
+    expect(screen.getByTestId('request-bigger-plan')).toHaveTextContent(bigger);
   });
 });
 

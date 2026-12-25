@@ -32,3 +32,17 @@ Epic MUT-1840. Server: MUT-2398 (ADR-774), MUT-2400 (ADR-766). Drawing approved 
 3. Open what arrived → view, send back, add, add all, replace with the warning.
 4. Read-only accountant → opens files, changes nothing.
 5. Desk → counts per client; a problem state is coloured.
+
+## The monthly limit (MUT-2591)
+
+Drawing: Makhzan's `docs/wireframes/makh-73`, side A (Basel's pick, 2026-12-25). In the ask drawer:
+
+| State | Shown | Button |
+|---|---|---|
+| Below the limit | "Requests left this month: 8" | Send |
+| Used up, nothing typed | Used up, the day the next month starts; no form | Choose a bigger Makhzan plan (owner, and Makhzan named a page) |
+| Refused, or used up after something was typed | The same as a message above the button; the form stays | the same |
+| Refused, and the month can't be read | The message, with the day | Send |
+| No limit, no answer, older Makhzan | As before | Send |
+
+QA scenarios: refused while sending, a bigger plan, sent; a colleague at the limit. Phone: none, as for asking itself (`docs/surface-parity.md`).

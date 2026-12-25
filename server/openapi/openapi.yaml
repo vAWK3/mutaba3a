@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.619.0-mut2571
+  version: 1.620.0-mut2591
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -54919,6 +54919,31 @@ components:
         - documents
         - types
         - manageUrl
+    DocumentRequestUsage:
+      type: object
+      properties:
+        used:
+          type: integer
+        limit:
+          type: integer
+          description: Requests a month. The office’s, over all its clients.
+        nextMonthStartsOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        planUrl:
+          type: string
+          nullable: true
+          description: "Makhzan’s plan page, to open in a new tab; only with `mayChange`. Null: there is nothing bigger to offer, or no page."
+        mayChange:
+          type: boolean
+          description: This person owns the office, so may change its Makhzan plan.
+      required:
+        - used
+        - limit
+        - nextMonthStartsOn
+        - planUrl
+        - mayChange
     DocumentRequest:
       type: object
       properties:
@@ -113758,7 +113783,7 @@ paths:
       tags:
         - Document requests
       summary: Ask a client for documents
-      description: "Makhzan makes the request and, when `recipient.email` is given, emails the client. Without an email, call `…/link` next for the link and the code to pass on. Needs a grant that writes and Makhzan on for the office (409 CONFLICT reason REQUESTS_OFF). 409 reason TYPE_NOT_OFFERED: a saved type was removed; read the options again. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398."
+      description: "Makhzan makes the request and, when `recipient.email` is given, emails the client. Without an email, call `…/link` next for the link and the code to pass on. Needs a grant that writes and Makhzan on for the office (409 CONFLICT reason REQUESTS_OFF). 409 reason TYPE_NOT_OFFERED: a saved type was removed; read the options again. 409 reason MONTHLY_LIMIT, with `used`, `limit` and `nextMonthStartsOn` (since 1.620.0-mut2591): the office’s Makhzan requests this month are used up; the same key works after a bigger plan or in the next month. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398."
       security:
         - session: []
         - deviceSession: []
@@ -113795,7 +113820,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT, details.reason REQUESTS_OFF, TYPE_NOT_OFFERED or TYPE_LIST_FULL
+          description: CONFLICT, details.reason REQUESTS_OFF, TYPE_NOT_OFFERED, TYPE_LIST_FULL or MONTHLY_LIMIT
           content:
             application/json:
               schema:
@@ -113841,6 +113866,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DocumentRequestOptions"
+        "404":
+          description: Not one of your office’s clients, not a request of your office, or Makhzan is not connected on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/document-requests/usage:
+    get:
+      tags:
+        - Document requests
+      summary: How many of your office’s Makhzan requests are left this month
+      description: "Asked of Makhzan each time; the count is the office’s, over all its clients. 204: nothing to show, because Makhzan limits nobody, did not answer or is not on for the office, or this grant only reads. MUT-2591. Additive since 1.620.0-mut2591."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: This month
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRequestUsage"
+        "204":
+          description: Nothing to show
         "404":
           description: Not one of your office’s clients, not a request of your office, or Makhzan is not connected on this server
           content:

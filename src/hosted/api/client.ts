@@ -135,6 +135,8 @@ export type DocumentRequest = Schemas['DocumentRequest'];
 export type RequestedDocument = Schemas['RequestedDocument'];
 export type DocumentRequestSummary = Schemas['DocumentRequestSummary'];
 export type DocumentRequestOptions = Schemas['DocumentRequestOptions'];
+/** MUT-2591: the office's Makhzan requests this month. */
+export type DocumentRequestUsage = Schemas['DocumentRequestUsage'];
 export type NewDocumentRequest = Schemas['NewDocumentRequest'];
 export type DocumentRequestLink = Schemas['DocumentRequestLink'];
 export type ClientDocumentRequestCounts = Schemas['ClientDocumentRequestCounts']['clients'][number];
@@ -982,6 +984,8 @@ export const api = {
   documentRequestCounts: (signal?: AbortSignal) => request<Schemas['ClientDocumentRequestCounts']>('GET', '/v1/clients/document-requests', { signal }),
   documentRequests: (profileId: string, signal?: AbortSignal) => request<Schemas['DocumentRequestList']>('GET', requestsOf(profileId), { signal }),
   documentRequestOptions: (profileId: string, signal?: AbortSignal) => request<DocumentRequestOptions>('GET', `${requestsOf(profileId)}/options`, { signal }),
+  /** Null: nothing to show (204). */
+  documentRequestUsage: async (profileId: string, signal?: AbortSignal) => (await request<DocumentRequestUsage | undefined>('GET', `${requestsOf(profileId)}/usage`, { signal })) ?? null,
   documentRequest: (profileId: string, requestId: string, signal?: AbortSignal) => request<DocumentRequest>('GET', requestsOf(profileId, requestId), { signal }),
   askForDocuments: (profileId: string, body: NewDocumentRequest, idempotencyKey: string) => request<DocumentRequest>('POST', requestsOf(profileId), { body, idempotencyKey }),
   /** The link, and the code where there is no email. Every call makes a new code; `renew` ends the link too. Shown once, never cached. */

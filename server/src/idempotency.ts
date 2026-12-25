@@ -90,13 +90,17 @@ export async function runIdempotent(
   // review). Every other answer, 4xx included, is the request's final one and replays as such.
   // MUT-731 (TD-340): a plan's refusal (409 PLAN_LIMIT) did nothing either: released, so the same key succeeds after an
   // upgrade or the monthly reset instead of replaying the refusal for ever.
-  if (outcome.status >= 500 || outcome.status === 429 || (outcome.status === 409 && isPlanLimitBody(outcome.body))) {
+  // MUT-2591: Makhzan's monthly limit is the same: nothing was made, and a bigger plan opens it.
+  if (outcome.status >= 500 || outcome.status === 429 || (outcome.status === 409 && (isPlanLimitBody(outcome.body) || isMonthlyLimitBody(outcome.body)))) {
     await ops.fail({ key, at: now });
   } else {
     await ops.complete({ key, responseStatus: outcome.status, responseBody: outcome.body, at: (input.completedAt ?? (() => now))() });
   }
   return { ...outcome, replayed: false };
 }
+
+/** MUT-2591: Makhzan refused a request because the month's are used up (routes/document-requests.ts). */
+const isMonthlyLimitBody = (body: unknown): boolean => (body as { error?: { details?: { reason?: unknown } | null } } | null)?.error?.details?.reason === 'MONTHLY_LIMIT';
 
 /**
  * The claim/next()/complete-or-fail flow every idempotent write follows,

@@ -29,6 +29,7 @@ import { fromLibrary, signedFile } from './business-papers.js';
  *   GET  /v1/clients/document-requests                                     the desk: open, overdue, completed per client
  *   GET  /v1/clients/{profileId}/document-requests                         the client's requests
  *   GET  /v1/clients/{profileId}/document-requests/options                 what the drawer offers
+ *   GET  /v1/clients/{profileId}/document-requests/usage                   MUT-2591: the office's requests this month
  *   POST /v1/clients/{profileId}/document-requests                         ask
  *   GET  /v1/clients/{profileId}/document-requests/{requestId}             one, read again when it may be old
  *   POST …/{requestId}/link                                                the link, and the code: shown once, kept nowhere
@@ -43,7 +44,7 @@ const ONE = `${BASE}/{requestId}`;
 const DOCUMENT = `${ONE}/documents/{documentId}`;
 const honoPath = (path: string) => path.replace(/\{(\w+)\}/g, ':$1');
 export const DOCUMENT_REQUEST_ENDPOINTS: ReadonlySet<string> = new Set(
-  ([['GET', '/v1/clients/document-requests'], ['GET', BASE], ['POST', BASE], ['GET', `${BASE}/options`], ['GET', ONE], ['POST', `${ONE}/link`], ['POST', `${ONE}/remind`], ['POST', `${ONE}/cancel`], ['POST', `${ONE}/add-to-papers`], ['POST', `${DOCUMENT}/send-back`], ['GET', `${DOCUMENT}/file`], ['POST', `${DOCUMENT}/add-to-papers`]] as const).map(
+  ([['GET', '/v1/clients/document-requests'], ['GET', BASE], ['POST', BASE], ['GET', `${BASE}/options`], ['GET', `${BASE}/usage`], ['GET', ONE], ['POST', `${ONE}/link`], ['POST', `${ONE}/remind`], ['POST', `${ONE}/cancel`], ['POST', `${ONE}/add-to-papers`], ['POST', `${DOCUMENT}/send-back`], ['GET', `${DOCUMENT}/file`], ['POST', `${DOCUMENT}/add-to-papers`]] as const).map(
     ([method, path]) => `${method} ${honoPath(path)}`,
   ),
 );
@@ -156,6 +157,15 @@ const OptionsSchema = z
     manageUrl: z.string().nullable().openapi({ description: 'Makhzan’s page where types are renamed and removed; only for who it lets in.' }),
   })
   .openapi('DocumentRequestOptions');
+const UsageSchema = z
+  .object({
+    used: z.number().int(),
+    limit: z.number().int().openapi({ description: 'Requests a month. The office’s, over all its clients.' }),
+    nextMonthStartsOn: IsoDateSchema,
+    planUrl: z.string().nullable().openapi({ description: 'Makhzan’s plan page, to open in a new tab; only with `mayChange`. Null: there is nothing bigger to offer, or no page.' }),
+    mayChange: z.boolean().openapi({ description: 'This person owns the office, so may change its Makhzan plan.' }),
+  })
+  .openapi('DocumentRequestUsage');
 const DeskSchema = z
   .object({ clients: z.array(z.object({ profileId: z.string().uuid(), open: z.number().int(), overdue: z.number().int(), completed: z.number().int(), declined: z.number().int(), notDelivered: z.number().int() })) })
   .openapi('ClientDocumentRequestCounts');
@@ -223,6 +233,8 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
           throw new ApiError('RATE_LIMITED', 'Too many requests; try again shortly', { retryAfterSeconds: err.details.retryAfterSeconds ?? 60 });
         case 'NOT_ENTITLED':
           throw new ApiError('CONFLICT', 'Makhzan is not on for your office', { reason: 'REQUESTS_OFF' });
+        case 'MONTHLY_LIMIT':
+          throw conflict('This month’s Makhzan requests are used up');
         case 'TYPE_NOT_OFFERED':
         case 'NO_EMAIL':
         case 'NOT_SENT':
@@ -385,6 +397,32 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
   app.openapi(
     createRoute({
       method: 'get',
+      path: `${BASE}/usage`,
+      tags: TAGS,
+      summary: 'How many of your office’s Makhzan requests are left this month',
+      description: 'Asked of Makhzan each time; the count is the office’s, over all its clients. 204: nothing to show, because Makhzan limits nobody, did not answer or is not on for the office, or this grant only reads. MUT-2591. Additive since 1.620.0-mut2591.',
+      security: SESSION_ONLY,
+      request: { params: ProfileIdParamSchema },
+      responses: { 200: ok('This month', UsageSchema), 204: { description: 'Nothing to show' }, 404: NOT_FOUND },
+    }),
+    async (c) => {
+      const actor = await door(c, c.req.valid('param').profileId, 'read');
+      const { store, client, now, logger } = deps();
+      if (!actor.canWrite || !(await makhzanOn(store, actor.officeId, now()))) return c.body(null, 204);
+      const usage = await client.usage(actor.officeId).catch((err: unknown) => {
+        if (!(err instanceof MakhzanUnavailable || err instanceof MakhzanRefused)) throw err;
+        logger.warn({ event: 'makhzan_usage_not_read', reason: err instanceof MakhzanUnavailable ? err.reason : err.code, requestId: c.get('requestId') }, 'makhzan usage not read');
+        return null;
+      });
+      if (!usage || usage.limit === null) return c.body(null, 204);
+      const mayChange = (await store.memberships.find(actor.user.id, actor.officeId))?.role === 'OWNER';
+      return c.json({ used: usage.used, limit: usage.limit, nextMonthStartsOn: usage.nextMonthStartsOn, planUrl: mayChange ? usage.planUrl : null, mayChange }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
       path: ONE,
       tags: TAGS,
       summary: 'One document request',
@@ -469,11 +507,11 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
       path: BASE,
       tags: TAGS,
       summary: 'Ask a client for documents',
-      description: `Makhzan makes the request and, when \`recipient.email\` is given, emails the client. Without an email, call \`…/link\` next for the link and the code to pass on. Needs a grant that writes and Makhzan on for the office (409 CONFLICT reason REQUESTS_OFF). 409 reason TYPE_NOT_OFFERED: a saved type was removed; read the options again. ${KEY}${SINCE}`,
+      description: `Makhzan makes the request and, when \`recipient.email\` is given, emails the client. Without an email, call \`…/link\` next for the link and the code to pass on. Needs a grant that writes and Makhzan on for the office (409 CONFLICT reason REQUESTS_OFF). 409 reason TYPE_NOT_OFFERED: a saved type was removed; read the options again. 409 reason MONTHLY_LIMIT, with \`used\`, \`limit\` and \`nextMonthStartsOn\` (since 1.620.0-mut2591): the office’s Makhzan requests this month are used up; the same key works after a bigger plan or in the next month. ${KEY}${SINCE}`,
       security: SESSION_ONLY,
       middleware: [identityIdempotent(options.store, 'document_requests.create')] as const,
       request: { params: ProfileIdParamSchema, body: body(NewRequestSchema) },
-      responses: { 201: ok('Asked', RequestSchema), 403: READ_ONLY, 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason REQUESTS_OFF, TYPE_NOT_OFFERED or TYPE_LIST_FULL'), 422: errorResponse('VALIDATION_FAILED, details.reason DOCUMENT_INVALID, DOCUMENT_TWICE, TYPE_NAME_INVALID, DUE_DATE_PAST or REQUEST_REFUSED'), 429: errorResponse('RATE_LIMITED'), 503: DOWN },
+      responses: { 201: ok('Asked', RequestSchema), 403: READ_ONLY, 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason REQUESTS_OFF, TYPE_NOT_OFFERED, TYPE_LIST_FULL or MONTHLY_LIMIT'), 422: errorResponse('VALIDATION_FAILED, details.reason DOCUMENT_INVALID, DOCUMENT_TWICE, TYPE_NAME_INVALID, DUE_DATE_PAST or REQUEST_REFUSED'), 429: errorResponse('RATE_LIMITED'), 503: DOWN },
     }),
     async (c) => {
       const actor = await door(c, c.req.valid('param').profileId, 'write');
