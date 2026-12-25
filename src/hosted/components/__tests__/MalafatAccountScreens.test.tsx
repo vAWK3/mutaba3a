@@ -110,8 +110,8 @@ describe("a Malafat firm's members", () => {
   // Malafat manages it even before firm features or delegation are on (`firm` false): the list keys on managedInMalafat.
   const firm = profile({ id: FIRM, name: 'Sader Law Office', firm: false, managedInMalafat: true, role: null, owned: true, type: 'BUSINESS', writerOfRecord: 'MALAFAT' });
 
-  it('lists the seats read-only, with their Malafat role, on the firm settings page, Members section', async () => {
-    portal(
+  it('lists the seats read-only, with their Malafat role, on the Team page, where the old Members address leads', async () => {
+    const { router } = portal(
       `/p/${FIRM}/profiles/${FIRM}/members`,
       {
         'GET /v1/members': () =>
@@ -128,11 +128,16 @@ describe("a Malafat firm's members", () => {
       },
       me([firm, profile()]),
     );
-    const section = (await screen.findByText("This office's name and members are managed in Malafat.")).closest('section')!;
-    expect(within(section).getByText("This office's name and members are managed in Malafat.")).toBeInTheDocument();
-    expect(within(section).getByText('Partner · owner')).toBeInTheDocument();
-    expect(within(section).getByText('Associate · hasn\'t signed in yet')).toBeInTheDocument();
-    expect(within(section).queryByRole('button')).not.toBeInTheDocument();
+    const list = await screen.findByRole('list', { name: 'Members' });
+    expect(locationOf(router)).toBe(`/p/${FIRM}/firm`);
+    expect(screen.getByText("This office's name and members are managed in Malafat.")).toBeInTheDocument();
+    const [partner, associate] = within(list).getAllByRole('listitem');
+    expect(within(partner!).getByText('Partner')).toBeInTheDocument();
+    expect(within(partner!).getByText('Owner')).toBeInTheDocument();
+    expect(within(associate!).getByText("Associate · hasn't signed in yet")).toBeInTheDocument();
+    expect(within(list).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(list).queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /invite/i })).not.toBeInTheDocument();
   });
 
   it('asks nothing for a firm Malafat does not manage', async () => {
