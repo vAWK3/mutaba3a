@@ -91,7 +91,11 @@ export function payMethodRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     return auth;
   }
 
-  /** Owners and co-owners (T9, the same people who write the printed account, ADR-488); everyone else is refused. */
+  /**
+   * Owners and co-owners (T9, the same people who write the printed account, ADR-488); everyone else is refused.
+   * MUT-2605: a client's choice is MTB3A's, not Malafat's client record, so it asks `issuing:write` like the business's
+   * ways and a Malafat firm's partners write it too.
+   */
   function assertWriter(auth: ReturnType<typeof sessionAuth>) {
     if (isOwner(auth)) return;
     throw new ApiError('ROLE_NOT_PERMITTED', 'Only the profile’s owners choose how customers pay', { action: PAY_METHODS_ACTION, role: auth.firmRole ?? auth.membershipRole ?? 'ACCOUNTANT' });
@@ -238,7 +242,7 @@ export function payMethodRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       summary: 'Choose the ways to pay for one customer (MUT-2274)',
       description: `Ids of the business’s live ways (422 UNKNOWN_PAY_METHOD otherwise); an empty list shows this customer none. 409 BANK_SHARE_NOT_CONFIRMED when the bank transfer’s account is no longer the one printed on invoices. ${WHO}`,
       security: SESSION_ONLY,
-      middleware: [requireScope('customers:write')] as const,
+      middleware: [requireScope('issuing:write')] as const,
       request: { params: CustomerIdParamSchema, body: jsonBody(PutCustomerPayMethodsSchema) },
       responses: { 200: { description: 'The customer’s ways to pay', content: { 'application/json': { schema: CustomerPayMethodsSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
@@ -269,7 +273,7 @@ export function payMethodRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       summary: 'The customer follows the business’s ways to pay again (MUT-2274)',
       description: `Clears the customer’s own choice; 204 either way. ${WHO}`,
       security: SESSION_ONLY,
-      middleware: [requireScope('customers:write')] as const,
+      middleware: [requireScope('issuing:write')] as const,
       request: { params: CustomerIdParamSchema },
       responses: { 204: { description: 'Cleared' }, ...notFoundResponse, ...errorResponses },
     }),
