@@ -105,6 +105,29 @@ describe('Income of the new navigation (MUT-2539)', () => {
     expect(asked()).toMatchObject(want);
   });
 
+  it('offers the currencies when the book has more than one, and leaves the choice out when it has one', async () => {
+    const { user, asked } = setup();
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Currency' }), 'USD');
+    await waitFor(() => expect(asked()).toMatchObject({ currency: 'USD' }));
+  });
+
+  it('has no currency to choose in a one-currency book', async () => {
+    const rows: Handler = (r) => ok(r.url.searchParams.get('count') === 'only' ? { items: [], nextCursor: null, totals: [TOTALS.totals[0]], collectedMonth: '2026-12' } : { items: [document(1)], nextCursor: null });
+    setup(undefined, { routes: { 'GET /v1/income/amounts': rows } });
+    await screen.findByTestId('income-totals');
+    expect(screen.queryByRole('combobox', { name: 'Currency' })).toBeNull();
+  });
+
+  it('ends with Without document, opened from the address, and leaves it out of To collect', async () => {
+    const bucket = { currencies: [{ currency: 'ILS', totalMinor: '50000', total: '500.00', count: 1, categories: [] }], items: [], nextCursor: null };
+    const { user, router } = setup(undefined, { routes: { 'GET /v1/income/without-document': () => ok(bucket) } });
+    await user.click(await screen.findByTestId('bucket-row-income'));
+    expect(await screen.findByRole('dialog', { name: 'Without document' })).toBeInTheDocument();
+    expect(locationOf(router)).toContain('withoutDocument');
+    await user.click(screen.getByRole('tab', { name: 'To collect', hidden: true }));
+    await waitFor(() => expect(screen.queryByTestId('bucket-row-income')).toBeNull());
+  });
+
   it('shows a credit note under its invoice with a minus, not as a row', async () => {
     const { user, router } = setup([document(1, {}, { creditNotes: [{ id: id(9), number: 9, displayNumber: '0009', documentDate: '2026-11-06', amount: '170.00' }] })]);
     const rows = await screen.findAllByTestId('income-row');

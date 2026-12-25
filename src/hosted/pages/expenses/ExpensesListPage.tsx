@@ -4,11 +4,12 @@ import { SearchInput } from '../../../components/filters/SearchInput';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
-import { useExpenseListViewed, usePortalListFiltered } from '../../analytics/moneyLists';
+import { trackExpenseBucketOpened, useExpenseListViewed, usePortalListFiltered } from '../../analytics/moneyLists';
 import { api, type HostedProfile } from '../../api/client';
 import { AllocationCheckDrawer } from '../../components/AllocationCheckDrawer';
 import { BillDrawer } from '../../components/bills/BillDrawer';
 import { NewBillDrawer } from '../../components/bills/NewBillDrawer';
+import { WithoutReceipt } from '../../components/documentFirst/WithoutReceipt';
 import { ExpenseDrawer } from '../../components/ExpenseDrawer';
 import { ClientFilter, CurrencyFilter, DateFilter, FilterBar, PickFilter } from '../../components/FilterControls';
 import { MoneyTotals } from '../../components/MoneyTotals';
@@ -16,6 +17,7 @@ import { MoveExpenseDrawer } from '../../components/MoveExpenseDrawer';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import { ExportListButton } from '../../components/transfer/ExportListButton';
+import { Scene } from '../../components/Scene';
 import { hasOtherProfiles, useExpenseMovedToast } from '../../components/useMovedToast';
 import { billsWritable } from '../../data/billRules';
 import { useBills, usePayablesSummary } from '../../data/billQueries';
@@ -32,7 +34,7 @@ import { ExpenseDocumentRow, ExpenseDocumentsHead } from '../views/ExpenseDocume
 import { NoMatch, PageHeader, ShowMore } from '../views/shared';
 import '../views/expenseDocuments.css';
 import '../income/incomeList.css';
-import { composeDocumentRows, type DocumentRow } from './expenseDocumentRows';
+import { bucketsShown, composeDocumentRows, type DocumentRow } from './expenseDocumentRows';
 import { ExpensesNav } from './ExpensesNav';
 import { expensesFiltersOf, expensesNarrowed, expensesReads, expensesSearchOf, expensesTotals, type ExpensesFilters } from './expensesPlace';
 
@@ -42,7 +44,8 @@ const STATE_WORD: Record<ExpenseDocState, string> = { all: 'all', 'to-pay': 'toP
  * MUT-2539 (epic MUT-2445, ADR-763): Expenses of the new navigation on a business: open bills and every expense in one list,
  * All · To pay · Paid, with search and filters in the address. The filters run on the server and the totals are its
  * summaries, over the whole book. The drawers are the ones Expenses always had; the allocation number check, a project's
- * Record expense and Move to another business open here too.
+ * Record expense and Move to another business open here too, and Without receipt closes the list: its drawer is the one place
+ * that takes a No receipt mark back off.
  */
 export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSearch; setSearch: (next: ExpensesViewSearch) => void }) {
   const profile = useProfile();
@@ -75,6 +78,8 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
   usePortalListFiltered('expenses', { period: !!(filters.from || filters.to), payer: false, search: !!filters.q, category: !!filters.categoryId, supplier: !!filters.vendorId }, rows?.length ?? null);
 
   const lines = useExpensesTotals(profile, filters);
+
+  const manyCurrencies = new Set([...lines, ...(rows ?? [])].map((x) => x.currency)).size > 1;
 
   const change = (patch: Partial<ExpensesFilters>) => setSearch(expensesSearchOf({ ...filters, ...patch }));
   const openOver = (patch: Partial<ExpensesViewSearch>) => setSearch({ ...expensesSearchOf(filters), ...patch });
@@ -117,9 +122,9 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
         <DateFilter label={t('hosted.filters.from')} value={filters.from} onChange={(from) => change({ from })} />
         <DateFilter label={t('hosted.filters.to')} value={filters.to} onChange={(to) => change({ to })} />
         {(filters.projectId || (state !== 'to-pay' && (projects.data?.size ?? 0) > 0)) && <PickFilter label={t('hosted.moneyPages.project')} value={filters.projectId} options={projects.data} onChange={(projectId) => change({ projectId })} />}
-        {/* Only a link sets these two: shown so the person sees why the list is short, and can clear it. */}
+        {/* Only a link sets the customer: shown so the person sees why the list is short, and can clear it. */}
         {filters.customerId && <ClientFilter value={filters.customerId} options={customers.data} onChange={(customerId) => change({ customerId })} />}
-        {filters.currency && <CurrencyFilter value={filters.currency} onChange={(currency) => change({ currency })} />}
+        {(filters.currency || manyCurrencies) && <CurrencyFilter value={filters.currency} onChange={(currency) => change({ currency })} />}
         {state !== 'to-pay' && (
           <ExportListButton
             profile={profile}
@@ -139,6 +144,7 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
             <NoMatch onClear={() => setSearch(expensesSearchOf({ state }))} />
           ) : (
             <Empty
+              {...(state === 'to-pay' ? { className: 'hp-bills-empty', art: <Scene name="bills-empty" size={160} motion="drop-in" /> } : {})}
               title={t(state === 'all' ? 'hosted.moneyPages.noExpenses' : 'hosted.moneyPages.nothing')}
               action={
                 state === 'all' && writable ? (
@@ -167,6 +173,19 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
           </>
         )}
       </QueryView>
+      {/* The bucket knows a period and nothing else, so a list narrowed by more doesn't show its totals. */}
+      {bucketsShown(state) && !expensesNarrowed({ ...filters, from: undefined, to: undefined }) && (
+        <WithoutReceipt
+          period={{ from: filters.from, to: filters.to }}
+          enabled
+          open={search.withoutReceipt === true}
+          onOpen={() => {
+            trackExpenseBucketOpened('without_receipt');
+            openOver({ withoutReceipt: true });
+          }}
+          onClose={closeOver}
+        />
+      )}
       {search.newBill && canWriteBills && <NewBillDrawer profile={profile} onClose={closeOver} onCreated={(id) => openOver({ bill: id })} />}
       {search.bill && (
         <BillDrawer key={search.bill} profile={profile} billId={search.bill} pane={search.billPane} canWrite={canWriteBills} readOnly={!ungated} onPane={(billPane) => openOver({ bill: search.bill, billPane })} onClose={closeOver} onDeleted={closeOver} />
