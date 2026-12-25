@@ -369,3 +369,21 @@ features:
     expect:
       - The page is titled Team, each member shows how many clients they manage, and the partner can Invite
       - Staff see both members and no Invite
+  - id: staff-payroll
+    title: Office staff open clients' payroll only while an office owner allows it (MUT-2574)
+    tier: secondary
+    tickets: [MUT-2574]
+    paths:
+      - src/hosted/pages/members/MemberRow.tsx
+      - src/hosted/pages/members/MembersPage.tsx
+      - src/hosted/data/memberQueries.ts
+    steps:
+      - As staff, open the desk and the client's book
+      - As the office owner, open Team and turn on Clients' payroll for the staff member
+      - As staff, open the desk and the client's book again
+      - As the owner, turn it off, then look again as staff
+    expect:
+      - Off, staff see no payslip column on the desk and no Payroll in the book, also by its address
+      - The switch is on staff rows only, off to begin with, and works from the keyboard
+      - On, staff see the payslip count and the client's employees; off again, both are gone
+      - The Team page in Arabic, dark, fits a phone's width

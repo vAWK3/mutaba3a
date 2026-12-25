@@ -4,7 +4,7 @@ import type { AppEnv } from '../auth/middleware.js';
 import { ACCOUNTANT_PLAN_OFF, type AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { clientBooksOf } from '../accountants/grants.js';
 import { clientCapOf, resolveAccountantPlan } from '../billing/accountant-plan.js';
-import { clientDoor, ownerDoor, type PayrollActor, type PayrollDoor } from '../payroll/access.js';
+import { clientDoor, ownerDoor, payrollClientsOf, type PayrollActor, type PayrollDoor } from '../payroll/access.js';
 import { defaultDeskMonth, monthRange } from '../payroll/month.js';
 import { PayslipService } from '../payroll/payslips.js';
 import {
@@ -131,7 +131,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
     return result;
   }
 
-  const who = (door: PayrollDoor) => (door === 'owner' ? 'Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter).' : 'An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books).');
+  const who = (door: PayrollDoor) => (door === 'owner' ? 'Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter).' : 'An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). In an office, its owners and the staff an owner lets open clients’ payroll (MUT-2574; else 404).');
   const doorErrors = (door: PayrollDoor) => ({
     ...(door === 'owner' ? { 403: errorResponse('READ_ONLY_PROFILE, details.reason NOT_OWNER') } : { 402: errorResponse('ACCOUNTANT_PLAN_REQUIRED') }),
     404: errorResponse('No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)'),
@@ -526,7 +526,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
       path: '/v1/clients/payroll/month-status',
       tags: ['Payroll'],
       summary: 'The desk: for each client, the employees active in a month and how many have a payslip',
-      description: 'An accountant (session). Your active clients readable under the Accountant plan, as GET /v1/clients/vat-periods lists them; two grouped reads however many clients (ADR-343 d10). `month` defaults to the previous month until the 15th (Asia/Jerusalem), then the current one. Clients with no employees answer 0 and 0. MUT-994. Additive since 1.273.0-mut994.',
+      description: 'An accountant (session). Your active clients readable under the Accountant plan, as GET /v1/clients/vat-periods lists them; two grouped reads however many clients (ADR-343 d10). `month` defaults to the previous month until the 15th (Asia/Jerusalem), then the current one. Clients with no employees answer 0 and 0. Office staff an owner has not let open clients’ payroll get none of the office’s clients (MUT-2574). MUT-994. Additive since 1.273.0-mut994.',
       security: SESSION_ONLY,
       request: { query: PayrollMonthStatusQuerySchema },
       responses: { 200: { description: 'One item per readable client', content: { 'application/json': { schema: PayrollMonthStatusSchema } } }, 404: errorResponse('Payroll is off on this server (PAYROLL)') },
@@ -537,7 +537,9 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
       const month = c.req.valid('query').month ?? defaultDeskMonth(now);
       const plan = planConfig.on ? resolveAccountantPlan(user.id, await store.billing.factsFor({ ownerUserIds: [user.id], organizationIds: [] }), now) : null;
       const books = await clientBooksOf(store, user.id, plan ? clientCapOf(plan, planConfig) : null, undefined, undefined, false, c.get('accountantOffice'));
-      const profileIds = books.rows.filter((r) => r.status === 'active' && !r.needsPlan).map((r) => r.profileId);
+      const readable = books.rows.filter((r) => r.status === 'active' && !r.needsPlan).map((r) => r.profileId);
+      // MUT-2574: only the clients whose payroll they open.
+      const profileIds = await payrollClientsOf(store, user.id, readable, c.get('accountantOffice'));
       const { start, end } = monthRange(month);
       const status = await store.payroll.monthStatusOf(profileIds, month, start, end);
       return c.json({ month, items: profileIds.map((profileId) => ({ profileId, active: status.get(profileId)?.active ?? 0, withPayslip: status.get(profileId)?.withPayslip ?? 0, paid: status.get(profileId)?.paid ?? 0 })) }, 200);

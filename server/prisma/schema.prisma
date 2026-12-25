@@ -4417,12 +4417,14 @@ model AccountantClientRecord {
 
 /// MUT-1549 (ADR-512, design §15.2): what an office's owner opened to a staff member: `allClients` lets a BOOKKEEPER open
 /// every client the office holds (the auditor). Absent = only the clients they manage. Removed with the membership.
+/// MUT-2574: `payroll` lets a BOOKKEEPER open the payroll of the clients they work; a change of role turns it off.
 model OfficeMemberScope {
   officeOrganizationId String       @db.Uuid
   office               Organization @relation(fields: [officeOrganizationId], references: [id], onDelete: Cascade)
   userId               String       @db.Uuid
   user                 User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   allClients           Boolean      @default(false)
+  payroll              Boolean      @default(false)
   updatedAt            DateTime
 
   @@id([officeOrganizationId, userId])
@@ -6251,7 +6253,7 @@ model SecurityAlert {
   userId    String    @db.Uuid
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// locked_out | two_factor_failed | new_device | two_factor_off | two_factor_reset | tax_authority_connected |
-  /// tax_authority_disconnected | tax_authority_refresh_refused
+  /// tax_authority_disconnected | tax_authority_refresh_refused | identity_linked
   kind      String    @db.VarChar(40)
   /// The profile a Tax Authority alert is about (a plain id: the alert is the person's, deleted with them).
   profileId String?   @db.Uuid
@@ -6639,7 +6641,7 @@ model Form101Invitation {
   @@map("form101_invitations")
 }
 
-/// MUT-1060 (epic MUT-1055, ADR-432): one books-check run over one profile. `trigger` BATCH | ON_DEMAND | MONTH_CLOSE,
+/// MUT-1060 (epic MUT-1055, ADR-432): one books-check run over one profile. `trigger` BATCH | ON_DEMAND | MONTH_CLOSE | ON_FILING,
 /// `status` RUNNING | DONE | FAILED (closed in code). `counts` = `{ byRule, exact, suggested, fxSkipped }`: numbers only,
 /// never amounts or names. One run per upload batch: the partial unique index on (organizationId, uploadBatchId) WHERE
 /// uploadBatchId IS NOT NULL is raw SQL in the migration (Prisma can't express a partial index).

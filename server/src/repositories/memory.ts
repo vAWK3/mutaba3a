@@ -23,7 +23,7 @@ import type { OwnWithdrawalRecord, OwnWithdrawalRepository, RegularItemRecord, R
 import type { BudgetLineChangeRecord, BudgetLineRecord, BudgetRecord, BudgetRepository } from './ports.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
-import type { BarmajiyatIdentityRecord, BarmajiyatIdentityRepository } from './ports.js';
+import type { BarmajiyatIdentityRecord, IdentityProof, BarmajiyatIdentityRepository } from './ports.js';
 import type { StatementScheduleReadRecord, ContactImportRepository } from './ports.js';
 import type { ContactImportRecord } from '../contact-import/types.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
@@ -978,6 +978,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-373: an owned profile's co-owners stay OWNER.
       const owners = teamOwnersOf(org, input.ownerUserIds, members.filter((m) => m.role === 'OWNER').map((m) => m.userId));
       for (const m of members) m.role = owners.includes(m.userId) ? 'OWNER' : 'BOOKKEEPER';
+      for (const userId of owners) this.clientRecords.endStaffPayroll(id, userId);
       if (owner) this.featureGrants.set(`${owner}:team_access`, { userId: owner, feature: 'team_access', grantedBy: TEAM_SWITCH_GRANTED_BY, grantedAt: at, revokedAt: null });
       await this.audit.append(firmAuditRow(id, 'firm.enabled', audit, { ownerUserIds: owners }));
       return { kind: 'updated', organization: { ...org }, changed: true };
@@ -1359,6 +1360,9 @@ export class MemoryLedgerStore implements LedgerStore {
       if (input.verifiedPasswordHash !== undefined && (owner.passwordHash !== input.verifiedPasswordHash || owner.status !== 'ACTIVE')) {
         throw new StateConflict('user', 'CREDENTIAL_CHANGED');
       }
+      // MUT-1753: before the session, so a refused connection leaves neither.
+      const link = input.identityLink ? this.linkIdentityNow({ ...input.identityLink, userId: input.userId, at: input.at }) : null;
+      if (link && !link.linked) throw new StateConflict('barmajiyat_identity', link.reason);
       const record: SessionRecord = {
         id: randomUUID(),
         userId: input.userId,
@@ -1378,7 +1382,7 @@ export class MemoryLedgerStore implements LedgerStore {
         twoFactorAt: input.twoFactorAt ?? null,
       };
       this.sessionsById.set(record.id, record);
-      return { ...record };
+      return { ...record, ...(link?.linked && link.created ? { identityLinked: true as const } : {}) };
     },
     findByDigest: async (tokenDigest) => clone([...this.sessionsById.values()].find((s) => s.tokenDigest === tokenDigest)),
     getById: async (id) => clone(this.sessionsById.get(id)),
@@ -5084,7 +5088,13 @@ export class MemoryLedgerStore implements LedgerStore {
         for (const event of input.termsAudit) this.events.push({ id: randomUUID(), createdAt: input.at, ...event });
       }
       const consent = input.consentChange ? this.consents.recordChangeNow({ userId: person.id, ...input.consentChange }) : null;
-      return { ...person, ...(consent?.changed ? { consentChanged: true as const } : {}) };
+      // MUT-2584: a connection the old password proved goes with that password.
+      const linked = [...this.identityLinks.values()].find((r) => r.userId === person.id && r.proof === 'PASSWORD');
+      if (linked) {
+        this.identityLinks.delete(linked.id);
+        this.pushEvents(input.unlinkAudit ?? [], input.at);
+      }
+      return { ...person, ...(consent?.changed ? { consentChanged: true as const } : {}), ...(linked ? { identityUnlinked: true as const } : {}) };
     },
     issueSignup: async (input) => {
       this.assertSetupDigestFree(input.tokenDigest);
@@ -5123,6 +5133,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!link || link.purpose !== 'SIGNUP' || link.usedAt !== null || link.cancelledAt !== null || input.at >= link.expiresAt) return null;
       const email = link.email;
       if ([...this.people.values()].some((u) => u.email === email)) return null;
+      const { identityLink } = input;
+      if (identityLink && [...this.identityLinks.values()].some((r) => r.uid === identityLink.uid)) throw new StateConflict('barmajiyat_identity', 'UID_TAKEN');
       const { user, personalOrganization } = this.insertPerson({
         email,
         displayName: input.displayName,
@@ -5151,6 +5163,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (input.terms) this.recordTermsAcceptance(user.id, input.terms, input.at);
       // MUT-580: the account's referral, with the account.
       if (input.referral) this.partners.recordNow(user.id, input.referral, input.at);
+      // MUT-1753: the Barmajiyat account it starts from, with the account.
+      if (identityLink) this.linkIdentityNow({ ...identityLink, userId: user.id, at: input.at, audit: [] });
       // MUT-2318 (ADR-724): the sign-up screen's marketing answer and its first history row, with the account.
       if (input.consentChange) this.consents.recordChangeNow({ userId: user.id, ...input.consentChange });
       for (const event of input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id })) this.events.push({ id: randomUUID(), createdAt: input.at, ...event });
@@ -5249,6 +5263,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (existing.role === input.role) return { kind: 'unchanged', membership: { ...existing } };
       const membership: MembershipRecord = { ...existing, role: input.role };
       this.members.set(key, membership);
+      this.clientRecords.endStaffPayroll(input.organizationId, input.userId);
       this.events.push({ id: randomUUID(), createdAt: input.at, ...roleChangedAudit(input.audit, existing.role, input.role) });
       return { kind: 'updated', membership: { ...membership }, from: existing.role };
     },
@@ -5401,6 +5416,7 @@ export class MemoryLedgerStore implements LedgerStore {
         result.removed++;
         if (seat.userId) {
           this.members.delete(membershipKey(seat.userId, organizationId));
+          this.clientRecords.endStaffPayroll(organizationId, seat.userId);
           const userId = seat.userId;
           this.revokeOAuthGrantsWhere((g) => g.userId === userId && g.tenantId === tenantId, 'member_removed', at);
         }
@@ -5444,18 +5460,30 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly barmajiyatIdentities: BarmajiyatIdentityRepository = {
     findByUid: async (uid) => [...this.identityLinks.values()].find((r) => r.uid === uid) ?? null,
     findByUser: async (userId) => [...this.identityLinks.values()].find((r) => r.userId === userId) ?? null,
-    link: async ({ uid, userId, proof, at, audit }) => {
-      const byUid = [...this.identityLinks.values()].find((r) => r.uid === uid);
-      const byUser = [...this.identityLinks.values()].find((r) => r.userId === userId);
-      if (byUid && byUid.userId === userId) return { linked: true, identity: byUid };
-      if (byUid) return { linked: false, reason: 'UID_TAKEN' };
-      if (byUser) return { linked: false, reason: 'USER_LINKED' };
-      const identity: BarmajiyatIdentityRecord = { id: randomUUID(), uid, userId, proof, linkedAt: at };
-      this.identityLinks.set(identity.id, identity);
-      for (const event of audit) await this.audit.append(event);
-      return { linked: true, identity };
+    link: async (input) => {
+      const outcome = this.linkIdentityNow(input);
+      return outcome.linked ? { linked: true, identity: outcome.identity } : outcome;
+    },
+    unlink: async ({ userId, at, audit }) => {
+      const linked = [...this.identityLinks.values()].find((r) => r.userId === userId);
+      if (!linked) return null;
+      this.identityLinks.delete(linked.id);
+      this.pushEvents(audit, at);
+      return { ...linked };
     },
   };
+
+  /** One step, like the Prisma store's linkIdentityTx: shared by link(), the session and the new account (MUT-1753). */
+  private linkIdentityNow({ uid, userId, proof, at, audit }: { uid: string; userId: string; proof: IdentityProof; at: Date; audit: AuditEventInput[] }): { linked: true; identity: BarmajiyatIdentityRecord; created: boolean } | { linked: false; reason: 'UID_TAKEN' | 'USER_LINKED' } {
+    const byUid = [...this.identityLinks.values()].find((r) => r.uid === uid);
+    if (byUid?.userId === userId) return { linked: true, identity: byUid, created: false };
+    if (byUid) return { linked: false, reason: 'UID_TAKEN' };
+    if ([...this.identityLinks.values()].some((r) => r.userId === userId)) return { linked: false, reason: 'USER_LINKED' };
+    const identity: BarmajiyatIdentityRecord = { id: randomUUID(), uid, userId, proof, linkedAt: at };
+    this.identityLinks.set(identity.id, identity);
+    this.pushEvents(audit, at);
+    return { linked: true, identity, created: true };
+  }
 
   readonly malafatSignIns: MalafatSignInRepository = {
     create: async ({ stateDigest, codeVerifier, tenantSlug, client, appChallenge, at, expiresAt }) => {
@@ -5505,6 +5533,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const existing = this.members.get(key);
     if (existing) existing.role = role;
     else this.members.set(key, { userId, organizationId, role, createdAt: at });
+    if (role !== 'BOOKKEEPER') this.clientRecords.endStaffPayroll(organizationId, userId);
   }
 
   readonly audit: AuditRepository = {
@@ -10873,6 +10902,7 @@ export class MemoryLedgerStore implements LedgerStore {
       for (const [key, a] of this.termsAcceptances) if (a.userId === userId) this.termsAcceptances.delete(key);
       // MUT-433: Prisma cascades a declined person's feature rows; the memory store drops them the same way.
       for (const [key, g] of this.featureGrants) if (g.userId === userId) this.featureGrants.delete(key);
+      for (const [key, l] of this.identityLinks) if (l.userId === userId) this.identityLinks.delete(key);
       this.trialStarts.delete(userId);
       if (personal) {
         for (let i = this.events.length - 1; i >= 0; i--) if (this.events[i]!.organizationId === personal.id) this.events.splice(i, 1);

@@ -70,6 +70,8 @@ test('At 3 of 3 the Issue drawer opens refused with the reset day and Upgrade to
     await drawer.getByLabel('Description').fill('Sprint 3');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1000');
     await page.getByTestId('issue-submit').click();
+    // the price list offers to keep a typed line before it shows the document
+    await page.getByRole('button', { name: 'Not now' }).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice 1');
   });
 

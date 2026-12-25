@@ -22,7 +22,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function renderDrawer(props: { initialClientId?: string } = {}) {
+function renderDrawer(props: { initialClientId?: string; initialProjectId?: string } = {}) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <HostedLanguageProvider>
@@ -53,5 +53,11 @@ describe('Assign to a customer', () => {
     await user.click(toggle);
     expect(screen.queryByText('Removed when saved')).toBeNull();
     expect(await screen.findByLabelText('Customer')).toBeTruthy();
+  });
+
+  it('is on for an expense that is only on a project, so the project shows', async () => {
+    renderDrawer({ initialProjectId: 'p1' });
+    expect((await screen.findByRole('switch', { name: /Assign to a customer/ })).getAttribute('aria-checked')).toBe('true');
+    expect(await screen.findByLabelText(/Matter|Project/)).toBeTruthy();
   });
 });

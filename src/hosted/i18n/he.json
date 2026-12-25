@@ -7644,6 +7644,7 @@
     },
     "office": {
       "team": "צוות",
+      "payroll": "שכר הלקוחות",
       "setup": {
         "cta": "הגדרת המשרד",
         "title": "המשרד שלך",
@@ -8998,6 +8999,7 @@
       "tax_authority_connected": "«{profile}» חובר לרשות המסים · {when}",
       "tax_authority_disconnected": "החיבור של «{profile}» לרשות המסים נותק · {when}",
       "tax_authority_refresh_refused": "רשות המסים דחתה את החיבור של «{profile}» · {when}",
+      "identity_linked": "חשבון Barmajiyat חובר לחשבון · {when}",
       "unnamedDevice": "מכשיר חדש",
       "unnamedProfile": "העסק שלכם",
       "changePassword": "שינוי סיסמה",

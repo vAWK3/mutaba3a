@@ -11,7 +11,7 @@ import { ErrorIcon } from '../../components/icons/generated';
 type SecurityAlert = Schemas['SecurityAlert'];
 
 /** The kinds this portal has a line for; a kind a newer server adds is not shown (MUT-1151 schema: plain string). */
-const KNOWN = new Set(['locked_out', 'two_factor_failed', 'new_device', 'two_factor_off', 'two_factor_reset', 'tax_authority_connected', 'tax_authority_disconnected', 'tax_authority_refresh_refused']);
+const KNOWN = new Set(['locked_out', 'two_factor_failed', 'new_device', 'two_factor_off', 'two_factor_reset', 'tax_authority_connected', 'tax_authority_disconnected', 'tax_authority_refresh_refused', 'identity_linked']);
 
 /**
  * MUT-1152 (MUT-1151, ADR-420; SHAAM security appendix §20): the newest unseen security alert from Me, first among the

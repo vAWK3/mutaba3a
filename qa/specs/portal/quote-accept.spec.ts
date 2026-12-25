@@ -23,6 +23,11 @@ const publicQuote = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+// MUT-2217: after issuing, newly typed lines are offered for the price list; these flows are about the document, so Not now.
+test.beforeEach(async ({ page }) => {
+  await page.addLocatorHandler(page.getByTestId('save-for-next-skip'), (skip) => skip.click());
+});
+
 test('The customer accepts a quote from its link', { tag: '@portal.quote-accept.accept-from-link' }, async ({ page, step }) => {
   const sent: unknown[] = [];
   await page.route('**/v1/me', (route) => route.fulfill({ status: 401, json: { error: { code: 'UNAUTHENTICATED' } } }));
@@ -95,7 +100,7 @@ test('The owner shares the link and marks the quote accepted', { tag: '@portal.q
     await page.getByTestId('quote-mark-accepted').click();
     await page.getByLabel('Name').fill('Dana Levi');
     await page.getByTestId('quote-mark-save').click();
-    await expect(page.getByTestId('quote-accepted-chip')).toHaveText('Accepted');
+    await expect(page.getByTestId('quote-accepted-chip')).toHaveText('Confirmed');
     await expect(page.getByTestId('quote-accepted')).toContainText('Dana Levi');
     await expect(page.getByTestId('quote-accepted')).toContainText(/\d{2}:\d{2}/);
     await expect(page.getByTestId('quote-unmark')).toBeVisible();

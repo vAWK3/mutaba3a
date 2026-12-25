@@ -91,6 +91,19 @@ describe('the page', () => {
     expect(screen.queryByRole('region', { name: /^Invoices/ })).not.toBeInTheDocument();
   });
 
+  it('opens the statement behind the link Claude gives', async () => {
+    const sent = reviewItem({ id: `claude:${ID(8)}`, source: 'CLAUDE', kind: 'BATCH', direction: 'UNKNOWN', rows: 13, opens: { kind: 'STATEMENT', id: ID(8) }, read: { party: null, amountMinor: null, currency: null, date: null } });
+    const { router } = portal(`/p/${ORG_A}/review?item=claude:${ID(8)}`, waiting([group('review', 'CHECK', [waits(sent)])]), { routes: { 'GET /v1/review': () => ok({ items: [sent], nextCursor: null }) } });
+    await waitFor(() => expect(locationOf(router)).toContain(ID(8)));
+    await waitFor(() => expect(locationOf(router)).not.toContain('/waiting'));
+  });
+
+  it('opens an expense Claude added from its link', async () => {
+    const added = reviewItem({ id: `expense:${ID(9)}`, source: 'CLAUDE', kind: 'EXPENSE', direction: 'OUT', opens: { kind: 'EXPENSE', id: ID(9) }, read: { party: 'Al-Rawda Café', amountMinor: '4200', currency: 'ILS', date: '2026-12-20' } });
+    portal(`/p/${ORG_A}/review?item=expense:${ID(9)}`, waiting([group('review', 'CHECK', [waits(added)])]), { routes: { 'GET /v1/review': () => ok({ items: [added], nextCursor: null }) } });
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
   it('says when nothing waits, and when the open filter is done', async () => {
     portal(PAGE, waiting([]));
     expect(await screen.findByText('Nothing is waiting for you.')).toBeInTheDocument();

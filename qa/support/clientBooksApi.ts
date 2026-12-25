@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page, Request, Route } from '@playwright/test';
 import type { RequestsStub } from './requestsStub';
 import { OFFICE_A, QA_TERMS_VERSION, QA_USER_ID, meBody, office, openSignedInPortal, type StubProfile, type StubRoles } from './portal';
-import { STORAGE } from './portalApi';
+import { STORAGE, category } from './portalApi';
 import type { MessagesStub } from './messagesStub';
 import type { ConversationsStub } from './conversationsStub';
 import type { ReviewsStub } from './reviewsStub';
@@ -191,6 +191,8 @@ export interface StubOffice {
   members: Array<{ userId: string; name: string; role: 'OWNER' | 'BOOKKEEPER' }>;
   /** Client profile id -> the manager's user id (absent / null: the partners). */
   managers: Record<string, string | null>;
+  /** MUT-2574: the staff an owner lets open clients' payroll, by user id. Shared by reference, so an owner's stub and a staff member's agree. */
+  payrollStaff?: Set<string>;
 }
 
 export interface ClientBooksOptions {
@@ -253,6 +255,12 @@ export interface ClientBooksOptions {
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const error = (status: number, code: string, details: unknown = null) => json({ error: { code, message: code, details, requestId: 'qa' } }, status);
 
+/** MUT-2540: the accountant's desk is a row of the profile switcher. */
+export async function openClientBooks(page: Page): Promise<void> {
+  await page.locator('#hp-profile-chip').click();
+  await page.getByRole('dialog', { name: 'Switch' }).getByRole('button', { name: /Accounting office$/ }).click();
+}
+
 export class ClientBooksApi {
   readonly log: Logged[] = [];
   signedIn: boolean;
@@ -297,6 +305,10 @@ export class ClientBooksApi {
     return this.log.filter((call) => call.method === method && call.path === path);
   }
 
+  private payrollClosed(): boolean {
+    return this.office !== null && this.office.role !== 'OWNER' && this.office.payrollStaff !== undefined && !this.office.payrollStaff.has(QA_USER_ID);
+  }
+
   private profiles(): StubProfile[] {
     const own: StubProfile = this.options.businessProfile ? office(OFFICE_A, 'Sami Khoury') : { ...office(OFFICE_A, 'Sami Khoury'), type: 'PERSONAL' };
     return this.office ? [own, { ...office(OFFICE_PROFILE, this.officeName), firm: true, accountantOffice: true, role: this.office.role }] : [own];
@@ -307,7 +319,7 @@ export class ClientBooksApi {
     const base = meBody(this.profiles(), language, undefined, undefined, this.roles);
     return {
       ...base,
-      user: { ...base.user, phone: this.ownPhone, ...(this.options.features ? { features: this.options.features } : {}), ...(this.options.operator ? { operator: true } : {}) },
+      user: { ...base.user, phone: this.ownPhone, ...(this.options.features ? { features: this.payrollClosed() ? this.options.features.filter((f) => f !== 'payroll' && f !== 'form_101') : this.options.features } : {}), ...(this.options.operator ? { operator: true } : {}) },
       ...(this.office ? { office: { profileId: OFFICE_PROFILE, role: this.office.role } } : this.options.officeSetup ? { office: null } : {}),
       clients: this.clients.map((c) => this.clientRow(c)),
       ...(this.options.conversations ? { accountantUnread: this.options.conversations.unreadByProfile() } : {}),
@@ -376,6 +388,9 @@ export class ClientBooksApi {
 
   private answer(method: string, path: string, url: URL, body: Record<string, unknown> | null, headers: Record<string, string>, language: 'en' | 'ar' | 'he') {
     const key = `${method} ${path}`;
+    // MUT-2574: payroll doesn't exist for staff an owner has not let in
+    if (this.payrollClosed() && /^\/v1\/clients\/[^/]+\/payroll/.test(path)) return error(404, 'NOT_FOUND');
+    if (this.payrollClosed() && key === 'GET /v1/clients/payroll/month-status') return json({ month: '2026-11', items: [] });
     if (key !== 'GET /v1/me') {
       const extended = this.options.extend?.(method, path, url, body);
       if (extended) return extended;
@@ -456,7 +471,13 @@ export class ClientBooksApi {
       this.office = { role: 'OWNER', members: [{ userId: QA_USER_ID, name: 'Nour Haddad', role: 'OWNER' }], managers: {} };
       return json({ office: { profileId: OFFICE_PROFILE, role: 'OWNER' } });
     }
-    if (this.office && key === 'GET /v1/members') return json({ managedInMalafat: false, items: this.office.members.map((m) => ({ name: m.name, role: m.role, malafatRole: null, pending: false, you: m.userId === QA_USER_ID, kind: 'member', userId: m.userId })) });
+    if (this.office && key === 'GET /v1/members') return json({ managedInMalafat: false, items: this.office.members.map((m) => ({ name: m.name, role: m.role, malafatRole: null, pending: false, you: m.userId === QA_USER_ID, kind: 'member', userId: m.userId, ...(this.office?.role === 'OWNER' && this.office.payrollStaff && m.role === 'BOOKKEEPER' ? { clientPayroll: this.office.payrollStaff.has(m.userId) } : {}) })) });
+    const scopePath = /^\/v1\/accountant-office\/members\/([0-9a-f-]{36})\/scope$/.exec(path);
+    if (this.office?.payrollStaff && method === 'PUT' && scopePath) {
+      if (body?.payroll === true) this.office.payrollStaff.add(scopePath[1]!);
+      else this.office.payrollStaff.delete(scopePath[1]!);
+      return json({ userId: scopePath[1], allClients: false, payroll: body?.payroll === true });
+    }
     const managerPath = /^\/v1\/clients\/([0-9a-f-]{36})\/manager$/.exec(path);
     if (this.office && method === 'PUT' && managerPath) {
       this.office.managers[managerPath[1]!] = (body?.managerUserId as string | null) ?? null;
@@ -515,6 +536,14 @@ export class ClientBooksApi {
     }
     // The phone reminders and mail groups on You › Notifications read these; this stub has none, so the group stays hidden (not an empty answer it would render).
     if (['GET /v1/me/reminders', 'GET /v1/me/reminders/daily-checkin', 'GET /v1/me/mail-prefs', 'GET /v1/me/get-started'].includes(key)) return error(404, 'NOT_FOUND');
+    // MUT-1412: one client's registration details, as the desk's drawer reads them; opening it marks them seen
+    const taxIdentity = /^\/v1\/clients\/([0-9a-f-]{36})\/tax-identity(\/seen)?$/.exec(url.pathname);
+    const identified = taxIdentity ? this.clients.find((c) => c.profileId === taxIdentity[1]) : undefined;
+    if (identified && method === 'POST' && taxIdentity![2]) return { status: 204, body: '' };
+    if (identified && method === 'GET' && !taxIdentity![2]) {
+      const { legalName = identified.name, tradeName = null, businessType = null, companyNumber = null, idLast4 = null, withholdingFileNumber = null, changedByClient = [] } = identified.identity ?? {};
+      return json({ legalName, tradeName, businessType, incomeTaxTrack: null, activity: null, companyNumber, idNumber: idLast4 ? { last4: idLast4 } : null, withholdingFileNumber, vatFileNumber: null, answeredAt: null, laterAt: null, fieldChanges: {}, changedByAccountant: [], version: 1, warnings: [], changedByClient });
+    }
     const profile = headers['x-mutaba3a-profile'];
     if (profile && profile !== OFFICE_A) return this.clientRead(key, url, profile);
     // A share link's visitor
@@ -668,7 +697,7 @@ export class ClientBooksApi {
       if (type === 'documents' && this.options.zipTooLarge) return error(422, 'VALIDATION_FAILED', { reason: 'PERIOD_TOO_LARGE', type, limit: 1, estimate: 2 });
       return this.ticket(type);
     }
-    if (key === 'GET /v1/expense-categories') return json({ items: [{ id: 'c0000001-0000-4000-8000-000000000000', name: 'Rent' }] });
+    if (key === 'GET /v1/expense-categories') return json({ items: [{ ...category(1, 'Rent'), id: 'c0000001-0000-4000-8000-000000000000' }] });
     if (key === `GET /v1/expenses/${RENT}`) return json({ ...clientEntries()[0]!.expense, receipts: [{ id: RENT_RECEIPT, filename: 'rent.png', mimeType: 'image/png', status: 'READY', sizeBytes: 68 }] });
     if (key === `GET /v1/expenses/${RENT}/receipts/${RENT_RECEIPT}/download`) {
       const disposition = url.searchParams.get('disposition') === 'inline' ? 'inline' : 'attachment';

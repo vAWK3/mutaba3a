@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { ConversationsStub } from '../../support/conversationsStub';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
@@ -23,6 +24,7 @@ const AR_HOSTED = (
       shell: { sections: string };
       destinations: Record<'income' | 'expenses' | 'customers', string>;
       client: { back: string };
+      nav: { places: Record<'customers' | 'exchange', string> };
       special: { label: string; exchange: { name: string } };
       conversions: { title: string };
     };
@@ -33,9 +35,8 @@ const AR = AR_HOSTED.shell;
 const C1 = customer(0).id;
 const C2 = customer(1).id;
 const C3 = customer(2).id;
-/** MUT-424: the destinations, each page titled with its tab's word; MUT-657: home first; MUT-1430: four in the pill (the Customers page is still titled Clients). */
-const DESTINATIONS = ['Home', 'Income', 'Expenses', 'Customers'] as const;
-const HEADING_OF: Record<(typeof DESTINATIONS)[number], string> = { Home: 'Home', Income: 'Income', Expenses: 'Expenses', Customers: 'Clients' };
+/** MUT-2540: a business's places in the sidebar, in order, with the release's switches on. */
+const PLACES = ['Home', 'Waiting for you', 'Unassigned', 'Income', 'Quotes', 'Cheques', 'Expenses', 'Statements', 'Currency exchange', 'Customers', 'Suppliers', 'Reports', 'Budget', 'Projects', 'Events', 'Business'] as const;
 
 /** Account-level reads You › Account and You › App make; they name no profile. */
 const ACCOUNT_CALLS = /^\/v1\/(self-service|receipt-email)(\/|\?|$)/;
@@ -62,25 +63,27 @@ function seeded() {
   });
 }
 
-test('signed in, the portal opens on home for the first profile, and Owed and the other destinations are one click away', { tag: '@portal.shell.navigate' }, async ({ page, step }) => {
+test('signed in, the portal opens on home for the first profile, and Owed and the other places are one click away', { tag: '@portal.shell.navigate' }, async ({ page, step }) => {
   const api = seeded();
+  const sidebar = page.getByRole('navigation', { name: 'Sections', exact: true });
+  const place = (id: string) => page.locator(`.hp-sidebar [data-place="${id}"]`);
 
-  await step('Open the portal signed in: home, lit first in the pill', async () => {
+  await step('Open the portal signed in: home, lit first in the sidebar', async () => {
     await api.open(page, '/');
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(sidebar.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 
-  await step('Open Income from the pill: its overview is at /owed', async () => {
-    await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income', exact: true }).click();
+  await step('Open Income from the sidebar: its overview is at /owed', async () => {
+    await place('income').click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
   });
 
   await step('Income opens on Owed: what is owed, overdue and proposed', async () => {
     const strip = page.getByRole('group', { name: 'ILS' });
-    await expect(strip).toContainText('Owed');
+    await expect(strip).toContainText('To collect');
     await expect(strip).toContainText('4,500.00');
     await expect(strip).toContainText('1,200.00');
     await expect(strip).toContainText('800.00');
@@ -97,13 +100,25 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
     await expect(page.getByRole('group', { name: 'USD' })).toContainText('950.00');
   });
 
-  await step('Visit Home and each destination in the pill', async () => {
-    const nav = page.getByRole('navigation', { name: 'Sections', exact: true });
-    await expect(nav.getByRole('link')).toHaveText([...DESTINATIONS]);
-    for (const destination of DESTINATIONS) {
-      await nav.getByRole('link', { name: destination, exact: true }).click();
-      await expect(page.getByRole('heading', { level: 1, name: HEADING_OF[destination] })).toBeVisible();
-      await expect(nav.getByRole('link', { name: destination, exact: true })).toHaveAttribute('aria-current', 'page');
+  // before the tour: Reports and Waiting for you also read across all profiles
+  await step('Every figure so far came from this profile', async () => {
+    const profileCalls = api.log.filter((call) => call.path !== '/v1/me' && !call.path.startsWith('/v1/me/') && !ACCOUNT_CALLS.test(call.path));
+    expect(profileCalls.length).toBeGreaterThan(0);
+    // A call names its profile in the X-Mutaba3a-Profile header, or in its path when the route is the profile's own (/v1/profiles/{id}/…, MUT-782).
+    const inPath = (path: string) => path.startsWith(`/v1/profiles/${OFFICE_A}/`);
+    const strays = profileCalls.filter((call) => (inPath(call.path) ? OFFICE_A : call.headers['x-mutaba3a-profile']) !== OFFICE_A).map((call) => call.path);
+    expect(strays).toEqual([]);
+  });
+
+  await step('Visit each place in the sidebar: it opens and is the one lit', async () => {
+    await expect(sidebar.locator('.hp-nav-name')).toHaveText([...PLACES]);
+    const lit = sidebar.locator('[aria-current="page"]');
+    for (const name of PLACES) {
+      const link = sidebar.getByRole('link').filter({ has: page.locator('.hp-nav-name').getByText(name, { exact: true }) });
+      await link.click();
+      await expect(link).toHaveAttribute('aria-current', 'page');
+      await expect(lit).toHaveCount(1);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     }
   });
 
@@ -113,20 +128,10 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await page.goBack();
     const nav = page.getByRole('navigation', { name: AR.sections, exact: true });
-    await expect(nav.getByRole('link', { name: AR_HOSTED.destinations.customers, exact: true })).toBeVisible();
-    await page.getByRole('button', { name: AR_HOSTED.special.label }).click();
-    await page.getByRole('menuitem', { name: new RegExp(`^${AR_HOSTED.special.exchange.name}`) }).click();
+    await expect(nav.getByRole('link', { name: AR_HOSTED.nav.places.customers, exact: true })).toBeVisible();
+    await nav.getByRole('link', { name: AR_HOSTED.nav.places.exchange, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: AR_HOSTED.conversions.title })).toBeVisible();
     await attachScreenshot(page, 'portal-shell-conversions-ar');
-  });
-
-  await step('Every figure came from this profile', async () => {
-    const profileCalls = api.log.filter((call) => call.path !== '/v1/me' && !call.path.startsWith('/v1/me/') && !ACCOUNT_CALLS.test(call.path));
-    expect(profileCalls.length).toBeGreaterThan(0);
-    // A call names its profile in the X-Mutaba3a-Profile header, or in its path when the route is the profile's own (/v1/profiles/{id}/…, MUT-782).
-    const inPath = (path: string) => path.startsWith(`/v1/profiles/${OFFICE_A}/`);
-    const strays = profileCalls.filter((call) => (inPath(call.path) ? OFFICE_A : call.headers['x-mutaba3a-profile']) !== OFFICE_A).map((call) => call.path);
-    expect(strays).toEqual([]);
   });
 });
 
@@ -178,7 +183,7 @@ test('Reports is the first row of the ✦ More menu, lit on the Glance, and a se
     const row = await openReportsRow(page);
     await expect(row).toHaveAttribute('aria-current', 'page');
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/expenses$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/(expenses$|waiting\\?filter=check)`));
   });
 });
 
@@ -190,7 +195,7 @@ test('the profile chip’s sheet lists each profile with its mark, switching kee
     await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
   });
 
-  const sheet = page.getByRole('dialog', { name: 'Profiles' });
+  const sheet = page.getByRole('dialog', { name: 'Switch' });
   await step('Open the profile chip: each profile with one mark, the open one ticked', async () => {
     await openProfileSheet(page);
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?profiles=1$`));
@@ -223,7 +228,7 @@ test('the profile chip’s sheet lists each profile with its mark, switching kee
 test('the profile chip names the open profile, opens its sheet in one tap, keeps Spent when switching, and closes with Escape back onto the chip', { tag: '@portal.shell.profile-chip' }, async ({ page, step }) => {
   const api = seeded();
   const chip = page.locator('#hp-profile-chip');
-  const sheet = page.getByRole('dialog', { name: 'Profiles' });
+  const sheet = page.getByRole('dialog', { name: 'Switch' });
 
   await step('Open Spent on Nour Studio: the chip shows the profile and is a dialog button', async () => {
     await page.setViewportSize(DESKTOP);
@@ -239,8 +244,8 @@ test('the profile chip names the open profile, opens its sheet in one tap, keeps
     await expect(chip).toHaveAttribute('aria-expanded', 'true');
     await expect(sheet.locator('[data-profile-row]', { hasText: 'Haddad & Partners' })).toContainText(/^Haddad & Partners\s*Member$/);
     await expect(sheet.getByText('This profile', { exact: true })).toHaveCount(0);
-    await expect(sheet.getByRole('button', { name: 'Nour Studio settings' })).toBeVisible();
-    await expect(sheet.getByRole('button', { name: '+ New profile' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: / settings$/ })).toHaveCount(0);
+    await expect(sheet.getByRole('button', { name: 'Add a business' })).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'Manage profiles' })).toHaveCount(0);
     await attachScreenshot(page, 'portal-profile-sheet-en');
   });
@@ -265,11 +270,12 @@ test('the profile chip names the open profile, opens its sheet in one tap, keeps
     await expect(chip).toContainText('Nour Accounting');
   });
 
-  await step('On a phone the chip is at the start of the bottom bar and the sheet rises from the bottom', async () => {
+  await step('On a phone the chip is at the start of the top bar and the sheet rises from the bottom', async () => {
     await page.setViewportSize(PHONE);
     await api.open(page, `/p/${OFFICE_A}/expenses`);
-    const [bar, chipBox] = [await boxOf(page, '.hp-chrome-bar'), await boxOf(page, '.hp-profile-chip')];
-    expect(Math.abs(chipBox.x - bar.x)).toBeLessThan(NEAR);
+    const [bar, chipBox] = [await boxOf(page, '.hp-topbar'), await boxOf(page, '.hp-profile-chip')];
+    expect(chipBox.x - bar.x).toBeGreaterThanOrEqual(0);
+    expect(chipBox.x - bar.x).toBeLessThanOrEqual(8); // the top bar's own padding
     await chip.click();
     const box = await boxOf(page, '.hp-sheet');
     expect(Math.abs(PHONE.height - (box.y + box.height))).toBeLessThan(NEAR);
@@ -284,14 +290,14 @@ test('the old the profile chip’s sheet address opens the profile with the chip
   await step('Open /p/<id>/you/profiles', async () => {
     await api.open(page, `/p/${OFFICE_A}/you/profiles`);
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}\\?profiles=1$`));
-    await expect(page.getByRole('dialog', { name: 'Profiles' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Switch' })).toBeVisible();
   });
 
   await step('?newProfile opens its drawer over the page and ?manageProfiles opens the chip’s sheet', async () => {
     await page.goto(`/p/${OFFICE_A}?newProfile=true`);
     await expect(page.getByRole('dialog', { name: 'New profile' })).toBeVisible();
     await page.goto(`/p/${OFFICE_A}?manageProfiles=true`);
-    await expect(page.getByRole('dialog', { name: 'Profiles' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Switch' })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}\\?profiles=1$`));
   });
 });
@@ -301,6 +307,7 @@ test('a client opens to its ledger card, then its documents and its details with
   const site = project(2, C1, 'Website');
   const api = new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio')],
+    extraFeatures: ['projects_v2'],
     clients: 2,
     projects: [logo, site, project(3, C2, 'Other client matter')],
     summary: [currencyBlock('ILS', { outstanding: '1200.00', overdue: '1200.00', customers: [{ customerId: C1, outstanding: '1200.00', overdue: '1200.00', status: 'OVERDUE' }] })],
@@ -358,25 +365,25 @@ test('a client opens to its ledger card, then its documents and its details with
     await expect(page).toHaveURL(/tab=details/);
     await expect(page.getByText('Last payment: Sep 20, 2026')).toBeVisible();
     const strip = page.getByRole('group', { name: 'ILS' });
-    await expect(strip).toContainText('Outstanding');
+    await expect(strip).toContainText('To collect');
     await expect(strip).toContainText('1,200.00');
   });
 
-  // MUT-2253: matters moved from Details to their own tab; the state reads on the matter's entries.
-  await step('Matters tab: each matter with what is left and what was received; a late one reads Overdue', async () => {
-    await page.getByRole('tab', { name: 'Matters' }).click();
-    const matters = page.getByRole('table', { name: 'Matters' });
-    const logoRow = matters.getByRole('row', { name: /Logo redesign/ });
+  // MUT-1457 (ADR-475): with Projects on, the client's matters are their projects, each opening on its own page.
+  await step('Projects tab: each project with what is left and what was received; a late one reads Overdue', async () => {
+    await page.getByRole('tab', { name: 'Projects' }).click();
+    const projects = page.getByRole('table', { name: 'Projects' });
+    const logoRow = projects.getByRole('row', { name: /Logo redesign/ });
     await expect(logoRow).toContainText('1,200.00');
     await expect(logoRow).toContainText('1,800.00');
-    const siteRow = matters.getByRole('row', { name: /Website/ });
+    const siteRow = projects.getByRole('row', { name: /Website/ });
     await expect(siteRow).toContainText('0.00');
     await expect(siteRow).toContainText('2,000.00');
     await logoRow.getByText('Logo redesign').click();
-    const drawer = page.getByRole('dialog', { name: 'Logo redesign' });
-    await expect(drawer.getByTestId('matter-entries')).toContainText('Overdue');
-    await page.keyboard.press('Escape');
-    await expect(drawer).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: 'Logo redesign' })).toBeVisible();
+    await expect(page.getByTestId('project-entry').first()).toContainText('Overdue');
+    await page.goBack();
+    await expect(page.getByRole('heading', { level: 1, name: 'Client 1' })).toBeVisible();
   });
 
   await step('Back to All clients', async () => {
@@ -573,8 +580,6 @@ const boxOf = async (page: Page, selector: string): Promise<Box> => {
   if (!box) throw new Error(`${selector} has no box`);
   return box;
 };
-/** The edge offset of the chrome's objects (--hp-chrome-gap = --space-4). */
-const GAP = 16;
 const NEAR = 2;
 
 function crowded() {
@@ -585,98 +590,109 @@ async function noSidewaysScroll(page: Page): Promise<boolean> {
   return page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 }
 
-test('the pill, the You island and Reports float over the page at every width, mirrored in Arabic, with no sidebar or header bar', { tag: '@portal.shell.floating-chrome' }, async ({ page, step }) => {
+test('the top bar and the sidebar, or the bar at the bottom of a phone, never cover each other at any width, mirrored in Arabic', { tag: '@portal.shell.floating-chrome' }, async ({ page, step }) => {
   const api = crowded();
+  /** The top bar's own objects stay inside the window and off each other. */
+  const topBarIsClear = async (width: number) => {
+    const boxes = await page.locator('.hp-topbar > :not(.hp-topbar-space)').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as Box).filter((box) => box.width > 0));
+    expect(boxes.length).toBeGreaterThan(2);
+    for (const box of boxes) {
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width + NEAR);
+    }
+    expect(boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => overlaps(a, b)).map((b) => [a, b]))).toEqual([]);
+  };
 
-  await step('On a desktop, Reports is top start, the pill top centre and the island top end', async () => {
+  await step('On a desktop, the bar is on top and the sidebar at the start, beside the page', async () => {
     await page.setViewportSize(DESKTOP);
     await api.open(page, `/p/${OFFICE_A}/clients`);
     await expect(page.getByRole('heading', { level: 1, name: 'Clients' })).toBeVisible();
-    expect(await page.evaluate(() => ({ aside: document.querySelectorAll('aside').length, bars: [...document.querySelectorAll('header')].filter((h) => !h.closest('main')).length }))).toEqual({ aside: 0, bars: 0 });
-    const [reports, pill, island] = [await boxOf(page, '.hp-special'), await boxOf(page, '.hp-pill'), await boxOf(page, '.hp-island')];
-    expect(Math.abs(reports.x - GAP)).toBeLessThan(NEAR);
-    expect(Math.abs(pill.x + pill.width / 2 - DESKTOP.width / 2)).toBeLessThan(NEAR);
-    expect(Math.abs(DESKTOP.width - GAP - (island.x + island.width))).toBeLessThan(NEAR);
-    for (const box of [reports, pill, island]) expect(Math.abs(box.y - GAP)).toBeLessThan(NEAR);
+    await expect(page.locator('.hp-pill, .hp-special, .hp-bottombar')).toHaveCount(0);
+    const [bar, side, main] = [await boxOf(page, '.hp-topbar'), await boxOf(page, '.hp-sidebar'), await boxOf(page, '.hp-page')];
+    expect(bar.y).toBeLessThan(NEAR);
+    expect(side.x).toBeLessThan(NEAR);
+    expect(side.y).toBeGreaterThanOrEqual(bar.y + bar.height - NEAR);
+    expect([overlaps(bar, side), overlaps(side, main)]).toEqual([false, false]);
+    await topBarIsClear(DESKTOP.width);
     await attachScreenshot(page, 'portal-chrome-desktop-en');
   });
 
-  await step('Scrolled, the list runs under the glass and the page stays axe-clean', async () => {
+  await step('Scrolled, the frame stays usable and the page stays axe-clean', async () => {
     await page.mouse.wheel(0, 600);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await expectOnlyKnownAxeViolations(page, 'portalSignedIn');
     await attachScreenshot(page, 'portal-chrome-desktop-scrolled-en');
   });
 
-  await step('In dark mode the glass and the ring keep their contrast', async () => {
+  await step('In dark mode the frame keeps its contrast', async () => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await expectOnlyKnownAxeViolations(page, 'portalSignedIn');
     await attachScreenshot(page, 'portal-chrome-desktop-dark');
     await page.emulateMedia({ colorScheme: 'light' });
   });
 
-  await step('In Arabic on a desktop, Reports and the island swap sides', async () => {
+  await step('In Arabic on a desktop, the sidebar is on the right', async () => {
     await api.open(page, `/p/${OFFICE_A}/clients`, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    const [reports, island] = [await boxOf(page, '.hp-special'), await boxOf(page, '.hp-island')];
-    expect(Math.abs(DESKTOP.width - GAP - (reports.x + reports.width))).toBeLessThan(NEAR);
-    expect(Math.abs(island.x - GAP)).toBeLessThan(NEAR);
+    const [side, main] = [await boxOf(page, '.hp-sidebar'), await boxOf(page, '.hp-page')];
+    expect(Math.abs(DESKTOP.width - (side.x + side.width))).toBeLessThan(20);
+    expect(overlaps(side, main)).toBe(false);
+    await topBarIsClear(DESKTOP.width);
     await attachScreenshot(page, 'portal-chrome-desktop-ar');
   });
 
-  await step('On a 375px phone, the pill and the island circle sit at the bottom and Reports at the top end', async () => {
+  await step('On a 375px phone, the places are a bar at the bottom and the person is at the top end', async () => {
     await page.setViewportSize(PHONE);
     await api.open(page, `/p/${OFFICE_A}/clients`);
-    const [reports, pill, island] = [await boxOf(page, '.hp-special'), await boxOf(page, '.hp-pill'), await boxOf(page, '.hp-island')];
-    expect(Math.abs(PHONE.width - GAP - (reports.x + reports.width))).toBeLessThan(NEAR);
-    expect(Math.abs(reports.y - GAP)).toBeLessThan(NEAR);
-    expect(Math.abs(PHONE.height - GAP - (pill.y + pill.height))).toBeLessThan(island.height);
-    expect(island.x, JSON.stringify({ pill, island })).toBeGreaterThan(pill.x + pill.width - NEAR);
+    await expect(page.locator('.hp-sidebar')).toHaveCount(0);
+    const [bottom, island] = [await boxOf(page, '.hp-bottombar'), await boxOf(page, '.hp-island')];
+    expect(Math.abs(PHONE.height - (bottom.y + bottom.height))).toBeLessThan(NEAR);
+    expect(island.x + island.width / 2).toBeGreaterThan(PHONE.width / 2);
     await expect(page.locator('.hp-profile-chip-name')).toHaveText('Nour Studio');
     await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'Settings');
+    await topBarIsClear(PHONE.width);
     expect(await noSidewaysScroll(page)).toBe(true);
     await attachScreenshot(page, 'portal-chrome-phone-en');
   });
 
   await step('Typing in the page search hides the bottom bar for the keyboard; leaving the field brings it back', async () => {
-    const bar = page.locator('.hp-chrome-bar');
+    const bar = page.locator('.hp-bottombar');
     await page.locator('.hp-page .hp-search input').focus();
     await expect(bar).toBeHidden();
     await page.locator('.hp-page .hp-search input').blur();
     await expect(bar).toBeVisible();
   });
 
-  await step('In Arabic on the phone, Reports moves to the top start and the island to the pill’s left', async () => {
+  await step('In Arabic on the phone, the person moves to the top left', async () => {
     await api.open(page, `/p/${OFFICE_A}/clients`, 'ar');
-    const [reports, pill, island] = [await boxOf(page, '.hp-special'), await boxOf(page, '.hp-pill'), await boxOf(page, '.hp-island')];
-    expect(Math.abs(reports.x - GAP)).toBeLessThan(NEAR);
-    expect(island.x + island.width).toBeLessThan(pill.x + NEAR);
+    const island = await boxOf(page, '.hp-island');
+    expect(island.x + island.width / 2).toBeLessThan(PHONE.width / 2);
+    await topBarIsClear(PHONE.width);
     await attachScreenshot(page, 'portal-chrome-phone-ar');
   });
 
   for (const language of ['en', 'ar'] as const) {
-    await step(`At 320px in ${language === 'en' ? 'English' : 'Arabic'}, nothing scrolls sideways and no tab label is cut`, async () => {
+    await step(`At 320px in ${language === 'en' ? 'English' : 'Arabic'}, nothing scrolls sideways and no label in the bar is cut`, async () => {
       await page.setViewportSize(NARROW);
       await api.open(page, `/p/${OFFICE_A}/clients`, language);
+      await expect(page.locator('.hp-bottombar')).toBeVisible();
       expect(await noSidewaysScroll(page)).toBe(true);
-      const cut = await page.locator('.hp-pill a').evaluateAll((links) => links.filter((link) => link.scrollWidth > link.clientWidth).map((link) => link.textContent));
+      const cut = await page.locator('.hp-bottombar .hp-nav-name').evaluateAll((names) => names.filter((name) => name.scrollWidth > name.clientWidth).map((name) => name.textContent));
       expect(cut).toEqual([]);
-      const bar = await boxOf(page, '.hp-chrome-bar');
+      const bar = await boxOf(page, '.hp-bottombar');
       expect(bar.x).toBeGreaterThanOrEqual(0);
       expect(bar.x + bar.width).toBeLessThanOrEqual(NARROW.width);
+      await topBarIsClear(NARROW.width);
       await attachScreenshot(page, `portal-chrome-320-${language}`);
     });
   }
 
   for (const language of ['en', 'ar'] as const) {
-    await step(`On a 768px tablet in ${language === 'en' ? 'English' : 'Arabic'}, a long profile name never covers the pill`, async () => {
+    await step(`On a 768px tablet in ${language === 'en' ? 'English' : 'Arabic'}, a long profile name never covers the top bar's buttons`, async () => {
       await page.setViewportSize(TABLET);
       await api.open(page, `/p/${OFFICE_B}/clients`, language);
-      const [reports, pill, island] = [await boxOf(page, '.hp-special'), await boxOf(page, '.hp-pill'), await boxOf(page, '.hp-island')];
-      expect([overlaps(island, pill), overlaps(reports, pill)]).toEqual([false, false]);
       await expect(page.locator('.hp-profile-chip-name')).toBeVisible();
-      const chip = await boxOf(page, '.hp-profile-chip');
-      expect([overlaps(chip, pill), overlaps(chip, island), overlaps(chip, reports)]).toEqual([false, false, false]);
+      await topBarIsClear(TABLET.width);
       expect(await noSidewaysScroll(page)).toBe(true);
       await attachScreenshot(page, `portal-chrome-768-${language}`);
     });
@@ -696,12 +712,13 @@ test('the You island is the person only, opens You › Account lit, and a second
     await expect(island).not.toHaveAttribute('aria-current', 'page');
   });
 
-  await step('Press the island: You › Account opens and the island is lit; the chip is gone', async () => {
+  await step('Press the island: You › Account opens and the island is lit; the chip stays', async () => {
     await island.click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/settings(/security)?\\?from=clients&back=`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/settings`));
     await expect(island).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('nav.hp-settings-list').getByRole('link', { name: /^Sign-in & security/ })).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('#hp-profile-chip')).toHaveCount(0);
+    // MUT-2540: the switcher is in the top bar of every page, Settings included
+    await expect(page.locator('#hp-profile-chip')).toContainText('Nour Studio');
     await attachScreenshot(page, 'portal-island-on-en');
   });
 
@@ -714,21 +731,22 @@ test('the You island is the person only, opens You › Account lit, and a second
   await step('Open You again, then leave it from a tab', async () => {
     await island.click();
     await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income', exact: true }).click();
-    await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Received' }).click();
+    await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Collected' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?view=received$`));
     await expect(island).not.toHaveAttribute('aria-current', 'page');
   });
 
-  await step('From a profile’s Reports (through the Glance), the chip reads All profiles and switching lands on that profile’s Reports', async () => {
-    await (await openReportsRow(page)).click();
+  await step('From a profile’s Reports, through every business together, the chip reads All profiles and switching lands on that profile’s Reports', async () => {
+    const sidebar = page.getByRole('navigation', { name: 'Sections', exact: true });
+    await sidebar.getByRole('link', { name: 'Reports', exact: true }).click();
+    await page.getByRole('link', { name: 'All my businesses' }).click();
     await expect(page).toHaveURL(/\/reports\?back=/);
     await expect(page.locator('#hp-profile-chip')).toContainText('All profiles');
     await page.getByRole('list', { name: 'Your profiles' }).getByRole('link', { name: /^Nour Studio,/ }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/reports\\?`));
-    await expect(await openReportsRow(page)).toHaveAttribute('aria-current', 'page');
-    await page.keyboard.press('Escape');
+    await expect(sidebar.getByRole('link', { name: 'Reports', exact: true })).toHaveAttribute('aria-current', 'page');
     await openProfileSheet(page);
-    await page.getByRole('dialog', { name: 'Profiles' }).locator('[data-profile-row]', { hasText: 'Nour Accounting' }).click();
+    await page.getByRole('dialog', { name: 'Switch' }).locator('[data-profile-row]', { hasText: 'Nour Accounting' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/reports$`));
   });
 });
@@ -852,7 +870,7 @@ test('with reduced transparency the pill and the island are solid, with no blur'
   });
 });
 
-test('the keyboard meets the ✦ corner, the profile chip, Home and the three tabs, then the island, each with a visible focus ring', { tag: '@portal.shell.keyboard' }, async ({ page, step }) => {
+test('the keyboard meets the switcher, search, New, Notifications, Settings and then the sidebar, each with a visible focus ring', { tag: '@portal.shell.keyboard' }, async ({ page, step }) => {
   const api = seeded();
   const focused = () =>
     page.evaluate(() => {
@@ -865,18 +883,24 @@ test('the keyboard meets the ✦ corner, the profile chip, Home and the three ta
     await api.open(page, `/p/${OFFICE_A}/owed`);
     await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    const seen = [];
-    for (let i = 0; i < 7; i += 1) {
+    const seen: Awaited<ReturnType<typeof focused>>[] = [];
+    for (let i = 0; i < 14 && seen.at(-1)?.name !== 'Income'; i += 1) {
       await page.keyboard.press('Tab');
       const now = await focused();
       expect(now.ring, `${now.name} shows a focus ring`).not.toBe('none');
       seen.push(now);
     }
-    expect(seen.map((item) => item.name)).toEqual(['Special features', 'Profile: Nour Studio', 'Home', 'Income', 'Expenses', 'Customers', 'Settings']);
-    expect(seen.map((item) => item.current)).toEqual([null, null, null, 'page', null, null, null]);
+    const names = seen.map((item) => item.name);
+    expect(names[0]).toBe('Profile: Nour Studio');
+    expect(names).toContain('Notifications');
+    expect(names.indexOf('Settings')).toBeGreaterThan(names.indexOf('Notifications'));
+    expect(names.indexOf('Home')).toBeGreaterThan(names.indexOf('Settings'));
+    expect(seen.at(-1)).toMatchObject({ name: 'Income', current: 'page' });
+    expect(seen.slice(0, -1).map((item) => item.current).filter(Boolean)).toEqual([]);
   });
 
   await step('Enter on the island opens Settings, where the island is aria-current', async () => {
+    for (let i = 0; i < 14 && (await focused()).name !== 'Settings'; i += 1) await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Enter');
     await expect(page.locator('.hp-island')).toHaveAttribute('aria-current', 'page');
   });
@@ -905,7 +929,7 @@ test('the clients list shows each client’s balance per currency, stacked and n
     await expect(row('Client 1').getByTestId('client-balance-ILS')).toHaveText(/^Client in credit · .*600\.00$/);
     await expect(row('Client 2').getByTestId('client-balance-ILS')).toContainText('250.00');
     await expect(row('Client 2').getByTestId('client-balance-USD')).toContainText('40.00');
-    await expect(row('Client 3').getByText('Settled')).toBeVisible();
+    await expect(row('Client 3').getByText('Collected', { exact: true })).toBeVisible();
     await expect(row('Client 4').getByRole('cell', { name: '—' }).first()).toBeVisible();
     expect(api.calls('GET', /^\/v1\/customer-balances$/).length).toBeGreaterThan(0);
   });
@@ -934,6 +958,7 @@ test('a client with no movements opens to the ledger-empty scene (MUT-774)', { t
 test('the bell shows a dot while anything is unread, lists the notifications, and a row opens its target and clears the dot', { tag: '@portal.shell.bell' }, async ({ page, step }) => {
   const api = new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio')],
+    extraFeatures: ['accountant_threads'],
     notifications: [
       { id: 'message:m1', kind: 'message', reminderKind: null, profileId: OFFICE_A, profileName: 'Nour Studio', subject: 'Samir Accounting', at: '2026-12-16T08:00:00.000Z', read: false, target: { type: 'thread', threadId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', profileId: OFFICE_A } },
       { id: 'reminder:r1', kind: 'reminder', reminderKind: 'receipts_ready', profileId: OFFICE_A, profileName: 'Nour Studio', subject: null, at: '2026-12-16T07:00:00.000Z', read: false, target: { type: 'receipts', profileId: OFFICE_A } },
@@ -957,15 +982,26 @@ test('the bell shows a dot while anything is unread, lists the notifications, an
 
   await step('Open the receipts notification', async () => {
     await page.getByRole('button', { name: /Receipts read/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/expenses$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/(expenses$|waiting\\?filter=check)`));
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByTestId('bell-dot')).toBeVisible();
   });
 
-  await step('Press the bell again and open the message notification', async () => {
+  await step('Press the bell again and open the message notification: the conversation opens', async () => {
+    const conversations = new ConversationsStub({ [OFFICE_A]: 'Nour Studio' });
+    conversations.seed(OFFICE_A, [{ from: 'accountant', body: 'Please send the September receipts' }]).id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    await page.route(/\/v1\/threads\//, async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const answer = conversations.answer(request.method(), url.pathname.slice(url.pathname.indexOf('/v1/')), url, null);
+      await (answer ? route.fulfill(answer) : route.fallback());
+    });
     await bell().click();
     await page.getByRole('button', { name: /Message from .Samir Accounting/ }).click();
-    await expect(page).toHaveURL(/talks=/);
+    await expect(page).toHaveURL(/\?thread=aaaaaaaa-/);
+    await expect(page.getByRole('dialog')).toContainText('Please send the September receipts');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
     await expect(page.getByTestId('bell-dot')).toHaveCount(0);
   });

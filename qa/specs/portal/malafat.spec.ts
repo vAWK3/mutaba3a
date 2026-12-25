@@ -111,11 +111,11 @@ test('a new business profile opens with a one-line Malafat note', { tag: '@porta
 
   await step('Create a Business profile from the profile chip’s sheet', async () => {
     await openProfileSheet(page);
-    await youRow(page, '+ New profile').click();
+    await youRow(page, 'Add a business').click();
     const drawer = page.getByRole('dialog', { name: 'New profile' });
     await drawer.getByLabel('Name').fill('Nour Legal');
     await drawer.getByRole('radio', { name: /^Business/ }).check();
-    await drawer.getByRole('button', { name: 'Create profile' }).click();
+    await drawer.getByRole('button', { name: 'Later' }).click();
   });
 
   await step('Land on the new profile: the note is there, above the page, once', async () => {

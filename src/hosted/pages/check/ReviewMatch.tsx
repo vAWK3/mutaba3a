@@ -9,6 +9,7 @@ import { useToast } from '../../components/Toast';
 import { formatDay } from '../../format/dates';
 import { ruleEvent } from '../../data/booksCheckRules';
 import { booksCheckKey, staleReasonOf, useApplyFinding, useDismissFinding, useRestoreFinding, useRunBooksCheck, useUndoFinding } from '../../data/booksCheckQueries';
+import { useReviewOnward } from '../views/receiptReviewHost';
 import { invalidateReceipts, nextReceiptId, useReceipts } from '../../data/receiptQueries';
 import { useOnline } from '../../data/useOnline';
 import { reviewMatchOf, type ReviewMatch } from '../../lib/booksCheckView';
@@ -123,6 +124,8 @@ function QuestionCard({ profile, receipt, match, index, setIndex, setAnswer }: C
   const { t } = useLanguage();
   const showToast = useToast();
   const navigate = useNavigate();
+  // MUT-2553: moving on replaces the reviewed document, so Back never lands on the one just deleted.
+  const onward = useReviewOnward();
   const queryClient = useQueryClient();
   const online = useOnline();
   const { writable } = useWriteGate();
@@ -152,7 +155,7 @@ function QuestionCard({ profile, receipt, match, index, setIndex, setAnswer }: C
       // Done elsewhere meanwhile: the review moves on, silently.
       void queryClient.invalidateQueries({ queryKey: booksCheckKey(profile.id, 'latest') });
       invalidateReceipts(queryClient, profile.id);
-      return void navigate({ to: reviewPath(next) });
+      return onward(reviewPath(next));
     }
     showToast(t('hosted.booksCheck.failed'));
   };
@@ -168,7 +171,7 @@ function QuestionCard({ profile, receipt, match, index, setIndex, setAnswer }: C
         onSuccess: () => {
           trackBooksCheck('books_check_finding_applied', { rule: ruleEvent(finding.rule), confidence: match.exact ? 'exact' : 'suggested', place: 'review' });
           undoToast(t(`hosted.booksCheck.toast.${finding.rule}`), () => void undo.mutateAsync(finding.id).then(afterUndo, () => showToast(t('hosted.booksCheck.failed'))));
-          void navigate({ to: reviewPath(next) });
+          onward(reviewPath(next));
         },
         onError: (error) => onRefused(error, next),
       },

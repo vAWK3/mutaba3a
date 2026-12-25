@@ -148,6 +148,26 @@ export function defaultSelfServiceOptions(): SelfServiceOptions {
   };
 }
 
+/**
+ * The configured business-email screen (index.ts builds it at boot), or the fixture one, built on first use: it reads
+ * the vendored lists from disk, which the portal's local mode (createApp in a browser or jsdom) must never do just by
+ * composing the app. MUT-1753: shared with the sign-up from a Barmajiyat account.
+ */
+export function domainScreenOf(options: Pick<SelfServiceOptions, 'domainScreen'>, deps: { now: () => Date; logger: Logger }): () => DomainScreen {
+  let fallback: DomainScreen | null = null;
+  return () => options.domainScreen ?? (fallback ??= createDomainScreen({ checker: createFixtureDomainChecker(deps.now), now: deps.now, logger: deps.logger }));
+}
+
+/** MUT-1753: SELF_SIGNUP_ENABLED off, one answer for every way to start an account. */
+export function signupClosed(): ApiError {
+  return new ApiError('NOT_FOUND', 'Signup is not open');
+}
+
+/** MUT-367: an address the screen refuses, one answer for every way to start an account. */
+export function emailNotAccepted(reason: string): ApiError {
+  return new ApiError('EMAIL_NOT_ACCEPTED', 'Please use a permanent work email address', { reason });
+}
+
 export interface SelfServiceRouteDependencies {
   store: LedgerStore;
   settings: SessionSettings;
@@ -183,11 +203,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
     return consent;
   };
   const clock = options.clock ?? SYSTEM_CLOCK;
-  // Built on first use when not injected: the fixture screen reads the vendored lists from disk, which the portal's
-  // local mode (createApp in a browser or jsdom) must never do just by composing the app. index.ts injects the
-  // production screen, built at boot so a bad list still fails the deploy.
-  let fallbackScreen: DomainScreen | null = null;
-  const domainScreen = (): DomainScreen => options.domainScreen ?? (fallbackScreen ??= createDomainScreen({ checker: createFixtureDomainChecker(deps.now), now: deps.now, logger }));
+  const domainScreen = domainScreenOf(options, { now: deps.now, logger });
   // MUT-1044 (ADR-378): the phone's create path.
   const deviceSignup = deviceSignupOpen(options);
   const fallbackLimiters = options.deviceSignupAskLimiter && options.deviceSignupMailLimiter ? null : deviceSignupLimiters();
@@ -221,7 +237,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
 
   // The switch answers before the body is validated, so a closed signup is a 404 whatever is sent (D10).
   app.use(SIGNUPS_PATH, async (_c, next) => {
-    if (!options.signupEnabled) throw new ApiError('NOT_FOUND', 'Signup is not open');
+    if (!options.signupEnabled) throw signupClosed();
     await next();
   });
 
@@ -320,7 +336,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       // code review): a cached domain answers no faster than a fresh one, and the branches still get a full floor.
       const startedMs = clock.now();
       const screened = await domainScreen().screen(email);
-      if (screened.kind === 'refused') throw new ApiError('EMAIL_NOT_ACCEPTED', 'Please use a permanent work email address', { reason: screened.reason });
+      if (screened.kind === 'refused') throw emailNotAccepted(screened.reason);
       const domain = { domainClass: screened.domainClass, domainReasons: screened.reasons };
       const floorMs = options.floors.signupMs + (options.floors.screenMs ?? 0);
       return runBranch(c, startedMs, floorMs, () => signupBranch(c, { email, locale: body.locale, now, domain, partnerCode: body.partnerCode, wantedPlan: body.wantedPlan, acquisition: sanitizeSiteAcquisition(body.acquisition), consent }));

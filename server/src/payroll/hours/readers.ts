@@ -1,6 +1,6 @@
-import { officeClientGrant } from '../../accountants/office.js';
 import { todayIn } from '../../dates.js';
 import type { AccountantGrantRecord, LedgerStore, Organization } from '../../repositories/ports.js';
+import { opensPayrollThrough } from '../access.js';
 
 /**
  * MUT-2431 (ADR-780 d2, d3): who may read a client's filed hours. One rule, for whom a month can be filed to and for who
@@ -14,9 +14,8 @@ type ReaderStore = Pick<LedgerStore, 'organizations' | 'features' | 'accountantG
 export async function mayReadHours(store: ReaderStore, userId: string, organization: Organization, grantId: string | null, officeOn: boolean): Promise<boolean> {
   if (grantId === null || organization.personalOwnerUserId !== null || organization.ownerUserId === userId) return false;
   if (await store.memberships.find(userId, organization.id)) return false;
-  // The payroll door's own grant (payroll/access.ts clientDoor).
-  const grant = officeOn ? await officeClientGrant(store, userId, organization.id) : await store.accountantGrants.findActive(userId, organization.id);
-  return grant?.id === grantId;
+  const grant = (await store.accountantGrants.listByOrganization(organization.id)).find((g) => g.id === grantId);
+  return grant !== undefined && opensPayrollThrough(store, userId, grant, officeOn);
 }
 
 async function somebodyReads(store: ReaderStore, organization: Organization, grant: AccountantGrantRecord, officeOn: boolean): Promise<boolean> {

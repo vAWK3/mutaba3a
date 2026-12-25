@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { ApiError } from '../errors.js';
 import type { TeamChange, TeamClient } from './team-client.js';
-import { FRESH_SIGN_IN_MS, type IdentityClaims, type IdentityVerifier } from './token.js';
+import { FRESH_SIGN_IN_MS, IdentityUnavailable, type IdentityClaims, type IdentityVerifier } from './token.js';
 
 /**
  * BAR-85 (decision A, Basel 2026-12-21; ADR-719 d1): MTB3A's server never holds a person's Identity token, but the
@@ -120,7 +120,15 @@ export function createTeamConfirm(deps: TeamConfirmDeps) {
     const pending = store.takePending(stateDigest(i.state), now.getTime());
     if (!pending || pending.sessionId !== i.sessionId || pending.userId !== i.userId) throw UNAUTH('STATE_INVALID');
     if (i.error || !i.idToken) throw new ApiError('CONFLICT', 'The change was not confirmed', { reason: i.error === 'cancelled' || !i.error ? 'CANCELLED' : 'FAILED' });
-    const claims = await deps.verifier.verify(i.idToken);
+    let claims: IdentityClaims | null;
+    try {
+      claims = await deps.verifier.verify(i.idToken);
+    } catch (e) {
+      if (!(e instanceof IdentityUnavailable)) throw e;
+      // MUT-1753: nothing was checked, so the state is not spent: "try again" can work.
+      store.putPending(stateDigest(i.state), pending);
+      throw new ApiError('SERVICE_UNAVAILABLE', 'The Barmajiyat sign-in could not be checked; try again shortly');
+    }
     if (!claims) throw UNAUTH('TOKEN_INVALID');
     // Same person: the token's uid must be the one this session's MTB3A account is linked to, never another Barmajiyat account.
     const uid = await deps.uidOf(i.userId);

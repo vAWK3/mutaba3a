@@ -24,7 +24,7 @@ function setup(service: { count?: number | null; door?: boolean } | null = { cou
   const h = harness({ app: { identityVerifier: verifier, webauthn: WEBAUTHN, passkeyService, serverEvents: sink } });
   const token = (uid: string, extra: Partial<IdentityClaims> = {}) => {
     const t = `token-for-${uid}-`.padEnd(24, 'x');
-    tokens.set(t, { uid, email: null, emailVerified: false, authTime: null, ...extra });
+    tokens.set(t, { uid, email: null, emailVerified: false, authTime: h.now(), ...extra });
     return t;
   };
   return { h, token, sink, asked };

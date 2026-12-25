@@ -1,3 +1,21 @@
+## 2026-12-25 - Connecting a Barmajiyat account is safe, and the person is told (MUT-1753, MUT-2584, ADR-782)
+- Why: a connection was saved before the account's second step, and nobody was told about it.
+- Changed: the connection is saved with the session, after the second step. The Barmajiyat sign-in must be recent (10 minutes, 30 to connect). Unreadable keys answer 503. Starting an account follows the sign-up rules. An operator is connected by script only. 10 tries an hour per Barmajiyat account.
+- Added: security alert `identity_linked` (mail and in-app line in en, ar, he, approved by Basel 2026-12-25). A password reset removes a connection made with the password. Scripts `identity:links-check` (read-only) and `identity:unlink` (dry run unless `--apply`).
+- Portal: Start with MTB3A is hidden while sign-up is off; the return page says when to start again, and shows the review screen.
+- API 1.618.0-mut1753. No migration, no flag. Nothing new in analytics.
+- QA: `portal.barmajiyat-sign-in.{door-and-link,connected-notice}` on the server's own app and a local key set.
+- Files: `server/src/{auth,identity,routes,repositories,security,scripts}/**`, `src/hosted/pages/auth/identity/**`, `qa/**`.
+
+## 2026-12-25 - Office staff open clients' payroll only when an office owner allows it (MUT-2574, epic MUT-1747, ADR-395 d2)
+- Why: Basel settled it on 2026-12-15 and it was never built: every staff member opened the payroll of each client they manage.
+- Added: "Clients' payroll" on each staff member's row of the office's Team page, off until an owner turns it on. `PUT /v1/accountant-office/members/{userId}/scope` takes `payroll`; `GET /v1/members` gives an office owner `clientPayroll` per staff member. Audited `office.member_payroll_changed`, ids and on/off.
+- Changed: without it, staff get 404 on every `/v1/clients/{id}/payroll/*` route, and no payslip counts, `payroll` feature, Form 101 in Waiting, Form 101 push, or R15/R16 in the client's Books check. A month of hours can be filed only to an access where somebody may open payroll.
+- The rule is `opensPayrollThrough` in `server/src/payroll/access.ts`. Office owners and an accountant without an office are unchanged. No flag: staff lose payroll at the release until an owner allows it.
+- Migration `20261225030000_mut2574_staff_payroll`, additive. API 1.617.0-mut2574. Analytics 2.294.0: `office_payroll_access_changed {on}`.
+- QA `portal.accountant-desk.staff-payroll` written, not run.
+- Files: server/src/payroll/{access,hours/readers}.ts, server/src/accountants/office.ts, server/src/books-check/{payroll-findings,apply}.ts, server/src/routes/{accountant-office,members,payroll,payroll-form101,waiting,me,books-check}.ts, server/src/repositories/**, src/hosted/pages/members/**, src/hosted/data/memberQueries.ts, qa/**.
+
 ## 2026-12-25 - What is regular on You, and the next 12 months (MUT-2462, MUT-2463, epic MUT-2447, ADR-777, ADR-778), off
 - Why: Your year needs to know what is regular before it can say what the next 12 months look like (MUT-2463).
 - Added: `/v1/regular-items`: income, costs and Pay yourself with an amount or a usual range, an interval of months, a start and an optional end; the caller's own You only (404 to everyone else).
@@ -6,6 +24,13 @@
 - Added (MUT-2463, ADR-778): `GET /v1/year-outlook`: the 12 months after this one, what each needs and leaves, the income the year needs, tight months with their causes, what an owner should take each month, and ranges with reasons where history is short or patchy.
 - Setting: `YOUR_YEAR` / Terraform `your_year`, false; `your_year` in `/v1/me`. Migration `20261225050000_mut2462_regular_items`, additive. API 1.616.0-mut2463. Records file format 51.
 - Files: server/src/regular-items/**, server/src/routes/{regular-items,own-you,savings-goals}.ts, server/src/repositories/{memory,prisma}-regular-items.ts, server/src/budgets/{suggest,read}.ts.
+
+## 2026-12-25 - Server: Microsoft 365 forwards to receipts@ file again, and .htm/.html receipts are taken (MUT-2593, ADR-783)
+- Why: on 2026-12-24 production refused 13 of Basel's forwards (`not_addressed`, `spf_not_aligned`). They were government receipts attached as .htm.
+- Fixed: Cloudflare writes two SPF results, the server name's and then the sender's; we read the first. The sender's (`smtp.mailfrom`) is read now. Comments and quoted text in the header are ignored, and two results that claim a sender count as none.
+- Added: a receipt attached as an HTML page is read as text and filed as a PDF (receipts@ only). Nothing in the page is run or fetched. The same page sent again files once.
+- No migration, no contract change, no new dependency, no flag.
+- Files: server/src/email/inbound/{auth,html-attachment,mime,pipeline,split}.ts, server/src/receipts/intake.ts.
 
 ## 2026-12-25 - You's Home opens on the goal (MUT-2455 piece 3, epic MUT-2445, ADR-775), behind `portal_nav` and `savings_goals`
 - Why: Basel picked Home A: the goal and this month's one press first.

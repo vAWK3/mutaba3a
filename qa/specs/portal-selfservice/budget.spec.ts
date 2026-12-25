@@ -41,17 +41,17 @@ test('An owner builds, approves and follows a budget on the release’s own swit
       await post('/v1/income', { kind: 'received', amount: '12000.00', currency: 'ILS', occurredOn: `${monthBack(back)}-20` });
     }
   });
-  await step('Sign in and open Budget from ✦ More: the builder has the rent from the records', async () => {
+  await step('Sign in and open Budget from the sidebar: the builder has the rent from the records', async () => {
     await stubTurnstile(page, 'pass');
     await chooseLanguage(page, 'en');
     await signInThroughForm(page, email, PASSWORD);
     await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}/);
     await page.goto(`/p/${studio}`);
     const usage = page.getByRole('button', { name: "Don't share" });
-    await page.getByRole('button', { name: 'Special features' }).waitFor();
+    const places = page.getByRole('navigation', { name: 'Sections', exact: true });
+    await places.waitFor();
     if (await usage.isVisible()) await usage.click();
-    await page.getByRole('button', { name: 'Special features' }).click();
-    await page.getByRole('menuitem', { name: 'Budget' }).click();
+    await places.getByRole('link', { name: 'Budget' }).click();
     await expect(page.getByLabel('Amount for Office Rent (ILS)')).toHaveValue('4200');
   });
   await step('Choose this year, add the lines and approve', async () => {

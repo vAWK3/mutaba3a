@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createTeamConfirm, CONFIRM_WINDOW_MS, type TeamConfirm } from '../identity/team-confirm.js';
 import type { TeamChange, TeamMembership } from '../identity/team-client.js';
-import type { IdentityClaims, IdentityVerifier } from '../identity/token.js';
+import { IdentityUnavailable, type IdentityClaims, type IdentityVerifier } from '../identity/token.js';
 import { harness, json, person, read, T0, type Harness, type Person } from './helpers/oauth-agent.js';
 
 /** BAR-85 (decision A): confirm on the Barmajiyat page, then the Team write call. A fake Identity and a fake Team service. */
@@ -12,7 +12,8 @@ const ADMIN_ROW: TeamMembership = { id: 'uid-1', role: 'ADMIN', status: 'ACTIVE'
 
 function setup(over: { row?: TeamMembership | null; requireStrong?: boolean; teamStatus?: number; teamBody?: Record<string, unknown> } = {}) {
   const tokens = new Map<string, IdentityClaims>();
-  const verifier: IdentityVerifier = { verify: async (t) => tokens.get(t) ?? null };
+  const keysDown = { value: false };
+  const verifier: IdentityVerifier = { verify: async (t) => { if (keysDown.value) throw new IdentityUnavailable(); return tokens.get(t) ?? null; } };
   const calls: Array<{ orgId: string; change: TeamChange; token: string }> = [];
   const team = {
     state: { row: over.row === undefined ? ADMIN_ROW : over.row, status: over.teamStatus ?? 200, body: over.teamBody ?? { ok: true } },
@@ -34,7 +35,7 @@ function setup(over: { row?: TeamMembership | null; requireStrong?: boolean; tea
   const post = (p: Person, path: string, body: unknown) => h.app.request(path, json(body, p.cookie));
   const start = async (p: Person, change: TeamChange) => read(await post(p, '/v1/team/confirm/start', { orgId: ORG, change }));
   const stateOf = (url: string) => new URL(url).searchParams.get('state') as string;
-  return { h, confirm, team, calls, token, link, post, start, stateOf };
+  return { h, keysDown, confirm, team, calls, token, link, post, start, stateOf };
 }
 const REMOVE: TeamChange = { kind: 'remove', id: 'uid-9' };
 
@@ -191,6 +192,23 @@ describe('team change confirm (BAR-85)', () => {
     expect((await read(weak)).error.details).toMatchObject({ reason: 'STRONG_REQUIRED' });
     started = await s.start(p, REMOVE);
     expect((await s.post(p, '/v1/team/confirm/complete', { state: s.stateOf(started.url), idToken: s.token('uid-1', { secondFactor: 'email' }) })).status).toBe(200);
+    // MUT-1753 AC10: an authenticator app used at Barmajiyat (token.ts reads it as `totp`).
+    started = await s.start(p, REMOVE);
+    const app = await s.post(p, '/v1/team/confirm/complete', { state: s.stateOf(started.url), idToken: s.token('uid-1', { secondFactor: 'totp' }) });
+    expect(await read(app)).toMatchObject({ state: 'applied', status: 200 });
+  });
+
+  it('MUT-1753: Google’s keys unreadable is a 503 that spends nothing, so trying again works', async () => {
+    const s = setup();
+    const p = await person(s.h, { flag: false });
+    await s.link(p, 'uid-1');
+    const state = s.stateOf((await s.start(p, REMOVE)).url);
+    const idToken = s.token('uid-1');
+    s.keysDown.value = true;
+    expect((await s.post(p, '/v1/team/confirm/complete', { state, idToken })).status).toBe(503);
+    expect(s.calls).toEqual([]);
+    s.keysDown.value = false;
+    expect((await s.post(p, '/v1/team/confirm/complete', { state, idToken })).status).toBe(200);
   });
 
   it('the Team service saying CONFIRM_REQUIRED drops the window and asks again; its other refusals pass through by code', async () => {

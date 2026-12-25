@@ -28,6 +28,9 @@ test('Buttons in mails open what they name', { tag: '@portal.signin.mail-buttons
     await expect(drawer('Billing')).toBeVisible();
   });
 
+  await api.stub('**/v1/receipt-email', (route) =>
+    route.fulfill({ json: { address: 'receipts@mtb3a.cloud', senders: [], maxSenders: 10, available: true, month: { used: 0, cap: 50, resetsOn: '2027-01-01' }, lastReceivedAt: null, gmailConfirmations: [], introSeen: true, enabled: true } }));
+
   await step('Open the Gmail forwarding mail: Receipts by email opens', async () => {
     await page.goto('/expenses/receipts');
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}\\?emailReceipts=true`));

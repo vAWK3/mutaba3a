@@ -1,5 +1,6 @@
 import type { Page, Request, Route } from '@playwright/test';
 import { OFFICE_A, meBody, openSignedInPortal, type StubProfile } from './portal';
+import { category } from './portalApi';
 
 /**
  * MUT-1796 (epic MUT-1402): Needs receipt with the VAT line (MUT-1795's routes), in memory. The seed is ux.md §8's: a
@@ -120,7 +121,7 @@ export class VatAtRiskApi {
       return json(me);
     }
     if (key === 'GET /v1/receipts/counts') return json({ toReview: 0, filed: 0 });
-    if (key === 'GET /v1/expense-categories') return json({ items: [{ id: CATEGORY, name: 'Office', color: null, archived: false, version: 1, createdAt: STAMP, updatedAt: STAMP }] });
+    if (key === 'GET /v1/expense-categories') return json({ items: [{ ...category(1, 'Office'), id: CATEGORY }] });
     if (key === 'GET /v1/expenses/vat-period') return json({ period: { periodKey: PERIOD.key, kind: 'BIMONTHLY', startDate: PERIOD.start, endDate: PERIOD.end } });
     if (key === 'GET /v1/receipt-email') {
       if (!this.options.address) return error(404, 'NOT_FOUND');

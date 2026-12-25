@@ -1,4 +1,6 @@
 import type { Page, Request, Route } from '@playwright/test';
+import { isPageOfItems } from './contractShapes';
+import { waitingBody } from './waitingStub';
 
 /**
  * A signed-in hosted portal with every /v1 call stubbed (MUT-191), so a portal
@@ -286,11 +288,13 @@ export async function openSignedInPortal(
     if (method === 'GET' && pathname === '/v1/expenses/needs-receipt') return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
     // MUT-1575: the owner's Business details row reads the issuing setup ({missing: []}); unstubbed it is a 404, as on a server with issuing off (the page-shaped fallback below crashed it).
     if (method === 'GET' && pathname === '/v1/issuing/setup') return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
-    if (method === 'GET') {
-      // A guess: a page that expects another shape breaks on it, so the run's log names the read.
+    if (method === 'GET' && (pathname === '/v1/waiting' || pathname === '/v1/clients/waiting')) return route.fulfill(json(waitingBody([])));
+    // A read the contract calls a page of rows is empty; any other shape is a 404, as an empty list there breaks the page.
+    if (method === 'GET' && isPageOfItems(pathname)) {
       console.warn(`[qa] nothing answers GET ${pathname}: sent an empty list`);
       return route.fulfill(json({ items: [], nextCursor: null }));
     }
+    if (method === 'GET') console.warn(`[qa] nothing answers GET ${pathname}: sent a 404`);
     return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
   });
   if (chooseLanguage) await page.addInitScript(

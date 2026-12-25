@@ -1,7 +1,9 @@
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { expectOnlyKnownAxeViolations } from '../../support/axe';
-import { addDaysTo, CAFE_CUSTOMER, CAFE_USER, CARD_CUSTOMER, ClientBooksApi, jerusalemDay, NEW_CODE, type StubClient, type StubVat } from '../../support/clientBooksApi';
+import { addDaysTo, CAFE_CUSTOMER, CAFE_USER, CARD_CUSTOMER, ClientBooksApi, jerusalemDay, NEW_CODE, RANA, type StubClient, type StubVat } from '../../support/clientBooksApi';
+import { PayrollApi, SAMER } from '../../support/payrollApi';
+import { QA_USER_ID } from '../../support/portal';
 
 /**
  * MUT-768 (epic MUT-762, accountant channel): the accountant's clients on the Client books desk, over an in-memory
@@ -348,13 +350,14 @@ test('The desk puts the client who needs the accountant first, with the counts s
 
   await step('Read the columns and the order', async () => {
     const table = page.getByRole('table', { name: 'Client books' });
-    for (const name of ['Client', 'Contact', 'Last filed', 'Status', 'Invoices', 'Receipts']) await expect(table.getByRole('columnheader', { name })).toBeVisible();
+    // MUT-1631: the identity desk is the smaller table; the counts since the last filed period are not on it
+    for (const name of ['Client', 'No.', 'Type', 'ID / Company no.', 'Withholding file', 'Phone', 'Status']) await expect(table.getByRole('columnheader', { name, exact: true })).toBeVisible();
+    for (const name of ['Contact', 'Last filed', 'Invoices', 'Receipts']) await expect(table.getByRole('columnheader', { name, exact: true })).toHaveCount(0);
     await expect(deskRow(page, 'Late Co')).toContainText('Waiting for documents');
     await expect(deskRow(page, 'Late Co')).toContainText('Late 5d');
     await expect(deskRow(page, 'Soon Co')).toContainText('Due in 3d');
-    await expect(deskRow(page, 'Soon Co')).toContainText("2 can't claim");
     await expect(deskRow(page, 'Sent Co')).toContainText('Ready');
-    await expect(deskRow(page, 'Filed Co')).toContainText('Jul – Aug 2026');
+    await expect(deskRow(page, 'Filed Co')).toContainText('Sep – Oct 2026');
     await expect(deskRow(page, 'Filed Co')).toContainText('Filed');
   });
 
@@ -399,9 +402,12 @@ test('Contact shows the email and phone, and the accountant adds a phone note fo
   const api = triageApi();
   await api.open(page, '/client-books');
 
-  await step('Read the Contact column', async () => {
-    await expect(deskRow(page, 'Late Co')).toContainText('late@example.ps');
+  await step('Read the Phone column, and the email in the client’s details', async () => {
     await expect(deskRow(page, 'Late Co')).toContainText('+972 52 111 2222');
+    await deskRow(page, 'Late Co').getByRole('button', { name: 'Open details of Late Co' }).click();
+    const details = page.getByRole('dialog', { name: 'Late Co' });
+    await expect(details.getByTestId('client-drawer')).toContainText('late@example.ps');
+    await details.getByRole('button', { name: 'Close' }).click();
     await expect(deskRow(page, 'Soon Co')).toContainText('+972 50 765 4321');
     await expect(deskRow(page, 'Sent Co').getByRole('button', { name: 'Contact Sent Co' })).toHaveText('Add phone');
   });
@@ -409,6 +415,7 @@ test('Contact shows the email and phone, and the accountant adds a phone note fo
   await step('Try a number that is not a phone', async () => {
     await deskRow(page, 'Sent Co').getByRole('button', { name: 'Contact Sent Co' }).click();
     const drawer = page.getByRole('dialog', { name: 'Contact' });
+    await expect(drawer).toContainText('sent@example.ps');
     await drawer.getByLabel('Phone number').fill('call me');
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer.getByText('Check the number')).toBeVisible();
@@ -621,5 +628,77 @@ test('The office Team shows each member’s managed clients; staff see the list 
     await page.getByTestId('office-team-open').click();
     await expect(page.getByTestId('member-row')).toHaveCount(2);
     await expect(page.getByRole('button', { name: 'Invite' })).toHaveCount(0);
+  });
+});
+
+/** MUT-2574 (ADR-395 d2): the owner's switch on the Team page, and what the staff member sees of a client's payroll before, with and after it. */
+test('Office staff open clients’ payroll only while an office owner allows it', { tag: '@portal.accountant-desk.staff-payroll' }, async ({ page, step }) => {
+  const OWNER_ID = '99999999-9999-4999-8999-999999999998';
+  const allowed = new Set<string>();
+  const payroll = new PayrollApi({ employees: [SAMER] });
+  payroll.clientId = RANA.profileId;
+  const as = (role: 'OWNER' | 'BOOKKEEPER') => {
+    const members = [
+      { userId: role === 'OWNER' ? OWNER_ID : QA_USER_ID, name: 'Omar Staff', role: 'BOOKKEEPER' as const },
+      { userId: role === 'OWNER' ? QA_USER_ID : OWNER_ID, name: 'Nour Haddad', role: 'OWNER' as const },
+    ];
+    return new ClientBooksApi({ clients: [RANA], businessProfile: true, features: ['payroll'], office: { role, members, managers: { [RANA.profileId]: QA_USER_ID }, payrollStaff: allowed }, extend: (method, path, url, body) => payroll.respond(method, path, url, body) });
+  };
+  // Each stub signs its own person in as QA_USER_ID, so the staff member's id differs between the two views.
+  const mirror = (on: boolean) => (on ? allowed.add(QA_USER_ID) : allowed.delete(QA_USER_ID));
+  const desk = page.getByRole('table', { name: 'Client books' });
+  const payslips = desk.getByRole('columnheader', { name: /payslip/i });
+  const book = `/client-books/${RANA.profileId}`;
+
+  await step('As staff, look for payroll on the desk and in the client’s book', async () => {
+    await as('BOOKKEEPER').open(page, '/client-books');
+    await expect(desk).toContainText(RANA.name);
+    await expect(payslips).toHaveCount(0);
+    await page.goto(`${book}?view=payroll`);
+    await expect(page.getByRole('table', { name: 'Entries' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Payroll' })).toHaveCount(0);
+  });
+
+  await step('As the owner, turn it on for the staff member from the keyboard', async () => {
+    const owner = as('OWNER');
+    await owner.open(page, '/client-books');
+    await page.getByTestId('office-team-open').click();
+    const toggle = page.getByRole('switch', { name: 'Clients\' payroll' });
+    await expect(toggle).toHaveCount(1);
+    await expect(page.getByTestId('member-row').filter({ hasText: 'Omar Staff' }).getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+    await toggle.focus();
+    await page.keyboard.press('Space');
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    expect(owner.calls('PUT', `/v1/accountant-office/members/${OWNER_ID}/scope`)[0]?.body).toEqual({ payroll: true });
+    mirror(true);
+  });
+
+  await step('As staff, open the payslip count and the client’s employees', async () => {
+    await as('BOOKKEEPER').open(page, '/client-books');
+    await expect(payslips).toBeVisible();
+    await page.goto(`${book}?view=payroll`);
+    await expect(page.getByRole('radio', { name: 'Payroll' })).toBeChecked();
+    await expect(page.getByText('Samer Haddad').first()).toBeVisible();
+  });
+
+  await step('As the owner in Arabic, dark and at phone width, turn it off', async () => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.setViewportSize(PHONE);
+    await as('OWNER').open(page, '/client-books', 'ar');
+    await page.getByTestId('office-team-open').click();
+    const toggle = page.getByRole('switch', { name: 'رواتب العملاء' });
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expectNoHorizontalOverflow(page);
+    await expectOnlyKnownAxeViolations(page, 'portalSignedIn');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    mirror(false);
+  });
+
+  await step('As staff, payroll is gone from the book', async () => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await as('BOOKKEEPER').open(page, `${book}?view=payroll`, 'en');
+    await expect(page.getByRole('table', { name: 'Entries' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Payroll' })).toHaveCount(0);
   });
 });

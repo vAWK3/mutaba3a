@@ -322,8 +322,13 @@ test('Arabic: dates name the Levantine months (كانون الثاني, not ين
   await step('Open a client book in Arabic: its "since" day and period read Levantine months', async () => {
     await new ClientBooksApi().open(page, `/client-books/${STUDIO}`, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.locator('.hp-read-only-line')).toBeVisible();
-    await expectLevantineDates(page, 'ar-portal-client-book-months');
+    // the "since" day is the Read-only mark's title, the period's month names the totals: neither is page text
+    await expect(page.getByTestId('client-book-read-only')).toHaveAttribute('title', LEVANTINE_MONTH);
+    await expect(page.getByRole('region', { name: LEVANTINE_MONTH })).toBeVisible();
+    const shown = await page.locator('main').innerText();
+    expect(shown).not.toMatch(GREGORIAN_MONTH);
+    expect(shown).not.toMatch(ARABIC_INDIC_DIGIT);
+    await attachScreenshot(page, 'ar-portal-client-book-months');
   });
 
   await step('Open a trip group in Arabic: its day labels read Levantine months', async () => {

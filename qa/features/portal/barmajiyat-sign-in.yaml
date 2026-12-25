@@ -2,8 +2,9 @@ app: portal
 area: barmajiyat-sign-in
 title: Sign in with Barmajiyat (BAR-38, ADR-720)
 tier: secondary
-# BAR-38: the sign-in door, the return from id.brmajiyat.com, the link screens and the passkey rows. Marked manual until the
-# Barmajiyat page is deployed: the round trip needs the real page and Identity project. The portal side is covered by
+# BAR-38: the sign-in door, the return from id.brmajiyat.com, the link screens and the passkey rows. `door-and-link` and
+# `connected-notice` run on the server's own app with a key set made for the run (qa/support/identityWorld.ts); the round trip
+# through the real page and Identity project stays a manual check, as the features marked manual. The portal side is covered by
 # src/hosted/pages/auth/identity/__tests__ and the server side by server/src/__tests__/routes-identity-sign-in.test.ts.
 paths:
   - src/hosted/pages/auth/identity/**
@@ -18,21 +19,36 @@ paths:
   - src/hosted/components/PasskeysDrawer.tsx
   - server/src/routes/identity-sign-in.ts
   - server/src/identity/**
+  - src/hosted/components/SecurityAlertNotice.tsx
 features:
   - id: door-and-link
     title: Barmajiyat is the main sign-in button; a first sign-in links by code or password, or starts an MTB3A account
     tier: secondary
-    manual: true
-    tickets: [BAR-38]
+    tickets: [BAR-38, MUT-1753]
+    # Manual, on the real page: sign in at id.brmajiyat.com and come back; the mailed code; Start with MTB3A.
     steps:
       - Open Sign in and press Continue with Barmajiyat
-      - Sign in on the Barmajiyat page and come back
-      - With the same verified address, press Send a code and type the code
-      - With no MTB3A account, press Start with MTB3A
+      - Type the MTB3A email and password of an account with two-step sign-in on
+      - Type a wrong code
+      - Type the right code
     expect:
-      - The MTB3A form stays under the button, with Passkey and Malafat as quiet links
+      - After the wrong code nothing is connected and nobody is signed in
+      - After the right code the account is connected and its Home opens
+      - The MTB3A form stays under the button
       - A linked account signs in; a first return links by code or password, or starts an account and opens the profile
       - The passkey offer shows once, and Not now goes on
+  - id: connected-notice
+    title: Connecting a Barmajiyat account is told to the person, and a password reset ends a connection made with the password
+    tier: secondary
+    tickets: [MUT-2584]
+    steps:
+      - Connect a Barmajiyat account with the MTB3A password
+      - Look at Home
+      - Set a new password from the mailed reset link
+      - Press Continue with Barmajiyat again
+    expect:
+      - Home shows "A Barmajiyat account was connected" with the time, and one mail says so
+      - After the reset the Barmajiyat button asks to connect again
   - id: passkey-rows
     title: With a Barmajiyat account linked, old passkeys say so and Add opens the Barmajiyat page
     tier: secondary

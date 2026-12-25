@@ -3,6 +3,7 @@ import { test, expect } from '../../support/qa';
 import { OFFICE_A, QA_CLIENT_RELEASE, QA_TERMS_VERSION, office } from '../../support/portal';
 import { FakeApi, category } from '../../support/portalApi';
 import { openYou } from '../../support/you';
+import { pickCategory } from '../../support/categoryPicker';
 
 /**
  * MUT-324 (ADR-102): accepting the terms on the portal. The in-memory API
@@ -161,7 +162,7 @@ test('terms that change while the portal is open ask in a dialog above it, and a
     await page.getByRole('button', { name: 'Record expense' }).first().click();
     await expect(page.getByRole('dialog', { name: 'Record expense' })).toBeVisible();
     await drawer.getByLabel('Amount').fill('12.50');
-    await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
+    await pickCategory(drawer.getByLabel('Category'), 'Office supplies');
     await drawer.getByLabel('Title').fill('Printer paper');
   });
 

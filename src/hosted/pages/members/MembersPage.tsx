@@ -7,7 +7,7 @@ import { Empty, QueryView } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import { useToast } from '../../components/Toast';
 import { mayManageMembers, maySeeTeamPage } from '../../data/roleAccess';
-import { useChangeRole, useMembers, useRemoveMember, useResendInvite, useRevokeInvite, useSeatCap } from '../../data/memberQueries';
+import { useChangeRole, useMembers, useRemoveMember, useResendInvite, useRevokeInvite, useSeatCap, useSetMemberPayroll } from '../../data/memberQueries';
 import { useWriteGate } from '../../session/me';
 import { destinationPath } from '../../shell/destinations';
 import { useBusinessBack } from '../../shell/nav/useBusinessBack';
@@ -46,6 +46,7 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
   const remove = useRemoveMember(profile.id);
   const resend = useResendInvite(profile.id);
   const revoke = useRevokeInvite(profile.id);
+  const setPayroll = useSetMemberPayroll(profile.id);
   const [inviting, setInviting] = useState(false);
   // MUT-1551: an accountant office's team shows how many clients each member manages (the desk's rows carry it).
   const counts = useOfficeCounts(profile.accountantOffice === true);
@@ -75,6 +76,13 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
         onError: (error) => setFailed({ key: rowKey(member), failure: memberFailure(error) }),
       },
     );
+  }
+
+  // MUT-2574: also on a team Malafat manages and on a read-only plan: the switch is the office's own, and nobody else can turn it on.
+  function onPayroll(member: ProfileMember, on: boolean) {
+    if (!member.userId) return;
+    setFailed(null);
+    setPayroll.mutate({ userId: member.userId, on }, { onError: (error) => setFailed({ key: rowKey(member), failure: memberFailure(error) }) });
   }
 
   async function onRemove(member: ProfileMember): Promise<boolean> {
@@ -139,6 +147,8 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
                 lastOwner={isLastOwner(items, member)}
                 clientCount={counts && member.userId ? (counts.get(member.userId) ?? 0) : null}
                 failure={failed?.key === rowKey(member) ? failed.failure : null}
+                onPayroll={onPayroll}
+                payrollBusy={setPayroll.isPending && setPayroll.variables?.userId === member.userId}
                 onRole={onRole}
                 onRemove={onRemove}
                 onResend={onResend}

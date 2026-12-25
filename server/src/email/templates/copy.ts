@@ -1383,6 +1383,7 @@ const SECURITY_EN = (p: string): Record<SecurityAlertKind, SecurityLine> => ({
   tax_authority_connected: { subject: `${p} was connected to the Tax Authority`, headline: 'Connected to the Tax Authority', body: `${p} was just connected to the Tax Authority.` },
   tax_authority_disconnected: { subject: `${p} was disconnected from the Tax Authority`, headline: 'Disconnected from the Tax Authority', body: `${p} was just disconnected from the Tax Authority.` },
   tax_authority_refresh_refused: { subject: `The Tax Authority refused ${p}’s connection`, headline: 'Tax Authority connection refused', body: `The Tax Authority refused ${p}’s connection. Connect again from Invoicing.` },
+  identity_linked: { subject: 'A Barmajiyat account was connected to MTB3A', headline: 'Barmajiyat account connected', body: 'A Barmajiyat account can now sign in to your MTB3A account.' },
 });
 const SECURITY_AR = (p: string): Record<SecurityAlertKind, SecurityLine> => ({
   locked_out: { subject: 'قُفل حسابك في متابعة', headline: 'الحساب مقفل', body: 'قُفل حسابك في متابعة بعد عدة محاولات دخول خاطئة.' },
@@ -1393,6 +1394,7 @@ const SECURITY_AR = (p: string): Record<SecurityAlertKind, SecurityLine> => ({
   tax_authority_connected: { subject: `رُبط ${p} بسلطة الضرائب`, headline: 'الربط بسلطة الضرائب', body: `تم للتو ربط ${p} بسلطة الضرائب.` },
   tax_authority_disconnected: { subject: `أُلغي ربط ${p} بسلطة الضرائب`, headline: 'إلغاء الربط بسلطة الضرائب', body: `تم للتو إلغاء ربط ${p} بسلطة الضرائب.` },
   tax_authority_refresh_refused: { subject: `رفضت سلطة الضرائب ربط ${p}`, headline: 'رُفض الربط بسلطة الضرائب', body: `رفضت سلطة الضرائب ربط ${p}. اربطه من جديد من صفحة الفواتير.` },
+  identity_linked: { subject: 'رُبط حساب Barmajiyat بحسابك في متابعة', headline: 'رُبط حساب Barmajiyat', body: 'يمكن الآن تسجيل الدخول إلى حسابك في متابعة بحساب Barmajiyat.' },
 });
 const SECURITY_HE = (p: string): Record<SecurityAlertKind, SecurityLine> => ({
   locked_out: { subject: 'החשבון ב-MTB3A ננעל', headline: 'החשבון ננעל', body: 'החשבון ב-MTB3A ננעל לאחר כמה ניסיונות התחברות שגויים.' },
@@ -1403,6 +1405,7 @@ const SECURITY_HE = (p: string): Record<SecurityAlertKind, SecurityLine> => ({
   tax_authority_connected: { subject: `${p} חובר לרשות המסים`, headline: 'חיבור לרשות המסים', body: `${p} חובר זה עתה לרשות המסים.` },
   tax_authority_disconnected: { subject: `החיבור של ${p} לרשות המסים נותק`, headline: 'ניתוק מרשות המסים', body: `החיבור של ${p} לרשות המסים נותק זה עתה.` },
   tax_authority_refresh_refused: { subject: `רשות המסים דחתה את החיבור של ${p}`, headline: 'רשות המסים דחתה את החיבור', body: `רשות המסים דחתה את החיבור של ${p}. יש להתחבר מחדש מעמוד החשבוניות.` },
+  identity_linked: { subject: 'חשבון Barmajiyat חובר לחשבון ב-MTB3A', headline: 'חובר חשבון Barmajiyat', body: 'אפשר להתחבר עכשיו לחשבון ב-MTB3A עם חשבון Barmajiyat.' },
 });
 
 /** MUT-1151 (ADR-420): an attack alert. One line, the device when there is one, one action. */

@@ -4,7 +4,7 @@ import { expectNoHorizontalOverflow } from '../../support/brand';
 import { SETUP_PASSKEY, address, chooseLanguage, operatorAccount } from '../../support/selfService';
 import { addVirtualAuthenticator, dismissNextPasskeySheet, type VirtualAuthenticator } from '../../support/passkeys';
 import { LANDING_HOME } from '../../support/landing';
-import { openYouEnd, youRow } from '../../support/you';
+import { openYouEnd, signOutButton } from '../../support/you';
 
 /**
  * MUT-619: the passkey step at the end of /setup, against the live dev API's real WebAuthn checks
@@ -41,7 +41,7 @@ async function expectHome(page: Page, language: 'en' | 'ar' = 'en') {
 async function signOut(page: Page, authenticator: VirtualAuthenticator) {
   await authenticator.setPresence(false);
   await openYouEnd(page);
-  await youRow(page, 'Sign out').click();
+  await signOutButton(page).click();
   // MUT-2548: a sign-out ends on the website; the portal then asks to sign in
   await expect(page).toHaveURL(LANDING_HOME.en);
   await page.goto('/sign-in');

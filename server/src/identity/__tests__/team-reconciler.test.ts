@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createTeamReconciler, TEAM_MIRROR_LAG_ALERT_SECONDS, type TeamSnapshot } from '../team-reconciler.js';
 import type { SeedMember, TeamSource } from '../team-client.js';
+import { planBackfill } from '../../scripts/team-backfill/plan.js';
+import { reconcileAll } from '../../scripts/team-backfill/reconcile.js';
 
 /** BAR-78: the MIRROR reconciler as a job. A fake Team service holds the copies; nothing here touches a network. */
 const NOW = new Date('2026-12-21T10:00:00Z');
@@ -94,5 +96,20 @@ describe('team reconciler job (BAR-78)', () => {
     expect(summary).toMatchObject({ skipped: 1, seeded: 1 });
     expect(team.copies.has('b1')).toBe(false);
     expect(team.copies.has('b2')).toBe(true);
+  });
+
+  it('MUT-2584: an owner whose connection a reset removed keeps the Team’s owner, reported OWNER_CHANGED until they connect again', async () => {
+    const team = fakeTeam();
+    const snap = { ...snapshot(), census: { ...snapshot().census, orgs: [org('b1', 'BUSINESS', 'u1'), org('b3', 'BUSINESS', 'u2')], memberships: [{ userId: 'u1', organizationId: 'b1', role: 'OWNER' }, { userId: 'u2', organizationId: 'b3', role: 'OWNER' }] } };
+    await make(team, snap).run(false);
+    const before = structuredClone(team.copies.get('b1'));
+    team.calls.length = 0;
+    const unlinked = await make(team, { ...snap, uids: new Map() }).run(false);
+    expect(unlinked).toMatchObject({ businesses: 2, skipped: 1, inSync: 1, drift: 0 });
+    const report = await reconcileAll(team.client, planBackfill(snap.census, new Map(), NOW).plans, true);
+    expect(report.skipped).toEqual([{ orgId: 'b1', reason: 'OWNER_CHANGED' }]);
+    expect(team.copies.get('b1')).toEqual(before);
+    expect(team.calls.filter((c) => !c.startsWith('state'))).toEqual([]);
+    expect(await make(team, snap).run(false)).toMatchObject({ skipped: 0, inSync: 2, drift: 0 });
   });
 });

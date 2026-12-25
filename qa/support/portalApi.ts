@@ -12,7 +12,7 @@ import type { Page, Request, Route } from '@playwright/test';
 import type { Verdict } from '../../src/hosted/api/client';
 import { QA_TERMS_VERSION, QA_USER_ID, customer, meBody, openSignedInPortal, type StubProfile } from './portal';
 import { FakeBills, type StubBill } from './billsApi';
-import { fullIncome, type IncomeEntrySeed } from './incomeListApi';
+import { entriesFromLedger, fullIncome, type IncomeEntrySeed } from './incomeListApi';
 
 /**
  * A small in-memory hosted API for portal specs (shapes from src/hosted/api/schema.d.ts).
@@ -259,7 +259,7 @@ export function attachment(n: number, a: { filename: string; kind?: 'INVOICE' | 
  */
 export function category(n: number, name: string, seeded?: { presetKey: string; ar: string; he?: string; group?: CategoryGroupSeed }) {
   const group = seeded?.group ?? CATEGORY_GROUPS.other;
-  return { id: uid(0xf, n), name, presetKey: seeded?.presetKey ?? null, color: null, archived: false, group: { key: group.key, order: group.order, name: group.name }, icon: group.icon, version: 1, createdAt: STAMP, updatedAt: STAMP, ...(seeded ? { nameAr: seeded.ar, nameHe: seeded.he ?? seeded.ar } : {}) };
+  return { id: uid(0xf, n), name, presetKey: seeded?.presetKey ?? null, color: null, archived: false, group: { key: group.key, order: group.order, name: group.name }, icon: group.icon, otherNames: [] as string[], version: 1, createdAt: STAMP, updatedAt: STAMP, ...(seeded ? { nameAr: seeded.ar, nameHe: seeded.he ?? seeded.ar } : {}) };
 }
 
 /** MUT-2138: a category group as the API answers it (`group`, and its header `icon`); `Other` is the default. */
@@ -2064,6 +2064,7 @@ export class FakeApi {
         { id: 'ask.receipt_ai_home', due: this.receiptAi?.on === false && this.receiptAi.ask === 'home', class: 'consent', source: { kind: 'prompt', key: 'receiptAi', scope: 'user' }, payload: {} },
         { id: 'notice.pilot_recap', due: pilotRecapDue, class: 'service', source: { kind: 'client', detector: 'pilot_recap_due' }, payload: {} },
         { id: 'notice.pilot_starter', due: pilotStarterDue, class: 'service', source: { kind: 'client', detector: 'pilot_starter_due' }, payload: {} },
+        { id: 'ask.business_type', due: named.has('ask.business_type'), class: 'discovery', source: { kind: 'client', detector: 'business_type_missing' }, payload: {} },
         { id: 'ask.daily_checkin', due: checkinDue, class: 'service', source: { kind: 'prompt', key: 'dailyCheckin', scope: 'user' }, payload: {} },
         { id: this.featurePrompt?.momentId ?? 'tip.scan', due: tipDue, class: 'discovery', source: { kind: 'prompt', key: this.featurePrompt?.key ?? 'feature.scan', scope: 'user' }, payload: { guideId: this.featurePrompt?.guideId ?? null } },
         { id: 'ask.invite_accountant', due: inviteDue, class: 'discovery', source: { kind: 'prompt', key: 'inviteAccountant', scope: 'profile' }, payload: { profileId: inviteProfile } },
@@ -2753,7 +2754,12 @@ export class FakeApi {
     if (resource === 'income' && id === 'amounts' && method === 'GET' && q('list') === 'full') {
       const every = this.issuingAnswer({ ...e, query: new URLSearchParams('limit=200') }, 'issued-documents', undefined, undefined, undefined, undefined);
       const docs = every.status === 200 ? (JSON.parse(every.body as string) as { items: Parameters<typeof fullIncome>[0] }).items : [];
-      return json(fullIncome(docs, this.incomeEntries as IncomeEntrySeed[], q, this.today));
+      // The Owed and Received the stub holds with no document are rows too, as the server builds them.
+      const entries = this.incomeEntries as IncomeEntrySeed[];
+      return json(fullIncome(docs, [...entries, ...entriesFromLedger(entries, this.receivables, this.payments, this.customers, this.today, {
+        toIssue: (this.due?.items ?? []).map((d) => d.entry.id),
+        elsewhere: this.profiles.find((p) => p.stub.id === e.headers['x-mutaba3a-profile'])?.stub.issuesInvoicesElsewhere === true,
+      })], q, this.today));
     }
     if (resource === 'income' && id === 'amounts' && method === 'GET') {
       const listed = this.issuingAnswer(e, 'issued-documents', undefined, undefined, undefined, undefined);
@@ -2840,6 +2846,7 @@ export class FakeApi {
       return notFound();
     }
     // MUT-2139: the offers, the Suggested block's apply and the review (one write); the review ticks Get started.
+    if (resource === 'expense-categories' && id === 'offers' && !this.categoryOffers) return json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404);
     if (resource === 'expense-categories' && id === 'offers' && this.categoryOffers) {
       if (method === 'GET') return json({ reviewedAt: null, ...this.categoryOffers });
       const asked = ((e.body ?? {}) as { entries?: string[] }).entries ?? [];
@@ -3032,7 +3039,7 @@ export class FakeApi {
         if (d.customerId !== customerId) continue;
         const gross = toMinor(String(d.gross));
         const date = String(d.documentDate);
-        if (d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT') out.push({ id: `${d.id}:charge`, date, debit: gross, credit: 0, line: { kind: 'CHARGE', receivableId: d.receivableId ?? null, number: String(d.number), outstanding: '0.00' } });
+        if (d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT') out.push({ id: `${d.id}:charge`, date, debit: gross, credit: 0, line: { kind: 'CHARGE', receivableId: d.receivableId ?? null, number: String(d.number), outstanding: '0.00', origin: { type: 'ISSUED_DOCUMENT', title: null } } });
         if (d.docType === 'TAX_INVOICE_RECEIPT') out.push({ id: `${d.id}:payment`, date, debit: 0, credit: gross, line: { kind: 'PAYMENT', paymentId: `${d.id}:payment`, number: String(d.number) } });
         if (d.docType === 'CREDIT_NOTE') out.push({ id: `${d.id}:credit`, date, debit: 0, credit: gross, line: { kind: 'CREDIT', receivableId: null, number: null } });
       }
@@ -4137,11 +4144,30 @@ export class FakeApi {
     const state = this.issuing?.get(profileId);
     if (!state) throw new Error('open the profile first');
     const number = this.nextNumber(state, docType);
-    state.docs.unshift({ id: uid(0xd0, 900 + state.docs.length), docType, number, documentDate: '2026-11-22', issuedAt: '2026-11-22T10:00:00.000Z', currency: 'ILS', language: 'en', customerId: null, customer: { name: 'Elsewhere' }, gross: '100.00', net: '100.00', allocationNumber: null, allocationSource: null });
+    state.docs.unshift({ id: uid(0xd0, 900 + state.docs.length), docType, number, documentDate: '2026-11-22', issuedAt: '2026-11-22T10:00:00.000Z', currency: 'ILS', language: 'en', customerId: null, customer: { name: 'Elsewhere' }, gross: '100.00', net: '100.00', allocationNumber: null, allocationSource: null, lines: [] });
     return number;
   }
 
   /** The issued-document Owed for GET /v1/receivables/{id}, or undefined. */
+  /** A payment on an issued invoice's own Owed: it lowers what is owed, and the server issues the receipt for it. */
+  private settleIssued(receivableId: string, body: { amount: string; method: string; issue?: boolean }) {
+    const state = [...(this.issuing?.values() ?? [])].find((s) => s.owed.has(receivableId))!;
+    const owed = state.owed.get(receivableId)!;
+    owed.outstanding -= toMinor(body.amount);
+    const made = payment(this.serial++, { customerId: owed.customerId, amount: body.amount, mine: true });
+    Object.assign(made, { unallocated: '0.00' });
+    this.payments.unshift(made);
+    const original = state.docs.find((d) => d.id === owed.docId)!;
+    let document: { id: string; number: number; docType: string; gross: string } | null = null;
+    if (body.issue !== false) {
+      // as the server: a transaction invoice is settled by a tax invoice/receipt, a tax invoice by a receipt
+      const docType = original.docType === 'PAYMENT_REQUEST' ? 'TAX_INVOICE_RECEIPT' : 'RECEIPT';
+      document = { id: uid(0xd0, state.docs.length + 1), number: state.docs.filter((d) => d.docType === docType).length + 1, docType, gross: toDecimal(toMinor(body.amount)) };
+      state.docs.unshift({ ...original, ...document, receivableId: null, originalId: original.id, paymentDetails: { method: body.method } });
+    }
+    return json({ receivable: this.issuedOwed(receivableId), payment: made, issue: { status: document ? 'issued' : 'not_requested', reason: null, document } }, 201);
+  }
+
   private issuedOwed(receivableId: string) {
     for (const state of this.issuing?.values() ?? []) {
       const owed = state.owed.get(receivableId);
@@ -4606,6 +4632,7 @@ export class FakeApi {
     if (e.method === 'POST' && id === 'settle' && !sub) return this.settleBatch(e.body as SettleBatchBody);
     // MUT-1662: the Written off bucket, as the server totals it per currency.
     if (e.method === 'GET' && id === 'written-off' && !sub) return this.writtenOffBucket();
+    if (e.method === 'POST' && sub === 'settle-and-issue' && id && this.issuedOwed(id)) return this.settleIssued(id, e.body as { amount: string; method: string; issue?: boolean });
     const found = this.receivables.find((r) => r.id === id);
     if (!found) return notFound();
     if (e.method === 'GET' && !sub) return json(found);
@@ -4742,7 +4769,8 @@ export class FakeApi {
     if (b.kind === 'owed') {
       // As the server: a matter names its client when none was sent (MUT-318)
       const customerId = b.customerId ?? this.projects.find((p) => p.id === b.projectId)?.customerId ?? '';
-      const made = receivable(n, { customerId, projectId: b.projectId ?? null, gross: b.amount, currency: b.currency, dueDate: b.dueDate, postingDate: b.occurredOn, title: b.title ?? null, status: b.occurredOn > todayInJerusalem() ? 'PENDING' : 'DUE' });
+      const made = receivable(n, { customerId, projectId: b.projectId ?? null, gross: b.amount, currency: b.currency, // as the server: with no due date it falls on the 15th of the next month
+        dueDate: b.dueDate ?? new Date(Date.UTC(Number(b.occurredOn.slice(0, 4)), Number(b.occurredOn.slice(5, 7)), 15)).toISOString().slice(0, 10), postingDate: b.occurredOn, title: b.title ?? null, status: b.occurredOn > todayInJerusalem() ? 'PENDING' : 'DUE' });
       this.receivables.unshift(made);
       return json({ id: made.id, kind: 'owed', amount: b.amount, currency: b.currency, occurredOn: b.occurredOn, customerId, projectId: b.projectId ?? null, title: b.title ?? null, notes: b.notes ?? null, dueDate: made.dueDate, status: 'open' }, 201);
     }

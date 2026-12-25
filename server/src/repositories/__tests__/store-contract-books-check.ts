@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENGINE_VERSION, type Finding, type RunCounts } from '../../books-check/types.js';
+import { ENGINE_VERSION, RUN_TRIGGERS, type Finding, type RunCounts } from '../../books-check/types.js';
 import { BooksCheckActionSchema, BooksCheckRuleSchema } from '../../schemas.js';
 import { vendorNameKey } from '../../vendors/keys.js';
 import type { CreateExpenseInput, LedgerStore } from '../ports.js';
@@ -134,6 +134,18 @@ export function describeLedgerStoreBooksCheckContract(name: string, makeStore: (
       expect(await store.booksCheck.siblingRows([], { hashes: [hash], amounts: [4500n], bounds })).toEqual([]);
       const empty = await store.booksCheck.siblingRows([b.organizationId], { hashes: [], amounts: [], bounds });
       expect(empty).toEqual([{ organizationId: b.organizationId, receipts: [], expenses: [], receiptsOnExpenses: [] }]);
+    });
+
+    it('MUT-1804: starts a run for every trigger the code writes', async () => {
+      const store = await makeStore();
+      for (const trigger of RUN_TRIGGERS) {
+        const { organizationId } = await profile(store);
+        const started = await store.booksCheck.startRun(
+          { organizationId, trigger, uploadBatchId: null, engineVersion: ENGINE_VERSION, requestedByUserId: null, startedAt: T0 },
+          new Date(T0.getTime() - 5 * 60_000),
+        );
+        expect(started).toMatchObject({ created: true, run: { status: 'RUNNING', trigger } });
+      }
     });
 
     it('one RUNNING run per profile; a stale one is given up on; one run per batch', async () => {

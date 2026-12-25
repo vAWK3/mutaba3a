@@ -1,6 +1,5 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
-import { openReportsRow } from '../../support/you';
 import { FIRM, NEW_PROFILE, OFFICE_A, OFFICE_B, malafatFirm, office } from '../../support/portal';
 import { FakeApi, todayInJerusalem, verdictBody, type FakeApiSeed, type StubVerdictLine } from '../../support/portalApi';
 
@@ -36,17 +35,22 @@ const rows = (page: Page, name?: string) => ledger(page, name).getByRole('link')
 
 async function openGlance(page: Page, api: FakeApi, language: 'en' | 'ar' = 'en') {
   await api.open(page, `/p/${OFFICE_A}/payments`, language);
-  await (await openReportsRow(page, language)).click();
+  // MUT-2540: the profile's Reports in the sidebar, then its way to the account-level page
+  // On a phone the bar holds the first places only; the rest are under All places
+  if ((page.viewportSize()?.width ?? 1280) < 768) {
+    await page.locator('.hp-bottombar button[aria-haspopup="dialog"]').last().click();
+    await page.getByRole('dialog').locator('[data-place="reports"]').click();
+  } else await page.locator('.hp-sidebar [data-place="reports"]').click();
+  await page.getByRole('link', { name: language === 'ar' ? 'كل مصالحي' : 'All my businesses' }).click();
   await expect(page).toHaveURL(/\/reports\?back=/);
 }
 
 test('A business and a personal profile read as two rows, then kept and owed', { tag: '@portal.reports-glance.two-profiles' }, async ({ page, step }) => {
   const api = world([business, personal]);
 
-  await step('Press the Reports icon on a business + personal account', async () => {
+  await step('Open Reports, then All my businesses, on a business + personal account', async () => {
     await openGlance(page, api);
-    await expect(await openReportsRow(page)).toHaveAttribute('aria-current', 'page');
-    await page.keyboard.press('Escape');
+    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Reports' })).toHaveAttribute('aria-current', 'page');
   });
 
   await step('Two rows, net for the business and spent for the personal profile, then kept and owed', async () => {
@@ -200,7 +204,7 @@ test('With nothing open, the owed line says nothing is owed', { tag: '@portal.re
 test('A firm you staff, which no total counts, still opens its own Reports from the Glance', { tag: '@portal.reports-glance.staff-firm' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nal Software'), malafatFirm()], verdicts: { current: verdictBody([business], thisMonth) } });
 
-  await step('Press the Reports icon on an account that owns a profile and staffs a Malafat firm', async () => {
+  await step('Open Reports, then All my businesses, on an account that owns a profile and staffs a Malafat firm', async () => {
     await openGlance(page, api);
   });
 

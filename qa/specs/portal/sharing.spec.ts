@@ -5,7 +5,6 @@ import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A, OFFICE_B, malafatFirm, office, FIRM } from '../../support/portal';
 import { FakeApi, type StubGrant, type StubShareLink } from '../../support/portalApi';
 import { actAsPerson } from '../../support/posthog';
-import { openOpenProfileSettings, openProfileSheet } from '../../support/you';
 
 /**
  * MUT-561 slice A (epic MUT-558, layout B): the owner's Sharing page on MUT-559's routes. The in-memory API keeps each
@@ -26,7 +25,7 @@ const HALA: StubGrant = { id: 'a1000003-0000-4000-8000-000000000000', email: 'h.
 
 const studio = () => office(OFFICE_B, 'Studio');
 const seeded = (grants: StubGrant[] = [SAMI, MAYA, HALA], links?: StubShareLink[], ask = false) =>
-  new FakeApi({ ...(ask ? { usageConsent: {} } : {}), profiles: [office(OFFICE_A, 'Nour Personal'), studio()], accountants: { [OFFICE_B]: grants }, ...(links ? { shareLinks: { [OFFICE_B]: links } } : {}) });
+  new FakeApi({ ...(ask ? { usageConsent: {}, moments: true } : {}), profiles: [office(OFFICE_A, 'Nour Personal'), studio()], accountants: { [OFFICE_B]: grants }, ...(links ? { shareLinks: { [OFFICE_B]: links } } : {}) });
 
 const LIVE: StubShareLink = { id: 'b1000001-0000-4000-8000-000000000000', period: 'LAST_3_MONTHS', from: '2026-08-01', to: '2026-10-31', createdAt: ago(1), expiresAt: ahead(6), lastOpenedAt: ago(1), status: 'active', endedAt: null, viewers: 2, maxViewers: 3, createdByName: 'Nour Haddad' };
 const LOCKED: StubShareLink = { ...LIVE, id: 'b1000002-0000-4000-8000-000000000000', period: 'WHOLE_PROFILE', from: null, to: '2026-11-01', status: 'locked', endedAt: ago(0.2), lastOpenedAt: null, viewers: 0 };
@@ -39,6 +38,12 @@ const profilePage = (page: Page) => page.getByTestId('profile-page');
 const profileName = (page: Page, name: string) => profilePage(page).getByRole('heading', { level: 1, name });
 const row = (page: Page, text: string) => page.locator('.hp-sharing-item', { hasText: text });
 
+/** MUT-2540: a profile's settings are behind Business in the sidebar. */
+async function openBusiness(page: Page) {
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Business' }).click();
+  await expect(page.getByTestId('business-page')).toBeVisible();
+}
+
 async function openSharing(page: Page, api: FakeApi, language: 'en' | 'ar' = 'en') {
   await api.open(page, sharingPath, language);
   await expect(profilePage(page)).toBeVisible();
@@ -46,9 +51,12 @@ async function openSharing(page: Page, api: FakeApi, language: 'en' | 'ar' = 'en
 }
 
 test('only an owner, with accountant access on, sees the way into Sharing', { tag: '@portal.sharing.entry' }, async ({ page, step }) => {
-  await step('Open the profile chip’s sheet as the owner of Studio', async () => {
+  await step('Open Business as the owner of Studio', async () => {
     await seeded().open(page, `/p/${OFFICE_B}/payments`);
-    await openOpenProfileSettings(page);
+    await openBusiness(page);
+    await page.getByTestId('business-page').getByRole('link', { name: /^Accountant/ }).click();
+    await expect(page).toHaveURL(new RegExp(`${sharingPath}\\?entry=business$`));
+    await page.goto(`/p/${OFFICE_B}/profiles/${OFFICE_B}/details`);
     const entry = page.getByTestId('profile-page').getByRole('link', { name: /^Accountant/ });
     await entry.click();
     await expect(page).toHaveURL(new RegExp(`${sharingPath}$`));
@@ -56,14 +64,11 @@ test('only an owner, with accountant access on, sees the way into Sharing', { ta
     await expect(profilePage(page).getByRole('link', { name: /^Accountant/ })).toHaveAttribute('aria-current', 'page');
   });
 
-  await step('Back, open the Studio’s gear in the chip’s sheet: its Accountant row opens the same section', async () => {
+  await step('Back: Business, whose Accountant card opens the same section', async () => {
     await profilePage(page).getByRole('link', { name: /Back/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}$`));
-    await openProfileSheet(page);
-    await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: 'Studio settings' }).click();
-    await expect(page).toHaveURL(new RegExp(`/profiles/${OFFICE_B}(/details)?(\\?.*)?$`));
-    await profilePage(page).getByRole('link', { name: /^Accountant/ }).click();
-    await expect(page).toHaveURL(new RegExp(`${sharingPath}$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/business$`));
+    await page.getByTestId('business-page').getByRole('link', { name: /^Accountant/ }).click();
+    await expect(page).toHaveURL(new RegExp(`${sharingPath}\\?entry=business$`));
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
@@ -72,31 +77,31 @@ test('only an owner, with accountant access on, sees the way into Sharing', { ta
     await expect(page).toHaveURL(new RegExp(`${sharingPath}$`));
   });
 
-  await step("Open the profile chip’s sheet on a firm profile you're only a member of", async () => {
+  await step("Open Business on a firm profile you're only a member of", async () => {
     const member = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), malafatFirm()], accountants: {} });
     await member.open(page, `/p/${FIRM}/payments`);
-    await openProfileSheet(page);
-    await expect(page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: /New profile/ })).toBeVisible();
+    await openBusiness(page);
+    await expect(page.getByTestId('business-page').getByRole('link', { name: /^Accountant/ })).toHaveCount(0);
         await page.goto(`/p/${FIRM}/you/sharing`);
     await expect(page).toHaveURL(new RegExp(`/p/${FIRM}/profiles/${FIRM}$`));
     await expect(profilePage(page).getByRole('link', { name: /^Accountant/ })).toHaveCount(0);
   });
 
-  await step('Open the profile chip’s sheet as an owner without the accountant_access feature (MUT-577)', async () => {
+  await step('Open Business as an owner without the accountant_access feature (MUT-577)', async () => {
     const unfeatured = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), studio()], accountants: {}, accountantAccess: false });
     await unfeatured.open(page, `/p/${OFFICE_B}/payments`);
-    await openProfileSheet(page);
-    await expect(page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: /New profile/ })).toBeVisible();
+    await openBusiness(page);
+    await expect(page.getByTestId('business-page').getByRole('link', { name: /^Accountant/ })).toHaveCount(0);
         await page.goto(oldSharingPath);
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/profiles/${OFFICE_B}$`));
     await expect(profilePage(page).getByRole('link', { name: /^Accountant/ })).toHaveCount(0);
   });
 
-  await step('Open the profile chip’s sheet on a server with accountant access off', async () => {
+  await step('Open Business on a server with accountant access off', async () => {
     const off = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), studio()] });
     await off.open(page, `/p/${OFFICE_B}/payments`);
-    await openProfileSheet(page);
-    await expect(page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: /New profile/ })).toBeVisible();
+    await openBusiness(page);
+    await expect(page.getByTestId('business-page').getByRole('link', { name: /^Accountant/ })).toHaveCount(0);
         await page.goto(oldSharingPath);
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/profiles/${OFFICE_B}$`));
     await expect(profilePage(page).getByRole('link', { name: /^Accountant/ })).toHaveCount(0);
@@ -362,7 +367,7 @@ test('link rows show each state, and a live link can be turned off', { tag: '@po
 });
 
 test("the owner downloads a period's Documents zip from the bottom of the Sharing page", { tag: '@portal.sharing.download-period' }, async ({ page, step, analytics }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), studio()], accountants: { [OFFICE_B]: [SAMI] }, periodDownloads: true, usageConsent: {} });
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), studio()], accountants: { [OFFICE_B]: [SAMI] }, periodDownloads: true, usageConsent: {}, moments: true });
   const section = page.locator('section', { has: page.getByRole('heading', { name: 'Download a period' }) }).last();
 
   await step('With usage counts on, open Sharing: Download a period is at the bottom', async () => {

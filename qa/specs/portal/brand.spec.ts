@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, office } from '../../support/portal';
-import { FakeApi } from '../../support/portalApi';
+import { type FakeApiSeed, FakeApi } from '../../support/portalApi';
 
 /**
  * MUT-1883 (ADR-542, layout B): the business's Branding, one record edited in MTB3A. The fake API plays the server's
@@ -8,17 +8,19 @@ import { FakeApi } from '../../support/portalApi';
  * tests'. Written with the build, not run yet (the QA run is against a preview build).
  */
 const brandPath = `/p/${OFFICE_A}/profiles/${OFFICE_A}/brand`;
-const world = (invoicing: 'ready' | 'ready-no-contact' = 'ready') => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], invoicing, clients: 1, clientNames: ['Sami Khoury'] });
+const world = (invoicing: 'ready' | 'ready-no-contact' = 'ready', more: Partial<FakeApiSeed> = {}) => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], invoicing, clients: 1, clientNames: ['Sami Khoury'], ...more });
+/** MUT-1964 (on in production): the name, number and address are the business's own, so a contacts save leaves them out. */
+const ONE_IDENTITY = { oneBusinessIdentity: true, identity: { [OFFICE_A]: { legalName: 'Nour Studio Ltd.', businessType: 'COMPANY' as const, companyNumber: '516123452' } }, addresses: { [OFFICE_A]: { line1: '12 Hermon St', city: 'Nazareth' } } };
 
 test('An owner changes the phone and the footer; the letterhead and the next document show them', { tag: '@portal.brand.brand-edit' }, async ({ page, step }) => {
-  const api = world();
+  const api = world('ready', ONE_IDENTITY);
   const brand = page.getByTestId('brand-section');
   const tabs = brand.getByRole('navigation', { name: 'Branding' });
 
   await step("As the owner of a business that issues, open the profile's Branding", async () => {
     await api.open(page, brandPath);
     await expect(brand).toBeVisible();
-    await expect(tabs.getByRole('link')).toHaveText(['Identity', 'Documents', 'Mail', 'Invoicing']);
+    await expect(tabs.getByRole('link')).toHaveText(['Identity', 'Documents', 'Mail']);
     await expect(tabs.getByRole('link', { name: 'Identity' })).toHaveAttribute('aria-current', 'page');
   });
 
@@ -39,8 +41,9 @@ test('An owner changes the phone and the footer; the letterhead and the next doc
   });
 
   await step('Open Invoicing', async () => {
-    await tabs.getByRole('link', { name: 'Invoicing' }).click();
-    const letterhead = brand.getByTestId('letterhead');
+    // MUT-2553: Invoicing is its own section of the profile's page
+    await page.getByTestId('profile-page').getByRole('link', { name: /^Invoicing/ }).click();
+    const letterhead = page.getByTestId('letterhead');
     await expect(letterhead).toContainText('04-6111111');
     await expect(letterhead).toContainText('Paid with thanks');
   });
@@ -54,13 +57,15 @@ test('An owner changes the phone and the footer; the letterhead and the next doc
     await drawer.getByLabel('Description').fill('Brand design');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('500');
     await page.getByTestId('issue-submit').click();
+    // the price list offers to keep a typed line before it shows the document
+    await page.getByRole('button', { name: 'Not now' }).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice');
     expect(api.issuedIssuerOf(OFFICE_A)).toMatchObject({ phone: '04-6111111', footerNote: 'Paid with thanks' });
   });
 });
 
 test('A tab with an essential missing carries a dot until it is filled', { tag: '@portal.brand.tabs-missing-dot' }, async ({ page, step }) => {
-  const api = world('ready-no-contact');
+  const api = world('ready-no-contact', ONE_IDENTITY);
   const brand = page.getByTestId('brand-section');
   const tabs = brand.getByRole('navigation', { name: 'Branding' });
 

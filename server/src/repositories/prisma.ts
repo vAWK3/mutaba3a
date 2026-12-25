@@ -727,6 +727,7 @@ export class PrismaLedgerStore implements LedgerStore {
           // MUT-373: an owned profile's co-owners stay OWNER.
           const owners = teamOwnersOf(current, input.ownerUserIds, members.filter((m) => m.role === 'OWNER').map((m) => m.userId));
           await tx.membership.updateMany({ where: { organizationId: id, userId: { in: owners } }, data: { role: 'OWNER' } });
+          await endStaffPayroll(tx, id, owners);
           await tx.membership.updateMany({ where: { organizationId: id, userId: { notIn: owners } }, data: { role: 'BOOKKEEPER' } });
           if (owner) {
             await tx.userFeatureGrant.upsert({
@@ -1139,19 +1140,21 @@ export class PrismaLedgerStore implements LedgerStore {
         ...(input.passkeyId ? { stepUpAt: input.at } : {}),
         ...(input.twoFactorAt ? { twoFactorAt: input.twoFactorAt } : {}),
       };
-      const { verifiedPasswordHash } = input;
-      if (verifiedPasswordHash === undefined) return toSession(await translate(() => this.prisma.session.create({ data })));
+      const { verifiedPasswordHash, identityLink } = input;
+      if (verifiedPasswordHash === undefined && !identityLink) return toSession(await translate(() => this.prisma.session.create({ data })));
       // MUT-235 review: FOR SHARE conflicts with the FOR NO KEY UPDATE that a setup-link lock or redeem holds until it
       // commits, so this waits for either and then sees its result. A credential that changed since sign-in verified it,
-      // or a person no longer ACTIVE, gets no session.
-      return translate(() =>
+      // or a person no longer ACTIVE, gets no session. MUT-1753: nor does its Barmajiyat connection, written here too.
+      return retryLostIdentityRace(() => translate(() =>
         this.prisma.$transaction(async (tx) => {
           const [owner] = await tx.$queryRaw<Array<{ passwordHash: string | null; status: string }>>`SELECT "passwordHash", status FROM users WHERE id = ${input.userId}::uuid FOR SHARE`;
           if (!owner) throw new ForeignKeyViolation('sessions.userId');
-          if (owner.passwordHash !== verifiedPasswordHash || owner.status !== 'ACTIVE') throw new StateConflict('user', 'CREDENTIAL_CHANGED');
-          return toSession(await tx.session.create({ data }));
+          if (verifiedPasswordHash !== undefined && (owner.passwordHash !== verifiedPasswordHash || owner.status !== 'ACTIVE')) throw new StateConflict('user', 'CREDENTIAL_CHANGED');
+          const link = identityLink ? await linkIdentityTx(tx, { ...identityLink, userId: input.userId, at: input.at }) : null;
+          if (link && !link.linked) throw new StateConflict('barmajiyat_identity', link.reason);
+          return { ...toSession(await tx.session.create({ data })), ...(link?.linked && link.created ? { identityLinked: true as const } : {}) };
         }),
-      );
+      ));
     },
     findByDigest: async (tokenDigest) => mapNullable(await this.prisma.session.findUnique({ where: { tokenDigest } }), toSession),
     getById: async (id) => mapNullable(await this.prisma.session.findUnique({ where: { id } }), toSession),
@@ -4211,7 +4214,11 @@ export class PrismaLedgerStore implements LedgerStore {
           if (accepted && input.termsAudit.length > 0) await tx.auditEvent.createMany({ data: auditRows(input.termsAudit, input.at) });
           // MUT-2377 (ADR-728): their own marketing answer, under the user's row lock taken above.
           const consent = input.consentChange ? await recordConsentChangeTx(tx, { userId, ...input.consentChange }) : null;
-          return { ...toUser(user), ...(consent?.changed ? { consentChanged: true as const } : {}) };
+          // MUT-2584: a connection the old password proved goes with that password. Under the row lock, which a sign-in
+          // that is writing one waits for (sessions.create), so none made with the old password is left.
+          const { count: unlinked } = await tx.barmajiyatIdentity.deleteMany({ where: { userId, proof: 'PASSWORD' } });
+          if (unlinked > 0) await writeAudit(tx, input.unlinkAudit ?? [], input.at);
+          return { ...toUser(user), ...(consent?.changed ? { consentChanged: true as const } : {}), ...(unlinked > 0 ? { identityUnlinked: true as const } : {}) };
         }),
       ),
     // MUT-366 (D12): issue and redeem of SIGNUP links serialise per address on a transaction-scoped advisory lock;
@@ -4250,7 +4257,7 @@ export class PrismaLedgerStore implements LedgerStore {
       ),
     redeemSignup: async (input) => {
       try {
-        return await translate(() =>
+        return await retryLostIdentityRace(() => translate(() =>
           this.prisma.$transaction(async (tx) => {
             const link = await tx.accountSetupToken.findUnique({ where: { tokenDigest: input.tokenDigest } });
             if (!link || link.purpose !== 'SIGNUP' || !link.email) return null;
@@ -4288,13 +4295,16 @@ export class PrismaLedgerStore implements LedgerStore {
             if (input.terms) await insertTermsAcceptance(tx, user.id, input.terms, input.at);
             // MUT-580: the account's referral, with the account.
             if (input.referral) await insertReferralTx(tx, user.id, input.referral, input.at);
+            // MUT-1753: the Barmajiyat account it starts from, with the account or not at all.
+            const identity = input.identityLink ? await linkIdentityTx(tx, { ...input.identityLink, userId: user.id, at: input.at, audit: [] }) : null;
+            if (identity && !identity.linked) throw new StateConflict('barmajiyat_identity', identity.reason);
             // MUT-2318 (ADR-724): the sign-up screen's marketing answer and its first history row, with the account.
             if (input.consentChange) await recordConsentChangeTx(tx, { userId: user.id, ...input.consentChange });
             const audit = input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id });
             if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, input.at) });
             return { user, personalOrganization };
           }),
-        );
+        ));
       } catch (err) {
         // The operator created this address's account between our check and our insert: the link lost.
         if (err instanceof UniqueViolation && err.constraint.includes('email')) return null;
@@ -4407,6 +4417,7 @@ export class PrismaLedgerStore implements LedgerStore {
           if (!current) return { kind: 'not_found' as const };
           if (current === input.role) return { kind: 'unchanged' as const, membership: toMembership(await tx.membership.findUniqueOrThrow({ where: key })) };
           const row = await tx.membership.update({ where: key, data: { role: input.role } });
+          await endStaffPayroll(tx, input.organizationId, [input.userId]);
           await tx.auditEvent.createMany({ data: auditRows([roleChangedAudit(input.audit, current, input.role)], input.at) });
           return { kind: 'updated' as const, membership: toMembership(row), from: current };
         }),
@@ -4553,6 +4564,7 @@ export class PrismaLedgerStore implements LedgerStore {
             result.removed++;
             if (seat.userId) {
               await tx.membership.deleteMany({ where: { userId: seat.userId, organizationId } });
+              await endStaffPayroll(tx, organizationId, [seat.userId]);
               await revokeOAuthGrantsWhereInTx(tx, { userId: seat.userId, tenantId }, 'member_removed', at, []);
             }
           }
@@ -4610,16 +4622,17 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly barmajiyatIdentities: BarmajiyatIdentityRepository = {
     findByUid: async (uid) => mapNullable(await this.prisma.barmajiyatIdentity.findUnique({ where: { uid } }), toBarmajiyatIdentity),
     findByUser: async (userId) => mapNullable(await this.prisma.barmajiyatIdentity.findUnique({ where: { userId } }), toBarmajiyatIdentity),
-    link: async ({ uid, userId, proof, at, audit }) =>
+    link: async (input) => {
+      const outcome = await retryLostIdentityRace(() => translate(() => this.prisma.$transaction((tx) => linkIdentityTx(tx, input))));
+      return outcome.linked ? { linked: true, identity: outcome.identity } : outcome;
+    },
+    unlink: ({ userId, at, audit }) =>
       this.prisma.$transaction(async (tx) => {
-        const byUid = await tx.barmajiyatIdentity.findUnique({ where: { uid } });
-        const byUser = await tx.barmajiyatIdentity.findUnique({ where: { userId } });
-        if (byUid && byUid.userId === userId) return { linked: true as const, identity: toBarmajiyatIdentity(byUid) };
-        if (byUid) return { linked: false as const, reason: 'UID_TAKEN' as const };
-        if (byUser) return { linked: false as const, reason: 'USER_LINKED' as const };
-        const row = await tx.barmajiyatIdentity.create({ data: { uid, userId, proof, linkedAt: at } });
+        const row = await tx.barmajiyatIdentity.findUnique({ where: { userId } });
+        // Conditional, so of two at once one removes it and writes the audit.
+        if (!row || (await tx.barmajiyatIdentity.deleteMany({ where: { id: row.id } })).count === 0) return null;
         await writeAudit(tx, audit, at);
-        return { linked: true as const, identity: toBarmajiyatIdentity(row) };
+        return toBarmajiyatIdentity(row);
       }),
   };
 
@@ -9618,6 +9631,30 @@ async function writeAudit(tx: Prisma.TransactionClient, audit: readonly AuditEve
   if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows([...audit], at) });
 }
 
+/** MUT-1753 (ADR-782): the one write of a Barmajiyat connection, for link(), the session and the new account. The same pair again changes nothing. */
+async function linkIdentityTx(
+  tx: Prisma.TransactionClient,
+  { uid, userId, proof, at, audit }: { uid: string; userId: string; proof: IdentityProof; at: Date; audit: AuditEventInput[] },
+): Promise<{ linked: true; identity: BarmajiyatIdentityRecord; created: boolean } | { linked: false; reason: 'UID_TAKEN' | 'USER_LINKED' }> {
+  const byUid = await tx.barmajiyatIdentity.findUnique({ where: { uid } });
+  if (byUid?.userId === userId) return { linked: true, identity: toBarmajiyatIdentity(byUid), created: false };
+  if (byUid) return { linked: false, reason: 'UID_TAKEN' };
+  if (await tx.barmajiyatIdentity.findUnique({ where: { userId } })) return { linked: false, reason: 'USER_LINKED' };
+  const row = await tx.barmajiyatIdentity.create({ data: { uid, userId, proof, linkedAt: at } });
+  await writeAudit(tx, audit, at);
+  return { linked: true, identity: toBarmajiyatIdentity(row), created: true };
+}
+
+/** Two connections at once: the unique index stops the second, whose transaction rolled back; run again, it reads the winner's row and says so. */
+async function retryLostIdentityRace<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    if (err instanceof UniqueViolation && (err.constraint === 'uid' || err.constraint === 'userId')) return run();
+    throw err;
+  }
+}
+
 function toOwnerInvite(row: Prisma.OwnerInviteGetPayload<object>): OwnerInviteRecord {
   return {
     id: row.id,
@@ -9856,6 +9893,7 @@ async function revokeOAuthGrantsAuditedInTx(tx: Prisma.TransactionClient, userId
 /** MUT-594: a seat's membership, created or re-roled by D3. */
 async function upsertSeatMembershipInTx(tx: Prisma.TransactionClient, userId: string, organizationId: string, role: MembershipRole, at: Date): Promise<void> {
   await tx.membership.upsert({ where: { userId_organizationId: { userId, organizationId } }, create: { userId, organizationId, role, createdAt: at }, update: { role } });
+  if (role !== 'BOOKKEEPER') await endStaffPayroll(tx, organizationId, [userId]);
 }
 
 function toSignInCode(row: Prisma.SignInCodeGetPayload<object>): SignInCodeRecord {
@@ -13044,6 +13082,11 @@ function chequesByOwner(rows: readonly ChequeRecord[], key: 'paymentId' | 'billP
 async function dropOfficeMember(tx: Prisma.TransactionClient, officeId: string, userId: string): Promise<void> {
   await tx.accountantClientRecord.updateMany({ where: { officeOrganizationId: officeId, managerUserId: userId }, data: { managerUserId: null } });
   await tx.officeMemberScope.deleteMany({ where: { officeOrganizationId: officeId, userId } });
+}
+
+/** MUT-2574: a member who stops being staff loses clients' payroll for good: back as staff, an owner decides again. */
+async function endStaffPayroll(tx: Prisma.TransactionClient, officeId: string, userIds: readonly string[]): Promise<void> {
+  await tx.officeMemberScope.updateMany({ where: { officeOrganizationId: officeId, userId: { in: [...userIds] }, payroll: true }, data: { payroll: false } });
 }
 
 /** MUT-2009: a `contact_imports` row as the port's record (the Json columns typed). */

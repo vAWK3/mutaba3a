@@ -4,7 +4,10 @@ import { OFFICE_A, office } from '../../support/portal';
 import { FakeApi } from '../../support/portalApi';
 import { EVENT_PATH, actAsPerson, type AnalyticsSpy, type SentEvent } from '../../support/posthog';
 import { LANDING_HOME } from '../../support/landing';
-import { openYou, openYouEnd, youRow } from '../../support/you';
+import { openYou, openYouEnd } from '../../support/you';
+
+/** MUT-2540: Sign out is a row of the Settings list itself. */
+const signOutRow = (page: import('@playwright/test').Page) => page.locator('nav.hp-settings-list').getByRole('button', { name: /^Sign out/ });
 
 /**
  * The portal's opt-in anonymous usage counts (MUT-155, ADR-090). The QA build
@@ -19,8 +22,9 @@ const SHARE = 'Share';
 // You › App's switch (MUT-1115: the label is its own string)
 const TURN_ON = 'Share usage counts';
 
-// MUT-1115: `usageConsent: {}` is a person who never answered, so Home asks (the FakeApi's default is an earlier no)
-const seed = () => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, usageConsent: {} });
+// MUT-1115: `usageConsent: {}` is a person who never answered, so Home asks (the FakeApi's default is an earlier no).
+// MUT-1226: `moments`, on in production, hands the choice to the arbiter (GET /v1/me/moments/next).
+const seed = () => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, usageConsent: {}, moments: true });
 
 async function openPortal(page: Page, api: FakeApi, path = `/p/${OFFICE_A}/payments`) {
   // As an ordinary browser, so a silence can't be posthog-js's bot filter
@@ -212,7 +216,7 @@ test('signing out sends nothing, drops the ID and keeps an accepted choice for t
     await openYouEnd(page);
     // Opening Settings counts its own usage (MUT-1577); signing out is what must send nothing
     before = analytics.requestCount();
-    await youRow(page, 'Sign out').click();
+    await signOutRow(page).click();
     await expect(page).toHaveURL(LANDING_HOME.en);
     await page.waitForTimeout(1_000);
     expect(analytics.requestCount()).toBe(before);

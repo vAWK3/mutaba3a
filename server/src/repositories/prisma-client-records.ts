@@ -145,6 +145,20 @@ export function prismaClientRecords(db: () => PrismaClient): ClientRecordReposit
       });
     },
 
+    payrollAllowed: async (officeId, userId) =>
+      (await db().officeMemberScope.findUnique({ where: { officeOrganizationId_userId: { officeOrganizationId: officeId, userId } }, select: { payroll: true } }))?.payroll ?? false,
+
+    setPayrollAllowed: async (officeId, userId, payroll, at) => {
+      await db().officeMemberScope.upsert({
+        where: { officeOrganizationId_userId: { officeOrganizationId: officeId, userId } },
+        create: { officeOrganizationId: officeId, userId, payroll, updatedAt: at },
+        update: { payroll, updatedAt: at },
+      });
+    },
+
+    payrollAllowedIn: async (officeId) =>
+      (await db().officeMemberScope.findMany({ where: { officeOrganizationId: officeId, payroll: true }, select: { userId: true } })).map((r) => r.userId),
+
     rangesOf: async (key) => {
       const rows = await db().accountantNumberingRange.findMany({ where: deskWhere(key) });
       const known = new Set<string>(NUMBERING_CATEGORIES);

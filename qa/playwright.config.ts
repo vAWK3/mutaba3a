@@ -41,17 +41,18 @@ export default defineConfig({
   outputDir: qa.artifactsDir,
   fullyParallel: false,
   workers: Number(process.env.QA_WORKERS ?? 1),
-  retries: recording ? 1 : 0,
+  // QA_RETRIES=0 with a shorter QA_EXPECT_MS and QA_ACTION_MS: a first pass over many flows, where a failure should be quick.
+  retries: Number(process.env.QA_RETRIES ?? (recording ? 1 : 0)),
   // The warm-up pass absorbs first-hit compilation of dev servers, so it gets far longer limits.
   timeout: recording ? 120_000 : 300_000,
-  expect: { timeout: 15_000 },
+  expect: { timeout: Number(process.env.QA_EXPECT_MS ?? 15_000) },
   reporter: 'list',
   use: {
     viewport: { width: 1280, height: 720 },
     video: recording ? { mode: 'on', size: { width: 1280, height: 720 } } : 'off',
     trace: recording ? 'retain-on-failure' : 'off',
     screenshot: recording ? 'only-on-failure' : 'off',
-    actionTimeout: 20_000,
+    actionTimeout: Number(process.env.QA_ACTION_MS ?? 20_000),
     navigationTimeout: recording ? 60_000 : 180_000,
     // Camera and microphone answer with fake devices instead of a prompt (rule 1).
     launchOptions: { slowMo: qa.slowMo, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] },

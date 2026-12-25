@@ -105,6 +105,17 @@ describe('Income on layout C (MUT-2030)', () => {
     expect(screen.getByTestId('income-state-button')).toHaveTextContent('To review');
   });
 
+  it.each([[[]], [['portal_nav']]])('keeps an opened waiting invoice open on a business that issues here, instead of dropping it on the way to the list (%s)', async (more) => {
+    const invoice = '7a000000-0000-4000-8000-000000000001';
+    const { router, stub } = setup(['business_terms', 'review_inbox', 'invoice_inbox', ...more], () => ok({ items: [], nextCursor: null }), `/p/${ORG_A}/owed/invoices?invoice=${invoice}`, BUSINESS, {
+      'GET /v1/income-invoices/counts': () => ok({ toReview: 1, reading: 0 }),
+      'GET /v1/income-invoices': () => ok({ items: [], nextCursor: null, dailyGroups: [] }),
+      [`GET /v1/income-invoices/${invoice}`]: () => fail(404, 'NOT_FOUND'),
+    });
+    await waitFor(() => expect(stub.calls.some((c) => c.url.pathname === `/v1/income-invoices/${invoice}`)).toBe(true));
+    expect(locationOf(router)).toContain(`/owed/invoices?invoice=${invoice}`);
+  });
+
   it('shows To review in place from the review inbox where it is on, with the view chips of its own page left out (MUT-2227)', async () => {
     const { router, user } = setup(['business_terms', 'review_inbox'], () => ok({ items: [doc(1)], nextCursor: null }), `/p/${ORG_A}/owed`, BUSINESS, {
       'GET /v1/review': () => ok({ items: [] }),

@@ -144,6 +144,7 @@ describe('STORE_ACCESS', () => {
       // BAR-38 (ADR-711 d5): the Identity link, read and written by the identity sign-in routes on the raw store.
       'barmajiyatIdentities.findByUid',
       'barmajiyatIdentities.link',
+      'barmajiyatIdentities.unlink',
       // MUT-358: grants, links, trial starts and Stripe's mirror are the operator's (and, from MUT-360, the webhook's).
       // MUT-360: the Stripe webhook's event bookkeeping, also on the unguarded store.
       // MUT-1355: the daily accountant-trial end notices (a job, on the unguarded store).

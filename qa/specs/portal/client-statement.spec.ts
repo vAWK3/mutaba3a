@@ -190,7 +190,7 @@ test('An Arabic client and matter survive in the file, with Arabic headers and c
     const { bytes, text } = await readDownload(download);
     expect(hasBom(bytes)).toBe(true);
     expect(text).toContain('كشف حساب,نور الدين\r\n');
-    expect(text).toContain('التاريخ,النوع,الرقم,الملف,التفاصيل,المبلغ المفوتَر,المقبوضات,الرصيد\r\n');
+    expect(text).toContain('التاريخ,النوع,الرقم,المشروع,التفاصيل,المبلغ المفوتَر,المقبوضات,الرصيد\r\n');
     // the matter's comma, quote and line break stay inside one quoted cell; the amounts and the date stay ASCII
     expect(text).toContain(`${ago(12)},الذمم المدينة,,"شعار, ""الشركة""\nالجديد","تصميم, ""الهوية""",800.00,,800.00\r\n`);
     expect(text).not.toMatch(/[٠-٩]/);

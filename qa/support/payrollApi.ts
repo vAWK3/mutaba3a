@@ -1,5 +1,6 @@
 import type { Page, Request, Route } from '@playwright/test';
 import { OFFICE_A, meBody, openSignedInPortal, type StubProfile } from './portal';
+import { category } from './portalApi';
 
 /**
  * MUT-995 (epic MUT-989, ADR-395/396): an in-memory payroll API for the owner's Employees (and, later, the accountant's
@@ -214,7 +215,7 @@ export class PayrollApi {
       return json({ month, items: [{ profileId: this.clientId, active: active.length, withPayslip: active.filter((e) => e.payslips.some((p) => p.month === month)).length, paid: active.filter((e) => e.payslips.some((p) => p.month === month && this.salaryOf(p)?.paid)).length }] });
     }
     // MUT-1575: the Salaries category and the expense the salary step makes (the ordinary expense route, Idempotency-Key per payslip).
-    if (method === 'GET' && path === '/v1/expense-categories') return json({ items: [{ id: SALARIES_CATEGORY, name: 'Salaries', color: null, archivedAt: null, version: 1, presetKey: 'salaries' }] });
+    if (method === 'GET' && path === '/v1/expense-categories') return json({ items: [{ ...category(1, 'Salaries'), id: SALARIES_CATEGORY, presetKey: 'salaries' }] });
     if (method === 'POST' && path === '/v1/expenses') {
       const created: StubExpense = { id: `x0000000-0000-4000-8000-${String(this.expenses.length + 1).padStart(12, '0')}`, amount: String(body?.amount), occurredOn: String(body?.occurredOn), paidWith: (body?.paidWith as string | undefined) ?? null };
       this.expenses.push(created);

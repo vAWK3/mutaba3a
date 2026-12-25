@@ -24,15 +24,16 @@ test('An owner turns approval on; a bookkeeper approves from To approve', { tag:
   await step('As the bookkeeper, Home counts the waiting expenses with no amount', async () => {
     await page.goto('about:blank');
     await api.open(page, `/p/${FIRM}`);
-    const group = page.getByRole('region', { name: 'Expenses to approve' });
-    await expect(group).toBeVisible();
-    await expect(group).not.toContainText('150');
-    await group.getByRole('link', { name: 'expenses to approve' }).click();
+    const line = page.getByRole('region', { name: 'Needs you' }).getByRole('link', { name: /Expenses to approve/ });
+    await expect(line).toContainText('2');
+    await expect(line).not.toContainText('150');
+    await line.click();
   });
 
   await step('To approve lists the waiting rows oldest first, with who and when', async () => {
-    await expect(page).toHaveURL(new RegExp(`/p/${FIRM}/expenses/approve$`));
-    await expect(page.getByRole('link', { name: /^To approve\D*2$/ })).toBeVisible();
+    // MUT-2542: the queue is Waiting for you's Approve
+    await expect(page).toHaveURL(new RegExp(`/p/${FIRM}/waiting\\?filter=approve`));
+    await expect(page.getByRole('group', { name: 'Waiting for you' }).getByRole('button', { name: /^Approve\D*2$/ })).toBeVisible();
     const rows = page.getByTestId('approval-row');
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText('Court fee');
@@ -52,7 +53,7 @@ test('An owner turns approval on; a bookkeeper approves from To approve', { tag:
     await page.goto('about:blank');
     await api.open(page, `/p/${FIRM}/expenses/approve`, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('button', { name: 'موافقة' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'موافقة', exact: true })).toBeVisible();
     await expectNoHorizontalOverflow(page, 'To approve, Arabic, 375');
   });
 });
@@ -72,7 +73,7 @@ test('A rejection needs a reason; the submitter sees it and resubmits', { tag: '
   await step('Type a reason and save', async () => {
     await page.getByLabel('Reason').fill('Receipt unreadable');
     await page.getByRole('button', { name: 'Save rejection' }).click();
-    await expect(page.getByText('Nothing to approve')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nothing here. All done.' })).toBeVisible();
     expect(bookkeeper.calls('POST', `/v1/expenses/${waiting.id}/decision`)[0]!.body).toEqual({ decision: 'REJECTED', reason: 'Receipt unreadable' });
   });
 

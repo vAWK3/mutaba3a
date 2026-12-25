@@ -7863,6 +7863,7 @@
     },
     "office": {
       "team": "الفريق",
+      "payroll": "رواتب العملاء",
       "setup": {
         "cta": "إعداد مكتبك",
         "title": "مكتبك",
@@ -9339,6 +9340,7 @@
       "tax_authority_connected": "رُبط {profile} بسلطة الضرائب · {when}",
       "tax_authority_disconnected": "أُلغي ربط {profile} بسلطة الضرائب · {when}",
       "tax_authority_refresh_refused": "رفضت سلطة الضرائب ربط {profile} · {when}",
+      "identity_linked": "رُبط حساب Barmajiyat بحسابك · {when}",
       "unnamedDevice": "جهاز جديد",
       "unnamedProfile": "عملك",
       "changePassword": "تغيير كلمة المرور",

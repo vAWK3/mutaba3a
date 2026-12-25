@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A } from '../../support/portal';
-import { ClientBooksApi, LINA, RANA } from '../../support/clientBooksApi';
+import { ClientBooksApi, LINA, RANA, openClientBooks } from '../../support/clientBooksApi';
 import { MessagesStub } from '../../support/messagesStub';
 
 /**
@@ -45,7 +45,7 @@ test('Muting one accountant skips their next email and keeps the app message', {
   await step('The accountant sends to Lina (email): her email is Skipped · Muted', async () => {
     await page.goto('about:blank');
     await api.open(page, `/p/${OFFICE_A}`);
-    await page.getByRole('link', { name: 'Client books' }).click();
+    await openClientBooks(page);
     await page.getByTestId('send-message-button').click();
     await page.getByTestId('source-template').first().check();
     await page.getByTestId('send-next').click();

@@ -164,6 +164,27 @@ export function describeLedgerStoreClientRecordContract(name: string, makeStore:
         expect(await store.clientRecords.allClientsOf(officeId, staff.id)).toBe(false);
         expect(await store.clientRecords.managedBy(officeId, staff.id)).toEqual([]);
       });
+
+      it('MUT-2574: payroll is off until set, beside allClients, per office; it goes with the membership', async () => {
+        const store = await makeStore();
+        const { user } = await setup(store, 1);
+        const { user: staff } = await store.users.create(userInput());
+        const officeId = await officeOf(store, user.id);
+        const other = await officeOf(store, user.id);
+        await store.memberships.grant(staff.id, officeId, T0);
+        const read = async () => [await store.clientRecords.allClientsOf(officeId, staff.id), await store.clientRecords.payrollAllowed(officeId, staff.id)];
+        expect(await read()).toEqual([false, false]);
+        await store.clientRecords.setAllClients(officeId, staff.id, true, T0);
+        expect(await read()).toEqual([true, false]);
+        await store.clientRecords.setPayrollAllowed(officeId, staff.id, true, T0);
+        await store.clientRecords.setAllClients(officeId, staff.id, false, T0);
+        expect(await read()).toEqual([false, true]);
+        expect(await store.clientRecords.payrollAllowedIn(officeId)).toEqual([staff.id]);
+        expect(await store.clientRecords.payrollAllowedIn(other)).toEqual([]);
+        expect(await store.clientRecords.payrollAllowed(other, staff.id)).toBe(false);
+        await store.memberships.revoke(staff.id, officeId);
+        expect(await read()).toEqual([false, false]);
+      });
     });
 
     describe('MUT-1547 (ADR-512): the office key', () => {

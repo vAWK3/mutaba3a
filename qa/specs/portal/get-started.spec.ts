@@ -31,7 +31,7 @@ test('Home shows the Get started card with the steps that apply and how far alon
     await expect(region.getByRole('button', { name: 'ربط سلطة الضرائب' })).toBeVisible();
     await expect(region.getByRole('button', { name: 'إخفاء' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');
-    expect(await region.evaluate((node) => node.compareDocumentPosition(document.querySelector('.hp-home-lanes')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+    expect(await region.evaluate((node) => node.compareDocumentPosition(document.querySelector('.hp-home-business')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
     await attachScreenshot(page, 'ar-portal-get-started-card');
   });
 
@@ -113,7 +113,8 @@ test('Hide removes the card for good, and You › Get started still lists every 
   await step('Open You › Get started: all four steps, the finished one ticked', async () => {
     await api.open(page, `${HOME}/you/get-started`, 'en');
     const main = page.locator('.hp-you-box');
-    await expect(main.getByRole('button')).toHaveCount(4);
+    await expect(main.getByRole('button')).toHaveCount(5);
+    await expect(main.getByRole('button', { name: /^Connect Claude/ })).toBeVisible();
     await expect(main.getByRole('button', { name: 'Scan your first document Done' })).toBeVisible();
     await expect(main.getByRole('button', { name: 'Connect the Tax Authority' })).toBeVisible();
     await attachScreenshot(page, 'en-portal-get-started-hub');

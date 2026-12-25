@@ -17,6 +17,7 @@ import type { CurrentTerms } from '../legal.js';
 import type { Mailer } from '../email/ports.js';
 import type { CheckoutGateway } from '../billing/stripe/checkout-gateway.js';
 import { sendPasswordNotice } from '../email/password-notice.js';
+import { announcePendingSignup } from '../email/under-review.js';
 import type { ReviewDigest } from '../email/review-digest.js';
 import type { Logger } from '../logger.js';
 import type { RateLimiter } from '../rate-limit.js';
@@ -328,10 +329,12 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     const at = c.get('now')();
     // MUT-2377 (ADR-728): the person's own marketing answer, on an accountant's link only; absent keeps what is on record.
     const marketing = claim && body.marketingEmail !== undefined ? { on: body.marketingEmail, source: 'setup_page' as const, surface: 'portal' as const, at } : null;
-    const redeemed = await store.accountSetup.redeem({ tokenDigest, passwordHash, at, audit, terms: acceptance, termsAudit, consentChange: marketing ? marketingEmailRow(marketing) : null });
+    const redeemed = await store.accountSetup.redeem({ tokenDigest, passwordHash, at, audit, terms: acceptance, termsAudit, consentChange: marketing ? marketingEmailRow(marketing) : null, unlinkAudit: await identityUnlinkedAudit(c, person) });
     if (!redeemed) throw unusable(await stateAfterLosing(body.token, at));
     if (marketing && redeemed.consentChanged) emitMarketingEmailChanged(options.serverEvents, marketing);
     twoFactor.log(c, 'password.reset', person.id, { outcome: link.purpose });
+    // MUT-2584: the connection the old password proved went with it.
+    if (redeemed.identityUnlinked) twoFactor.log(c, 'identity.unlinked', person.id, { method: 'password', outcome: 'password_reset' });
     if (claim) await verifiedAddressToStripe(person.id, redeemed.email);
     // The database lockout is cleared by the redeem; the in-process sign-in throttle is cleared here, so the sign-in that follows works.
     await throttle.clear(normalizeEmail(redeemed.email));
@@ -405,7 +408,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     });
     if (!created) throw unusable(await stateAfterLosing(body.token, at));
     if (marketing) emitMarketingEmailChanged(options.serverEvents, marketing);
-    if (outcome.status === 'PENDING_REVIEW') await afterPendingSignup(created.user);
+    if (outcome.status === 'PENDING_REVIEW') await announcePendingSignup({ mailer, logger, reviewDigest }, created.user);
     // MUT-469: an account that opens at once is welcomed; one under review is, when it is approved.
     else if (options.welcomeMail) await options.welcomeMail.send({ id: created.user.id, email: created.user.email, locale: created.user.locale }, 'signup', signInLinkOf(settings, c.req.url));
     if (outcome.trialStartsAt) options.trialEvents?.trialStarted(businessTrialStarted());
@@ -416,22 +419,24 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     return { email: created.user.email, status: redeemedStatus(created.user.status), ...referredFlag };
   }
 
-  /** After the commit, and never able to change the answer: the person's "we're reviewing" mail, then the digest. */
-  async function afterPendingSignup(user: UserRecord): Promise<void> {
-    try {
-      const sent = await mailer.send({ to: user.email, template: 'account-under-review', locale: user.locale, vars: {}, idempotencyKey: `account-under-review:${user.id}` });
-      if (sent.status !== 'sent') logger.info({ template: 'account-under-review', outcome: sent.status }, 'review mail not sent');
-    } catch (err) {
-      logger.error({ err, template: 'account-under-review' }, 'review mail failed');
-    }
-    // Not awaited: the person's answer never waits on the operator's mail; the hourly sweep catches a send this loses.
-    void reviewDigest.announce();
-  }
-
   /** Lost a race (another tab, a newer link, a disable, the account made meanwhile, expiry during hashing): say what the link is now. */
   async function stateAfterLosing(token: string, at: Date): Promise<SetupLinkRefusal> {
     const after = stateOf(await lookUp(token), at);
     return after === 'valid' ? 'used' : after;
+  }
+
+  /** MUT-2584: written only when the redeem takes a Barmajiyat connection away (store.accountSetup.redeem). */
+  async function identityUnlinkedAudit(c: Context<AppEnv>, person: UserRecord): Promise<AuditEventInput[]> {
+    return (await store.memberships.listByUser(person.id)).map((m) => ({
+      organizationId: m.organizationId,
+      actorType: 'USER',
+      actorId: person.id,
+      action: 'user.identity_unlinked',
+      entityType: 'user',
+      entityId: person.id,
+      metadata: { reason: 'password_reset' },
+      requestId: c.get('requestId'),
+    }));
   }
 
   /** Names the link that set the password, so an investigation can tie it to the `user.setup_link_issued` that made it. */

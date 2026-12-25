@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A } from '../../support/portal';
 import { ClientBooksApi, LINA, RANA } from '../../support/clientBooksApi';
@@ -8,6 +9,12 @@ import { MessagesStub } from '../../support/messagesStub';
  * MUT-1712 (MUT-1427 S2): the client's and the accountant's conversation over the in-memory API
  * (qa/support/conversationsStub.ts). The signed-in person is both sides; they share nothing but the thread.
  */
+
+/** MUT-2540: the client's door to the conversation is on the Business page. */
+async function openFromBusiness(page: Page) {
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Business' }).click();
+  await page.getByTestId('business-page').getByRole('button', { name: 'Conversation' }).click();
+}
 
 const setup = () => {
   const conversations = new ConversationsStub({ [OFFICE_A]: 'Sami Khoury' });
@@ -20,10 +27,9 @@ test("A client's reply shows unread in Conversations and opening it clears the d
   const { conversations, api } = setup();
   conversations.seed(OFFICE_A, [{ from: 'accountant', body: 'Please send the receipts.' }]);
 
-  await step('Open the chip and From your accountant: the conversation opens straight', async () => {
+  await step('Open Business and Conversation: the conversation opens straight', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
-    await page.locator('#hp-profile-chip').click();
-    await page.getByRole('button', { name: /From your accountant/ }).click();
+    await openFromBusiness(page);
     await expect(page.getByTestId('conversation-thread')).toContainText('Please send the receipts.');
   });
 
@@ -47,10 +53,9 @@ test('A client with an active accountant and no messages starts the conversation
   const { conversations, api } = setup();
   conversations.grantedProfiles.add(OFFICE_A);
 
-  await step('Open the chip and From your accountant: an empty conversation opens with the composer', async () => {
+  await step('Open Business and Conversation: an empty conversation opens with the composer', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
-    await page.locator('#hp-profile-chip').click();
-    await page.getByRole('button', { name: /From your accountant/ }).click();
+    await openFromBusiness(page);
     await expect(page.getByTestId('conversation-thread')).toBeVisible();
     await expect(page.getByTestId('conversation-bubble')).toHaveCount(0);
   });
@@ -68,13 +73,13 @@ test('A client with an active accountant and no messages starts the conversation
   });
 });
 
-test('Without an active accountant the sheet has no From your accountant row', { tag: '@portal.accountant-threads.no-grant-no-door' }, async ({ page, step }) => {
+test('Without an active accountant Business has no Conversation row', { tag: '@portal.accountant-threads.no-grant-no-door' }, async ({ page, step }) => {
   const { api } = setup();
 
-  await step('Open the chip: no From your accountant row', async () => {
-    await api.open(page, `/p/${OFFICE_A}`);
-    await page.locator('#hp-profile-chip').click();
-    await expect(page.getByRole('button', { name: /From your accountant/ })).toHaveCount(0);
+  await step('Open Business: no Conversation row', async () => {
+    await api.open(page, `/p/${OFFICE_A}/business`);
+    await expect(page.getByTestId('business-page')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Conversation' })).toHaveCount(0);
   });
 });
 
