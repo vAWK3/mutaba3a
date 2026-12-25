@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { attachScreenshot, expectNoHorizontalOverflow } from '../../support/brand';
-import { OFFICE_A, OFFICE_B, malafatFirm, office } from '../../support/portal';
+import { OFFICE_A, OFFICE_B, malafatFirm, office, type StubProfile } from '../../support/portal';
 import { FakeApi, currencyBlock, currentVerdict } from '../../support/portalApi';
 
 /**
@@ -147,5 +147,48 @@ test('on the Reports of every business, + opens its form over the page', { tag: 
     await page.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page).toHaveURL(/^[^?]*\/reports\?/);
+  });
+});
+
+test('You has its own sidebar and + menu, comes first in the switcher and can’t be hidden', { tag: '@portal.navigation.you' }, async ({ page, step }) => {
+  const you: StubProfile = { id: OFFICE_B, name: 'Personal', type: 'PERSONAL', owned: true, writerOfRecord: null, personalDefault: true };
+  const chip = (name: string) => page.getByRole('button', { name: `Profile: ${name}` });
+  const sheet = page.getByRole('dialog', { name: 'Switch' });
+  await step('Open Expenses of Nour Studio, on an account that had hidden Personal', async () => {
+    const api = world({ profiles: [office(OFFICE_A, 'Nour Studio'), you], clients: 0, extraFeatures: [...NAV, 'cheques'] });
+    api.personalHidden = true;
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await expect(place(page, 'Business')).toBeVisible();
+  });
+  await step('The list reads You, then Businesses, then Add a business', async () => {
+    await chip('Nour Studio').click();
+    await expect(sheet.locator('[data-profile-row]').first()).toContainText('You');
+    await expect(sheet.getByRole('heading', { name: 'Businesses' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Add a business' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Show personal expenses' })).toHaveCount(0);
+    await attachScreenshot(page, 'portal-navigation-you-switcher');
+  });
+  await step('Choose You: its Expenses, in its own sidebar', async () => {
+    await sheet.getByRole('button', { name: /^You/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/expenses`));
+    await expect(chip('You')).toBeVisible();
+    for (const name of ['Business', 'Quotes', 'Cheques', 'Suppliers', 'Unassigned', 'Customers', 'Projects']) await expect(place(page, name)).toHaveCount(0);
+    await attachScreenshot(page, 'portal-navigation-you-sidebar');
+  });
+  await step('Press +: only the person’s own records', async () => {
+    await page.getByRole('button', { name: 'New', exact: true }).click();
+    const menu = page.getByRole('menu', { name: 'New' });
+    await expect(menu.getByRole('menuitem', { name: 'Expense', exact: true })).toBeVisible();
+    for (const name of ['Bill', 'Cheque out', 'Supplier', 'Employee', 'Customer', 'Allocation number']) await expect(menu.getByRole('menuitem', { name, exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+  });
+  await step('From Cheques of Nour Studio, You opens at its Home', async () => {
+    await chip('You').click();
+    await sheet.getByRole('button', { name: /Nour Studio/ }).click();
+    await place(page, 'Cheques').click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/cheques`));
+    await chip('Nour Studio').click();
+    await sheet.getByRole('button', { name: /^You/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}$`));
   });
 });
