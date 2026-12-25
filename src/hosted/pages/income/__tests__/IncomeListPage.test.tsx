@@ -97,6 +97,7 @@ describe('Income of the new navigation (MUT-2539)', () => {
   it.each([
     ['Home’s Customers overdue', '/owed?view=owed&late=true', { state: 'overdue' }],
     ['a project’s See owed', `/receivables?projectId=${P1}`, { state: 'unpaid', projectId: P1 }],
+    ['the old settled entries', '/receivables?status=SETTLED', { state: 'paid' }],
     ['Books check’s written off', '/owed?writtenOff=true', { state: 'written-off' }],
     ['Home’s Income figure', '/owed?view=received&receivedFrom=2026-12-01&receivedTo=2026-12-31', { state: 'paid', from: '2026-12-01', to: '2026-12-31' }],
   ])('opens %s on its list', async (_name, path, want) => {
@@ -143,6 +144,26 @@ describe('Income of the new navigation (MUT-2539)', () => {
     const row = (await screen.findAllByTestId('income-row'))[0]!;
     expect(row).toHaveTextContent('Tax invoice EXT-5');
     expect(row).toHaveTextContent('From another program');
+  });
+
+  it('opens an attached invoice of another program from its entry, and takes it off', async () => {
+    const RID = '7a000000-0000-4000-8000-000000000001';
+    const receivable = { id: '7a000000-0000-4000-8000-000000000001', number: 'CHG-2026-0043', customerId: 'c1111111-1111-4111-8111-111111111111', projectId: null, title: 'Logo design', currency: 'ILS', gross: '1200.00', paid: '0.00', credited: '0.00', outstanding: '1200.00', status: 'OPEN', origin: 'ADJUSTMENT', postingDate: '2026-11-04', dueDate: '2099-01-01', version: 1, capturedByUserId: null, createdBy: null, backing: null, };
+    const attached = { id: id(8), entryKind: 'OWED', entryId: RID, number: 'EXT-5', documentDate: '2026-11-04', documentTotal: '1200.00', part: null, filename: 'ext-5.pdf' };
+    const { user, stub } = setup([owed({ mark: 'ISSUED_ELSEWHERE', external: { number: 'EXT-5', documentDate: '2026-11-04', docType: 'TAX_INVOICE' } })], {
+      path: `/owed?income=${RID}`,
+      routes: {
+        [`GET /v1/receivables/${RID}`]: () => ok(receivable),
+        'GET /v1/issuing/external-invoices': () => ok({ items: [attached] }),
+        [`DELETE /v1/issuing/external-invoices/${id(8)}`]: () => new Response(null, { status: 204 }),
+      },
+    });
+    const open = await screen.findByTestId('entry-attached-invoice');
+    expect(open).toHaveTextContent('Invoice EXT-5');
+    expect(screen.queryByTestId('entry-attach-invoice')).toBeNull();
+    await user.click(open);
+    await user.click(await screen.findByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(stub.count(`DELETE /v1/issuing/external-invoices/${id(8)}`)).toBe(1));
   });
 
   it('makes the invoice of a delivery note and tells the server which note it bills', async () => {

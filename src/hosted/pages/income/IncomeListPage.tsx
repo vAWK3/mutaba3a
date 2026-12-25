@@ -134,7 +134,7 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
   }, [state, rows]);
 
   const openedId = drawer.income ?? drawer.payment;
-  const opened = openedId ? items?.find((item) => item.source !== 'document' && item.id === openedId && item.mark !== 'ISSUED_ELSEWHERE' && item.state !== 'WRITTEN_OFF') : undefined;
+  const opened = openedId ? items?.find((item) => item.source !== 'document' && item.id === openedId && item.state !== 'WRITTEN_OFF') : undefined;
   const month = totals.data?.collectedMonth;
   const lines = (totals.data?.totals ?? []).map((line) => ({
     currency: line.currency,
