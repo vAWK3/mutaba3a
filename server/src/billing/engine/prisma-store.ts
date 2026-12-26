@@ -6,7 +6,7 @@ import { chargeKey, emptyOrg, emptyState, type Account, type DueStatus, type Org
 import type { Answer, EngineStore, EngineTx, Payment, PaymentLine, QueuedEvent, Scope, StoredCommand } from './store.js';
 
 /** One lock for every write of the engine: it writes a few rows, and never while Stripe is asked. */
-const ENGINE_LOCK = 2571;
+export const ENGINE_LOCK = 2571;
 const WRITE = { maxWait: 10_000, timeout: 30_000 } as const;
 type Db = Prisma.TransactionClient;
 

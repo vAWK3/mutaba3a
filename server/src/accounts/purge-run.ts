@@ -26,7 +26,7 @@ export const MAX_PURGES_PER_RUN = 25;
 const STORAGE_DRAIN_LIMIT = 100;
 
 export type PurgeRowOutcome = 'purged' | 'would-purge' | 'skipped' | 'failed';
-export type PurgeSkipReason = 'stripe-failed' | 'stripe-unavailable' | 'not-due' | 'has-members' | 'error';
+export type PurgeSkipReason = 'stripe-failed' | 'stripe-unavailable' | 'not-due' | 'has-members' | 'billing-payer' | 'error';
 
 export interface PurgeRunRow {
   userId: string;
@@ -131,10 +131,11 @@ async function sweepRetainedIssuing({ store, logger, now }: PurgeRunOptions): Pr
   }
 }
 
-async function planRow({ store }: PurgeRunOptions, person: UserRecord): Promise<PurgeRunRow> {
-  const plan = await store.accountPurge.planOf(person.id);
+async function planRow({ store, now }: PurgeRunOptions, person: UserRecord): Promise<PurgeRunRow> {
+  const plan = await store.accountPurge.planOf(person.id, now);
   if (!plan) return emptyRow(person.id, 'skipped', 'not-due');
   if (plan.blockedProfileIds.length > 0) return { ...emptyRow(person.id, 'skipped', 'has-members'), blockedProfileIds: plan.blockedProfileIds };
+  if (plan.billingWaits) return emptyRow(person.id, 'skipped', 'billing-payer');
   return { userId: person.id, outcome: 'would-purge', reason: null, deleteProfileIds: plan.deleteProfileIds, transfers: plan.transfers, leaveProfileIds: plan.leaveProfileIds, blockedProfileIds: [], stripeCustomers: plan.stripeCustomerIds.length };
 }
 
@@ -144,12 +145,18 @@ async function purgeOne(options: PurgeRunOptions, person: UserRecord): Promise<P
     const claimed = await store.accountPurge.claim(person.id, now);
     if (!claimed) return emptyRow(person.id, 'skipped', 'not-due');
 
-    const plan = await store.accountPurge.planOf(person.id);
+    const plan = await store.accountPurge.planOf(person.id, now);
     // R18: checked before Stripe, so a blocked account keeps its customer until the operator settles it.
     if (plan && plan.blockedProfileIds.length > 0) {
       logger.error({ userId: person.id, reason: 'has-members', profiles: plan.blockedProfileIds }, NEEDS_OPERATOR);
       return { ...emptyRow(person.id, 'skipped', 'has-members'), blockedProfileIds: plan.blockedProfileIds };
     }
+    // MUT-2653: checked before Stripe too. Expected while a stopped subscription's paid days run; a held payment needs the operator.
+    if (plan?.billingWaits) {
+      logger.warn({ userId: person.id, reason: 'billing-payer' }, 'account purge waits for their billing account');
+      return emptyRow(person.id, 'skipped', 'billing-payer');
+    }
+    if (plan?.sharedBillingAccountIds.length) logger.warn({ userId: person.id, accounts: plan.sharedBillingAccountIds }, 'account purge keeps a billing account that serves another app (MUT-2653, decision open)');
     let customers = plan?.stripeCustomerIds ?? [];
     if (stripe) {
       try {
@@ -174,6 +181,7 @@ async function purgeOne(options: PurgeRunOptions, person: UserRecord): Promise<P
       logger.error({ userId: person.id, reason: 'has-members' }, NEEDS_OPERATOR);
       return emptyRow(person.id, 'skipped', 'has-members');
     }
+    if (err instanceof StateConflict && err.reason === 'BILLING_PAYER') return emptyRow(person.id, 'skipped', 'billing-payer');
     logger.error({ err, userId: person.id, reason: 'error' }, NEEDS_OPERATOR);
     return emptyRow(person.id, 'failed', 'error');
   }

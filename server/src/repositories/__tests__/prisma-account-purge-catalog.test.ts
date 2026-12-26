@@ -109,7 +109,12 @@ if (!url) {
     // MUT-2398: Makhzan's webhooks hold ids and codes and go after 30 days; an office's reading numbers hold its id and two counters.
     'makhzan_events', 'document_type_readings',
     // BAR-38: the person's Identity link goes with them (PURGE_USER_COLUMNS, ON DELETE CASCADE); no profile key.
-    'barmajiyat_identities']);
+    'barmajiyat_identities',
+    // MUT-2653 (ADR-797): the billing engine's tables, keyed by account, organization and Identity uid, never by profile
+    // column or users. The purge closes them out (billing/engine/closure.ts): people, invites and requests to pay go; a
+    // billing account is deleted, or anonymized where it has bills; finished payment commands and replayed answers naming
+    // the person go; bills (charges, documents), a deleted profile's empty state and events name no one.
+    'suite_people', 'suite_accounts', 'suite_manager_invites', 'suite_payer_requests', 'suite_orgs', 'suite_charges', 'suite_documents', 'suite_payments', 'suite_answers', 'suite_events']);
 
   describe('Prisma account purge catalog (MUT-333)', () => {
     it('knows every table with an organizationId column', async () => {
@@ -192,12 +197,29 @@ if (!url) {
       await store.usage.record({ occurredAt: T0, month: '2026-10', subjectKey: `user:${user.id}`, actorUserId: user.id, organizationId: personalOrganization.id, kind: 'SCAN', detail: 'LIBRARY', plan: 'solo', door: 'PORTAL', entityKey: randomUUID() }, null);
       await store.usage.record({ occurredAt: T0, month: '2026-10', subjectKey: `org:${firm.id}`, actorUserId: user.id, organizationId: firm.id, kind: 'DOCUMENT_ISSUED', detail: 'TAX_INVOICE', plan: 'none', door: 'PORTAL', entityKey: randomUUID() }, null);
 
+      // MUT-2653: the billing engine's records of them, in all ten tables: a billing account with a bill (anonymized) and one
+      // without (deleted), an invite, a request to pay, their person row, a replayed answer and a paid step's command.
+      const uid = `uid-${unique}`;
+      await db.user.update({ where: { id: user.id }, data: { emailVerifiedAt: T0 } });
+      const billTo = { legalName: displayName, email: user.email, address: { country: 'IL' } };
+      const billed = `ba-${unique}`;
+      for (const id of [billed, `ba2-${unique}`]) await db.suiteAccount.create({ data: { id, name: displayName, billTo, currency: 'ILS', ownerUid: uid, createdAt: T0 } });
+      await db.suiteManagerInvite.create({ data: { id: `mi-${unique}`, accountId: `ba2-${unique}`, email: user.email, expiresOn: '2026-11-07' } });
+      await db.suitePayerRequest.create({ data: { id: `pr-${unique}`, orgId: firm.id, email: user.email, lines: [], askedBy: uid, expiresAt: DUE } });
+      await db.suitePerson.create({ data: { uid, email: user.email } });
+      await db.suiteOrg.create({ data: { orgId: personalOrganization.id, day: '2026-10-24', state: { links: [{ accountId: billed, from: '2026-10-01' }], lines: [], counted: [] }, accountIds: [billed] } });
+      await db.suiteCharge.create({ data: { orgId: firm.id, line: 'mtb3a.solo', month: '2026-10', accountId: billed, currency: 'ILS', amountMinor: 100, taxMinor: 18, totalMinor: 118, status: 'paid', invoiceId: `inv-${unique}` } });
+      await db.suiteDocument.create({ data: { id: `inv-${unique}`, accountId: billed, period: '2026-10', issuedOn: '2026-10-04', currency: 'ILS', amountMinor: 100, taxMinor: 18, totalMinor: 118, status: 'paid', issuer: 'mtb3a', lines: [{ orgId: firm.id, line: 'mtb3a.solo', month: '2026-10' }] } });
+      await db.suitePayment.create({ data: { id: `pay-${unique}`, kind: 'step', accountId: billed, orgIds: [firm.id], command: { op: 'putLine', args: [], person: { uid, email: user.email }, key: 'k', hash: 'h', status: 200 }, currency: 'ILS', lines: [], taxMinor: 0, totalMinor: 0, status: 'declined', createdAt: T0 } });
+      await db.suiteAnswer.create({ data: { key: `answer-${unique}`, hash: 'h', status: 200, body: { id: billed, ownerUid: uid, billTo }, createdAt: T0 } });
+      await db.suiteEvent.create({ data: { id: `ev-${unique}`, orgId: personalOrganization.id, type: 'entitlements.changed', version: 1, at: T0, nextAt: T0 } });
+
       await store.users.requestClosure({ userId: user.id, at: T0, deleteAfter: closureDeadline(T0), endedSubscriptionIds: [], exceptSessionId: session.id, audit: [] });
       await store.accountPurge.claim(user.id, DUE);
       const outcome = await store.accountPurge.purge(user.id, DUE);
       for (const id of outcome!.deleteProfileIds) await store.accountPurge.finishStoragePurge(id);
 
-      const needles = [user.id, user.email, displayName, personalOrganization.id];
+      const needles = [user.id, user.email, displayName, personalOrganization.id, uid];
       const columns = await db.$queryRaw<Array<{ table_name: string; column_name: string }>>`
         SELECT table_name, column_name FROM information_schema.columns
          WHERE table_schema = 'public' AND table_name <> '_prisma_migrations'
@@ -215,6 +237,11 @@ if (!url) {
       expect(hits.filter((hit) => !TOMBSTONE.has(hit))).toEqual([]);
       // The firm is still there, with its records.
       expect(await store.organizations.getById(firm.id)).not.toBeNull();
+      // MUT-2653: the bill stays; the account it was on names no one, and the one with no bill is gone.
+      expect(await db.suiteCharge.count({ where: { invoiceId: `inv-${unique}` } })).toBe(1);
+      expect(await db.suiteDocument.count({ where: { id: `inv-${unique}` } })).toBe(1);
+      expect(await db.suiteAccount.findUnique({ where: { id: billed } })).toMatchObject({ name: '', ownerUid: '', billTo: { legalName: '', email: '', address: { country: 'IL' } } });
+      expect(await db.suiteAccount.findUnique({ where: { id: `ba2-${unique}` } })).toBeNull();
       expect(PURGE_UNKEYED_USER_COLUMNS).toContain('receivables.createdByUserId');
     }, 60_000); // MUT-957: reads every text column of every table on a shared test database; 5 s was too tight under CI parallelism
   });

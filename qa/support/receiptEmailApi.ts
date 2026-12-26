@@ -1,5 +1,6 @@
 import type { Page, Request, Route } from '@playwright/test';
-import { OFFICE_A, openSignedInPortal, type StubProfile } from './portal';
+import { OFFICE_A, meBody, openSignedInPortal, type StubProfile } from './portal';
+import { waitingBody } from './waitingStub';
 
 const STAMP = '2026-10-01T09:00:00.000Z';
 
@@ -96,7 +97,16 @@ export class ReceiptEmailApi {
   }
 
   async open(page: Page, path: string, language: 'en' | 'ar' = 'en', signedIn = true) {
-    return openSignedInPortal(page, { profiles: this.profiles(), language, path, mode: signedIn ? 'remote' : null, handle: (route, request, url) => this.handle(route, request, url) });
+    // MUT-2670: an empty library is read as production reads it, with the sidebar and To review on.
+    const me = meBody(this.profiles(), language);
+    if (this.options.emptyList) me.user.features = ['portal_nav', 'review_inbox'];
+    return openSignedInPortal(page, { profiles: this.profiles(), language, path, mode: signedIn ? 'remote' : null, handle: async (route, request, url) => {
+      if (this.options.emptyList && request.method() === 'GET' && url.pathname === '/v1/me') {
+        await route.fulfill(json(me));
+        return true;
+      }
+      return this.handle(route, request, url);
+    } });
   }
 
   private async handle(route: Route, request: Request, url: URL): Promise<boolean> {
@@ -132,6 +142,11 @@ export class ReceiptEmailApi {
 
   private answer(method: string, path: string, body: Record<string, unknown> | null) {
     const key = `${method} ${path}`;
+    if (this.options.emptyList) {
+      if (key === 'GET /v1/waiting') return json(waitingBody([]));
+      if (key === 'GET /v1/review') return json({ items: [], nextCursor: null });
+      if (key === 'GET /v1/review/counts') return json({ total: 0, unknownDirection: 0, byDirection: { IN: 0, OUT: 0 } });
+    }
     // MUT-1432: the empty page's guide row reads the person's prompts; none stopped here, so an empty page asks for it.
     if (key === 'GET /v1/me/prompts') return json({ prompts: {} });
     // The public verify answers whether or not the feature is on for the person.

@@ -49,6 +49,8 @@ export interface ProfileEditFormProps {
   onLeave: (banner: Banner | null) => void;
   /** MUT-2617: on a page with other forms, Save and Cancel show only once something here was changed. */
   quietFooter?: boolean;
+  /** MUT-2669: whether something here is unsaved, for the page's other form. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 const valuesOf = (profile: HostedProfile): EditProfileValues => ({
@@ -61,7 +63,7 @@ const valuesOf = (profile: HostedProfile): EditProfileValues => ({
 
 const typeLabel = (type: ProfileType) => (type === 'BUSINESS' ? 'hosted.profiles.kind.business' : 'hosted.profiles.kind.personal');
 
-export function ProfileEditForm({ profile, onSaved, onLeave, quietFooter = false }: ProfileEditFormProps) {
+export function ProfileEditForm({ profile, onSaved, onLeave, quietFooter = false, onDirtyChange }: ProfileEditFormProps) {
   const t = useT();
   const tp = useTp();
   const queryClient = useQueryClient();
@@ -90,6 +92,10 @@ export function ProfileEditForm({ profile, onSaved, onLeave, quietFooter = false
   const values = useWatch({ control }) as EditProfileValues;
   const dirty = Object.keys(changedFields(opened, values)).length > 0;
   const busy = update.isPending || step.kind === 'checking';
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   useEffect(() => {
     if (step.kind === 'confirm') confirmHeading.current?.focus();

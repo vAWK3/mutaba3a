@@ -26,6 +26,7 @@ import { ApprovalQueue } from '../views/ApprovalQueue';
 import { PageHeader } from '../views/shared';
 import { WaitingItemHost } from './WaitingItemHost';
 import { MoneyQuestions } from '../../components/moneyIn/Questions';
+import { ReceiptEmailEmptyAddress } from '../../components/ReceiptEmailEmptyAddress';
 import { useMoneyQuestions } from '../../data/moneyInQueries';
 import { NextOffer, WaitingFilters, WaitingGroupList, WaitingRow, WaitingStates } from './WaitingParts';
 import { clearOpened, noteOpened, useOffer } from './nextOffer';
@@ -144,7 +145,7 @@ function WaitingBody({ profile, search, setSearch }: { profile: HostedProfile; s
           {() => (
             <>
               {asked > 0 && <MoneyQuestions profile={profile} />}
-              {nothing && !(offer && offer.next === null) && <Empty title={t(filter ? 'hosted.waiting.allDone' : 'hosted.waiting.nothing')} />}
+              {nothing && !(offer && offer.next === null) && <Empty title={t(filter ? 'hosted.waiting.allDone' : 'hosted.waiting.nothing')} action={filter === 'check' ? <ReceiptEmailEmptyAddress /> : undefined} />}
               {reviewing && (
                 <ReviewPart
                   view={search.view ?? 'all'}
