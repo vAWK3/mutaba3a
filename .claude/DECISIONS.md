@@ -579,6 +579,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-795 | One team, many apps: the mirror removes only its own rows, and the team can only take access away (BAR-46, MUT-1893; builds on ADR-711 d3, d10 and ADR-719), 2026-12-26 | Accepted. | 2026-12-26 |
 | ADR-796 | Personal money in is a kind on the entry and a monthly question; nothing records itself (MUT-2622, 2026-12-26) | Accepted. | 2026-12-26 |
 | ADR-797 | Closing an MTB3A account deletes the person from the billing engine and keeps the bills; a payer hands over first (MUT-2653, 2026-12-26) | Accepted. One case is open: a billing account that also serves another app. | 2026-12-26 |
+| ADR-798 | On a Malafat firm, only the firm's creator changes what documents print from an MTB3A session (MUT-2647, 2026-12-26) | Accepted (applies Basel's MUT-2611 rule of 2026-12-25 and `PUT /v1/issuer`'s refusal to the tax details route). The accountant's door is not decided here. | 2026-12-26 |
 <!-- index:end -->
 
 ---
@@ -13908,3 +13909,13 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - The MTB3A tax invoice to the payer (not built, MUT-2183) must copy the bill-to onto the invoice (ADR-786), or anonymizing the account would blank it.
 - A past payer's legal name stays on an account handed to someone else until its new owner edits it.
 - Before `BILLING_ENGINE` is turned on: the other-app case decided, and the phone's close-account screen wording for the new refusal.
+
+## ADR-798: On a Malafat firm, only the firm's creator changes what documents print from an MTB3A session (MUT-2647, 2026-12-26)
+
+**Status:** Accepted (applies Basel's MUT-2611 rule of 2026-12-25 and `PUT /v1/issuer`'s refusal to the tax details route). The accountant's door is not decided here.
+
+**Context.** `PUT /v1/issuer` refuses a session that changes the legal name, dealer type or number on a Malafat-managed firm (MUT-1883). `PUT /v1/profiles/{id}/tax-identity` wrote them and copied them onto the same details, from any owner, every Malafat partner included.
+
+**Decision.** On a managed firm that route refuses a change of `legalName`, `businessType`, `companyNumber`, `vatFileNumber` or `idNumber` (409 `MANAGED_IN_MALAFAT`, `details.field`) from anyone but the creator, or on a firm nobody created its named owner (ADR-792). Nothing is written. The other fields save as before. The creator's change still prints (ADR-557: one record, which connected apps re-read). Malafat's own writes are unchanged.
+
+**Consequences.** A firm with no creator and no named owner yet (before `owners:assign` runs) takes no such change from a partner's session; Malafat still writes it. The portal shows its general save error to a refused partner.

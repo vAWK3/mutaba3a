@@ -1,3 +1,8 @@
+## 2026-12-26 - A Malafat firm's printed name, type and number are the creator's to change (MUT-2647)
+- Why: saving tax details copied them onto the firm's invoicing details from any partner, which the business details route refuses (ADR-798).
+- Changed: `PUT /v1/profiles/{id}/tax-identity` on a Malafat-managed firm answers 409 `MANAGED_IN_MALAFAT` to another owner who changes the legal name, business type or a printed number. API 1.636.0-mut2647.
+- Files: server/src/{routes/tax-identity,tax-identity/service,co-owners,app}.ts, the contract.
+
 ## 2026-12-26 - Test isolation: the account-purge billing test runs in its own database (MUT-2653)
 - Why: it and the engine's Postgres test truncate the same `suite_*` tables; run together on one database they failed.
 - Files: server/src/repositories/__tests__/prisma-account-purge-suite.test.ts.
