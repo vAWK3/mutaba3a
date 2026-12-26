@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { ApiError } from '../errors.js';
-import type { TeamChange, TeamClient } from './team-client.js';
-import { FRESH_SIGN_IN_MS, IdentityUnavailable, type IdentityClaims, type IdentityVerifier } from './token.js';
+import { TeamClientError, type TeamChange, type TeamClient, type TeamRole } from './team-client.js';
+import { FRESH_SIGN_IN_MS, IdentityUnavailable, strengthOf, type IdentityClaims, type IdentityVerifier } from './token.js';
 
 /**
  * BAR-85 (decision A, Basel 2026-12-21; ADR-719 d1): MTB3A's server never holds a person's Identity token, but the
@@ -103,8 +103,6 @@ export function createTeamConfirm(deps: TeamConfirmDeps) {
     return { url: pageUrl(state, i.locale), state, expiresAt: new Date(expiresAt).toISOString() };
   }
 
-  const strongOf = (claims: IdentityClaims): ConfirmGrant['strong'] => (claims.authMethod === 'passkey' ? 'passkey' : claims.secondFactor ? 'second_factor' : 'none');
-
   async function apply(grant: ConfirmGrant, orgId: string, change: TeamChange): Promise<{ status: number; result: Record<string, unknown> }> {
     const res = await deps.team.personChange(orgId, change, grant.token);
     const code = (res.body.error as { code?: string } | undefined)?.code;
@@ -136,7 +134,7 @@ export function createTeamConfirm(deps: TeamConfirmDeps) {
     if (!uid || uid !== claims.uid) throw new ApiError('ROLE_NOT_PERMITTED', 'This is another Barmajiyat account', { reason: 'OTHER_ACCOUNT' });
     const authAt = claims.authTime?.getTime() ?? 0;
     if (authAt === 0 || now.getTime() - authAt > CONFIRM_WINDOW_MS || authAt > now.getTime() + 60_000) throw UNAUTH('CONFIRM_REQUIRED');
-    const strong = strongOf(claims);
+    const strong = strengthOf(claims);
     if (deps.requireStrong && strong === 'none') throw new ApiError('ROLE_NOT_PERMITTED', 'A passkey or a second step is needed', { reason: 'STRONG_REQUIRED' });
     const grant: ConfirmGrant = { uid, token: i.idToken, expiresAt: authAt + CONFIRM_WINDOW_MS, strong };
     store.putGrant(i.sessionId, grant);
