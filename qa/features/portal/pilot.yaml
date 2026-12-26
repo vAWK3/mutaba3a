@@ -38,7 +38,7 @@ features:
       - '"Pilot · ends <date>" with Choose a plan and Hide for 3 days, in the calm tone'
       - The line is gone and stays gone after the reload
       - '"5 days left · ends <date>" in butter; at 1 day "Pilot ends tomorrow" with no Hide'
-      - «التجربة · تنتهي …» with «اختيار البرنامج», right to left, no horizontal scroll
+      - «التجربة المبكرة · تنتهي …» with «اختيار البرنامج», right to left, no horizontal scroll
   - id: pilot-recap
     title: The Pilot panel carries the recap (transactions, allocation numbers, time saved) and, after the end, what Starter drops
     tier: secondary
@@ -53,7 +53,7 @@ features:
     expect:
       - '"Your pilot", 137 transactions recorded, 41 allocation numbers, about 6 hours saved, the numbers the server sent, no Starter list'
       - '"On Starter" lists only what was used beyond its limits, as used → limit, and "Nothing is deleted."'
-      - «تجربتك» with «137 حركة مسجّلة», right to left, no horizontal scroll
+      - «تجربتك المبكرة» with «137 حركة مسجّلة», right to left, no horizontal scroll
   - id: pilot-checkout-entry
     title: Choose a plan opens the plan the tester was granted on Yearly with their own offer
     tier: secondary
@@ -94,7 +94,7 @@ features:
     expect:
       - '"Pilot ended · Starter on <date>" in butter, with Choose a plan and no Hide'
       - The Subscribe step on Business; Billing's headline says the same, with the recap and Choose a plan
-      - «انتهت التجربة · البداية من …», right to left, no horizontal scroll
+      - «انتهت التجربة المبكرة · البداية من …», right to left, no horizontal scroll
   - id: recap-moment
     title: Seven days before the end the recap opens once as a sheet with the person's own numbers; the creator can choose a plan, a co-owner sees who manages it
     tier: secondary

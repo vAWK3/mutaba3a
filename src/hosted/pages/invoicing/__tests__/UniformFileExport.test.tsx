@@ -66,7 +66,7 @@ describe('UniformFileExport', () => {
   it('says so when no documents fall in the dates, and asks for the report in Arabic', async () => {
     uniformFile.mockResolvedValue({ blob: new Blob(['zip']), filename: 'f.zip', documents: 0, records: 2 });
     show('ar');
-    await userEvent.click(screen.getByRole('button', { name: 'تحميل الملف' }));
+    await userEvent.click(screen.getByRole('button', { name: 'تنزيل الملف' }));
     expect(uniformFile).toHaveBeenCalledWith('p1', expect.objectContaining({ lang: 'ar' }));
     expect(await screen.findByRole('status')).toHaveTextContent('لا توجد مستندات في هذه التواريخ.');
   });

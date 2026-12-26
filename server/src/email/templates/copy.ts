@@ -244,11 +244,11 @@ const passwordChanged: Copy<'password-changed'> = {
   }),
   ar: ({ first, signInLink }) => ({
     subject: first ? 'عُيّنت كلمة مرور حسابك في متابعة' : 'تغيّرت كلمة مرور حسابك في متابعة',
-    preheader: 'إن كنت أنت، فلا حاجة لأي إجراء.',
+    preheader: 'إن كنت أنت، فلا يلزمك أي إجراء.',
     headline: first ? 'عُيّنت كلمة المرور' : 'تغيّرت كلمة المرور',
     intro: [
       [first ? 'عُيّنت للتو كلمة مرور حسابك في متابعة. يمكنك تسجيل الدخول بها الآن.' : 'تغيّرت للتو كلمة مرور حسابك في متابعة، وسُجّل خروج أجهزتك الأخرى.'],
-      ['إذا كنت أنت من قام بذلك، فلا حاجة لأي إجراء آخر.'],
+      ['إذا كنت أنت من فعل ذلك، فلا يلزمك أي إجراء آخر.'],
     ],
     action: { label: 'تسجيل الدخول', href: signInLink },
     outro: [['إذا لم تكن أنت، فعيّن كلمة مرور جديدة من صفحة تسجيل الدخول فورًا، ثم ردّ على هذه الرسالة لنساعدك.']],
@@ -350,7 +350,7 @@ const WELCOME_WORDS = {
     headline: 'أهلًا بك في متابعة',
     signIn: 'تسجيل الدخول',
     steps: { client: 'أضف زبونًا', income: 'سجّل دخلًا', owed: 'شاهد المستحق لك' },
-    apps: 'حمّل التطبيق على هاتفك',
+    apps: 'تنزيل التطبيق على هاتفك',
     signoff: 'ردّ على هذه الرسالة وسيجيبك شخص من فريقنا.',
     signed: 'فريق متابعة',
   },
@@ -520,7 +520,7 @@ const trialEndingSoon: Copy<'trial-ending-soon'> = {
         [starterAfter ? 'بعدها تنتقل إلى برنامج البداية المجاني.' : 'بعدها يصبح حسابك للقراءة فقط إلى أن تشترك.'],
         ['أضف بطاقة الآن كي لا يتوقف شيء.'],
       ],
-      action: { label: 'أضف بطاقة', href: subscribeLink },
+      action: { label: 'إضافة بطاقة', href: subscribeLink },
     }, offer, 'ar'),
   he: ({ daysLeft, subscribeLink, offer, starterAfter }) =>
     withOffer({
@@ -569,18 +569,18 @@ const trialEnded: Copy<'trial-ended'> = {
         ['انتهت تجربتك المجانية، وأصبح حسابك على برنامج البداية المجاني.'],
         ['اشترك لتستعيد برنامج اشتراكك الكامل.'],
       ],
-      action: { label: 'اشترك', href: subscribeLink },
+      action: { label: 'الاشتراك', href: subscribeLink },
       outro: [[NOTHING_DELETED.ar]],
     } : {
       subject: 'حسابك في متابعة للقراءة فقط',
-      preheader: 'ما زال بإمكانك رؤية كل شيء وتحميله.',
+      preheader: 'ما زال بإمكانك رؤية كل شيء وتنزيله.',
       headline: 'حسابك للقراءة فقط',
       intro: [
         ['انتهت تجربتك المجانية، لذلك أصبح حسابك في متابعة للقراءة فقط.'],
         ['اشترك لتواصل إضافة سجلاتك.'],
       ],
-      action: { label: 'اشترك', href: subscribeLink },
-      secondary: { label: 'حمّل سجلاتي', href: exportLink },
+      action: { label: 'الاشتراك', href: subscribeLink },
+      secondary: { label: 'تنزيل سجلاتي', href: exportLink },
       outro: [[NOTHING_DELETED.ar]],
     }, offer, 'ar'),
   he: ({ subscribeLink, exportLink, offer, starterAfter }) =>
@@ -627,10 +627,10 @@ const trialLockingSoon: Copy<'trial-locking-soon'> = {
       preheader: 'لا يُحذف أي شيء عند الإقفال.',
       headline: `يُقفَل حسابك خلال ${arDays(daysLeft)}`,
       intro: [
-        ['بعدها لا يمكنك إلا الاشتراك أو تحميل سجلاتك.'],
+        ['بعدها لا يمكنك إلا الاشتراك أو تنزيل سجلاتك.'],
       ],
-      action: { label: 'اشترك', href: subscribeLink },
-      secondary: { label: 'حمّل سجلاتي', href: exportLink },
+      action: { label: 'الاشتراك', href: subscribeLink },
+      secondary: { label: 'تنزيل سجلاتي', href: exportLink },
       outro: [[NOTHING_DELETED.ar]],
     }, offer, 'ar'),
   he: ({ daysLeft, subscribeLink, exportLink, offer }) =>
@@ -677,7 +677,7 @@ const accountClosing: Copy<'account-closing'> = {
       ['حتى ذلك الحين يمكنك تسجيل الدخول والإبقاء عليه. بعدها لا يمكن استعادته.'],
     ],
     details: [{ label: 'يوم الحذف', value: mailDay(deleteOn, 'ar') }],
-    action: { label: 'سجّل الدخول للإبقاء على حسابي', href: signInLink },
+    action: { label: 'تسجيل الدخول للإبقاء على حسابي', href: signInLink },
     outro: [['إذا لم تكن أنت من أغلقه، فسجّل الدخول وأبقِ على حسابك ثم غيّر كلمة المرور.']],
   }),
   he: ({ deleteOn, signInLink }) => ({
@@ -856,9 +856,9 @@ const ownerInviteAccepted: Copy<'owner-invite-accepted'> = {
 const ownerHandover: Copy<'owner-handover'> = {
   ar: ({ name, profileName, link, expiresOn }) => ({
     subject: `يطلب ${name} نقل ملكية «${profileName}» إليك`,
-    preheader: `تنتقل الفوترة إليك. ينتهي الطلب في ${mailDay(expiresOn, 'ar')}.`,
+    preheader: `ينتقل دفع الاشتراك إليك. ينتهي الطلب في ${mailDay(expiresOn, 'ar')}.`,
     headline: `يطلب ${name} نقل ملكية «${profileName}» إليك`,
-    intro: [[`تنتقل الفوترة إليك. ينتهي الطلب في ${mailDay(expiresOn, 'ar')}.`]],
+    intro: [[`ينتقل دفع الاشتراك إليك. ينتهي الطلب في ${mailDay(expiresOn, 'ar')}.`]],
     action: { label: 'فتح الطلب', href: link },
   }),
   en: ({ name, profileName, link, expiresOn }) => ({
@@ -912,15 +912,15 @@ const periodReady: Copy<'period-ready'> = {
     const label = vatPeriodLabel(period, 'ar');
     return {
       subject: `${profileName} أرسل ${label}`,
-      preheader: 'افتحها أو حمّل تقرير Excel والإيصالات.',
+      preheader: 'يمكنك فتحها أو تنزيل تقرير Excel والإيصالات.',
       headline: `${profileName} أرسل ${label}`,
       intro: [[`أرسل ${profileName} فترة ${label} وهي جاهزة للمراجعة.`]],
       details: [
-        { label: 'المصروفات', value: String(expenses) },
+        { label: 'المصاريف', value: String(expenses) },
         { label: 'بإيصال', value: String(withReceipt) },
       ],
-      action: { label: 'افتح الفترة', href: link },
-      secondary: { label: 'حمّل تقرير Excel والإيصالات', href: link },
+      action: { label: 'فتح الفترة', href: link },
+      secondary: { label: 'تنزيل تقرير Excel والإيصالات', href: link },
       optOut: categoryOptOut('ar', offLink),
     };
   },
@@ -980,7 +980,7 @@ const receiptsRequested: Copy<'receipts-requested'> = {
         { label: 'الفترة', value: label },
         { label: 'المطلوب', value: String(count) },
       ],
-      action: { label: 'افتح الإيصالات', href: link },
+      action: { label: 'فتح الإيصالات', href: link },
       optOut: categoryOptOut('ar', offLink),
     };
   },
@@ -1025,15 +1025,15 @@ const receiptsRequested: Copy<'receipts-requested'> = {
  */
 const accountantAccepted: Copy<'accountant-accepted'> = {
   ar: ({ accountantName, profileName, link, offLink }) => ({
-    subject: `قبل ${accountantName} الدعوة`,
+    subject: `قَبِل ${accountantName} الدعوة`,
     preheader: 'يطّلع على الملف دون تعديل.',
-    headline: `قبل ${accountantName} دعوتك`,
+    headline: `قَبِل ${accountantName} دعوتك`,
     intro: [
-      [`قبل ${accountantName} دعوتك إلى ملف «${profileName}».`],
+      [`قَبِل ${accountantName} دعوتك إلى ملف «${profileName}».`],
       ['يطّلع على هذا الملف دون تعديل، ويمكنك إلغاء الوصول من «المشاركة».'],
     ],
     details: [{ label: 'الملف', value: profileName }],
-    action: { label: 'افتح المشاركة', href: link },
+    action: { label: 'فتح المشاركة', href: link },
     optOut: categoryOptOut('ar', offLink),
   }),
   en: ({ accountantName, profileName, link, offLink }) => ({
@@ -1069,15 +1069,15 @@ const accountantAccepted: Copy<'accountant-accepted'> = {
 const quoteAccepted: Copy<'quote-accepted'> = {
   ar: ({ quoteNumber, acceptedName, profileName, link, offLink }) => ({
     subject: `قُبِل عرض السعر ${quoteNumber}`,
-    preheader: `قبله ${acceptedName}.`,
+    preheader: `قَبِله ${acceptedName}.`,
     headline: `قُبِل عرض السعر ${quoteNumber}`,
-    intro: [[`قبل ${acceptedName} عرض السعر ${quoteNumber} من الرابط.`]],
+    intro: [[`قَبِل ${acceptedName} عرض السعر ${quoteNumber} من الرابط.`]],
     details: [
       { label: 'عرض السعر', value: quoteNumber },
       { label: 'الاسم', value: acceptedName },
       { label: 'الملف', value: profileName },
     ],
-    action: { label: 'افتح عرض السعر', href: link },
+    action: { label: 'فتح عرض السعر', href: link },
     optOut: categoryOptOut('ar', offLink),
   }),
   en: ({ quoteNumber, acceptedName, profileName, link, offLink }) => ({
@@ -1119,7 +1119,7 @@ const quoteChangesAsked: Copy<'quote-changes-asked'> = {
       { label: 'عرض السعر', value: quoteNumber },
       { label: 'الملف', value: profileName },
     ],
-    action: { label: 'افتح عرض السعر', href: link },
+    action: { label: 'فتح عرض السعر', href: link },
     optOut: categoryOptOut('ar', offLink),
   }),
   en: ({ quoteNumber, profileName, link, offLink }) => ({
@@ -1162,8 +1162,8 @@ const TAX_IDENTITY_FIELD_LABELS: Record<UserLocale, Record<TaxIdentityMailField,
     activity: 'مجال العمل',
     companyNumber: 'رقم الشركة',
     idNumber: 'رقم الهوية',
-    withholdingFileNumber: 'ملف الخصومات',
-    vatFileNumber: 'ملف ضريبة القيمة المضافة',
+    withholdingFileNumber: 'رقم ملف الخصومات',
+    vatFileNumber: 'رقم ملف ضريبة القيمة المضافة',
   },
   en: {
     legalName: 'Legal name',
@@ -1203,7 +1203,7 @@ const taxIdentityChanged: Copy<'tax-identity-changed'> = {
     headline: `غيّر ${accountantName} تفاصيل مصلحتك`,
     intro: [[`غيّر ${accountantName} تفاصيل «${profileName}».`]],
     details: [{ label: 'ما تغيّر', value: taxIdentityFieldNames(fields, 'ar') }],
-    action: { label: 'افتح تفاصيل المصلحة', href: link },
+    action: { label: 'فتح تفاصيل المصلحة', href: link },
     optOut: categoryOptOut('ar', offLink),
   }),
   en: ({ accountantName, profileName, fields, link, offLink }) => ({
@@ -1267,7 +1267,7 @@ const officeWriteNotice: Copy<'office-write-notice'> = {
     preheader: 'يمكنك جعلها للقراءة فقط من المشاركة.',
     headline: 'أصبح بإمكان محاسبك الإضافة والتعديل في دفاترك',
     intro: [['يستطيع محاسبك الآن إضافة السجلات وتعديلها في دفاترك. يمكنك جعلها للقراءة فقط من المشاركة.']],
-    action: { label: 'افتح المشاركة', href: link },
+    action: { label: 'فتح المشاركة', href: link },
     optOut: categoryOptOut('ar', offLink),
   }),
   en: ({ link, offLink }) => ({
@@ -1393,7 +1393,7 @@ const SECURITY_AR = (p: string): Record<SecurityAlertKind, SecurityLine> => ({
   two_factor_reset: { subject: 'أُعيد ضبط التحقق بخطوتين لحسابك في متابعة', headline: 'أُعيد ضبط التحقق بخطوتين', body: 'أُعيد ضبط التحقق بخطوتين لحسابك في متابعة.' },
   tax_authority_connected: { subject: `رُبط ${p} بسلطة الضرائب`, headline: 'الربط بسلطة الضرائب', body: `رُبط ${p} للتو بسلطة الضرائب.` },
   tax_authority_disconnected: { subject: `أُلغي ربط ${p} بسلطة الضرائب`, headline: 'إلغاء الربط بسلطة الضرائب', body: `أُلغي للتو ربط ${p} بسلطة الضرائب.` },
-  tax_authority_refresh_refused: { subject: `رفضت سلطة الضرائب ربط ${p}`, headline: 'رُفض الربط بسلطة الضرائب', body: `رفضت سلطة الضرائب ربط ${p}. اربطه من جديد من صفحة الفواتير.` },
+  tax_authority_refresh_refused: { subject: `رفضت سلطة الضرائب ربط ${p}`, headline: 'رُفض الربط بسلطة الضرائب', body: `رفضت سلطة الضرائب ربط ${p}. اربطه من جديد من صفحة الفوترة.` },
   identity_linked: { subject: 'رُبط حساب Barmajiyat بحسابك في متابعة', headline: 'رُبط حساب Barmajiyat', body: 'يمكن الآن تسجيل الدخول إلى حسابك في متابعة بحساب Barmajiyat.' },
 });
 const SECURITY_HE = (p: string): Record<SecurityAlertKind, SecurityLine> => ({
@@ -1423,7 +1423,7 @@ const securityAlert: Copy<'security-alert'> = {
     };
   },
   ar: ({ kind, device, profileName, link }) => {
-    const line = SECURITY_AR(profileName ?? 'عملك')[kind];
+    const line = SECURITY_AR(profileName ?? 'مصلحتك')[kind];
     return {
       subject: line.subject,
       preheader: line.body,
@@ -1460,7 +1460,7 @@ const twoFactorChanged: Copy<'two-factor-changed'> = {
   }),
   ar: ({ change, method, signInLink }) => ({
     subject: TWO_FACTOR_AR[change].subject,
-    preheader: 'إن كنت أنت، فلا حاجة لأي إجراء.',
+    preheader: 'إن كنت أنت، فلا يلزمك أي إجراء.',
     headline: TWO_FACTOR_AR[change].headline,
     intro: [[TWO_FACTOR_AR[change].body], [`الطريقة: ${method === 'totp' ? 'تطبيق المصادقة' : 'رمز بالبريد الإلكتروني'}.`]],
     action: { label: 'تسجيل الدخول', href: signInLink },
@@ -1535,7 +1535,7 @@ const coownerCoverageEnding: Copy<'coowner-coverage-ending'> = {
       { label: 'الملف', value: profileName },
       { label: 'ينتهي في', value: mailDay(endsOn, 'ar') },
     ],
-    action: { label: 'افتح متابعة', href: signInLink },
+    action: { label: 'فتح متابعة', href: signInLink },
   }),
   he: ({ profileName, endsOn, signInLink }) => ({
     subject: `המנוי שמכסה את «${profileName}» מסתיים ב-${mailDay(endsOn, 'he')}`,
@@ -1643,8 +1643,8 @@ const cardFailed: Copy<'card-failed'> = {
           ['رفض البنك دفعة اشتراكك في متابعة.'],
           ['يبقى حسابك مفتوحًا بينما نحاول مجددًا خلال الأيام القادمة.'],
         ],
-    action: { label: 'حدّث البطاقة', href: updateLink },
-    outro: [['حدّثتها بالفعل؟ لا حاجة لأي إجراء آخر.']],
+    action: { label: 'تحديث البطاقة', href: updateLink },
+    outro: [['حدّثتها بالفعل؟ لا يلزمك أي إجراء آخر.']],
   }),
   he: ({ updateLink, accountantFreeClients }) => ({
     subject: 'התשלום בכרטיס לא עבר',
@@ -1697,11 +1697,11 @@ const cardFailedReminder: Copy<'card-failed-reminder'> = {
           : starterAfter
           ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر وتنتقل إلى برنامج البداية المجاني. تبقى سجلاتك.`
           : readOnlyAfter
-          ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر ويصبح حسابك للقراءة فقط. تبقى سجلاتك، ويمكنك تحميلها في أي وقت.`
-          : `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر. تبقى سجلاتك، ويمكنك تحميلها في أي وقت.`,
+          ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر ويصبح حسابك للقراءة فقط. تبقى سجلاتك، ويمكنك تنزيلها في أي وقت.`
+          : `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر. تبقى سجلاتك، ويمكنك تنزيلها في أي وقت.`,
       ],
     ],
-    action: { label: 'حدّث البطاقة', href: updateLink },
+    action: { label: 'تحديث البطاقة', href: updateLink },
     outro: [['ردّ على هذه الرسالة إن احتجت إلى مساعدة.']],
   }),
   he: ({ daysLeft, readOnlyAfter, starterAfter, updateLink, accountantFreeClients }) => ({
@@ -1777,7 +1777,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       preheader: `شهرك الأول عند العودة بـ ${first}، ثم ${month} شهريًا.`,
       headline: 'سجلاتك ما زالت هنا',
       intro: [
-        ['كل ما حفظته في متابعة ما زال في حسابك، ويمكنك قراءته وتحميله في أي وقت.'],
+        ['كل ما حفظته في متابعة ما زال في حسابك، ويمكنك قراءته وتنزيله في أي وقت.'],
         [`عُد${named ? ` إلى «${named}»` : ''} بـ ${first} لشهرك الأول، ثم ${month} شهريًا.${yearLine}`],
       ],
       details: [
@@ -1785,7 +1785,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
         { label: 'الشهر الأول عند العودة', value: first },
         { label: 'بعد ذلك', value: `${month} شهريًا، وتُضاف ضريبة القيمة المضافة حيث تنطبق` },
       ],
-      action: { label: 'عُد إلى متابعة', href: subscribeLink },
+      action: { label: 'العودة إلى متابعة', href: subscribeLink },
       outro: [['هذا العرض مرة واحدة فقط.']],
       optOut: { text: 'لا تريد عروضًا من متابعة؟', label: 'ألغِ الاشتراك.', href: offLink, after: 'وتبقى الرسائل المتعلقة بحسابك تصلك.' },
       sender: PROMO_SENDER.ar,
@@ -1887,17 +1887,17 @@ const monthlySummary: Copy<'monthly-summary'> = {
     const panel = (p: MailSummaryProfile) => ({
       title: p.name,
       rows: [
-        { label: `المستلَم في ${name}`, value: p.cameIn.length > 0 ? amounts(p.cameIn) : 'لا شيء مسجّل' },
+        { label: `المستلَم في ${name}`, value: p.cameIn.length > 0 ? amounts(p.cameIn) : 'لا يوجد شيء مسجّل' },
         ...(p.invoiceSplit
           ? [
-              { label: 'دخل مفوتر', value: p.invoiceSplit.invoiceIncome.length > 0 ? amounts(p.invoiceSplit.invoiceIncome) : 'لا شيء' },
-              { label: 'خارج الفوترة', value: p.invoiceSplit.notForInvoice.length > 0 ? amounts(p.invoiceSplit.notForInvoice) : 'لا شيء' },
+              { label: 'دخل مفوتر', value: p.invoiceSplit.invoiceIncome.length > 0 ? amounts(p.invoiceSplit.invoiceIncome) : 'لا يوجد شيء' },
+              { label: 'خارج الفوترة', value: p.invoiceSplit.notForInvoice.length > 0 ? amounts(p.invoiceSplit.notForInvoice) : 'لا يوجد شيء' },
             ]
           : []),
         { label: 'المستحق', value: p.owed.length > 0 ? amounts(p.owed) : 'لا شيء مستحق' },
-        { label: 'المتأخر', value: p.overdue.length > 0 ? `${amounts(p.overdue)} (${arEntries(p.overdueCount)})` : 'لا شيء متأخر' },
+        { label: 'المتأخر', value: p.overdue.length > 0 ? `${amounts(p.overdue)} (${arEntries(p.overdueCount)})` : 'لا يوجد شيء متأخر' },
       ],
-      link: { label: `افتح ${isolate(p.name)}`, href: p.link },
+      link: { label: `فتح ${isolate(p.name)}`, href: p.link },
     });
     return {
       subject: `${name} في متابعة`,
@@ -1905,7 +1905,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
       headline: `${monthName(month, 'ar', true)} باختصار`,
       intro: [['هذا ما جرى في دفاترك الشهر الماضي.']],
       sections: profiles.map(panel),
-      ...(yearly ? { secondary: { label: `انتقل إلى الاشتراك السنوي ووفّر ${isolate(summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) }))} في السنة`, href: yearly.link } } : {}),
+      ...(yearly ? { secondary: { label: `الانتقال إلى الاشتراك السنوي وتوفير ${isolate(summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) }))} في السنة`, href: yearly.link } } : {}),
       outro: [[`المستحق والمتأخر كما في ${mailDay(asOf, 'ar')}.`]],
       optOut: { text: 'لا تريد هذه الرسالة الشهرية؟', label: 'أوقفها.', href: offLink, after: 'ويمكنك إعادتها من الإعدادات › الإشعارات.' },
     };
@@ -2138,7 +2138,7 @@ const customerSetupCancelled: Copy<'customer-setup-cancelled'> = {
     preheader: `أرسله ${accountantName} إلى عنوان آخر.`,
     headline: 'رابط الإعداد هذا لم يعد يعمل',
     intro: [[`غيّر ${accountantName} عنوان البريد لـ«${businessName}» في متابعة، فلم يعد رابط الإعداد المرسل إلى هنا يعمل.`]],
-    outro: [['إن كان هذا عملك، فاسأل محاسبك.']],
+    outro: [['إن كانت هذه مصلحتك، فاسأل محاسبك.']],
   }),
   he: ({ accountantName, businessName }) => ({
     subject: 'קישור ההגדרה שלכם ב-MTB3A כבר לא פועל',
@@ -2240,10 +2240,10 @@ const vatPeriodAccountantDigest: Copy<'vat-period-accountant-digest'> = {
     optOut: categoryOptOut('en', offLink),
   }),
   ar: ({ ended, deskLink, offLink }) => ({
-    subject: ended === 1 ? 'انتهت فترة ضريبة القيمة المضافة لعميل واحد' : `انتهت فترة ضريبة القيمة المضافة لـ${ended} من عملائك`,
+    subject: ended === 1 ? 'انتهت فترة التقرير لعميل واحد' : `انتهت فترة التقرير لـ${ended} من عملائك`,
     preheader: 'افتح مكتبك لترى من أرسل إيصالاته.',
-    headline: 'فترات ضريبة منتهية',
-    intro: [[ended === 1 ? 'انتهت فترة ضريبة القيمة المضافة لعميل واحد.' : `انتهت فترة ضريبة القيمة المضافة لـ${ended} من عملائك.`]],
+    headline: 'فترات تقرير منتهية',
+    intro: [[ended === 1 ? 'انتهت فترة التقرير لعميل واحد.' : `انتهت فترة التقرير لـ${ended} من عملائك.`]],
     action: { label: 'فتح مكتبي', href: deskLink },
     optOut: categoryOptOut('ar', offLink),
   }),
@@ -2268,7 +2268,7 @@ const receiptSenderVerify: Copy<'receipt-sender-verify'> = {
     headline: 'أكِّد هذا العنوان',
     intro: [[`أضاف ${ownerName} هذا العنوان لإرسال الإيصالات إلى «${profileName}».`]],
     details: [{ label: 'الملف', value: profileName }],
-    action: { label: 'أكِّد العنوان', href: link },
+    action: { label: 'تأكيد العنوان', href: link },
     outro: [[`الرابط صالح ${hours} ساعة. إن لم يكن هذا طلبك، فتجاهل هذه الرسالة.`]],
   }),
   en: ({ ownerName, email, profileName, link, hours }) => ({
@@ -2314,7 +2314,7 @@ const dailyCheckin: Copy<'daily-checkin'> = {
     preheader: 'سجّل مصروف اليوم والإيصال بين يديك.',
     headline: CHECKIN_SUBJECT.ar[variant],
     intro: [['سجّل مصروف اليوم والإيصال بين يديك.']],
-    action: { label: 'سجّل مصروفًا', href: link },
+    action: { label: 'تسجيل مصروف', href: link },
     optOut: { text: 'لا تريد هذه الرسالة اليومية؟', label: 'أوقفها.', href: offLink, after: 'وتبقى الرسائل المتعلقة بحسابك تصلك.' },
   }),
   he: ({ variant, link, offLink }) => ({
@@ -2334,7 +2334,7 @@ const receiptEmailCapReached: Copy<'receipt-email-cap-reached'> = {
     preheader: `${used} من ${cap}.`,
     headline: 'اكتمل حدّ هذا الشهر',
     intro: [[`${used} من ${cap}. ما تُعيد توجيهه الآن ينتظر حتى ${mailDay(until, 'ar')}.`]],
-    action: { label: 'اطّلع على برامج الاشتراك', href: plansLink },
+    action: { label: 'برامج الاشتراك', href: plansLink },
   }),
   en: ({ used, cap, month, until, plansLink }) => ({
     subject: `Receipts by email: ${monthName(month, 'en', true)}'s limit is reached`,
@@ -2359,7 +2359,7 @@ const receiptEmailNoPlan: Copy<'receipt-email-no-plan'> = {
     preheader: 'لم تُضَف الرسالة التي أعدت توجيهها.',
     headline: 'الإيصالات بالبريد في برامج الاشتراك المدفوعة',
     intro: [['لم تُضَف الرسالة التي أعدت توجيهها.']],
-    action: { label: 'اطّلع على برامج الاشتراك', href: plansLink },
+    action: { label: 'برامج الاشتراك', href: plansLink },
   }),
   en: ({ plansLink }) => ({
     subject: 'Receipts by email is on paid plans',
@@ -2384,7 +2384,7 @@ const invoiceCopiesHeld: Copy<'invoice-copies-held'> = {
     preheader: `${held} تنتظر حتى ${mailDay(until, 'ar')}`,
     headline: 'نسخ فواتير تنتظر',
     intro: [[`${held} تنتظر حتى ${mailDay(until, 'ar')}`]],
-    action: { label: 'الخطط', href: plansLink },
+    action: { label: 'برامج الاشتراك', href: plansLink },
   }),
   en: ({ held, until, plansLink }) => ({
     subject: 'Invoice copies waiting',
@@ -2404,9 +2404,9 @@ const invoiceCopiesHeld: Copy<'invoice-copies-held'> = {
 
 const upgradeConfirmed: Copy<'upgrade-confirmed'> = {
   ar: ({ address }) => ({
-    subject: 'خطتك فعّالة',
+    subject: 'برنامج اشتراكك فعّال',
     preheader: `أعِد توجيهها، والباقي علينا. ${address}`,
-    headline: 'خطتك فعّالة',
+    headline: 'برنامج اشتراكك فعّال',
     intro: [['أعِد توجيهها، والباقي علينا. ', { ltr: address }]],
   }),
   en: ({ address }) => ({
@@ -2471,7 +2471,7 @@ const accountantMessage: Copy<'accountant-message'> = {
     preheader: previewOf(lines),
     headline: `رسالة من ${rtlNameOr(accountantName, 'محاسبك')}`,
     intro: lines.map((line) => [line]),
-    action: { label: 'افتح الرسالة', href: link },
+    action: { label: 'فتح الرسالة', href: link },
     optOut: categoryOptOut('ar', offLink),
   }),
   en: ({ accountantName, lines, link, offLink }) => ({
@@ -2503,7 +2503,7 @@ const clientMessage: Copy<'client-message'> = {
     preheader: 'افتح المحادثة',
     headline: `رسالة جديدة من ${rtlNameOr(profileName, 'عميل')}`,
     intro: [],
-    action: { label: 'افتح المحادثة', href: link },
+    action: { label: 'فتح المحادثة', href: link },
     optOut: categoryOptOut('ar', offLink),
   }),
   en: ({ profileName, link, offLink }) => ({
@@ -2678,7 +2678,7 @@ export const EARLIER_FEATURE = {
 /** Each drawing's alt text: one plain word for what it shows (the number is in the text beside it; alt text carries no digit). */
 const STEP_ALT = {
   en: ['Capture', 'Amount', 'Category', 'Save'],
-  ar: ['التسجيل', 'المبلغ', 'الفئة', 'الحفظ'],
+  ar: ['التسجيل', 'المبلغ', 'التصنيف', 'الحفظ'],
   he: ['רישום', 'סכום', 'קטגוריה', 'שמירה'],
 } as const;
 
@@ -2729,12 +2729,12 @@ const EARLIER_WORDS = {
     welcomePreheader: `شيء واحد يستحق التجربة: ${EARLIER_FEATURE.title.ar}.`,
     welcomeHeadline: 'أهلًا بك في متابعة',
     welcomeBody: 'شيء واحد يستحق التجربة:',
-    guide: 'افتح الدليل',
+    guide: 'فتح الدليل',
     receiptsLine: 'أو أرسل إيصالًا بالبريد إلى',
-    receiptsButton: 'أرسل إيصالًا الآن',
+    receiptsButton: 'إرسال إيصال الآن',
     guideOf: (title: string) => `دليل: ${title}`,
     receiptsGuide: 'الإيصالات بالبريد',
-    apps: 'حمّل التطبيق على هاتفك',
+    apps: 'تنزيل التطبيق على هاتفك',
     signoff: 'ردّ على هذه الرسالة وسيجيبك شخص من فريقنا.',
     signed: 'فريق متابعة',
     optOut: { text: 'لا تريد أخبار المنتج من متابعة؟', label: 'ألغِ الاشتراك.', after: 'وتبقى الرسائل المتعلقة بحسابك تصلك.' },

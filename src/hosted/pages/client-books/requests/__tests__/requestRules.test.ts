@@ -3,7 +3,7 @@ import { ApiError, type DocumentRequestOptions, type RequestedDocument } from '.
 import { askBody, askValid, canAdd, choiceNamed, choicesOf, documentTag, forEmptyPlaces, requestProblem, requestState, spacedCode, whatsappInvite, biggerPlanUrl, leftThisMonth, monthRefusal, usedUp } from '../requestRules';
 
 const options: Pick<DocumentRequestOptions, 'documents' | 'types'> = {
-  documents: [{ documentType: 'id_card', labels: { ar: 'هوية صاحب العمل', en: 'Owner’s ID', he: 'תעודת זהות של הבעלים' } }],
+  documents: [{ documentType: 'id_card', labels: { ar: 'هوية صاحب المصلحة', en: 'Owner’s ID', he: 'תעודת זהות של הבעלים' } }],
   types: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Lease' }],
 };
 
@@ -15,7 +15,7 @@ const doc = (over: Partial<RequestedDocument> = {}): RequestedDocument => ({
 describe('adding a document by name', () => {
   it('finds the built-in, saved or already typed one in any language, else it is new', () => {
     expect(choiceNamed(options, [], '  owner’s id ')).toBe('b:id_card');
-    expect(choiceNamed(options, [], 'هوية صاحب العمل')).toBe('b:id_card');
+    expect(choiceNamed(options, [], 'هوية صاحب المصلحة')).toBe('b:id_card');
     expect(choiceNamed(options, [], 'LEASE')).toBe('t:11111111-1111-4111-8111-111111111111');
     expect(choiceNamed(options, ['Power  of attorney'], 'power of attorney')).toBe('n:power of attorney');
     expect(choiceNamed(options, [], 'Engagement letter')).toBeNull();

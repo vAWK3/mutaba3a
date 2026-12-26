@@ -49,7 +49,7 @@ test('Quotes lists every state with its count, and filters', { tag: '@portal.quo
     stub.items = [];
     await page.setViewportSize({ width: 375, height: 812 });
     await api.open(page, PAGE, 'ar');
-    await expect(page.getByText('لا عروض أسعار بعد.')).toBeVisible();
+    await expect(page.getByText('لا توجد عروض أسعار بعد.')).toBeVisible();
     await expectNoHorizontalOverflow(page, 'Quotes, Arabic, 375');
   });
 });

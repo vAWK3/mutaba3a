@@ -60,7 +60,7 @@ test('switching the setup page’s language clears the terms tick, so the agreem
 
   await step('Tick again and save: Arabic is recorded', async () => {
     await page.getByRole('checkbox', { name: /شروط الخدمة/ }).check();
-    await page.getByRole('button', { name: 'احفظ وسجّل الدخول' }).click();
+    await page.getByRole('button', { name: 'حفظ وتسجيل الدخول' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
     expect(api.last('POST', /^\/v1\/account-setup$/)?.body).toMatchObject({ acceptedTermsVersion: QA_TERMS_VERSION, termsLocale: 'ar', clientRelease: expect.stringMatching(QA_CLIENT_RELEASE) });
   });

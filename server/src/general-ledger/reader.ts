@@ -56,11 +56,11 @@ const FIXED: readonly LedgerAccount[] = [
   { key: CASH.key, names: named(CASH.name, 'الصندوق', 'Cash'), group: 'money' },
   { key: BANK.key, names: named(BANK.name, 'البنك', 'Bank'), group: 'money' },
   { key: CARDS.key, names: named(CARDS.name, 'بطاقات الائتمان', 'Credit cards'), group: 'money' },
-  { key: VAT_OUT.key, names: named(VAT_OUT.name, 'ضريبة المخرجات', 'Output VAT'), group: 'vat' },
+  { key: VAT_OUT.key, names: named(VAT_OUT.name, 'ضريبة الصفقات', 'Output VAT'), group: 'vat' },
   { key: VAT_IN.key, names: named(VAT_IN.name, 'ضريبة المدخلات', 'Input VAT'), group: 'vat' },
   { key: EXPENSE_PAYMENTS.key, names: named(EXPENSE_PAYMENTS.name, 'الموردون', 'Suppliers'), group: 'suppliers' },
   { key: UNCATEGORIZED_EXPENSE.key, names: named(UNCATEGORIZED_EXPENSE.name, 'مصروفات بلا تصنيف', 'Uncategorized expenses'), group: 'expenses' },
-  { key: WALK_IN_KEY, names: named(WALK_IN_NAME, 'عميل عابر', 'Walk-in customer'), group: 'customers' },
+  { key: WALK_IN_KEY, names: named(WALK_IN_NAME, 'زبون عابر', 'Walk-in customer'), group: 'customers' },
 ];
 
 const incomeAccounts = (): LedgerAccount[] =>

@@ -119,7 +119,7 @@ describe('ReceiptSelectionBar', () => {
   it('Arabic: the plural forms and the words', () => {
     inLanguage('ar', <ReceiptSelectionBar {...barProps({ count: 2 })} />);
     expect(screen.getByRole('status')).toHaveTextContent('مستندان محدّدان');
-    expect(screen.getByRole('button', { name: 'تحميل (zip)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'تنزيل (zip)' })).toBeInTheDocument();
   });
 });
 

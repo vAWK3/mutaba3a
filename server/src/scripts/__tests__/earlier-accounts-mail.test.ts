@@ -160,7 +160,7 @@ describe('earlier mail templates (MUT-1852)', () => {
     expect(welcome.html).not.toContain('mailto:');
   });
 
-  it.each([['ar', 'أرسل إيصالًا الآن', 'أو أرسل إيصالًا بالبريد إلى', 'دليل: الإيصالات بالبريد'], ['en', 'Send a receipt now', 'Or email a receipt to', 'Guide: Receipts by email'], ['he', 'שלחו קבלה עכשיו', 'או שלחו קבלה בדוא״ל אל', 'מדריך: קבלות בדוא״ל']] as const)('%s: the receipts block is a mailto button, the address as text and both guides', (locale, button, line, guide) => {
+  it.each([['ar', 'إرسال إيصال الآن', 'أو أرسل إيصالًا بالبريد إلى', 'دليل: الإيصالات بالبريد'], ['en', 'Send a receipt now', 'Or email a receipt to', 'Guide: Receipts by email'], ['he', 'שלחו קבלה עכשיו', 'או שלחו קבלה בדוא״ל אל', 'מדריך: קבלות בדוא״ל']] as const)('%s: the receipts block is a mailto button, the address as text and both guides', (locale, button, line, guide) => {
     const mail = renderMail('earlier-welcome', locale, { featureLink: 'https://site.example.test/help/scan-a-receipt', receipts: { address: 'receipts@mtb3a.cloud', guideLink: 'https://site.example.test/help/receipts-by-email' }, stores, offLink: 'https://app.example.test/mail-off?mail=product-news#t' }, FRAME);
     expect(mail.html).toMatch(new RegExp(`<a href="mailto:receipts@mtb3a.cloud" style="display:inline-block;padding:14px 28px[^>]*>${button}</a>`));
     expect(mail.html).toContain(line);

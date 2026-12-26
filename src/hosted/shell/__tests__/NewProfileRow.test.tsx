@@ -91,7 +91,7 @@ describe('New profile row by plan', () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     const { user } = open(account(3, 3, 'business', 'ar'));
     const dialog = await sheetOf(user);
-    expect(dialog).toHaveTextContent('3 من 3 ملفات تجارية');
+    expect(dialog).toHaveTextContent('المصالح: 3 من 3');
     expect(within(dialog).getByTestId('new-profile-change-plan')).toHaveTextContent('تغيير برنامج الاشتراك');
   });
 

@@ -22,9 +22,9 @@ const missing = (kind: string, expires: 'typical' | 'never', he: string, ar: str
 
 const ITEMS = [
   { kind: 'books_approval', labels: { he: 'אישור ניהול ספרים', ar: 'شهادة إدارة الدفاتر', en: 'Books management approval' }, expires: 'typical', state: 'ok', paper: { id: '<id>', issuedOn: null, expiresOn: '2027-03-31', savedAt: '<time>', endedAt: null, file: { name: 'nihul-sfarim.pdf', mimeType: 'application/pdf', sizeBytes: 2048, ready: true } } },
-  missing('withholding_certificate', 'typical', 'אישור ניכוי מס במקור', 'شهادة الخصم من المصدر', 'Withholding tax certificate'),
+  missing('withholding_certificate', 'typical', 'אישור ניכוי מס במקור', 'شهادة اقتطاع الضريبة من المصدر', 'Withholding tax certificate'),
   missing('incorporation_certificate', 'never', 'תעודת התאגדות', 'شهادة تسجيل الشركة', 'Certificate of incorporation'),
-  missing('owner_id', 'typical', 'תעודת זהות של הבעלים', 'هوية صاحب العمل', "Owner's ID"),
+  missing('owner_id', 'typical', 'תעודת זהות של הבעלים', 'هوية صاحب المصلحة', "Owner's ID"),
   missing('bank_account_approval', 'never', 'אישור ניהול חשבון בנק', 'تأكيد الحساب البنكي', 'Bank account confirmation'),
   missing('business_licence', 'typical', 'רישיון עסק', 'رخصة المصلحة', 'Business licence'),
 ];

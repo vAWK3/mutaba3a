@@ -179,7 +179,7 @@ describe('S3b no account (MUT-188)', () => {
     stubApi({ 'GET /v1/me': () => fail(401, 'UNAUTHENTICATED') });
     const { container } = renderPortal('/sign-in');
     await screen.findByLabelText('البريد الإلكتروني');
-    expect(screen.getByRole('link', { name: 'اطلب حسابًا' })).toHaveAttribute('href', OFFER);
+    expect(screen.getByRole('link', { name: 'طلب حساب' })).toHaveAttribute('href', OFFER);
     expect(screen.getByText('ليس لديك حساب؟')).toBeInTheDocument();
     expect(document.documentElement.dir).toBe('rtl');
     expect(container.textContent).not.toMatch(BANNED);
@@ -264,7 +264,7 @@ describe('S7 too many attempts', () => {
     await user.type(await screen.findByLabelText('البريد الإلكتروني'), 'nour@firm.ps');
     await user.type(screen.getByLabelText('كلمة المرور'), 'x');
     await user.click(screen.getByRole('button', { name: 'تسجيل الدخول' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('حاول مجدداً بعد 3 دقائق.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('حاول مجددًا بعد 3 دقائق.');
     expect(api.count('POST /v1/sessions')).toBe(1);
   });
 });

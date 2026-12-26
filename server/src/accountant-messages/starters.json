@@ -2,12 +2,12 @@
   {
     "key": "receipts",
     "name": {
-      "ar": "أرسل لي الفواتير",
+      "ar": "أرسل لي الإيصالات",
       "en": "Send me the receipts",
       "he": "שליחת קבלות"
     },
     "bodies": {
-      "ar": "مرحبا {{clientName}}، أرسل لي فواتير ومصاريف فترة {{vatPeriod}} من التطبيق، حتى {{vatDueDate}}.",
+      "ar": "مرحبًا {{clientName}}، أرسل لي إيصالات ومصاريف فترة {{vatPeriod}} من التطبيق، حتى {{vatDueDate}}.",
       "en": "Hi {{clientName}}, please send me the receipts for {{vatPeriod}} in the app by {{vatDueDate}}.",
       "he": "שלום {{clientName}}, נא לשלוח לי את הקבלות וההוצאות של {{vatPeriod}} באפליקציה עד {{vatDueDate}}."
     },
@@ -15,7 +15,7 @@
       "category": "UTILITY",
       "categoryNote": "A request tied to the client's own VAT filing obligation and its due date.",
       "bodies": {
-        "ar": "مرحبا {{1}}، أرسل لي فواتير ومصاريف فترة {{2}} من التطبيق، حتى {{3}}.",
+        "ar": "مرحبًا {{1}}، أرسل لي إيصالات ومصاريف فترة {{2}} من التطبيق، حتى {{3}}.",
         "en": "Hi {{1}}, please send me the receipts for {{2}} in the app by {{3}}.",
         "he": "שלום {{1}}, נא לשלוח לי את הקבלות וההוצאות של {{2}} באפליקציה עד {{3}}."
       },
@@ -46,7 +46,7 @@
   {
     "key": "vatDue",
     "name": {
-      "ar": "موعد تقرير ضريبة القيمة المضافة",
+      "ar": "موعد التقرير الدوري لضريبة القيمة المضافة",
       "en": "VAT report due",
       "he": "מועד דיווח מע״מ"
     },
@@ -91,7 +91,7 @@
       "he": "מסמכים חסרים"
     },
     "bodies": {
-      "ar": "مرحبا {{clientName}}، تنقصني بعض المستندات لـ{{businessName}}. افتح التطبيق وأرسلها لي.",
+      "ar": "مرحبًا {{clientName}}، تنقصني بعض المستندات لـ{{businessName}}. افتح التطبيق وأرسلها لي.",
       "en": "Hi {{clientName}}, I'm missing a few documents for {{businessName}}. Please send them in the app.",
       "he": "שלום {{clientName}}, חסרים לי כמה מסמכים עבור {{businessName}}. נא לשלוח אותם באפליקציה."
     },
@@ -99,7 +99,7 @@
       "category": "UTILITY",
       "categoryNote": "A request about the client's own pending paperwork.",
       "bodies": {
-        "ar": "مرحبا {{1}}، تنقصني بعض المستندات لـ{{2}}. افتح التطبيق وأرسلها لي.",
+        "ar": "مرحبًا {{1}}، تنقصني بعض المستندات لـ{{2}}. افتح التطبيق وأرسلها لي.",
         "en": "Hi {{1}}, I'm missing a few documents for {{2}}. Please send them in the app.",
         "he": "שלום {{1}}, חסרים לי כמה מסמכים עבור {{2}}. נא לשלוח אותם באפליקציה."
       },

@@ -52,7 +52,7 @@ export const EXPORT_TERMS: Readonly<Record<ExportLang, ExportTerms>> = {
     settled: 'مسدّد',
     billedAmount: 'المبلغ المفوتَر',
     currencyExchange: 'صرف العملات',
-    fxGainLoss: 'أرباح/خسائر فروق العملة',
+    fxGainLoss: 'أرباح وخسائر فروق العملة',
     refund: 'استرداد',
     creditNote: 'إشعار دائن',
   },

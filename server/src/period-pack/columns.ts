@@ -32,7 +32,7 @@ export const EXPENSE_COLUMNS: readonly Column[] = [
   col('date', 'Date', 'التاريخ', 'תאריך', 12),
   col('vendor', 'Supplier', 'المورّد', 'ספק', 24),
   col('description', 'Description', 'الوصف', 'תיאור', 30),
-  col('category', 'Category', 'الفئة', 'קטגוריה', 18),
+  col('category', 'Category', 'التصنيف', 'קטגוריה', 18),
   col('client', 'Client', 'الزبون', 'לקוח', 22),
   col('project', 'Project', 'المشروع', 'פרויקט', 22),
   col('currency', 'Currency', 'العملة', 'מטבע', 9),
@@ -53,7 +53,7 @@ export const EXPENSE_COLUMNS: readonly Column[] = [
 
 export const INCOME_COLUMNS: readonly Column[] = [
   col('ref', 'Ref', 'رقم القيد', 'מס׳ רשומה', 9),
-  col('date', 'Date received', 'تاريخ الاستلام', 'תאריך התשלום', 13),
+  col('date', 'Date received', 'تاريخ التحصيل', 'תאריך התשלום', 13),
   col('client', 'Client', 'الزبون', 'לקוח', 22),
   col('project', 'Project', 'المشروع', 'פרויקט', 22),
   col('currency', 'Currency', 'العملة', 'מטבע', 9),
@@ -87,7 +87,7 @@ export const SUMMARY_COLUMNS: readonly Column[] = [
   col('net', 'Expenses net', 'صافي المصروفات', 'הוצאות נטו', 16),
   col('vat', 'Expenses VAT', 'ضريبة المصروفات', 'מע״מ הוצאות', 16),
   col('income', EXPORT_TERMS.en.revenue, EXPORT_TERMS.ar.revenue, EXPORT_TERMS.he.revenue, 11),
-  col('incomeTotal', `${EXPORT_TERMS.en.revenue} total`, `إجمالي ${EXPORT_TERMS.ar.revenue}`, `סה״כ ${EXPORT_TERMS.he.revenue}`, 16),
+  col('incomeTotal', `${EXPORT_TERMS.en.revenue} total`, `مجموع ${EXPORT_TERMS.ar.revenue}`, `סה״כ ${EXPORT_TERMS.he.revenue}`, 16),
 ];
 
 /** The receipts zip's index.csv (D8): one line per receipt file. */

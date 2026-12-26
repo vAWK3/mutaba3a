@@ -12,7 +12,7 @@ import { stubTurnstile } from '../../support/turnstile';
 const PASSWORD = 'a long enough passphrase';
 const COPY = {
   en: { choice: 'What will you track?', business: 'For a business', private: 'For my own expenses', finish: 'Finish creating your account', password: 'New password', terms: /terms of service/, create: 'Create account', yours: 'Your business', name: 'Business name', line1: 'Address', city: 'City', postal: 'Postal code (optional)', country: 'Country', next: 'Continue', later: 'Later', question: 'Do customers pay you by transfer?', yes: 'Yes', no: 'No', bank: 'Bank', branch: 'Branch', account: 'Account number', holder: 'Account holder', infoLabel: 'What does this mean?', info: 'MTB3A hides invoice issuing; you record here what your other program issues.', getStarted: 'Get started', addClient: 'Add a client', addExpense: 'Record an expense', scanNext: 'Next', scan1: 'Photograph a receipt', scan2: 'The amount and date are read for you', scan3: 'Every receipt lands in your month', count: '12 scans a month', scanCta: 'Scan a receipt', clientName: 'Name', add: 'Add', done: 'Done', errors: ['Enter the business name.', 'Enter the address.', 'Enter the city.', 'Choose the country.'] },
-  ar: { choice: 'ماذا ستتابع؟', business: 'لعمل تجاري', private: 'لمصاريفي الشخصية', finish: 'أكمل إنشاء حسابك', password: 'كلمة المرور الجديدة', terms: /شروط الخدمة/, create: 'أنشئ الحساب', yours: 'عملك', name: 'اسم العمل', line1: 'العنوان', city: 'المدينة', postal: 'الرمز البريدي (اختياري)', country: 'البلد', next: 'متابعة', later: 'لاحقًا', getStarted: 'ابدأ', addClient: 'أضف زبونًا', addExpense: 'سجّل مصروفًا', scanNext: 'التالي', scan1: 'صوّر إيصالًا', scan2: 'المبلغ والتاريخ يُقرآن لك', scan3: 'كل إيصال يدخل شهرك', count: '12 مسحًا في الشهر', scanCta: 'صوّر إيصالًا', clientName: 'الاسم', add: 'أضف', done: 'تم', errors: ['أدخل اسم العمل.', 'أدخل العنوان.', 'أدخل المدينة.', 'اختر البلد.'] },
+  ar: { choice: 'ماذا ستتابع؟', business: 'لمصلحة', private: 'لمصاريفي الشخصية', finish: 'أكمل إنشاء حسابك', password: 'كلمة المرور الجديدة', terms: /شروط الخدمة/, create: 'إنشاء الحساب', yours: 'مصلحتك', name: 'اسم المصلحة', line1: 'العنوان', city: 'المدينة', postal: 'الرمز البريدي (اختياري)', country: 'البلد', next: 'التالي', later: 'لاحقًا', getStarted: 'ابدأ', addClient: 'إضافة زبون', addExpense: 'تسجيل مصروف', scanNext: 'التالي', scan1: 'صوّر إيصالًا', scan2: 'المبلغ والتاريخ يُقرآن لك', scan3: 'كل إيصال يدخل شهرك', count: '12 مسحًا في الشهر', scanCta: 'مسح إيصال', clientName: 'الاسم', add: 'إضافة', done: 'تم', errors: ['أدخل اسم المصلحة.', 'أدخل العنوان.', 'أدخل المدينة.', 'اختر البلد.'] },
 } as const;
 type Language = keyof typeof COPY;
 
@@ -321,7 +321,7 @@ test('The Get started card ticks "Add a client" once the business has a client, 
     await expect(page.getByRole('heading', { level: 2, name: c.getStarted })).toBeVisible();
     home = page.url();
   });
-  await step('Press "أضف زبونًا": the add-client drawer opens; type a name and press أضف', async () => {
+  await step('Press "إضافة زبون": the add-client drawer opens; type a name and press أضف', async () => {
     await page.getByRole('button', { name: c.addClient }).click();
     // MUT-1582: Get started opens the customer form; a person (the default kind) has a Name field
     await page.getByLabel(c.clientName, { exact: true }).fill('Layla');

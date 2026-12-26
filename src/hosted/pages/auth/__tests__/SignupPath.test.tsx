@@ -274,7 +274,7 @@ describe('the private path (C)', () => {
     await user.click(await screen.findByRole('button', { name: 'لمصاريفي الشخصية' }));
     await user.type(await screen.findByLabelText('كلمة المرور الجديدة'), PASSWORD);
     await user.click(screen.getByRole('checkbox'));
-    await user.click(screen.getByRole('button', { name: 'أنشئ الحساب' }));
+    await user.click(screen.getByRole('button', { name: 'إنشاء الحساب' }));
     await user.click(await screen.findByRole('button', { name: 'التالي' }));
     expect(document.querySelector('[data-scene="signup-scan-2"]')).toHaveAttribute('data-dir', 'rtl');
     await user.click(screen.getByRole('button', { name: 'التالي' }));

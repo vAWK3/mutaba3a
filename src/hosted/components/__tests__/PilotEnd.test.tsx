@@ -139,7 +139,7 @@ describe('Home line', () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     portal(`/p/${ORG_B}`, overview({ pilot: pilot() }), ent(iso(20)), 'ar');
     const line = await screen.findByTestId('pilot-end-line');
-    expect(line).toHaveTextContent(/^التجربة · تنتهي .*اختيار البرنامج.*إخفاء لمدة 3 أيام$/);
+    expect(line).toHaveTextContent(/^التجربة المبكرة · تنتهي .*اختيار البرنامج.*إخفاء لمدة 3 أيام$/);
   });
 });
 

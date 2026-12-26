@@ -59,7 +59,7 @@ describe('the Updated terms step (MUT-324)', () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     const api = stubApi(routes({ 'GET /v1/me': () => ok({ ...behind(), user: { ...behind().user, locale: 'ar' } }) }));
     const { user } = renderPortal('/');
-    expect(await screen.findByRole('link', { name: 'اقرأ الشروط' })).toHaveAttribute('href', `${TERMS_URL}/${CURRENT}?lang=ar`);
+    expect(await screen.findByRole('link', { name: 'قراءة الشروط' })).toHaveAttribute('href', `${TERMS_URL}/${CURRENT}?lang=ar`);
     await user.click(await screen.findByRole('button', { name: 'أوافق' }));
     await waitFor(() => expect(api.calls.find((c) => `${c.method} ${c.url.pathname}` === ACCEPT)?.body).toEqual({ version: CURRENT, locale: 'ar', clientRelease: 'web-v0.0.0' }));
   });

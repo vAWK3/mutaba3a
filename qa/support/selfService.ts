@@ -335,7 +335,7 @@ export async function chooseLanguage(page: Page, language: 'en' | 'ar'): Promise
 /** MUT-619's setup step, in each language: shown after /setup sets a password on a device that can make a passkey. */
 export const SETUP_PASSKEY = {
   en: { title: 'Create a passkey', create: 'Create a passkey', notNow: 'Not now' },
-  ar: { title: 'أنشئ مفتاح مرور', create: 'أنشئ مفتاح مرور', notNow: 'ليس الآن' },
+  ar: { title: 'إنشاء مفتاح مرور', create: 'إنشاء مفتاح مرور', notNow: 'ليس الآن' },
 } as const;
 
 /**
@@ -350,7 +350,7 @@ export async function skipSetupPasskey(page: Page, language: 'en' | 'ar' = 'en')
 /** MUT-1647: the AI reading agreement, the last step of both signup paths while the start ask is due (RECEIPT_AI on). */
 export const SETUP_AI_STEP = {
   en: { title: 'Read receipts with AI?', agree: 'Agree and turn on', notNow: 'Not now' },
-  ar: { title: 'قراءة الإيصالات بالذكاء الاصطناعي؟', agree: 'أوافق وأشغّل', notNow: 'ليس الآن' },
+  ar: { title: 'قراءة الإيصالات بالذكاء الاصطناعي؟', agree: 'موافقة وتشغيل', notNow: 'ليس الآن' },
 } as const;
 
 /** MUT-2139: the "Your categories" step after Your business, shown while CATEGORY_SETUP is on. Flows about something else Skip it. */
@@ -389,7 +389,7 @@ export async function passSetupAiStep(page: Page, _language: 'en' | 'ar' = 'en')
 /** MUT-788: the first screen of a signup link's /setup, "What will you track?", and its two tiles. */
 export const SIGNUP_CHOICE = {
   en: { title: 'What will you track?', business: 'For a business', private: 'For my own expenses' },
-  ar: { title: 'ماذا ستتابع؟', business: 'لعمل تجاري', private: 'لمصاريفي الشخصية' },
+  ar: { title: 'ماذا ستتابع؟', business: 'لمصلحة', private: 'لمصاريفي الشخصية' },
 } as const;
 
 /**
@@ -403,7 +403,7 @@ export async function chooseSignupPath(page: Page, language: 'en' | 'ar', path: 
 
 const SCAN_TOUR = {
   en: { scan1: 'Photograph a receipt', next: 'Next', cta: 'Scan a receipt' },
-  ar: { scan1: 'صوّر إيصالًا', next: 'التالي', cta: 'صوّر إيصالًا' },
+  ar: { scan1: 'صوّر إيصالًا', next: 'التالي', cta: 'مسح إيصال' },
 } as const;
 
 /** MUT-788: the private path's three receipt screens, pressed through (Next, Next, then the button that opens capture). */

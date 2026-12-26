@@ -47,6 +47,6 @@ describe('hosted i18n', () => {
     walk(ar, 'ar');
     expect(offenders).toEqual([]);
     expect(ar.hosted.expenses.drawer.matter).toBe('الملف');
-    expect(ar.hosted.expenses.errors.projectNotFound).toBe('هذا الملف لم يعد متاحاً');
+    expect(ar.hosted.expenses.errors.projectNotFound).toBe('هذا الملف لم يعد متاحًا');
   });
 });

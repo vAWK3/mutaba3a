@@ -7,7 +7,7 @@ const labels: Record<MessageVariable, string> = {
   businessName: 'اسم المصلحة',
   accountantName: 'اسم المحاسب',
   officeName: 'اسم المكتب',
-  vatPeriod: 'فترة الضريبة',
+  vatPeriod: 'فترة التقرير',
   vatDueDate: 'موعد تقديم الضريبة',
 };
 const labelOf = (variable: MessageVariable) => labels[variable];
@@ -16,7 +16,7 @@ describe('the token display map', () => {
   it('shows tokens as bracketed labels and takes them back', () => {
     const tokens = 'مرحبا {{clientName}}، فترة {{vatPeriod}}.';
     const shown = toDisplay(tokens, labelOf);
-    expect(shown).toBe('مرحبا [اسم العميل]، فترة [فترة الضريبة].');
+    expect(shown).toBe('مرحبا [اسم العميل]، فترة [فترة التقرير].');
     expect(fromDisplay(shown, labelOf)).toBe(tokens);
   });
   it('leaves an unknown token and an unknown bracket as typed', () => {

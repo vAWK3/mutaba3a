@@ -94,7 +94,7 @@ describe('office write notice (MUT-1873)', () => {
 describe('office-write-notice template', () => {
   const vars = { link: 'https://app.example.test/p/x/profiles/x/accountant', offLink: 'https://app.example.test/mail-off?mail=accountant-notices#t' };
   it.each([
-    ['ar', 'أصبح بإمكان محاسبك الإضافة والتعديل في دفاترك', 'افتح المشاركة', 'يمكنك جعلها للقراءة فقط من المشاركة.'],
+    ['ar', 'أصبح بإمكان محاسبك الإضافة والتعديل في دفاترك', 'فتح المشاركة', 'يمكنك جعلها للقراءة فقط من المشاركة.'],
     ['en', 'Your accountant can now add and edit in your books', 'Open Sharing', 'You can make it read-only in Sharing.'],
     ['he', 'רואה החשבון שלך יכול עכשיו להוסיף ולערוך בספרים שלך', 'פתיחת שיתוף', 'אפשר להגדיר קריאה בלבד בשיתוף.'],
   ] as const)('%s: approved subject, button and preheader, with the link and the opt-out', (locale, subject, button, preheader) => {

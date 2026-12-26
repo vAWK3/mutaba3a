@@ -53,7 +53,7 @@ test('An owner closes October, an October edit is refused, and reopening lets it
     await page.goto('about:blank');
     await api.open(page, `/p/${FIRM}/firm/close`, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('heading', { level: 1, name: 'إقفال الشهر' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'إغلاق الشهر' })).toBeVisible();
     await expectNoHorizontalOverflow(page, 'Month close, Arabic, 375');
   });
 });

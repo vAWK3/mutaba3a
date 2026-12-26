@@ -392,7 +392,7 @@ describe('templates', () => {
         expect(mail.text).toContain(EXPORT);
       }
     }
-    expect(renderMail('trial-ended', 'ar', SAMPLE['trial-ended']).text).toContain('حمّل سجلاتي');
+    expect(renderMail('trial-ended', 'ar', SAMPLE['trial-ended']).text).toContain('تنزيل سجلاتي');
     expect(renderMail('trial-ended', 'en', SAMPLE['trial-ended']).subject).toBe('Your MTB3A account is read-only');
   });
 });
@@ -496,10 +496,10 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'accountant-request': { en: 'Connection request from Haddad & Co', ar: 'طلب ربط من Haddad & Co في متابعة' },
   'quote-accepted': { en: 'Quote QT-0012 was accepted', ar: 'قُبِل عرض السعر QT-0012' },
   'quote-changes-asked': { en: 'Changes asked on quote QT-0012', ar: 'طُلب تعديل عرض السعر QT-0012' },
-  'accountant-accepted': { en: 'Sami Haddad accepted your invite', ar: 'قبل Sami Haddad الدعوة' },
+  'accountant-accepted': { en: 'Sami Haddad accepted your invite', ar: 'قَبِل Sami Haddad الدعوة' },
   'accountant-unclaimed-digest': { en: '7 clients haven’t claimed their MTB3A accounts', ar: '7 من عملائك لم يستلموا حساباتهم في متابعة بعد' },
   'vat-period-client': { en: 'All receipts for September – October 2026 sent?', ar: 'هل أُرسلت كل إيصالات أيلول – تشرين الأول 2026؟' },
-  'vat-period-accountant-digest': { en: 'VAT periods ended for 4 clients', ar: 'انتهت فترة ضريبة القيمة المضافة لـ4 من عملائك' },
+  'vat-period-accountant-digest': { en: 'VAT periods ended for 4 clients', ar: 'انتهت فترة التقرير لـ4 من عملائك' },
   'receipt-sender-verify': { en: 'Confirm basel@studio.example for MTB3A receipts', ar: 'أكِّد basel@studio.example لإيصالات متابعة' },
   // MUT-1104: with the sample's dates (Sunday 28 February 2027) and recap.
   'pilot-end-d30': { en: 'Your pilot ends Sunday, February 28, 2027', ar: 'تنتهي تجربتك يوم الأحد، 28 شباط 2027' },
@@ -523,7 +523,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'receipt-email-cap-reached': { en: "Receipts by email: December 2026's limit is reached", ar: 'اكتمل حدّ الإيصالات بالبريد لشهر كانون الأول 2026' },
   'receipt-email-no-plan': { en: 'Receipts by email is on paid plans', ar: 'الإيصالات بالبريد في برامج الاشتراك المدفوعة' },
   'invoice-copies-held': { en: 'Invoice copies waiting', ar: 'نسخ فواتير تنتظر' },
-  'upgrade-confirmed': { en: 'Your plan is active', ar: 'خطتك فعّالة' },
+  'upgrade-confirmed': { en: 'Your plan is active', ar: 'برنامج اشتراكك فعّال' },
   'receipt-email-gmail-confirm': { en: 'Gmail asks to confirm forwarding from office@studio.example', ar: 'يطلب Gmail تأكيد إعادة التوجيه من office@studio.example' },
   'issued-document': { en: 'Tax invoice 1042 · Café Nour', ar: 'فاتورة ضريبية 1042 · Café Nour' },
   // MUT-1356: the approved deck's subjects (Basel, 2026-12-12).
@@ -769,7 +769,7 @@ describe('monthly-summary (MUT-535, ADR-259)', () => {
     expect(ar.text).toContain('تشرين الثاني 2026 باختصار');
     expect(ar.text).toContain('المستلَم في تشرين الثاني: \u2068₪12,400\u2069 · \u2068$900\u2069');
     expect(ar.text).toContain('المتأخر: \u2068₪1,100\u2069 · \u2068$200\u2069 (3 قيود)');
-    expect(ar.text).toContain('افتح \u2068Sader Studio\u2069');
+    expect(ar.text).toContain('فتح \u2068Sader Studio\u2069');
     expect(ar.html).toContain('dir="rtl"');
   });
 
@@ -778,12 +778,12 @@ describe('monthly-summary (MUT-535, ADR-259)', () => {
     expect(empty.text).toContain('Received in November: Nothing recorded');
     expect(empty.text).toContain('Overdue: Nothing overdue');
     const arEmpty = renderMail('monthly-summary', 'ar', { ...vars, profiles: [{ ...vars.profiles[0]!, owed: [], overdue: [], overdueCount: 0 }] }, FRAME);
-    expect(arEmpty.text).toContain('المتأخر: لا شيء متأخر');
+    expect(arEmpty.text).toContain('المتأخر: لا يوجد شيء متأخر');
   });
 
   it('carries the yearly line only when given one (MUT-531)', () => {
     expect(en.text).toContain('Switch to yearly and save ₪58 a year:');
-    expect(ar.text).toContain('انتقل إلى الاشتراك السنوي ووفّر \u2068₪58\u2069 في السنة');
+    expect(ar.text).toContain('الانتقال إلى الاشتراك السنوي وتوفير \u2068₪58\u2069 في السنة');
     const none = renderMail('monthly-summary', 'en', { ...vars, yearly: null }, FRAME);
     expect(none.text).not.toContain('yearly');
   });

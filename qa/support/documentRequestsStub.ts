@@ -27,7 +27,7 @@ export interface StubRequest {
 }
 
 const LABELS: Record<string, { ar: string; en: string; he: string }> = {
-  id_card: { ar: 'هوية صاحب العمل', en: "Owner's ID", he: 'תעודת זהות של הבעלים' },
+  id_card: { ar: 'هوية صاحب المصلحة', en: "Owner's ID", he: 'תעודת זהות של הבעלים' },
   company_registration: { ar: 'شهادة تسجيل الشركة', en: 'Certificate of incorporation', he: 'תעודת התאגדות' },
   bank_confirmation: { ar: 'تأكيد الحساب البنكي', en: 'Bank account confirmation', he: 'אישור ניהול חשבון בנק' },
 };

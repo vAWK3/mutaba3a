@@ -82,7 +82,7 @@ describe('MailOffPage', () => {
   it('reads in Arabic', () => {
     show('ar');
     expect(screen.getByRole('heading', { name: 'إيقاف الملخّص الشهري؟' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'أوقفه' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'إيقاف' })).toBeInTheDocument();
   });
 });
 

@@ -552,7 +552,7 @@ features:
     tickets: [MUT-1333]
     steps:
       - Open Receipts in Arabic at 390 px and press تحديد
-      - Tap two cards, then تحميل (zip)
+      - Tap two cards, then تنزيل (zip)
     expect:
       - Cards show checkboxes and a tap picks without opening; the bar reads «إيصالان محدّدان» inside the screen with no sideways scroll; the zip holds the two
   - id: ai-starter-limit

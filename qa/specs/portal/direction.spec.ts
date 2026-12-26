@@ -340,7 +340,7 @@ test('Arabic: dates name the Levantine months (كانون الثاني, not ين
       groups: [trip],
     });
     await api.open(page, `/p/${OFFICE_A}/events/${trip.id}`, 'ar');
-    await expect(page.getByRole('group', { name: 'إجمالي المصروف' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'مجموع المصروف' })).toBeVisible();
     await expectLevantineDates(page, 'ar-portal-group-months');
   });
 

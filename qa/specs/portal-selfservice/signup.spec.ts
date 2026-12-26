@@ -32,7 +32,7 @@ const COPY = {
     sent: 'تفقّد بريدك الإلكتروني',
     finish: 'أكمل إنشاء حسابك',
     password: 'كلمة المرور الجديدة',
-    create: 'أنشئ الحساب',
+    create: 'إنشاء الحساب',
     home: 'الرئيسية',
     billing: 'الاشتراك',
     trial: /من تجربتك المجانية/,
@@ -46,7 +46,7 @@ type Language = keyof typeof COPY;
 const LATER = { en: 'Later', ar: 'لاحقًا' } as const;
 const CHOICE = {
   en: { title: 'What will you track?', business: 'For a business', private: 'For my own expenses', yours: 'Your business', name: 'Business name', line1: 'Address', city: 'City', country: 'Country', next: 'Continue' },
-  ar: { title: 'ماذا ستتابع؟', business: 'لعمل تجاري', private: 'لمصاريفي الشخصية', yours: 'عملك', name: 'اسم العمل', line1: 'العنوان', city: 'المدينة', country: 'البلد', next: 'متابعة' },
+  ar: { title: 'ماذا ستتابع؟', business: 'لمصلحة', private: 'لمصاريفي الشخصية', yours: 'مصلحتك', name: 'اسم المصلحة', line1: 'العنوان', city: 'المدينة', country: 'البلد', next: 'التالي' },
 } as const;
 
 async function askForLink(page: Page, email: string, language: Language) {

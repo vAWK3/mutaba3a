@@ -48,10 +48,10 @@ features:
       - '"No passkey was created." with both buttons still there'
       - Not now lands on Home
   - id: passkey-arabic-phone
-    title: The passkey step in Arabic on a 375 px phone (أنشئ مفتاح مرور, right to left)
+    title: The passkey step in Arabic on a 375 px phone (إنشاء مفتاح مرور, right to left)
     steps:
       - In Arabic at phone width, open an Arabic account's setup link and set a password
-      - Press أنشئ مفتاح مرور; the device confirms
+      - Press إنشاء مفتاح مرور; the device confirms
     expect:
       - The step reads right to left and fits the phone with nothing scrolling sideways
       - The passkey is added and the person lands on Home

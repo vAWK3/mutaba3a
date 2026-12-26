@@ -18,7 +18,7 @@ const COMPLETE = { employer: {}, employee: B_HOLDER, income: { startDate: '2027-
 /** A return visit, signed in with the password and the code, ending on the first screen of the form. */
 async function signInReturning(page: Page, api: Form101GuestApi, language: 'en' | 'ar' | 'he' = 'en') {
   await api.open(page, undefined, language);
-  await page.getByLabel(language === 'ar' ? 'كلمة السر' : 'Password').fill(PASSWORD);
+  await page.getByLabel(language === 'ar' ? 'كلمة المرور' : 'Password').fill(PASSWORD);
   await page.locator('.hp-guest-card .btn-primary').click();
   await page.getByLabel(language === 'ar' ? 'الرمز, 1 / 6' : 'Code, 1 / 6').fill(CODE);
 }
@@ -35,23 +35,23 @@ test('An employee signs in: the code first, then the password, and a locked door
     await expect(page.getByRole('heading', { name: 'نموذج 101 · 2027' })).toBeVisible();
     await expect(page.getByText('Acme Ltd')).toBeVisible();
     await expect(page.getByText('•• ••• 1234')).toBeVisible();
-    await expect(page.getByLabel('كلمة السر')).toHaveCount(0);
+    await expect(page.getByLabel('كلمة المرور')).toHaveCount(0);
     expect(api.calls('/v1/form-101/code')).toHaveLength(0);
     await expect(page).toHaveURL(/\/101$/);
     await expectNoHorizontalOverflow(page, 'Form 101 hello, Arabic, 375');
   });
 
   await step('Press Send code, then a wrong code: the field error', async () => {
-    await page.getByRole('button', { name: 'أرسل الرمز' }).click();
+    await page.getByRole('button', { name: 'إرسال الرمز' }).click();
     await page.getByLabel('الرمز, 1 / 6').fill('000000');
     await expect(page.getByText('الرمز غير صحيح')).toBeVisible();
   });
 
   await step('Type the right code: now the password is set (8 characters at least)', async () => {
     await page.getByLabel('الرمز, 1 / 6').fill(CODE);
-    await page.getByLabel('كلمة السر', { exact: true }).fill(PASSWORD);
-    await page.getByLabel('تأكيد كلمة السر').fill(PASSWORD);
-    await page.getByRole('button', { name: 'متابعة' }).click();
+    await page.getByLabel('كلمة المرور', { exact: true }).fill(PASSWORD);
+    await page.getByLabel('تأكيد كلمة المرور').fill(PASSWORD);
+    await page.getByRole('button', { name: 'التالي' }).click();
     await expect(page.getByRole('heading', { name: /بياناتك/ })).toBeVisible();
   });
 
@@ -59,7 +59,7 @@ test('An employee signs in: the code first, then the password, and a locked door
     const locked = new Form101GuestApi();
     await page.goto('about:blank');
     await locked.open(page);
-    await page.getByRole('button', { name: 'أرسل الرمز' }).click();
+    await page.getByRole('button', { name: 'إرسال الرمز' }).click();
     for (const wrong of ['111111', '222222', '333333']) await page.getByLabel('الرمز, 1 / 6').fill(wrong);
     await expect(page.getByText(/أُوقف الدخول حتى \d{2}:\d{2}/)).toBeVisible();
     await expect(page.getByText(/AM|PM|ص|م\b/)).toHaveCount(0);
@@ -70,7 +70,7 @@ test('An employee signs in: the code first, then the password, and a locked door
     await page.goto('about:blank');
     await dead.open(page);
     await expect(page.getByText('هذا الرابط لا يعمل. اطلب رابطًا جديدًا من صاحب العمل.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'أرسل الرمز' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'إرسال الرمز' })).toHaveCount(0);
   });
 });
 

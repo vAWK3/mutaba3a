@@ -45,13 +45,13 @@ test('Ask from You › Help, pick Money looks wrong, send, and see the reply-by 
   await step('Press Ask for help', async () => {
     await page.getByRole('button', { name: 'اطلب المساعدة' }).click();
     await expect(askDialog(page)).toBeVisible();
-    await expect(askDialog(page).locator('.hp-support-topic')).toHaveText(['الدخول للحساب', 'مبالغ لا تبدو صحيحة', 'سلطة الضرائب', 'أمان الحساب', 'كيف يمكنني…', 'الاشتراك والدفع', 'فكرة أو اقتراح', 'شيء آخر']);
+    await expect(askDialog(page).locator('.hp-support-topic')).toHaveText(['تسجيل الدخول', 'مبالغ لا تبدو صحيحة', 'سلطة الضرائب', 'أمان الحساب', 'كيف يمكنني…', 'الاشتراك والدفع', 'فكرة أو اقتراح', 'شيء آخر']);
   });
 
   await step('Choose Money looks wrong', async () => {
     await askDialog(page).getByRole('button', { name: 'مبالغ لا تبدو صحيحة' }).click();
     await expect(askDialog(page).locator('.hp-support-chip')).toHaveText('مبالغ لا تبدو صحيحة');
-    await expect(askDialog(page).getByText('مرفق: الشاشة والخطة ورقم الإصدار')).toBeVisible();
+    await expect(askDialog(page).getByText('مرفق: الشاشة وبرنامج الاشتراك ورقم الإصدار')).toBeVisible();
   });
 
   await step('Write the question', async () => {
@@ -88,7 +88,7 @@ test('A list that fails to load offers Ask for help, and the question carries th
 
   await step('Choose Money looks wrong and open the attached line', async () => {
     await askDialog(page).getByRole('button', { name: 'مبالغ لا تبدو صحيحة' }).click();
-    await askDialog(page).getByRole('button', { name: 'مرفق: الشاشة والخطأ والخطة ورقم الإصدار' }).click();
+    await askDialog(page).getByRole('button', { name: 'مرفق: الشاشة والخطأ وبرنامج الاشتراك ورقم الإصدار' }).click();
     await expect(askDialog(page).getByRole('group')).toContainText('req-qa-1');
   });
 
@@ -114,7 +114,7 @@ test('A guide’s Need help? opens Ask with How do I… chosen, and Back returns
     await page.getByRole('dialog').getByRole('button', { name: 'تحتاج مساعدة؟' }).click();
     await expect(askDialog(page)).toBeVisible();
     await expect(askDialog(page).locator('.hp-support-chip')).toHaveText('كيف يمكنني…');
-    await expect(askDialog(page).getByText('مرفق: الدليل والشاشة والخطة ورقم الإصدار')).toBeVisible();
+    await expect(askDialog(page).getByText('مرفق: الدليل والشاشة وبرنامج الاشتراك ورقم الإصدار')).toBeVisible();
   });
 
   await step('Press Back', async () => {
@@ -129,14 +129,14 @@ test('Remove sends the question with nothing attached; Undo brings the line back
 
   await step('Open Ask and choose a topic', async () => {
     await api.open(page, `${HELP}?ask=help&askCategory=other`, 'ar');
-    await expect(askDialog(page).getByText('مرفق: الشاشة والخطة ورقم الإصدار')).toBeVisible();
+    await expect(askDialog(page).getByText('مرفق: الشاشة وبرنامج الاشتراك ورقم الإصدار')).toBeVisible();
   });
 
   await step('Press Remove, then Undo, then Remove again', async () => {
     await askDialog(page).getByRole('button', { name: 'إزالة' }).click();
-    await expect(askDialog(page).getByText('لا شيء مرفق')).toBeVisible();
+    await expect(askDialog(page).getByText('لا توجد مرفقات')).toBeVisible();
     await askDialog(page).getByRole('button', { name: 'تراجع' }).click();
-    await expect(askDialog(page).getByText('مرفق: الشاشة والخطة ورقم الإصدار')).toBeVisible();
+    await expect(askDialog(page).getByText('مرفق: الشاشة وبرنامج الاشتراك ورقم الإصدار')).toBeVisible();
     await askDialog(page).getByRole('button', { name: 'إزالة' }).click();
   });
 
@@ -198,11 +198,11 @@ test('Answer on an open thread; a closed one offers Ask again with the same topi
     await api.open(page, `${HELP}?thread=${CLOSED_ID}`, 'ar');
     const thread = page.getByRole('dialog', { name: 'فكرة أو اقتراح' });
     await expect(thread.getByRole('textbox')).toHaveCount(0);
-    await expect(thread.getByRole('button', { name: 'اسأل من جديد' })).toBeVisible();
+    await expect(thread.getByRole('button', { name: 'سؤال جديد' })).toBeVisible();
   });
 
   await step('Press Ask again', async () => {
-    await page.getByRole('button', { name: 'اسأل من جديد' }).click();
+    await page.getByRole('button', { name: 'سؤال جديد' }).click();
     await expect(askDialog(page).locator('.hp-support-chip')).toHaveText('فكرة أو اقتراح');
   });
 });

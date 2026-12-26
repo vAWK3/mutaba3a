@@ -56,7 +56,7 @@ function portal(path: string, routes: Record<string, Handler> = {}) {
     'GET /v1/clients/message-settings': () => ok({ officeName: null }),
     'GET /v1/clients/message-templates': () => ok({ items: [] }),
     'GET /v1/clients/message-templates/starters': () =>
-      ok({ items: [{ key: 'receipts', name: { ar: 'أرسل لي الفواتير', en: 'Send me the receipts', he: 'שליחת קבלות' }, bodies: { ar: 'مرحبا', en: 'Hi {{clientName}}', he: 'שלום' } }] }),
+      ok({ items: [{ key: 'receipts', name: { ar: 'أرسل لي الإيصالات', en: 'Send me the receipts', he: 'שליחת קבלות' }, bodies: { ar: 'مرحبا', en: 'Hi {{clientName}}', he: 'שלום' } }] }),
     ...routes,
   });
   return { ...renderPortal(path), api };

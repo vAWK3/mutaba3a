@@ -69,7 +69,7 @@ describe('/recover', () => {
     stubApi(routes());
     const { user } = renderPortal('/recover');
     await user.type(await screen.findByLabelText('البريد الإلكتروني'), 'nour@firm.ps');
-    await user.click(screen.getByRole('button', { name: 'أرسل الرابط' }));
+    await user.click(screen.getByRole('button', { name: 'إرسال الرابط' }));
     const address = await screen.findByText('nour@firm.ps');
     expect(address.tagName).toBe('BDI');
     expect(document.documentElement.dir).toBe('rtl');

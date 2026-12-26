@@ -103,7 +103,7 @@ test('on a phone, in Arabic', { tag: '@portal.search.narrow' }, async ({ page, s
   });
   await step('Type a name that nobody has', async () => {
     await page.getByRole('combobox').fill('زيتون');
-    await expect(page.getByRole('dialog').getByRole('status')).toHaveText('لا شيء هنا.');
+    await expect(page.getByRole('dialog').getByRole('status')).toHaveText('لا يوجد شيء هنا.');
     await attachScreenshot(page, 'portal-search-nothing-ar');
   });
   await step('Press Close', async () => {

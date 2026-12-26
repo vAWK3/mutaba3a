@@ -164,7 +164,7 @@ describe('the first-run trial step (AC1, AC2, AC4)', () => {
     portal(`/p/${ORG_B}`, { locale: 'ar' });
     const dialog = await screen.findByRole('dialog', { name: 'تجربتك المجانية' });
     expect(await within(dialog).findByRole('heading', { name: 'بدأت تجربتك المجانية لمدة 30 يومًا' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'أضف بطاقة الآن (موصى به)' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'إضافة بطاقة الآن (موصى به)' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'ليس الآن' })).toBeInTheDocument();
   });
 });

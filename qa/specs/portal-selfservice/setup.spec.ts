@@ -17,7 +17,7 @@ const HOME = /\/p\/[0-9a-f-]{36}$/;
 const SUGGESTION = 'Sign in more securely with a passkey.';
 const COPY = {
   en: { password: 'New password', terms: /terms of service/, save: 'Save and sign in', home: 'Home' },
-  ar: { password: 'كلمة المرور الجديدة', terms: /شروط الخدمة/, save: 'احفظ وسجّل الدخول', home: 'الرئيسية' },
+  ar: { password: 'كلمة المرور الجديدة', terms: /شروط الخدمة/, save: 'حفظ وتسجيل الدخول', home: 'الرئيسية' },
 } as const;
 
 /** An operator-created account's setup link, opened on the QA origin; the password set. Returns the address. */
@@ -129,13 +129,13 @@ test('The passkey step in Arabic on a 375 px phone, right to left', { tag: '@por
   await step('Open an Arabic account’s setup link at phone width and set a password', async () => {
     await setPassword(page, 'ar');
   });
-  await step('أنشئ مفتاح مرور, right to left, fitting the phone', async () => {
+  await step('إنشاء مفتاح مرور, right to left, fitting the phone', async () => {
     await expect(stepHeading(page, 'ar')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('button', { name: SETUP_PASSKEY.ar.notNow })).toBeVisible();
     await expectNoHorizontalOverflow(page, 'the setup passkey step at 375 px');
   });
-  await step('Press أنشئ مفتاح مرور; the device confirms: Home', async () => {
+  await step('Press إنشاء مفتاح مرور; the device confirms: Home', async () => {
     await page.getByRole('button', { name: SETUP_PASSKEY.ar.create }).click();
     await expectHome(page, 'ar');
     expect(await authenticator.count()).toBe(1);

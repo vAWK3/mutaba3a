@@ -9,14 +9,14 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const t = (ar: string, en: string, he?: string) => ({ ar, en, ...(he ? { he } : {}) });
 
 const FIXTURE: HelpEntry[] = [
-  { id: 'forward-receipts', kind: 'page', title: t('كيف أُعيد توجيه الإيصالات بالبريد؟', 'How do I forward receipts by email?', 'איך מעבירים קבלות במייל?'), lead: t('أعِد توجيه الرسالة', 'Forward the email to the receipts address'), steps: [t('افتح الرسالة', 'Open the email', 'פותחים את המייל'), t('أعِد توجيهها', 'Forward it')], publicSlug: 'forward-receipts', route: null, languages: ['ar', 'en', 'he'] },
-  { id: 'accountant', kind: 'guide', title: t('دعوة المحاسب', 'Invite your accountant'), lead: t('يقرأ ملفك', 'Your accountant reads your profile'), steps: [t('افتح المشاركة', 'Open sharing')], publicSlug: null, route: '/p/x/settings', languages: ['ar', 'en'] },
+  { id: 'forward-receipts', kind: 'page', title: t('كيف أُعيد توجيه الإيصالات بالبريد؟', 'How do I forward receipts by email?', 'איך מעבירים קבלות במייל?'), lead: t('أعِد توجيه الرسالة', 'Forward the email to the receipts address'), steps: [t('فتح الرسالة', 'Open the email', 'פותחים את המייל'), t('أعِد توجيهها', 'Forward it')], publicSlug: 'forward-receipts', route: null, languages: ['ar', 'en', 'he'] },
+  { id: 'accountant', kind: 'guide', title: t('دعوة المحاسب', 'Invite your accountant'), lead: t('يقرأ ملفك', 'Your accountant reads your profile'), steps: [t('فتح المشاركة', 'Open sharing')], publicSlug: null, route: '/p/x/settings', languages: ['ar', 'en'] },
 ];
 
 describe('searchHelp (MUT-1157)', () => {
   it('finds the page in the asked language, with its steps', () => {
     const [hit] = searchHelp(FIXTURE, 'كيف أعيد توجيه الإيصالات بالبريد', 'ar');
-    expect(hit).toMatchObject({ id: 'forward-receipts', locale: 'ar', steps: ['افتح الرسالة', 'أعِد توجيهها'] });
+    expect(hit).toMatchObject({ id: 'forward-receipts', locale: 'ar', steps: ['فتح الرسالة', 'أعِد توجيهها'] });
   });
 
   it('finds the same page for an Arabic question with and without tashkeel', () => {

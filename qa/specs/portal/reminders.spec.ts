@@ -30,7 +30,7 @@ test('A Business profile with no rhythm gets one calm card in the Waiting lane',
   });
 
   await step('Save the rhythm', async () => {
-    await page.getByRole('button', { name: 'احفظ' }).click();
+    await page.getByRole('button', { name: 'حفظ' }).click();
     await expect(page.getByRole('group', { name: 'كم مرة يحتاج محاسبك إلى سجلاتك؟' })).toHaveCount(0);
   });
 });
@@ -42,14 +42,14 @@ test('An ended period shows as a card, and Send is the existing Done', { tag: '@
     await api.open(page, HOME, 'ar');
     const card = page.locator('.hp-period-card');
     await expect(card).toBeVisible();
-    await expect(card.getByRole('link', { name: 'رتّب ما بقي' })).toBeVisible();
-    await expect(card.getByRole('button', { name: 'أرسلها كما هي' })).toBeVisible();
+    await expect(card.getByRole('link', { name: 'ترتيب ما بقي' })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'إرسالها كما هي' })).toBeVisible();
     expect(await card.textContent()).not.toMatch(/[₪$€]/);
     await attachScreenshot(page, 'ar-portal-period-card');
   });
 
   await step('Send the period as it is', async () => {
-    await page.getByRole('button', { name: 'أرسلها كما هي' }).click();
+    await page.getByRole('button', { name: 'إرسالها كما هي' }).click();
     await expect(page.locator('.hp-period-card')).toContainText('بانتظار المحاسب');
     await expect(page.locator('.hp-period-card').getByRole('button')).toHaveCount(0);
   });
