@@ -1,3 +1,8 @@
+## 2026-12-26 - QA: a second Malafat seed run says it is seeded (MUT-2662)
+- Why: it stopped on the firm's slug 409 before reaching the "seeded" exit.
+- Changed: that 409 is read as seeded, exit 0.
+- Files: qa/stubs/malafat-seed.mjs, scripts/__tests__/malafat-seed.test.ts.
+
 ## 2026-12-26 - Old red checks green again (MUT-2666)
 - Why: the decision index, the illustration manifest test and the glossary test were red on main; the vendor backfill tests timed out under load.
 - Changed: the index reads `**Status.**` and `**Status (date):**`, and names the older entries with no status and ADR-705's two uses, so a new one still fails; the manifest count is 108; the glossary has "Not a tax document"; 30 s for the backfill tests.
