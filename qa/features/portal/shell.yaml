@@ -40,7 +40,7 @@ features:
       - Every profile call carried X-Mutaba3a-Profile for that profile
       - A screenshot of the shell is attached in English and in Arabic, for spacing review
   - id: special-menu
-    title: The ✦ More corner opens a menu, not a page, with Reports, Currency exchange and Groups; Escape closes it back onto the corner, and Currency exchange opens its page (MUT-1430, MUT-1661)
+    title: The ✦ More corner opens a menu, not a page, with Reports, Currency exchange and Events; Escape closes it back onto the corner, and Currency exchange opens its page (MUT-1430, MUT-1661)
     tier: secondary
     tickets: [MUT-1430, MUT-1661]
     paths:
@@ -54,7 +54,7 @@ features:
       - Press ✦ again and choose Currency exchange
     expect:
       - The corner is a menu button; the URL gains ?special=1 and no /special page exists
-      - The menu's rows are Reports first, then Currency exchange and Groups, each a name only (MUT-1935: under the Add tiles)
+      - The menu's rows are Reports first, then Currency exchange and Events, each a name only (MUT-1935: under the Add tiles)
       - Escape closes the menu and focus is back on the corner
       - Currency exchange opens at /conversions, titled Currency exchange, with no pill item lit
   - id: bell

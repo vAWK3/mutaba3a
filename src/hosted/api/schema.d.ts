@@ -81855,7 +81855,7 @@ export interface paths {
         };
         /**
          * Edit the business profile’s tax identity
-         * @description Owners and co-owners. If-Match: the version read (absent, or 0, when nothing is saved yet). A field left out keeps its value; null clears it. A company’s income-tax track is COMPANY. When invoicing is set up, the legal name and business type are also written to the business details printed on documents, in the same write (a partnership prints as a licensed dealer). Each registration field changed is recorded with who changed it and when (`fieldChanges`). Audited tax_identity.updated with the field names only. MUT-1962 (ADR-554, with `one_business_identity`): the issuer details take the whole copy (legal name, dealer type, the printed number: the company number, else the VAT file, else the ID; and the profile address), and once invoicing is set up a write that changes what documents print needs the second sign-in step (403 TWO_FACTOR_SETUP_REQUIRED, as PUT /v1/issuer). MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+         * @description Owners and co-owners. If-Match: the version read (absent, or 0, when nothing is saved yet). A field left out keeps its value; null clears it. A company’s income-tax track is COMPANY. When invoicing is set up, the legal name and business type are also written to the business details printed on documents, in the same write (a partnership prints as a licensed dealer). Each registration field changed is recorded with who changed it and when (`fieldChanges`). Audited tax_identity.updated with the field names only. MUT-1962 (ADR-554, with `one_business_identity`): the issuer details take the whole copy (legal name, dealer type, the printed number: the company number, else the VAT file, else the ID; and the profile address), and once invoicing is set up a write that changes what documents print needs the second sign-in step (403 TWO_FACTOR_SETUP_REQUIRED, as PUT /v1/issuer). MUT-2647: on a firm Malafat manages, only its creator (on a firm nobody created, its named owner) changes the legal name, business type or a printed number here; another owner is 409 MANAGED_IN_MALAFAT naming the field, as on PUT /v1/issuer. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
          */
         put: {
             parameters: {
@@ -81899,7 +81899,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion) */
+                /** @description CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion); MANAGED_IN_MALAFAT, details.field (MUT-2647) */
                 409: {
                     headers: {
                         [name: string]: unknown;

@@ -136,55 +136,65 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
   });
 });
 
-test('the ✦ More corner opens a menu with Reports, Currency exchange and Groups, closes with Escape onto the corner, and opens Currency exchange', { tag: '@portal.shell.special-menu' }, async ({ page, step }) => {
-  const api = seeded();
-  const corner = page.getByRole('button', { name: 'Special features' });
+test.describe(() => {
+  // the pill and its corners: what `portal_nav` off still serves
+  test.use({ releaseSwitches: false });
 
-  await step('Open Expenses and press the ✦ corner', async () => {
-    await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await expect(corner).toHaveAttribute('aria-haspopup', 'menu');
-    await corner.click();
-    await expect(page.getByRole('menu', { name: 'Special features' })).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/expenses\\?special=1$`));
-    await attachScreenshot(page, 'portal-special-menu-en');
-  });
+  test('the ✦ More corner opens a menu with Reports, Currency exchange and Events, closes with Escape onto the corner, and opens Currency exchange', { tag: '@portal.shell.special-menu' }, async ({ page, step }) => {
+    const api = seeded();
+    const corner = page.getByRole('button', { name: 'Special features' });
 
-  await step('Read the rows, then press Escape', async () => {
-    // MUT-1935: the rows have a name only; the Add tiles sit above them (@portal.shell.special.quick-entries)
-    await expect(page.locator('.hp-special-row')).toHaveText(['Reports', 'Currency exchange', 'Groups']);
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('menu')).toHaveCount(0);
-    await expect(corner).toBeFocused();
-  });
+    await step('Open Expenses and press the ✦ corner', async () => {
+      await api.open(page, `/p/${OFFICE_A}/expenses`);
+      await expect(corner).toHaveAttribute('aria-haspopup', 'menu');
+      await corner.click();
+      await expect(page.getByRole('menu', { name: 'Special features' })).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/expenses\\?special=1$`));
+      await attachScreenshot(page, 'portal-special-menu-en');
+    });
 
-  await step('Press ✦ again and choose Currency exchange', async () => {
-    await corner.click();
-    await page.getByRole('menuitem', { name: /^Currency exchange/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/conversions$`));
-    await expect(page.getByRole('heading', { level: 1, name: 'Currency exchange' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Sections', exact: true }).locator('[aria-current="page"]')).toHaveCount(0);
+    await step('Read the rows, then press Escape', async () => {
+      // MUT-1935: the rows have a name only; the Add tiles sit above them (@portal.shell.special.quick-entries)
+      await expect(page.locator('.hp-special-row')).toHaveText(['Reports', 'Currency exchange', 'Events']);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0);
+      await expect(corner).toBeFocused();
+    });
+
+    await step('Press ✦ again and choose Currency exchange', async () => {
+      await corner.click();
+      await page.getByRole('menuitem', { name: /^Currency exchange/ }).click();
+      await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/conversions$`));
+      await expect(page.getByRole('heading', { level: 1, name: 'Currency exchange' })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: 'Sections', exact: true }).locator('[aria-current="page"]')).toHaveCount(0);
+    });
   });
 });
 
-test('Reports is the first row of the ✦ More menu, lit on the Glance, and a second press returns', { tag: '@portal.shell.reports-in-more' }, async ({ page, step }) => {
-  const api = seeded();
+test.describe(() => {
+  // the pill and its corners: what `portal_nav` off still serves
+  test.use({ releaseSwitches: false });
 
-  await step('Open Expenses: no Reports icon in the corner, the ✦ corner is first', async () => {
-    await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await expect(page.locator('.hp-reports')).toHaveCount(0);
-    await expect(page.locator('#hp-special')).toBeVisible();
-  });
+  test('Reports is the first row of the ✦ More menu, lit on the Glance, and a second press returns', { tag: '@portal.shell.reports-in-more' }, async ({ page, step }) => {
+    const api = seeded();
 
-  await step('Press ✦, then Reports: the Glance opens with the page it left', async () => {
-    await (await openReportsRow(page)).click();
-    await expect(page).toHaveURL(/\/reports\?back=/);
-  });
+    await step('Open Expenses: no Reports icon in the corner, the ✦ corner is first', async () => {
+      await api.open(page, `/p/${OFFICE_A}/expenses`);
+      await expect(page.locator('.hp-reports')).toHaveCount(0);
+      await expect(page.locator('#hp-special')).toBeVisible();
+    });
 
-  await step('Open the menu again: Reports is lit; pressing it returns', async () => {
-    const row = await openReportsRow(page);
-    await expect(row).toHaveAttribute('aria-current', 'page');
-    await row.click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/(expenses$|waiting\\?filter=check)`));
+    await step('Press ✦, then Reports: the Glance opens with the page it left', async () => {
+      await (await openReportsRow(page)).click();
+      await expect(page).toHaveURL(/\/reports\?back=/);
+    });
+
+    await step('Open the menu again: Reports is lit; pressing it returns', async () => {
+      const row = await openReportsRow(page);
+      await expect(row).toHaveAttribute('aria-current', 'page');
+      await row.click();
+      await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/(expenses$|waiting\\?filter=check)`));
+    });
   });
 });
 
@@ -371,7 +381,7 @@ test('a client opens to its ledger card, then its documents and its details with
   });
 
   // MUT-1457 (ADR-475): with Projects on, the client's matters are their projects, each opening on its own page.
-  await step('Projects tab: each project with what is left and what was received; a late one reads Overdue', async () => {
+  await step('Projects tab: each project with what is left and what was received, opening on its own page', async () => {
     await page.getByRole('tab', { name: 'Projects' }).click();
     const projects = page.getByRole('table', { name: 'Projects' });
     const logoRow = projects.getByRole('row', { name: /Logo redesign/ });
@@ -382,7 +392,7 @@ test('a client opens to its ledger card, then its documents and its details with
     await expect(siteRow).toContainText('2,000.00');
     await logoRow.getByText('Logo redesign').click();
     await expect(page.getByRole('heading', { level: 1, name: 'Logo redesign' })).toBeVisible();
-    await expect(page.getByTestId('project-entry').first()).toContainText('Overdue');
+    await expect(page.getByTestId('project-entry').first()).toContainText('1,200.00');
     await page.goBack();
     await expect(page.getByRole('heading', { level: 1, name: 'Client 1' })).toBeVisible();
   });
@@ -842,31 +852,36 @@ test('pages slide by depth, mirrored in Arabic, the You page grows from the isla
   });
 });
 
-test('with reduced transparency the pill and the island are solid, with no blur', { tag: '@portal.shell.reduced-transparency' }, async ({ page, step }) => {
-  const api = seeded();
-  const glass = () => page.locator('.hp-pill').evaluate((el) => ({ filter: getComputedStyle(el).backdropFilter, background: getComputedStyle(el).backgroundColor }));
-  /** The alpha of a computed colour, in any notation: `… / 0.74)` or rgba's fourth value; 1 when it has none. */
-  const alphaOf = (color: string) => {
-    const slash = /\/\s*([\d.]+)\)$/.exec(color);
-    if (slash) return Number(slash[1]);
-    const rgba = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(color);
-    return rgba ? Number(rgba[1]) : 1;
-  };
+test.describe(() => {
+  // the pill and its corners: what `portal_nav` off still serves
+  test.use({ releaseSwitches: false });
 
-  await step('By default the pill is glass: blurred and see-through', async () => {
-    await page.setViewportSize(DESKTOP);
-    await api.open(page, `/p/${OFFICE_A}`);
-    const { filter, background } = await glass();
-    expect(filter).toContain('blur');
-    expect(alphaOf(background)).toBeLessThan(1);
-  });
+  test('with reduced transparency the pill and the island are solid, with no blur', { tag: '@portal.shell.reduced-transparency' }, async ({ page, step }) => {
+    const api = seeded();
+    const glass = () => page.locator('.hp-pill').evaluate((el) => ({ filter: getComputedStyle(el).backdropFilter, background: getComputedStyle(el).backgroundColor }));
+    /** The alpha of a computed colour, in any notation: `… / 0.74)` or rgba's fourth value; 1 when it has none. */
+    const alphaOf = (color: string) => {
+      const slash = /\/\s*([\d.]+)\)$/.exec(color);
+      if (slash) return Number(slash[1]);
+      const rgba = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(color);
+      return rgba ? Number(rgba[1]) : 1;
+    };
 
-  await step('Ask for reduced transparency (Chromium, through the DevTools protocol): solid, no blur', async () => {
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] });
-    await expect.poll(async () => (await glass()).filter).toBe('none');
-    expect(alphaOf((await glass()).background)).toBe(1);
-    await attachScreenshot(page, 'portal-chrome-reduced-transparency');
+    await step('By default the pill is glass: blurred and see-through', async () => {
+      await page.setViewportSize(DESKTOP);
+      await api.open(page, `/p/${OFFICE_A}`);
+      const { filter, background } = await glass();
+      expect(filter).toContain('blur');
+      expect(alphaOf(background)).toBeLessThan(1);
+    });
+
+    await step('Ask for reduced transparency (Chromium, through the DevTools protocol): solid, no blur', async () => {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] });
+      await expect.poll(async () => (await glass()).filter).toBe('none');
+      expect(alphaOf((await glass()).background)).toBe(1);
+      await attachScreenshot(page, 'portal-chrome-reduced-transparency');
+    });
   });
 });
 

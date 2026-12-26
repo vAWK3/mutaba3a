@@ -218,18 +218,23 @@ test('The reply mail’s link opens Home with the thread', { tag: '@portal.suppo
   });
 });
 
-test('With the desk off, Help is Guides only and a guide’s Need help? is the support mail', { tag: '@portal.support.desk-off' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
+test.describe(() => {
+  // the desk off: `support` off
+  test.use({ releaseSwitches: false });
 
-  await step('Open You › Help with the desk off', async () => {
-    await api.open(page, HELP, 'ar');
-    await expect(page.getByRole('region', { name: 'الأدلة' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'اطلب المساعدة' })).toHaveCount(0);
-  });
+  test('With the desk off, Help is Guides only and a guide’s Need help? is the support mail', { tag: '@portal.support.desk-off' }, async ({ page, step }) => {
+    const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
 
-  await step('Open a guide', async () => {
-    await page.getByRole('region', { name: 'الأدلة' }).getByRole('button').first().click();
-    await expect(page.getByRole('dialog').getByRole('link', { name: 'تحتاج مساعدة؟' })).toHaveAttribute('href', /^mailto:/);
+    await step('Open You › Help with the desk off', async () => {
+      await api.open(page, HELP, 'ar');
+      await expect(page.getByRole('region', { name: 'الأدلة' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'اطلب المساعدة' })).toHaveCount(0);
+    });
+
+    await step('Open a guide', async () => {
+      await page.getByRole('region', { name: 'الأدلة' }).getByRole('button').first().click();
+      await expect(page.getByRole('dialog').getByRole('link', { name: 'تحتاج مساعدة؟' })).toHaveAttribute('href', /^mailto:/);
+    });
   });
 });
 

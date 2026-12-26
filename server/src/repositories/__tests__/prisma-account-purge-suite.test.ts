@@ -1,6 +1,10 @@
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { PrismaClient } from '@prisma/client';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closureDeadline } from '../../accounts/closure.js';
 import { CARD, harness, noon } from '../../billing/engine/__tests__/harness.js';
 import { PrismaEngineStore } from '../../billing/engine/prisma-store.js';
@@ -9,28 +13,44 @@ import { PrismaLedgerStore } from '../prisma.js';
 /**
  * MUT-2653 (ADR-797) against Postgres: the billing engine's own writes, then the account closure and purge over its rows.
  * A paying account refuses the closure; a stopped one holds the purge until its days end; then the person leaves it.
+ *
+ * In a database of its own: the engine's Postgres test truncates the same `suite_*` tables, and on the shared database
+ * the two files wiped each other's rows.
  */
 const url = process.env.MUTABA3A_TEST_DATABASE_URL;
+const SERVER = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const MIGRATIONS = join(SERVER, 'prisma/migrations');
+const PRISMA = join(SERVER, 'node_modules/.bin/prisma');
 
 if (!url) {
   describe.skip('account purge and the billing engine on Postgres (set MUTABA3A_TEST_DATABASE_URL to run)', () => {
     it('skipped', () => {});
   });
 } else {
-  const db = new PrismaClient({ datasources: { db: { url } } });
-  const store = PrismaLedgerStore.connect(url, { billingEngine: true });
+  const name = `mut2653_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+  const own = new URL(url);
+  own.pathname = `/${name}`;
+  const dbUrl = own.toString();
+  const admin = new PrismaClient({ datasources: { db: { url } } });
+  const db = new PrismaClient({ datasources: { db: { url: dbUrl } } });
+  const store = PrismaLedgerStore.connect(dbUrl, { billingEngine: true });
   const engineStore = new PrismaEngineStore(db);
   const TABLES = ['suite_events', 'suite_answers', 'suite_payments', 'suite_charges', 'suite_documents', 'suite_payer_requests', 'suite_orgs', 'suite_people', 'suite_manager_invites', 'suite_accounts'];
-  const empty = () => db.$executeRawUnsafe(`TRUNCATE ${TABLES.map((t) => `"${t}"`).join(', ')}`);
+  beforeAll(async () => {
+    await admin.$executeRawUnsafe(`CREATE DATABASE "${name}"`);
+    const dirs = readdirSync(MIGRATIONS, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+    const sql = dirs.map((dir) => `BEGIN;\n${readFileSync(join(MIGRATIONS, dir, 'migration.sql'), 'utf8')}\n;\nCOMMIT;`).join('\n');
+    execFileSync(PRISMA, ['db', 'execute', '--stdin', '--url', dbUrl], { input: sql, cwd: SERVER, stdio: ['pipe', 'pipe', 'pipe'] });
+  }, 120_000);
   afterAll(async () => {
-    await empty();
     await db.$disconnect();
     await store.disconnect();
+    await admin.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+    await admin.$disconnect();
   });
 
   describe('closing an account that pays through Barmajiyat (MUT-2653)', () => {
     it('refuses it, waits for a stopped subscription, then leaves bills that name no one', async () => {
-      await empty();
       const unique = randomUUID().slice(0, 8);
       const h = harness('2027-03-10', { store: engineStore, newOrg: randomUUID });
       h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a'] }]));

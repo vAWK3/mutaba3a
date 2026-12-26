@@ -35,8 +35,8 @@
  *
  * The stub (malafat-oauth.mjs) must be running and the API started with MALAFAT_SIGN_IN=true and
  * MALAFAT_ORIGIN_TEMPLATE=http://{slug}.lvh.me:3939; for step 4 also MALAFAT_DELEGATION=true,
- * OAUTH_CLIENT_LOCAL_HTTP=true and OAUTH_DERIVE_KEY. `--portal` is the API's PORTAL_ORIGIN (default: the API's). Run once per fresh database: a second run finds the tenant
- * bound and stops.
+ * OAUTH_CLIENT_LOCAL_HTTP=true and OAUTH_DERIVE_KEY. `--portal` is the API's PORTAL_ORIGIN (default: the API's). Run once per fresh database: a second run finds the firm
+ * there and stops.
  */
 import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -86,6 +86,12 @@ async function hop(url, headers = {}) {
   return new URL(location, url).toString();
 }
 
+/** A run on a database an earlier run seeded: nothing left to make. */
+function seeded(why) {
+  console.log(`[malafat-seed] ${why}: this database is seeded`);
+  process.exit(0);
+}
+
 /** The firm's organization key (Malafat's), kept for the issuing steps. */
 let orgKey = '';
 
@@ -95,17 +101,21 @@ const FIRM_OWNER_EMAIL = 'qa-firm-owner@malafat.qa';
 async function firm() {
   // 409: a seeded database already has the account.
   await call('POST', '/admin/v1/users', { headers: ADMIN, body: { email: FIRM_OWNER_EMAIL, displayName: 'QA Firm Owner', defaultCurrency: CURRENCY, timezone: TIMEZONE, locale: 'ar' }, expect: [201, 409] });
-  const org = await call('POST', '/admin/v1/organizations', { headers: ADMIN, body: { ownerEmail: FIRM_OWNER_EMAIL, name: OFFICE.tenant_name, defaultCurrency: CURRENCY, timezone: TIMEZONE } });
+  let org;
+  try {
+    org = await call('POST', '/admin/v1/organizations', { headers: ADMIN, body: { ownerEmail: FIRM_OWNER_EMAIL, name: OFFICE.tenant_name, defaultCurrency: CURRENCY, timezone: TIMEZONE } });
+  } catch (error) {
+    // MUT-2662: a second run stops here (the firm's slug is taken), before the bind below.
+    if (error.status === 409) seeded(`${OFFICE.tenant_name} exists`);
+    throw error;
+  }
   const organizationId = org.json.id;
   const key = await call('POST', `/admin/v1/organizations/${organizationId}/api-keys`, { headers: ADMIN, body: { name: 'Malafat (QA stub)', scopes: values.issuing ? ['integration:write', 'customers:write', 'projects:write'] : ['integration:write'] } });
   const auth = { authorization: `Bearer ${key.json.secret}` };
   try {
     await call('POST', '/v1/integration/bind', { headers: { ...auth, 'idempotency-key': `qa-bind-${OFFICE.tenant_id}` }, body: { provider: 'MALAFAT', externalTenantId: OFFICE.tenant_id, displayName: OFFICE.tenant_name } });
   } catch (error) {
-    if (error.status === 409) {
-      console.log(`[malafat-seed] ${OFFICE.tenant_id} is already bound: this database is seeded`);
-      process.exit(0);
-    }
+    if (error.status === 409) seeded(`${OFFICE.tenant_id} is already bound`);
     throw error;
   }
   orgKey = key.json.secret;

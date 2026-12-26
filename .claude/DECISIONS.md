@@ -354,7 +354,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-472 | Two handles: the You island is the person, the profile chip is the profile (MUT-1389, epic MUT-1238), 2026-12-07 | With `portal_nav` on, ADR-757 (2026-12-24) narrows the second handle: the name only switches. Partly superseded by ADR-499 (d1 placements: the chip sheet's «Th… | 2026-12-07 |
 | ADR-473 | Issuing is owner or bookkeeper; issuer settings stay with the owner (MUT-1260), 2026-12-07 | Active (Basel, 2026-12-04, MUT-1260). (Cleanup 2026-12-15.) | 2026-12-07 |
 | ADR-474 | A business profile has one tax identity; issuer details mirror it; the ID number is sealed; the accountant edits under /v1/clients; client numbers are the accountant's (MUT-1406, MUT-1407, MUT-1410, epic MUT-1400), 2026-12-08 | Active (Basel's layout pick, 2026-12-08), dark behind `CLIENT_IDENTITY`; d2's mirror overridden by ADR-554 when `ONE_BUSINESS_IDENTITY` is on. (Cleanup 2026-12… | 2026-12-08 |
-| ADR-475 | Projects replace expense groups and matters: one Project, the customer optional, figures per currency (MUT-1456, epic MUT-1404; overrides ADR-094 and ADR-095, amends ADR-218, ADR-021 and ADR-034), 2026-12-08 |  | 2026-12-08 |
+| ADR-475 | Projects replace expense groups and matters: one Project, the customer optional, figures per currency (MUT-1456, epic MUT-1404; overrides ADR-094 and ADR-095, amends ADR-218, ADR-021 and ADR-034), 2026-12-08 | The "one Project" part is overridden by ADR-793 (MUT-2612): Malafat's matters have their own place and are not projects. Built behind `PROJECTS_V2`, which is o… | 2026-12-08 |
 | ADR-476 | Support mail names a reply-by time and never the person's text; alerts carry no text; the sweep claims before it sends (MUT-1374, epic MUT-1238), 2026-12-08 | Active; acknowledgements and P1 alerts amended by ADR-484 d2-d3. (Cleanup 2026-12-15.) | 2026-12-08 |
 | ADR-477 | Reply by email joins a thread only by token and a matching sender; the desk's mail rides the receipts door (MUT-1242, epic MUT-1238), 2026-12-08 | Partly superseded by ADR-484 d1-d2 (a sender must authenticate; d4's «no DMARC check» is reversed). The rest Active. (Cleanup 2026-12-15.) | 2026-12-08 |
 | ADR-478 | Support numbers are counts over local days; active = a usage payer; staff cost is 10 minutes a reply until time tracking (MUT-1246, epic MUT-1238), 2026-12-08 | Active. (Cleanup 2026-12-15.) | 2026-12-08 |
@@ -536,8 +536,8 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-749 | Events are expense groups, beside projects (MUT-2470, epic MUT-1462; overrides ADR-475 d7 and the 410 of d8; ADR-094 and ADR-095 back in force), 2026-12-24 | Accepted (Basel, 2026-12-24). Server and local store built (MUT-2470); the portal (MUT-2472) and the phone (MUT-2473) wait for the layout pick. | 2026-12-24 |
 | ADR-750 | On the phone Personal is You, the person, and profiles are only businesses; goals lead personal finance, and all of it is free (MUT-2445, MUT-2446, MUT-2447; amends ADR-638, ADR-722, ADR-726, ADR-743 and ADR-748), 2026-12-24 | Accepted (Basel, 2026-12-24). Layout picked from three wireframes ("A with B's road"). Not built. Number re-checked at merge. | 2026-12-24 |
 | ADR-751 | The sign-in lockout is counted in Upstash, so it holds across instances; an outage falls back to each instance's own count (MUT-1898, epic MUT-804; replaces ADR-697 "not built" point 1, builds on ADR-550), 2026-12-24 | Accepted (technical, MUT-1898). The number is re-checked at merge. | 2026-12-24 |
-| ADR-752 | Before a production migration: a backup, a dry run on a throwaway clone, and a named release for destructive SQL (MUT-543; web release standard WM-1, WM-3, WM-4), 2026-12-24 |  | 2026-12-24 |
-| ADR-753 | On-demand database backups are deleted at 13 days by a daily job with its own identity (MUT-2476, epic MUT-804; amends ADR-752 point 6), 2026-12-24 |  | 2026-12-24 |
+| ADR-752 | Before a production migration: a backup, a dry run on a throwaway clone, and a named release for destructive SQL (MUT-543; web release standard WM-1, WM-3, WM-4), 2026-12-24 | Active. | 2026-12-24 |
+| ADR-753 | On-demand database backups are deleted at 13 days by a daily job with its own identity (MUT-2476, epic MUT-804; amends ADR-752 point 6), 2026-12-24 | Active. Basel, 2026-12-24: "production backups deleted after 14 days definitely". | 2026-12-24 |
 | ADR-754 | An accountant's document search reuses the desk's access rule, matches numbers exactly and folds names in SQL (MUT-1837, epic MUT-1540), 2026-12-24 | Accepted (technical, MUT-1837). The number is re-checked at merge. | 2026-12-24 |
 | ADR-755 | Makhzan is a connected app that may only ask what a business has (MUT-1843, epic MUT-1840; builds on ADR-518 and ADR-519), 2026-12-24 | Accepted (technical, MUT-1843). The number is re-checked at merge. | 2026-12-24 |
 | ADR-756 | The portal needs an account: no records in the browser, and a sign-out ends on the website (MUT-2544, MUT-2548; overrides ADR-097, ADR-100 and ADR-230), 2026-12-24 | Accepted. Basel, 2026-12-24: the portal does not work without an account; remove everything related to local mode; Sign out signs out completely and goes to th… | 2026-12-24 |
@@ -579,6 +579,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-795 | One team, many apps: the mirror removes only its own rows, and the team can only take access away (BAR-46, MUT-1893; builds on ADR-711 d3, d10 and ADR-719), 2026-12-26 | Accepted. | 2026-12-26 |
 | ADR-796 | Personal money in is a kind on the entry and a monthly question; nothing records itself (MUT-2622, 2026-12-26) | Accepted. | 2026-12-26 |
 | ADR-797 | Closing an MTB3A account deletes the person from the billing engine and keeps the bills; a payer hands over first (MUT-2653, 2026-12-26) | Accepted. One case is open: a billing account that also serves another app. | 2026-12-26 |
+| ADR-798 | On a Malafat firm, only the firm's creator changes what documents print from an MTB3A session (MUT-2647, 2026-12-26) | Accepted (applies Basel's MUT-2611 rule of 2026-12-25 and `PUT /v1/issuer`'s refusal to the tax details route). The accountant's door is not decided here. | 2026-12-26 |
 <!-- index:end -->
 
 ---
@@ -13908,3 +13909,13 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - The MTB3A tax invoice to the payer (not built, MUT-2183) must copy the bill-to onto the invoice (ADR-786), or anonymizing the account would blank it.
 - A past payer's legal name stays on an account handed to someone else until its new owner edits it.
 - Before `BILLING_ENGINE` is turned on: the other-app case decided, and the phone's close-account screen wording for the new refusal.
+
+## ADR-798: On a Malafat firm, only the firm's creator changes what documents print from an MTB3A session (MUT-2647, 2026-12-26)
+
+**Status:** Accepted (applies Basel's MUT-2611 rule of 2026-12-25 and `PUT /v1/issuer`'s refusal to the tax details route). The accountant's door is not decided here.
+
+**Context.** `PUT /v1/issuer` refuses a session that changes the legal name, dealer type or number on a Malafat-managed firm (MUT-1883). `PUT /v1/profiles/{id}/tax-identity` wrote them and copied them onto the same details, from any owner, every Malafat partner included.
+
+**Decision.** On a managed firm that route refuses a change of `legalName`, `businessType`, `companyNumber`, `vatFileNumber` or `idNumber` (409 `MANAGED_IN_MALAFAT`, `details.field`) from anyone but the creator, or on a firm nobody created its named owner (ADR-792). Nothing is written. The other fields save as before. The creator's change still prints (ADR-557: one record, which connected apps re-read). Malafat's own writes are unchanged.
+
+**Consequences.** A firm with no creator and no named owner yet (before `owners:assign` runs) takes no such change from a partner's session; Malafat still writes it. The portal shows its general save error to a refused partner.
