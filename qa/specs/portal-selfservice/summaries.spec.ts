@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from '../../support/qa';
+import { firmOwner } from '../../support/firmOwner';
 import { liveState } from '../../support/selfService';
 
 /**
@@ -28,7 +29,7 @@ interface Firm {
 async function firmWithKey(request: APIRequestContext): Promise<Firm> {
   const { origin, adminToken } = liveState();
   const admin = { 'x-admin-token': adminToken };
-  const org = await request.post(`${origin}/admin/v1/organizations`, { headers: admin, data: { name: `QA Summaries ${randomUUID().slice(0, 8)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' } });
+  const org = await request.post(`${origin}/admin/v1/organizations`, { headers: admin, data: { ownerEmail: await firmOwner(origin, adminToken), name: `QA Summaries ${randomUUID().slice(0, 8)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' } });
   expect(org.status(), await org.text()).toBe(201);
   const orgId = ((await org.json()) as { id: string }).id;
   const key = await request.post(`${origin}/admin/v1/organizations/${orgId}/api-keys`, { headers: admin, data: { name: 'Malafat', scopes: ['customers:write', 'projects:write', 'agreements:read', 'agreements:write', 'payments:read', 'payments:write', 'summaries:read'] } });
