@@ -1,3 +1,8 @@
+## 2026-12-26 - Firms with a named owner get a shared team (BAR-46)
+- Why: the team copy took only businesses a person created, so Sader Law Firm, F.M. Tour Guide and Delivery had none.
+- Changed: a firm nobody created is copied once its named owner has linked their Barmajiyat account; `team:copy-back` accepts it. Firms nobody has joined stay out.
+- Files: server/src/scripts/team-backfill/{plan,copy-back}.ts, their tests, ADR-795 d8, docs/operations/before-release.md.
+
 ## 2026-12-26 - QA: a second Malafat seed run says it is seeded (MUT-2662)
 - Why: it stopped on the firm's slug 409 before reaching the "seeded" exit.
 - Changed: that 409 is read as seeded, exit 0.
