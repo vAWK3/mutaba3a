@@ -10,7 +10,7 @@ import { teamRoleOf } from '../../identity/team-roles.js';
  *
  * The owner is the person who created the business, else a firm's named owner (MUT-2651), else its first partner by id.
  * A firm nobody created has no stored profile type (`organizations_owner_type_check`), so it is not planned today and the
- * last two never apply: adding those firms to the mirror is a decision of its own (ADR-795 d8).
+ * last two never apply: adding those firms to the mirror is a decision of its own (ADR-796 d8).
  *
  * A member's team id is the person's Identity uid once linked, else their MTB3A user id (`memberRef`, "until claimed").
  * A live invitation seeds an INVITED row under an opaque id (`invite:` + a hash), so no email leaves MTB3A.

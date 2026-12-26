@@ -1,5 +1,5 @@
 import { ApiError } from '../errors.js';
-import { REGULAR_ITEM_ENDPOINTS } from '../regular-items/access.js';
+import { REGULAR_ITEM_ENDPOINTS, YEAR_OUTLOOK_ENDPOINTS } from '../regular-items/access.js';
 
 /**
  * MUT-2456 (ADR-750 d6): goals belong to a person, so these routes name no profile: they act on the caller's own You.
@@ -19,5 +19,5 @@ export const SAVINGS_GOAL_ENDPOINTS: ReadonlySet<string> = new Set([
 
 /** authenticate()'s answer for a credential that is not a person's own session: the 404 of a route that isn't there. */
 export function savingsGoalRefusal(endpoint: string | null): ApiError | null {
-  return endpoint && (SAVINGS_GOAL_ENDPOINTS.has(endpoint) || REGULAR_ITEM_ENDPOINTS.has(endpoint)) ? new ApiError('NOT_FOUND', 'Not found') : null;
+  return endpoint && (SAVINGS_GOAL_ENDPOINTS.has(endpoint) || REGULAR_ITEM_ENDPOINTS.has(endpoint) || YEAR_OUTLOOK_ENDPOINTS.has(endpoint)) ? new ApiError('NOT_FOUND', 'Not found') : null;
 }

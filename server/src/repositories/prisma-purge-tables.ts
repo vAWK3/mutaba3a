@@ -204,6 +204,8 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-2456: goals and the money set aside (also ON DELETE CASCADE).
   'savings_goal_entries',
   'savings_goals',
+  // MUT-2622: the months answered of a regular amount, before the items they belong to.
+  'regular_months',
   // MUT-2462: what is regular, and the suggestions put away (also ON DELETE CASCADE).
   'regular_items',
   'regular_dismissals',

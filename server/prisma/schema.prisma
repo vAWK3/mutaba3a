@@ -309,6 +309,7 @@ model Organization {
   savingsGoals          SavingsGoal[]
   savingsGoalEntries    SavingsGoalEntry[]
   regularItems          RegularItem[]
+  regularMonths  RegularMonth[]
   regularDismissals     RegularDismissal[]
   businessTeam          BusinessTeam?
   ownWithdrawals        OwnWithdrawal[]
@@ -1900,6 +1901,10 @@ model Payment {
   withheldMinor      BigInt          @default(0)
   /// MUT-1322: the percent chosen, in basis points (500 = 5%); null when none, or an amount was typed.
   withholdingRateBp  Int?
+  /// MUT-2622 (ADR-795): what money in on a person's own You is (MONEY_KINDS) and who it came from. Null on every
+  /// business row and every earlier one; additive, so no amount or total reads them.
+  moneyKind          String?         @db.VarChar(16)
+  payer              String?         @db.VarChar(80)
 
   allocations PaymentAllocation[]
   /// MUT-1443 (ADR-493): its cheque's details, when the method is CHEQUE and they were given.
@@ -7867,12 +7872,43 @@ model RegularItem {
   customerId     String?      @db.Uuid
   /// The suggestion it was added from.
   suggestionKey  String?      @db.VarChar(120)
+  /// MUT-2622: money in asked about month by month. Null on what was added for Your year alone.
+  moneyKind      String?      @db.VarChar(16)
+  /// MUT-2622: 1..31, 31 being the last day; a shorter month's last day answers 29 and 30 too.
+  payDay         Int?         @db.SmallInt
+  /// MUT-2622: the person's own business it is paid from, so a confirmed month is one Pay yourself record.
+  businessId     String?      @db.Uuid
   version        Int          @default(1)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
+  months         RegularMonth[]
 
   @@unique([organizationId, suggestionKey])
   @@map("regular_items")
+}
+
+/// MUT-2622 (ADR-795): the person's answer for one month of a regular amount. One row per item and month, claimed before
+/// any money is written, so a month never makes money twice.
+model RegularMonth {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  itemId         String       @db.Uuid
+  item           RegularItem  @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  /// YYYY-MM.
+  month          String       @db.VarChar(7)
+  /// RECEIVED or NOT_RECEIVED.
+  state          String       @db.VarChar(12)
+  /// The money that answers it. Plain ids: one undone elsewhere answers nothing. Null while it is being written.
+  paymentId      String?      @db.Uuid
+  withdrawalId   String?      @db.Uuid
+  /// The answer wrote that money (Undo takes it back); false when it linked money already recorded.
+  madeMoney      Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  @@unique([itemId, month])
+  @@index([organizationId, month])
+  @@map("regular_months")
 }
 
 /// MUT-2462: a suggestion the person put away.

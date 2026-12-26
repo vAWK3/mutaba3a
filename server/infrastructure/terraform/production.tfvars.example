@@ -88,6 +88,7 @@ live_label          = false
 # page_layout = false            # MUT-2298 (epic MUT-2105, ADR-700): the page layout is editable (needs document_look_v2); on with the portal (MUT-2107) and phone (MUT-2300) editors
 # one_profile = false            # MUT-2314 (epic MUT-2310, ADR-726): the phone's one current profile; on only with the phone build that has MUT-2313
 # personal_you = false           # MUT-2449 (epic MUT-2445, ADR-750): the built-in Personal is You; on only with the phone build that has MUT-2450
+# money_in = false               # MUT-2622 (ADR-795): personal money in; needs migration mut2622
 # your_year = false              # MUT-2462 (epic MUT-2447, ADR-777): Your year; needs migration mut2462; on only with a client that has it
 # savings_goals = false          # MUT-2456 (epic MUT-2446, ADR-750): a person's goals; needs migrations mut2456 and mut2458; on only with the phone build that has MUT-2457 and MUT-2458
 # own_withdrawals = false        # MUT-2452 (epic MUT-2445, ADR-750): Pay yourself; needs migration mut2452 and client_identity; on only with the phone build that has MUT-2453
@@ -165,7 +166,7 @@ books_reconcile_enabled = true # MUT-1804 (ADR-636): Books check R18-R21 and To 
 # Stays false until Basel puts the new screens (portal MUT-2319, phone MUT-2320) in a release.
 email_first_sign_in = false
 
-# The Barmajiyat Team service (BAR-46, ADR-795; docs/operations/before-release.md). The three switches below stay false until Basel
+# The Barmajiyat Team service (BAR-46, ADR-796; docs/operations/before-release.md). The three switches below stay false until Basel
 # turns one on; a plan refuses one without what it needs. The secret is the id of an existing Secret Manager secret, never a value.
 # team_service_url        = "https://team.example.com"
 # team_service_secret     = "mutaba3a-api-team-service-secret"

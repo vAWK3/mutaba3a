@@ -4,6 +4,7 @@ import { monthOf, type IsoDate } from '../dates.js';
 import { presetKeyForName } from '../expenses/presets.js';
 import { paidToYouByMonth } from '../own-withdrawals/income.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
+import { readMonths } from './months.js';
 import { suggestRegular, type RegularFacts } from './rules.js';
 
 /** The same income or cost, however it was added. */
@@ -25,5 +26,6 @@ export async function readRegular(store: LedgerStore, you: Organization, userId:
   /** Added or put away. */
   const gone = new Set([...dismissed, ...items.flatMap((i) => (i.suggestionKey === null ? [] : [i.suggestionKey]))]);
   const suggestions = suggestRegular({ currentMonth: month, ...money, paidToYou, presetKeyOf: (id) => presetKeyForName(typed.get(id) ?? '') }).filter((s) => !gone.has(s.key) && !items.some((i) => sameThing(i, s)));
-  return { month, items, suggestions, gone, categories, logged: { ...money, paidToYou } };
+  const { answers, questions } = await readMonths(store, you, userId, items, today);
+  return { month, items, suggestions, gone, categories, questions, logged: { ...money, paidToYou, answers } };
 }

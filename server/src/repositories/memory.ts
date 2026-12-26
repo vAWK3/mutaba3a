@@ -23,7 +23,7 @@ import { memoryRegularItems } from './memory-regular-items.js';
 import { memoryBudgets, type BudgetMaps, type BudgetSettingsRecord } from './memory-budgets.js';
 import { withoutYouNote } from '../own-withdrawals/note.js';
 import { CURRENT_STORE_SNAPSHOT_VERSION } from '../records-file/format.js';
-import type { OwnWithdrawalRecord, OwnWithdrawalRepository, RegularItemRecord, RegularItemRepository, SavingsGoalEntryRecord, SavingsGoalRecord, SavingsGoalRepository } from './ports.js';
+import type { OwnWithdrawalRecord, OwnWithdrawalRepository, RegularItemRecord, RegularItemRepository, RegularMonthRecord, SavingsGoalEntryRecord, SavingsGoalRecord, SavingsGoalRepository } from './ports.js';
 import type { BudgetLineChangeRecord, BudgetLineRecord, BudgetRecord, BudgetRepository } from './ports.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
@@ -558,6 +558,8 @@ export interface LocalSnapshotMaps {
   savingsGoals: Map<string, SavingsGoalRecord>;
   savingsGoalEntries: Map<string, SavingsGoalEntryRecord>;
   regularItems: Map<string, RegularItemRecord>;
+  /** MUT-2622 (format 53): the months answered. */
+  regularMonths: Map<string, RegularMonthRecord>;
   /** MUT-2452 (format 49): what the person took from their businesses. */
   ownWithdrawals: Map<string, OwnWithdrawalRecord>;
 }
@@ -5698,6 +5700,8 @@ export class MemoryLedgerStore implements LedgerStore {
       return (await this.attachments.setKey(created.organizationId, created.id, storageKey(created.organizationId, created.id))) ?? created;
     },
     completePaper: (organizationId, id, at, generation) => this.attachments.complete(organizationId, id, at, generation),
+    createOwnEntryFile: async (input, at) => (this.pays.get(input.paymentId ?? '')?.organizationId === input.organizationId ? this.attachments.createPaper(input, at) : null),
+    completeOwnEntryFile: (organizationId, id, at, generation) => this.attachments.complete(organizationId, id, at, generation),
     listUnplaced: async (organizationId, limit) =>
       [...this.files.values()]
         .filter((f) => this.isUnplaced(f, organizationId))
@@ -5926,7 +5930,8 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-2462 (ADR-777): what is regular; the snapshot holds the items. */
   private readonly regularItemRows = new Map<string, RegularItemRecord>();
   private readonly regularDismissedRows = new Map<string, { organizationId: string; key: string }>();
-  readonly regularItems: RegularItemRepository = memoryRegularItems(this.regularItemRows, this.regularDismissedRows);
+  private readonly regularMonthRows = new Map<string, RegularMonthRecord>();
+  readonly regularItems: RegularItemRepository = memoryRegularItems(this.regularItemRows, this.regularDismissedRows, this.regularMonthRows);
   /** MUT-2007: saved items, newest-used first. */
   private readonly savedItemRows = new Map<string, SavedItemRecord>();
   readonly savedItems: SavedItemRepository = {
@@ -7171,7 +7176,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (payment.status !== 'POSTED') throw new StateConflict('payment', 'PAYMENT_NOT_POSTED');
       if (payment.version !== expectedVersion) throw new StateConflict('payment', 'PREVIEW_STALE');
       if (this.hasRefundSource(paymentId)) throw new StateConflict('payment', 'PAYMENT_HAS_REFUND');
-      const input: CreatePaymentInput = { ...replacement, replacesPaymentId: paymentId };
+      // MUT-2622: what the money is and who it came from stay with its correction.
+      const input: CreatePaymentInput = { ...replacement, ...(payment.moneyKind ? { moneyKind: payment.moneyKind } : {}), ...(payment.payer ? { payer: payment.payer } : {}), replacesPaymentId: paymentId };
       this.assertPaymentRefs(input);
       this.assertCapacity(organizationId, input.allocations, this.releasedBy(paymentId));
       this.assertOpenMonths(organizationId, [payment.receivedOn, input.receivedOn]);
@@ -7183,6 +7189,12 @@ export class MemoryLedgerStore implements LedgerStore {
       return { reversed: { ...payment }, ...created };
     },
     findByClientRequestKey: async (organizationId, clientRequestKey) => clone([...this.pays.values()].find((p) => p.organizationId === organizationId && p.clientRequestKey === clientRequestKey)),
+    describe: async (organizationId, paymentId, patch, at) => {
+      const p = this.pays.get(paymentId);
+      if (!p || p.organizationId !== organizationId || p.status !== 'POSTED') return null;
+      Object.assign(p, patch, { version: p.version + 1, updatedAt: at });
+      return { ...p };
+    },
     statementIncomeWithoutInvoice: async (organizationId, limit) =>
       [...this.pays.values()]
         .filter(
@@ -10748,7 +10760,7 @@ export class MemoryLedgerStore implements LedgerStore {
       this.contactImportMap,
       this.budgetMaps.budgets, this.budgetMaps.budgetLines, this.budgetMaps.budgetLineChanges, this.budgetMaps.budgetSettings,
       this.savingsGoalMaps.savingsGoals, this.savingsGoalMaps.savingsGoalEntries, this.ownWithdrawalRows,
-      this.regularItemRows, this.regularDismissedRows,
+      this.regularItemRows, this.regularDismissedRows, this.regularMonthRows,
     ];
     // MUT-1515: a transfer to a deleted profile goes with it (ON DELETE CASCADE).
     for (const [id, l] of this.budgetMaps.budgetLines) if (l.transferProfileId && deleted.has(l.transferProfileId)) this.budgetMaps.budgetLines.delete(id);
@@ -11493,7 +11505,7 @@ export class MemoryLedgerStore implements LedgerStore {
       pays: m.pays, allocs: liveAllocations(m.allocs), credits: m.credits, counters: m.counters, props: m.props, exps: m.exps, expCats: m.expCats, expReceipts: m.expReceipts,
       convs: m.convs, expGroups: m.expGroups, groupMarks: m.groupMarks, groupProjects: m.groupProjects, vendors: m.vendors, vendorNames: m.vendorNames, refunds: m.refunds,
       paymentAccounts: m.paymentAccounts, cheques: m.cheques, budgets: m.budgets, budgetLines: m.budgetLines, budgetLineChanges: m.budgetLineChanges, budgetSettings: m.budgetSettings,
-      savingsGoals: m.savingsGoals, savingsGoalEntries: m.savingsGoalEntries, ownWithdrawals: m.ownWithdrawals, regularItems: m.regularItems,
+      savingsGoals: m.savingsGoals, savingsGoalEntries: m.savingsGoalEntries, ownWithdrawals: m.ownWithdrawals, regularItems: m.regularItems, regularMonths: m.regularMonths,
     };
   }
 
@@ -11847,6 +11859,7 @@ export class MemoryLedgerStore implements LedgerStore {
         ...this.savingsGoalMaps,
         ownWithdrawals: this.ownWithdrawalRows,
         regularItems: this.regularItemRows,
+        regularMonths: this.regularMonthRows,
         inbox: this.inbox,
         vendors: this.vendorMap,
         vendorNames: this.vendorNames,
@@ -11902,6 +11915,7 @@ export class MemoryLedgerStore implements LedgerStore {
     replaceMap(this.savingsGoalMaps.savingsGoals, maps.savingsGoals);
     replaceMap(this.savingsGoalMaps.savingsGoalEntries, maps.savingsGoalEntries);
     replaceMap(this.regularItemRows, maps.regularItems);
+    replaceMap(this.regularMonthRows, maps.regularMonths);
     replaceMap(this.ownWithdrawalRows, maps.ownWithdrawals);
     replaceMap(this.inbox, maps.inbox);
     replaceMap(this.vendorMap, maps.vendors);

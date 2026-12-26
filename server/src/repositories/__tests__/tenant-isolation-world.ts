@@ -185,6 +185,7 @@ export async function seedWorld(store: LedgerStore) {
   const goalOf = (name: string) => ({ name, kind: 'TRIP' as const, currency: 'ILS', targetMinor: 700_000n, openingMinor: 1_000n, targetDate: '2027-08-15', monthlyMinor: null, planFrom: '2026-12' });
   const goal = await store.savingsGoals.create(A, goalOf(MARK), at(1));
   const regularItem = must(await store.regularItems.create(A, { kind: 'COST', name: MARK, currency: 'ILS', amountMinor: 100n, upToMinor: null, intervalMonths: 1, startMonth: '2026-12', endMonth: null, categoryId: null, vendorId: null, customerId: null, suggestionKey: null }, at(1)), 'created').record;
+  const regularMonth = (await store.regularItems.claimMonth(A, regularItem.id, '2026-12', 'NOT_RECEIVED', at(1)))!.record;
   await store.regularItems.setDismissed(A, 'yearly:car', true, at(1));
   const goalEntry = must(await store.savingsGoals.addEntry(A, goal.id, { kind: 'MONTH', amountMinor: 45_000n, occurredOn: TODAY, original: null }, at(2)), 'added').entry;
   const boughtGoal = must(await store.savingsGoals.buy(A, (await store.savingsGoals.create(A, goalOf(MARK), at(2))).id, 1, { expenseId: expense.id, rate: null }, at(3)), 'updated').record;
@@ -258,7 +259,7 @@ export async function seedWorld(store: LedgerStore) {
     customer, emptyCustomer, project, emptyProject, proposed, archivedProject, category, vendor, unusedVendor, account, agreement, installments, owed, invoiceable, partPaid, credited, writtenOff,
     allocated, unallocated: allocatedLater.payment, captured, anonymous, byCheque, bareCheque, chequeIn, bounced, chequeOut, chequeExpense, chequeIntake, replaced,
     expense, bareExpense, waivedExpense, filedReceipt, looseReceipt, pendingReceipt, pendingOnExpense, batchId, bill, unpaidBill, billReceipt, billPayment, supplierCredit: (await store.supplierCredits.getById(A, supplierCredit.view.credit.id))!, creditNote, looseCreditNote, external, glSpare,
-    attachment, conversion, group, budget: budget.budget, lines: budget.lines, goal, goalEntry, regularItem, boughtGoal, withdrawal, readId, statementConfirm, invoice, quote, spareQuote, paymentRequest, note, receiptDoc, saved, books, glAccounts, entry, run, finding: foundFinding!,
+    attachment, conversion, group, budget: budget.budget, lines: budget.lines, goal, goalEntry, regularItem, boughtGoal, withdrawal, regularMonth, readId, statementConfirm, invoice, quote, spareQuote, paymentRequest, note, receiptDoc, saved, books, glAccounts, entry, run, finding: foundFinding!,
     bCustomer, bProject, bVendor, bPayment, bExpense, bReceipt, bBill,
   };
 }

@@ -589,8 +589,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.297.0': '25b805f6bae7fbabeefe040311145e0276d68d15e9870e6733aa152c0d0f382f',
   // MUT-2658: matters_opened.filter says to_collect (it was to-collect, which no contract value may be). The phone's fixture and matter_rules.dart follow (MUT-2613's ticket).
   '2.298.0': '7119c8ff107570361dfd5f3b55aac1c445e573e43751e2a1d4c4e28f4b60aedb',
+  // MUT-2622: money_in_saved and regular_month_answered (portal, ios, android).
+  '2.299.0': 'ecb6737e8aff4f4f26e0e6c5e110d112f31a7a2df13b88488e766e46179a0315',
   // BAR-46: serverEvents team_invite_accepted (no properties); no client sends it.
-  '2.299.0': 'd5aef8cca7c38234934f20aaee251708546a366f9eb7c27ff1d8815f3b96bb2a',
+  '2.300.0': 'e3b5ee79af5979979cb8d7767328e88f35637f0024edc49ec4ac90efdf7f9dba',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1065,6 +1067,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       invoicing_identity_shown: ['portal', 'ios', 'android'],
       // MUT-1957 (contract 2.154.0): the result card after money is recorded.
       money_next_step_shown: ['portal', 'ios', 'android'],
+      // MUT-2622: personal money in.
+      money_in_saved: ['portal', 'ios', 'android'],
+      regular_month_answered: ['portal', 'ios', 'android'],
       money_next_step_acted: ['portal', 'ios', 'android'],
       // MUT-2069 (contract 2.164.0): layout C's document-first lists, their bucket rows and the To pay offer.
       money_list_viewed: ['portal', 'ios', 'android'],
