@@ -1,3 +1,8 @@
+## 2026-12-26 - `matters_opened` names its chip in snake_case (MUT-2658)
+- Why: the contract listed `to-collect`, which its own rule refuses, and two tests were red on main.
+- Changed: the value is `to_collect` in events.json (2.298.0) and in what the portal sends; the address keeps `to-collect`. `matter_created` and `matters_opened` added to the reviewed event list. The phone still sends `to-collect`.
+- Files: docs/analytics/events.json, src/hosted/pages/views/MattersPage.tsx and its test, scripts/__tests__/analytics-taxonomy.test.ts.
+
 ## 2026-12-26 - An accountant reads a client's matters, without the Malafat link (MUT-2657)
 - Why: `GET /v1/matters` (MUT-2612) answered an accountant but was on no reviewed allowlist. Everything it shows they already read as projects, summaries, payments and receipted expenses; the one new thing was the link into the firm's Malafat.
 - Changed: the route is on the accountant allowlist; `url` is null for an accountant. API 1.630.0-mut2657. The tenant isolation fixture now holds a matter and a matter link, so three matter probes prove something (they were red).
