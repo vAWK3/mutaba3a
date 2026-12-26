@@ -35,6 +35,9 @@ import { InvoicesBody } from '../views/InvoicesPage';
 import { useIncomeListViewed } from '../../analytics/moneyLists';
 import { IncomeHeaderActions } from './IncomeHeaderActions';
 import { IncomeListPage } from './IncomeListPage';
+import { MoneyInPage } from './MoneyInPage';
+import { MoneyInTabs } from './MoneyInTabs';
+import { useMoneyInOn } from '../../data/moneyIn';
 import { useIncomePlace } from './incomePlace';
 import { IncomeStateFilter } from './IncomeStateFilter';
 import { IncomeViewSwitch } from './IncomeViewSwitch';
@@ -53,14 +56,20 @@ interface IncomePageProps {
 /** MUT-2539: with `portal_nav`, a business that issues here has one list with states and filters; To review's old address keeps its own way. */
 export function IncomePage(props: IncomePageProps) {
   const place = useIncomePlace(useIncomeViewFacts());
+  const moneyIn = useMoneyInOn(useProfile());
+  // MUT-2622: on You the page is Money in; what is owed to the person keeps today's list at `?view=owed`.
+  if (moneyIn && asksForMoneyIn(props.search)) return <MoneyInPage {...props} />;
   return place && props.search.state !== 'to-review' ? <IncomeListPage {...props} /> : <IncomeViewsPage {...props} />;
 }
+
+const asksForMoneyIn = ({ view, late, status, state }: IncomePageSearch): boolean => state !== 'to-review' && (view === 'received' || (view === undefined && !late && status !== 'OPEN'));
 
 function IncomeViewsPage({ search, setSearch }: IncomePageProps) {
   const profile = useProfile();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const facts = useIncomeViewFacts();
+  const moneyIn = useMoneyInOn(profile);
   const layoutC = facts.documents === true;
   // MUT-2073 (ADR-603): a business profile's Income opens on Documents; a bare address is All, `?view=owed` (an old link) To collect.
   const requested: IncomeView = search.view ?? (layoutC ? 'documents' : 'owed');
@@ -71,7 +80,7 @@ function IncomeViewsPage({ search, setSearch }: IncomePageProps) {
   const { filters: listSearch, drawer } = splitIncomeDrawer(search);
   const { view: _view, late: _late, ...filters } = listSearch; // eslint-disable-line @typescript-eslint/no-unused-vars
   // Every write to the URL keeps the view; the shell's keys travel with `setSearch` itself.
-  const go = (next: IncomePageSearch) => setSearch({ ...(view === 'owed' ? {} : { view }), ...next });
+  const go = (next: IncomePageSearch) => setSearch({ ...(view === 'owed' && !moneyIn ? {} : { view }), ...next });
   // MUT-361: nothing to add, settle or re-date on a read-only profile.
   const { writable } = useWriteGate();
   const writeOffOn = useWriteOffOn();
@@ -109,13 +118,15 @@ function IncomeViewsPage({ search, setSearch }: IncomePageProps) {
   if (waitsElsewhere) return <Navigate to={`/p/${profile.id}/waiting`} search={{ filter: 'check', view: 'income', ...(search.item ? { item: search.item } : {}) } as never} replace />;
   return (
     <>
-      <PageHeader help={view === 'owed' ? 'owed' : 'income'} title={t('hosted.destinations.income')}>
+      <PageHeader help={view === 'owed' ? 'owed' : 'income'} title={t(moneyIn ? 'hosted.moneyIn.title' : 'hosted.destinations.income')}>
         <IncomeHeaderActions canIssue={canIssue} onIssue={() => setIssuing(true)} onRecord={kinds.length > 0 ? openAdd : undefined} />
       </PageHeader>
       {layoutC ? (
         <IncomeStateFilter active={view === 'to-issue' ? 'to-issue' : toReview ? 'to-review' : docState} setSearch={setSearch}>
           {undocumented.offered && <ShowUndocumentedSwitch on={undocumented.on} onChange={undocumented.set} />}
         </IncomeStateFilter>
+      ) : moneyIn && view === 'owed' ? (
+        <MoneyInTabs active="owed" />
       ) : (
         <IncomeViewSwitch active={view} />
       )}

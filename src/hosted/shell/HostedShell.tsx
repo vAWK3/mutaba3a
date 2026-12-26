@@ -15,6 +15,7 @@ import { billingGateOf } from '../data/trialPrompt';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
 import { officeOf } from '../pages/client-books/managerRules';
 import { useMe } from '../session/me';
+import { useMoneyInOn } from '../data/moneyIn';
 import { AccountDrawers } from './AccountDrawers';
 import { destinationOf, destinationPath } from './destinations';
 import { destinationsFor } from '../data/roleAccess';
@@ -122,6 +123,8 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   const tp = useTp();
   // MUT-2542: the sidebar carries its own count, so the dot is not read there
   const waitingOn = useWaitingOn();
+  // MUT-2622: You's Income reads Money in.
+  const moneyIn = useMoneyInOn(profile);
   const waiting = useReviewWaiting(profile?.id, waitingOn || lit === 'home' || pathname.endsWith('/review'));
   // MUT-361: a LOCKED profile has one page (ProfileLayout's LockedScreen), so no sections to move between.
   const sections = profile !== null && billingGateOf(me, profile) !== 'locked';
@@ -181,7 +184,7 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
                           <HomeIcon size={18} />
                         </span>
                       )}
-                      <span className="hp-tab-label">{t(`hosted.destinations.${destination.key}`)}</span>
+                      <span className="hp-tab-label">{t(moneyIn && destination.key === 'income' ? 'hosted.moneyIn.title' : `hosted.destinations.${destination.key}`)}</span>
                       {destination.key === 'home' && <span className="hp-home-dot" data-on={waiting > 0 ? 'true' : 'false'} aria-hidden="true" />}
                     </Link>
                   ))}

@@ -2069,6 +2069,26 @@ export const api = {
     request<CreditResponse>('POST', `/v1/receivables/${encodeURIComponent(receivableId)}/credits`, { profileId, body, idempotencyKey }),
   receivableCredits: (profileId: string, receivableId: string) =>
     request<CreditsResponse>('GET', `/v1/receivables/${encodeURIComponent(receivableId)}/credits`, { profileId }),
+  // MUT-2622 (ADR-795): money in on You: the regular amounts, each month's answer, and a salary's payslip.
+  regularItems: (profileId: string, signal?: AbortSignal) => request<Schemas['RegularItems']>('GET', '/v1/regular-items', { profileId, signal }),
+  addRegularItem: (profileId: string, body: Schemas['NewRegularItem'], idempotencyKey: string) =>
+    request<{ item: Schemas['RegularItem'] }>('POST', '/v1/regular-items', { profileId, body, idempotencyKey }),
+  updateRegularItem: (profileId: string, itemId: string, version: number, body: Schemas['RegularItemPatch'], idempotencyKey: string) =>
+    request<{ item: Schemas['RegularItem'] }>('PATCH', `/v1/regular-items/${encodeURIComponent(itemId)}`, { profileId, body, ifMatchVersion: String(version), idempotencyKey }),
+  removeRegularItem: (profileId: string, itemId: string, version: number, idempotencyKey: string) =>
+    request<{ id: string }>('DELETE', `/v1/regular-items/${encodeURIComponent(itemId)}`, { profileId, ifMatchVersion: String(version), idempotencyKey }),
+  answerRegularMonth: (profileId: string, itemId: string, month: string, body: Schemas['RegularMonthReply'], idempotencyKey: string) =>
+    request<{ answer: Schemas['RegularMonthAnswer'] }>('PUT', `/v1/regular-items/${encodeURIComponent(itemId)}/months/${month}`, { profileId, body, idempotencyKey }),
+  undoRegularMonth: (profileId: string, itemId: string, month: string, idempotencyKey: string) =>
+    request<{ answer: Schemas['RegularMonthAnswer'] }>('DELETE', `/v1/regular-items/${encodeURIComponent(itemId)}/months/${month}`, { profileId, idempotencyKey }),
+  startPayslip: (profileId: string, incomeId: string, body: Schemas['PayslipUpload'], idempotencyKey: string) =>
+    request<{ attachment: { id: string }; upload: { url: string; headers: Record<string, string> } }>('POST', `/v1/income/${encodeURIComponent(incomeId)}/payslip`, { profileId, body, idempotencyKey }),
+  completePayslip: (profileId: string, incomeId: string, attachmentId: string) =>
+    request<unknown>('POST', `/v1/income/${encodeURIComponent(incomeId)}/payslip/${encodeURIComponent(attachmentId)}/complete`, { profileId }),
+  ownWithdrawals: (profileId: string, signal?: AbortSignal) => request<Schemas['OwnWithdrawalList']>('GET', '/v1/own-withdrawals', { profileId, signal }),
+  payYourself: (profileId: string, body: Schemas['NewOwnWithdrawal'], idempotencyKey: string) =>
+    request<Schemas['OwnWithdrawalMade']>('POST', '/v1/own-withdrawals', { profileId, body, idempotencyKey }),
+
   // MUT-224 (MUT-223's routes): date only, If-Match on the version the drawer loaded; no Idempotency-Key, a replay is a 409.
   redateIncome: (profileId: string, incomeId: string, body: UpdateIncomeRequest, version: string) =>
     request<IncomeResponse>('PATCH', `/v1/income/${encodeURIComponent(incomeId)}`, { profileId, body, ifMatchVersion: version }),

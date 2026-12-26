@@ -1,0 +1,34 @@
+app: portal
+area: money-in
+title: Money in on You (portal_nav and money_in on)
+tier: secondary
+# MUT-2622 (epic MUT-2445, ADR-795). With money_in off the page is today's Income.
+paths:
+  - src/hosted/pages/income/MoneyInPage.tsx
+  - src/hosted/pages/income/MoneyInTabs.tsx
+  - src/hosted/pages/income/moneyInRows.ts
+  - src/hosted/components/moneyIn/**
+  - src/hosted/data/moneyIn.ts
+  - src/hosted/data/moneyInQueries.ts
+  - src/hosted/analytics/moneyIn.ts
+features:
+  - id: salary
+    title: "A person adds a repeating salary and it is recorded for this month (MUT-2622)"
+    tier: secondary
+    tickets: [MUT-2622]
+    steps:
+      - Open Money in from You's sidebar with nothing yet
+      - Press Add salary, write 11400 and Al-Madar, keep Repeats every month, choose a payday that has passed, and save
+    expect:
+      - The empty page offers Add salary
+      - The month is recorded and shows Received under This month
+  - id: asked
+    title: "A month still asked about is answered and taken back (MUT-2622)"
+    tier: secondary
+    tickets: [MUT-2622]
+    steps:
+      - Open Money in in Arabic at 375 px with a month due
+      - Press وصل, then تراجع
+    expect:
+      - The question leads with its month in Levantine names and nothing scrolls sideways
+      - The question goes on the answer and comes back on Undo

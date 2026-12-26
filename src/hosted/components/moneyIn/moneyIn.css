@@ -1,0 +1,18 @@
+/* MUT-2622: money in on You. */
+.hp-mi-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-mi-chips .hp-doc-chip { min-block-size: 44px; }
+.hp-mi-questions { display: grid; gap: var(--space-2); margin: 0 0 var(--space-4); padding: 0; list-style: none; }
+.hp-mi-question { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.hp-mi-question-head { flex: 1 1 180px; min-inline-size: 0; display: grid; gap: var(--space-1); overflow-wrap: anywhere; }
+.hp-mi-question-title { margin: 0; font-size: var(--text-body); font-weight: var(--weight-semibold); }
+.hp-mi-sub { color: var(--muted); font-size: var(--text-label); }
+.hp-mi-answers { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-mi-answers .btn { min-block-size: 44px; }
+.hp-mi-filters { margin-block-end: var(--space-3); }
+.hp-mi-month { display: grid; gap: var(--space-2); margin: var(--space-6) 0 0; }
+.hp-mi-month ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.hp-mi-month li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); }
+.hp-mi-month li + li { border-block-start: 1px solid var(--divider); }
+.hp-mi-item { flex: 1 1 180px; min-inline-size: 0; min-block-size: 44px; display: grid; gap: var(--space-1); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+.hp-mi-tags { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
+.hp-mi-add-kind { min-block-size: 44px; }

@@ -3255,3 +3255,6 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 - `src/hosted/pages/business/cardStates.ts` `cardStates`: the line under each Business card (need / gap / plain), pure; `FROM_SUMMARY` names the cards that wait.
 - `src/hosted/conversations/useConversationDoor.ts`: the one way into a profile's conversations (one thread, start, or the list), used by the Accountant section's row and `ConversationButton`.
 - `src/hosted/session/useLeftProfile.ts`: where the portal goes after Leave.
+
+## Money in on You (portal, MUT-2622)
+- `pages/income/MoneyInPage` (You's `/owed` with `money_in`), `components/moneyIn/`: `MoneyQuestions` (also on Waiting for you and You's Home), `MoneyInDrawer`, `RegularItemDrawer`, `MoneyKindSection` (entry drawer), `KindChips`. Data: `data/moneyIn.ts`, `data/moneyInQueries.ts`.
