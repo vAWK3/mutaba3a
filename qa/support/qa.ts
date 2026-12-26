@@ -209,8 +209,11 @@ function turnOnSwitches(switches: string[]) {
   };
 }
 
-export const test = base.extend<{ persona: string | null; step: Step; analytics: AnalyticsSpy; crashReports: CrashReportSpy; signupDoor: SignupDoor | null; partnerTermsStatus: PartnerTermsStatusStub | null; landing: void }>({
+export const test = base.extend<{ persona: string | null; releaseSwitches: boolean; step: Step; analytics: AnalyticsSpy; crashReports: CrashReportSpy; signupDoor: SignupDoor | null; partnerTermsStatus: PartnerTermsStatusStub | null; landing: void }>({
   persona: [null, { option: true }],
+
+  // false: the flow runs what a switch turned off still serves, with only the features its stub names
+  releaseSwitches: [true, { option: true }],
 
   // Every spec: PostHog is answered locally, so no QA run ever sends to it (ADR-090, MUT-154)
   analytics: [
@@ -266,9 +269,9 @@ export const test = base.extend<{ persona: string | null; step: Step; analytics:
     await use({ ...extraHTTPHeaders, [ctx.clientIpHeader]: clientIpFor(testInfo.testId, testInfo.retry) });
   },
 
-  context: async ({ context, persona }, use, testInfo) => {
+  context: async ({ context, persona, releaseSwitches: switched }, use, testInfo) => {
     await context.addInitScript(OVERLAY);
-    if (RELEASE_SWITCHES.length && appOfProject(testInfo.project.name) === 'portal') await context.addInitScript(turnOnSwitches, RELEASE_SWITCHES);
+    if (switched && RELEASE_SWITCHES.length && appOfProject(testInfo.project.name) === 'portal') await context.addInitScript(turnOnSwitches, RELEASE_SWITCHES);
     if (persona) await restoreSessionStorage(context, appOfProject(testInfo.project.name), persona);
     await use(context);
   },

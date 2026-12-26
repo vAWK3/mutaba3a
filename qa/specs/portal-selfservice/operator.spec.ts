@@ -511,30 +511,30 @@ test('Grant a pilot with its cohort, accountant and the tester’s yes; the Pilo
   });
 });
 
-test('Turn Connect Claude on for a person, then off with a confirm', { tag: '@portal-selfservice.operator.feature-grant-revoke' }, async ({ page, step }) => {
+test('Connect Claude is on for a person; turn it off with a confirm, then on again', { tag: '@portal-selfservice.operator.feature-grant-revoke' }, async ({ page, step }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await chooseLanguage(page, 'en');
   await operator(page);
   const person = await targetWithId('flag');
   const flag = () => page.getByRole('region', { name: 'Features' }).getByRole('switch', { name: /Connect Claude/ });
-  await step('Open their account: Features lists Connect Claude, off', async () => {
+  await step('Open their account: Features lists Connect Claude, on for everyone', async () => {
     await openAccount(page, person.email);
-    await expect(flag()).toHaveAttribute('aria-checked', 'false');
-  });
-  await step('Turn it on, confirming with the passkey: it reads on, and the CLI lists them as a holder', async () => {
-    await switchFeature(page, flag());
     await expect(flag()).toHaveAttribute('aria-checked', 'true');
-    expect(await featureHolders()).toContain(person.id);
   });
-  await step('Turn it off: it asks first, saying what they lose; confirm, and it reads off', async () => {
+  await step('Turn it off: it asks first, saying what they lose; confirm with the passkey, and it reads off', async () => {
     await flag().click();
     await expect.poll(() => confirmText(page)).toContain(`${person.email} loses Claude access, and any Claude they connected is disconnected now.`);
-    expect(await featureHolders()).toContain(person.id);
+    expect(await featureHolders('agent_access_off')).not.toContain(person.id);
     await expectNoHorizontalOverflow(page, 'the flag off confirm at 375 px');
     await page.getByRole('textbox', { name: 'Reason' }).fill('QA');
     await page.getByRole('button', { name: 'Turn off' }).click();
     await expect(flag()).toHaveAttribute('aria-checked', 'false');
-    expect(await featureHolders()).not.toContain(person.id);
+    expect(await featureHolders('agent_access_off')).toContain(person.id);
+  });
+  await step('Turn it on with a reason: it reads on, and the off row is gone', async () => {
+    await switchFeature(page, flag());
+    await expect(flag()).toHaveAttribute('aria-checked', 'true');
+    expect(await featureHolders('agent_access_off')).not.toContain(person.id);
   });
 });
 

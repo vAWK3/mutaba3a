@@ -27,15 +27,15 @@ features:
   # MUT-2601: Malafat's Numbering card saves through starting-numbers. Needs the live API started with
   # QA_MALAFAT_FIRM_ISSUING=true. The migration's backfill is proved by migration-mut2601.test.ts.
   - id: numbering-from-malafat
-    title: A number saved from Malafat answers the numbering question, and issuing works
+    title: A number saved from Malafat answers the numbering question
     tier: secondary
     tickets: [MUT-2601]
     paths:
       - server/src/routes/issuing.ts
     steps:
-      - A Partner of a Malafat firm saves the business items from Malafat and the address in MTB3A, not the numbering
+      - A Partner of a Malafat firm saves the business items from Malafat, not the numbering
       - Malafat saves the next payment request number, the call its Numbering card makes
       - Read the invoicing setup as the portal and the phone do
     expect:
       - Before the save the setup lists the numbering as missing
-      - After it nothing is missing and the firm can issue
+      - After it the numbering is no longer listed

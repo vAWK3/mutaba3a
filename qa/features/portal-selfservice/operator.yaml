@@ -263,16 +263,15 @@ features:
       - The grant is listed; the CLI's list shows the cohort, the accountant and the end in 60 days
       - The filter is in the address; the tester's row says "Pilot · ends <date>", the accountant, "✓ Agreed to watching", "✓ Scan" and "– Invoice"
   - id: feature-grant-revoke
-    title: Turn Connect Claude on for a person, then off with a confirm
-    tickets: [MUT-462]
+    title: Connect Claude is on for a person; turn it off with a confirm, then on again
+    tickets: [MUT-462, MUT-2621]
     steps:
-      - On a 375 px phone, open their account; the Features group lists Connect Claude, off
-      - Turn it on, giving a reason (confirming with the passkey)
-      - Turn it off with a reason
+      - On a 375 px phone, open their account; the Features group lists Connect Claude, on
+      - Turn it off with a reason (confirming with the passkey)
+      - Turn it on again, giving a reason
     expect:
-      - Turning it on asks why in the row, and the switch reads on
-      - The CLI's holders of agent_access include the person
-      - Turning it off says they lose Claude access and asks first, with no sideways scroll; after confirming the switch reads off and they are no longer a holder
+      - Turning it off says they lose Claude access and asks first, with no sideways scroll; after confirming the switch reads off and the CLI lists their agent_access_off row
+      - Turning it on asks why in the row, the switch reads on and the off row is gone
   - id: feature-switches
     title: A person turned off the old way shows as turned off; turn them back on with a reason, then off again
     tickets: [MUT-1339, MUT-2621]
