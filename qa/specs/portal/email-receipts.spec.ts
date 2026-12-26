@@ -136,12 +136,17 @@ test('The email-in icon marks the strip line, the drawer header and the Settings
   });
 });
 
-test('With nothing to review a paid person sees their receipts address under the empty line', { tag: '@portal.email-receipts.empty-address' }, async ({ page, step }) => {
-  const api = new ReceiptEmailApi({ emptyList: true });
-  await step('Open Receipts with nothing to review', async () => {
-    await api.open(page, RECEIPTS);
-    await expect(page.getByRole('heading', { name: 'Nothing to review' })).toBeVisible();
-    await expect(page.getByLabel('Receipts address').last()).toHaveValue(ADDRESS);
+test.describe(() => {
+  // Receipts' own To review tab: what `review_inbox` off still serves
+  test.use({ releaseSwitches: false });
+
+  test('With nothing to review a paid person sees their receipts address under the empty line', { tag: '@portal.email-receipts.empty-address' }, async ({ page, step }) => {
+    const api = new ReceiptEmailApi({ emptyList: true });
+    await step('Open Receipts with nothing to review', async () => {
+      await api.open(page, RECEIPTS);
+      await expect(page.getByRole('heading', { name: 'Nothing to review' })).toBeVisible();
+      await expect(page.getByLabel('Receipts address').last()).toHaveValue(ADDRESS);
+    });
   });
 });
 
