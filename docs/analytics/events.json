@@ -1,5 +1,5 @@
 {
-  "version": "2.296.0",
+  "version": "2.297.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3478,7 +3478,7 @@
       "description": "MUT-1711 (epic MUT-1403, ADR-508, contract 2.107.0): a conversation between a client and their accountant was opened. Never the text, a name or the other side.",
       "properties": {
         "side": { "type": "enum", "values": ["client", "accountant"], "description": "Who opened it: client = an owner of the profile; accountant = the accountant with access to it." },
-        "place": { "type": "enum", "values": ["list", "inbox", "client_books", "push", "email", "link"], "description": "Where it was opened from: list = the client's conversations for a profile; inbox = the accountant's inbox of all clients; client_books = one client on the accountant's desk; push = the notification; email = the email's link; link = any other link." }
+        "place": { "type": "enum", "values": ["list", "inbox", "client_books", "push", "email", "link", "topbar"], "description": "Where it was opened from (topbar since MUT-2617, contract 2.297.0): topbar = the Conversation button in the portal's top bar; list = the client's conversations for a profile; inbox = the accountant's inbox of all clients; client_books = one client on the accountant's desk; push = the notification; email = the email's link; link = any other link." }
       }
     },
     "accountant_thread_message_sent": {
@@ -3543,7 +3543,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1732 (epic MUT-1403, contract 2.108.0): a client opened a conversation with one of their accountants before either side had written. Never the text, a name or the accountant.",
       "properties": {
-        "place": { "type": "enum", "values": ["chip", "profile", "list"], "description": "Where: chip = the profile chip's sheet; profile = the profile's Accountant section; list = the profile's conversations list (two or more accountants)." }
+        "place": { "type": "enum", "values": ["chip", "profile", "list", "topbar"], "description": "Where: topbar (MUT-2617, contract 2.297.0) = the Conversation button in the portal's top bar; chip = the profile chip's sheet; profile = the profile's Accountant section; list = the profile's conversations list (two or more accountants)." }
       }
     },
     "outbox_settled_by_lookup": {

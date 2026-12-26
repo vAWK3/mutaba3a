@@ -104,7 +104,7 @@ describe('an unpaid entry on a customer’s page', () => {
 
 describe('a settings section the person may not open', () => {
   it('opens Details and says why', async () => {
-    const { router } = portal(`/p/${ORG_A}/profiles/${ORG_A}/members`, []);
+    const { router } = portal(`/p/${ORG_A}/profiles/${ORG_A}/brand`, []);
     expect(await screen.findByText("You can't open this page")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/p/${ORG_A}/profiles/${ORG_A}`);
   });

@@ -601,6 +601,7 @@ export type ConnectedApp = Schemas['ConnectedApp'];
 export type BusinessApp = Schemas['BusinessAppList']['items'][number];
 /** MUT-596: who is on a profile, read-only; a Malafat firm's seats. */
 export type ProfileMembers = Schemas['ProfileMembers'];
+export type BusinessSummary = Schemas['BusinessSummary'];
 /** MUT-1130 (MUT-306): one row of that list, a member or a pending invitation. */
 export type ProfileMember = Schemas['ProfileMember'];
 export type FirmRole = NonNullable<Schemas['MembershipRole']>;
@@ -1167,6 +1168,7 @@ export const api = {
   revokeConnectedApp: (grantId: string) => request<void>('DELETE', `/v1/me/connected-apps/${encodeURIComponent(grantId)}`),
   /** MUT-596: who is on the profile, read-only (a Malafat firm's seats, managed in Malafat). */
   profileMembers: (profileId: string, signal?: AbortSignal) => request<ProfileMembers>('GET', '/v1/members', { profileId, signal }),
+  businessSummary: (profileId: string, signal?: AbortSignal) => request<BusinessSummary>('GET', '/v1/business-summary', { profileId, signal }),
   // MUT-1130 (MUT-306): a firm owner invites, re-sends, withdraws, re-roles and removes; an invitee checks, redeems, accepts or declines.
   inviteFirmMember: (profileId: string, body: FirmInviteRequest) => request<FirmInviteSent>('POST', '/v1/members/invitations', { profileId, body }),
   resendFirmInvite: (profileId: string, invitationId: string) =>

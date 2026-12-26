@@ -11,30 +11,30 @@ paths:
   - src/hosted/components/BusinessDetailsDrawer.tsx
 features:
   - id: profile-owners-two-clicks-from-sheet
-    title: Owners of the current profile from its settings page
+    title: Owners of the current profile are on its Team page (MUT-2617)
     tier: secondary
-    tickets: [MUT-1657, MUT-1658]
+    tickets: [MUT-1657, MUT-1658, MUT-2617]
     steps:
       - Open a business profile's settings page
-      - Press Owners
+      - Press Team
     expect:
-      - Owners is the third row, under Details and Business details
-      - The owners are listed with Main owner and You
+      - There is no Owners row
+      - The Team page lists the owners with Main owner and You
   - id: owners-invites-off-ask-topic
     title: With owner invites off, adding a partner opens Ask with its subject written
     tier: secondary
     tickets: [MUT-1657]
     steps:
-      - Open Owners of a business profile on a server without owner invites
+      - Open Team of a business profile on a server without owner invites
       - Press To add a partner, message us
     expect:
       - The Ask drawer opens on Something else with the message starting Add an owner
   - id: owners-invites-on-invite
-    title: With owner invites on, the main owner invites a partner from the Owners section
+    title: With owner invites on, the main owner invites a partner from the Team page
     tier: secondary
     tickets: [MUT-1657]
     steps:
-      - Open Owners of a business profile with owner invites on
+      - Open Team of a business profile with owner invites on
       - Invite a partner by email
     expect:
       - The pending row appears in place and the seats line updates

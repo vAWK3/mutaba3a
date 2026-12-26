@@ -45,12 +45,12 @@ export function fixUrlOf(item: Pick<MissingItem, 'fixUrl'> & Partial<Pick<Missin
  * MUT-1883: where an MTB3A item is fixed, under the profile's settings page: Business details, or the brand editor's tab.
  * The server's own table (issuing/malafat-brand.ts MTB3A_PAGE); used when its `fixUrl` is absent (no portal origin there).
  */
-const MTB3A_PAGE: Partial<Record<MissingItemName, { section: 'business' | 'brand'; tab?: 'identity' | 'documents' }>> = {
-  firmName: { section: 'business' },
-  address: { section: 'business' },
-  taxIdentity: { section: 'business' },
-  vatId: { section: 'business' },
-  dealerType: { section: 'business' },
+const MTB3A_PAGE: Partial<Record<MissingItemName, { section: 'details' | 'brand'; tab?: 'identity' | 'documents' }>> = {
+  firmName: { section: 'details' },
+  address: { section: 'details' },
+  taxIdentity: { section: 'details' },
+  vatId: { section: 'details' },
+  dealerType: { section: 'details' },
   contact: { section: 'brand', tab: 'identity' },
   footer: { section: 'brand', tab: 'documents' },
 };

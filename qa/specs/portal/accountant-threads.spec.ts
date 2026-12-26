@@ -73,10 +73,10 @@ test('A client with an active accountant and no messages starts the conversation
   });
 });
 
-test('Without an active accountant Business has no Conversation row', { tag: '@portal.accountant-threads.no-grant-no-door' }, async ({ page, step }) => {
+test('Without an active accountant there is no Conversation button', { tag: '@portal.accountant-threads.no-grant-no-door' }, async ({ page, step }) => {
   const { api } = setup();
 
-  await step('Open Business: no Conversation row', async () => {
+  await step('Open Business: no Conversation in the top bar', async () => {
     await api.open(page, `/p/${OFFICE_A}/business`);
     await expect(page.getByTestId('business-page')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Conversation' })).toHaveCount(0);

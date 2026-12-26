@@ -16,6 +16,7 @@ import { HOSTED_CURRENCIES } from '../format/currencies';
 import { ME_KEY, meQuery, useMe } from '../session/me';
 import { billingGateOf } from '../data/trialPrompt';
 import { ReadOnlyFields } from './Drawer';
+import { MalafatMark } from './MalafatMark';
 import { LockIcon } from '../../components/icons/generated';
 import { ProfileBanner } from './ProfileBanner';
 import { ProfileFieldError } from './ProfileFieldError';
@@ -46,6 +47,8 @@ export interface ProfileEditFormProps {
   onSaved: (result: UpdateProfileResponse) => void;
   /** Start again from what the server has, optionally with a banner (403, 404). */
   onLeave: (banner: Banner | null) => void;
+  /** MUT-2617: on a page with other forms, Save and Cancel show only once something here was changed. */
+  quietFooter?: boolean;
 }
 
 const valuesOf = (profile: HostedProfile): EditProfileValues => ({
@@ -58,7 +61,7 @@ const valuesOf = (profile: HostedProfile): EditProfileValues => ({
 
 const typeLabel = (type: ProfileType) => (type === 'BUSINESS' ? 'hosted.profiles.kind.business' : 'hosted.profiles.kind.personal');
 
-export function ProfileEditForm({ profile, onSaved, onLeave }: ProfileEditFormProps) {
+export function ProfileEditForm({ profile, onSaved, onLeave, quietFooter = false }: ProfileEditFormProps) {
   const t = useT();
   const tp = useTp();
   const queryClient = useQueryClient();
@@ -160,7 +163,7 @@ export function ProfileEditForm({ profile, onSaved, onLeave }: ProfileEditFormPr
 
   const fieldError = (field: keyof EditProfileValues) => <ProfileFieldError message={formState.errors[field]?.message} />;
 
-  const footer = readOnly ? null : step.kind === 'confirm' ? (
+  const footer = readOnly || (quietFooter && !dirty && step.kind === 'form') ? null : step.kind === 'confirm' ? (
       <>
         <Button type="button" variant="secondary" onClick={backFromConfirm}>
           {t('hosted.profiles.confirm.back')}
@@ -209,8 +212,8 @@ export function ProfileEditForm({ profile, onSaved, onLeave }: ProfileEditFormPr
         <ReadOnlyFields readOnly={readOnly}>
         {readOnly && (
           <p className="hp-readonly" role="note">
-            <LockIcon className="hp-banner-icon" />
-            <span>{t(malafatManaged ? 'hosted.profiles.readOnly.malafat' : 'hosted.billing.gate.drawerNote')}</span>
+            {malafatManaged ? <MalafatMark size={16} /> : <LockIcon className="hp-banner-icon" />}
+            <span>{t(malafatManaged ? 'hosted.profilePage.nameManagedInMalafat' : 'hosted.billing.gate.drawerNote')}</span>
           </p>
         )}
         <form id={FORM_ID} onSubmit={handleSubmit(onSubmit)} noValidate>

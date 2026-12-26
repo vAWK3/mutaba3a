@@ -67,7 +67,7 @@ export function SupportDrawers({ state, signedOutAsk = false }: { state: Profile
 function ThreadByKind({ id, supportEnabled, onClose, onNotFound, onAskAgain }: { id: string; supportEnabled: boolean; onClose: () => void; onNotFound: () => void; onAskAgain: (category: SupportCategory) => void }) {
   const query = useQuery({ queryKey: conversationKey(id), queryFn: ({ signal }) => conversationsApi.get(id, signal), retry: false });
   if (query.isPending) return null;
-  if (query.data) return <ConversationDrawer source={{ side: 'client', id, place: placeOf(id) as 'list' | 'push' | 'email' | 'link' }} onClose={onClose} onNotFound={onNotFound} />;
+  if (query.data) return <ConversationDrawer source={{ side: 'client', id, place: placeOf(id) as 'list' | 'push' | 'email' | 'link' | 'topbar' }} onClose={onClose} onNotFound={onNotFound} />;
   if (!supportEnabled) return null;
   return <ThreadDrawer id={id} onClose={onClose} onNotFound={onNotFound} onAskAgain={onAskAgain} />;
 }

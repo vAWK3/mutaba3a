@@ -73,6 +73,6 @@ describe('fixing business details from Books check (MUT-2553)', () => {
   it('with the sidebar off it goes to the profile’s Business details, as before', async () => {
     const { user, router } = portal(false);
     await user.click(await set());
-    await waitFor(() => expect(locationOf(router)).toContain(`/p/${ORG_A}/profiles/${ORG_A}/business`));
+    await waitFor(() => expect(locationOf(router)).toContain(`/p/${ORG_A}/profiles/${ORG_A}/details`));
   });
 });

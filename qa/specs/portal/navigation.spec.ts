@@ -89,8 +89,8 @@ test('Business holds the organization, and Back returns to where the person came
     await expect(page.getByRole('heading', { level: 2, name: 'The business' })).toBeVisible();
     await attachScreenshot(page, 'portal-navigation-business');
   });
-  await step('Open Owners, then Back: Business', async () => {
-    await page.getByTestId('business-page').getByRole('link', { name: /^Owners/ }).click();
+  await step('Open Business details, then Back: Business', async () => {
+    await page.getByTestId('business-page').getByRole('link', { name: /^(Business details|Details)/ }).click();
     await page.getByTestId('profile-page').getByRole('link', { name: /Back/ }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/business$`));
   });

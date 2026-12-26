@@ -1,5 +1,4 @@
 import { useT } from '../../../lib/i18n/core';
-import { useTp } from '../../../lib/i18n/plural';
 import type { HostedProfile } from '../../api/client';
 import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
@@ -16,7 +15,6 @@ import { profilePageRows, type ProfilePageRow } from './profileSections';
  */
 export function useProfileRows(profile: HostedProfile): { rows: ProfilePageRow[]; invoicing: ReturnType<typeof useInvoicingShown>; taxMissing: boolean; valueOf: (id: ProfileSection) => string | undefined } {
   const t = useT();
-  const tp = useTp();
   const me = useMe();
   const writable = useWritableFor(profile);
   const invoicing = useInvoicingShown(profile);
@@ -26,7 +24,6 @@ export function useProfileRows(profile: HostedProfile): { rows: ProfilePageRow[]
     // MUT-2618: who each is for, beside Team, which is who signs in
     if (id === 'employees') return t('hosted.profilePage.employeesSub');
     if (id === 'accountant') return t('hosted.profilePage.accountantSub');
-    if (id === 'owners') return tp('hosted.profilePage.ownersCount', Math.max(profile.owners?.length ?? 1, 1));
     if (id === 'invoicing') return invoicing.value ? t(invoicing.value) : undefined;
     return undefined;
   };

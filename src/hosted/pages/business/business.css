@@ -1,8 +1,40 @@
-/* MUT-2540: Business, cards in groups */
-.hp-business-group { margin-block-end: var(--space-6); }
-.hp-business-group h2 { margin: 0 0 var(--space-2); color: var(--muted); font-size: var(--text-label); font-weight: var(--weight-bold); }
-.hp-business-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--space-3); }
-.hp-business-card { display: flex; flex-direction: column; gap: var(--space-1); height: 100%; min-height: 72px; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); text-decoration: none; }
-.hp-business-card:hover { background: var(--surface-hover); }
-.hp-business-card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.hp-business-card small { color: var(--muted); font-size: var(--text-label); }
+/* MUT-2617 (alternative A, "illustrated rooms"): four panels of rows, three with a picture */
+.hp-business-head { display: flex; align-items: center; gap: var(--space-4); margin-block-end: var(--space-5); }
+.hp-business-head h1 { margin: 0; }
+.hp-business-head p { margin: 0; color: var(--muted); font-size: var(--text-label); }
+
+.hp-rooms { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
+.hp-room-column { display: grid; gap: var(--space-4); }
+@media (max-width: 759px) { .hp-rooms { grid-template-columns: 1fr; } }
+
+.hp-room { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.hp-room-band { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 128px; padding: var(--space-3) var(--space-4); }
+.hp-room-band h2 { margin: 0; font-size: var(--text-body); font-weight: var(--weight-bold); }
+.hp-room[data-group='people'] .hp-room-band { background: var(--accent-subtle); color: var(--on-accent-subtle); }
+.hp-room[data-group='business'] .hp-room-band { background: var(--success-subtle); color: var(--success); }
+.hp-room[data-group='issuing'] .hp-room-band { background: var(--warning-subtle); color: var(--warning); }
+/* Data has no picture: its heading only */
+.hp-room[data-group='data'] .hp-room-band { min-height: 0; padding-block-end: 0; color: var(--muted); }
+@media (max-width: 759px) { .hp-room-band { min-height: 100px; } }
+
+.hp-room ul { list-style: none; margin: 0; padding: 0; }
+.hp-room li + li { border-block-start: 1px solid var(--border); }
+.hp-room-row { display: flex; align-items: center; gap: var(--space-3); min-height: 60px; padding: var(--space-2) var(--space-4); color: var(--text); text-decoration: none; }
+.hp-room-row:hover { background: var(--surface-hover); }
+.hp-room-row:focus-visible { outline: none; box-shadow: inset var(--focus-ring); }
+.hp-room-icon { display: inline-flex; flex: none; }
+.hp-room-text { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.hp-room-state { min-height: 1.5em; font-size: var(--text-label); }
+.hp-room-state small { color: var(--muted); font-size: inherit; }
+.hp-room-state small[data-tone='need'] { padding: 0 var(--space-2); border-radius: var(--radius-md); background: var(--warning-subtle); color: var(--warning); font-weight: var(--weight-medium); }
+.hp-room-wait { display: inline-block; width: 96px; height: 0.8em; border-radius: var(--radius-pill); background: var(--border); }
+.hp-room-state small { animation: hp-room-fade 150ms linear both; }
+.hp-room-faces { display: flex; flex: none; }
+.hp-room-faces .hp-avatar { width: 28px; height: 28px; font-size: var(--text-micro); box-shadow: 0 0 0 2px var(--surface); }
+.hp-room-faces .hp-avatar + .hp-avatar { margin-inline-start: calc(-1 * var(--space-2)); }
+
+/* The first visit only: one movement for the page. The tokens are 0 under reduced motion. */
+.hp-rooms--rise .hp-room { animation: hp-room-rise var(--duration-nav) var(--ease-spring) both; animation-delay: calc(var(--room, 0) * var(--stagger-step)); }
+@keyframes hp-room-rise { from { opacity: 0; transform: translateY(var(--stagger-rise)); } }
+@keyframes hp-room-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hp-rooms--rise .hp-room, .hp-room-state small { animation: none; } }

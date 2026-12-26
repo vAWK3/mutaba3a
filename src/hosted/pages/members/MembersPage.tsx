@@ -6,7 +6,10 @@ import type { FirmRole, HostedProfile, ProfileMember } from '../../api/client';
 import { Empty, QueryView } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import { useToast } from '../../components/Toast';
-import { mayManageMembers, maySeeTeam } from '../../data/roleAccess';
+import { mayManageMembers, maySeeTeam, maySeeTeamPage } from '../../data/roleAccess';
+import { ownersSectionVisible } from '../../data/profileRules';
+import { ProfileOwnersSection } from '../../components/ProfileOwnersSection';
+import { useLeftProfile } from '../../session/useLeftProfile';
 import { useChangeRole, useMembers, useRemoveMember, useResendInvite, useRevokeInvite, useSeatCap, useSetMemberPayroll } from '../../data/memberQueries';
 import { useWriteGate } from '../../session/me';
 import { destinationPath } from '../../shell/destinations';
@@ -28,6 +31,8 @@ import { isInvitation, isLastOwner, memberFailure, seatsUsed, type MemberFailure
  * here). Invite opens a drawer; the seat count sits beside it ("4 of 5", counting members and pending invitations).
  * A firm Malafat manages is a list to read, and says so: its changes happen there (MUT-2618: it was also the profile's
  * Members section).
+ * MUT-2617: everyone who can sign in is here, so a business that can be co-owned lists its owners first (invite, remove,
+ * leave, hand over, as the Owners card did), and they aren't repeated among the members.
  */
 
 export function MembersPage({ profile }: { profile: HostedProfile }) {
@@ -42,6 +47,8 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
   const { writable } = useWriteGate();
   const firmTabs = useFirmTabs(profile);
   const back = useBusinessBack(undefined);
+  const owners = ownersSectionVisible(profile);
+  const leftProfile = useLeftProfile();
   const members = useMembers(profile.id);
   const cap = useSeatCap(mayManageMembers(profile));
   const changeRole = useChangeRole(profile.id);
@@ -121,7 +128,7 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
   }
 
   const pending = items.filter(isInvitation);
-  const people = items.filter((item) => !isInvitation(item));
+  const people = items.filter((item) => !isInvitation(item) && !(owners && item.role === 'OWNER'));
 
   return (
     <>
@@ -134,7 +141,8 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
         )}
       </PageHeader>
       {/* MUT-312: Members · Month close */}
-      {!managed && <SectionTabs {...firmTabs} />}
+      {/* VAT and Month close admit the Team rule only, so an owner without a team sees no tabs */}
+      {!managed && maySeeTeamPage(profile) && <SectionTabs {...firmTabs} />}
       {managed && (
         <p className="form-hint hp-title-with-mark">
           <MalafatMark size={16} />
@@ -144,8 +152,9 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
       {!writable && <ReadOnlyNotice profile={profile} />}
       {/* MUT-307 (ux §1.2): the owner's one approval switch, at the top of Members */}
       {mayManageMembers(profile) && <ApprovalSwitch profile={profile} writable={writable} />}
+      {owners && <ProfileOwnersSection profileId={profile.id} onLeft={(left) => void leftProfile(left)} onBusyChange={() => undefined} onLeaveConfirmChange={() => undefined} />}
       <QueryView queries={[members]} data={members.data} isEmpty={(data) => data.items.length === 0} empty={<Empty title={t('hosted.members.title')} />}>
-        {() => (
+        {() => people.length + pending.length > 0 && (
           <ul className="hp-passkey-list hp-member-list" aria-label={t('hosted.members.title')}>
             {[...people, ...pending].map((member) => (
               <MemberRow

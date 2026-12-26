@@ -26,3 +26,6 @@ export function doorTarget(threads: readonly { id: string }[], startable: readon
   if (threads.length === 1) return { kind: 'thread', id: threads[0]!.id };
   return { kind: 'start', grantId: startable[0]!.grantId };
 }
+
+/** MUT-2617: the top bar's Conversation is for a business's owners. */
+export const hasTopBarConversation = (profile: { owned?: boolean; type?: string | null; isPersonalDefault?: boolean }): boolean => profile.owned === true && profile.type === 'BUSINESS' && !profile.isPersonalDefault;

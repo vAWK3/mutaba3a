@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HostedProfile, Me } from '../../../api/client';
-import { markRepeatsName, profilePageRows, sectionIdsOf, type ProfileSectionGates } from '../profileSections';
+import { markRepeatsName, profilePageRows, sectionIdsOf, showsTaxDetails, type ProfileSectionGates } from '../profileSections';
 
 const ALL = ['client_identity', 'accountant_access', 'payroll'];
 
@@ -16,15 +16,14 @@ const open: ProfileSectionGates = { writable: true, invoicing: true };
 const rows = (p: HostedProfile, gates = open, m = me()) => profilePageRows(m, p, gates).map((row) => (row.kind === 'section' ? row.id : 'firm'));
 
 describe('profilePageRows (MUT-1657, ux §1.2)', () => {
-  it('a business owner sees every section that applies, Owners third', () => {
-    const list = rows(profile());
-    expect(list).toEqual(['details', 'business', 'owners', 'accountant', 'invoicing', 'employees', 'categories', 'accounts']);
-    expect(list[2]).toBe('owners');
+  it('a business owner sees every section that applies; the tax details are in Details and the owners on Team (MUT-2617)', () => {
+    expect(rows(profile())).toEqual(['details', 'accountant', 'invoicing', 'employees', 'categories', 'accounts', 'firm']);
+    expect(showsTaxDetails(me(), profile())).toBe(true);
   });
 
-  it('MUT-2224: Business papers follows Business details only where BUSINESS_PAPERS is on, for a business', () => {
+  it('MUT-2224: Business papers follows Details only where BUSINESS_PAPERS is on, for a business', () => {
     const on = me([...ALL, 'business_papers']);
-    expect(rows(profile(), open, on).slice(0, 3)).toEqual(['details', 'business', 'papers']);
+    expect(rows(profile(), open, on).slice(0, 2)).toEqual(['details', 'papers']);
     expect(rows(profile())).not.toContain('papers');
     expect(rows(profile({ type: 'PERSONAL' }), open, on)).not.toContain('papers');
     expect(rows(profile({ owned: false, role: 'SUBMITTER' }), open, on)).toEqual(['details']);
@@ -35,16 +34,21 @@ describe('profilePageRows (MUT-1657, ux §1.2)', () => {
     expect(rows(profile({ type: 'PERSONAL', isPersonalDefault: true }))).toEqual(['details', 'categories']);
   });
 
-  it('a firm member (bookkeeper) gets Details, Business details (Basel 2026-12-10) and Firm', () => {
-    expect(rows(profile({ owned: false, role: 'BOOKKEEPER' }))).toEqual(['details', 'business', 'firm']);
+  it('a firm member (bookkeeper) gets Details, with the tax details (Basel 2026-12-10), and Firm', () => {
+    const keeper = profile({ owned: false, role: 'BOOKKEEPER' });
+    expect(rows(keeper)).toEqual(['details', 'firm']);
+    expect(showsTaxDetails(me(), keeper)).toBe(true);
   });
 
-  it('an accountant with a grant on a business profile reaches Business details, and nothing owner-only', () => {
-    expect(rows(profile({ owned: false, role: null }))).toEqual(['details', 'business']);
+  it('an accountant with a grant on a business profile reads the tax details, and nothing owner-only', () => {
+    const accountant = profile({ owned: false, role: null });
+    expect(rows(accountant)).toEqual(['details']);
+    expect(showsTaxDetails(me(), accountant)).toBe(true);
   });
 
   it('a firm submitter gets Details only', () => {
     expect(rows(profile({ owned: false, role: 'SUBMITTER' }))).toEqual(['details']);
+    expect(showsTaxDetails(me(), profile({ owned: false, role: 'SUBMITTER' }))).toBe(false);
   });
 
   it('MUT-2618: a firm owner Malafat manages sees one Team row, and no Members', () => {
@@ -54,7 +58,7 @@ describe('profilePageRows (MUT-1657, ux §1.2)', () => {
     expect(list).not.toContain('owners');
   });
 
-  it('MUT-2618: whoever had Team or Members before has the one Team row', () => {
+  it('MUT-2618, MUT-2617: whoever had Team, Members or Owners before has the one Team row', () => {
     for (const role of ['OWNER', 'BOOKKEEPER', 'SUBMITTER', null] as const)
       for (const owned of [true, false])
         for (const team of [true, false])
@@ -63,12 +67,13 @@ describe('profilePageRows (MUT-1657, ux §1.2)', () => {
             // The two rules as they stood: Team, and the read-only Members section of a Malafat firm
             const hadTeam = role === 'OWNER' || role === 'BOOKKEEPER' || (team && owned);
             const hadMembers = managedInMalafat && role !== 'SUBMITTER';
-            expect(rows(p).filter((id) => id === 'firm'), JSON.stringify({ role, owned, team, managedInMalafat })).toHaveLength(hadTeam || hadMembers ? 1 : 0);
+            const hadOwners = owned && !managedInMalafat;
+            expect(rows(p).filter((id) => id === 'firm'), JSON.stringify({ role, owned, team, managedInMalafat })).toHaveLength(hadTeam || hadMembers || hadOwners ? 1 : 0);
           }
   });
 
   it('hides what the server does not offer', () => {
-    expect(rows(profile(), open, me([]))).toEqual(['details', 'owners', 'invoicing', 'categories', 'accounts']);
+    expect(rows(profile(), open, me([]))).toEqual(['details', 'invoicing', 'categories', 'accounts', 'firm']);
     expect(rows(profile(), { ...open, invoicing: false })).not.toContain('invoicing');
   });
 
@@ -77,7 +82,7 @@ describe('profilePageRows (MUT-1657, ux §1.2)', () => {
   });
 
   it('sectionIdsOf drops the Firm row', () => {
-    expect(sectionIdsOf(profilePageRows(me(), profile({ owned: false, role: 'OWNER' }), open))).toEqual(['details', 'business']);
+    expect(sectionIdsOf(profilePageRows(me(), profile({ owned: false, role: 'OWNER' }), open))).toEqual(['details']);
   });
 });
 
@@ -85,8 +90,8 @@ describe('the Branding row (MUT-1883)', () => {
   const issuing: ProfileSectionGates = { ...open, issuing: true };
   const business = (patch: Partial<HostedProfile> = {}) => profile({ business: true, ...patch } as Partial<HostedProfile>);
 
-  it('follows Business details for a business owner whose issuing answers', () => {
-    expect(rows(business(), issuing).slice(0, 4)).toEqual(['details', 'business', 'brand', 'owners']);
+  it('follows Details for a business owner whose issuing answers', () => {
+    expect(rows(business(), issuing).slice(0, 3)).toEqual(['details', 'brand', 'accountant']);
   });
 
   it('is shown to a Malafat firm’s Partners and Bookkeepers, never its Submitters', () => {
@@ -115,18 +120,18 @@ describe('a firm Malafat syncs has no owner and so no type (null, business: true
   const firm = (role: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER') =>
     profile({ type: null, business: true, owned: role === 'OWNER', role, managedInMalafat: true, writerOfRecord: 'MALAFAT' } as Partial<HostedProfile>);
 
-  it('opens Business details and Branding for its Partner, the way a typed business does', () => {
-    expect(rows(firm('OWNER'), issuing).slice(0, 3)).toEqual(['details', 'business', 'brand']);
+  it('opens the tax details and Branding for its Partner, the way a typed business does', () => {
+    expect(rows(firm('OWNER'), issuing).slice(0, 2)).toEqual(['details', 'brand']);
+    expect(showsTaxDetails(me(), firm('OWNER'))).toBe(true);
   });
 
-  it('opens Business details for its Bookkeeper, never for a Submitter', () => {
-    expect(rows(firm('BOOKKEEPER'), issuing)).toContain('business');
-    expect(rows(firm('SUBMITTER'), issuing)).not.toContain('business');
+  it('opens the tax details for its Bookkeeper, never for a Submitter', () => {
+    expect(showsTaxDetails(me(), firm('BOOKKEEPER'))).toBe(true);
+    expect(showsTaxDetails(me(), firm('SUBMITTER'))).toBe(false);
   });
 
-  it('keeps Business details closed on a person’s built-in Personal profile (type null, business: false)', () => {
-    const builtIn = profile({ type: null, business: false, isPersonalDefault: true, owned: true } as Partial<HostedProfile>);
-    expect(rows(builtIn, issuing)).not.toContain('business');
+  it('keeps them closed on a person’s built-in Personal profile (type null, business: false)', () => {
+    expect(showsTaxDetails(me(), profile({ type: null, business: false, isPersonalDefault: true, owned: true } as Partial<HostedProfile>))).toBe(false);
   });
 
   it('MUT-2222: Import from file and Export are two sections, each only with its own server flag', () => {
