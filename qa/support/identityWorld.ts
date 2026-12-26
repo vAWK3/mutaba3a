@@ -25,9 +25,10 @@ export async function identityWorld(options: { twoStep?: boolean; barmajiyatOnly
     ? { selfService: { signupEnabled: true, openSignup: true, mailsLinks: true, barmajiyatSignIn: true, barmajiyatOnly: true, turnstile: { mode: 'test' as const, verify: async () => true }, ipLimiter: new SlidingWindowRateLimiter(1000), addressMinuteLimiter: new SlidingWindowRateLimiter(1000), addressDayLimiter: new SlidingWindowRateLimiter(1000), floors: { signupMs: 0, recoveryMs: 0 } } }
     : {};
   const h = identityApp({ now: () => new Date(), app: { identityVerifier: verifier, ...only } });
-  const person = await provisionPerson(h, options.twoStep ? 'totp' : null);
+  // With the switch on no password account can be made, and that flow makes its own people.
+  const person = options.barmajiyatOnly ? { id: '', email: '', secret: '' } : await provisionPerson(h, options.twoStep ? 'totp' : null);
   // Answered already: the question opens over Home.
-  await h.store.consents.recordAnswer({ userId: person.id, consentId: 'usage_analytics', version: consentEntry('usage_analytics')!.version, choice: 'no', source: 'prompt', surface: 'portal', answeredAt: new Date() });
+  if (person.id) await h.store.consents.recordAnswer({ userId: person.id, consentId: 'usage_analytics', version: consentEntry('usage_analytics')!.version, choice: 'no', source: 'prompt', surface: 'portal', answeredAt: new Date() });
   let cookie = '';
 
   /** `claims`: the address Barmajiyat vouches for. `path`: where the browser starts. */
