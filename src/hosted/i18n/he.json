@@ -29,6 +29,31 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+    "mattersPage": {
+      "title": "עניינים",
+      "new": "עניין חדש",
+      "add": "הוספה",
+      "rename": "שינוי שם",
+      "empty": "אין עניינים עדיין",
+      "monthly": "בחודש",
+      "notYet": "עדיין לא ב-Malafat",
+      "notInMalafat": "לא ב-Malafat",
+      "disconnected": "Malafat נותק ב-{date}",
+      "open": "פתיחה ב-Malafat",
+      "either": "עניין או פרויקט",
+      "picked": "עניין: {name}",
+      "pickedProject": "פרויקט: {name}",
+      "addExpense": "הוספת הוצאה",
+      "nameTaken": "כבר קיים עניין בשם זה",
+      "columns": {
+        "matter": "עניין",
+        "customer": "לקוח",
+        "fee": "שכר טרחה",
+        "collected": "התקבל",
+        "toCollect": "לגבייה",
+        "expenses": "הוצאות"
+      }
+    },
     "docRequests": {
       "tab": "מסמכים",
       "ask": "בקשת מסמכים",
@@ -10350,6 +10375,7 @@
       "allocation": { "name": "מספר הקצאה" },
       "exchange": { "name": "החלפת מטבע" },
       "groups": { "name": "קבוצות" },
+      "matters": { "name": "עניינים" },
       "projects": { "name": "פרויקטים" },
       "events": { "name": "אירועים" }
     },
@@ -10809,7 +10835,10 @@
         "customer-drawer": "לקוח",
         "issue-document": "הפקת מסמך",
         "bill-payment": "חשבונית ספק",
-        "settings": "הגדרות"
+        "settings": "הגדרות",
+        "business": "העסק",
+        "goals": "יעדים",
+        "events": "אירועים"
       }
     },
     "search": {
@@ -10837,6 +10866,7 @@
         "year": "השנה שלך",
         "reports": "דוחות",
         "budget": "תקציב",
+        "matters": "עניינים",
         "projects": "פרויקטים",
         "events": "אירועים",
         "business": "העסק",

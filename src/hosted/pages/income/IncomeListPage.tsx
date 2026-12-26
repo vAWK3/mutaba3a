@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useMattersOn } from '../../session/mattersOn';
 import { useNavigate } from '@tanstack/react-router';
 import { SearchInput } from '../../../components/filters/SearchInput';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
@@ -58,6 +59,7 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
   const profile = useProfile();
   const { user } = useMe();
   const { t, language } = useLanguage();
+  const mattersOn = useMattersOn();
   const toast = useToast();
   const online = useOnline();
   const navigate = useNavigate();
@@ -163,7 +165,7 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
         {!toIssue && (
           <>
             <SelectFilter label={t('hosted.moneyPages.type')} value={filters.docType} options={INCOME_DOC_TYPES.map((value) => ({ value, label: t(`hosted.issue.types.${value}`) }))} onChange={(docType) => change({ docType })} />
-            {((projects.data?.size ?? 0) > 0 || filters.projectId) && <PickFilter label={t('hosted.moneyPages.project')} value={filters.projectId} options={projects.data} onChange={(projectId) => change({ projectId })} />}
+            {((projects.data?.size ?? 0) > 0 || filters.projectId) && <PickFilter label={t(mattersOn ? 'hosted.mattersPage.either' : 'hosted.moneyPages.project')} value={filters.projectId} options={projects.data} onChange={(projectId) => change({ projectId })} />}
             {(filters.currency || manyCurrencies) && <CurrencyFilter value={filters.currency} onChange={(currency) => change({ currency })} />}
             {state === 'to-collect' && <FilterToggle label={t('hosted.moneyPages.lateFilter')} on={filters.late === true} onChange={(on) => change({ late: on ? true : undefined })} testId="income-filter-late" />}
             <FilterToggle label={t('hosted.moneyPages.external')} on={filters.external === true} onChange={(on) => change({ external: on ? true : undefined, notSent: undefined })} testId="income-filter-external" />

@@ -8,6 +8,7 @@ import { ProjectDrawer } from '../../components/ProjectDrawer';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useProjectActions } from '../../components/useProjectActions';
 import { useCustomerDirectory } from '../../data/queries';
+import { onlyProjects } from '../../data/matters';
 import { splitByStatus } from '../../data/projects';
 import { useProjectList } from '../../data/projectQueries';
 import { formatDay } from '../../format/dates';
@@ -32,7 +33,8 @@ export function ProjectsList({ search, setSearch }: { search: ProjectsListSearch
   const customers = useCustomerDirectory(profile.id);
   const actions = useProjectActions(profile.id);
   const [showArchived, setShowArchived] = useState(false);
-  const split = projects.data ? splitByStatus(projects.data) : undefined;
+  // MUT-2612: Malafat's matters have their own page
+  const split = projects.data ? splitByStatus(onlyProjects(projects.data)) : undefined;
 
   const newButton = writable ? (
     <Button variant="primary" size="sm" onClick={() => setSearch({ newProject: true })}>

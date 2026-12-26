@@ -568,6 +568,14 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-784 | Barmajiyat's billing engine is a ledger of our own inside MTB3A's server; an organization pays for its lines, and Stripe only takes the money (MUT-2571; amends ADR-160 D2, ADR-514 d4, ADR-519 and ADR-604 d1 and d3), 2026-12-25 | Accepted (plan BAR-123, barmajiyat-platform `docs/bar-123/plan.md`; Basel, 2026-12-25: build it end to end). Off until `BILLING_ENGINE=true`. Amended by ADR-78… | 2026-12-25 |
 | ADR-785 | One core and a jurisdiction layer per organization; the organization's own billing address selects the layer; no layer means core rules and issuing (BAR-216, MUT-2639, epic MUT-738; overrides ADR-287 d1 and d4), 2026-12-25 | Accepted (Basel, 2026-12-25; his suite rule and his answers on the Review Desk text `mut-2639-jurisdiction-and-provider-layers`). Not built. | 2026-12-25 |
 | ADR-786 | Billing has three roles (sold-to, bill-to, payer), and a jurisdiction table names the payment provider, the seller and the invoice issuer, with Stripe as the default (BAR-216, MUT-2640, epics MUT-2183 and MUT-1748; overrides ADR-288 d1 and d4 and ADR-604 d1 in part; amends ADR-784; records the 2026-12-18 Israeli billing decision), 2026-12-25 | Accepted (Basel, 2026-12-25; the same answers as ADR-785). Not built. | 2026-12-25 |
+| ADR-787 | A saved starting number answers the numbering question (MUT-2601; amends MUT-646), 2026-12-25 | Accepted. | 2026-12-25 |
+| ADR-788 | A "Receipts read" row is resolved from its receipt when it is read (MUT-2606), 2026-12-25 | Accepted. | 2026-12-25 |
+| ADR-789 | Income's total is the table's first row, added up from the list's own filter (MUT-2616; amends ADR-763), 2026-12-25 | Accepted. | 2026-12-25 |
+| ADR-790 | The bell may name amounts, worked out per reader; lock screens still carry none (MUT-2619, epic MUT-2445; amends ADR-631), 2026-12-25 | Accepted (Basel's decision, 2026-12-25). | 2026-12-25 |
+| ADR-791 | A feature is turned off for one person by a `<feature>_off` row (MUT-2621), 2026-12-26 |  | 2026-12-26 |
+| ADR-792 | Every firm has one owner; a firm nobody created gets a named owner (MUT-2651), 2026-12-26 | Accepted (Basel, 2026-12-26). The hand-over rule below is the builder's proposal, built, and put to Basel as a decision. | 2026-12-26 |
+| ADR-793 | Malafat's matters have their own place; they are never projects (MUT-2612, overrides the "one Project" part of ADR-475), 2026-12-26 | Active | 2026-12-26 |
+| ADR-794 | One team, many apps: the mirror removes only its own rows, and the team can only take access away (BAR-46, MUT-1893), 2026-12-26 |  | 2026-12-26 |
 <!-- index:end -->
 
 ---
@@ -9752,7 +9760,7 @@ Basel, 2026-12-04 (MUT-1260). Overrides the owner-only gate on issuing writes. `
 
 ## ADR-475: Projects replace expense groups and matters: one Project, the customer optional, figures per currency (MUT-1456, epic MUT-1404; overrides ADR-094 and ADR-095, amends ADR-218, ADR-021 and ADR-034), 2026-12-08
 
-**Status (2026-12-24):** Built, dark behind `PROJECTS_V2` (off). **d7 and the 410 of d8 are overridden by ADR-749** (MUT-2470): groups stay, as events beside projects, and `projects:migrate-groups` is deleted. ADR-218 d1 stays in force until the switch; ADR-094 and ADR-095 stay in force for good. On 2026-12-08 the first part was merged without the nullable customer and the groups step; MUT-1456 finished both on 2026-12-23.
+**Status (2026-12-26):** **The "one Project" part is overridden by ADR-793** (MUT-2612): Malafat's matters have their own place and are not projects. Built, dark behind `PROJECTS_V2` (off). **d7 and the 410 of d8 are overridden by ADR-749** (MUT-2470): groups stay, as events beside projects, and `projects:migrate-groups` is deleted. ADR-218 d1 stays in force until the switch; ADR-094 and ADR-095 stay in force for good. On 2026-12-08 the first part was merged without the nullable customer and the groups step; MUT-1456 finished both on 2026-12-23.
 Basel, 2026-12-08 09:51: model A (one Project; matters and groups merge; the customer optional), name مشروع / Project / פרויקט (replaces «ملف» for matters); the project-summary API change is approved if additive only. Plan `.claude/designs/mut-1404/projects-plan.md` §1–2 and the MUT-1456 plan comments (review fixes: names unique per profile and customer; the cap counts no-customer projects only). Open inbox item `mut-1431-1208095139` built with its recommended answers (firm submitters only on no-customer projects; Left = billed − expenses).
 
 1. **One Project.** `projects.customerId` and `currency` become nullable; `startOn`, `endOn` (informational, end ≥ start, no entry joins by date) and `notes` are added. A project with no customer holds expenses and Received only: an Owed needs a project with its own customer (422 `PROJECT_CUSTOMER_MISMATCH`), and agreements and fee proposals need a customer and a currency (422 `PROJECT_NEEDS_CUSTOMER`, `projects/rules.ts` `assertFeeProject`). An expense or Received on a no-customer project keeps its own customer. The API key (Malafat) still sends a customer and a currency (422 `CUSTOMER_REQUIRED` / `CURRENCY_REQUIRED`), and so does a person on a profile Malafat writes.
@@ -13798,8 +13806,44 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **Decision:** off is its own row in `user_feature_grants`, not the revocation of anything, so it beats the server switch and any grant, and lifting it restores what was there. `FEATURE_REGISTRY` must name every feature (the type enforces it): `launch`, `per_person`, `deny` or `paid_add_on`; a `launch` feature with no switch and no `keptOff` is on.
 - **Why:** `invoice_inbox_off` and `agent_access_off` already worked this way, so people turned off through them stay off with no data migration.
 - **Consequence:** every gate asks `onFor` / `holdsFeature` (not the switch alone, not `activeFor().includes`). Turning an owner's feature off also closes the public links that resolve on the owner (quote acceptance, business papers, ways to pay).
+- **Reminder (Basel, 2026-12-26: "reminder in Monday's mail"):** Monday's support-numbers mail (ADR-478) carries a panel per feature kept off **for everyone** for seven days or more (name, who, why, since, days), every Monday until a server switch opens it, the registry drops `keptOff` or `decided` is set. Nothing due adds nothing. A person's off row is not a kept-off feature and is not listed. No new mail, no push.
 
-## ADR-792: One team, many apps: the mirror removes only its own rows, and the team can only take access away (BAR-46, MUT-1893; builds on ADR-711 d3, d10 and ADR-719), 2026-12-26
+## ADR-792: Every firm has one owner; a firm nobody created gets a named owner (MUT-2651), 2026-12-26
+
+**Status:** Accepted (Basel, 2026-12-26). The hand-over rule below is the builder's proposal, built, and put to Basel as a decision.
+
+**Context.** A business made in MTB3A has `ownerUserId`. A firm made by an operator, a partner app or Malafat had none: every Malafat Partner read as `OWNER` and `/v1/me` `owners` was empty. Basel: a firm nobody created goes to its earliest-created user, by a one-time script, and no organization may be owner-less after it.
+
+**Decision**
+
+1. **A new column, `organizations.firmOwnerUserId`, not `ownerUserId`.** `ownerUserId` drives billing, plan caps, account deletion, team gating and database checks. The named owner only says who the owner is (`/v1/me` `owners[].creator`); what a person may do stays with their membership role.
+2. **Who.** Partners (`OWNER` members) before other members, active and not closing before the rest, then the earliest-created **account** (not membership), then the id. "Partners first" and "no partner: earliest member" are readings of Basel's "first user"; the script's dry run flags every pick that is not a partner and every near tie.
+3. **Hand-over.** The named owner stays while they are a member, and is a partner whenever the firm has one. Otherwise ownership moves by the order of 2: the owner closes their account, is removed or re-roled in Malafat, is demoted or removed. With nobody left the firm is kept (today's firm closure rule) without an owner, and the next person to join is named. A business a person created follows the existing close-account rules.
+4. **Guard.** A deferred constraint trigger on `memberships` (`settle_firm_owner`) covers every writer: routes, jobs, sync, purge; the memory store does the same. The operator create route requires `ownerEmail` (422 `OWNER_REQUIRED` / `OWNER_NOT_FOUND`) and refuses revoking a firm's only member (409 `LAST_OWNER`).
+5. **No `NOT NULL` or `CHECK`.** Today's owner-less rows stay valid, so no release order can fail on them. `firmOwnerAuto = false` marks the firms that had people when the migration ran: the trigger leaves them to the script (`npm run owners:assign`), which runs after the release on Basel's command.
+
+**One exception, temporary: it ends with MUT-2554.** `POST /partner/v1/{provider}/profiles` still creates a profile with no person (partner apps call it with none; refusing it would break a live contract). It gets its owner when the first person joins. MUT-2554 (Basel, 2026-12-26: the person makes their account and business during setup) must remove the exception, including for any call it still leaves without a person. Separately, a firm whose last member left has no owner until the next one joins.
+
+**Team mirror (BAR-46).** `team-backfill/plan.ts` takes the first `OWNER` by user id and does not read `firmOwnerUserId`; its reconciler answers `OWNER_CHANGED` for a mirrored business whose owner differs. The dry run lists those picks; the mirror side is separate work.
+
+**`/v1/me`.** The named owner of a Malafat firm reads `creator: true` and sees the other partners; other partners see only the named owner, so no new Leave or co-owner action appears on the phone. Additive `keptOnAccountClose` says the firm is not deleted with the account (the phone does not read it yet).
+
+## ADR-793: Malafat's matters have their own place; they are never projects (MUT-2612, overrides the "one Project" part of ADR-475), 2026-12-26
+
+**Status:** Active
+
+**Context.** ADR-475 made a matter and a project one record with one screen. A person's project with a customer was announced to Malafat as `matter.created`, and Malafat's matters filled the person's Projects. Basel picked "own place" (2026-12-25).
+
+**Decisions.**
+1. `projects.isMatter` says which it is, set at creation and never changed. Backfill: a MALAFAT reference, or an earlier `matter.created` announcement. The row stays in `projects`; no amount moves.
+2. A matter is what Malafat's key makes, or what a person makes where Malafat is connected and MTB3A holds the money. Only a matter is announced. Malafat's key lists matters only and cannot adopt a project.
+3. `GET /v1/matters` returns fee, collected, to collect and expenses per currency. `/v1/me` `profiles[].matters` says where the word may show; null = nowhere.
+4. After a disconnect matters stay readable; no new one, no link, not offered on new entries.
+5. "Open in Malafat" shows only once Malafat sends its address (`PUT /v1/integration/matter-link`). A matter Malafat has is renamed there.
+
+**Consequences.** Reports are unchanged. With `PROJECTS_V2` off, the portal's older Matter screens stay as they were. Malafat must send the link template.
+
+## ADR-794: One team, many apps: the mirror removes only its own rows, and the team can only take access away (BAR-46, MUT-1893; builds on ADR-711 d3, d10 and ADR-719), 2026-12-26
 
 - **d1, whose row is it:** in MIRROR, MTB3A marks a row REMOVED only when it is known to be its own: it recorded putting it there (`business_teams.mirroredMemberIds`), or the id is `invite:…`, or it is an existing MTB3A user id. A linked uid with no record, or a UUID no account has, is left alone and reported `unsure`. Everything else is `kept`: another app's people.
 - **Why:** a firm's Malafat-only staff sit in the same team, seeded with the same call and key, and the Team service does not say which app wrote a row. The record is what makes a purged or since-unlinked person recognisable.

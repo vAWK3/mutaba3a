@@ -336,6 +336,8 @@ describe('9. the ticket (MUT-314)', () => {
     const member = await person(h);
     await h.app.request(`/admin/v1/users/${member.userId}/memberships`, json({ organizationId: firm.id }, ADMIN));
     const memberTicket = await mintOk(h, member, firm.id);
+    // MUT-2651: a firm keeps a person, so it needs a second one before the first can be taken out.
+    await h.app.request(`/admin/v1/users/${(await person(h)).userId}/memberships`, json({ organizationId: firm.id }, ADMIN));
     expect((await h.app.request(`/admin/v1/users/${member.userId}/memberships/${firm.id}`, { method: 'DELETE', headers: ADMIN })).ok).toBe(true);
     expect((await streamRequest(h, { ticket: memberTicket.ticket })).status).toBe(404);
   });

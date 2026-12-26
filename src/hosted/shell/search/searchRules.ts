@@ -17,6 +17,7 @@ export const GROUP_TITLE: { readonly [Kind in SearchKind]: string } = {
   bills: 'hosted.bills.tab',
   cheques: 'hosted.nav.places.cheques',
   projects: 'hosted.nav.places.projects',
+  matters: 'hosted.nav.places.matters',
 };
 export type ClientMatch = Schemas['ClientSearchMatch'];
 
@@ -77,6 +78,8 @@ export function targetOf(kind: SearchKind, item: Pick<SearchItem, 'id' | 'profil
       return { at: 'page', to: `${base}/vendors/${item.id}` };
     case 'projects':
       return { at: 'page', to: `${base}/projects/${item.id}` };
+    case 'matters':
+      return { at: 'page', to: `${base}/matters`, search: { matter: item.id } };
     case 'quotes':
       return over(item.draft ? 'draft' : 'document', '/quotes');
     case 'documents':

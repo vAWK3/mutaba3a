@@ -4568,6 +4568,8 @@ export class PrismaLedgerStore implements LedgerStore {
       return links && typeof links.brand === 'string' && typeof links.invoicing === 'string' ? { brand: links.brand, invoicing: links.invoicing } : null;
     },
     setFixLinks: async ({ id, links }) => (await this.prisma.integration.updateMany({ where: { id }, data: { malafatFixLinks: { brand: links.brand, invoicing: links.invoicing } } })).count > 0,
+    matterLinkOf: async (organizationId, provider) => (await this.prisma.integration.findUnique({ where: { organizationId_provider: { organizationId, provider } }, select: { matterUrlTemplate: true } }))?.matterUrlTemplate ?? null,
+    setMatterLink: async ({ organizationId, id, template }) => (await this.prisma.integration.updateMany({ where: { id, organizationId }, data: { matterUrlTemplate: template } })).count > 0,
   };
 
   readonly externalIdentities: ExternalIdentityRepository = {
@@ -5279,6 +5281,7 @@ export class PrismaLedgerStore implements LedgerStore {
           organizationId,
           officeClientId: null,
           ...projectKindWhere(filter.kind ?? 'matters'),
+          ...(filter.mattersOnly ? { isMatter: true } : {}),
           ...(filter.status ? { status: filter.status } : {}),
           ...(filter.customerId ? { customerId: filter.customerId } : {}),
           ...(filter.currency ? { currency: filter.currency } : {}),
@@ -5316,6 +5319,7 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return this.prisma.project.findFirst({ where: { id, organizationId } });
     },
+    hasMatters: async (organizationId) => (await this.prisma.project.findFirst({ where: { organizationId, isMatter: true }, select: { id: true } })) !== null,
     countActiveByCustomer: (organizationId, customerId) => this.prisma.project.count({ where: { organizationId, customerId, status: 'ACTIVE' } }),
     hasPostedActivity: async (organizationId, id) => (await this.prisma.agreement.count({ where: { organizationId, projectId: id } })) > 0,
     findActiveByName: (organizationId, customerId, name, exceptId) =>
@@ -12410,6 +12414,8 @@ function toClearance(row: { id: string; organizationId: string; documentId: stri
 function projectKindWhere(kind: ProjectListKind): Prisma.ProjectWhereInput {
   if (kind === 'all') return {};
   if (kind === 'no-customer') return { customerId: null };
+  if (kind === 'malafat') return { isMatter: true };
+  if (kind === 'projects') return { isMatter: false };
   return { customerId: { not: null }, currency: { not: null } };
 }
 

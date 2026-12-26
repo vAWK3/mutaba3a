@@ -1,4 +1,5 @@
 import { issuableCurrency, useIssuingRules } from '../data/issuingRules';
+import { useMattersOn } from '../session/mattersOn';
 import { ChevronIcon } from '../../components/icons/generated';
 import { markQuickEntrySaved } from '../analytics/quickEntryAnalytics';
 import { useEffect, useRef, useState } from 'react';
@@ -115,6 +116,7 @@ function defaultCurrency(profile: HostedProfile): Currency {
 
 export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, defaultProjectId, initialMethod, onClose, onSaved, onOfferIssue, onSetUpInvoicing, writable = true }: IncomeCaptureDrawerProps) {
   const { t, language } = useLanguage();
+  const mattersOn = useMattersOn();
   const tp = useTp();
   const showToast = useToast();
   const refusalText = useRefusalText();
@@ -433,7 +435,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
   ) : (
     <div className="form-group">
       <label className="form-label" htmlFor="hosted-income-matter">
-        {t('hosted.income.matter')}
+        {t(mattersOn ? 'hosted.mattersPage.either' : 'hosted.income.matter')}
       </label>
       <Controller
         name="projectId"

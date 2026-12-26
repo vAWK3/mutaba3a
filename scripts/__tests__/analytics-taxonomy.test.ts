@@ -584,12 +584,13 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.294.0': '33df2f41a401a46ba333349a80786ca72b7b0ce9bfeefe5d54af9bc6a3714712',
   // MUT-2619: bell_marked_all_read.
   '2.295.0': '2ba319e71b2c05f314258b18424ac8947f9d7223b83ef877115c735d40bd22eb',
+  '2.296.0': 'd52b18596df5ae87a8383989fc5ca520463d7cb77a63c7fc59d3f193938779b3',
   // BAR-46: serverEvents team_invite_accepted (no properties); no client sends it.
-  '2.296.0': '9ad6cfa30f92ea7ec6f3854bcbeb4b1e4873c9d012691f7f25ead23473a2fff6',
+  '2.297.0': '88524a387147f5e29b381ee4d7df27f7af5d789e5eabe4714a866a37b72ac5e3',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
-const GUIDE_VALUES = ['tax_authority', 'issue_first_invoice', 'accountant_access', 'record_income_and_expenses', 'owed_and_payments', 'receipts_by_email', 'add_a_co_owner', 'books_check_after_upload', 'convert_between_currencies', 'see_what_you_kept', 'see_where_your_money_went', 'invoices_issued_elsewhere', 'connect_claude', 'scan_a_receipt', 'share_a_bank_text', 'attach_a_receipt_on_the_portal', 'use_mtb3a_on_the_web', 'add_a_client_and_read_a_statement', 'record_and_pay_a_bill'];
+const GUIDE_VALUES = ['tax_authority', 'issue_first_invoice', 'accountant_access', 'record_income_and_expenses', 'owed_and_payments', 'receipts_by_email', 'add_a_co_owner', 'books_check_after_upload', 'convert_between_currencies', 'see_what_you_kept', 'see_where_your_money_went', 'invoices_issued_elsewhere', 'connect_claude', 'scan_a_receipt', 'share_a_bank_text', 'attach_a_receipt_on_the_portal', 'use_mtb3a_on_the_web', 'add_a_client_and_read_a_statement', 'record_and_pay_a_bill', 'your_business_page', 'save_for_a_goal', 'what_an_event_costs', 'your_customers', 'your_clients_books'];
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
 const FORBIDDEN_EMITTERS = ['server', 'web', 'desktop'];

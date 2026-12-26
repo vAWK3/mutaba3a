@@ -8,6 +8,8 @@ export interface TypeaheadOption<T = unknown> {
   label: string;
   isNew: boolean;
   item?: T;
+  /** MUT-2612: this Add row's own words, where a list has two kinds of it. */
+  createLabel?: string;
   secondary?: string;
   /** MUT-1031: a short figure at the row's end (a vendor's usual amount), mono and never wrapped. */
   trailing?: string;
@@ -373,7 +375,7 @@ export function EntityTypeahead<T = unknown>({
                     ) : option.isNew ? (
                       <>
                         <span className="entity-typeahead-create-label">
-                          {createLabel || '+'}:
+                          {option.createLabel ?? (createLabel || '+')}:
                         </span>
                         <span className="entity-typeahead-name">{option.label}</span>
                       </>

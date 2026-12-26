@@ -1,0 +1,59 @@
+{
+  "id": "save-for-a-goal",
+  "surfaces": [
+    "phone"
+  ],
+  "features": [
+    "goals"
+  ],
+  "title": {
+    "ar": "التوفير لهدف",
+    "en": "Save for a goal",
+    "he": "חיסכון ליעד"
+  },
+  "lead": {
+    "ar": "حدّد مبلغًا وموعدًا لتعرف ما يلزم توفيره كل شهر.",
+    "en": "Set an amount and a date to see what each month takes.",
+    "he": "קבעו סכום ותאריך כדי לראות כמה צריך לחסוך בכל חודש."
+  },
+  "steps": [
+    {
+      "text": {
+        "ar": "في «الأهداف» اختر نوع الهدف، مثل «رحلة» أو «سيارة».",
+        "en": "In Goals, choose a kind of goal, such as A trip or A car.",
+        "he": "ב«יעדים» בחרו סוג יעד, כמו «טיול» או «רכב»."
+      }
+    },
+    {
+      "text": {
+        "ar": "اكتب الاسم والمبلغ وموعد الوصول إليه.",
+        "en": "Enter the name, the amount and the date to reach it.",
+        "he": "הזינו שם, סכום ותאריך יעד."
+      }
+    },
+    {
+      "text": {
+        "ar": "اضغط «حفظ الهدف».",
+        "en": "Press Save goal.",
+        "he": "לחצו «שמירת היעד»."
+      }
+    },
+    {
+      "text": {
+        "ar": "بعد أن تضع مبلغ الشهر جانبًا اضغط «توفير».",
+        "en": "Once you have put the month's amount aside, press Set aside.",
+        "he": "אחרי ששמתם בצד את הסכום של החודש, לחצו «לחסוך»."
+      }
+    }
+  ],
+  "note": {
+    "ar": "إن كان لديك هدف من قبل فاضغط «هدف جديد» لإضافة آخر.",
+    "en": "If you already have a goal, press New goal to add another.",
+    "he": "אם כבר יש לכם יעד, לחצו «יעד חדש» כדי להוסיף עוד אחד."
+  },
+  "ifStuck": {
+    "ar": "لتعديل الهدف أو حذفه افتح الهدف.",
+    "en": "To edit or delete a goal, open it.",
+    "he": "כדי לערוך או למחוק יעד, פתחו אותו."
+  }
+}

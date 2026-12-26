@@ -1,0 +1,52 @@
+{
+  "id": "your-business-page",
+  "surfaces": [
+    "phone"
+  ],
+  "features": [
+    "business"
+  ],
+  "title": {
+    "ar": "صفحة المصلحة",
+    "en": "Your business page",
+    "he": "עמוד העסק"
+  },
+  "lead": {
+    "ar": "من صفحة «المصلحة» تصل إلى تقارير المصلحة وتفاصيلها وإعداداتها.",
+    "en": "The Business page leads to the business's reports, details and set-up.",
+    "he": "מעמוד «העסק» מגיעים לדוחות, לפרטים ולהגדרות של העסק."
+  },
+  "steps": [
+    {
+      "text": {
+        "ar": "افتح «المصلحة» من الشريط السفلي.",
+        "en": "Open Business on the bottom bar.",
+        "he": "פתחו את «העסק» בסרגל התחתון."
+      }
+    },
+    {
+      "text": {
+        "ar": "اضغط «التقارير» للاطلاع على تقارير المصلحة.",
+        "en": "Press Reports to see the business's reports.",
+        "he": "לחצו «דוחות» כדי לראות את הדוחות של העסק."
+      }
+    },
+    {
+      "text": {
+        "ar": "تحت «الإعداد» اضغط «تفاصيل المصلحة» لمراجعة بياناتها.",
+        "en": "Under Set up, press Business details to check them.",
+        "he": "תחת «הגדרה» לחצו «פרטי העסק» כדי לבדוק אותם."
+      }
+    }
+  ],
+  "note": {
+    "ar": "تظهر في الصفحة الأقسام المتاحة لمصلحتك، مثل «الدفاتر» و«الأشخاص» و«الفوترة».",
+    "en": "The page lists what your business can use, such as Books, People and Invoicing.",
+    "he": "בעמוד מופיע מה שזמין לעסק שלכם, כמו «ספרים», «אנשים» ו«חשבוניות»."
+  },
+  "ifStuck": {
+    "ar": "للانتقال إلى مصلحة أخرى اضغط اسم المصلحة تحت العنوان.",
+    "en": "To open another business, press the business name under the title.",
+    "he": "כדי לעבור לעסק אחר, לחצו על שם העסק מתחת לכותרת."
+  }
+}

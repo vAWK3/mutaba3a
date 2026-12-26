@@ -361,7 +361,7 @@ function Row({ option, named }: { option: Option; named: boolean }) {
     );
   }
   const document = item.docType && kind === 'documents' ? <>{t(`hosted.issue.types.${item.docType}`)} {code(item.number)}</> : null;
-  const title = kind === 'projects' ? text(item.name) : kind === 'cheques' ? <>{t('hosted.cheques.cheque')} {code(item.number)}</> : (document ?? text(item.detail) ?? text(item.name) ?? code(item.number));
+  const title = kind === 'projects' || kind === 'matters' ? text(item.name) : kind === 'cheques' ? <>{t('hosted.cheques.cheque')} {code(item.number)}</> : (document ?? text(item.detail) ?? text(item.name) ?? code(item.number));
   return (
     <>
       <span className="hp-desk-result-main">
@@ -376,7 +376,7 @@ function Row({ option, named }: { option: Option; named: boolean }) {
         <Facts
           items={[
             whose,
-            kind === 'projects' ? text(item.detail) : (item.detail !== null || document || kind === 'cheques') && text(item.name),
+            kind === 'projects' || kind === 'matters' ? text(item.detail) : (item.detail !== null || document || kind === 'cheques') && text(item.name),
             (kind === 'quotes' || kind === 'bills') && code(item.number),
             kind === 'quotes' && item.round !== null && item.round > 1 && t('hosted.quotesPage.round', { round: String(item.round) }),
           ]}

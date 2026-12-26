@@ -78,7 +78,9 @@ export interface MailBody {
    * MUT-535: titled panels after the intro, one per profile: its name, label/value rows on the mood's tint (as
    * `details`), and a link under them. Titles and values are isolated in a `<bdi>`.
    */
-  sections?: { title: string; rows: { label: string; value: string }[]; link: { label: string; href: string } }[];
+  sections?: { title: string; rows: { label: string; value: string }[]; link?: { label: string; href: string } }[];
+  /** MUT-2621: the panels come after `details`, not before them: they are about something else than the mail's own rows. */
+  sectionsLast?: boolean;
   /** MUT-535: a mail the person can turn off says how, in the footer: `text`, the `label` link, then `after`. */
   optOut?: { text: string; label: string; href: string; after: string };
   /** Communications Law s.30A: an advertisement names its sender (name, address, contact) in the message. */
@@ -303,12 +305,12 @@ function codeBlock(code: string, look: Look | undefined): string {
 }
 
 function section(entry: NonNullable<MailBody['sections']>[number], look: Look | undefined, align: string): string {
-  const href = checkedHref(entry.link.href);
+  const link = entry.link ? { label: entry.link.label, href: checkedHref(entry.link.href) } : null;
   return [
     `<h2 data-section style="margin:8px 0 8px;font-size:18px;line-height:1.4;font-weight:700;color:${INK};"><bdi>${escapeHtml(entry.title)}</bdi></h2>`,
     details(entry.rows, look, align).replace('margin:4px 0 24px;', 'margin:4px 0 8px;'),
     // As every link in a mail, also shown to copy (the profile's id makes it long, so small and quiet).
-    `<p style="margin:0 0 24px;font-size:15px;"><a href="${escapeHtml(href)}" style="color:${LINK};font-weight:700;">${escapeHtml(entry.link.label)}</a><br><span style="font-size:12px;color:${SECONDARY_INK};"><bdi dir="ltr">${escapeHtml(href)}</bdi></span></p>`,
+    ...(link ? [`<p style="margin:0 0 24px;font-size:15px;"><a href="${escapeHtml(link.href)}" style="color:${LINK};font-weight:700;">${escapeHtml(link.label)}</a><br><span style="font-size:12px;color:${SECONDARY_INK};"><bdi dir="ltr">${escapeHtml(link.href)}</bdi></span></p>`] : []),
   ].join('');
 }
 
@@ -330,6 +332,9 @@ function footer(locale: UserLocale, frame: MailFrame, { optOut, sender, plainFoo
     '</td></tr>',
   ].join('\n');
 }
+
+const sectionsText = (body: MailBody): string[] =>
+  (body.sections ?? []).flatMap((entry) => [entry.title, ...entry.rows.map((row) => `${row.label}: ${row.value}`), ...(entry.link ? [`${entry.link.label}: ${entry.link.href}`] : []), '']);
 
 export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look, frame: MailFrame = {}): RenderedMail {
   const locale = userLocale;
@@ -359,8 +364,9 @@ export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:${CARD_MAX_PX}px;">`,
     `<tr><td dir="${dir}" bgcolor="${SURFACE}" style="background:${SURFACE};border:1px solid ${LINE};${cardTop};font-size:16px;line-height:1.6;color:${INK};text-align:${align};">`,
     ...body.intro.map((p) => paragraphHtml(p)),
-    ...(body.sections ?? []).map((entry) => section(entry, look, align)),
+    ...(body.sectionsLast ? [] : (body.sections ?? []).map((entry) => section(entry, look, align))),
     ...(body.details && body.details.length > 0 ? [details(body.details, look, align)] : []),
+    ...(body.sectionsLast ? (body.sections ?? []).map((entry) => section(entry, look, align)) : []),
     ...(body.code ? [codeBlock(body.code, look)] : []),
     ...(body.walkthrough ? [walkthroughBlock(body.walkthrough, artOrigin, align)] : []),
     ...(body.picture && artOrigin
@@ -394,8 +400,9 @@ export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look
     '',
     ...(body.headline ? [body.headline, ''] : []),
     ...body.intro.map((p) => p.map(inlineText).join('')).flatMap((p) => [p, '']),
-    ...(body.sections ?? []).flatMap((entry) => [entry.title, ...entry.rows.map((row) => `${row.label}: ${row.value}`), `${entry.link.label}: ${entry.link.href}`, '']),
+    ...(body.sectionsLast ? [] : sectionsText(body)),
     ...(body.details && body.details.length > 0 ? [...body.details.map((row) => `${row.label}: ${row.value}`), ''] : []),
+    ...(body.sectionsLast ? sectionsText(body) : []),
     ...(body.code ? [body.code, ''] : []),
     ...(body.walkthrough ? [body.walkthrough.title, ...body.walkthrough.steps.map((step, i) => `${i + 1}. ${step.text}`), ...(body.walkthrough.note ? [body.walkthrough.note] : []), ''] : []),
     ...(action ? [`${action.label}:`, action.href, ''] : []),
