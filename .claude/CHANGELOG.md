@@ -1,3 +1,8 @@
+## 2026-12-26 - An accountant reads a client's matters, without the Malafat link (MUT-2657)
+- Why: `GET /v1/matters` (MUT-2612) answered an accountant but was on no reviewed allowlist. Everything it shows they already read as projects, summaries, payments and receipted expenses; the one new thing was the link into the firm's Malafat.
+- Changed: the route is on the accountant allowlist; `url` is null for an accountant. API 1.630.0-mut2657. The tenant isolation fixture now holds a matter and a matter link, so three matter probes prove something (they were red).
+- Files: server/src/{routes/matters.ts,app.ts}, server/src/__tests__/{routes-matters-accountant,accountant-route-matrix}.test.ts, server/src/repositories/__tests__/tenant-isolation-{world,papers}.ts, server/openapi/openapi.yaml.
+
 ## 2026-12-26 - The Business page as four illustrated panels, Conversation in the top bar (MUT-2617, ADR-794)
 - Why: Basel picked design A: group the page, say each card's state, and put Conversation beside the bell.
 - Changed: People, The business, Issuing and Data panels with a state line per card; Business details is part of Details (tax details, ways to pay); the owners are on the Team page; old addresses (`…/business`, `…/owners`) redirect; Conversation is a top-bar button for a business's owners, and the row is gone from the page.
