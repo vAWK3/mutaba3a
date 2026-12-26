@@ -81,7 +81,12 @@ export interface TaxIdentityWriteInput {
    * write when the copy would change what documents print (the owner's door; the accountant's has none, D7).
    */
   copy?: { secondStep?: () => Promise<void> };
+  /** MUT-2647: may refuse the registration fields this write would change, before anything is written. */
+  guard?: (changed: readonly RegistrationField[]) => void;
 }
+
+/** MUT-2647: the registration fields that reach what documents print: the name, the type and the number. */
+export const PRINTED_FIELDS: ReadonlySet<RegistrationField> = new Set(['legalName', 'businessType', 'companyNumber', 'idNumber', 'vatFileNumber']);
 
 export interface TaxIdentityWritten {
   record: TaxIdentityRecord;
@@ -100,6 +105,7 @@ export async function writeTaxIdentity(store: LedgerStore, vault: SealedIdVault,
   if (input.expectedVersion === null && current) throw versionMismatch(current.version);
   if (input.expectedVersion !== null && (current?.version ?? 0) !== input.expectedVersion) throw versionMismatch(current?.version ?? 0);
   const plan = planTaxIdentityWrite(current ?? EMPTY_TAX_IDENTITY, input.patch, { digest: (id) => vault.digest(id), issuerExists: issuer !== null });
+  input.guard?.(plan.changed);
   const fieldChanges: FieldChanges = { ...(current?.fieldChanges ?? {}) };
   for (const field of plan.changed) fieldChanges[field] = { at: now.toISOString(), by: input.by };
   let issuerCopy: IssuerIdentityCopy | undefined;

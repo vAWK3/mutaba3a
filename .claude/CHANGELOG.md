@@ -1,3 +1,8 @@
+## 2026-12-26 - A Malafat firm's printed name, type and number are the creator's to change (MUT-2647)
+- Why: saving tax details copied them onto the firm's invoicing details from any partner, which the business details route refuses (ADR-798).
+- Changed: `PUT /v1/profiles/{id}/tax-identity` on a Malafat-managed firm answers 409 `MANAGED_IN_MALAFAT` to another owner who changes the legal name, business type or a printed number. API 1.635.0-mut2647.
+- Files: server/src/{routes/tax-identity,tax-identity/service,co-owners,app}.ts, the contract.
+
 ## 2026-12-26 - The receipts address is back under an empty Check list (MUT-2670)
 - Why: since To review moved to Waiting for you, the address MUT-1077 put under "Nothing to review" could not be reached.
 - Changed: Waiting for you › Check, when empty, shows the address with Copy to a paid person; so does the empty To review page where the sidebar is off. No new words.

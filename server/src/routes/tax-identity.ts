@@ -12,11 +12,14 @@ import { assertTwoFactor } from '../auth/two-factor-flow.js';
 import type { SessionSettings } from '../auth/middleware.js';
 import type { Mailer } from '../email/ports.js';
 import { defaultPack, packFor } from '../jurisdictions/index.js';
+import { mainOwnerOf } from '../co-owners.js';
+import { managedByOf, managedInMalafat } from '../issuing/managed-by.js';
+import type { RegistrationField } from '../tax-identity/business-type.js';
 import { isBusinessProfile, ownsProfile } from '../personal-profile.js';
 import type { PushService } from '../push/service.js';
 import { OWNER_REMINDER_WINDOW_MS, remindOwnersOfTaxDetails } from '../tax-identity/remind.js';
 import { taxIdentityGaps } from '../tax-identity/required.js';
-import { backfillColumns, openIdNumber, ownerTaxIdentityDoor, serializeTaxIdentity, writeTaxIdentity } from '../tax-identity/service.js';
+import { backfillColumns, openIdNumber, ownerTaxIdentityDoor, PRINTED_FIELDS, serializeTaxIdentity, writeTaxIdentity } from '../tax-identity/service.js';
 
 /**
  * MUT-1406 (epic MUT-1400, ADR-474): a business profile's tax identity through the owner's door (owners and co-owners;
@@ -110,21 +113,27 @@ export function taxIdentityRoutes(options: { store: LedgerStore; vault: SealedId
       path: BASE,
       tags,
       summary: 'Edit the business profile’s tax identity',
-      description: `Owners and co-owners. If-Match: the version read (absent, or 0, when nothing is saved yet). A field left out keeps its value; null clears it. A company’s income-tax track is COMPANY. When invoicing is set up, the legal name and business type are also written to the business details printed on documents, in the same write (a partnership prints as a licensed dealer). Each registration field changed is recorded with who changed it and when (\`fieldChanges\`). Audited tax_identity.updated with the field names only. MUT-1962 (ADR-554, with \`one_business_identity\`): the issuer details take the whole copy (legal name, dealer type, the printed number: the company number, else the VAT file, else the ID; and the profile address), and once invoicing is set up a write that changes what documents print needs the second sign-in step (403 TWO_FACTOR_SETUP_REQUIRED, as PUT /v1/issuer).${SINCE}`,
+      description: `Owners and co-owners. If-Match: the version read (absent, or 0, when nothing is saved yet). A field left out keeps its value; null clears it. A company’s income-tax track is COMPANY. When invoicing is set up, the legal name and business type are also written to the business details printed on documents, in the same write (a partnership prints as a licensed dealer). Each registration field changed is recorded with who changed it and when (\`fieldChanges\`). Audited tax_identity.updated with the field names only. MUT-1962 (ADR-554, with \`one_business_identity\`): the issuer details take the whole copy (legal name, dealer type, the printed number: the company number, else the VAT file, else the ID; and the profile address), and once invoicing is set up a write that changes what documents print needs the second sign-in step (403 TWO_FACTOR_SETUP_REQUIRED, as PUT /v1/issuer). MUT-2647: on a firm Malafat manages, only its creator (on a firm nobody created, its named owner) changes the legal name, business type or a printed number here; another owner is 409 MANAGED_IN_MALAFAT naming the field, as on PUT /v1/issuer.${SINCE}`,
       security: SESSION_ONLY,
       request: { params: ProfileIdParamSchema, body: { required: true, content: { 'application/json': { schema: UpdateTaxIdentityRequestSchema } } } },
       responses: {
         200: { description: 'Saved; `warnings` may name WITHHOLDING_FILE_UNUSUAL', content: { 'application/json': { schema: TaxIdentitySchema } } },
         ...DOOR_ERRORS,
         403: errorResponse('READ_ONLY_PROFILE, details.reason NOT_OWNER (a firm’s bookkeeper or submitter); TWO_FACTOR_SETUP_REQUIRED (MUT-1962: a change to what documents print needs the second sign-in step)'),
-        409: errorResponse('CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion)'),
+        409: errorResponse('CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion); MANAGED_IN_MALAFAT, details.field (MUT-2647)'),
         422: errorResponse('VALIDATION_FAILED, details.reason TAX_ID_INVALID | ID_NUMBER_INVALID | WITHHOLDING_FILE_INVALID | FIELD_NOT_FOR_TYPE | ISSUER_FIELD_REQUIRED, details.field'),
       },
     }),
     async (c) => {
       const { organization, userId } = await door(c, c.req.valid('param').profileId);
       const now = c.get('now')();
-      const written = await writeTaxIdentity(store, vault, { organization, userId, by: 'OWNER', patch: c.req.valid('json'), expectedVersion: expectedVersionOf(c), now, ...(c.get('oneBusinessIdentity') ? { copy: { secondStep: () => assertTwoFactor(c, store) } } : {}) });
+      // MUT-2647 (MUT-2611): what a Malafat firm's documents print is the creator's to change from a session.
+      const locked = managedByOf(organization, c.get('malafatFirmIssuing')) !== null && userId !== mainOwnerOf(organization);
+      const guard = (changed: readonly RegistrationField[]) => {
+        const field = changed.find((f) => PRINTED_FIELDS.has(f));
+        if (field) throw managedInMalafat(field);
+      };
+      const written = await writeTaxIdentity(store, vault, { organization, userId, by: 'OWNER', patch: c.req.valid('json'), expectedVersion: expectedVersionOf(c), now, ...(locked ? { guard } : {}), ...(c.get('oneBusinessIdentity') ? { copy: { secondStep: () => assertTwoFactor(c, store) } } : {}) });
       if (written.changedFields.length > 0) await audit(c, organization.id, userId, 'tax_identity.updated', { fields: written.changedFields, as: 'owner' });
       return c.json(serializeTaxIdentity(written.record, { door: 'owner', warnings: written.warnings }), 200);
     },
