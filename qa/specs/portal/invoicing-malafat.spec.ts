@@ -39,7 +39,7 @@ test("A Partner reads the managed setup and completes a missing address in MTB3A
   });
   await step('Press Complete beside the address', async () => {
     await page.getByTestId('malafat-fix-address').click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/business$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/details$`));
     await expect(page.getByLabel('Legal name')).toBeVisible();
     expect(page.context().pages()).toHaveLength(1);
     expect(malafatOpened).toBe(false);

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 96">
+<g id="person-3">
+<path d="M40 75V55a20 20 0 0 1 40 0V75a5 5 0 0 1 -5 5H45a5 5 0 0 1 -5 -5Z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="60" cy="20" r="10" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g id="person-1">
+<path d="M16 81V67a19 19 0 0 1 38 0V81a5 5 0 0 1 -5 5H21a5 5 0 0 1 -5 -5Z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="35" cy="33" r="10" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g id="person-2">
+<path d="M66 81V67a19 19 0 0 1 38 0V81a5 5 0 0 1 -5 5H71a5 5 0 0 1 -5 -5Z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="85" cy="33" r="10" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<circle id="seal" cx="60" cy="74" r="12" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle id="nuqta" cx="60" cy="74" r="5" fill="#E89960"/>
+</svg>

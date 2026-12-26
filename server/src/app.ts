@@ -308,6 +308,7 @@ import { REMINDER_DRAFT_POLICY } from './reminders/customer-reminder.js';
 import { quoteLinkRoutes } from './routes/quote-links.js';
 import { quotesRoutes } from './routes/quotes.js';
 import { businessPaperRoutes } from './routes/business-papers.js';
+import { businessSummaryRoutes } from './routes/business-summary.js';
 import { makhzanDocumentTypes, type DocumentTypeLibrary } from './business-papers/type-library.js';
 import { DocumentRequests } from './document-requests/service.js';
 import type { MakhzanClient } from './makhzan/client.js';
@@ -1135,7 +1136,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.629.0-bar46';
+export const API_VERSION = '1.630.0-bar46';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1872,6 +1873,8 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   const documentTypes = deps.documentTypes ?? (deps.makhzan ? makhzanDocumentTypes(deps.makhzan.client) : null);
   const documentRequests = deps.makhzan && documentTypes ? new DocumentRequests({ store: deps.store, client: deps.makhzan.client, library: documentTypes, storage: deps.attachments ?? null, logger: deps.logger, now, events: deps.serverEvents ?? loggedServerEvents(deps.logger) }) : null;
   app.route('/', businessPaperRoutes({ store, baseStore: deps.store, library: documentTypes, logger: deps.logger, storage: deps.attachments ?? null, settings: sessions, uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900 }));
+  // MUT-2617: the card states of the portal's Business page, each part behind that card's own rule.
+  app.route('/', businessSummaryRoutes(store));
   app.route(
     '/',
     businessPaperLinkRoutes({

@@ -90,7 +90,7 @@ export function BrandSection({ work, profile, tab, back, step, invoicingOwnSecti
       </div>
       <div className="hp-brand-panel" data-testid={`brand-panel-${tab}`}>
         {tab === 'identity' ? (
-          <IdentityPanel key={saveRound} {...panel} businessPath={profilePagePath(work.id, profile.id, 'business')} />
+          <IdentityPanel key={saveRound} {...panel} businessPath={profilePagePath(work.id, profile.id, 'details')} />
         ) : tab === 'documents' ? (
           <DocumentsPanel key={saveRound} {...panel} />
         ) : tab === 'mail' ? (

@@ -165,7 +165,7 @@ books_reconcile_enabled = true # MUT-1804 (ADR-636): Books check R18-R21 and To 
 # Stays false until Basel puts the new screens (portal MUT-2319, phone MUT-2320) in a release.
 email_first_sign_in = false
 
-# The Barmajiyat Team service (BAR-46, ADR-794; docs/operations/before-release.md). The three switches below stay false until Basel
+# The Barmajiyat Team service (BAR-46, ADR-795; docs/operations/before-release.md). The three switches below stay false until Basel
 # turns one on; a plan refuses one without what it needs. The secret is the id of an existing Secret Manager secret, never a value.
 # team_service_url        = "https://team.example.com"
 # team_service_secret     = "mutaba3a-api-team-service-secret"

@@ -128,7 +128,7 @@ export function PayMethodsPane({ profile }: { profile: HostedProfile }) {
     save(inputsOf(next, printedId), 'none');
   };
 
-  const businessPath = profilePagePath(profile.id, profile.id, 'business');
+  const businessPath = profilePagePath(profile.id, profile.id, 'details');
   const accountsPath = profilePagePath(profile.id, profile.id, 'accounts');
 
   return (

@@ -35,6 +35,7 @@
 .hp-topbar .hp-profile-chip[aria-expanded='true'] { background: var(--surface-2); color: var(--text); }
 .hp-topbar :is(.hp-island, .hp-profile-chip, .hp-bell):focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-topbar-button { position: relative; flex: none; display: grid; place-items: center; width: var(--hp-chrome-object); height: var(--hp-chrome-object); border-radius: var(--radius-pill); color: var(--text); text-decoration: none; }
+.hp-topbar-talk { padding: 0; border: 0; background: transparent; cursor: pointer; }
 .hp-topbar-button .hp-count-badge { position: absolute; inset-block-start: 0; inset-inline-end: 0; margin: 0; }
 
 .hp-sidebar {
@@ -94,7 +95,8 @@
   .hp-shell--nav .hp-page { margin-inline-start: 0; padding: var(--hp-chrome-top) var(--hp-gutter) var(--hp-chrome-bottom); }
   /* The chip lifts nothing here: it is in the top bar */
   .hp-shell.hp-shell--nav:has(.hp-profile-chip) { --hp-chrome-bottom: calc(var(--hp-nav-bottom) + var(--space-4)); }
-  .hp-topbar { padding-inline: var(--space-2); gap: var(--space-1); }
+  /* MUT-2617: a fifth button; 44 px each (not the touch 52) leaves the business's name its room */
+  .hp-topbar { --hp-chrome-object: 44px; padding-inline: var(--space-2); gap: var(--space-1); }
   .hp-bottombar {
     position: absolute;
     inset-block-end: 0;

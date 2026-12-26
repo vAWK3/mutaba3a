@@ -740,7 +740,65 @@
         }
       }
     },
+    "businessPage": {
+      "people": {
+        "one": "אדם אחד",
+        "two": "שני אנשים",
+        "other": "{count} אנשים"
+      },
+      "invited": {
+        "one": "הזמנה אחת",
+        "two": "שתי הזמנות",
+        "other": "{count} הזמנות"
+      },
+      "noAccountant": "אין רואה חשבון עדיין",
+      "onPayroll": {
+        "one": "עובד אחד בשכר",
+        "two": "{count} בשכר",
+        "other": "{count} בשכר"
+      },
+      "logoAdded": "הלוגו נוסף",
+      "noLogo": "אין לוגו עדיין",
+      "papers": {
+        "one": "מסמך אחד",
+        "two": "שני מסמכים",
+        "other": "{count} מסמכים"
+      },
+      "noPapers": "אין מסמכים עדיין",
+      "withholdingIn": {
+        "one": "אישור ניכוי מס פג בעוד יום",
+        "two": "אישור ניכוי מס פג בעוד יומיים",
+        "other": "אישור ניכוי מס פג בעוד {count} ימים"
+      },
+      "withholdingToday": "אישור ניכוי מס פג היום",
+      "withholdingExpired": "אישור ניכוי מס פג",
+      "accounts": {
+        "one": "חשבון אחד",
+        "two": "2 חשבונות",
+        "other": "{count} חשבונות"
+      },
+      "cards": {
+        "one": "כרטיס אחד",
+        "two": "2 כרטיסים",
+        "other": "{count} כרטיסים"
+      },
+      "accountsAndCards": "{accounts}, {cards}",
+      "noAccounts": "אין חשבונות עדיין",
+      "categories": {
+        "one": "קטגוריה אחת",
+        "two": "2 קטגוריות",
+        "other": "{count} קטגוריות"
+      },
+      "items": {
+        "one": "פריט אחד",
+        "two": "2 פריטים",
+        "other": "{count} פריטים"
+      },
+      "invoicingNotReady": "עדיין לא מוכן",
+      "copiesOff": "כבוי"
+    },
     "profilePage": {
+      "nameManagedInMalafat": "השם והמטבע מנוהלים ב-Malafat.",
       "noAccess": "אין לך גישה לדף הזה",
       "sections": {
         "details": "פרטים",
@@ -10887,7 +10945,8 @@
       "business": {
         "people": "אנשים",
         "business": "העסק",
-        "issuing": "הפקה"
+        "issuing": "הפקה",
+        "data": "נתונים"
       },
       "allBusinesses": "כל העסקים שלי",
       "you": "אני",

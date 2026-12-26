@@ -1,10 +1,17 @@
-## 2026-12-26 - The server is ready for the Barmajiyat Team service, everything off (BAR-46, BAR-85, MUT-1893; ADR-794)
+## 2026-12-26 - The server is ready for the Barmajiyat Team service, everything off (BAR-46, BAR-85, MUT-1893; ADR-795)
 - Why: the mirror would have removed a firm's Malafat-only staff, and a person removed from a team kept their access here.
 - Contract: Team 0.15.0 vendored with its 15 strong sign-in cases, which MTB3A's own check answers the same. `404 ORG_NOT_FOUND` / `NOT_A_MEMBER` means access ended; any other 404 is an outage. Email-code and passkey clients follow 0.13.0 and 0.9.0.
 - Mirror: removes only rows MTB3A put there; reports `kept` and `unsure`. New table `business_teams` (migration `20261226140000_bar46_business_teams`, additive).
 - Added: `team:copy-back` (dry run by default), `TEAM_ACCESS` (a removed person is refused within a minute, on every kind of session), `POST /v1/team/invites/{id}/accept`, Terraform variables `team_confirm`, `identity_return_url`, `team_profile_list`, `team_access`.
-- API 1.629.0-bar46. Analytics 2.297.0 `team_invite_accepted` (API only). No switch is on. No screen, no QA flow. Steps in `before-release.md`.
+- API 1.630.0-bar46. Analytics 2.298.0 `team_invite_accepted` (API only). No switch is on. No screen, no QA flow. Steps in `before-release.md`.
 - Files: server/src/{identity/**,scripts/team-backfill/**,routes/{team-confirm,team-reconcile,identity-sign-in}.ts,repositories/**,app.ts,config.ts,index.ts,firm.ts}, server/infrastructure/terraform/**.
+
+## 2026-12-26 - The Business page as four illustrated panels, Conversation in the top bar (MUT-2617, ADR-794)
+- Why: Basel picked design A: group the page, say each card's state, and put Conversation beside the bell.
+- Changed: People, The business, Issuing and Data panels with a state line per card; Business details is part of Details (tax details, ways to pay); the owners are on the Team page; old addresses (`…/business`, `…/owners`) redirect; Conversation is a top-bar button for a business's owners, and the row is gone from the page.
+- API 1.629.0-mut2617: `GET /v1/business-summary` (people only, each part behind its card's rule). No migration, no flag. Analytics 2.297.0: place `topbar`. The phone app is unchanged.
+- QA `portal.navigation.business`, `portal.profile.*owners*` updated, not run.
+- Files: server/src/{business-summary/**,routes/business-summary.ts}, src/hosted/{pages/business/**,conversations/**,pages/members/MembersPage.tsx,pages/profile/**,shell/**,i18n/*.json}, assets/illustrations/**.
 
 ## 2026-12-26 - A guide for every main page on the phone (MUT-2608)
 - Why: the "?" is on every main page of the phone, and none may open an empty sheet.

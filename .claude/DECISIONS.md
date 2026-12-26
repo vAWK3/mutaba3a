@@ -575,7 +575,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-791 | A feature is turned off for one person by a `<feature>_off` row (MUT-2621), 2026-12-26 |  | 2026-12-26 |
 | ADR-792 | Every firm has one owner; a firm nobody created gets a named owner (MUT-2651), 2026-12-26 | Accepted (Basel, 2026-12-26). The hand-over rule below is the builder's proposal, built, and put to Basel as a decision. | 2026-12-26 |
 | ADR-793 | Malafat's matters have their own place; they are never projects (MUT-2612, overrides the "one Project" part of ADR-475), 2026-12-26 | Active | 2026-12-26 |
-| ADR-794 | One team, many apps: the mirror removes only its own rows, and the team can only take access away (BAR-46, MUT-1893), 2026-12-26 |  | 2026-12-26 |
+| ADR-795 | One team, many apps: the mirror removes only its own rows, and the team can only take access away (BAR-46, MUT-1893), 2026-12-26 |  | 2026-12-26 |
 <!-- index:end -->
 
 ---
@@ -13843,7 +13843,14 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** Reports are unchanged. With `PROJECTS_V2` off, the portal's older Matter screens stay as they were. Malafat must send the link template.
 
-## ADR-794: One team, many apps: the mirror removes only its own rows, and the team can only take access away (BAR-46, MUT-1893; builds on ADR-711 d3, d10 and ADR-719), 2026-12-26
+
+## ADR-794: The Business page reads one summary; Details and Team absorb the pages beside them (MUT-2617), 2026-12-26
+- **Context:** the page listed up to 16 cards with no state; two of them said "details", and owners and members were listed apart.
+- **Decision:** one person-only read, `GET /v1/business-summary`, returns what each card says, each part behind the rule of the page the card opens (`business-summary/doors.ts`); a part the reader may not open is `null`. Section id `details` stays and gains the tax details; `owners` and `business` are no longer sections, their addresses redirect. The Team page admits an owner of a co-ownable business without a team and lists the owners above the members.
+- **Why not seven reads:** each has its own gate and error; the page would ask seven times on every opening to show one line each.
+- **Consequences:** a new card needs a part in the summary (or none) and a row in `businessCards.ts`, which the types enforce. Conversation in the top bar is in the `portal_nav` frame only.
+
+## ADR-795: One team, many apps: the mirror removes only its own rows, and the team can only take access away (BAR-46, MUT-1893; builds on ADR-711 d3, d10 and ADR-719), 2026-12-26
 
 - **d1, whose row is it:** in MIRROR, MTB3A marks a row REMOVED only when it is known to be its own: it recorded putting it there (`business_teams.mirroredMemberIds`), or the id is `invite:…`, or it is an existing MTB3A user id. A linked uid with no record, or a UUID no account has, is left alone and reported `unsure`. Everything else is `kept`: another app's people.
 - **Why:** a firm's Malafat-only staff sit in the same team, seeded with the same call and key, and the Team service does not say which app wrote a row. The record is what makes a purged or since-unlinked person recognisable.

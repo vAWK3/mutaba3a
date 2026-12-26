@@ -41,7 +41,7 @@ export function useConversationDrawers() {
   };
 }
 
-export type ConversationPlace = 'list' | 'push' | 'email' | 'link' | 'inbox' | 'client_books';
+export type ConversationPlace = 'list' | 'push' | 'email' | 'link' | 'inbox' | 'client_books' | 'topbar';
 const lastPlace = new Map<string, ConversationPlace>();
 /** MUT-1818: a conversation opened from inside the portal (a row, a client's drawer) set its place; one that arrived on an address did not. */
 export const openedInPortal = (key: string): boolean => lastPlace.has(key);

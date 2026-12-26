@@ -884,7 +884,7 @@ A deterministic server engine (`server/src/books-check/`) checks one profile and
 - A business customer at home needs its number to be created (or switched to Business) and to get a tax invoice, invoice-receipt or credit note (409 `CUSTOMER_TAX_ID_REQUIRED`); a client abroad (MUT-1866 `country`) never does. A business profile issues once its tax identity has the type, legal name and the type's number (`TAX_IDENTITY` in setup). A bookkeeper reminds the owners (`POST /v1/profiles/{id}/tax-identity/remind`, once a day, push + mail). Screens: MUT-1855/1856 (portal), MUT-1857/1858 (phone).
 
 ## MUT-1657 — One settings page per profile (2026-12-10, ADR-499, epic MUT-1404)
-- `/p/<work>/profiles/<id>[/<section>]`: Details, Business details, Owners, Accountant (was You › Sharing, with the books schedule), Invoicing, Employees, Categories, the Team link, by role and switch (MUT-2618: `…/members` opens Team). Opening another profile's page does not switch the open profile; the page has no chip.
+- `/p/<work>/profiles/<id>[/<section>]`: Details (with a business's tax details and ways to pay, MUT-2617), Accountant (was You › Sharing, with the books schedule), Invoicing, Employees, Categories, the Team link, by role and switch (`…/members` and `…/owners` open Team, where the owners are; `…/business` opens Details). Opening another profile's page does not switch the open profile; the page has no chip.
 - `/you/sharing|invoicing|employees` and the `?editProfile`/`?schedule`/`?businessDetails` drawers redirect into it. Adding a partner with owner invites off opens Ask with the subject written.
 
 ## MUT-1711 — Accountant-client conversations, server (2026-12-11, ADR-508, dark behind `ACCOUNTANT_THREADS`)

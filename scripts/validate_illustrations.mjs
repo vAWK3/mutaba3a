@@ -111,6 +111,9 @@ export const MOMENTS = [
   { name: 'goal-other-line', pair: false, tier: 'minimal' },
   { name: 'goal-other-colour', pair: false, tier: 'minimal' },
   { name: 'goal-reached-still', pair: false, tier: 'minimal' },
+  // MUT-2617: the Business page's People and The business panels (option A). Stills.
+  { name: 'business-people', pair: false, tier: 'minimal' },
+  { name: 'business-place', pair: false, tier: 'minimal' },
 ];
 
 // Mirrors the `color` block in this repo's src/styles/brand/mutaba3a.tokens.json.

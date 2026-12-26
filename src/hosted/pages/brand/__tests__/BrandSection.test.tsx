@@ -214,7 +214,7 @@ describe('Branding (MUT-1883)', () => {
     portal('?tab=identity');
     const page = await section();
     expect(within(page).getByTestId('brand-identity-row')).toHaveTextContent('Safa Garage Ltd');
-    expect(within(page).getByTestId('brand-identity-edit')).toHaveAttribute('href', `/p/${SHOP}/profiles/${SHOP}/business`);
+    expect(within(page).getByTestId('brand-identity-edit')).toHaveAttribute('href', `/p/${SHOP}/profiles/${SHOP}/details`);
   });
 });
 

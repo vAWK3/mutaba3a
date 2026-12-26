@@ -8,7 +8,7 @@ import { BANK, M, OFFICE, PHONE, method, payList, waysPortal, type PortalOptions
 
 /** MUT-2277: Business details' "Ways to pay" row and its pane: switches, the bank consent, https, order, roles, Undo. */
 
-const PAGE = `/p/${ORG_A}/profiles/${ORG_A}/business`;
+const PAGE = `/p/${ORG_A}/profiles/${ORG_A}/details`;
 const puts = (api: ReturnType<typeof waysPortal>) => api.calls.filter((c) => c.method === 'PUT' && c.url.pathname === '/v1/pay-methods');
 const lastPut = (api: ReturnType<typeof waysPortal>) => puts(api).at(-1)!.body as { methods: Record<string, unknown>[] };
 
@@ -105,7 +105,7 @@ describe('Business details › Ways to pay', () => {
 
   it('Phone and Office read Business details: a missing number or address says + Phone / + Address', async () => {
     const { pane } = await open({ list: payList([method('PHONE', M.phone, { complete: false }), method('OFFICE', M.office, { complete: false })]) });
-    expect(within(pane).getByRole('link', { name: '+ Phone' })).toHaveAttribute('href', `/p/${ORG_A}/profiles/${ORG_A}/business`);
+    expect(within(pane).getByRole('link', { name: '+ Phone' })).toHaveAttribute('href', `/p/${ORG_A}/profiles/${ORG_A}/details`);
     expect(within(pane).getByRole('link', { name: '+ Address' })).toBeInTheDocument();
   });
 

@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.629.0-bar46
+  version: 1.630.0-bar46
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -33740,6 +33740,115 @@ components:
         - openCount
         - lastOpenedAt
         - kind
+    BusinessSummary:
+      type: object
+      properties:
+        team:
+          type: object
+          nullable: true
+          properties:
+            people:
+              type: integer
+              minimum: 0
+            invited:
+              type: integer
+              minimum: 0
+            names:
+              type: array
+              items:
+                type: string
+              description: Up to 3 of the people by display name, the caller first.
+          required:
+            - people
+            - invited
+            - names
+        accountant:
+          type: object
+          nullable: true
+          properties:
+            names:
+              type: array
+              items:
+                type: string
+            invited:
+              type: integer
+              minimum: 0
+          required:
+            - names
+            - invited
+        employees:
+          type: object
+          nullable: true
+          properties:
+            active:
+              type: integer
+              minimum: 0
+          required:
+            - active
+        details:
+          type: object
+          nullable: true
+          properties:
+            taxNumber:
+              type: string
+              nullable: true
+              description: The company number, else the VAT file number.
+          required:
+            - taxNumber
+        papers:
+          type: object
+          nullable: true
+          properties:
+            count:
+              type: integer
+              minimum: 0
+            withholdingDaysLeft:
+              type: integer
+              nullable: true
+              description: Days until the withholding certificate expires, when 30 or fewer; negative once past.
+          required:
+            - count
+            - withholdingDaysLeft
+        accounts:
+          type: object
+          nullable: true
+          properties:
+            banks:
+              type: integer
+              minimum: 0
+            cards:
+              type: integer
+              minimum: 0
+          required:
+            - banks
+            - cards
+        categories:
+          type: object
+          nullable: true
+          properties:
+            count:
+              type: integer
+              minimum: 0
+          required:
+            - count
+        priceList:
+          type: object
+          nullable: true
+          properties:
+            items:
+              type: integer
+              minimum: 0
+          required:
+            - items
+      required:
+        - team
+        - accountant
+        - employees
+        - details
+        - papers
+        - accounts
+        - categories
+        - priceList
     PublicBusinessPaper:
       type: object
       properties:
@@ -92269,6 +92378,40 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-summary:
+    get:
+      tags:
+        - Profiles
+      summary: What the Business page’s cards say (MUT-2617)
+      description: "One read for the card states of the selected business. A part is null when the caller may not open that page, or the server has it off: everything for a SUBMITTER and on a Personal profile; accountant, employees, details, papers, accounts and categories for anyone who is not an owner. Not for an accountant (403). Since 1.629.0."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The states
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessSummary"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
           content:
             application/json:
               schema:

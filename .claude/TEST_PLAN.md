@@ -7361,7 +7361,7 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - Portal: `NotificationBell.test.tsx` (titles, one button per row, Mark all read), `notificationRules.test.ts` (title keys in ar, en, he; the payment target).
 - release-qa: `portal.notifications.money-titles`, written, not run.
 
-## BAR-46, BAR-85, MUT-1893: the Team service, MTB3A's side (2026-12-26, ADR-794)
+## BAR-46, BAR-85, MUT-1893: the Team service, MTB3A's side (2026-12-26, ADR-795)
 - `identity/__tests__/team-contract.test.ts` and `token.test.ts`: the client against Team 0.15.0; the platform's 15 strong sign-in cases through MTB3A's own check.
 - `scripts/__tests__/team-reconcile.test.ts`: whose row is it (Malafat-only staff kept; removed, purged, linked and unlinked people; an unknown id is reported), repeat runs. `team-copy-back.test.ts`: dry run, apply twice, no role guessed, the owner, a Malafat seat.
 - `__tests__/routes-team-access.test.ts`: a removed person on a cookie, a phone, a delegated token and the connector; the minute; the ten-minute grace; MIRROR and LEGACY never call.
