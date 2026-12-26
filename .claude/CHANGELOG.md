@@ -1,3 +1,8 @@
+## 2026-12-26 - QA: a second Malafat seed run says it is seeded (MUT-2662)
+- Why: it stopped on the firm's slug 409 before reaching the "seeded" exit.
+- Changed: that 409 is read as seeded, exit 0.
+- Files: qa/stubs/malafat-seed.mjs, scripts/__tests__/malafat-seed.test.ts.
+
 ## 2026-12-26 - The receipts address is back under an empty Check list (MUT-2670)
 - Why: since To review moved to Waiting for you, the address MUT-1077 put under "Nothing to review" could not be reached.
 - Changed: Waiting for you › Check, when empty, shows the address with Copy to a paid person; so does the empty To review page where the sidebar is off. No new words.
