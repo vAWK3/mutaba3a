@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '../../support/qa';
+import { firmOwner } from '../../support/firmOwner';
 import { liveState } from '../../support/selfService';
 import { SCOPES } from '../../../server/src/auth/scopes';
 
@@ -23,13 +24,6 @@ async function call(method: string, path: string, headers: Record<string, string
   return text ? (JSON.parse(text) as Json) : {};
 }
 
-/** MUT-2651: every firm has one owner, so each spec firm gets an account that owns it. */
-async function firmOwner(admin: Record<string, string>): Promise<string> {
-  const email = `qa-firm-owner-${randomUUID().slice(0, 8)}@malafat.qa`;
-  await call('POST', '/admin/v1/users', admin, { email, displayName: 'QA Firm Owner', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', locale: 'en' });
-  return email;
-}
-
 /** A pinned contract version goes stale with every later ticket; what matters is that this one is in (major.minor.patch). */
 function contractAtLeast(version: string, floor: string): boolean {
   const parts = (v: string) => v.split('-')[0]!.split('.').map(Number);
@@ -46,7 +40,7 @@ test('Malafat reads a client\'s ledger card, with CHG numbers, a running balance
   let receivables: string[] = [];
 
   await step('Malafat sets up a firm with a client, a project and a two-stage fee agreed in March', async () => {
-    const org = await call('POST', '/admin/v1/organizations', admin, { ownerEmail: await firmOwner(admin), name: `QA firm ${randomUUID().slice(0, 8)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    const org = await call('POST', '/admin/v1/organizations', admin, { ownerEmail: await firmOwner(liveState().origin, admin['x-admin-token']), name: `QA firm ${randomUUID().slice(0, 8)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
     const apiKey = await call('POST', `/admin/v1/organizations/${org.id}/api-keys`, admin, { name: 'Malafat', scopes: SCOPES });
     key = { authorization: `Bearer ${apiKey.secret}` };
     await call('PUT', '/v1/settings/vat', key, { rateBasisPoints: 1800, effectiveFrom: '2025-01-01' });
@@ -107,7 +101,7 @@ test('Malafat lowers a fixed fee past what is unbilled, and the rest becomes a c
   let plan: Json = {};
 
   await step('Malafat sets up a firm with a ₪3,540 fee in three stages; the first is billed on signing and partly paid', async () => {
-    const org = await call('POST', '/admin/v1/organizations', admin, { ownerEmail: await firmOwner(admin), name: `QA firm ${randomUUID().slice(0, 8)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    const org = await call('POST', '/admin/v1/organizations', admin, { ownerEmail: await firmOwner(liveState().origin, admin['x-admin-token']), name: `QA firm ${randomUUID().slice(0, 8)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
     const apiKey = await call('POST', `/admin/v1/organizations/${org.id}/api-keys`, admin, { name: 'Malafat', scopes: SCOPES });
     key = { authorization: `Bearer ${apiKey.secret}` };
     await call('PUT', '/v1/settings/vat', key, { rateBasisPoints: 1800, effectiveFrom: '2025-01-01' });
@@ -160,7 +154,7 @@ test("Malafat keeps the legal receipt's number on a payment, through a correctio
   };
 
   await step("Malafat records a client's payment with receipt 2041", async () => {
-    const org = await call('POST', '/admin/v1/organizations', admin, { ownerEmail: await firmOwner(admin), name: `QA firm ${randomUUID().slice(0, 8)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    const org = await call('POST', '/admin/v1/organizations', admin, { ownerEmail: await firmOwner(liveState().origin, admin['x-admin-token']), name: `QA firm ${randomUUID().slice(0, 8)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
     const apiKey = await call('POST', `/admin/v1/organizations/${org.id}/api-keys`, admin, { name: 'Malafat', scopes: SCOPES });
     key = { authorization: `Bearer ${apiKey.secret}` };
     customerId = (await call('POST', '/v1/customers', key, { name: 'Haddad' })).id;
@@ -219,7 +213,7 @@ test('Malafat proposes a 30/70 split and a retainer, previews each approval and 
   };
 
   await step('Malafat proposes a 30/70 fee to a client, the second stage due when the judgment comes', async () => {
-    const org = await call('POST', '/admin/v1/organizations', admin, { ownerEmail: await firmOwner(admin), name: `QA firm ${randomUUID().slice(0, 8)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    const org = await call('POST', '/admin/v1/organizations', admin, { ownerEmail: await firmOwner(liveState().origin, admin['x-admin-token']), name: `QA firm ${randomUUID().slice(0, 8)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
     const apiKey = await call('POST', `/admin/v1/organizations/${org.id}/api-keys`, admin, { name: 'Malafat', scopes: SCOPES });
     key = { authorization: `Bearer ${apiKey.secret}` };
     await call('PUT', '/v1/settings/vat', key, { rateBasisPoints: 1800, effectiveFrom: '2025-01-01' });
@@ -288,7 +282,7 @@ test('Malafat corrects a recorded payment in one call, from a preview, and a rep
   };
 
   await step('Malafat records a ₪1,000 payment with receipt 3001 against a ₪1,000 charge, which settles it', async () => {
-    const org = await call('POST', '/admin/v1/organizations', admin, { ownerEmail: await firmOwner(admin), name: `QA firm ${randomUUID().slice(0, 8)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    const org = await call('POST', '/admin/v1/organizations', admin, { ownerEmail: await firmOwner(liveState().origin, admin['x-admin-token']), name: `QA firm ${randomUUID().slice(0, 8)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
     const apiKey = await call('POST', `/admin/v1/organizations/${org.id}/api-keys`, admin, { name: 'Malafat', scopes: SCOPES });
     key = { authorization: `Bearer ${apiKey.secret}` };
     await call('PUT', '/v1/settings/vat', key, { rateBasisPoints: 1800, effectiveFrom: '2025-01-01' });
@@ -411,7 +405,7 @@ test("Malafat corrects a billed and paid fee's amount, VAT basis and treatment i
   };
 
   await step('Malafat sets up a client, a project and a ₪1,000 VAT-inclusive fee split 50/50, and records ₪300 on the signing charge', async () => {
-    const org = await call('POST', '/admin/v1/organizations', admin, { ownerEmail: await firmOwner(admin), name: `QA firm ${randomUUID().slice(0, 8)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    const org = await call('POST', '/admin/v1/organizations', admin, { ownerEmail: await firmOwner(liveState().origin, admin['x-admin-token']), name: `QA firm ${randomUUID().slice(0, 8)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
     const apiKey = await call('POST', `/admin/v1/organizations/${org.id}/api-keys`, admin, { name: 'Malafat', scopes: SCOPES });
     key = { authorization: `Bearer ${apiKey.secret}` };
     await call('PUT', '/v1/settings/vat', key, { rateBasisPoints: 1800, effectiveFrom: '2025-01-01' });
@@ -608,7 +602,7 @@ test('Malafat reads a month\'s billed, received and credited, and they add up to
   };
 
   await step('Malafat sets up a firm with two clients at 18 % VAT', async () => {
-    const org = await call('POST', '/admin/v1/organizations', admin, { ownerEmail: await firmOwner(admin), name: `QA firm ${randomUUID().slice(0, 8)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    const org = await call('POST', '/admin/v1/organizations', admin, { ownerEmail: await firmOwner(liveState().origin, admin['x-admin-token']), name: `QA firm ${randomUUID().slice(0, 8)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
     orgId = org.id;
     const apiKey = await call('POST', `/admin/v1/organizations/${orgId}/api-keys`, admin, { name: 'Malafat', scopes: SCOPES });
     key = { authorization: `Bearer ${apiKey.secret}` };

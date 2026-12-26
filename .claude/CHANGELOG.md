@@ -18375,3 +18375,8 @@ Why: epic MUT-1884 (Tax Authority approvals) is Basel's top priority. What: `doc
 - Files: `server/src/bank-statements/{statement-schedule,schedule-load}.ts`, `routes/{bank-statements,payment-accounts,profile-home}.ts`, `home/{payload,context}.ts`, `repositories/{ports,prisma,memory,prisma-records-export}.ts`, `auth/{store-guard,middleware}.ts`, `app.ts`, `app-shell.ts`, `schemas.ts`, `serializers.ts`, `src/hosted/local/migrations/index.ts`, generated `openapi.yaml` and `schema.d.ts`.
 - Tests: `statement-schedule.test.ts` (day 5 due, day 6 late, three uploads in one evening count once, two uploads in one month default, two months learned, ring medians, zones, month and year ends), `routes-statement-schedule.test.ts`, store contract (memory and Prisma on a scratch database), local-mode migration 41 to 42, format fingerprint.
 - Not done (own tickets): the Add lane and the day control (MUT-2090), the phone (MUT-2164).
+
+## 2026-12-26 - QA seeds that make a firm name its owner (MUT-2660)
+- Why: since MUT-2651 the operator refuses a firm without `ownerEmail`, and two QA paths still sent none.
+- Changed: `qa/support/firmOwner.ts` makes the owner account; `qa/support/malafat.ts` and the `summaries` and `malafat-money-api` specs use it. The phone repo's `qa-malafat-firm.sh` names the QA account.
+- Files: qa/support/{firmOwner,malafat}.ts, qa/specs/portal-selfservice/{summaries,malafat-money-api}.spec.ts.
