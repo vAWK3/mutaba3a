@@ -57,6 +57,19 @@ describe('one row, one payment', () => {
   });
 });
 
+describe('what the person paid themselves (MUT-2622)', () => {
+  const own = { amountMinor: 50_000n, currency: 'ILS', occurredOn: '2026-11-09' as const };
+
+  it('the transfer from their business is skipped, once for each withdrawal', () => {
+    const two = reading([row, tx('Transfer in', '50000', { occurrence: 1 })]);
+    expect(suggest(two, context({ ownPaid: [own] })).transactions.map((t) => [t.suggestion.choice, t.suggestion.reason])).toEqual([['SKIP', 'own'], ['INCOME', null]]);
+  });
+
+  it('another amount, or a date more than 7 days off, is income', () => {
+    for (const other of [{ ...own, amountMinor: 50_001n }, { ...own, occurredOn: '2026-11-01' as const }]) expect(first(reading([row]), { ownPaid: [other] }).suggestion.choice).toBe('INCOME');
+  });
+});
+
 describe('cheques', () => {
   const cheque = (state: 'IN_HAND' | 'DEPOSITED' | 'CLEARED', maturityOn = '2026-11-08' as const) => paid('p1', { receivedOn: '2026-09-01', cheque: { handedOn: '2026-09-01', maturityOn, state } });
   it('one that went to the bank is linked around its own date, not the day it was received', () => {
