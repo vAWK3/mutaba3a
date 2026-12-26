@@ -51,8 +51,8 @@ export interface TaxIdentityFormProps {
   busy: boolean;
   offline: boolean;
   onSubmit: (patch: UpdateTaxIdentityRequest, address?: AddressDraft) => void;
-  /** Something changed that Save would send (so Save can stay disabled until then). */
-  onDirty?: (dirty: boolean) => void;
+  /** Something changed that Save would send (so Save can stay disabled until then). `prefill`: only the offered legal name, nothing typed. */
+  onDirty?: (dirty: boolean, source?: 'prefill') => void;
   /** MUT-1948: whether a group is open (the footer shows Cancel and Save only then). */
   onEditingChange?: (editing: boolean) => void;
   /** MUT-1856: what issuing still needs (the setup's `taxIdentityFields` plus the address), for the summary and the groups that open by themselves. */
@@ -104,7 +104,7 @@ export function TaxIdentityForm({ formId, identity, changed, changedLabelKey, re
   useEffect(() => {
     if (toldPrefill.current || prefilled === null) return;
     toldPrefill.current = true;
-    onDirty?.(true);
+    onDirty?.(true, 'prefill');
   }, [prefilled, onDirty]);
 
   const editing = open.size > 0;
