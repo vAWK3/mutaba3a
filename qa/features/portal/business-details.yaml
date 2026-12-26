@@ -20,13 +20,13 @@ features:
   - id: business-details-layout
     title: Business details reads as groups; a licensed dealer's address is filled in its group and the values read back (MUT-1948)
     tier: secondary
-    tickets: [MUT-1948]
+    tickets: [MUT-1948, MUT-2669]
     steps:
       - Open Business details on desktop
       - Fill the street and city of the address group, which opened by itself, and press Save
-      - Edit Business type, then Cancel
+      - Edit Business type, change it, then Cancel
     expect:
-      - Name, Business type, Numbers and Address read as facts with the ID masked, and Save shows only while a group is open
+      - Name, Business type, Numbers and Address read as facts with the ID masked, and Save shows only once something changed
       - PATCH /v1/profiles carries the address with If-Match
       - The type is one menu row and the saved address reads back
   - id: business-details-type-switch

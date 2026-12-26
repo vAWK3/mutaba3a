@@ -34,7 +34,9 @@ interface Editing {
   editing: boolean;
   setEditing: (editing: boolean) => void;
   dirty: boolean;
-  setDirty: (dirty: boolean) => void;
+  /** Something was typed or picked, not only the legal name offered from the profile (MUT-2669). */
+  typed: boolean;
+  setDirty: (dirty: boolean, source?: 'prefill') => void;
   /** Cancel discards what is typed: the form is drawn again from what is saved. */
   resets: number;
   reset: () => void;
@@ -42,13 +44,18 @@ interface Editing {
 
 function useEditing(): Editing {
   const [editing, setEditing] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setIsDirty] = useState(false);
+  const [typed, setTyped] = useState(false);
   const [resets, setResets] = useState(0);
+  const setDirty = useCallback((next: boolean, source?: 'prefill') => {
+    setIsDirty(next);
+    setTyped(next && source !== 'prefill');
+  }, []);
   const reset = useCallback(() => {
     setDirty(false);
     setResets((n) => n + 1);
-  }, []);
-  return { editing, setEditing, dirty, setDirty, resets, reset };
+  }, [setDirty]);
+  return { editing, setEditing, dirty, typed, setDirty, resets, reset };
 }
 
 export function BusinessDetailsDrawer({ profileId, onClose }: { profileId: string; onClose: () => void }) {
@@ -64,8 +71,12 @@ export function BusinessDetailsDrawer({ profileId, onClose }: { profileId: strin
   );
 }
 
-/** MUT-1657: the same form as a section of the profile's settings page; Save sits under it while a group is open, and there is nothing to close. */
-export function BusinessDetailsPane({ profileId }: { profileId: string }) {
+/**
+ * MUT-1657: the same form as a section of the profile's settings page, with nothing to close. The page has another
+ * form, so Save and Cancel sit under it only once something here changed (MUT-2669); while the other form is being
+ * saved (`otherUnsaved`), an offered legal name alone doesn't add a second Save.
+ */
+export function BusinessDetailsPane({ profileId, otherUnsaved = false }: { profileId: string; otherUnsaved?: boolean }) {
   const identity = useTaxIdentity(profileId);
   const state = useEditing();
   return (
@@ -73,7 +84,7 @@ export function BusinessDetailsPane({ profileId }: { profileId: string }) {
       <QueryView queries={[identity]} data={identity.data}>
         {(data) => <Loaded profileId={profileId} identity={data} state={state} />}
       </QueryView>
-      {state.editing && (
+      {state.dirty && (state.typed || !otherUnsaved) && (
         <div className="hp-page-actions">
           <Footer profileId={profileId} state={state} />
         </div>

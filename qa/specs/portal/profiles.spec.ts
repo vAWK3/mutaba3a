@@ -780,12 +780,12 @@ test('The owner adds the company number and withholding file; the ID number is m
     await openBusinessDetails(page);
     await expect(details.getByText('Safa Garage Ltd')).toBeVisible();
     await expect(details.getByText('•••••6782')).toBeVisible();
-    // MUT-1948: reads first; Save shows only while a group is open
+    // MUT-1948 / MUT-2669: reads first; Save shows only once something changed
     await expect(details.getByRole('button', { name: 'Save' })).toHaveCount(0);
   });
   await step('Type a withholding file and press Save', async () => {
     await details.getByRole('button', { name: 'Edit Numbers' }).click();
-    await expect(details.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await expect(details.getByRole('button', { name: 'Save' })).toHaveCount(0);
     await details.getByLabel('Withholding file number').fill('912345678');
     await details.getByRole('button', { name: 'Save' }).click();
     await expect.poll(() => api.calls('PUT', `/v1/profiles/${SAFA}/tax-identity`).length).toBe(1);
@@ -816,7 +816,7 @@ test('The owner sets the line of business in Business details and finds it again
   await step('Change Line of business from Services to Liberal profession and press Save', async () => {
     await details.getByRole('button', { name: 'Edit Business type' }).click();
     await expect(details.getByLabel('Line of business')).toHaveValue('SERVICES');
-    await expect(details.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await expect(details.getByRole('button', { name: 'Save' })).toHaveCount(0);
     await details.getByLabel('Line of business').selectOption('LIBERAL_PROFESSION');
     await details.getByRole('button', { name: 'Save' }).click();
     await expect.poll(() => api.calls('PUT', `/v1/profiles/${SAFA}/tax-identity`).length).toBe(1);

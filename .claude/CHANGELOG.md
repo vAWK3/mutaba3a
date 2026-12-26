@@ -4,6 +4,11 @@
 - Open: a billing account that also serves another app is kept whole until Basel decides.
 - Files: server/src/billing/engine/closure{,-prisma}.ts, repositories/{ports,memory,prisma}.ts, accounts/purge-run.ts, routes/account-closure.ts, src/hosted/components/CloseAccountDrawer.tsx.
 
+## 2026-12-26 - Business details: one Save (MUT-2669)
+- Why: renaming a business showed two Cancel/Save pairs, the second under tax details nobody had touched.
+- Changed: on the settings page the tax details' Cancel and Save show only once something there changed. A legal name only offered from the profile name doesn't add a second Save while the name form is unsaved. The drawer is unchanged.
+- Files: src/hosted/{components/{BusinessDetailsDrawer,ProfileEditForm,TaxIdentityForm}.tsx,pages/profile/ProfilePage.tsx}, tests, qa/.
+
 ## 2026-12-26 - Close account opens with the date alone (MUT-2654)
 - Why: a sole partner's Malafat firm is kept, so "the profiles you own are deleted" was not always true (Basel, inbox mut-2654-1226021134, option A).
 - Changed: the portal's `hosted.closeAccount.lead` in ar, en and he. What is deleted and what stays are listed below it, unchanged. The closing mail says something else and is unchanged.
