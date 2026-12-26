@@ -56,5 +56,6 @@
  *    kind SKIP, with an amount of 0.
  * 51 (MUT-2462, ADR-777): a new `regularItems` map.
  * 52 (MUT-2612, ADR-793): `projs` gained `isMatter` (absent on an older file = a project).
+ * 53 (MUT-2622, ADR-795): a new `regularMonths` map; `pays` and `regularItems` gained money in's fields (absent = null).
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 52;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 53;

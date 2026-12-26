@@ -92,7 +92,7 @@ export function entriesRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { user } = c.get('identity');
       const you = q.include === 'own_withdrawals' && c.get('ownWithdrawals') ? (await store.organizations.getByIds(organizationIds)).find((o) => isYou(o, user.id)) : undefined;
       if (you) return c.json(await feedPageWithOwnPay(store, organizationIds, request, now, { profileId: you.id, userId: user.id }), 200);
-      return c.json(await feedPage(store, organizationIds, request, now), 200);
+      return c.json(await feedPage(store, organizationIds, request, now, user.id), 200);
     },
   );
 

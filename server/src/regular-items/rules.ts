@@ -28,6 +28,9 @@ export interface RegularFacts {
   categoryId: string | null;
   vendorId: string | null;
   customerId: string | null;
+  id?: string;
+  /** MUT-2622: money in asked about month by month is answered by its own months only, never by the pooled income. */
+  moneyKind?: string | null;
 }
 
 export const SUGGESTION_BASES = ['SUPPLIER', 'CATEGORY', 'CUSTOMER', 'RECEIVED', 'PAY_YOURSELF'] as const;
@@ -149,6 +152,8 @@ export interface LoggedMoney {
   spent: readonly DatedSpent[];
   received: readonly DatedReceived[];
   paidToYou: readonly MonthFlow[];
+  /** MUT-2622: the months answered. */
+  answers?: ReadonlyArray<{ itemId: string; month: IsoMonth; amountMinor: bigint; paymentId: string | null }>;
 }
 
 /**
@@ -183,8 +188,14 @@ export function loggedFor(items: readonly RegularFacts[], money: LoggedMoney, mo
   for (const { item, at } of costs.filter((c) => c.item.vendorId === null && c.item.categoryId === null && c.item.amountMinor !== null)) take(at, candidates(item).filter((r) => r.amountMinor === item.amountMinor).slice(0, 1));
 
   // Income is everything of its kind in the month: each customer's own item first, then one item for the rest.
-  const received = money.received.filter((r) => monthOf(r.receivedOn) === month);
-  const incomes = due.filter(({ item }) => item.kind === 'INCOME');
+  const asked = due.filter(({ item }) => item.moneyKind);
+  for (const { item, at } of asked) {
+    const answer = money.answers?.find((a) => a.itemId === item.id && a.month === month);
+    if (answer) out.set(at, { minor: answer.amountMinor, expenseIds: [] });
+  }
+  const theirs = new Set(money.answers?.flatMap((a) => a.paymentId ?? []));
+  const received = money.received.filter((r) => monthOf(r.receivedOn) === month && !(r.id && theirs.has(r.id)));
+  const incomes = due.filter(({ item }) => item.kind === 'INCOME' && !item.moneyKind);
   const named = new Set(incomes.filter(({ item }) => item.customerId !== null).map(({ item }) => `${item.customerId}|${item.currency}`));
   const answered = new Set<string>();
   const add = (at: number, once: string, rows: ReadonlyArray<{ amountMinor: bigint }>) => {
@@ -197,7 +208,7 @@ export function loggedFor(items: readonly RegularFacts[], money: LoggedMoney, mo
     const key = `${item.customerId}|${item.currency}`;
     add(at, key, received.filter((r) => r.currency === item.currency && (item.customerId !== null ? r.customerId === item.customerId : !named.has(`${r.customerId}|${r.currency}`))));
   }
-  for (const { item, at } of due.filter((d) => d.item.kind === 'PAY_YOURSELF')) add(at, `pay|${item.currency}`, money.paidToYou.filter((r) => r.month === month && r.currency === item.currency));
+  for (const { item, at } of due.filter((d) => d.item.kind === 'PAY_YOURSELF' && !d.item.moneyKind)) add(at, `pay|${item.currency}`, money.paidToYou.filter((r) => r.month === month && r.currency === item.currency));
   return out;
 }
 

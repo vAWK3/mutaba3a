@@ -1,3 +1,5 @@
+import { isYou } from '../personal-profile.js';
+import { moneyFields } from '../regular-items/money-in.js';
 import { chequeFromBody, chequeOf } from '../cheques/service.js';
 import { incomeBackingFor, principalOf } from '../income/amount-backing-load.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
@@ -57,6 +59,13 @@ interface Actor {
 }
 
 /** /v1/allocations/preview, /v1/payments — payments, allocations, reversals (M4 brief §2.3). */
+/** MUT-2622: the person reading their own You with a session; never a key, never someone holding a grant on it. */
+function isOwnersRead(c: Context<AppEnv>): boolean {
+  const { organization } = c.get('auth');
+  const identity = c.get('identity') as AppEnv['Variables']['identity'] | undefined;
+  return Boolean(identity) && isYou(organization, identity!.user.id);
+}
+
 export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
@@ -358,7 +367,8 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const writers = await officeWritersOf(store, organization.id, 'payment', page.items.map((p) => p.id));
       // MUT-2027: each row's backing document and state (business profiles only).
       const backing = await incomeBackingFor(store, organization, today, { payments: page.items }, principalOf(c));
-      for (const p of page.items) items.push({ ...(await paymentView(organization.id, p, today, people)), ...backing.payment(p), ...officeWriterField(writers, p.id) });
+      const mine = isOwnersRead(c);
+      for (const p of page.items) items.push({ ...(await paymentView(organization.id, p, today, people)), ...backing.payment(p), ...officeWriterField(writers, p.id), ...(mine ? moneyFields(p) : {}) });
       return c.json({ items, nextCursor: encodeNextCursor(page.nextCursor) }, 200);
     },
   );
@@ -380,7 +390,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const payment = await mustGetPayment(organization.id, c.req.valid('param').paymentId);
       const writers = await officeWritersOf(store, organization.id, 'payment', [payment.id]);
       const backing = await incomeBackingFor(store, organization, today, { payments: [payment] }, principalOf(c));
-      return c.json({ ...(await viewOf(organization.id, payment, today)), ...backing.payment(payment), ...officeWriterField(writers, payment.id) }, 200);
+      return c.json({ ...(await viewOf(organization.id, payment, today)), ...backing.payment(payment), ...officeWriterField(writers, payment.id), ...(isOwnersRead(c) ? moneyFields(payment) : {}) }, 200);
     },
   );
 

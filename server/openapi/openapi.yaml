@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.630.0-mut2657
+  version: 1.631.0-mut2622
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -12340,6 +12340,13 @@ components:
             - version
             - createdAt
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
+        moneyKind:
+          $ref: "#/components/schemas/MoneyKind"
+        payer:
+          type: string
+          description: "MUT-2622: who it came from (employer, tenant); never a customer. To the owner of the You only."
+        onStatement:
+          type: boolean
         vat:
           type: object
           properties:
@@ -12393,6 +12400,16 @@ components:
         - reversed
         - open
         - settled
+    MoneyKind:
+      type: string
+      enum:
+        - SALARY
+        - FROM_BUSINESS
+        - RENT
+        - PENSION
+        - INVESTMENTS
+        - GIFT
+        - OTHER
     FileAsIncomeRequest:
       type: object
       properties:
@@ -17066,6 +17083,13 @@ components:
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
         backing:
           $ref: "#/components/schemas/IncomeBacking"
+        moneyKind:
+          $ref: "#/components/schemas/MoneyKind"
+        payer:
+          type: string
+          description: "MUT-2622: who it came from (employer, tenant); never a customer. To the owner of the You only."
+        onStatement:
+          type: boolean
       required:
         - id
         - number
@@ -19135,6 +19159,24 @@ components:
         - INFECTED
         - FAILED
       description: "MUT-56: PENDING = waiting to be checked (up to about 2 minutes after upload); CLEAN = checked, downloadable; INFECTED = blocked, the file is held in quarantine; FAILED = could not be checked, blocked until an operator rescans. Additive since 1.242.0-mut56; a client that does not know the field treats a file as not downloadable until it reads CLEAN. Absent only in the signed-out portal, which scans nothing."
+    PayslipUpload:
+      type: object
+      properties:
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 200
+        mimeType:
+          type: string
+        sizeBytes:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+      required:
+        - filename
+        - mimeType
+        - sizeBytes
+      additionalProperties: false
     CreateUploadRequest:
       type: object
       properties:
@@ -22359,6 +22401,15 @@ components:
         offerAfterSaving:
           type: boolean
           description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
+        moneyKind:
+          allOf:
+            - $ref: "#/components/schemas/MoneyKind"
+            - description: "MUT-2622: what the money is; on your own You only, when `money_in` is in your features."
+        payer:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: "MUT-2622: `received` on your own You: who it came from."
       required:
         - kind
         - amount
@@ -22377,6 +22428,24 @@ components:
           nullable: true
           format: uuid
           description: "MUT-1472: `received` only: the bank account it went into (null names none); must fit the payment's method (422 ACCOUNT_KIND_MISMATCH). Since 1.337.0-mut1472."
+        moneyKind:
+          type: string
+          nullable: true
+          enum:
+            - SALARY
+            - FROM_BUSINESS
+            - RENT
+            - PENSION
+            - INVESTMENTS
+            - GIFT
+            - OTHER
+            - null
+          description: "MUT-2622: `received` on your own You: what the money is; null leaves it out."
+        payer:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 80
       additionalProperties: false
       description: "MUT-223: the date; MUT-1472: the bank account (occurredOn optional since 1.337.0-mut1472)."
     ExpenseGroupList:
@@ -28802,6 +28871,11 @@ components:
               - key
               - name
           description: "Costs many people have once a year, to tick. No amounts: nothing is known about them."
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegularQuestion"
+          description: "MUT-2622: what is due and unanswered, the latest first. With `money_in` only."
       required:
         - month
         - items
@@ -28871,6 +28945,47 @@ components:
           nullable: true
           pattern: ^\d{4}-\d{2}$
           description: The next month it falls in, this one included; null once it ended.
+        moneyKind:
+          allOf:
+            - $ref: "#/components/schemas/MoneyKind"
+            - nullable: true
+        payDay:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 31
+          description: "MUT-2622: the day of the month it is expected; 31 is the last day, and 29 to 31 fall on a shorter month’s last day."
+        businessId:
+          type: string
+          nullable: true
+          format: uuid
+        answer:
+          type: object
+          nullable: true
+          properties:
+            state:
+              type: string
+              enum:
+                - RECEIVED
+                - NOT_RECEIVED
+            amount:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            paymentId:
+              type: string
+              nullable: true
+              format: uuid
+            withdrawalId:
+              type: string
+              nullable: true
+              format: uuid
+          required:
+            - state
+            - amount
+            - paymentId
+            - withdrawalId
+          description: "MUT-2622: this month’s answer, or what was typed by hand for it."
         thisMonth:
           type: object
           nullable: true
@@ -28986,6 +29101,48 @@ components:
         - customerId
         - name
         - basedOn
+    RegularQuestion:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        month:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+          description: Calendar month, YYYY-MM
+        dueOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        currency:
+          $ref: "#/components/schemas/Currency"
+        statement:
+          type: object
+          nullable: true
+          properties:
+            paymentId:
+              type: string
+              format: uuid
+            amount:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+          required:
+            - paymentId
+            - amount
+          description: "A bank statement already has it: answer RECEIVED with this `paymentId` and it counts once."
+      required:
+        - itemId
+        - month
+        - dueOn
+        - amount
+        - currency
+        - statement
     NewRegularItem:
       type: object
       properties:
@@ -29046,6 +29203,30 @@ components:
           maxLength: 120
           pattern: ^(cost|income|pay|yearly):[A-Za-z0-9_:-]+$
           description: The suggestion or yearly cost it is added from.
+        moneyKind:
+          type: string
+          nullable: true
+          enum:
+            - SALARY
+            - FROM_BUSINESS
+            - RENT
+            - PENSION
+            - INVESTMENTS
+            - GIFT
+            - OTHER
+            - null
+          description: "MUT-2622: with `payDay`, asked about each month. INCOME or PAY_YOURSELF only; needs `money_in`."
+        payDay:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 31
+          description: "MUT-2622: the day of the month it is expected; 31 is the last day, and 29 to 31 fall on a shorter month’s last day."
+        businessId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-2622: with FROM_BUSINESS, the business of yours it is paid from: a confirmed month is one Pay yourself record."
       required:
         - kind
         - currency
@@ -29089,6 +29270,17 @@ components:
           type: string
           nullable: true
           format: uuid
+        moneyKind:
+          $ref: "#/components/schemas/MoneyKind"
+        payDay:
+          type: integer
+          minimum: 1
+          maximum: 31
+          description: "MUT-2622: the day of the month it is expected; 31 is the last day, and 29 to 31 fall on a shorter month’s last day."
+        businessId:
+          type: string
+          nullable: true
+          format: uuid
       additionalProperties: false
     RegularItemRemoved:
       type: object
@@ -29098,6 +29290,64 @@ components:
           format: uuid
       required:
         - id
+    RegularMonthAnswered:
+      type: object
+      properties:
+        answer:
+          $ref: "#/components/schemas/RegularMonthAnswer"
+      required:
+        - answer
+    RegularMonthAnswer:
+      type: object
+      nullable: true
+      properties:
+        state:
+          type: string
+          enum:
+            - RECEIVED
+            - NOT_RECEIVED
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        paymentId:
+          type: string
+          nullable: true
+          format: uuid
+        withdrawalId:
+          type: string
+          nullable: true
+          format: uuid
+      required:
+        - state
+        - amount
+        - paymentId
+        - withdrawalId
+    RegularMonthReply:
+      type: object
+      properties:
+        answer:
+          type: string
+          enum:
+            - RECEIVED
+            - NOT_RECEIVED
+        amount:
+          type: string
+          description: "RECEIVED: what really came, when it differs."
+        ahead:
+          type: boolean
+          description: "RECEIVED with `amount`: expect this amount in the coming months too."
+        receivedOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Default the payday.
+        paymentId:
+          type: string
+          format: uuid
+          description: "The question’s `statement.paymentId`: link it, record nothing."
+      required:
+        - answer
+      additionalProperties: false
     RegularDismissal:
       type: object
       properties:
@@ -52417,6 +52667,13 @@ components:
             - version
             - createdAt
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
+        moneyKind:
+          $ref: "#/components/schemas/MoneyKind"
+        payer:
+          type: string
+          description: "MUT-2622: who it came from (employer, tenant); never a customer. To the owner of the You only."
+        onStatement:
+          type: boolean
         vat:
           type: object
           properties:
@@ -73186,6 +73443,144 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/income/{incomeId}/payslip:
+    post:
+      tags:
+        - Income
+      summary: Start a payslip upload for money you received (MUT-2622)
+      description: PDF, JPEG or PNG up to 10 MB, on your own You. PUT the bytes to upload.url with upload.headers, then POST /v1/income/{id}/payslip/{attachmentId}/complete. The file is listed by GET /v1/attachments?paymentId= and scanned as every attachment is.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: incomeId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayslipUpload"
+      responses:
+        "201":
+          description: Upload started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateUploadResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: No attachments bucket is configured for this deployment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/income/{incomeId}/payslip/{attachmentId}/complete:
+    post:
+      tags:
+        - Income
+      summary: Finish a payslip upload (MUT-2622)
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: incomeId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: attachmentId
+          in: path
+      responses:
+        "200":
+          description: READY
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attachment"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: No attachments bucket is configured for this deployment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/attachments/uploads:
     post:
       tags:
@@ -85530,6 +85925,163 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RegularItemRemoved"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/regular-items/{itemId}/months/{month}:
+    put:
+      tags:
+        - Your year
+      summary: Answer whether a month’s money came (MUT-2622)
+      description: "RECEIVED records the money once (or links the statement’s payment, or records Pay yourself from the business); NOT_RECEIVED records nothing. The first answer of a month stands: a later one answers 200 with it. 422 NOT_DUE before the payday."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: itemId
+          in: path
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}$
+            description: Calendar month, YYYY-MM
+          required: true
+          description: Calendar month, YYYY-MM
+          name: month
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegularMonthReply"
+      responses:
+        "200":
+          description: The month’s answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegularMonthAnswered"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Your year
+      summary: Undo a month’s answer (MUT-2622)
+      description: Takes back the money the answer recorded; money it only linked (a statement’s) stays. 409 ALREADY_ALLOCATED when it was applied to something since.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: itemId
+          in: path
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}$
+            description: Calendar month, YYYY-MM
+          required: true
+          description: Calendar month, YYYY-MM
+          name: month
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      responses:
+        "200":
+          description: Unanswered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegularMonthAnswered"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:

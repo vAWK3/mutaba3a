@@ -619,3 +619,28 @@ Template entries (wholesale, services, farm) are listed with their three names i
 | pay-yourself | Pay yourself | سحب شخصي | משיכה פרטית | common | - | none: MUT-2445 | - | - | Money an owner takes from the business. Never an expense. Approved by Basel, 2026-12-24. |
 | your-year | Your year | سنتك | השנה שלי | common | - | none: MUT-2445 | - | - | The next 12 months and the income that covers them. Approved by Basel, 2026-12-24. Hebrew is השנה שלי (was השנה שלך), approved by Basel, 2026-12-25 (inbox mut-2510-1224191323). |
 | safety-cushion | Safety cushion | مبلغ للطوارئ | כרית ביטחון | common | - | none: MUT-2445 | - | - | A goal kind: money kept for the unexpected. Approved by Basel, 2026-12-24. |
+| money-in | Money in | الوارد | כסף שנכנס | common | - | none: MUT-2622 | - | - | You's word; a business keeps Income. Approved by Basel, 2026-12-26. |
+| money-from | From | من | ממי | common | - | none: MUT-2622 | - | - | Who the money came from. Text, never a customer. Approved by Basel, 2026-12-26. |
+| salary-in | Salary | راتب | משכורת | common | - | none: MUT-2622 | - | - | Money in. The salary a business pays stays שכר. Approved by Basel, 2026-12-26. |
+| from-my-business | From my business | من مصلحتي | מהעסק שלי | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| rent-in | Rent | إيجار | שכר דירה | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| pension-benefits | Pension or benefits | تقاعد أو مخصّصات | פנסיה או קצבה | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| investments-in | Investments | استثمارات | השקעות | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| gift-in | Gift | هدية | מתנה | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| money-other | Other | غير ذلك | אחר | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| add-salary | Add salary | إضافة راتب | הוספת משכורת | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| employer | Employer | جهة العمل | מעסיק | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| payday | Payday | يوم الراتب | יום המשכורת | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| day-of-month | Day of the month | اليوم من كل شهر | היום בחודש | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| last-day-of-month | Last day of the month | آخر يوم في الشهر | היום האחרון בחודש | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| repeats-monthly | Repeats every month | يتكرر كل شهر | חוזר כל חודש | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| tenant-property | Tenant or property | المستأجر أو العقار | שוכר או נכס | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| received-answer | Received | وصل | התקבל | common | - | none: MUT-2622 | - | - | The monthly answer. Approved by Basel, 2026-12-26. |
+| not-received | Not received | لم يصل | לא התקבל | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| coming-months | For the coming months too | للأشهر القادمة أيضًا | גם לחודשים הבאים | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| in-statement | In the statement | في كشف الحساب | בדף החשבון | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| money-kind | Kind | النوع | סוג | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| no-kind | No kind | بلا نوع | ללא סוג | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| add-kind | Add a kind | إضافة نوع | הוספת סוג | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| expected-money | Expected | المتوقّع | צפוי | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |
+| no-money-yet | No money in yet | لا يوجد وارد بعد | עדיין לא נכנס כסף | common | - | none: MUT-2622 | - | - | Approved by Basel, 2026-12-26. |

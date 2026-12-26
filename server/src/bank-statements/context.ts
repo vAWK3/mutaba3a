@@ -105,6 +105,8 @@ export async function loadProfileContext(store: LedgerStore, profile: Organizati
       : Promise.resolve([]),
     range && !sender ? store.bankStatementReads.confirmedRows(profile.id, range, readId) : Promise.resolve([]),
   ]);
+  // MUT-2622: only the person's own You has money they paid themselves; a business's statement keeps it as money out.
+  const ownPaid = profile.personalOwnerUserId && !sender && hasMoneyIn && range ? await store.ownWithdrawals.listByPerson(profile.personalOwnerUserId, { from: addDays(range.from, -PAYMENT_WINDOW_DAYS) as IsoDate, to: addDays(range.to, PAYMENT_WINDOW_DAYS) as IsoDate }) : [];
   const liveCategories = new Set(categories.map((x) => x.id));
   const candidates: SuggestCandidate[] = [
     ...expenses.filter((e) => e.approval !== 'TO_REVIEW' || e.createdByUserId === sender).map((e) => ({ id: e.id, amountMinor: e.amountMinor, currency: e.currency, occurredOn: e.occurredOn, vendor: e.vendor, categoryId: e.categoryId })),
@@ -123,6 +125,7 @@ export async function loadProfileContext(store: LedgerStore, profile: Organizati
       customers: customers.map((x) => ({ id: x.id, name: x.name })),
       payments: payments.flatMap((p) => (p.customerId ? paymentText(p.reference, p.notes).map((text) => ({ customerId: p.customerId as string, text })) : [])),
       malafat: malafatBlocksMoney(profile),
+      ...(ownPaid.length > 0 ? { ownPaid: ownPaid.map((w) => ({ amountMinor: w.amountMinor, currency: w.currency, occurredOn: w.occurredOn })) } : {}),
       recorded: recorded.map(({ payment, customerName, cheque }) => ({
         id: payment.id,
         amountMinor: payment.amountMinor - (payment.withheldMinor ?? 0n),

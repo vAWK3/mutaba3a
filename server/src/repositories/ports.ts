@@ -1043,6 +1043,9 @@ export interface AttachmentRepository {
    */
   createPaper(input: Omit<CreateAttachmentInput, 'storageKey'>, at: Date): Promise<AttachmentRecord>;
   completePaper(organizationId: string, id: string, at: Date, generation?: string | null): Promise<AttachmentRecord | null>;
+  /** MUT-2622: a payslip on money the person received on their own You; keyed at once, written with the capture door. */
+  createOwnEntryFile(input: Omit<CreateAttachmentInput, 'storageKey'>, at: Date): Promise<AttachmentRecord | null>;
+  completeOwnEntryFile(organizationId: string, id: string, at: Date, generation?: string | null): Promise<AttachmentRecord | null>;
   /** MUT-2176: the live papers linked to an issued document, in link order (`linkedAt`, then id), at most `limit`. */
   papersOf(organizationId: string, issuedDocumentId: string, limit: number): Promise<AttachmentRecord[]>;
   /** MUT-2176: how many live papers an issued document holds. */
@@ -2180,6 +2183,9 @@ export interface PaymentRecord {
   statementConfirmId?: string | null;
   /** MUT-2558 (ADR-760): the statement Confirm that linked a row to it (recorded by hand, then seen on the statement); absent or null: none. */
   statementLinkConfirmId?: string | null;
+  /** MUT-2622 (ADR-795): what money in on a You is (MONEY_KINDS) and who it came from; absent or null everywhere else. */
+  moneyKind?: string | null;
+  payer?: string | null;
   /** MUT-1472 (ADR-482): the bank account the money went into (card income settles into one); absent or null = none named. */
   paymentAccountId?: string | null;
   /** MUT-1322 (ADR-705): the part of the amount withheld at source; money in = amount − withheld. Absent = 0 (records before it). */
@@ -2232,6 +2238,9 @@ export interface CreatePaymentInput {
   clientRequestKey?: string | null;
   /** MUT-1135: set only by a statement Confirm. */
   statementConfirmId?: string | null;
+  /** MUT-2622: on the person's own You only. */
+  moneyKind?: string | null;
+  payer?: string | null;
   /** MUT-1472: the bank account it went into (rules.ts: income names a BANK account); absent or null = none. */
   paymentAccountId?: string | null;
   /** MUT-1443 (ADR-493): method CHEQUE only: its cheque, written in the same transaction (direction RECEIVED). */
@@ -2263,6 +2272,9 @@ export interface CaptureReceivedInput {
   clientRequestKey?: string | null;
   /** MUT-1135: set only by a statement Confirm. */
   statementConfirmId?: string | null;
+  /** MUT-2622: on the person's own You only. */
+  moneyKind?: string | null;
+  payer?: string | null;
   /** MUT-1472: the bank account it went into (rules.ts: income names a BANK account); absent or null = none. */
   paymentAccountId?: string | null;
   /** MUT-1443 (ADR-493): method CHEQUE only: its cheque, written in the same transaction. */
@@ -2455,6 +2467,8 @@ export interface PaymentRepository {
   listNotOnStatement(organizationId: string, range: NotOnStatementRange): Promise<PaymentNotOnStatement[]>;
   /** MUT-709: the payment an earlier attempt of the same request recorded (any status), if any. */
   findByClientRequestKey(organizationId: string, clientRequestKey: string): Promise<PaymentRecord | null>;
+  /** MUT-2622: what a received entry is and who it came from. Null: no such posted payment on this profile. */
+  describe(organizationId: string, paymentId: string, patch: { moneyKind?: string | null; payer?: string | null }, at: Date): Promise<PaymentRecord | null>;
   /** The POSTED payment that names this one as replacesPaymentId, if any. */
   findReplacedBy(organizationId: string, paymentId: string): Promise<PaymentRecord | null>;
   /**
@@ -8852,6 +8866,8 @@ export interface ProfileExportRecords {
   savingsGoalEntries: SavingsGoalEntryRecord;
   /** MUT-2462 (format 51): what comes in and goes out regularly. What was put away is not in the file. */
   regularItems: RegularItemRecord;
+  /** MUT-2622 (format 53): the months the person answered. */
+  regularMonths: RegularMonthRecord;
   /**
    * MUT-2452 (format 49): a business's file has what its owners took (never a note written on You); a person's You has what
    * they took from every business.
@@ -13907,12 +13923,33 @@ export interface RegularItemRecord extends RegularFacts {
   name: string | null;
   /** The suggestion it was added from; one item per suggestion. */
   suggestionKey: string | null;
+  /** MUT-2622: money in asked about month by month; null on what was added for Your year alone. */
+  moneyKind: string | null;
+  /** 1..31, 31 being the last day. */
+  payDay: number | null;
+  /** The person's business it is paid from (Pay yourself). */
+  businessId: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
 }
-export type NewRegularItem = Omit<RegularItemRecord, 'id' | 'organizationId' | 'version' | 'createdAt' | 'updatedAt'>;
-export type RegularItemPatch = Partial<Pick<RegularItemRecord, 'name' | 'amountMinor' | 'upToMinor' | 'intervalMonths' | 'startMonth' | 'endMonth' | 'categoryId'>>;
+export type NewRegularItem = Omit<RegularItemRecord, 'id' | 'organizationId' | 'version' | 'createdAt' | 'updatedAt' | 'moneyKind' | 'payDay' | 'businessId'> & Partial<Pick<RegularItemRecord, 'moneyKind' | 'payDay' | 'businessId'>>;
+export type RegularItemPatch = Partial<Pick<RegularItemRecord, 'name' | 'amountMinor' | 'upToMinor' | 'intervalMonths' | 'startMonth' | 'endMonth' | 'categoryId' | 'moneyKind' | 'payDay' | 'businessId'>>;
+
+/** MUT-2622 (ADR-795): the answer for one month of a regular amount. */
+export interface RegularMonthRecord {
+  id: string;
+  organizationId: string;
+  itemId: string;
+  month: string;
+  state: 'RECEIVED' | 'NOT_RECEIVED';
+  /** Null with `withdrawalId` null on RECEIVED: the money is still being written. */
+  paymentId: string | null;
+  withdrawalId: string | null;
+  /** The answer wrote that money, so Undo takes it back; false when it linked money already recorded. */
+  madeMoney: boolean;
+  createdAt: Date;
+}
 
 export interface RegularItemRepository {
   /** Oldest first. */
@@ -13927,6 +13964,12 @@ export interface RegularItemRepository {
   dismissed(organizationId: string): Promise<string[]>;
   /** Puts a suggestion away, or brings it back. Repeating it changes nothing. */
   setDismissed(organizationId: string, key: string, dismissed: boolean, at: Date): Promise<void>;
+  /** MUT-2622: every month answered, oldest month first. */
+  months(organizationId: string): Promise<RegularMonthRecord[]>;
+  /** Takes the month before anything is written. `held`: it was already taken; the row there, unchanged. */
+  claimMonth(organizationId: string, itemId: string, month: string, state: RegularMonthRecord['state'], at: Date): Promise<{ kind: 'claimed' | 'held'; record: RegularMonthRecord } | null>;
+  settleMonth(organizationId: string, id: string, money: { paymentId: string | null; withdrawalId: string | null; madeMoney: boolean }): Promise<void>;
+  removeMonth(organizationId: string, id: string): Promise<void>;
 }
 
 // ---- MUT-2452 (epic MUT-2445, ADR-750 d5): Pay yourself ------------------------------------------------------------
@@ -13955,7 +13998,8 @@ export interface OwnWithdrawalRecord {
   updatedAt: Date;
 }
 
-export type NewOwnWithdrawal = Omit<OwnWithdrawalRecord, 'id' | 'personUserId' | 'version' | 'createdAt' | 'updatedAt'> & { personUserId: string };
+/** `id` (MUT-2622): given by a caller that must be able to write it once only. */
+export type NewOwnWithdrawal = Omit<OwnWithdrawalRecord, 'id' | 'personUserId' | 'version' | 'createdAt' | 'updatedAt'> & { personUserId: string; id?: string };
 export type OwnWithdrawalPatch = Partial<Pick<OwnWithdrawalRecord, 'amountMinor' | 'occurredOn' | 'note' | 'noteFrom'>>;
 /** Where a record is looked for: on the business, or among the person's own. */
 export type WithdrawalSide = { organizationId: string } | { personUserId: string };

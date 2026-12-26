@@ -128,6 +128,8 @@ export interface SuggestContext {
   payments: readonly { customerId: string; text: string }[];
   /** Malafat feeds this profile's income: a statement row can't become one. */
   malafat: boolean;
+  /** MUT-2622: what the person paid themselves from a business (Pay yourself), on their own You: already recorded. */
+  ownPaid?: ReadonlyArray<{ amountMinor: bigint; currency: string; occurredOn: IsoDate }>;
   /** MUT-2558: absent: none (an agent's lines, or a caller who may not read payments). */
   recorded?: readonly PaymentCandidate[];
   confirmedRows?: readonly ConfirmedStatementRow[];
@@ -322,6 +324,8 @@ interface Taken {
   receipts: Set<string>;
   /** Expenses a card refund was already put against. */
   refunded: Set<string>;
+  /** Indexes of `ownPaid` a row already took. */
+  ownPaid: Set<number>;
   /** How many rows other confirmed statements still cover, by `sameMoneyKey`. */
   confirmed: Map<string, { left: number; statementMonth: string }>;
 }
@@ -408,6 +412,14 @@ function suggestRow(row: RowInput, kind: StatementKind, accountTail: string | nu
     );
   }
   if (context.malafat) return done({ choice: 'SKIP', reason: 'malafat' });
+  // MUT-2622: the person's own transfer from their business, recorded as Pay yourself: income already, so not twice.
+  if (row.direction === 1) {
+    const paid = (context.ownPaid ?? []).findIndex((w, i) => !taken.ownPaid.has(i) && w.currency === row.currency && w.amountMinor === row.amountMinor && Math.abs(daysBetween(w.occurredOn, row.date as IsoDate)) <= PAYMENT_WINDOW_DAYS);
+    if (paid >= 0) {
+      taken.ownPaid.add(paid);
+      return done({ choice: 'SKIP', reason: 'own' });
+    }
+  }
   return { rowKey: row.rowKey, description: row.description, fits };
 }
 
@@ -462,7 +474,7 @@ export function suggest(reading: StatementReading, context: SuggestContext, deci
     return { rowKey: t.rowKey, date: t.date, description: t.description, amountMinor: signed < 0n ? -signed : signed, currency: t.currency, direction: signed < 0n ? -1 : 1 };
   });
   // MUT-1831: a receipt becomes one expense, so it is suggested for one row only (the earliest in the reading's order).
-  const taken: Taken = { receipts: new Set(), refunded: new Set(), confirmed: confirmedRowsOf(rows, context) };
+  const taken: Taken = { receipts: new Set(), refunded: new Set(), ownPaid: new Set(), confirmed: confirmedRowsOf(rows, context) };
   const first = rows.map((row) => suggestRow(row, reading.kind, reading.accountTail, context, taken));
   const { results, outdated } = settleMoneyIn(first.filter((r): r is MoneyInRow => 'fits' in r), context, decided);
   const transactions = first.map((r) => ('fits' in r ? results.get(r.rowKey)! : r));

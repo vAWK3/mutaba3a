@@ -20185,7 +20185,7 @@ export interface paths {
         };
         /**
          * Malafat matters with their fee, collected, to collect and expenses
-         * @description MUT-2612 (ADR-793). Every matter of the profile (active and archived) with its figures per currency, never summed. `state` null = this profile has no matters and the list is empty. `url` opens the matter in Malafat: only while connected, on a matter Malafat has, once Malafat sent its address. Since 1.628.0-mut2612.
+         * @description MUT-2612 (ADR-793). Every matter of the profile (active and archived) with its figures per currency, never summed. `state` null = this profile has no matters and the list is empty. `url` opens the matter in Malafat: only for a member, while connected, on a matter Malafat has, once Malafat sent its address. An accountant reads the list under their grant (expenses as they see them elsewhere) with `url` null. Since 1.628.0-mut2612.
          */
         get: {
             parameters: {
@@ -22765,6 +22765,201 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/income/{incomeId}/payslip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a payslip upload for money you received (MUT-2622)
+         * @description PDF, JPEG or PNG up to 10 MB, on your own You. PUT the bytes to upload.url with upload.headers, then POST /v1/income/{id}/payslip/{attachmentId}/complete. The file is listed by GET /v1/attachments?paymentId= and scanned as every attachment is.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    incomeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PayslipUpload"];
+                };
+            };
+            responses: {
+                /** @description Upload started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreateUploadResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No attachments bucket is configured for this deployment */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/income/{incomeId}/payslip/{attachmentId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish a payslip upload (MUT-2622) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    incomeId: string;
+                    attachmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description READY */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Attachment"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No attachments bucket is configured for this deployment */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -39742,6 +39937,194 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/v1/regular-items/{itemId}/months/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Answer whether a month’s money came (MUT-2622)
+         * @description RECEIVED records the money once (or links the statement’s payment, or records Pay yourself from the business); NOT_RECEIVED records nothing. The first answer of a month stands: a later one answers 200 with it. 422 NOT_DUE before the payday.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    itemId: string;
+                    /** @description Calendar month, YYYY-MM */
+                    month: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RegularMonthReply"];
+                };
+            };
+            responses: {
+                /** @description The month’s answer */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RegularMonthAnswered"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Undo a month’s answer (MUT-2622)
+         * @description Takes back the money the answer recorded; money it only linked (a statement’s) stays. 409 ALREADY_ALLOCATED when it was applied to something since.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    itemId: string;
+                    /** @description Calendar month, YYYY-MM */
+                    month: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Unanswered */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RegularMonthAnswered"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/regular-items/dismissed": {
@@ -96491,6 +96874,10 @@ export interface components {
                 /** Format: date-time */
                 createdAt: string;
             } | null;
+            moneyKind?: components["schemas"]["MoneyKind"];
+            /** @description MUT-2622: who it came from (employer, tenant); never a customer. To the owner of the You only. */
+            payer?: string;
+            onStatement?: boolean;
             /** @description MUT-2028: `owed` only, when it was recorded VAT included or Plus VAT on a profile that charges VAT: how it was typed and its split (`amount` is the gross). Absent otherwise. Since 1.443.0-mut2028. */
             vat?: {
                 pricesIncludeVat: boolean;
@@ -96507,6 +96894,8 @@ export interface components {
         IncomeKind: "received" | "owed";
         /** @enum {string} */
         IncomeStatus: "unallocated" | "partial" | "allocated" | "reversed" | "open" | "settled";
+        /** @enum {string} */
+        MoneyKind: "SALARY" | "FROM_BUSINESS" | "RENT" | "PENSION" | "INVESTMENTS" | "GIFT" | "OTHER";
         FileAsIncomeRequest: {
             kind: components["schemas"]["IncomeKind"];
             /** Format: uuid */
@@ -98401,6 +98790,10 @@ export interface components {
                 createdAt: string;
             } | null;
             backing?: components["schemas"]["IncomeBacking"];
+            moneyKind?: components["schemas"]["MoneyKind"];
+            /** @description MUT-2622: who it came from (employer, tenant); never a customer. To the owner of the You only. */
+            payer?: string;
+            onStatement?: boolean;
         };
         /** @enum {string} */
         PaymentOrigin: "integration" | "capture" | "issued_document";
@@ -99200,6 +99593,11 @@ export interface components {
          * @enum {string}
          */
         ScanStatus: "PENDING" | "CLEAN" | "INFECTED" | "FAILED";
+        PayslipUpload: {
+            filename: string;
+            mimeType: string;
+            sizeBytes: number;
+        };
         CreateUploadRequest: {
             kind: components["schemas"]["AttachmentKind"];
             filename: string;
@@ -100559,6 +100957,9 @@ export interface components {
             skipCustomer?: boolean;
             /** @description MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true. */
             offerAfterSaving?: boolean;
+            moneyKind?: components["schemas"]["MoneyKind"] & unknown;
+            /** @description MUT-2622: `received` on your own You: who it came from. */
+            payer?: string;
         };
         /** @description MUT-223: the date; MUT-1472: the bank account (occurredOn optional since 1.337.0-mut1472). */
         UpdateIncomeRequest: {
@@ -100569,6 +100970,12 @@ export interface components {
              * @description MUT-1472: `received` only: the bank account it went into (null names none); must fit the payment's method (422 ACCOUNT_KIND_MISMATCH). Since 1.337.0-mut1472.
              */
             paymentAccountId?: string | null;
+            /**
+             * @description MUT-2622: `received` on your own You: what the money is; null leaves it out.
+             * @enum {string|null}
+             */
+            moneyKind?: "SALARY" | "FROM_BUSINESS" | "RENT" | "PENSION" | "INVESTMENTS" | "GIFT" | "OTHER" | null;
+            payer?: string | null;
         };
         /** @description An event (formerly a group, MUT-2470). */
         ExpenseGroupList: {
@@ -103257,6 +103664,8 @@ export interface components {
                 key: string;
                 name: string;
             }[];
+            /** @description MUT-2622: what is due and unanswered, the latest first. With `money_in` only. */
+            questions?: components["schemas"]["RegularQuestion"][];
         };
         RegularItem: {
             /** Format: uuid */
@@ -103287,6 +103696,22 @@ export interface components {
             endMonth: string | null;
             /** @description The next month it falls in, this one included; null once it ended. */
             nextMonth: string | null;
+            moneyKind?: components["schemas"]["MoneyKind"] & unknown;
+            /** @description MUT-2622: the day of the month it is expected; 31 is the last day, and 29 to 31 fall on a shorter month’s last day. */
+            payDay?: number | null;
+            /** Format: uuid */
+            businessId?: string | null;
+            /** @description MUT-2622: this month’s answer, or what was typed by hand for it. */
+            answer?: {
+                /** @enum {string} */
+                state: "RECEIVED" | "NOT_RECEIVED";
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+                /** Format: uuid */
+                paymentId: string | null;
+                /** Format: uuid */
+                withdrawalId: string | null;
+            } | null;
             /** @description Null in a month it does not fall in. */
             thisMonth: {
                 /** @description What was really logged for it; null when nothing was yet. Count this in place of `amount`, never both. */
@@ -103323,6 +103748,24 @@ export interface components {
                 months: string[];
             };
         };
+        RegularQuestion: {
+            /** Format: uuid */
+            itemId: string;
+            /** @description Calendar month, YYYY-MM */
+            month: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            dueOn: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /** @description A bank statement already has it: answer RECEIVED with this `paymentId` and it counts once. */
+            statement: {
+                /** Format: uuid */
+                paymentId: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+            } | null;
+        };
         NewRegularItem: {
             /** @enum {string} */
             kind: "COST" | "INCOME" | "PAY_YOURSELF";
@@ -103348,6 +103791,18 @@ export interface components {
             customerId?: string | null;
             /** @description The suggestion or yearly cost it is added from. */
             suggestionKey?: string | null;
+            /**
+             * @description MUT-2622: with `payDay`, asked about each month. INCOME or PAY_YOURSELF only; needs `money_in`.
+             * @enum {string|null}
+             */
+            moneyKind?: "SALARY" | "FROM_BUSINESS" | "RENT" | "PENSION" | "INVESTMENTS" | "GIFT" | "OTHER" | null;
+            /** @description MUT-2622: the day of the month it is expected; 31 is the last day, and 29 to 31 fall on a shorter month’s last day. */
+            payDay?: number | null;
+            /**
+             * Format: uuid
+             * @description MUT-2622: with FROM_BUSINESS, the business of yours it is paid from: a confirmed month is one Pay yourself record.
+             */
+            businessId?: string | null;
         };
         RegularItemPatch: {
             name?: string | null;
@@ -103364,10 +103819,43 @@ export interface components {
             endMonth?: string | null;
             /** Format: uuid */
             categoryId?: string | null;
+            moneyKind?: components["schemas"]["MoneyKind"];
+            /** @description MUT-2622: the day of the month it is expected; 31 is the last day, and 29 to 31 fall on a shorter month’s last day. */
+            payDay?: number;
+            /** Format: uuid */
+            businessId?: string | null;
         };
         RegularItemRemoved: {
             /** Format: uuid */
             id: string;
+        };
+        RegularMonthAnswered: {
+            answer: components["schemas"]["RegularMonthAnswer"];
+        };
+        RegularMonthAnswer: {
+            /** @enum {string} */
+            state: "RECEIVED" | "NOT_RECEIVED";
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            /** Format: uuid */
+            paymentId: string | null;
+            /** Format: uuid */
+            withdrawalId: string | null;
+        } | null;
+        RegularMonthReply: {
+            /** @enum {string} */
+            answer: "RECEIVED" | "NOT_RECEIVED";
+            /** @description RECEIVED: what really came, when it differs. */
+            amount?: string;
+            /** @description RECEIVED with `amount`: expect this amount in the coming months too. */
+            ahead?: boolean;
+            /** @description Default the payday. */
+            receivedOn?: string;
+            /**
+             * Format: uuid
+             * @description The question’s `statement.paymentId`: link it, record nothing.
+             */
+            paymentId?: string;
         };
         RegularDismissal: {
             key: string;
@@ -112495,6 +112983,10 @@ export interface components {
                 /** Format: date-time */
                 createdAt: string;
             } | null;
+            moneyKind?: components["schemas"]["MoneyKind"];
+            /** @description MUT-2622: who it came from (employer, tenant); never a customer. To the owner of the You only. */
+            payer?: string;
+            onStatement?: boolean;
             /** @description MUT-2028: `owed` only, when it was recorded VAT included or Plus VAT on a profile that charges VAT: how it was typed and its split (`amount` is the gross). Absent otherwise. Since 1.443.0-mut2028. */
             vat?: {
                 pricesIncludeVat: boolean;

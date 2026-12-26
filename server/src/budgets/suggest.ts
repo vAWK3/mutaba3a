@@ -28,6 +28,8 @@ export interface DatedSpent extends SpentRow {
 
 export interface DatedReceived extends ReceivedRow {
   receivedOn: string;
+  /** MUT-2622: the payment, so one a month's answer took is not counted again. */
+  id?: string;
 }
 
 /** A retainer's charge per month of the budget's year, in the customer's currency. */
