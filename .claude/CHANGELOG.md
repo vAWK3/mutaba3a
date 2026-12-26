@@ -1,3 +1,8 @@
+## 2026-12-26 - A Malafat firm with "MTB3A owns the money" on can write again (MUT-2667)
+- Why: the lapse gate took "Malafat connected" from `writerOfRecord`, which the switch (MUT-1899) turns null, so a connected firm nothing else covered got 402 while `/v1/me` said active.
+- Changed: every profile gate reads the Malafat connection itself. Only connected firms with the switch on change.
+- Files: server/src/auth/billing-gate.ts, server/src/__tests__/malafat-money-owner.test.ts.
+
 ## 2026-12-26 - Arabic pass: the meaning, grammar and formality rows (MUT-2615)
 - Why: Basel approved the `language` class of the before/after list for this release. The other classes stay open.
 - Changed: Arabic only, portal and server strings; two guide leads with their generated copies and the phone bundle pin; tests and QA literals that pinned the old words. Three period titles keep their old wording: the approved one is over the 40-character title limit.

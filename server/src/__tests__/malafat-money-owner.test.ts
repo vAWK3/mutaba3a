@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { agentWriteGate } from '../auth/billing-gate.js';
 import { SCOPES } from '../auth/scopes.js';
 import { profileWriterOf } from '../auth/writability.js';
 import { malafatBlocksMoney } from '../personal-profile.js';
@@ -6,7 +7,7 @@ import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { InlineDispatcher } from '../receipts/reading/dispatcher.js';
 import type { AppDependencies } from '../app.js';
-import { delegatedHarness, lawyer, malafatFirm, type DelegatedHarness, type MalafatFirm } from './helpers/delegated.js';
+import { addExpense, delegatedHarness, lawyer, malafatFirm, type DelegatedHarness, type MalafatFirm } from './helpers/delegated.js';
 import { ADMIN, json, read } from './helpers/oauth-agent.js';
 import { harness as operatorHarness, json as opJson, operator, post, read as opRead, type Harness } from './helpers/operator-harness.js';
 
@@ -253,3 +254,41 @@ describe('MUT-1899 (ADR-662 d3, d5): the two-way link on a switched profile', ()
   });
 });
 
+
+describe('MUT-2667: the lapse gate on a connected firm that nothing else covers', () => {
+  async function seen(switched: boolean, { connected = true } = {}) {
+    const ctx = await firmWithInbox({ billingGate: true });
+    const { h, firm, as } = ctx;
+    if (switched) await switchOn(h, firm);
+    if (!connected) await h.store.integrations.disconnect(firm.integrationId, h.now());
+    const me = await read(await h.app.request('/v1/me', { headers: as }));
+    const profile = (me.profiles as Array<{ id: string; billing: { state: string; source: string } }>).find((p) => p.id === firm.organizationId)!;
+    const write = await addExpense(h, as);
+    const organization = (await h.store.organizations.getById(firm.organizationId))!;
+    return { ...ctx, billing: profile.billing, write, organization };
+  }
+
+  it.each([false, true])('writes, and /v1/me says so too (money switch on: %s)', async (switched) => {
+    const { h, billing, write, organization } = await seen(switched);
+    expect(organization.ownerUserId).toBeNull();
+    expect(billing).toMatchObject({ state: 'ACTIVE', source: 'MALAFAT' });
+    expect(write.status, await write.clone().text()).toBe(201);
+    await expect(agentWriteGate(h.store, organization, h.now(), true)).resolves.toBeUndefined();
+  });
+
+  it('makes a matter once the switch is on', async () => {
+    const { h, as } = await seen(true);
+    const customer = await h.app.request('/v1/customers', json({ name: 'Haddad' }, { ...as, ...idem() }));
+    expect(customer.status, await customer.clone().text()).toBe(201);
+    const matter = await h.app.request('/v1/projects', json({ name: 'Retainer', customerId: (await read(customer)).id, currency: 'ILS', isMatter: true }, { ...as, ...idem() }));
+    expect(matter.status, await matter.clone().text()).toBe(201);
+  });
+
+  it.each([false, true])('is refused 402 once disconnected, as /v1/me says (money switch on: %s)', async (switched) => {
+    const { h, billing, write, organization } = await seen(switched, { connected: false });
+    expect(billing).toMatchObject({ state: 'READ_ONLY', source: 'NONE' });
+    expect(write.status).toBe(402);
+    expect((await read(write)).error).toMatchObject({ code: 'SUBSCRIPTION_LAPSED', details: { state: 'READ_ONLY', source: 'NONE' } });
+    await expect(agentWriteGate(h.store, organization, h.now(), true)).rejects.toMatchObject({ code: 'SUBSCRIPTION_LAPSED' });
+  });
+});
