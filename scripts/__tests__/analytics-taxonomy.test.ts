@@ -591,6 +591,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.298.0': '7119c8ff107570361dfd5f3b55aac1c445e573e43751e2a1d4c4e28f4b60aedb',
   // MUT-2622: money_in_saved and regular_month_answered (portal, ios, android).
   '2.299.0': '25e62afc07c2772e75b1e46c7a249e245900fa93e1c720dfd199f3181508b3cf',
+  // BAR-46: serverEvents team_invite_accepted (no properties); no client sends it.
+  '2.300.0': '6f11ad00e582677c4440d40f85cd91f2f11a7fad55208fa328677cb29d0c6887',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

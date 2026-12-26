@@ -1,8 +1,10 @@
 import { exportJWK, generateKeyPair, createLocalJWKSet, createRemoteJWKSet, errors, SignJWT, type JWTVerifyGetKey } from 'jose';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createIdentityVerifier, IdentityUnavailable, isSignInWithin, LINK_SIGN_IN_MS, FRESH_SIGN_IN_MS } from '../token.js';
+import { createIdentityVerifier, IdentityUnavailable, isSignInWithin, LINK_SIGN_IN_MS, FRESH_SIGN_IN_MS, strengthOf } from '../token.js';
+import { VECTORS_PATH } from '../../scripts/team-contract.js';
 
 type RsKeys = Awaited<ReturnType<typeof generateKeyPair>>;
 
@@ -66,6 +68,19 @@ describe('the second factor claim (G7)', () => {
     expect((await verifier().verify(await sign({ second_factor: 'email' })))!.secondFactor).toBe('email');
     expect((await verifier().verify(await sign({ firebase: { sign_in_second_factor: 'phone' } })))!.secondFactor).toBeUndefined();
     expect((await verifier().verify(await sign({ firebase: 'x' })))!.secondFactor).toBeUndefined();
+  });
+});
+
+describe('a strong sign-in (BAR-221): the same answers as the Team service', () => {
+  const file = JSON.parse(readFileSync(VECTORS_PATH, 'utf8')) as { vectors: Array<{ name: string; claims: Record<string, unknown>; strong: boolean }> };
+  it('has all 15 vendored cases', () => {
+    expect(file.vectors).toHaveLength(15);
+  });
+  it.each(file.vectors.map((v) => [v.name, v] as const))('%s', async (_name, { claims, strong }) => {
+    const { sub: _sub, ...rest } = claims;
+    void _sub;
+    const read = await verifier().verify(await sign(rest));
+    expect(strengthOf(read!) !== 'none').toBe(strong);
   });
 });
 

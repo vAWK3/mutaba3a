@@ -65,6 +65,25 @@ describe('team membership cache (BAR-66)', () => {
     }
   });
 
+  it('no row any more (Team 404) ends access at once and drops the cached ACTIVE, outage or not', async () => {
+    const s = setup([row('ACTIVE'), null, new Error('503')]);
+    await s.checker.check('org', 'u1');
+    s.advance(60);
+    expect((await s.checker.check('org', 'u1')).verdict).toBe('UNKNOWN');
+    s.advance(60);
+    expect((await s.checker.check('org', 'u1')).verdict).toBe('UNAVAILABLE');
+  });
+
+  it('ages an answer from when it was asked, so a slow Team service never stretches the minute', async () => {
+    let t = 0;
+    const memberOf = vi.fn(async () => { t += 9_000; return row('ACTIVE'); });
+    const checker = createTeamMembershipChecker({ client: { memberOf }, store: createLocalMembershipStore(() => t), pepper: 'p', now: () => t });
+    await checker.check('org', 'u1');
+    t = 60_000;
+    await checker.check('org', 'u1');
+    expect(memberOf).toHaveBeenCalledTimes(2);
+  });
+
   it('refuses at once when the Team service errs with nothing cached', async () => {
     expect((await setup([new Error('down')]).checker.check('org', 'u1')).verdict).toBe('UNAVAILABLE');
   });

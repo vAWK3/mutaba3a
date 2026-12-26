@@ -12,7 +12,8 @@ import { parse } from 'yaml';
  *   npm run team:vendor   copies `services/team/openapi.yaml` from barmajiyat-platform's `main` (git show, never the
  *                         working tree) into `src/identity/team-openapi.yaml` under a stamp: source commit, version and
  *                         the body's SHA-256. Refuses a source whose `info.version` is older than the vendored one.
- *   npm run team:check    the vendored body still matches its stamp (nobody edited it by hand) and its version is the
+ *                         The strong sign-in vectors (BAR-221) come with it, from the same commit, their SHA-256 in the stamp.
+ *   npm run team:check    the vendored body and vectors still match their stamp (nobody edited it by hand) and its version is the
  *                         one `team-client.ts` was written against (`TEAM_CONTRACT_VERSION`).
  *
  * The platform checkout is `BARMAJIYAT_PLATFORM_DIR`, else `~/Work/Barmajiyat/barmajiyat-platform`.
@@ -20,6 +21,10 @@ import { parse } from 'yaml';
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const VENDORED_PATH = resolve(HERE, '../identity/team-openapi.yaml');
 const SOURCE_PATH = 'services/team/openapi.yaml';
+/** BAR-221: what counts as a strong sign-in, the same answers for the Team service and every app. */
+export const VECTORS_PATH = resolve(HERE, '../identity/strong-sign-in.vectors.json');
+const VECTORS_SOURCE_PATH = 'services/team/strong-sign-in.vectors.json';
+const VECTORS_STAMP = /^# Do not edit by hand: .* strong-sign-in\.vectors\.json sha256 ([0-9a-f]{64})$/m;
 const STAMP = /^# vendored: barmajiyat-platform (\S+) @ (\S+) \(([^)]+)\) version (\S+) sha256 ([0-9a-f]{64})\n/;
 
 export interface Vendored { commit: string; ref: string; version: string; sha256: string; body: string }
@@ -39,9 +44,9 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-export function stamp(body: string, commit: string, ref: string): string {
+export function stamp(body: string, vectors: string, commit: string, ref: string): string {
   return `# vendored: barmajiyat-platform ${SOURCE_PATH} @ ${commit} (${ref}) version ${versionOf(body)} sha256 ${sha256(body)}\n`
-    + '# Do not edit by hand: npm --prefix server run team:vendor\n'
+    + `# Do not edit by hand: npm --prefix server run team:vendor; strong-sign-in.vectors.json sha256 ${sha256(vectors)}\n`
     + body;
 }
 
@@ -53,7 +58,7 @@ export function readVendored(text: string): Vendored {
 }
 
 /** Problems with the vendored file; empty when it is sound. */
-export function checkVendored(text: string, clientVersion: string): string[] {
+export function checkVendored(text: string, vectors: string, clientVersion: string): string[] {
   let v: Vendored;
   try {
     v = readVendored(text);
@@ -63,17 +68,18 @@ export function checkVendored(text: string, clientVersion: string): string[] {
   const problems: string[] = [];
   if (sha256(v.body) !== v.sha256) problems.push('the vendored body was edited: run team:vendor again');
   if (versionOf(v.body) !== v.version) problems.push(`the stamp says ${v.version} but the body says ${versionOf(v.body)}`);
+  if (VECTORS_STAMP.exec(text)?.[1] !== sha256(vectors)) problems.push('strong-sign-in.vectors.json was edited or not vendored with the contract: run team:vendor again');
   if (v.version !== clientVersion) problems.push(`team-client.ts is written against ${clientVersion}, the vendored contract is ${v.version}`);
   return problems;
 }
 
 /** The new file's text; throws when the source is older than what is vendored. */
-export function vendorText(source: string, commit: string, ref: string, current: string | null): string {
+export function vendorText(source: string, vectors: string, commit: string, ref: string, current: string | null): string {
   if (current) {
     const was = readVendored(current).version;
     if (compareVersions(versionOf(source), was) < 0) throw new Error(`refusing ${versionOf(source)}: ${was} is already vendored`);
   }
-  return stamp(source, commit, ref);
+  return stamp(source, vectors, commit, ref);
 }
 
 function platformDir(): string {
@@ -83,7 +89,7 @@ function platformDir(): string {
 async function main(argv: string[]): Promise<number> {
   if (argv.includes('--check')) {
     const { TEAM_CONTRACT_VERSION } = await import('../identity/team-client.js');
-    const problems = checkVendored(readFileSync(VENDORED_PATH, 'utf8'), TEAM_CONTRACT_VERSION);
+    const problems = checkVendored(readFileSync(VENDORED_PATH, 'utf8'), readFileSync(VECTORS_PATH, 'utf8'), TEAM_CONTRACT_VERSION);
     for (const p of problems) console.error(p);
     if (problems.length === 0) console.log(`team contract ${TEAM_CONTRACT_VERSION} ok`);
     return problems.length === 0 ? 0 : 1;
@@ -92,6 +98,7 @@ async function main(argv: string[]): Promise<number> {
   const ref = refAt >= 0 && argv[refAt + 1] ? argv[refAt + 1]! : 'main';
   const git = (...args: string[]) => execFileSync('git', ['-C', platformDir(), ...args], { encoding: 'utf8' });
   const source = git('show', `${ref}:${SOURCE_PATH}`);
+  const vectors = git('show', `${ref}:${VECTORS_SOURCE_PATH}`);
   const commit = git('rev-parse', '--short=9', `${ref}^{commit}`).trim();
   let current: string | null = null;
   try {
@@ -99,7 +106,8 @@ async function main(argv: string[]): Promise<number> {
   } catch {
     current = null;
   }
-  writeFileSync(VENDORED_PATH, vendorText(source, commit, ref, current));
+  writeFileSync(VENDORED_PATH, vendorText(source, vectors, commit, ref, current));
+  writeFileSync(VECTORS_PATH, vectors);
   console.log(`vendored team contract ${versionOf(source)} from ${ref} @ ${commit}`);
   return 0;
 }
