@@ -13799,3 +13799,13 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **Why:** `invoice_inbox_off` and `agent_access_off` already worked this way, so people turned off through them stay off with no data migration.
 - **Consequence:** every gate asks `onFor` / `holdsFeature` (not the switch alone, not `activeFor().includes`). Turning an owner's feature off also closes the public links that resolve on the owner (quote acceptance, business papers, ways to pay).
 
+## ADR-792: One team, many apps: the mirror removes only its own rows, and the team can only take access away (BAR-46, MUT-1893; builds on ADR-711 d3, d10 and ADR-719), 2026-12-26
+
+- **d1, whose row is it:** in MIRROR, MTB3A marks a row REMOVED only when it is known to be its own: it recorded putting it there (`business_teams.mirroredMemberIds`), or the id is `invite:…`, or it is an existing MTB3A user id. A linked uid with no record, or a UUID no account has, is left alone and reported `unsure`. Everything else is `kept`: another app's people.
+- **Why:** a firm's Malafat-only staff sit in the same team, seeded with the same call and key, and the Team service does not say which app wrote a row. The record is what makes a purged or since-unlinked person recognisable.
+- **d2, access:** with `TEAM_ACCESS` on, a business recorded as TEAM asks the team after MTB3A's own membership is found. It can only refuse: an ACTIVE row gives no MTB3A role. The check sits in front of the store's membership reads (`identity/team-access.ts`), not in one middleware, because about ninety places ask the store who belongs to a business.
+- **d3, source of "is it TEAM":** MTB3A's own record, written by the reconciler. So a MIRROR or LEGACY business never causes a call, and the switch needs the job.
+- **d4, outage:** the existing rule: the last ACTIVE answer serves for 10 minutes, then the person gets 503 on that business, their other businesses still open. A removed person is never served from it.
+- **d5, going back to MIRROR:** `team:copy-back` removes in MTB3A who the team removed. It never picks a role: people with none are listed.
+- **d6, an invitation:** a person accepts their own with their linked uid and their verified address, both read by the server. It needs no confirm window, since it changes only their own row.
+- **Not covered:** MTB3A's own member screens still write to a TEAM business's memberships; background notices to a removed person stop only when the membership is removed; there is no team screen and no list of a person's invitations.
