@@ -3201,6 +3201,29 @@
     "note": "Quotes (MUT-1975)."
   },
   {
+    "id": "not-a-tax-document",
+    "en": "Not a tax document",
+    "ar": "ليس مستندًا ضريبيًا",
+    "he": "אינו מסמך מס",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "heGlossaryTerms": [
+      "Not a tax document"
+    ],
+    "note": "Quotes (MUT-1975) and statements."
+  },
+  {
     "id": "expired",
     "en": "Expired",
     "ar": "منتهي",

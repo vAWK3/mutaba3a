@@ -1,3 +1,8 @@
+## 2026-12-26 - Old red checks green again (MUT-2666)
+- Why: the decision index, the illustration manifest test and the glossary test were red on main; the vendor backfill tests timed out under load.
+- Changed: the index reads `**Status.**` and `**Status (date):**`, and names the older entries with no status and ADR-705's two uses, so a new one still fails; the manifest count is 108; the glossary has "Not a tax document"; 30 s for the backfill tests.
+- Files: scripts/{decisions-index-core.ts,validate_illustrations.test.mjs,__tests__/decisions-index.test.ts}, docs/i18n/glossary.{json,md}, server/src/scripts/__tests__/backfill-vendors.test.ts.
+
 ## 2026-12-26 - An emailed cheque no longer says a receipt was read (MUT-2650)
 - Why: the file is filed as a cheque and its receipt row removed, so the notice opened "Receipt deleted".
 - Changed: no "Receipts read" notice or bell row for a file that became a cheque.
