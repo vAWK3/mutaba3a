@@ -61,7 +61,7 @@ describe('password notices (MUT-359)', () => {
 
     const mails = transport.list({ to: p.email });
     expect(mails).toHaveLength(1);
-    expect(mails[0]).toMatchObject({ template: 'password-changed', locale: 'ar', subject: 'تم تعيين كلمة مرور حسابك في متابعة' });
+    expect(mails[0]).toMatchObject({ template: 'password-changed', locale: 'ar', subject: 'عُيّنت كلمة مرور حسابك في متابعة' });
     expect(mails[0]!.text).toContain('https://portal.example.test/');
   });
 

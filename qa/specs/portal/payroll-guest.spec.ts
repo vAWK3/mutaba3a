@@ -36,7 +36,7 @@ test('An employee uploads every required item from a phone and sees Sent', { tag
 
   await step('Pass the optional item with Next: Sent', async () => {
     await page.getByRole('button', { name: 'التالي' }).click();
-    await expect(page.getByRole('heading', { name: 'تم الإرسال' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'أُرسل' })).toBeVisible();
     expect(api.calls('/v1/upload-links/uploads/complete')).toHaveLength(2);
   });
 

@@ -56,9 +56,9 @@ const HEADERS: Record<Header, { rtl: boolean; alt: Words }> = {
   'spot-schedule': { rtl: false, alt: { en: 'A clock in a circle', ar: 'ساعة داخل دائرة', he: 'שעון בתוך עיגול' } },
   'destructive-confirmation': { rtl: true, alt: { en: 'A bin with its lid open', ar: 'سلة بغطاء مفتوح', he: 'פח עם מכסה פתוח' } },
   'plan-change-scheduled': { rtl: true, alt: { en: 'A calendar with one day circled', ar: 'تقويم وعليه يوم محدد بدائرة', he: 'לוח שנה ועליו יום מסומן בעיגול' } },
-  'customer-setup': { rtl: true, alt: { en: 'A key on its way to a folder', ar: 'مفتاح في طريقه إلى ملف', he: 'מפתח בדרכו אל תיקייה' } },
-  'customer-setup-cancelled': { rtl: false, alt: { en: 'A folder with a padlock', ar: 'ملف عليه قفل', he: 'תיקייה עם מנעול' } },
-  'accountant-unclaimed-digest': { rtl: false, alt: { en: 'Three folders in a stack', ar: 'ثلاثة ملفات فوق بعضها', he: 'שלוש תיקיות בערימה' } },
+  'customer-setup': { rtl: true, alt: { en: 'A key on its way to a folder', ar: 'مفتاح في طريقه إلى مجلد', he: 'מפתח בדרכו אל תיקייה' } },
+  'customer-setup-cancelled': { rtl: false, alt: { en: 'A folder with a padlock', ar: 'مجلد عليه قفل', he: 'תיקייה עם מנעול' } },
+  'accountant-unclaimed-digest': { rtl: false, alt: { en: 'Three folders in a stack', ar: 'ثلاثة مجلدات بعضها فوق بعض', he: 'שלוש תיקיות בערימה' } },
   'onboarding': { rtl: true, alt: { en: 'An open doorway with a dotted path leading to it', ar: 'باب مفتوح ومسار منقّط يؤدي إليه', he: 'פתח פתוח ושביל מנוקד שמוביל אליו' } },
   'receipts-band': { rtl: true, alt: { en: 'An envelope on its way to a tray of receipts', ar: 'ظرف في طريقه إلى صينية إيصالات', he: 'מעטפה בדרכה אל מגש קבלות' } },
 };

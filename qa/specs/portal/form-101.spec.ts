@@ -61,7 +61,7 @@ test('An employee signs in: the code first, then the password, and a locked door
     await locked.open(page);
     await page.getByRole('button', { name: 'أرسل الرمز' }).click();
     for (const wrong of ['111111', '222222', '333333']) await page.getByLabel('الرمز, 1 / 6').fill(wrong);
-    await expect(page.getByText(/تم إيقاف الدخول حتى \d{2}:\d{2}/)).toBeVisible();
+    await expect(page.getByText(/أُوقف الدخول حتى \d{2}:\d{2}/)).toBeVisible();
     await expect(page.getByText(/AM|PM|ص|م\b/)).toHaveCount(0);
   });
 

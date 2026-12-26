@@ -142,7 +142,7 @@ const accountExists: Copy<'account-exists'> = {
     subject: 'لديك حساب في متابعة بالفعل',
     preheader: 'سجّل الدخول بدلًا من إنشاء حساب جديد.',
     headline: 'لديك حساب بالفعل',
-    intro: [['طلب أحدهم إنشاء حساب في متابعة بعنوان البريد هذا، لكن لديك حساب بالفعل. إن كنت أنت، سجّل الدخول، أو عيّن كلمة مرور جديدة إذا نسيتها.']],
+    intro: [['طلب أحدهم إنشاء حساب في متابعة بعنوان البريد هذا، لكن لديك حساب بالفعل. إن كنت أنت، فسجّل الدخول، أو عيّن كلمة مرور جديدة إذا نسيتها.']],
     action: { label: 'تسجيل الدخول', href: signInLink },
     secondary: { label: 'نسيت كلمة المرور؟', href: recoverLink },
     outro: [['إذا لم تكن أنت، يمكنك تجاهل هذه الرسالة. لم يتغير شيء.']],
@@ -243,15 +243,15 @@ const passwordChanged: Copy<'password-changed'> = {
     outro: [["If this wasn't you, set a new password from the sign-in page right away, then reply to this email so we can help."]],
   }),
   ar: ({ first, signInLink }) => ({
-    subject: first ? 'تم تعيين كلمة مرور حسابك في متابعة' : 'تم تغيير كلمة مرور حسابك في متابعة',
+    subject: first ? 'عُيّنت كلمة مرور حسابك في متابعة' : 'تغيّرت كلمة مرور حسابك في متابعة',
     preheader: 'إن كنت أنت، فلا حاجة لأي إجراء.',
-    headline: first ? 'تم تعيين كلمة المرور' : 'تم تغيير كلمة المرور',
+    headline: first ? 'عُيّنت كلمة المرور' : 'تغيّرت كلمة المرور',
     intro: [
-      [first ? 'تم للتو تعيين كلمة مرور حسابك في متابعة. يمكنك تسجيل الدخول بها الآن.' : 'تم للتو تغيير كلمة مرور حسابك في متابعة، وتم تسجيل خروج أجهزتك الأخرى.'],
+      [first ? 'عُيّنت للتو كلمة مرور حسابك في متابعة. يمكنك تسجيل الدخول بها الآن.' : 'تغيّرت للتو كلمة مرور حسابك في متابعة، وسُجّل خروج أجهزتك الأخرى.'],
       ['إذا كنت أنت من قام بذلك، فلا حاجة لأي إجراء آخر.'],
     ],
     action: { label: 'تسجيل الدخول', href: signInLink },
-    outro: [['إذا لم تكن أنت، عيّن كلمة مرور جديدة من صفحة تسجيل الدخول فورًا، ثم ردّ على هذه الرسالة لنساعدك.']],
+    outro: [['إذا لم تكن أنت، فعيّن كلمة مرور جديدة من صفحة تسجيل الدخول فورًا، ثم ردّ على هذه الرسالة لنساعدك.']],
   }),
   he: ({ first, signInLink }) => ({
     subject: first ? 'הסיסמה לחשבון MTB3A הוגדרה' : 'הסיסמה לחשבון MTB3A שונתה',
@@ -433,7 +433,7 @@ const accountDeclined: Copy<'account-declined'> = {
     headline: 'لم نتمكن من الموافقة على حسابك',
     intro: [
       ['لم نتمكن من الموافقة على طلب حسابك.'],
-      ['إذا كنت ترى أن هذا خطأ، راسلنا على ', { mailto: supportAddress }, '.'],
+      ['إذا كنت ترى أن هذا خطأ، فراسلنا على ', { mailto: supportAddress }, '.'],
     ],
   }),
   he: ({ supportAddress }) => ({
@@ -678,7 +678,7 @@ const accountClosing: Copy<'account-closing'> = {
     ],
     details: [{ label: 'يوم الحذف', value: mailDay(deleteOn, 'ar') }],
     action: { label: 'سجّل الدخول للإبقاء على حسابي', href: signInLink },
-    outro: [['إذا لم تكن أنت من أغلقه، سجّل الدخول وأبقِ على حسابك ثم غيّر كلمة المرور.']],
+    outro: [['إذا لم تكن أنت من أغلقه، فسجّل الدخول وأبقِ على حسابك ثم غيّر كلمة المرور.']],
   }),
   he: ({ deleteOn, signInLink }) => ({
     subject: `החשבון שלכם ב-MTB3A יימחק ב-${mailDay(deleteOn, 'he')}`,
@@ -805,7 +805,7 @@ const accountantRequest: Copy<'accountant-request'> = {
  */
 const ownerInvite: Copy<'owner-invite'> = {
   ar: ({ inviterName, profileName, link, expiresOn }) => ({
-    subject: `دعاك ${inviterName} إلى «${profileName}» على متابعة`,
+    subject: `دعاك ${inviterName} إلى «${profileName}» في متابعة`,
     preheader: `تنتهي الدعوة في ${mailDay(expiresOn, 'ar')}.`,
     headline: `دعاك ${inviterName} إلى «${profileName}»`,
     intro: [[`تنتهي الدعوة في ${mailDay(expiresOn, 'ar')}.`]],
@@ -1355,9 +1355,9 @@ const TWO_FACTOR_EN = {
   reset: { subject: 'Two-step sign-in was reset on your MTB3A account', headline: 'Two-step sign-in was reset', body: 'At your request, our support team turned off two-step sign-in for your MTB3A account and signed out every device.' },
 } as const;
 const TWO_FACTOR_AR = {
-  enabled: { subject: 'تم تفعيل التحقق بخطوتين لحسابك في متابعة', headline: 'التحقق بخطوتين مفعّل', body: 'تم للتو تفعيل التحقق بخطوتين لحسابك في متابعة، وتم تسجيل خروج أجهزتك الأخرى.' },
-  switched: { subject: 'تغيّرت طريقة التحقق بخطوتين في متابعة', headline: 'تغيّرت طريقة الخطوة الثانية', body: 'تم للتو تغيير الخطوة الثانية لحسابك في متابعة، وتم تسجيل خروج أجهزتك الأخرى.' },
-  disabled: { subject: 'تم إيقاف التحقق بخطوتين لحسابك في متابعة', headline: 'التحقق بخطوتين متوقف', body: 'تم للتو إيقاف التحقق بخطوتين لحسابك في متابعة.' },
+  enabled: { subject: 'فُعّل التحقق بخطوتين لحسابك في متابعة', headline: 'التحقق بخطوتين مفعّل', body: 'فُعّل للتو التحقق بخطوتين لحسابك في متابعة، وسُجّل خروج أجهزتك الأخرى.' },
+  switched: { subject: 'تغيّرت طريقة التحقق بخطوتين في متابعة', headline: 'تغيّرت طريقة الخطوة الثانية', body: 'تغيّرت للتو الخطوة الثانية لحسابك في متابعة، وسُجّل خروج أجهزتك الأخرى.' },
+  disabled: { subject: 'أُوقف التحقق بخطوتين لحسابك في متابعة', headline: 'التحقق بخطوتين متوقف', body: 'أُوقف للتو التحقق بخطوتين لحسابك في متابعة.' },
   recovery_codes: { subject: 'أُنشئت رموز استرداد جديدة في متابعة', headline: 'رموز استرداد جديدة', body: 'أُنشئت للتو رموز استرداد جديدة لحسابك في متابعة. الرموز القديمة لم تعد تعمل.' },
   reset: { subject: 'أُعيد ضبط التحقق بخطوتين لحسابك في متابعة', headline: 'أُعيد ضبط التحقق بخطوتين', body: 'بناءً على طلبك، أوقف فريق الدعم التحقق بخطوتين لحسابك في متابعة وسجّل خروج كل الأجهزة.' },
 } as const;
@@ -1388,11 +1388,11 @@ const SECURITY_EN = (p: string): Record<SecurityAlertKind, SecurityLine> => ({
 const SECURITY_AR = (p: string): Record<SecurityAlertKind, SecurityLine> => ({
   locked_out: { subject: 'قُفل حسابك في متابعة', headline: 'الحساب مقفل', body: 'قُفل حسابك في متابعة بعد عدة محاولات دخول خاطئة.' },
   two_factor_failed: { subject: 'رموز خاطئة للتحقق بخطوتين في حسابك في متابعة', headline: 'رموز تحقق خاطئة', body: 'أُدخلت كلمة مرورك، ثم عدة رموز خاطئة للتحقق بخطوتين.' },
-  new_device: { subject: 'تسجيل دخول جديد إلى حسابك في متابعة', headline: 'تسجيل دخول جديد', body: 'تم للتو تسجيل الدخول إلى حسابك في متابعة من جهاز جديد.' },
-  two_factor_off: { subject: 'تم إيقاف التحقق بخطوتين لحسابك في متابعة', headline: 'التحقق بخطوتين متوقف', body: 'تم للتو إيقاف التحقق بخطوتين لحسابك في متابعة.' },
+  new_device: { subject: 'تسجيل دخول جديد إلى حسابك في متابعة', headline: 'تسجيل دخول جديد', body: 'سُجّل الدخول للتو إلى حسابك في متابعة من جهاز جديد.' },
+  two_factor_off: { subject: 'أُوقف التحقق بخطوتين لحسابك في متابعة', headline: 'التحقق بخطوتين متوقف', body: 'أُوقف للتو التحقق بخطوتين لحسابك في متابعة.' },
   two_factor_reset: { subject: 'أُعيد ضبط التحقق بخطوتين لحسابك في متابعة', headline: 'أُعيد ضبط التحقق بخطوتين', body: 'أُعيد ضبط التحقق بخطوتين لحسابك في متابعة.' },
-  tax_authority_connected: { subject: `رُبط ${p} بسلطة الضرائب`, headline: 'الربط بسلطة الضرائب', body: `تم للتو ربط ${p} بسلطة الضرائب.` },
-  tax_authority_disconnected: { subject: `أُلغي ربط ${p} بسلطة الضرائب`, headline: 'إلغاء الربط بسلطة الضرائب', body: `تم للتو إلغاء ربط ${p} بسلطة الضرائب.` },
+  tax_authority_connected: { subject: `رُبط ${p} بسلطة الضرائب`, headline: 'الربط بسلطة الضرائب', body: `رُبط ${p} للتو بسلطة الضرائب.` },
+  tax_authority_disconnected: { subject: `أُلغي ربط ${p} بسلطة الضرائب`, headline: 'إلغاء الربط بسلطة الضرائب', body: `أُلغي للتو ربط ${p} بسلطة الضرائب.` },
   tax_authority_refresh_refused: { subject: `رفضت سلطة الضرائب ربط ${p}`, headline: 'رُفض الربط بسلطة الضرائب', body: `رفضت سلطة الضرائب ربط ${p}. اربطه من جديد من صفحة الفواتير.` },
   identity_linked: { subject: 'رُبط حساب Barmajiyat بحسابك في متابعة', headline: 'رُبط حساب Barmajiyat', body: 'يمكن الآن تسجيل الدخول إلى حسابك في متابعة بحساب Barmajiyat.' },
 });
@@ -1430,7 +1430,7 @@ const securityAlert: Copy<'security-alert'> = {
       headline: line.headline,
       intro: [[line.body]],
       ...(device ? { details: [{ label: 'الجهاز', value: device }] } : {}),
-      action: isTaxAuthorityAlert(kind) ? { label: 'فتح الفواتير', href: link } : { label: 'تعيين كلمة مرور جديدة', href: link },
+      action: isTaxAuthorityAlert(kind) ? { label: 'فتح الفوترة', href: link } : { label: 'تعيين كلمة مرور جديدة', href: link },
       outro: [[isTaxAuthorityAlert(kind) ? 'لست أنت؟ ردّ على هذه الرسالة.' : 'لست أنت؟ عيّن كلمة مرور جديدة الآن، ثم ردّ على هذه الرسالة.']],
     };
   },
@@ -1464,7 +1464,7 @@ const twoFactorChanged: Copy<'two-factor-changed'> = {
     headline: TWO_FACTOR_AR[change].headline,
     intro: [[TWO_FACTOR_AR[change].body], [`الطريقة: ${method === 'totp' ? 'تطبيق المصادقة' : 'رمز بالبريد الإلكتروني'}.`]],
     action: { label: 'تسجيل الدخول', href: signInLink },
-    outro: [['إذا لم تكن أنت، عيّن كلمة مرور جديدة من صفحة تسجيل الدخول فورًا، ثم ردّ على هذه الرسالة لنساعدك.']],
+    outro: [['إذا لم تكن أنت، فعيّن كلمة مرور جديدة من صفحة تسجيل الدخول فورًا، ثم ردّ على هذه الرسالة لنساعدك.']],
   }),
   he: ({ change, method, signInLink }) => ({
     subject: TWO_FACTOR_HE[change].subject,
@@ -1530,9 +1530,9 @@ const coownerCoverageEnding: Copy<'coowner-coverage-ending'> = {
     subject: `ينتهي الاشتراك الذي يغطي «${profileName}» بتاريخ ${mailDay(endsOn, 'ar')}`,
     preheader: 'افتح متابعة لترى ما سيتغيّر.',
     headline: `ينتهي الاشتراك الذي يغطي «${profileName}» بتاريخ ${mailDay(endsOn, 'ar')}`,
-    intro: [['صاحب هذا الملف الشخصي الذي أنشأه ينهي الاشتراك الذي يغطيه.']],
+    intro: [['من أنشأ هذا الملف ينهي الاشتراك الذي يغطيه.']],
     details: [
-      { label: 'الملف الشخصي', value: profileName },
+      { label: 'الملف', value: profileName },
       { label: 'ينتهي في', value: mailDay(endsOn, 'ar') },
     ],
     action: { label: 'افتح متابعة', href: signInLink },
@@ -2164,7 +2164,7 @@ const accountantUnclaimedDigest: Copy<'accountant-unclaimed-digest'> = {
   }),
   ar: ({ waiting, removingSoon, deskLink, offLink }) => ({
     subject: waiting === 1 ? 'عميل واحد لم يستلم حسابه في متابعة بعد' : `${waiting} من عملائك لم يستلموا حساباتهم في متابعة بعد`,
-    preheader: removingSoon > 0 ? `${removingSoon} منها تُحذف خلال أسبوع ما لم يُستلم أو يُدفع.` : 'أرسل لهم رابطًا جديدًا من مكتبك.',
+    preheader: removingSoon > 0 ? `${removingSoon} من هذه الحسابات تُحذف خلال أسبوع ما لم تُستلم أو تُدفع.` : 'أرسل لهم رابطًا جديدًا من مكتبك.',
     headline: 'عملاء بانتظار استلام حساباتهم',
     intro: [
       [waiting === 1 ? 'عميل واحد أعددت حسابه لم يستلمه بعد.' : `${waiting} من العملاء الذين أعددت حساباتهم لم يستلموها بعد.`],
@@ -2269,7 +2269,7 @@ const receiptSenderVerify: Copy<'receipt-sender-verify'> = {
     intro: [[`أضاف ${ownerName} هذا العنوان لإرسال الإيصالات إلى «${profileName}».`]],
     details: [{ label: 'الملف', value: profileName }],
     action: { label: 'أكِّد العنوان', href: link },
-    outro: [[`الرابط صالح ${hours} ساعة. إن لم يكن هذا طلبك، تجاهل هذه الرسالة.`]],
+    outro: [[`الرابط صالح ${hours} ساعة. إن لم يكن هذا طلبك، فتجاهل هذه الرسالة.`]],
   }),
   en: ({ ownerName, email, profileName, link, hours }) => ({
     subject: `Confirm ${email} for MTB3A receipts`,
@@ -2381,9 +2381,9 @@ const receiptEmailNoPlan: Copy<'receipt-email-no-plan'> = {
 const invoiceCopiesHeld: Copy<'invoice-copies-held'> = {
   ar: ({ held, until, plansLink }) => ({
     subject: 'نسخ فواتير تنتظر',
-    preheader: `${held} بانتظار ${mailDay(until, 'ar')}`,
+    preheader: `${held} تنتظر حتى ${mailDay(until, 'ar')}`,
     headline: 'نسخ فواتير تنتظر',
-    intro: [[`${held} بانتظار ${mailDay(until, 'ar')}`]],
+    intro: [[`${held} تنتظر حتى ${mailDay(until, 'ar')}`]],
     action: { label: 'الخطط', href: plansLink },
   }),
   en: ({ held, until, plansLink }) => ({
@@ -2666,7 +2666,7 @@ export const EARLIER_FEATURE = {
   title: { en: 'Scan a receipt', ar: 'مسح إيصال', he: 'סריקת קבלה' },
   lead: {
     en: 'Photograph a receipt and MTB3A reads the supplier, total, currency and date.',
-    ar: 'صوّر الإيصال فيقرأ «متابعة» المورّد والمجموع والعملة والتاريخ.',
+    ar: 'صوّر الإيصال فتقرأ «متابعة» المورّد والمجموع والعملة والتاريخ.',
     he: 'צלמו קבלה, ו-MTB3A תקרא את הספק, הסכום, המטבע והתאריך.',
   },
 } as const;

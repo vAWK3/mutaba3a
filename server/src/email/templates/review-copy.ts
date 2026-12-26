@@ -17,7 +17,7 @@ function arQuestions(n: number): string {
 }
 
 const WORDS: Record<UserLocale, { subject: (n: number) => string; questions: (n: number) => string; headline: string; more: (n: number) => string; open: string }> = {
-  ar: { subject: (n) => `${n} للمراجعة من متابعة`, questions: (n) => `${n} ${arQuestions(n)} من متابعة`, headline: 'المراجعات', more: (n) => `+ ${n}`, open: 'افتح' },
+  ar: { subject: (n) => `${n} للمراجعة من متابعة`, questions: (n) => n === 1 ? 'سؤال واحد من متابعة' : n === 2 ? 'سؤالان من متابعة' : `${n} ${arQuestions(n)} من متابعة`, headline: 'المراجعات', more: (n) => `+ ${n}`, open: 'افتح' },
   en: { subject: (n) => `${n} to review from MTB3A`, questions: (n) => `${n} ${n === 1 ? 'question' : 'questions'} from MTB3A`, headline: 'Reviews', more: (n) => `+ ${n}`, open: 'Open' },
   he: { subject: (n) => `${n} לבדיקה מ-MTB3A`, questions: (n) => `${n} ${n === 1 ? 'שאלה' : 'שאלות'} מ-MTB3A`, headline: 'בדיקות', more: (n) => `+ ${n}`, open: 'פתיחה' },
 };
