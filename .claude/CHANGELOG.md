@@ -1,3 +1,8 @@
+## 2026-12-26 - Money in on You: the portal (MUT-2622)
+- Why: the server part had no screen; alternative A (the Money in page) was picked.
+- Changed: with `money_in`, You's `/owed` is Money in (questions per month, kind chips, this month's regular amounts), its add drawer asks the kind, the entry drawer changes it and takes a payslip, and due questions also show in Waiting for you and on You's Home. Without the feature nothing changes.
+- Files: src/hosted/{pages/income/MoneyIn*,components/moneyIn/,data/moneyIn*,analytics/moneyIn.ts}; QA `portal.money-in.*` added, not run.
+
 ## 2026-12-26 - Personal money in personal words (MUT-2622)
 - Why: money coming to a person spoke the business's words; a salary had nowhere to be said or confirmed.
 - Changed: on your own You a received payment takes a kind and who it came from; a regular amount with a payday is asked about each month (received, changed, not received) and records once; payslips attach; a statement's row is linked, and a Pay yourself transfer is skipped there. Flag `MONEY_IN`, off by default. API 1.632.0-mut2622, analytics 2.299.0, records export 53, ADR-796.

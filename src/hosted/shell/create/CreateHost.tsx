@@ -51,7 +51,7 @@ function Allowed({ id, profile }: { id: CreateId; profile: HostedProfile }) {
   const allowed = createGroupsFor(facts).some((group) => group.ids.includes(id));
   const [opened, setOpened] = useState(allowed);
   if (allowed && !opened) setOpened(true);
-  return opened ? <Form id={id} profile={profile} writable={facts.writable} title={createLabel(id, facts.kind)} /> : null;
+  return opened ? <Form id={id} profile={profile} writable={facts.writable} title={createLabel(id, facts.kind, facts.moneyIn)} /> : null;
 }
 
 function Form({ id, profile, writable, title }: { id: CreateId; profile: HostedProfile; writable: boolean; title: string }) {

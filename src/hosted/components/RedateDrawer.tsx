@@ -20,6 +20,8 @@ import { usePortalNav } from '../session/features';
 import { profileKey } from '../session/me';
 import { CorrectionPane, type CorrectionMode } from './CorrectionPane';
 import { Drawer } from './Drawer';
+import { MoneyKindSection } from './moneyIn/MoneyKindSection';
+import { useMoneyInOn } from '../data/moneyIn';
 import { mapRedateError } from './incomeApiErrors';
 import { Empty, Unreachable } from './QueryView';
 import { useToast } from './Toast';
@@ -160,6 +162,7 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
   const redatePayment = useRedatePayment(profile.id);
   const customers = useCustomerDirectory(profile.id);
   const projects = useProjectDirectory(profile.id, undefined, 'all');
+  const moneyIn = useMoneyInOn(profile);
   const today = todayInZone(profile.timezone);
   const floor = moneyDateFloor(today);
   // MUT-392: an Owed may move ahead, up to the ten-year ceiling; a payment's money has moved, so it stops at today.
@@ -233,7 +236,7 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
 
   const context = receivable
     ? [client ?? '—', matter ?? '—', money(amount)]
-    : [t('hosted.redate.number', { number: isolate(pay!.number) }), client ?? '—', money(amount)];
+    : [t('hosted.redate.number', { number: isolate(pay!.number) }), (moneyIn && pay!.payer ? isolate(pay!.payer) : client) ?? '—', money(amount)];
 
   if (correcting) {
     return <CorrectionPane mode={correcting} profile={profile} record={record} onBack={() => setCorrecting(null)} onDone={onClose} onReread={onReread} />;
@@ -342,6 +345,7 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
           />
           {dateError && <p className="form-error">{dateError}</p>}
         </div>
+        {moneyIn && pay && pay.status === 'POSTED' && <MoneyKindSection profile={profile} payment={pay} />}
         {receivable && dateEditable && <DueNote dueDate={receivable.dueDate} date={date} />}
         {receivable && PAID_STATUSES.has(receivable.status) && (
           <EntryPayments profile={profile} receivable={receivable} onOpenPayment={onOpenPayment} />

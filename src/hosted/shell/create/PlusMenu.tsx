@@ -142,7 +142,7 @@ function Menu({ profile }: { profile: HostedProfile }) {
                         <Icon size={20} />
                       </span>
                     )}
-                    {t(createLabel(id, facts.kind))}
+                    {t(createLabel(id, facts.kind, facts.moneyIn))}
                   </button>
                 );
               })}

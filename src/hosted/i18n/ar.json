@@ -29,6 +29,43 @@
     "loadingSlow": "ما زلنا نحمّل…"
   },
   "hosted": {
+    "moneyIn": {
+      "title": "الوارد",
+      "add": "إضافة",
+      "amount": "المبلغ",
+      "date": "التاريخ",
+      "kind": "النوع",
+      "from": "من",
+      "noKind": "بلا نوع",
+      "addKind": "إضافة نوع",
+      "addSalary": "إضافة راتب",
+      "employer": "جهة العمل",
+      "tenant": "المستأجر أو العقار",
+      "payday": "يوم الراتب",
+      "dayOfMonth": "اليوم من كل شهر",
+      "lastDay": "آخر يوم في الشهر",
+      "repeats": "يتكرر كل شهر",
+      "payslip": "قسيمة الراتب",
+      "received": "وصل",
+      "notReceived": "لم يصل",
+      "change": "تغيير",
+      "comingMonths": "للأشهر القادمة أيضًا",
+      "inStatement": "في كشف الحساب",
+      "expected": "المتوقّع",
+      "empty": "لا يوجد وارد بعد",
+      "payYourself": "سحب شخصي",
+      "saved": "تم الحفظ",
+      "kinds": {
+        "salary": "راتب",
+        "from_business": "من مصلحتي",
+        "rent": "إيجار",
+        "pension": "تقاعد أو مخصّصات",
+        "investments": "استثمارات",
+        "gift": "هدية",
+        "other": "غير ذلك",
+        "none": "بلا نوع"
+      }
+    },
     "mattersPage": {
       "title": "الملفات",
       "new": "ملف جديد",

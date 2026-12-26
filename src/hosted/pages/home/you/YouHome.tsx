@@ -6,6 +6,8 @@ import { api, type HostedProfile } from '../../../api/client';
 import { NewGoalDrawer } from '../../../components/goals/GoalFormDrawer';
 import { GoalMonth } from '../../../components/goals/GoalMonth';
 import { GoalPicture } from '../../../components/goals/GoalPicture';
+import { MoneyQuestions } from '../../../components/moneyIn/Questions';
+import { useMoneyQuestions } from '../../../data/moneyInQueries';
 import { useGoalText } from '../../../components/goals/goalText';
 import { QueryView, Skeleton } from '../../../components/QueryView';
 import { trackWaitingItemOpened } from '../../../analytics/waitingAnalytics';
@@ -32,7 +34,7 @@ export function YouHome({ profile, heading }: { profile: HostedProfile; heading?
           <GoalArea profile={profile} />
         </div>
         <div className="hp-home-you-col">
-          <WaitingArea profileId={profile.id} />
+          <WaitingArea profile={profile} />
           <MonthArea profile={profile} />
         </div>
       </div>
@@ -114,7 +116,9 @@ function OtherGoals({ profileId, goals }: { profileId: string; goals: Goal[] }) 
   );
 }
 
-function WaitingArea({ profileId }: { profileId: string }) {
+function WaitingArea({ profile }: { profile: HostedProfile }) {
+  const profileId = profile.id;
+  const money = useMoneyQuestions(profile);
   const { t } = useLanguage();
   const id = useId();
   const list = useWaitingList(profileId);
@@ -123,10 +127,11 @@ function WaitingArea({ profileId }: { profileId: string }) {
       <h2 id={id} className="hp-home-section-title">
         {t('hosted.nav.places.waiting')}
       </h2>
+      <MoneyQuestions profile={profile} />
       <WaitingStates list={list} failed={(list.data?.failed.length ?? 0) > 0}>
         {(data) => {
           const rows = homeRows(data, profileId);
-          if (rows.length === 0) return data.failed.length > 0 ? null : <CalmLine />;
+          if (rows.length === 0) return data.failed.length > 0 || money.questions.length > 0 ? null : <CalmLine />;
           return (
             <>
               <ul className="hp-wait-list">

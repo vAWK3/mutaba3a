@@ -43,6 +43,8 @@ export interface CreateFacts {
   addsCustomers: boolean;
   addsEmployees: boolean;
   projects: boolean;
+  /** MUT-2622: the server offers money in (You only reads it). */
+  moneyIn?: boolean;
   /** Goals are on (You only). */
   goals: boolean;
   /** What You already holds; not read on another profile. */
@@ -110,7 +112,9 @@ export function createGroupsFor(facts: CreateFacts): Array<{ group: CreateGroup;
 }
 
 /** The entry's word. A person with no documents of a business uploads receipts; a business uploads files. */
-export function createLabel(id: CreateId, kind: NavKind): string {
+export function createLabel(id: CreateId, kind: NavKind, moneyIn = false): string {
+  // MUT-2622: You's word for what comes in.
+  if (id === 'income' && kind === 'you' && moneyIn) return 'hosted.moneyIn.title';
   if (id === 'receipt' && kind !== 'business') return 'hosted.nav.create.receiptOnly';
   return `hosted.nav.create.${id}`;
 }
