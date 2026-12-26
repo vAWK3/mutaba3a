@@ -39,7 +39,8 @@ describe('records file', () => {
 
     expect(decoded.formatVersion).toBe(RECORDS_FORMAT_VERSION);
     expect(decoded.savedAt).toEqual(snapshot.savedAt);
-    expect(decoded.maps).toEqual(snapshot.maps);
+    // The store's own memberships map settles firm owners on write (MUT-2651); a file holds the rows alone.
+    expect(decoded.maps).toEqual({ ...snapshot.maps, members: new Map(snapshot.maps.members) });
     const [receivable] = [...decoded.maps.recs.values()];
     expect(receivable?.grossMinor).toBe(1_234_567_890_123n);
     expect(receivable?.postedAt).toBeInstanceOf(Date);

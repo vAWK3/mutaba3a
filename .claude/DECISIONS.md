@@ -572,9 +572,11 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-788 | A "Receipts read" row is resolved from its receipt when it is read (MUT-2606), 2026-12-25 | Accepted. | 2026-12-25 |
 | ADR-789 | Income's total is the table's first row, added up from the list's own filter (MUT-2616; amends ADR-763), 2026-12-25 | Accepted. | 2026-12-25 |
 | ADR-790 | The bell may name amounts, worked out per reader; lock screens still carry none (MUT-2619, epic MUT-2445; amends ADR-631), 2026-12-25 | Accepted (Basel's decision, 2026-12-25). | 2026-12-25 |
-| ADR-791 | A feature is turned off for one person by a `<feature>_off` row (MUT-2621), 2026-12-26 |  | 2026-12-26 |
+| ADR-791 | A feature is turned off for one person by a `<feature>_off` row (MUT-2621), 2026-12-26 | Accepted. | 2026-12-26 |
 | ADR-792 | Every firm has one owner; a firm nobody created gets a named owner (MUT-2651), 2026-12-26 | Accepted (Basel, 2026-12-26). The hand-over rule below is the builder's proposal, built, and put to Basel as a decision. | 2026-12-26 |
 | ADR-793 | Malafat's matters have their own place; they are never projects (MUT-2612, overrides the "one Project" part of ADR-475), 2026-12-26 | Active | 2026-12-26 |
+| ADR-794 | The Business page reads one summary; Details and Team absorb the pages beside them (MUT-2617), 2026-12-26 | Accepted. | 2026-12-26 |
+| ADR-796 | Personal money in is a kind on the entry and a monthly question; nothing records itself (MUT-2622, 2026-12-26) | Accepted. | 2026-12-26 |
 <!-- index:end -->
 
 ---
@@ -13802,6 +13804,8 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 ## ADR-791: A feature is turned off for one person by a `<feature>_off` row (MUT-2621), 2026-12-26
 
+**Status:** Accepted.
+
 - **Decision:** off is its own row in `user_feature_grants`, not the revocation of anything, so it beats the server switch and any grant, and lifting it restores what was there. `FEATURE_REGISTRY` must name every feature (the type enforces it): `launch`, `per_person`, `deny` or `paid_add_on`; a `launch` feature with no switch and no `keptOff` is on.
 - **Why:** `invoice_inbox_off` and `agent_access_off` already worked this way, so people turned off through them stay off with no data migration.
 - **Consequence:** every gate asks `onFor` / `holdsFeature` (not the switch alone, not `activeFor().includes`). Turning an owner's feature off also closes the public links that resolve on the owner (quote acceptance, business papers, ways to pay).
@@ -13846,12 +13850,18 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 
 ## ADR-794: The Business page reads one summary; Details and Team absorb the pages beside them (MUT-2617), 2026-12-26
+
+**Status:** Accepted.
+
 - **Context:** the page listed up to 16 cards with no state; two of them said "details", and owners and members were listed apart.
 - **Decision:** one person-only read, `GET /v1/business-summary`, returns what each card says, each part behind the rule of the page the card opens (`business-summary/doors.ts`); a part the reader may not open is `null`. Section id `details` stays and gains the tax details; `owners` and `business` are no longer sections, their addresses redirect. The Team page admits an owner of a co-ownable business without a team and lists the owners above the members.
 - **Why not seven reads:** each has its own gate and error; the page would ask seven times on every opening to show one line each.
 - **Consequences:** a new card needs a part in the summary (or none) and a row in `businessCards.ts`, which the types enforce. Conversation in the top bar is in the `portal_nav` frame only.
 
 ## ADR-796: Personal money in is a kind on the entry and a monthly question; nothing records itself (MUT-2622, 2026-12-26)
+
+**Status:** Accepted.
+
 - **Context:** people use MTB3A for their own money, but money in spoke the business's words (customer, project).
 - **Decision:** on a person's own You only, a received payment may carry `moneyKind` and `payer` (text, never a customer). A regular amount with a kind and a `payDay` is asked about each month; the answer is a row in `regular_months`, claimed first (unique item and month) and used as the key of the money it writes, so a month is never written twice. The first answer stands; Undo takes back only money the answer wrote. A statement's row is linked, not copied; a sole trader's "From my business" is one Pay yourself record, which a later statement on You skips. Flag `MONEY_IN`, `money_in` in /v1/me.
 - **Why not record on payday:** money that did not come would be in the books until someone noticed.
