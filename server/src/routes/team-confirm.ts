@@ -12,8 +12,9 @@ import { ErrorEnvelopeSchema } from '../schemas.js';
  *   POST /v1/team/confirm/start      the page URL for a pending change (mode=confirm)
  *   POST /v1/team/confirm/complete   the page's answer: verifies, makes the pending change, opens the 10-minute window
  *   POST /v1/team/changes            a change inside the window; 401 reason CONFIRM_REQUIRED + confirmUrl outside it
+ *   POST /v1/team/invites/{id}/accept  the person's own invitation (BAR-46 G4); no confirm, it changes only their own row
  */
-export const TEAM_CONFIRM_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['POST /v1/team/confirm/start', 'POST /v1/team/confirm/complete', 'POST /v1/team/changes']);
+export const TEAM_CONFIRM_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['POST /v1/team/confirm/start', 'POST /v1/team/confirm/complete', 'POST /v1/team/changes', 'POST /v1/team/invites/:id/accept']);
 /** Dark (404) while the Team service is not configured. */
 export const TEAM_CONFIRM_ENDPOINTS: ReadonlySet<string> = TEAM_CONFIRM_ORGANIZATION_INDEPENDENT_ROUTES;
 
@@ -39,6 +40,7 @@ const CompleteSchema = z
   .openapi('TeamConfirmComplete');
 const StartedSchema = z.object({ url: z.string().url(), state: z.string(), expiresAt: z.string() }).openapi('TeamConfirmStarted');
 const AppliedSchema = z.object({ state: z.literal('applied'), status: z.number().int(), result: z.record(z.string(), z.unknown()), grantExpiresAt: z.string().optional() }).openapi('TeamChangeApplied');
+const AcceptedInviteSchema = z.object({ orgId: z.string(), role: Role, status: z.literal('ACTIVE') }).openapi('TeamInviteAccepted');
 
 export function teamConfirmRoutes(options: { confirm: TeamConfirm }): OpenAPIHono<AppEnv> {
   const { confirm } = options;
@@ -126,6 +128,33 @@ export function teamConfirmRoutes(options: { confirm: TeamConfirm }): OpenAPIHon
       const body = c.req.valid('json');
       const done = await confirm.write({ ...sessionOf(c), orgId: body.orgId, change: body.change, locale: body.locale });
       return c.json({ state: 'applied' as const, ...done }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/team/invites/{id}/accept',
+      tags: ['Team'],
+      summary: 'Accept your own team invitation (BAR-46)',
+      description: "Accepts an invitation for the signed-in person's own linked Barmajiyat account, with their own verified address. Neither is taken from the request. The Team service refuses an invitation sent to another address. Joining a team gives no MTB3A role by itself.",
+      security: OWN,
+      request: { params: z.object({ id: z.string().min(1).max(128) }) },
+      responses: {
+        200: { description: 'Accepted: the person is an active member of the team', content: { 'application/json': { schema: AcceptedInviteSchema } } },
+        401: errorResponse('No valid session'),
+        403: errorResponse('ROLE_NOT_PERMITTED reason NOT_LINKED, EMAIL_NOT_VERIFIED or INVITE_EMAIL_MISMATCH; PRINCIPAL_NOT_ACCEPTED'),
+        404: errorResponse('NOT_FOUND reason INVITE_NOT_FOUND'),
+        409: errorResponse('CONFLICT reason INVITE_EXPIRED, INVITE_NOT_PENDING or NOT_AUTHORITATIVE'),
+        429: errorResponse('RATE_LIMITED'),
+        503: errorResponse('SERVICE_UNAVAILABLE'),
+      },
+    }),
+    async (c) => {
+      const { userId } = sessionOf(c);
+      const accepted = await confirm.acceptInvite({ userId, inviteId: c.req.valid('param').id });
+      c.get('serverEventSink').emit('team_invite_accepted', {});
+      return c.json(accepted, 200);
     },
   );
 

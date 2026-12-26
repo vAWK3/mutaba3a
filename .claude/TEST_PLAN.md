@@ -7360,3 +7360,12 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - `server/src/__tests__/routes-notifications-money-mut2619.test.ts`: recorded and corrected amounts, a deleted entry, an unsure reading, a batch as one row, who may see an amount (submitter, removed member, accountant grant), money received, read-all (own only), and no amount in a push.
 - Portal: `NotificationBell.test.tsx` (titles, one button per row, Mark all read), `notificationRules.test.ts` (title keys in ar, en, he; the payment target).
 - release-qa: `portal.notifications.money-titles`, written, not run.
+
+## BAR-46, BAR-85, MUT-1893: the Team service, MTB3A's side (2026-12-26, ADR-795)
+- `identity/__tests__/team-contract.test.ts` and `token.test.ts`: the client against Team 0.15.0; the platform's 15 strong sign-in cases through MTB3A's own check.
+- `scripts/__tests__/team-reconcile.test.ts`: whose row is it (Malafat-only staff kept; removed, purged, linked and unlinked people; an unknown id is reported), repeat runs. `team-copy-back.test.ts`: dry run, apply twice, no role guessed, the owner, a Malafat seat.
+- `identity/__tests__/team-reconciler.test.ts`, `routes-team-reconcile.test.ts`: an owner who links or hands over stops the copy, is counted and alerted once a day; a member who links is copied.
+- `__tests__/routes-team-access.test.ts`: a removed person on a cookie, a phone, a delegated token and the connector; the minute; the ten-minute grace; MIRROR and LEGACY never call.
+- `__tests__/routes-team-confirm.test.ts`: accepting an invitation, own uid and address only, each refusal of the Team service.
+- `infrastructure/terraform/tests/team_service.tftest.hcl`: every switch off by default, and what each needs. `store-contract-business-teams.ts` runs on memory and Postgres.
+- Not covered: the live Team service, a real page confirm, release-QA (no screen).

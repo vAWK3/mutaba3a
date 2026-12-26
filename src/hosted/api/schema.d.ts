@@ -4040,6 +4040,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
+                /** @description CONFLICT reason ADDRESS_UNREACHABLE: mail to this address bounced before; no code was sent */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
                 /** @description RATE_LIMITED reason COOLDOWN or CODE_LIMIT; details.retryAfterSeconds */
                 429: {
                     headers: {
@@ -69981,7 +69990,7 @@ export interface paths {
         put?: never;
         /**
          * Bring the Team service copy of every MIRROR business to MTB3A (every 5 minutes; a dry run unless dryRun=false)
-         * @description BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds.
+         * @description BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds, and one a day while ownerChanged is not 0.
          */
         post: {
             parameters: {
@@ -77662,6 +77671,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/team/invites/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept your own team invitation (BAR-46)
+         * @description Accepts an invitation for the signed-in person's own linked Barmajiyat account, with their own verified address. Neither is taken from the request. The Team service refuses an invitation sent to another address. Joining a team gives no MTB3A role by itself.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted: the person is an active member of the team */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeamInviteAccepted"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED reason NOT_LINKED, EMAIL_NOT_VERIFIED or INVITE_EMAIL_MISMATCH; PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND reason INVITE_NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason INVITE_EXPIRED, INVITE_NOT_PENDING or NOT_AUTHORITATIVE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/oauth/cleanup": {
         parameters: {
             query?: never;
@@ -81751,7 +81855,7 @@ export interface paths {
         };
         /**
          * Edit the business profile’s tax identity
-         * @description Owners and co-owners. If-Match: the version read (absent, or 0, when nothing is saved yet). A field left out keeps its value; null clears it. A company’s income-tax track is COMPANY. When invoicing is set up, the legal name and business type are also written to the business details printed on documents, in the same write (a partnership prints as a licensed dealer). Each registration field changed is recorded with who changed it and when (`fieldChanges`). Audited tax_identity.updated with the field names only. MUT-1962 (ADR-554, with `one_business_identity`): the issuer details take the whole copy (legal name, dealer type, the printed number: the company number, else the VAT file, else the ID; and the profile address), and once invoicing is set up a write that changes what documents print needs the second sign-in step (403 TWO_FACTOR_SETUP_REQUIRED, as PUT /v1/issuer). MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+         * @description Owners and co-owners. If-Match: the version read (absent, or 0, when nothing is saved yet). A field left out keeps its value; null clears it. A company’s income-tax track is COMPANY. When invoicing is set up, the legal name and business type are also written to the business details printed on documents, in the same write (a partnership prints as a licensed dealer). Each registration field changed is recorded with who changed it and when (`fieldChanges`). Audited tax_identity.updated with the field names only. MUT-1962 (ADR-554, with `one_business_identity`): the issuer details take the whole copy (legal name, dealer type, the printed number: the company number, else the VAT file, else the ID; and the profile address), and once invoicing is set up a write that changes what documents print needs the second sign-in step (403 TWO_FACTOR_SETUP_REQUIRED, as PUT /v1/issuer). MUT-2647: on a firm Malafat manages, only its creator (on a firm nobody created, its named owner) changes the legal name, business type or a printed number here; another owner is 409 MANAGED_IN_MALAFAT naming the field, as on PUT /v1/issuer. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
          */
         put: {
             parameters: {
@@ -81795,7 +81899,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion) */
+                /** @description CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion); MANAGED_IN_MALAFAT, details.field (MUT-2647) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -110902,6 +111006,14 @@ export interface components {
             oldestUnmirroredSeconds: number | null;
             /** @description Changes MTB3A holds no timestamp for (first seed, role change, removal). */
             undatedChanges: number;
+            /** @description Team rows of people who are not MTB3A users, left alone. */
+            kept: number;
+            /** @description Team rows left alone because MTB3A can’t tell whose they are. */
+            unsure: number;
+            /** @description Of skipped: businesses no longer copied because the team has another owner id. */
+            ownerChanged: number;
+            /** @description Of ownerChanged: the same owner, who linked their Barmajiyat account after the first copy. */
+            ownerLinked: number;
         };
         BillingEngineJob: {
             /** @description Payments a crash had left without an answer, now finished. */
@@ -112736,6 +112848,13 @@ export interface components {
             idToken?: string;
             /** @enum {string} */
             error?: "cancelled" | "failed";
+        };
+        TeamInviteAccepted: {
+            orgId: string;
+            /** @enum {string} */
+            role: "ADMIN" | "MEMBER";
+            /** @enum {string} */
+            status: "ACTIVE";
         };
         OAuthCleanupSummary: {
             requests: number;

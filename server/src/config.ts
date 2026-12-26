@@ -1030,6 +1030,12 @@ const envSchema = z.object({
    */
   TEAM_PROFILE_LIST: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1893: a person the team removed from a TEAM business is refused on their next request, within a minute, on every kind
+   * of session. Off (the default) = MTB3A's own memberships decide alone. On needs TEAM_SERVICE_URL, TEAM_SERVICE_SECRET and
+   * TEAM_RECONCILER_ENABLED, whose job records which businesses are TEAM; MIRROR and LEGACY ones are never asked about.
+   */
+  TEAM_ACCESS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * BAR-85 (decision A): team changes from MTB3A are confirmed on the Barmajiyat page first (`mode=confirm`, BAR-84), then
    * made with the Team service's two keys (POST /v1/team/*). Off (the default) = those routes answer 404. On needs
    * TEAM_SERVICE_URL, TEAM_SERVICE_SECRET, IDENTITY_PROJECT_ID and IDENTITY_RETURN_URL (the portal's exact `/identity/return`
@@ -1495,6 +1501,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   }
   if (config.TEAM_RECONCILER_ENABLED && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_RECONCILER_ENABLED', 'the reconciler needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
   if (config.TEAM_PROFILE_LIST && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_PROFILE_LIST', 'the Team profile list needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
+  if (config.TEAM_ACCESS && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET && config.TEAM_RECONCILER_ENABLED)) refuse('TEAM_ACCESS', 'the Team access check needs TEAM_SERVICE_URL, TEAM_SERVICE_SECRET and TEAM_RECONCILER_ENABLED (its job records which businesses are TEAM)');
   if (config.TEAM_CONFIRM && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET && config.IDENTITY_PROJECT_ID && config.IDENTITY_RETURN_URL)) refuse('TEAM_CONFIRM', 'team changes need TEAM_SERVICE_URL, TEAM_SERVICE_SECRET, IDENTITY_PROJECT_ID and IDENTITY_RETURN_URL');
   if (config.ONE_BUSINESS_IDENTITY && !config.CLIENT_IDENTITY) refuse('ONE_BUSINESS_IDENTITY', 'Business details own the identity: turn CLIENT_IDENTITY on first');
   if (config.FORM_101 && !config.PAYROLL) refuse('FORM_101', 'Form 101 lives inside payroll: turn PAYROLL on first');

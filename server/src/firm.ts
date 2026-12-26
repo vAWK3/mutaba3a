@@ -235,9 +235,10 @@ export function invitationDeadState(invitation: Pick<FirmInvitationRecord, 'stat
 type RemoveOrganization = Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType' | 'memberSyncAt'>;
 
 /** MUT-306: why removing a member is refused, under the firm's lock, or null. The same rules as a role change away from OWNER. */
-export function removeMemberRefusal(organization: RemoveOrganization, userId: string, current: MembershipRole | null, ownerCount: number): Exclude<RemoveMemberResult, { kind: 'removed' }> | null {
+export function removeMemberRefusal(organization: RemoveOrganization, userId: string, current: MembershipRole | null, ownerCount: number, byTeam = false): Exclude<RemoveMemberResult, { kind: 'removed' }> | null {
   if (!current) return { kind: 'not_found' };
-  const team = teamRefusal(organization);
+  // BAR-46: a removal the Team service already made is only written down here, so whose switch manages members doesn't matter.
+  const team = byTeam ? null : teamRefusal(organization);
   if (team) return team;
   if (profileOwnerOf(organization) === userId) return { kind: 'creator' };
   if (current === 'OWNER' && ownerCount <= 1) return { kind: 'last_owner' };
