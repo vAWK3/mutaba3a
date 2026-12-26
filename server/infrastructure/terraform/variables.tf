@@ -1504,9 +1504,33 @@ variable "team_reconciler_enabled" {
 }
 
 variable "team_service_url" {
-  description = "BAR-78: the Team service's base URL (barmajiyat-platform/services/team on Cloud Run). Used only with team_reconciler_enabled."
+  description = "BAR-78: the Team service's base URL (barmajiyat-platform/services/team on Cloud Run). Reaches the API only while one of team_reconciler_enabled, team_confirm, team_profile_list and team_access is on."
   type        = string
   default     = ""
+}
+
+variable "team_confirm" {
+  description = "BAR-85 (BAR-46): sets TEAM_CONFIRM=true: a team change made in MTB3A is confirmed on the Barmajiyat page first (POST /v1/team/*), and a person can accept a team invitation. false (default) = those routes answer 404. Needs team_service_url, team_service_secret, identity_project_id and identity_return_url."
+  type        = bool
+  default     = false
+}
+
+variable "identity_return_url" {
+  description = "BAR-85: sets IDENTITY_RETURN_URL: the portal's /identity/return address, exactly as the Barmajiyat page's allowlist has it. Used only with team_confirm. Empty (default) = not set."
+  type        = string
+  default     = ""
+}
+
+variable "team_profile_list" {
+  description = "BAR-69: sets TEAM_PROFILE_LIST=true: /v1/me's profile list follows the Team service for a person linked to Identity. false (default) = the list is MTB3A's own. Needs team_service_url and team_service_secret."
+  type        = bool
+  default     = false
+}
+
+variable "team_access" {
+  description = "MUT-1893: sets TEAM_ACCESS=true: a person the team removed from a business whose team is TEAM is refused on their next request, within one minute, on every kind of session. MIRROR and LEGACY businesses are not asked about. false (default) = MTB3A's own memberships decide alone. Needs team_reconciler_enabled (the job records which businesses are TEAM), team_service_url and team_service_secret."
+  type        = bool
+  default     = false
 }
 
 variable "passkey_service_secret" {
@@ -1516,7 +1540,7 @@ variable "passkey_service_secret" {
 }
 
 variable "team_service_secret" {
-  description = "BAR-78: the id of the EXISTING Secret Manager secret holding this server's key for the Team service (the raw secret; the service holds its SHA-256 under the app name mtb3a). Created by hand, only referenced here. Used only with team_reconciler_enabled."
+  description = "BAR-78: the id of the EXISTING Secret Manager secret holding this server's key for the Team service (the raw secret; the service holds its SHA-256 under the app name mtb3a). Created by hand, only referenced here. Mounted as team_service_url is."
   type        = string
   default     = ""
 }

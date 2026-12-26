@@ -1764,9 +1764,41 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
         # BAR-78 (BAR-46): the MIRROR reconciler job; off (default) = POST /jobs/v1/team-reconcile answers 404. The Team service URL
-        # and this server's key in its list (a hand-made Secret Manager secret, team_service_secret) come with it (team_reconciler.tf).
+        # and this server's key in its list (a hand-made Secret Manager secret, team_service_secret) come with it or with any switch below
+        # (team_reconciler.tf).
         dynamic "env" {
           for_each = var.team_reconciler_enabled ? { TEAM_RECONCILER_ENABLED = "true", TEAM_SERVICE_URL = var.team_service_url } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = local.team_service_used && !var.team_reconciler_enabled ? { TEAM_SERVICE_URL = var.team_service_url } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # BAR-85: team changes confirmed on the Barmajiyat page; off (default) = /v1/team/* answers 404.
+        dynamic "env" {
+          for_each = var.team_confirm ? { TEAM_CONFIRM = "true", IDENTITY_RETURN_URL = var.identity_return_url } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # BAR-69: /v1/me's profile list follows the Team service; off (default) = MTB3A's own list.
+        dynamic "env" {
+          for_each = var.team_profile_list ? { TEAM_PROFILE_LIST = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1893: refuse a person the team removed, on the request path; off (default) = MTB3A's own memberships decide alone.
+        dynamic "env" {
+          for_each = var.team_access ? { TEAM_ACCESS = "true" } : {}
           content {
             name  = env.key
             value = env.value
@@ -1785,7 +1817,7 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
         dynamic "env" {
-          for_each = var.team_reconciler_enabled ? [var.team_service_secret] : []
+          for_each = local.team_service_used ? [var.team_service_secret] : []
           content {
             name = "TEAM_SERVICE_SECRET"
             value_source {
@@ -2127,6 +2159,22 @@ resource "google_cloud_run_v2_service" "api" {
         var.android_sha256_fingerprints == "",
       ])) == 1
       error_message = "apple_team_id, apple_bundle_id, android_package_name and android_sha256_fingerprints must all be set, or all left empty (MUT-111)."
+    }
+
+    precondition {
+      # BAR-46: config.ts refuses these again at boot; here they fail the plan.
+      condition     = !local.team_service_used || (var.team_service_url != "" && var.team_service_secret != "")
+      error_message = "team_reconciler_enabled, team_confirm, team_profile_list and team_access need team_service_url and team_service_secret (BAR-46)."
+    }
+
+    precondition {
+      condition     = !var.team_confirm || (var.identity_project_id != "" && var.identity_return_url != "")
+      error_message = "team_confirm needs identity_project_id and identity_return_url (BAR-85)."
+    }
+
+    precondition {
+      condition     = !var.team_access || var.team_reconciler_enabled
+      error_message = "team_access needs team_reconciler_enabled: its job records which businesses the Team service owns (MUT-1893)."
     }
 
     precondition {
