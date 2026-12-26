@@ -1,3 +1,12 @@
+## 2026-12-26 - The server is ready for the Barmajiyat Team service, everything off (BAR-46, BAR-85, MUT-1893; ADR-795)
+- Why: the mirror would have removed a firm's Malafat-only staff, and a person removed from a team kept their access here.
+- Contract: Team 0.15.0 vendored with its 15 strong sign-in cases, which MTB3A's own check answers the same. `404 ORG_NOT_FOUND` / `NOT_A_MEMBER` means access ended; any other 404 is an outage. Email-code and passkey clients follow 0.13.0 and 0.9.0.
+- Mirror: removes only rows MTB3A put there; reports `kept` and `unsure`. New table `business_teams` (migration `20261226140000_bar46_business_teams`, additive).
+- Mirror, owners: ready to read `firmOwnerUserId` (MUT-2651), though firms nobody created are not mirrored yet. A business the mirror can't copy because its owner changed or linked their account is counted (`ownerChanged`, `ownerLinked`), listed (`ownerStuck`) and alerted (`team_mirror_owner_changed`).
+- Added: `team:copy-back` (dry run by default), `TEAM_ACCESS` (a removed person is refused within a minute, on every kind of session), `POST /v1/team/invites/{id}/accept`, Terraform variables `team_confirm`, `identity_return_url`, `team_profile_list`, `team_access`.
+- API 1.635.0-bar46. Analytics 2.300.0 `team_invite_accepted` (API only). No switch is on. No screen, no QA flow. Steps in `before-release.md`.
+- Files: server/src/{identity/**,scripts/team-backfill/**,routes/{team-confirm,team-reconcile,identity-sign-in}.ts,repositories/**,app.ts,config.ts,index.ts,firm.ts}, server/infrastructure/terraform/**.
+
 ## 2026-12-26 - The receipts address is back under an empty Check list (MUT-2670)
 - Why: since To review moved to Waiting for you, the address MUT-1077 put under "Nothing to review" could not be reached.
 - Changed: Waiting for you › Check, when empty, shows the address with Copy to a paid person; so does the empty To review page where the sidebar is off. No new words.

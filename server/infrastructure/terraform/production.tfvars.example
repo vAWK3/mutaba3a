@@ -166,6 +166,16 @@ books_reconcile_enabled = true # MUT-1804 (ADR-636): Books check R18-R21 and To 
 # Stays false until Basel puts the new screens (portal MUT-2319, phone MUT-2320) in a release.
 email_first_sign_in = false
 
+# The Barmajiyat Team service (BAR-46, ADR-795; docs/operations/before-release.md). The three switches below stay false until Basel
+# turns one on; a plan refuses one without what it needs. The secret is the id of an existing Secret Manager secret, never a value.
+# team_service_url        = "https://team.example.com"
+# team_service_secret     = "mutaba3a-api-team-service-secret"
+# team_reconciler_enabled = true    # BAR-78: the 5-minute mirror job
+# team_confirm            = false   # BAR-85: team changes and invitations (needs identity_return_url)
+# identity_return_url     = "https://app.example.com/identity/return"
+# team_profile_list       = false   # BAR-69: the profile list follows the team
+# team_access             = false   # MUT-1893: a removed person is refused within a minute (needs team_reconciler_enabled)
+
 # Phone minimum build (MUT-293, MUT-457; DEPLOYMENT.md "Raise the minimum app build"). Unset = no phone is told to
 # update. Only raise a floor to a build already live in that store; iOS builds before MUT-457 repeat 1–7, so the
 # first iOS floor is 8. Ships with a normal release that names each changed value, e.g.

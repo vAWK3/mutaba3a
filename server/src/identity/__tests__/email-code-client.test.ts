@@ -24,6 +24,16 @@ describe('email-code client', () => {
     await expect(fake(502, {}).client.send('u', 'a@x.ps', 'en')).rejects.toBeInstanceOf(EmailCodeUnavailable);
     await expect(fake(500, {}).client.verify('u', '123456')).rejects.toBeInstanceOf(EmailCodeUnavailable);
   });
+  it('0.13.0: a mail cap is a limit, not a cooldown; a foreign or unreachable address is said, not "try again"', async () => {
+    expect(await fake(429, { error: { code: 'MAIL_CAP', retryAfterSeconds: 3600 } }).client.send('u', 'a@x.ps', 'en')).toEqual({ sent: false, reason: 'RATE_LIMITED', retryAfterSeconds: 3600 });
+    expect(await fake(403, { error: { code: 'EMAIL_NOT_OWNED' } }).client.send('u', 'a@x.ps', 'en')).toEqual({ sent: false, reason: 'EMAIL_NOT_OWNED' });
+    expect(await fake(409, { error: { code: 'ADDRESS_UNREACHABLE' } }).client.send('u', 'a@x.ps', 'en')).toEqual({ sent: false, reason: 'ADDRESS_UNREACHABLE' });
+    expect(await fake(429, { error: { code: 'RATE_LIMITED', retryAfterSeconds: 30 } }).client.verify('u', '123456')).toEqual({ result: 'RATE_LIMITED', retryAfterSeconds: 30 });
+  });
+  it('a network failure is the service being down (503), never an unhandled error', async () => {
+    const client = createEmailCodeClient({ baseUrl: 'https://code.example', app: 'mtb3a', secret: 's', fetch: (async () => { throw new TypeError('fetch failed'); }) as unknown as typeof globalThis.fetch });
+    await expect(client.send('u', 'a@x.ps', 'en')).rejects.toBeInstanceOf(EmailCodeUnavailable);
+  });
   it('maps every verdict', async () => {
     expect(await fake(200, { ok: true }).client.verify('u', '123456')).toEqual({ result: 'OK' });
     expect(await fake(400, { error: { code: 'CODE_WRONG', attemptsLeft: 3 } }).client.verify('u', '1')).toEqual({ result: 'WRONG', attemptsLeft: 3 });

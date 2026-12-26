@@ -5,12 +5,13 @@
  * The types below are written by hand and checked against the vendored YAML by `__tests__/team-contract.test.ts`.
  */
 /** The vendored contract this client is written against (`npm run team:check`). */
-export const TEAM_CONTRACT_VERSION = '0.4.0';
+export const TEAM_CONTRACT_VERSION = '0.15.0';
 
 export type TeamRole = 'ADMIN' | 'MEMBER';
 export type TeamMemberStatus = 'INVITED' | 'ACTIVE' | 'REMOVED';
 export type TeamSource = 'MIRROR' | 'TEAM';
-export interface SeedMember { id: string; role: TeamRole; status: TeamMemberStatus }
+/** `coOwner` (0.12.0) is read, never sent: left out, the service keeps what the row has. */
+export interface SeedMember { id: string; role: TeamRole; status: TeamMemberStatus; coOwner?: true }
 /** One row of `/v1/people/{uid}/orgs` (OrgRow): REMOVED is never listed. */
 export interface TeamOrgRow { orgId: string; name: string | null; role: TeamRole; status: 'INVITED' | 'ACTIVE'; source: TeamSource; isOwner: boolean }
 /** `/v1/orgs/{orgId}/members/{id}` (Membership): REMOVED included. */
@@ -41,7 +42,17 @@ export interface TeamClientConfig {
   /** The raw secret; the service holds only its SHA-256. Never logged. */
   secret: string;
   fetch?: typeof globalThis.fetch;
+  /** A call that takes longer is no answer (an outage), never a hung request. */
+  timeoutMs?: number;
 }
+
+export const TEAM_TIMEOUT_MS = 10_000;
+
+/**
+ * 0.6.0: these two 404s mean there is no such membership for MTB3A: access has ended, or never was. Any other 404 (a wrong
+ * address, a proxy) says nothing about the person, so it is thrown like an outage.
+ */
+const ENDED: ReadonlySet<string> = new Set(['ORG_NOT_FOUND', 'NOT_A_MEMBER']);
 
 export class TeamClient {
   private readonly fetchImpl: typeof globalThis.fetch;
@@ -49,10 +60,15 @@ export class TeamClient {
     this.fetchImpl = config.fetch ?? globalThis.fetch;
   }
 
+  private signal(): AbortSignal {
+    return AbortSignal.timeout(this.config.timeoutMs ?? TEAM_TIMEOUT_MS);
+  }
+
   private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
     const res = await this.fetchImpl(new URL(path, this.config.baseUrl), {
       method,
       headers: { 'content-type': 'application/json', 'x-service-key': `${this.config.app}.${this.config.secret}` },
+      signal: this.signal(),
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const json = (await res.json().catch(() => ({}))) as { error?: { code?: string } } & Record<string, unknown>;
@@ -73,12 +89,12 @@ export class TeamClient {
     return this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}/source`, { source });
   }
 
-  /** The whole team, REMOVED rows included. null when the business has no team yet (404). */
+  /** The whole team, REMOVED rows included. null when the business has no team yet (404 ORG_NOT_FOUND only: a null is seeded). */
   async state(orgId: string): Promise<{ ownerId: string; source: TeamSource; members: SeedMember[] } | null> {
     try {
       return await this.call('GET', `/v1/orgs/${encodeURIComponent(orgId)}/state`);
     } catch (e) {
-      if (e instanceof TeamClientError && e.status === 404) return null;
+      if (e instanceof TeamClientError && e.status === 404 && e.code === 'ORG_NOT_FOUND') return null;
       throw e;
     }
   }
@@ -89,12 +105,12 @@ export class TeamClient {
     return orgs;
   }
 
-  /** BAR-63: one person's row in one business, REMOVED included. null when the business has no team or no such row (404). */
+  /** BAR-63: one person's row in one business, REMOVED included. null when there is none (`ENDED`): stop serving, not an outage. */
   async memberOf(orgId: string, uid: string): Promise<TeamMembership | null> {
     try {
       return await this.call('GET', `/v1/orgs/${encodeURIComponent(orgId)}/members/${encodeURIComponent(uid)}`);
     } catch (e) {
-      if (e instanceof TeamClientError && e.status === 404) return null;
+      if (e instanceof TeamClientError && e.status === 404 && ENDED.has(e.code)) return null;
       throw e;
     }
   }
@@ -121,9 +137,15 @@ export class TeamClient {
     const res = await this.fetchImpl(new URL(req.path, this.config.baseUrl), {
       method: req.method,
       headers: { 'content-type': 'application/json', 'x-service-key': `${this.config.app}.${this.config.secret}`, authorization: `Bearer ${idToken}` },
+      signal: this.signal(),
       ...(req.body === undefined ? {} : { body: JSON.stringify(req.body) }),
     });
     return { status: res.status, body: ((await res.json().catch(() => ({}))) as Record<string, unknown>) };
+  }
+
+  /** BAR-46 G4: accepts a person's invitation by uid, with an address this server has verified is theirs (service key only). */
+  acceptInvite(uid: string, inviteId: string, email: string): Promise<{ orgId: string; role: TeamRole; status: 'ACTIVE' }> {
+    return this.call('POST', `/v1/people/${encodeURIComponent(uid)}/invites/${encodeURIComponent(inviteId)}/accept`, { email });
   }
 
   feed(after: number, limit = 100): Promise<{ events: TeamEvent[]; next: number }> {

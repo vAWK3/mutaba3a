@@ -27,7 +27,8 @@ import type { OwnWithdrawalRecord, OwnWithdrawalRepository, RegularItemRecord, R
 import type { BudgetLineChangeRecord, BudgetLineRecord, BudgetRecord, BudgetRepository } from './ports.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
-import type { BarmajiyatIdentityRecord, IdentityProof, BarmajiyatIdentityRepository } from './ports.js';
+import { memoryBusinessTeams } from './memory-business-teams.js';
+import type { BusinessTeamRecord, BarmajiyatIdentityRecord, IdentityProof, BarmajiyatIdentityRepository } from './ports.js';
 import type { StatementScheduleReadRecord, ContactImportRepository } from './ports.js';
 import type { ContactImportRecord } from '../contact-import/types.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
@@ -5313,9 +5314,14 @@ export class MemoryLedgerStore implements LedgerStore {
       const key = membershipKey(input.userId, input.organizationId);
       const existing = this.members.get(key) ?? null;
       const owners = [...this.members.values()].filter((m) => m.organizationId === input.organizationId && m.role === 'OWNER').length;
-      const refusal = removeMemberRefusal(organization, input.userId, existing?.role ?? null, owners);
+      const refusal = removeMemberRefusal(organization, input.userId, existing?.role ?? null, owners, input.byTeam);
       if (refusal) return refusal;
       this.members.delete(key);
+      if (input.byTeam) {
+        this.clientRecords.endStaffPayroll(input.organizationId, input.userId);
+        const tenants = new Set([...this.ints.values()].filter((i) => i.organizationId === input.organizationId).map((i) => i.externalTenantId));
+        this.revokeOAuthGrantsWhere((g) => g.userId === input.userId && g.tenantId !== null && tenants.has(g.tenantId), 'member_removed', input.at);
+      }
       void this.clientRecords.dropMember(input.organizationId, input.userId);
       this.events.push({ id: randomUUID(), createdAt: input.at, ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role: existing!.role } });
       return { kind: 'removed', role: existing!.role };
@@ -5507,6 +5513,8 @@ export class MemoryLedgerStore implements LedgerStore {
     },
   };
 
+  private readonly businessTeamRows = new Map<string, BusinessTeamRecord>();
+  readonly businessTeams = memoryBusinessTeams(this.businessTeamRows);
   private readonly identityLinks = new Map<string, BarmajiyatIdentityRecord>();
   readonly barmajiyatIdentities: BarmajiyatIdentityRepository = {
     findByUid: async (uid) => [...this.identityLinks.values()].find((r) => r.uid === uid) ?? null,
@@ -10835,6 +10843,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, request] of this.quoteChangeRequestMap) if (deleted.has(request.organizationId)) this.quoteChangeRequestMap.delete(key);
     for (const [key, mark] of this.noteMarks) if (deleted.has(mark.organizationId)) this.noteMarks.delete(key);
     this.quoteDrafts.dropOrganizations(deleted);
+    for (const id of deleted) this.businessTeamRows.delete(id);
     this.repeatSchedules.dropOrganizations(deleted);
     // SET NULL, as in Postgres: a subscription is the payer's, and the payer's own are deleted with their account.
     for (const sub of this.billingSubs.values()) if (sub.organizationId !== null && deleted.has(sub.organizationId)) sub.organizationId = null;

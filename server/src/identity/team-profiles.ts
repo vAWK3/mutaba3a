@@ -14,7 +14,7 @@ import type { TeamMembershipChecker } from './team-membership.js';
  *    show it greyed, "No access in MTB3A", instead of it disappearing.
  *  - Personal profiles never reach the Team service (BAR-75): only business ids are asked about.
  *
- * Refusing the request itself on the access path is MUT-1893's (TEAM-state membership); this decides only the list.
+ * Refusing the request itself on the access path is team-access.ts (MUT-1893, TEAM_ACCESS); this decides only the list.
  */
 export interface TeamNoAccessRow { id: string; name: string | null }
 export interface TeamProfileDecision {

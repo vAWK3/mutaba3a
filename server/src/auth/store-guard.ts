@@ -399,6 +399,8 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-595: Sign in with Malafat runs on public routes, unguarded, like sign-in.
   // BAR-38: sign-in plumbing on the raw store, like malafatSignIns.
   barmajiyatIdentities: { findByUid: 'operator', findByUser: 'sessionOnly', link: 'operator', unlink: 'operator' },
+  // BAR-46: written by the reconciler job, read by the access gate (never through a request's own store).
+  businessTeams: { get: 'operator', listTeamSourced: 'operator', record: 'operator' },
   malafatSignIns: { create: 'operator', claimCallback: 'operator', recordResult: 'operator', claimResult: 'operator', issueTicket: 'operator', findByTicket: 'operator', proveLink: 'operator', claimCompletion: 'operator' },
   integrations: {
     findByOrganizationAndProvider: 'read',
