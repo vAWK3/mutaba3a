@@ -572,10 +572,13 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-788 | A "Receipts read" row is resolved from its receipt when it is read (MUT-2606), 2026-12-25 | Accepted. | 2026-12-25 |
 | ADR-789 | Income's total is the table's first row, added up from the list's own filter (MUT-2616; amends ADR-763), 2026-12-25 | Accepted. | 2026-12-25 |
 | ADR-790 | The bell may name amounts, worked out per reader; lock screens still carry none (MUT-2619, epic MUT-2445; amends ADR-631), 2026-12-25 | Accepted (Basel's decision, 2026-12-25). | 2026-12-25 |
-| ADR-791 | A feature is turned off for one person by a `<feature>_off` row (MUT-2621), 2026-12-26 |  | 2026-12-26 |
+| ADR-791 | A feature is turned off for one person by a `<feature>_off` row (MUT-2621), 2026-12-26 | Accepted. | 2026-12-26 |
 | ADR-792 | Every firm has one owner; a firm nobody created gets a named owner (MUT-2651), 2026-12-26 | Accepted (Basel, 2026-12-26). The hand-over rule below is the builder's proposal, built, and put to Basel as a decision. | 2026-12-26 |
 | ADR-793 | Malafat's matters have their own place; they are never projects (MUT-2612, overrides the "one Project" part of ADR-475), 2026-12-26 | Active | 2026-12-26 |
-| ADR-795 | One team, many apps: the mirror removes only its own rows, and the team can only take access away (BAR-46, MUT-1893), 2026-12-26 |  | 2026-12-26 |
+| ADR-794 | The Business page reads one summary; Details and Team absorb the pages beside them (MUT-2617), 2026-12-26 | Accepted. | 2026-12-26 |
+| ADR-795 | One team, many apps: the mirror removes only its own rows, and the team can only take access away (BAR-46, MUT-1893; builds on ADR-711 d3, d10 and ADR-719), 2026-12-26 | Accepted. | 2026-12-26 |
+| ADR-796 | Personal money in is a kind on the entry and a monthly question; nothing records itself (MUT-2622, 2026-12-26) | Accepted. | 2026-12-26 |
+| ADR-797 | Closing an MTB3A account deletes the person from the billing engine and keeps the bills; a payer hands over first (MUT-2653, 2026-12-26) | Accepted. One case is open: a billing account that also serves another app. | 2026-12-26 |
 <!-- index:end -->
 
 ---
@@ -9760,7 +9763,7 @@ Basel, 2026-12-04 (MUT-1260). Overrides the owner-only gate on issuing writes. `
 
 ## ADR-475: Projects replace expense groups and matters: one Project, the customer optional, figures per currency (MUT-1456, epic MUT-1404; overrides ADR-094 and ADR-095, amends ADR-218, ADR-021 and ADR-034), 2026-12-08
 
-**Status (2026-12-26):** **The "one Project" part is overridden by ADR-793** (MUT-2612): Malafat's matters have their own place and are not projects. Built, dark behind `PROJECTS_V2` (off). **d7 and the 410 of d8 are overridden by ADR-749** (MUT-2470): groups stay, as events beside projects, and `projects:migrate-groups` is deleted. ADR-218 d1 stays in force until the switch; ADR-094 and ADR-095 stay in force for good. On 2026-12-08 the first part was merged without the nullable customer and the groups step; MUT-1456 finished both on 2026-12-23.
+**Status (2026-12-26):** **The "one Project" part is overridden by ADR-793** (MUT-2612): Malafat's matters have their own place and are not projects. Built behind `PROJECTS_V2`, which is on in production (`production.tfvars`, `projects_v2 = true`): matters ship on (Basel, 2026-12-26: "keep matters on"). **d7 and the 410 of d8 are overridden by ADR-749** (MUT-2470): groups stay, as events beside projects, and `projects:migrate-groups` is deleted. ADR-218 d1 stays in force until the switch; ADR-094 and ADR-095 stay in force for good. On 2026-12-08 the first part was merged without the nullable customer and the groups step; MUT-1456 finished both on 2026-12-23.
 Basel, 2026-12-08 09:51: model A (one Project; matters and groups merge; the customer optional), name مشروع / Project / פרויקט (replaces «ملف» for matters); the project-summary API change is approved if additive only. Plan `.claude/designs/mut-1404/projects-plan.md` §1–2 and the MUT-1456 plan comments (review fixes: names unique per profile and customer; the cap counts no-customer projects only). Open inbox item `mut-1431-1208095139` built with its recommended answers (firm submitters only on no-customer projects; Left = billed − expenses).
 
 1. **One Project.** `projects.customerId` and `currency` become nullable; `startOn`, `endOn` (informational, end ≥ start, no entry joins by date) and `notes` are added. A project with no customer holds expenses and Received only: an Owed needs a project with its own customer (422 `PROJECT_CUSTOMER_MISMATCH`), and agreements and fee proposals need a customer and a currency (422 `PROJECT_NEEDS_CUSTOMER`, `projects/rules.ts` `assertFeeProject`). An expense or Received on a no-customer project keeps its own customer. The API key (Malafat) still sends a customer and a currency (422 `CUSTOMER_REQUIRED` / `CURRENCY_REQUIRED`), and so does a person on a profile Malafat writes.
@@ -13803,6 +13806,8 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 ## ADR-791: A feature is turned off for one person by a `<feature>_off` row (MUT-2621), 2026-12-26
 
+**Status:** Accepted.
+
 - **Decision:** off is its own row in `user_feature_grants`, not the revocation of anything, so it beats the server switch and any grant, and lifting it restores what was there. `FEATURE_REGISTRY` must name every feature (the type enforces it): `launch`, `per_person`, `deny` or `paid_add_on`; a `launch` feature with no switch and no `keptOff` is on.
 - **Why:** `invoice_inbox_off` and `agent_access_off` already worked this way, so people turned off through them stay off with no data migration.
 - **Consequence:** every gate asks `onFor` / `holdsFeature` (not the switch alone, not `activeFor().includes`). Turning an owner's feature off also closes the public links that resolve on the owner (quote acceptance, business papers, ways to pay).
@@ -13832,6 +13837,8 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Status:** Active
 
+**Release (Basel, 2026-12-26: "keep matters on").** Not dark: `PROJECTS_V2` is on in production (`production.tfvars`, `projects_v2 = true`), so the release shows matters to Malafat-connected businesses.
+
 **Context.** ADR-475 made a matter and a project one record with one screen. A person's project with a customer was announced to Malafat as `matter.created`, and Malafat's matters filled the person's Projects. Basel picked "own place" (2026-12-25).
 
 **Decisions.**
@@ -13847,12 +13854,17 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 
 ## ADR-794: The Business page reads one summary; Details and Team absorb the pages beside them (MUT-2617), 2026-12-26
+
+**Status:** Accepted.
+
 - **Context:** the page listed up to 16 cards with no state; two of them said "details", and owners and members were listed apart.
 - **Decision:** one person-only read, `GET /v1/business-summary`, returns what each card says, each part behind the rule of the page the card opens (`business-summary/doors.ts`); a part the reader may not open is `null`. Section id `details` stays and gains the tax details; `owners` and `business` are no longer sections, their addresses redirect. The Team page admits an owner of a co-ownable business without a team and lists the owners above the members.
 - **Why not seven reads:** each has its own gate and error; the page would ask seven times on every opening to show one line each.
 - **Consequences:** a new card needs a part in the summary (or none) and a row in `businessCards.ts`, which the types enforce. Conversation in the top bar is in the `portal_nav` frame only.
 
 ## ADR-795: One team, many apps: the mirror removes only its own rows, and the team can only take access away (BAR-46, MUT-1893; builds on ADR-711 d3, d10 and ADR-719), 2026-12-26
+
+**Status:** Accepted.
 
 - **d1, whose row is it:** in MIRROR, MTB3A marks a row REMOVED only when it is known to be its own: it recorded putting it there (`business_teams.mirroredMemberIds`), or the id is `invite:…`, or it is an existing MTB3A user id. A linked uid with no record, or a UUID no account has, is left alone and reported `unsure`. Everything else is `kept`: another app's people.
 - **Why:** a firm's Malafat-only staff sit in the same team, seeded with the same call and key, and the Team service does not say which app wrote a row. The record is what makes a purged or since-unlinked person recognisable.
@@ -13867,8 +13879,32 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **Not covered:** MTB3A's own member screens still write to a TEAM business's memberships; background notices to a removed person stop only when the membership is removed; there is no team screen and no list of a person's invitations.
 
 ## ADR-796: Personal money in is a kind on the entry and a monthly question; nothing records itself (MUT-2622, 2026-12-26)
+
+**Status:** Accepted.
+
 - **Context:** people use MTB3A for their own money, but money in spoke the business's words (customer, project).
 - **Decision:** on a person's own You only, a received payment may carry `moneyKind` and `payer` (text, never a customer). A regular amount with a kind and a `payDay` is asked about each month; the answer is a row in `regular_months`, claimed first (unique item and month) and used as the key of the money it writes, so a month is never written twice. The first answer stands; Undo takes back only money the answer wrote. A statement's row is linked, not copied; a sole trader's "From my business" is one Pay yourself record, which a later statement on You skips. Flag `MONEY_IN`, `money_in` in /v1/me.
 - **Why not record on payday:** money that did not come would be in the books until someone noticed.
 - **Why columns and not a new table of income:** every total, export and statement match already reads payments; the kind is additive and changes no amount.
 - **Consequences:** readers other than the owner never get the fields, the payer or the payslip. Nothing under push, notifications, moments or reminders may read them (test).
+
+---
+
+## ADR-797: Closing an MTB3A account deletes the person from the billing engine and keeps the bills; a payer hands over first (MUT-2653, 2026-12-26)
+
+**Status:** Accepted. One case is open: a billing account that also serves another app.
+
+**Context:** The engine (ADR-784) keeps a person in `suite_*` tables that the account purge did not reach. Basel: "Delete the person on closure; keep bills 7 years; a paying account is handed over first."
+
+**Decision:**
+- One pure rule (`billing/engine/closure.ts`), applied by both stores inside the purge's transaction, under the engine's own write lock.
+- **Payer.** Closing is refused (`ACCOUNT_CLOSE_BLOCKED`, `details.billingAccounts`) while the person owns a billing account that pays for an `mtb3a.*` line with no end arranged. The purge waits while a stopped one still has days to run, or a card payment is pending or held. Only with `BILLING_ENGINE` on: nothing is charged otherwise. Removal runs whatever the switch says.
+- **Per table.** `suite_people`: the row is deleted. `suite_accounts`: deleted with no bill; with bills, name, bill-to (country kept), owner, managers, card and Stripe customer are cleared; on another person's account they stop managing it and their address leaves its bill-to. `suite_manager_invites` and `suite_payer_requests`: theirs are deleted. `suite_orgs`: payer links to their accounts end or go; a deleted profile's empty, never-charged row goes. `suite_events`: hold no person; dropped with such a row. `suite_charges`, `suite_documents`: kept, they name accounts and organizations by id only. `suite_payments`: the finished command naming them is cleared, the money fields stay. `suite_answers`: replayed answers naming them are deleted.
+- **Bills.** Never deleted and no sweep, as with `billing_invoices` (MUT-581): the Stripe customer is deleted and Stripe keeps each invoice with its bill-to. Retention of documents the person issued stays `ISSUING_RETENTION_YEARS` (issuing/retention.ts).
+- **Who is the person.** Their linked Identity uid, and their address only once proven (`emailVerifiedAt`), so an unproven address takes nobody's records.
+- **Another app.** A billing account with a charge, bill, line or count outside `mtb3a.*` is kept whole, and so is the person's place on it. It does not block the closure; the purge logs it for the operator. Neither the suite decisions nor BAR-123 say what closing one app's account does there, and Identity already refuses to delete a Barmajiyat account that pays (BAR-147).
+
+**Consequences:**
+- The MTB3A tax invoice to the payer (not built, MUT-2183) must copy the bill-to onto the invoice (ADR-786), or anonymizing the account would blank it.
+- A past payer's legal name stays on an account handed to someone else until its new owner edits it.
+- Before `BILLING_ENGINE` is turned on: the other-app case decided, and the phone's close-account screen wording for the new refusal.

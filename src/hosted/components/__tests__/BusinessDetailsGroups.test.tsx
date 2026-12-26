@@ -65,11 +65,11 @@ describe('Business details, option B (MUT-1948)', () => {
     expect(within(dialog).queryByTestId('identity-summary')).toBeNull();
   });
 
-  it('a group still empty opens by itself, with the footer, and the others stay read-only', async () => {
+  it('a group still empty opens by itself, with no footer until something changes (MUT-2669), and the others stay read-only', async () => {
     portal(CLIENT_IDENTITY, { [`GET /v1/profiles/${SHOP}/tax-identity`]: () => ok(identity({ legalName: null })) });
     const dialog = await findProfilePage();
     expect(await within(dialog).findByLabelText('Legal name')).toHaveValue('');
-    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Cancel' })).toBeNull();
     expect(within(dialog).getByRole('button', { name: 'Edit Numbers' })).toBeInTheDocument();
   });
 
@@ -207,5 +207,40 @@ describe('the address in Business details (MUT-1964)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await screen.findByTestId('two-factor-issuing-prompt')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Street and number')).toHaveValue('New St 3');
+  });
+});
+
+describe('One save on the page (MUT-2669)', () => {
+  const saves = (dialog: HTMLElement) => within(dialog).queryAllByRole('button', { name: 'Save' });
+  const rename = async (user: ReturnType<typeof portal>['user'], dialog: HTMLElement) => {
+    const name = within(dialog).getByRole('textbox', { name: 'Name' });
+    await user.clear(name);
+    await user.type(name, 'Safa Motors');
+  };
+
+  it('a gap opens its group, and renaming the business shows the name form’s Save alone', async () => {
+    const { user } = portal(CLIENT_IDENTITY, { [`GET /v1/profiles/${SHOP}/tax-identity`]: () => ok(identity({ legalName: null })) });
+    const dialog = await findProfilePage();
+    await within(dialog).findByLabelText('Legal name');
+    expect(saves(dialog)).toHaveLength(0);
+    await rename(user, dialog);
+    expect(saves(dialog)).toHaveLength(1);
+    expect(saves(dialog)[0]).toHaveAttribute('form', 'hosted-profile-edit-form');
+  });
+
+  it('a legal name only offered from the profile keeps its Save until the name is changed; typing below brings it back', async () => {
+    const { user } = portal(ONE_IDENTITY, {
+      [`GET /v1/profiles/${SHOP}/tax-identity`]: () => ok(identity({ legalName: null })),
+      'GET /v1/issuing/setup': () => ok(BASE_SETUP),
+    });
+    const dialog = await findProfilePage();
+    expect(await within(dialog).findByLabelText('Legal name')).toHaveValue('Safa Garage');
+    expect(saves(dialog)).toHaveLength(1);
+    expect(saves(dialog)[0]).toHaveAttribute('form', 'hosted-business-details-form');
+    await rename(user, dialog);
+    expect(saves(dialog)).toHaveLength(1);
+    expect(saves(dialog)[0]).toHaveAttribute('form', 'hosted-profile-edit-form');
+    await user.type(within(dialog).getByLabelText('Legal name'), ' Ltd');
+    expect(saves(dialog).map((b) => b.getAttribute('form'))).toEqual(['hosted-profile-edit-form', 'hosted-business-details-form']);
   });
 });

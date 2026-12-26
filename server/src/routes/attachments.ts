@@ -34,13 +34,12 @@ export function attachmentRoutes(store: LedgerStore, options: AttachmentOptions)
 
   // ---- MUT-2622 (ADR-796): the payslip of money received on your own You -----
 
-  /** Someone else reading a You (a grant held on it) sees no file of its money in. */
-  async function hiddenFromReader(c: Context<AppEnv>, paymentId: string | null): Promise<boolean> {
+  /** Whoever reads a You that isn't theirs (a grant held on it) sees none of the files on its money: a payslip. */
+  function hiddenFromReader(c: Context<AppEnv>, paymentId: string | null): boolean {
     const { organization } = c.get('auth');
     if (!paymentId || !organization.personalOwnerUserId) return false;
     const identity = c.get('identity') as AppEnv['Variables']['identity'] | undefined;
-    if (identity && isYou(organization, identity.user.id)) return false;
-    return Boolean((await store.payments.getById(organization.id, paymentId))?.moneyKind);
+    return !(identity && isYou(organization, identity.user.id));
   }
 
   /** The caller's own received entry on their own You; anything else is 404. */
@@ -182,9 +181,8 @@ export function attachmentRoutes(store: LedgerStore, options: AttachmentOptions)
       storage();
       const { organization } = c.get('auth');
       const q = c.req.valid('query');
-      if (await hiddenFromReader(c, q.paymentId ?? null)) return c.json({ items: [], nextCursor: null }, 200);
       const page = await store.attachments.list(organization.id, { ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.projectId ? { projectId: q.projectId } : {}), ...(q.paymentId ? { paymentId: q.paymentId } : {}), ...(q.kind ? { kind: q.kind } : {}) }, toPageRequest(q));
-      return c.json({ items: page.items.map(serializeAttachment), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
+      return c.json({ items: page.items.filter((f) => !hiddenFromReader(c, f.paymentId)).map(serializeAttachment), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
     },
   );
 
@@ -204,7 +202,7 @@ export function attachmentRoutes(store: LedgerStore, options: AttachmentOptions)
       const { organization } = c.get('auth');
       const now = c.get('now')();
       const attachment = await store.attachments.getById(organization.id, c.req.valid('param').attachmentId);
-      if (!attachment || (await hiddenFromReader(c, attachment.paymentId))) throw new ApiError('NOT_FOUND', 'No such attachment');
+      if (!attachment || hiddenFromReader(c, attachment.paymentId)) throw new ApiError('NOT_FOUND', 'No such attachment');
       // MUT-56: served only when uploaded (READY) and scanned clean; the link is pinned to the scanned version.
       if (!isDownloadable(attachment, options.scanning !== false)) throw validationError('ATTACHMENT_NOT_READY', attachment.status === 'READY' ? 'The file has not been checked yet' : 'The upload has not been completed', attachment.status === 'READY' ? { scanStatus: attachment.scanStatus ?? 'PENDING' } : undefined);
       const signed = await s.signDownload(attachment.storageKey, { filename: attachment.filename, mimeType: attachment.mimeType, ttlSeconds: options.urlTtlSeconds, now, generation: attachment.objectGeneration ?? null });

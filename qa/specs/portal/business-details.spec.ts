@@ -26,8 +26,8 @@ test('Business details reads as groups; a licensed dealer is filled in one group
     await expect(details.getByRole('heading', { name: 'Numbers' })).toBeVisible();
     await expect(details.getByText('Safa Garage Ltd')).toBeVisible();
     await expect(details.getByText('•••••6782')).toBeVisible();
-    // Only the Address group (the one gap) is a form: one Save, and no Edit on it.
-    await expect(details.getByRole('button', { name: 'Save' })).toHaveCount(1);
+    // Only the Address group (the one gap) is a form, with no Edit on it; no Save before something changes (MUT-2669).
+    await expect(details.getByRole('button', { name: 'Save' })).toHaveCount(0);
     await expect(details.getByRole('button', { name: 'Edit Address' })).toHaveCount(0);
   });
   await step('The address group opens by itself; fill street and city and save', async () => {
@@ -43,7 +43,8 @@ test('Business details reads as groups; a licensed dealer is filled in one group
     await expect(type).toHaveValue('LICENSED');
     await expect(details.getByRole('radio', { name: /Regular/ })).toBeChecked();
   });
-  await step('Cancel and read the values back', async () => {
+  await step('Change the type, Cancel and read the values back', async () => {
+    await details.getByRole('combobox', { name: 'Business type' }).selectOption('COMPANY');
     await details.getByRole('button', { name: 'Cancel' }).click();
     await expect(details.getByText('Main St 1')).toBeVisible();
     await expect(details.getByText('Nazareth')).toBeVisible();

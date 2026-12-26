@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.633.0-bar46
+  version: 1.635.0-bar46
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -51340,8 +51340,10 @@ components:
             - stripe-unavailable
             - not-due
             - has-members
+            - billing-payer
             - error
             - null
+          description: "billing-payer (since 1.634.0-mut2653): a billing account of theirs still pays, or a card payment is unfinished"
         deleteProfileIds:
           type: array
           items:
@@ -59344,7 +59346,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "ACCOUNT_CLOSE_BLOCKED: a profile the person created has other members and no co-owner; details.profiles names them. CONFLICT reason OPERATOR_ACCOUNT: an operator (MUT-459)"
+          description: "ACCOUNT_CLOSE_BLOCKED: a profile the person created has other members and no co-owner (details.profiles names them), or since 1.634.0-mut2653 a billing account of theirs still pays for MTB3A (details.billingAccounts; details.profiles is then empty). CONFLICT reason OPERATOR_ACCOUNT: an operator (MUT-459)"
           content:
             application/json:
               schema:

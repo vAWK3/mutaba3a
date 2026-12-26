@@ -91,7 +91,7 @@ describe('POST /v1/profiles/{id}/owner-invites', () => {
   });
 
   it.each([
-    ['ar', 'دعاك Basel Sader إلى «Sader Studio» على متابعة'],
+    ['ar', 'دعاك Basel Sader إلى «Sader Studio» في متابعة'],
     ['en', 'Basel Sader invited you to Sader Studio on MTB3A'],
     ['he', 'Basel Sader הזמינו אותך אל Sader Studio ב-MTB3A'],
   ] as const)('mails the invite in %s, the inviter’s language', async (locale, subject) => {

@@ -418,8 +418,8 @@ function returnOriginOf(c: Context<AppEnv>, portalOrigin: string | null): string
 }
 
 const PAGE_WORDS = {
-  connected: { en: 'Connected to the Tax Authority. You can close this window and go back to MTB3A.', ar: 'تم الربط بسلطة الضرائب. يمكنك إغلاق هذه النافذة والعودة إلى متابعة.', he: 'החיבור לרשות המסים הושלם. אפשר לסגור את החלון ולחזור ל-MTB3A.' },
-  refused: { en: 'The connection was not approved on the Tax Authority’s site. Close this window and choose Connect to the Tax Authority again when you are ready.', ar: 'لم تتم الموافقة على الربط في موقع سلطة الضرائب. أغلق هذه النافذة واختر «الربط بسلطة الضرائب» مجددًا حين تكون مستعدًا.', he: 'החיבור לא אושר באתר רשות המסים. אפשר לסגור את החלון ולבחור שוב בחיבור לרשות המסים.' },
+  connected: { en: 'Connected to the Tax Authority. You can close this window and go back to MTB3A.', ar: 'رُبط حسابك بسلطة الضرائب. يمكنك إغلاق هذه النافذة والعودة إلى متابعة.', he: 'החיבור לרשות המסים הושלם. אפשר לסגור את החלון ולחזור ל-MTB3A.' },
+  refused: { en: 'The connection was not approved on the Tax Authority’s site. Close this window and choose Connect to the Tax Authority again when you are ready.', ar: 'لم تحصل الموافقة على الربط في موقع سلطة الضرائب. أغلق هذه النافذة واختر «الربط بسلطة الضرائب» مجددًا حين تكون مستعدًا.', he: 'החיבור לא אושר באתר רשות המסים. אפשר לסגור את החלון ולבחור שוב בחיבור לרשות המסים.' },
   failed: { en: 'The connection to the Tax Authority did not complete. Close this window and try again.', ar: 'لم يكتمل الربط بسلطة الضرائب. أغلق هذه النافذة وحاول مجددًا.', he: 'החיבור לרשות המסים לא הושלם. אפשר לסגור את החלון ולנסות שוב.' },
   plan: { en: 'Nothing was connected. Close this window and go back to MTB3A.', ar: 'لم يُربط شيء. أغلق هذه النافذة وعُد إلى متابعة.', he: 'לא חובר דבר. אפשר לסגור את החלון ולחזור ל-MTB3A.' },
 } as const;

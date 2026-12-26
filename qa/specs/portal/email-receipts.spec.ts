@@ -138,9 +138,9 @@ test('The email-in icon marks the strip line, the drawer header and the Settings
 
 test('With nothing to review a paid person sees their receipts address under the empty line', { tag: '@portal.email-receipts.empty-address' }, async ({ page, step }) => {
   const api = new ReceiptEmailApi({ emptyList: true });
-  await step('Open Receipts with nothing to review', async () => {
-    await api.open(page, RECEIPTS);
-    await expect(page.getByRole('heading', { name: 'Nothing to review' })).toBeVisible();
+  await step('Open the Check list of Waiting for you with nothing to check', async () => {
+    await api.open(page, `/p/${PROFILE}/waiting?filter=check`);
+    await expect(page.getByRole('heading', { name: 'Nothing here. All done.' })).toBeVisible();
     await expect(page.getByLabel('Receipts address').last()).toHaveValue(ADDRESS);
   });
 });

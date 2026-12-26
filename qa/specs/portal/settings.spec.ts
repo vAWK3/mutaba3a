@@ -31,7 +31,8 @@ test('The list shows the groups and each opens beside the list', { tag: '@portal
     await expect(page.getByRole('button', { name: 'Change password' })).toBeVisible();
   });
   await step('Press each group in turn', async () => {
-    for (const group of ['plan', 'notifications', 'privacy', 'ways', 'about', 'help']) {
+    // MUT-2620: Plan's row opens Billing itself (portal.account.settings-rows)
+    for (const group of ['notifications', 'privacy', 'ways', 'about', 'help']) {
       const row = list(page).locator(`a[href*="/settings/${group}"]`);
       await row.click();
       await expect(row).toHaveAttribute('aria-current', 'page');

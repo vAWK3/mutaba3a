@@ -16,7 +16,7 @@ const TEAM: Record<UserLocale, string> = { ar: 'دعم MTB3A', en: 'MTB3A suppor
 
 /** The category as a short label (operators read it; the people's words for it are the Ask's). */
 export const SUPPORT_CATEGORY_LABEL: Record<UserLocale, Record<SupportCategory, string>> = {
-  ar: { signin: 'تسجيل الدخول', money: 'المال', tax_authority: 'سلطة الضرائب', security: 'الأمان', how_to: 'كيف أفعل', billing: 'الاشتراك', idea: 'فكرة', other: 'أخرى' },
+  ar: { signin: 'تسجيل الدخول', money: 'المال', tax_authority: 'سلطة الضرائب', security: 'الأمان', how_to: 'طريقة الاستخدام', billing: 'الاشتراك', idea: 'فكرة', other: 'أخرى' },
   en: { signin: 'Sign-in', money: 'Money', tax_authority: 'Tax Authority', security: 'Security', how_to: 'How to', billing: 'Billing', idea: 'Idea', other: 'Other' },
   he: { signin: 'כניסה', money: 'כסף', tax_authority: 'רשות המסים', security: 'אבטחה', how_to: 'איך עושים', billing: 'מנוי', idea: 'רעיון', other: 'אחר' },
 };

@@ -108,13 +108,15 @@ describe('the sheet', () => {
   });
 
   it.each([
-    ['expenses', `/p/${ORG_C}/expenses`],
-    ['clients/c-1', `/p/${ORG_C}/clients`],
-    ['firm', `/p/${ORG_C}`],
-  ])('switching from %s keeps the section, falls back to the list, or to home (AC3)', async (from, to) => {
+    ['expenses', 'Sader & Haddad', `/p/${ORG_C}/expenses`],
+    ['clients/c-1', 'Sader & Haddad', `/p/${ORG_C}/clients`],
+    // MUT-2617: whoever owns a business that can be co-owned has the Team page, so it is kept there.
+    ['firm', 'Sader & Haddad', `/p/${ORG_C}/firm`],
+    ['firm', 'Home', `/p/${ORG_B}`],
+  ])('switching from %s to %s keeps the section, falls back to the list, or to home (AC3)', async (from, target, to) => {
     const { user, router } = portal(`/p/${ORG_A}/${from}`);
     await user.click(await chip());
-    await user.click(profileRow(await sheet(), 'Sader & Haddad'));
+    await user.click(profileRow(await sheet(), target));
     await waitFor(() => expect(locationOf(router)).toBe(to));
     expect(screen.queryByRole('dialog', { name: 'Profiles' })).not.toBeInTheDocument();
   });

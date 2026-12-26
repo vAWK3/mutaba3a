@@ -1102,7 +1102,7 @@
       "menu": "Close my account",
       "rowSub": "Deleted after 30 days, unless you keep it",
       "title": "Close my account",
-      "lead": "Your account will be deleted 30 days from now, with the profiles you own and everything in them.",
+      "lead": "Your account will be deleted 30 days from now.",
       "deletesHeading": "Deleted",
       "deletesProfiles": "These profiles, with every record and receipt in them: {names}.",
       "deletesSessions": "Your sign-ins on the web and on your phones.",
@@ -1128,7 +1128,8 @@
       "kept": "Your account stays open.",
       "keptBilling": "Your account stays open. Your subscription is still set to end: open Billing to keep it.",
       "billingMissing": "Nothing changed. Write to us and we'll close your account.",
-      "blocked": "{profiles} has other people working in it and no co-owner. Make one of them a co-owner, or remove them, before you close your account."
+      "blocked": "{profiles} has other people working in it and no co-owner. Make one of them a co-owner, or remove them, before you close your account.",
+      "blockedPayer": "You still pay for a subscription ({accounts}). Hand it over or stop paying before you close your account."
     },
     "setup": {
       "checking": "Checking your link",

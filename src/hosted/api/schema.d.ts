@@ -2319,7 +2319,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description ACCOUNT_CLOSE_BLOCKED: a profile the person created has other members and no co-owner; details.profiles names them. CONFLICT reason OPERATOR_ACCOUNT: an operator (MUT-459) */
+                /** @description ACCOUNT_CLOSE_BLOCKED: a profile the person created has other members and no co-owner (details.profiles names them), or since 1.634.0-mut2653 a billing account of theirs still pays for MTB3A (details.billingAccounts; details.profiles is then empty). CONFLICT reason OPERATOR_ACCOUNT: an operator (MUT-459) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -112542,8 +112542,11 @@ export interface components {
             userId: string;
             /** @enum {string} */
             outcome: "purged" | "would-purge" | "skipped" | "failed";
-            /** @enum {string|null} */
-            reason: "stripe-failed" | "stripe-unavailable" | "not-due" | "has-members" | "error" | null;
+            /**
+             * @description billing-payer (since 1.634.0-mut2653): a billing account of theirs still pays, or a card payment is unfinished
+             * @enum {string|null}
+             */
+            reason: "stripe-failed" | "stripe-unavailable" | "not-due" | "has-members" | "billing-payer" | "error" | null;
             deleteProfileIds: string[];
             transfers: {
                 /** Format: uuid */

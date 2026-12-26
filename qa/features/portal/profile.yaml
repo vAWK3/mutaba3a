@@ -62,11 +62,11 @@ features:
     tickets: [MUT-1657]
     steps:
       - Open a profile's settings page at 375 px
-      - Press Owners
+      - Press Business details
       - Press the back link
     expect:
       - The sections list fills the page
-      - Owners opens with the profile's name above its title and as the back link
+      - Business details opens with the profile's name above its title and as the back link
       - Back returns to the list
   - id: profile-member-readonly
     title: A firm bookkeeper sees Details read-only and Firm
@@ -76,16 +76,16 @@ features:
       - Open the settings page of a firm where you are the bookkeeper
     expect:
       - Details reads Connected to Malafat with the name and currency, nothing to save
-      - The rows are Details and Team only
+      - The rows are Business details, Business papers, Export and Team only
   - id: chip-door-current-profile
-    title: The chip's sheet opens the current profile's settings page
+    title: The chip's sheet only switches; the business's settings open from Business
     tier: secondary
     tickets: [MUT-1658]
     steps:
       - Open the profile chip's sheet
-      - Press the open profile's settings
+      - Open Business, then Business details
     expect:
-      - The sheet lists the profiles, then the open profile's settings and New profile; there is no This profile section and no Manage profiles
+      - The sheet lists the profiles and Add a business, with no settings
       - The profile's settings page opens and its heading has focus
   - id: chip-gear-other-profile-no-switch
     title: A gear on another profile opens its settings without switching the open profile

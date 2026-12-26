@@ -110,7 +110,7 @@ describe('Tax Authority connection (MUT-571)', () => {
       expect(back.status).toBe(200);
       const page = await back.text();
       expect(page).toContain('dir="rtl"');
-      expect(page).toContain('تم الربط بسلطة الضرائب');
+      expect(page).toContain('رُبط حسابك بسلطة الضرائب');
       expect(page).toContain('Connected to the Tax Authority');
       expect(await read(await h.app.request('/v1/issuing/tax-authority', { headers: w.on }))).toMatchObject({ state: 'connected' });
     });

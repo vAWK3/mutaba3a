@@ -112,7 +112,7 @@ test('The old addresses land in their section of the profile’s settings page',
     [`/p/${OFFICE_A}/you/employees`, new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/employees`)],
     [`/p/${OFFICE_B}/clients?editProfile=${OFFICE_A}`, new RegExp(`/p/${OFFICE_B}/profiles/${OFFICE_A}/details`)],
     [`/p/${OFFICE_A}/clients?schedule=${OFFICE_A}`, new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/accountant`)],
-    [`/p/${OFFICE_A}/clients?businessDetails=${OFFICE_A}`, new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/business`)],
+    [`/p/${OFFICE_A}/clients?businessDetails=${OFFICE_A}`, new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/details`)],
   ];
 
   await step('Open the app once', async () => {
@@ -139,8 +139,8 @@ test('On a phone-width screen the list is the page and a section opens with a ba
     await expect(pane(page)).toBeHidden();
   });
 
-  await step('Press Owners: it opens with the profile’s name above its title and as the back link', async () => {
-    await sectionList(page).getByRole('link', { name: /^Owners/ }).click();
+  await step('Press Business details: it opens with the profile’s name above its title and as the back link', async () => {
+    await sectionList(page).getByRole('link', { name: /^Business details/ }).click();
     await expect(page.getByTestId('profile-page')).toHaveAttribute('data-view', 'group');
     await expect(pane(page).locator('.hp-profile-page-eyebrow')).toHaveText('Sader & Haddad');
     await expect(pane(page).getByRole('link', { name: /Sader & Haddad/ })).toBeVisible();
@@ -164,7 +164,7 @@ test('A firm bookkeeper sees Details read-only and Firm', { tag: '@portal.profil
 
   await step('The rows are what a bookkeeper reads, Export and Team: no Owners, Accountant, Invoicing or Categories', async () => {
     const rows = sectionList(page).getByRole('link').filter({ hasNotText: 'Back' });
-    await expect(rows).toHaveText([/^Details/, /^Business details/, /^Business papers/, /^Export/, /^Team/]);
+    await expect(rows).toHaveText([/^Business details/, /^Business papers/, /^Export/, /^Team/]);
   });
 
   await step('Details reads Connected to Malafat with the name, and nothing to save', async () => {
@@ -191,9 +191,9 @@ test('The chip’s sheet only switches: the profiles and Add a business, and the
     await page.keyboard.press('Escape');
   });
 
-  await step('Open Business, then Details: the profile’s page opens with the heading focused', async () => {
+  await step('Open Business, then Business details: the profile’s page opens with the heading focused', async () => {
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Business', exact: true }).click();
-    await page.getByTestId('business-page').getByRole('link', { name: /^Details/ }).click();
+    await page.getByTestId('business-page').getByRole('link', { name: /^Business details/ }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/details`));
     await expect(page.getByRole('heading', { level: 1, name: 'Sader & Haddad' })).toBeFocused();
   });

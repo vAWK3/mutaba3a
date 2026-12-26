@@ -72,8 +72,10 @@ export function describeLedgerStoreReceiptsContract(name: string, makeStore: () 
       const rows = await store.expenseReceipts.forBell([alone.id, first.id, second.id, gone.id, 'not-an-id', '00000000-0000-4000-8000-000000000000']);
       const of = (id: string) => rows.find((r) => r.id === id);
       expect(rows).toHaveLength(4);
-      expect(of(alone.id)).toEqual({ id: alone.id, organizationId: w.a.id, deleted: false, waitingInBatch: 0 });
-      expect(of(first.id)).toEqual({ id: first.id, organizationId: w.a.id, deleted: false, waitingInBatch: 2 });
+      // MUT-2619: what the bell folds rows by and words their money from.
+      const bell = { deleted: false, uploadedByUserId: w.user.id, filingStatus: 'TO_REVIEW', expenseId: null, billId: null, supplierCreditId: null, suggested: null, aiReadStatus: 'NONE', unknownAt: null };
+      expect(of(alone.id)).toEqual({ ...bell, id: alone.id, organizationId: w.a.id, uploadBatchId: null, waitingInBatch: 0 });
+      expect(of(first.id)).toEqual({ ...bell, id: first.id, organizationId: w.a.id, uploadBatchId: batch, waitingInBatch: 2 });
       expect(of(gone.id)).toMatchObject({ deleted: true });
       expect(await store.expenseReceipts.forBell([])).toEqual([]);
     });

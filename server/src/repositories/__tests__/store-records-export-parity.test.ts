@@ -137,7 +137,8 @@ async function readAll(read: (after: string | null) => Promise<{ entries: Array<
 // MUT-1443: likewise an Owed's bounced cheque.
 // MUT-1662: and an Owed's write-off (nothing written off is null, or 0 for the amount).
 // MUT-2307: and a payment's withholding, the same way.
-const NONE_WHEN_NULL = new Set(['paidWith', 'paymentAccountId', 'bouncedChequeId', 'writtenOffOn', 'writtenOffAt', 'writeOffReason', 'writtenOffMinor', 'withheldMinor', 'withholdingRateBp']);
+// MUT-2622: and a payment's money-in kind and payer.
+const NONE_WHEN_NULL = new Set(['paidWith', 'paymentAccountId', 'bouncedChequeId', 'writtenOffOn', 'writtenOffAt', 'writeOffReason', 'writtenOffMinor', 'withheldMinor', 'withholdingRateBp', 'moneyKind', 'payer']);
 /** Amounts whose 0 means none. */
 const NONE_WHEN_ZERO = new Set(['writtenOffMinor', 'withheldMinor']);
 

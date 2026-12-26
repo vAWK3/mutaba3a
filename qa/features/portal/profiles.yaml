@@ -89,12 +89,12 @@ features:
       - src/hosted/data/profileRules.ts
     steps:
       - Open the profile chip's sheet on a profile Basel created and shared with you
-      - Open Manage profiles and the shared profile, then its Owners
+      - Open its Business details from Business, then Team
       - Add a received income on the shared profile
     expect:
       - the profile chip's sheet marks it Co-owned, and Manage profiles reads "Business · Shared with Basel Sader"
       - the profile chip's sheet lists only the shared profile and your own personal profile, never your partner's
-      - The Owners section lists Basel Sader (Main owner) and you (You); there is no Remove, and Leave sits at its foot
+      - The Team page’s Owners list Basel Sader (Main owner) and you (You); there is no Remove, and Leave sits at its foot
       - The Personal card is disabled
       - The income drawer offers Received and the save is sent for the shared profile
   - id: co-owner-remove
@@ -104,7 +104,7 @@ features:
       - src/hosted/components/ProfileOwnersSection.tsx
       - src/hosted/components/profileApiErrors.ts
     steps:
-      - Open your shared profile's Owners
+      - Open your shared profile's Team page
       - Choose Remove on Lina's row, then Remove Lina Saleh in the confirm
     expect:
       - The creator's Owners section offers Remove and never Leave
@@ -117,7 +117,7 @@ features:
     paths:
       - src/hosted/components/ProfileOwnersSection.tsx
     steps:
-      - On the shared profile, open its Owners
+      - On the shared profile, open its Team page
       - Choose Leave, then Leave Sader & Haddad in the confirm
     expect:
       - The confirm reads "You'll lose access to Sader & Haddad. What you recorded stays." and Save is gone while it is open
@@ -171,7 +171,7 @@ features:
       - src/hosted/api/client.ts
       - src/hosted/analytics/portalAnalytics.ts
     steps:
-      - Open your shared profile's Owners
+      - Open your shared profile's Team page
       - Choose Invite a partner, type reem@studio.ps and Send invitation
       - Choose Cancel invitation on the row, then Keep
     expect:
@@ -188,7 +188,7 @@ features:
       - src/hosted/components/ProfileOwnersSection.tsx
       - src/hosted/data/ownerInvites.ts
     steps:
-      - As the main owner of a Solo profile, open its Owners
+      - As the main owner of a Solo profile, open its Team page
       - As the main owner of a Business profile, open it and invite reem@studio.ps, then omar@studio.ps
     expect:
       - The Solo profile reads "Only you own this profile." and "1 of 1 owners", with no Invite a partner
@@ -269,7 +269,7 @@ features:
       - src/hosted/data/ownerInvites.ts
     steps:
       - As the main owner, choose Hand over, then Hand over to Lina Saleh in the confirm
-      - As the co-owner asked, open the shared profile's Owners and choose Take over
+      - As the co-owner asked, open the shared profile's Team page and choose Take over
     expect:
       - The confirm reads "Lina Saleh becomes the main owner. Billing moves to Lina Saleh."
       - POST /v1/profiles/{id}/handover goes with {toUserId}; the row reads "Handover to Lina Saleh · Waiting · ends {date}" with Cancel request, and Hand over is gone

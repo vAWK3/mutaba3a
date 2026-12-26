@@ -34,7 +34,7 @@ features:
     tickets: [MUT-1577]
     steps:
       - Open Settings on a desktop-width portal
-      - Press Plan, Notifications, Privacy & data, Ways to log, About MTB3A and Help in turn
+      - Press Notifications, Privacy & data, Ways to log, About MTB3A and Help in turn
     expect:
       - Sign-in & security is open by default
       - Each group's pane shows its own rows and the pressed row is the selected one

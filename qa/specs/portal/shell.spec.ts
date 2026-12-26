@@ -39,7 +39,8 @@ const C3 = customer(2).id;
 const PLACES = ['Home', 'Waiting for you', 'Unassigned', 'Income', 'Quotes', 'Cheques', 'Expenses', 'Statements', 'Currency exchange', 'Customers', 'Suppliers', 'Reports', 'Budget', 'Projects', 'Events', 'Business'] as const;
 
 /** Account-level reads You › Account and You › App make; they name no profile. */
-const ACCOUNT_CALLS = /^\/v1\/(self-service|receipt-email)(\/|\?|$)/;
+// MUT-2617: the top bar's Conversation reads the account's threads, across profiles
+const ACCOUNT_CALLS = /^\/v1\/(self-service|receipt-email|threads)(\/|\?|$)/;
 
 function seeded() {
   return new FakeApi({

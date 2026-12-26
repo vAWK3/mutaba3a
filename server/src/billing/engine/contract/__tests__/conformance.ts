@@ -23,7 +23,9 @@ export interface EngineAdapter {
 /** `make` gives a fresh engine whose clock is at noon on `start`. Every test makes its own. */
 export function engineConformance(make: (start: string) => Promise<EngineAdapter> | EngineAdapter): void {
   const SOLO = 'mtb3a.solo';
-  const BUSINESS = 'mtb3a.business';
+  /** Two plans of one app with a trial. MTB3A's line has neither a trial nor a bigger plan. */
+  const STARTER = 'malafat.starter';
+  const PROFESSIONAL = 'malafat.professional';
   const EMPLOYEES = 'mthool.employees';
   const BASIC = 'makhzan.basic';
   const PLUS = 'makhzan.plus';
@@ -56,10 +58,10 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
   const charges = async (orgId: string, ...months: string[]): Promise<any[]> => (await Promise.all(months.map((m) => ok(e.call('GET', `${at(orgId)}/charges?month=${m}`))))).flat();
   const on = async (orgId: string, key: string): Promise<boolean> => (await ok(e.call('GET', `${at(orgId)}/entitlements`))).items.some((i: any) => i.key === key && i.on === true);
   const priceOf = async (orgId: string, line: string): Promise<number> => (await bill(orgId)).lines.find((l: any) => l.line === line).amountMinor;
-  /** An organization whose Solo line is past its trial: added on 1 January, first full month March. */
-  const pastTrial = async (accountId: string, body: object = {}) => {
+  /** An organization with a line two months old, past any trial: added on 1 January, today 10 March. */
+  const pastTrial = async (accountId: string, body: object = {}, line = SOLO) => {
     await ok(pay(org, owner.uid, accountId));
-    await ok(add(org, SOLO, body));
+    await ok(add(org, line, body));
     await e.advanceTo('2027-03-10');
   };
   /** Nobody pays twice: one row for each line and month. */
@@ -142,14 +144,14 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
       it('prorates the first part-month by days, and never charges the trial', async () => {
         const a = await account(owner.uid);
         await ok(pay(org, owner.uid, a));
-        await ok(add(org, SOLO));
+        await ok(add(org, STARTER));
         const { trialEndsOn } = (await bill(org)).lines[0];
-        expect(trialEndsOn).toBe('2027-01-30');
-        await e.advanceTo('2027-01-30');
+        expect(trialEndsOn).toBe('2027-01-14');
+        await e.advanceTo('2027-01-14');
         expect(await charges(org, '2027-01')).toEqual([]);
         await e.advanceTo('2027-02-04');
-        const price = await priceOf(org, SOLO);
-        expect(await charges(org, '2027-01', '2027-02')).toMatchObject([{ month: '2027-01', amountMinor: Math.round(price / 31) }, { month: '2027-02', amountMinor: price }]);
+        const price = await priceOf(org, STARTER);
+        expect(await charges(org, '2027-01', '2027-02')).toMatchObject([{ month: '2027-01', amountMinor: Math.round((price * 17) / 31) }, { month: '2027-02', amountMinor: price }]);
       });
 
       it('returns VAT beside every amount', async () => {
@@ -177,8 +179,8 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
 
       it('leaves a yearly line with the account that paid it until its renewal', async () => {
         const [x, y] = [await account(owner.uid), await account(owner.uid)];
-        await e.advanceTo('2027-01-30');
-        // The trial ends on 28 February, so the year is paid in March.
+        // Added on 1 March, so the year runs to the end of February.
+        await e.advanceTo('2027-03-01');
         await ok(pay(org, owner.uid, x));
         await ok(add(org, SOLO, { interval: 'year' }));
         await e.advanceTo('2027-06-15');
@@ -462,16 +464,16 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
       });
 
       it('charges the difference for a bigger plan now, and starts a smaller one at the period end', async () => {
-        await pastTrial(await account(owner.uid));
-        const solo = await priceOf(org, SOLO);
-        await ok(add(org, BUSINESS));
-        const business = await priceOf(org, BUSINESS);
+        await pastTrial(await account(owner.uid), {}, STARTER);
+        const starter = await priceOf(org, STARTER);
+        await ok(add(org, PROFESSIONAL));
+        const professional = await priceOf(org, PROFESSIONAL);
         // 22 of March's 31 days are left on the 10th.
-        expect((await charges(org, '2027-03')).find((c) => c.line === BUSINESS).amountMinor).toBe(Math.round((business * 22) / 31) - Math.round((solo * 22) / 31));
-        await ok(add(org, SOLO));
-        expect((await bill(org)).lines).toMatchObject([{ line: BUSINESS, endsAt: '2027-03-31' }, { line: SOLO, status: 'scheduled', since: '2027-04-01' }]);
+        expect((await charges(org, '2027-03')).find((c) => c.line === PROFESSIONAL).amountMinor).toBe(Math.round((professional * 22) / 31) - Math.round((starter * 22) / 31));
+        await ok(add(org, STARTER));
+        expect((await bill(org)).lines).toMatchObject([{ line: PROFESSIONAL, endsAt: '2027-03-31' }, { line: STARTER, status: 'scheduled', since: '2027-04-01' }]);
         await e.advanceTo('2027-04-04');
-        expect(await charges(org, '2027-04')).toMatchObject([{ line: SOLO, amountMinor: solo }]);
+        expect(await charges(org, '2027-04')).toMatchObject([{ line: STARTER, amountMinor: starter }]);
       });
 
       it('has at most one Makhzan plan: a bigger one works at once, a smaller one from the period end', async () => {
@@ -568,10 +570,10 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
       it('says what adding a line costs first, and changes nothing', async () => {
         await ok(pay(org, owner.uid, await account(owner.uid)));
         const before = await bill(org);
-        const seen = await ok(e.call('POST', `${at(org)}/lines/${SOLO}/preview`, { uid: owner.uid, body: {} }));
-        expect(seen).toMatchObject({ chargedOn: '2027-01-31', nextFull: { on: '2027-02-04' } });
+        const seen = await ok(e.call('POST', `${at(org)}/lines/${STARTER}/preview`, { uid: owner.uid, body: {} }));
+        expect(seen).toMatchObject({ chargedOn: '2027-01-15', nextFull: { on: '2027-02-04' } });
         expect(await bill(org)).toEqual(before);
-        await ok(add(org, SOLO));
+        await ok(add(org, STARTER));
         await e.advanceTo('2027-02-04');
         expect(await charges(org, '2027-01', '2027-02')).toMatchObject([{ amountMinor: seen.amountMinor }, { amountMinor: seen.nextFull.amountMinor }]);
       });
@@ -674,7 +676,7 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         const s = await bill(org);
         expect(s.lines[0].taxMinor).toBeGreaterThan(0);
         for (const m of [s.lines[0], s.nextCharge]) summed(m);
-        const p = await ok(e.call('POST', `${at(org)}/lines/${BUSINESS}/preview`, { uid: owner.uid, body: {} }));
+        const p = await ok(e.call('POST', `${at(org)}/lines/${BASIC}/preview`, { uid: owner.uid, body: {} }));
         for (const m of [p, p.nextFull]) summed(m);
         const month = await charged(a, owner.uid, '2027-03');
         for (const m of [month, ...month.items]) summed(m);
@@ -716,7 +718,7 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
 
       it('previews a change of payer with the answer the change then gives, and changes nothing', async () => {
         const [x, y] = [await account(owner.uid), await account(owner.uid, 'ILS', null)];
-        await e.advanceTo('2027-01-30');
+        await e.advanceTo('2027-03-01');
         await ok(pay(org, owner.uid, x));
         await ok(add(org, SOLO, { interval: 'year' }));
         await e.advanceTo('2027-06-15');

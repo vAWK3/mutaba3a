@@ -127,6 +127,9 @@ import { compareForOperatorList, isAfterOperatorCursor, matchesOperatorQuery } f
 import { subscriptionChangeAudit, subscriptionChanged } from './billing-audit.js';
 import { isDueForPurge } from '../accounts/closure.js';
 import { decidePurge, purgeAuditRows, type PurgeCandidate } from '../accounts/purge-plan.js';
+import { closeOutState, decideSuiteClosure, footprintOf, type SuiteClosure } from '../billing/engine/closure.js';
+import { dayOf } from '../billing/engine/contract/calendar.js';
+import type { MemoryEngineStore } from '../billing/engine/store.js';
 import { isLiveGrant } from '../accountants/grants.js';
 import { ACCOUNTANT_REQUEST_RESEND_GAP_MS, afterCursor, byNewest, isLiveRequest, requestRetryAfterSeconds } from '../accountants/requests.js';
 import type {
@@ -632,6 +635,8 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** MUT-2571: the plans organizations have by their own line; null, as with BILLING_ENGINE off, adds no fact. */
   organizationLines: ((organizationIds: readonly string[]) => Promise<OrganizationLineFact[]>) | null = null;
+  /** MUT-2653: the engine's records, for the account closure and purge; null, as with BILLING_ENGINE off. */
+  billingEngine: MemoryEngineStore | null = null;
 
   /** MUT-733: turns PAID_HARD_CAPS on or off for this store. */
   setPaidHardCaps(on: boolean): void {
@@ -1333,6 +1338,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (this.revokeOAuthGrantsOf(u.id, 'password_changed', input.at) > 0) this.pushEvents(input.agentGrantAudit ?? [], input.at);
       return { ...u };
     },
+    billingPayerHoldsOf: async (userId, at) => this.suiteClosureOf(userId, at)?.blockers ?? [],
     requestClosure: async (input) => {
       const u = this.people.get(input.userId);
       if (!u) return null;
@@ -10524,10 +10530,17 @@ export class MemoryLedgerStore implements LedgerStore {
       u.closure = { ...u.closure, purgeStartedAt: u.closure.purgeStartedAt ?? at, purgeLastTriedAt: at };
       return { ...u };
     },
-    planOf: async (userId) => {
+    planOf: async (userId, at = new Date()) => {
       const u = this.people.get(userId);
       if (!u) return null;
-      return { userId, ...this.purgeDecisionFor(userId), stripeCustomerIds: [...this.billingAccounts.values()].filter((a) => a.userId === userId).map((a) => a.stripeCustomerId) };
+      const suite = this.suiteClosureOf(userId, at);
+      return {
+        userId,
+        ...this.purgeDecisionFor(userId),
+        stripeCustomerIds: [...[...this.billingAccounts.values()].filter((a) => a.userId === userId).map((a) => a.stripeCustomerId), ...(suite?.stripeCustomerIds ?? [])],
+        billingWaits: suite?.waits === true,
+        sharedBillingAccountIds: suite?.shared ?? [],
+      };
     },
     purge: async (userId, at) => {
       const u = this.people.get(userId);
@@ -10535,6 +10548,10 @@ export class MemoryLedgerStore implements LedgerStore {
       const decision = this.purgeDecisionFor(userId);
       // R18: never with other people's work in it; nothing is written.
       if (decision.blockedProfileIds.length > 0) throw new StateConflict('account', 'PROFILE_HAS_MEMBERS');
+      // MUT-2653 (ADR-797): the engine's records, while their Identity link is still there.
+      const suite = this.suiteClosureOf(userId, at);
+      if (suite?.waits) throw new StateConflict('account', 'BILLING_PAYER');
+      if (suite) this.billingEngine!.amend((s, payments) => closeOutState(s, payments, suite, decision.deleteProfileIds, dayOf(at)));
       const deleted = new Set(decision.deleteProfileIds);
       // MUT-834: the handover's own writes (its audit is the purge's tombstone set, reason account_deleted).
       for (const { organizationId, toUserId } of decision.transfers) this.applyHandOver({ organizationId, fromUserId: userId, toUserId, at, keepFrom: false });
@@ -10730,6 +10747,13 @@ export class MemoryLedgerStore implements LedgerStore {
   }
 
   /** MUT-333: the shared rule (accounts/purge-plan.ts) over this store's own rows. */
+  private suiteClosureOf(userId: string, at: Date): SuiteClosure | null {
+    const user = this.people.get(userId);
+    if (!user || !this.billingEngine) return null;
+    const uid = [...this.identityLinks.values()].find((r) => r.userId === userId)?.uid ?? null;
+    return this.billingEngine.amend((s, payments) => decideSuiteClosure(footprintOf(s, payments, { uid, email: user.emailVerifiedAt ? user.email : null }), dayOf(at)));
+  }
+
   private purgeDecisionFor(userId: string) {
     const ids = new Set([...this.members.values()].filter((m) => m.userId === userId).map((m) => m.organizationId));
     for (const o of this.orgs.values()) if (o.ownerUserId === userId || o.personalOwnerUserId === userId) ids.add(o.id);

@@ -24,7 +24,7 @@ const quoteLabel = (v: Vars) => `\u2066${documentNumberLabel('QUOTE', v.number ?
 function paperLine(locale: 'ar' | 'en' | 'he', v: Vars): string {
   const label = PAPER_KINDS[v.kind ?? -1]?.labels[locale] ?? { ar: 'مستند المصلحة', en: 'A business paper', he: 'מסמך עסקי' }[locale];
   const days = v.days ?? 0;
-  if (locale === 'ar') return days <= 0 ? `انتهت صلاحية ${label}` : `تنتهي صلاحية ${label} خلال ${days} ${days >= 3 && days <= 10 ? 'أيام' : 'يومًا'}`;
+  if (locale === 'ar') return days <= 0 ? `انتهت صلاحية ${label}` : `تنتهي صلاحية ${label} خلال ${days === 1 ? 'يوم واحد' : days === 2 ? 'يومين' : `${days} ${days <= 10 ? 'أيام' : 'يومًا'}`}`;
   if (locale === 'he') return days <= 0 ? `התוקף של ${label} פג` : `התוקף של ${label} יפוג בעוד ${days} ימים`;
   return days <= 0 ? `${label} has expired` : `${label} expires in ${days} days`;
 }
@@ -90,7 +90,7 @@ function invoicesArrivedLine(locale: UserLocale, n: number): string {
 /** MUT-1215: `days` is the days left (the Jerusalem calendar); 1 or less says "tomorrow". Dates and counts only, no amount. */
 function pilotEndCopy(locale: UserLocale, days: number): PushCopy {
   const n = Math.max(1, Math.trunc(days));
-  if (locale === 'ar') return { title: AR_TITLE, body: n === 1 ? 'تنتهي تجربتك غدًا' : n === 2 ? 'تنتهي تجربتك بعد يومين' : `تنتهي تجربتك بعد ${n} أيام` };
+  if (locale === 'ar') return { title: AR_TITLE, body: n === 1 ? 'تنتهي تجربتك غدًا' : n === 2 ? 'تنتهي تجربتك بعد يومين' : `تنتهي تجربتك بعد ${n} ${n <= 10 ? 'أيام' : 'يومًا'}` };
   if (locale === 'he') return { title: HE_TITLE, body: n === 1 ? 'הפיילוט שלך מסתיים מחר' : n === 2 ? 'הפיילוט שלך מסתיים בעוד יומיים' : `הפיילוט שלך מסתיים בעוד ${n} ימים` };
   return { title: EN_TITLE, body: n === 1 ? 'Your pilot ends tomorrow' : `Your pilot ends in ${n} days` };
 }
@@ -98,7 +98,7 @@ function pilotEndCopy(locale: UserLocale, days: number): PushCopy {
 /** MUT-1355 (ADR-469): the accountant's after-pilot trial: days before its last day, or 0 once it ended (now on Starter). */
 function accountantTrialCopy(locale: UserLocale, days: number): PushCopy {
   const n = Math.max(0, Math.trunc(days));
-  if (locale === 'ar') return { title: AR_TITLE, body: n === 0 ? 'انتهت تجربتك المجانية · أنت على برنامج البداية' : n === 1 ? 'تنتهي تجربتك المجانية غدًا' : n === 2 ? 'تنتهي تجربتك المجانية بعد يومين' : `تنتهي تجربتك المجانية بعد ${n} أيام` };
+  if (locale === 'ar') return { title: AR_TITLE, body: n === 0 ? 'انتهت تجربتك المجانية · أنت على برنامج البداية' : n === 1 ? 'تنتهي تجربتك المجانية غدًا' : n === 2 ? 'تنتهي تجربتك المجانية بعد يومين' : `تنتهي تجربتك المجانية بعد ${n} ${n <= 10 ? 'أيام' : 'يومًا'}` };
   if (locale === 'he') return { title: HE_TITLE, body: n === 0 ? 'הניסיון החינמי הסתיים · החשבון במסלול התחלה' : n === 1 ? 'הניסיון החינמי מסתיים מחר' : n === 2 ? 'הניסיון החינמי מסתיים בעוד יומיים' : `הניסיון החינמי מסתיים בעוד ${n} ימים` };
   return { title: EN_TITLE, body: n === 0 ? "Your free trial ended · You're on Starter" : n === 1 ? 'Your free trial ends tomorrow' : `Your free trial ends in ${n} days` };
 }

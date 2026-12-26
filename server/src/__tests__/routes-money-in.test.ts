@@ -214,16 +214,21 @@ describe('a payslip', () => {
   it('is attached by the person, on their own entry only, and hidden from another reader of the You', async () => {
     const storage = new MemoryAttachmentStorage();
     const w = await world({ attachments: storage, attachmentScan: true });
-    const made = await w.receive({ moneyKind: 'SALARY' });
+    // No kind on the entry: a payslip is the person's alone either way.
+    const made = await w.receive();
     const body = { filename: 'payslip-12.pdf', mimeType: 'application/pdf', sizeBytes: 4 };
     const started = await w.ok('POST', `/v1/income/${made.id}/payslip`, body);
     expect(started.attachment).toMatchObject({ paymentId: made.id, status: 'PENDING_UPLOAD' });
+    storage.put(`org/${w.lina.personalId}/${started.attachment.id}`, { sizeBytes: 4, contentType: 'application/pdf' }, new TextEncoder().encode('%PDF'));
+    expect(await w.ok('POST', `/v1/income/${made.id}/payslip/${started.attachment.id}/complete`)).toMatchObject({ status: 'READY' });
     const list = async (send: (m: string, p: string) => Promise<Response>) => (await read(await send('GET', `/v1/attachments?paymentId=${made.id}`))).items;
     const omar: Person = await person(w.h, { displayName: 'Omar' });
     expect((await w.as(omar.on(omar.personalId))('POST', `/v1/income/${made.id}/payslip`, body)).status).toBe(404);
     await w.h.store.memberships.grant(omar.userId, w.lina.personalId, w.h.now());
     const theirs = w.as(omar.on(w.lina.personalId));
     expect(await list(theirs)).toEqual([]);
+    expect((await read(await theirs('GET', '/v1/attachments'))).items).toEqual([]);
+    expect((await list(w.you)).map((f: Loose) => f.id)).toEqual([started.attachment.id]);
     expect((await theirs('GET', `/v1/attachments/${started.attachment.id}/download`)).status).toBe(404);
   });
 });

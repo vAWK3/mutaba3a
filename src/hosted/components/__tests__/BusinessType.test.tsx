@@ -145,10 +145,9 @@ describe('Business details (AC 2)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Show' }));
     expect(await within(dialog).findByText('123456782')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Edit Name' }));
-    const save = within(dialog).getByRole('button', { name: 'Save' });
-    expect(save).toBeDisabled();
+    expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull();
     await user.type(within(dialog).getByLabelText('Trade name'), 'Safa');
-    await user.click(save);
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(calls(api.calls, 'PUT', `/v1/profiles/${SHOP}/tax-identity`)).toHaveLength(1));
     const put = calls(api.calls, 'PUT', `/v1/profiles/${SHOP}/tax-identity`)[0]!;
     expect(put.body).toEqual({ tradeName: 'Safa' });
@@ -166,7 +165,7 @@ describe('Business details (AC 2)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Edit Business type' }));
     const select = within(dialog).getByLabelText('Line of business');
     expect(select).toHaveValue('SERVICES');
-    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull();
     await user.selectOptions(select, 'LIBERAL_PROFESSION');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(calls(api.calls, 'PUT', `/v1/profiles/${SHOP}/tax-identity`)).toHaveLength(1));

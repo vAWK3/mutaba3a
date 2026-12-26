@@ -213,13 +213,14 @@ function Pane({ section, work, edited, search, invoicingOwnSection }: { section:
 /** MUT-2617: everything that says who this business is, on one page: name and currency, the fiscal year, tax details, ways to pay. */
 function DetailsSection({ edited }: { edited: HostedProfile }) {
   const me = useMe();
+  const [nameUnsaved, setNameUnsaved] = useState(false);
   return (
     <>
-      <DetailsPane edited={edited} quietFooter={showsTaxDetails(me, edited)} />
+      <DetailsPane edited={edited} quietFooter={showsTaxDetails(me, edited)} onDirtyChange={setNameUnsaved} />
       <FiscalYearRow profile={edited} />
       {showsTaxDetails(me, edited) && (
         <>
-          <BusinessDetailsPane profileId={edited.id} />
+          <BusinessDetailsPane profileId={edited.id} otherUnsaved={nameUnsaved} />
           <WaysToPayRow profile={edited} />
         </>
       )}
@@ -229,7 +230,7 @@ function DetailsSection({ edited }: { edited: HostedProfile }) {
 }
 
 /** Details: the edit form for a profile the person may edit (or read-only for a Malafat-synced firm they own); facts otherwise. */
-function DetailsPane({ edited, quietFooter }: { edited: HostedProfile; quietFooter: boolean }) {
+function DetailsPane({ edited, quietFooter, onDirtyChange }: { edited: HostedProfile; quietFooter: boolean; onDirtyChange: (dirty: boolean) => void }) {
   const t = useT();
   const showToast = useToast();
   const [round, setRound] = useState(0);
@@ -276,6 +277,7 @@ function DetailsPane({ edited, quietFooter }: { edited: HostedProfile; quietFoot
         key={`${edited.id}:${round}`}
         profile={edited}
         quietFooter={quietFooter}
+        onDirtyChange={onDirtyChange}
         onSaved={(result) => {
           setBanner(null);
           const count = result.typeChange?.uncategorizedExpenses ?? 0;

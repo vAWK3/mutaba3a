@@ -4,8 +4,44 @@
 - Mirror: removes only rows MTB3A put there; reports `kept` and `unsure`. New table `business_teams` (migration `20261226140000_bar46_business_teams`, additive).
 - Mirror, owners: ready to read `firmOwnerUserId` (MUT-2651), though firms nobody created are not mirrored yet. A business the mirror can't copy because its owner changed or linked their account is counted (`ownerChanged`, `ownerLinked`), listed (`ownerStuck`) and alerted (`team_mirror_owner_changed`).
 - Added: `team:copy-back` (dry run by default), `TEAM_ACCESS` (a removed person is refused within a minute, on every kind of session), `POST /v1/team/invites/{id}/accept`, Terraform variables `team_confirm`, `identity_return_url`, `team_profile_list`, `team_access`.
-- API 1.633.0-bar46. Analytics 2.300.0 `team_invite_accepted` (API only). No switch is on. No screen, no QA flow. Steps in `before-release.md`.
+- API 1.635.0-bar46. Analytics 2.300.0 `team_invite_accepted` (API only). No switch is on. No screen, no QA flow. Steps in `before-release.md`.
 - Files: server/src/{identity/**,scripts/team-backfill/**,routes/{team-confirm,team-reconcile,identity-sign-in}.ts,repositories/**,app.ts,config.ts,index.ts,firm.ts}, server/infrastructure/terraform/**.
+
+## 2026-12-26 - The receipts address is back under an empty Check list (MUT-2670)
+- Why: since To review moved to Waiting for you, the address MUT-1077 put under "Nothing to review" could not be reached.
+- Changed: Waiting for you › Check, when empty, shows the address with Copy to a paid person; so does the empty To review page where the sidebar is off. No new words.
+- Files: src/hosted/pages/{waiting/WaitingPage,review/ReviewPage}.tsx, components/ReceiptEmailEmptyAddress.tsx, tests, qa/.
+
+## 2026-12-26 - Closing an account reaches the billing engine's records (MUT-2653)
+- Why: the ten `suite_*` tables kept a closed account's email and bill-to; the purge-catalog test was red on purpose (Basel, "billing A": delete the person on closure, keep bills, a paying account is handed over first). ADR-797.
+- Changed: `POST /v1/me/closure` answers `ACCOUNT_CLOSE_BLOCKED` with `details.billingAccounts` while a billing account of theirs pays for MTB3A with no end arranged; the purge waits (`billing-payer`) while a stopped one still runs or a card payment is unfinished; then their billing accounts are anonymized (with bills) or deleted, invites, requests, person rows, stored commands and replayed answers go. Bills stay. API 1.634.0-mut2653; the portal names the account. No migration.
+- Open: a billing account that also serves another app is kept whole until Basel decides.
+- Files: server/src/billing/engine/closure{,-prisma}.ts, repositories/{ports,memory,prisma}.ts, accounts/purge-run.ts, routes/account-closure.ts, src/hosted/components/CloseAccountDrawer.tsx.
+
+## 2026-12-26 - Business details: one Save (MUT-2669)
+- Why: renaming a business showed two Cancel/Save pairs, the second under tax details nobody had touched.
+- Changed: on the settings page the tax details' Cancel and Save show only once something there changed. A legal name only offered from the profile name doesn't add a second Save while the name form is unsaved. The drawer is unchanged.
+- Files: src/hosted/{components/{BusinessDetailsDrawer,ProfileEditForm,TaxIdentityForm}.tsx,pages/profile/ProfilePage.tsx}, tests, qa/.
+
+## 2026-12-26 - Close account opens with the date alone (MUT-2654)
+- Why: a sole partner's Malafat firm is kept, so "the profiles you own are deleted" was not always true (Basel, inbox mut-2654-1226021134, option A).
+- Changed: the portal's `hosted.closeAccount.lead` in ar, en and he. What is deleted and what stays are listed below it, unchanged. The closing mail says something else and is unchanged.
+- Files: src/hosted/i18n/{ar,en,he}.json.
+
+## 2026-12-26 - A Malafat firm with "MTB3A owns the money" on can write again (MUT-2667)
+- Why: the lapse gate took "Malafat connected" from `writerOfRecord`, which the switch (MUT-1899) turns null, so a connected firm nothing else covered got 402 while `/v1/me` said active.
+- Changed: every profile gate reads the Malafat connection itself. Only connected firms with the switch on change.
+- Files: server/src/auth/billing-gate.ts, server/src/__tests__/malafat-money-owner.test.ts.
+
+## 2026-12-26 - Arabic pass: the meaning, grammar and formality rows (MUT-2615)
+- Why: Basel approved the `language` class of the before/after list for this release. The other classes stay open.
+- Changed: Arabic only, portal and server strings; two guide leads with their generated copies and the phone bundle pin; tests and QA literals that pinned the old words. Three period titles keep their old wording: the approved one is over the 40-character title limit.
+- Files: src/hosted/i18n/**/ar.json, server/src/{email,push,billing,weekly-guide}/, src/content/guides/, tests, qa/.
+
+## 2026-12-26 - Nav sprint: red tests closed before the release (MUT-2663)
+- Why: the sprint built with targeted checks only; the full pass found tests red on main.
+- Changed: the focus ring shows again on the Business page's room rows (MUT-2617, a real fault). The rest were tests behind what shipped (records format fingerprint and round-trip, profile sheet, the bell's receipt contract, records export parity). ADR-791, 794 and 796 got their Status line; decision index regenerated.
+- Files: src/hosted/pages/business/business.css, tests under src/hosted/ and server/src/repositories/__tests__/, .claude/DECISIONS.md.
 
 ## 2026-12-26 - Money in on You: the portal (MUT-2622)
 - Why: the server part had no screen; alternative A (the Money in page) was picked.

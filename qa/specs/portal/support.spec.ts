@@ -45,7 +45,7 @@ test('Ask from You › Help, pick Money looks wrong, send, and see the reply-by 
   await step('Press Ask for help', async () => {
     await page.getByRole('button', { name: 'اطلب المساعدة' }).click();
     await expect(askDialog(page)).toBeVisible();
-    await expect(askDialog(page).locator('.hp-support-topic')).toHaveText(['الدخول للحساب', 'مبالغ لا تبدو صحيحة', 'سلطة الضرائب', 'أمان الحساب', 'كيف أعمل…', 'الاشتراك والدفع', 'فكرة أو اقتراح', 'شيء آخر']);
+    await expect(askDialog(page).locator('.hp-support-topic')).toHaveText(['الدخول للحساب', 'مبالغ لا تبدو صحيحة', 'سلطة الضرائب', 'أمان الحساب', 'كيف يمكنني…', 'الاشتراك والدفع', 'فكرة أو اقتراح', 'شيء آخر']);
   });
 
   await step('Choose Money looks wrong', async () => {
@@ -113,7 +113,7 @@ test('A guide’s Need help? opens Ask with How do I… chosen, and Back returns
   await step('Press Need help?', async () => {
     await page.getByRole('dialog').getByRole('button', { name: 'تحتاج مساعدة؟' }).click();
     await expect(askDialog(page)).toBeVisible();
-    await expect(askDialog(page).locator('.hp-support-chip')).toHaveText('كيف أعمل…');
+    await expect(askDialog(page).locator('.hp-support-chip')).toHaveText('كيف يمكنني…');
     await expect(askDialog(page).getByText('مرفق: الدليل والشاشة والخطة ورقم الإصدار')).toBeVisible();
   });
 

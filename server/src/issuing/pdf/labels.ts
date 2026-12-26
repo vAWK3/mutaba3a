@@ -234,7 +234,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     transfer: { heading: 'بيانات التحويل البنكي', bank: 'البنك', branch: 'الفرع', account: 'رقم الحساب', holder: 'اسم صاحب الحساب', iban: 'IBAN' },
     cheque: { number: 'رقم الشيك', maturityOn: 'تاريخ الاستحقاق' },
     method: { CASH: 'نقدًا', BANK: 'تحويل بنكي', CARD: 'بطاقة ائتمان', CHEQUE: 'شيك', OTHER: 'أخرى' },
-    cardDeal: { heading: 'نوع العملية', types: { REGULAR: 'عادية', INSTALLMENTS: 'دفعات', CREDIT: 'كريديت', DEFERRED: 'خصم مؤجل', OTHER: 'أخرى' }, installments: (n) => `${n} دفعات` },
+    cardDeal: { heading: 'نوع العملية', types: { REGULAR: 'عادية', INSTALLMENTS: 'دفعات', CREDIT: 'كريديت', DEFERRED: 'خصم مؤجل', OTHER: 'أخرى' }, installments: (n) => `${n} ${n <= 10 ? 'دفعات' : 'دفعة'}` },
     tendered: 'المبلغ المدفوع نقدًا',
     change: 'الباقي',
     reference: 'المرجع',

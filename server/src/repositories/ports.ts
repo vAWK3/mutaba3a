@@ -2804,6 +2804,11 @@ export interface UserRepository {
    */
   requestClosure(input: RequestClosureInput): Promise<UserRecord | null>;
   /**
+   * MUT-2653 (ADR-797): the person's billing accounts that pay for an MTB3A line with no end arranged, which refuse a
+   * closure until handed over or stopped. None while BILLING_ENGINE is off.
+   */
+  billingPayerHoldsOf(userId: string, at: Date): Promise<Array<{ id: string; name: string }>>;
+  /**
    * MUT-333: "Keep my account". Clears the closure and appends `audit`, under the user-row lock, only while the
    * deadline is still ahead and the hard delete hasn't claimed the account (R1, R2). Null otherwise (not closing, too
    * late, or claimed): nothing written. Returns the closure that ended, so the caller can turn its subscriptions back on.
@@ -4206,6 +4211,10 @@ export interface PurgePlan extends PurgeDecision {
   userId: string;
   /** The Stripe customers the mirror links to this person (the run also looks for others by metadata, R5). */
   stripeCustomerIds: string[];
+  /** MUT-2653: a billing account of theirs still pays, or a card payment of theirs isn't finished: the purge waits. */
+  billingWaits: boolean;
+  /** MUT-2653: billing accounts kept whole because they serve another app too (open decision). */
+  sharedBillingAccountIds: string[];
 }
 
 /** What a purge did. */
@@ -4225,7 +4234,7 @@ export interface AccountPurgeRepository {
    */
   claim(userId: string, at: Date): Promise<UserRecord | null>;
   /** The decision the purge would take now, without writing. Null for an unknown user. */
-  planOf(userId: string): Promise<PurgePlan | null>;
+  planOf(userId: string, at?: Date): Promise<PurgePlan | null>;
   /**
    * The hard delete, in one transaction under the user-row lock: transfers (D6), anonymizes (D7), scrubs and
    * tombstones the audit (D8, R3), deletes the person's profiles and every row naming them, queues the deleted
