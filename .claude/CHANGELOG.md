@@ -1,3 +1,8 @@
+## 2026-12-26 - Nav sprint: red tests closed before the release (MUT-2663)
+- Why: the sprint built with targeted checks only; the full pass found tests red on main.
+- Changed: the focus ring shows again on the Business page's room rows (MUT-2617, a real fault). The rest were tests behind what shipped (records format fingerprint and round-trip, profile sheet, the bell's receipt contract, records export parity). ADR-791, 794 and 796 got their Status line; decision index regenerated.
+- Files: src/hosted/pages/business/business.css, tests under src/hosted/ and server/src/repositories/__tests__/, .claude/DECISIONS.md.
+
 ## 2026-12-26 - Money in on You: the portal (MUT-2622)
 - Why: the server part had no screen; alternative A (the Money in page) was picked.
 - Changed: with `money_in`, You's `/owed` is Money in (questions per month, kind chips, this month's regular amounts), its add drawer asks the kind, the entry drawer changes it and takes a payslip, and due questions also show in Waiting for you and on You's Home. Without the feature nothing changes.
