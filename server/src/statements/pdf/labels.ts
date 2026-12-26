@@ -98,7 +98,7 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
     page: (n, of) => `صفحة ${n} من ${of}`,
     charge: EXPORT_TERMS.ar.accountsReceivable,
     installment: (position, of) => `دفعة ${position} من ${of}`,
-    retainer: (month) => `اشتراك شهري · ${month}`,
+    retainer: (month) => `أتعاب شهرية · ${month}`,
     contingencyFee: 'أتعاب نجاح',
     credit: EXPORT_TERMS.ar.creditNote,
     payment: EXPORT_TERMS.ar.cashReceipts,

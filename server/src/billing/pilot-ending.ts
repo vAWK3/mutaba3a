@@ -66,8 +66,8 @@ export function pilotEndingMessage(input: { locale: UserLocale; displayName: str
   const tx = recap?.transactions ?? 0;
   const alloc = recap?.allocationNumbers ?? 0;
   if (locale === 'ar') {
-    const done = tx > 0 || alloc > 0 ? ` سجّلت ${[tx > 0 ? `${tx} حركة` : '', alloc > 0 ? `${alloc} رقم تخصيص` : ''].filter(Boolean).join(' و')}.` : '';
-    return state === 'grace' ? `مرحبًا ${first}، انتهت تجربة متابعة، والبداية من ${date}.${done} ${input.link}` : `مرحبًا ${first}، تنتهي تجربة متابعة يوم ${date}.${done} ${input.link}`;
+    const done = tx > 0 || alloc > 0 ? ` سجّلت ${[tx > 0 ? `الحركات: ${tx}` : '', alloc > 0 ? `أرقام التخصيص: ${alloc}` : ''].filter(Boolean).join(' و')}.` : '';
+    return state === 'grace' ? `مرحبًا ${first}، انتهت تجربة متابعة، ويبدأ برنامج البداية في ${date}.${done} ${input.link}` : `مرحبًا ${first}، تنتهي تجربة متابعة يوم ${date}.${done} ${input.link}`;
   }
   if (locale === 'he') {
     const done = tx > 0 || alloc > 0 ? ` רשמת ${[tx > 0 ? `${tx} תנועות` : '', alloc > 0 ? `${alloc} מספרי הקצאה` : ''].filter(Boolean).join(' ו-')}.` : '';

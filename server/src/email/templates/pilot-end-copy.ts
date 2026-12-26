@@ -34,10 +34,10 @@ function plural(locale: UserLocale, n: number, forms: { en: [string, string]; ar
 export function savedTime(minutes: number, locale: UserLocale): string {
   const hours = Math.floor(minutes / 60);
   if (hours >= 1) {
-    const h = plural(locale, hours, { en: ['1 hour', 'hours'], ar: ['ساعة', 'ساعتان', 'ساعات', 'ساعة'], he: ['שעה', 'שעתיים', 'שעות'] });
+    const h = plural(locale, hours, { en: ['1 hour', 'hours'], ar: ['ساعة', 'ساعتين', 'ساعات', 'ساعة'], he: ['שעה', 'שעתיים', 'שעות'] });
     return locale === 'ar' ? `نحو ${h}` : locale === 'he' ? `כ${hours <= 2 ? '' : '-'}${h}` : `about ${h}`;
   }
-  const m = plural(locale, minutes, { en: ['1 minute', 'minutes'], ar: ['دقيقة', 'دقيقتان', 'دقائق', 'دقيقة'], he: ['דקה', 'שתי דקות', 'דקות'] });
+  const m = plural(locale, minutes, { en: ['1 minute', 'minutes'], ar: ['دقيقة', 'دقيقتين', 'دقائق', 'دقيقة'], he: ['דקה', 'שתי דקות', 'דקות'] });
   return locale === 'ar' ? `نحو ${m}` : locale === 'he' ? `כ-${m}` : `about ${m}`;
 }
 
@@ -94,10 +94,10 @@ function wordsFor(stage: PilotEndStage, v: PilotEndMailVars, locale: UserLocale)
     case 'ar':
       return {
         d30: { subject: `تنتهي تجربتك يوم ${ends}`, lead: `تنتهي تجربتك يوم ${ends}.`, line: 'ثم برنامج البداية مجانًا.' },
-        d14: { subject: tx > 0 ? `بقي 14 يومًا · ${tx} حركة حتى الآن` : 'بقي 14 يومًا على نهاية تجربتك', lead: `تنتهي تجربتك يوم ${ends}.`, line: null },
+        d14: { subject: tx > 0 ? `بقي 14 يومًا · الحركات حتى الآن: ${tx}` : 'بقي 14 يومًا على نهاية تجربتك', lead: `تنتهي تجربتك يوم ${ends}.`, line: null },
         d7: { subject: 'بقيت 7 أيام على نهاية تجربتك', lead: `تنتهي تجربتك يوم ${ends}.`, line: offer },
         d1: { subject: 'تنتهي تجربتك غدًا', lead: `تنتهي تجربتك غدًا، يوم ${ends}.`, line: offer },
-        end: { subject: 'تنتهي تجربتك اليوم', lead: `تنتهي تجربتك اليوم، يوم ${ends}.`, line: `يبقى برنامج ${plan} حتى ${tierUntil}. البداية من ${starterFrom}.` },
+        end: { subject: 'تنتهي تجربتك اليوم', lead: `تنتهي تجربتك اليوم، يوم ${ends}.`, line: `يبقى برنامج ${plan} حتى ${tierUntil}. برنامج البداية من ${starterFrom}.` },
         'grace-over': { subject: 'أنت الآن على برنامج البداية', lead: 'انتهت تجربتك، وأنت الآن على برنامج البداية.', line: 'لن يُحذف أي شيء.' },
       }[stage];
     case 'he':

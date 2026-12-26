@@ -457,7 +457,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'account-exists': { en: 'You already have an MTB3A account', ar: 'لديك حساب في متابعة بالفعل' },
   'reset-password': { en: 'Set a new MTB3A password', ar: 'عيّن كلمة مرور جديدة لحسابك في متابعة' },
   'finish-setup': { en: 'Finish setting up your MTB3A account', ar: 'أكمل إعداد حسابك في متابعة' },
-  'password-changed': { en: 'Your MTB3A password was changed', ar: 'تم تغيير كلمة مرور حسابك في متابعة' },
+  'password-changed': { en: 'Your MTB3A password was changed', ar: 'تغيّرت كلمة مرور حسابك في متابعة' },
   'account-under-review': { en: "We're reviewing your MTB3A account", ar: 'نراجع حسابك في متابعة' },
   'account-ready': { en: 'Your MTB3A account is ready', ar: 'حسابك في متابعة جاهز' },
   welcome: { en: 'Welcome to MTB3A', ar: 'أهلًا بك في متابعة' },
@@ -477,14 +477,14 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'comeback-offer': { en: 'Come back to MTB3A for ₪9 your first month', ar: 'عُد إلى متابعة بـ \u2068₪9\u2069 لشهرك الأول' },
   'accountant-invite': { en: 'Basel Sader shared “Sader Studio” with you on MTB3A', ar: 'Basel Sader يشاركك ملف «Sader Studio» في متابعة' },
   'firm-invite': { en: 'Rana Saleh invited you to “Saleh & Co” on MTB3A', ar: 'Rana Saleh يدعوك إلى «Saleh & Co» في متابعة' },
-  'owner-invite': { en: 'Basel Sader invited you to Sader Studio on MTB3A', ar: 'دعاك Basel Sader إلى «Sader Studio» على متابعة' },
+  'owner-invite': { en: 'Basel Sader invited you to Sader Studio on MTB3A', ar: 'دعاك Basel Sader إلى «Sader Studio» في متابعة' },
   'owner-invite-accepted': { en: 'Lina Haddad joined Sader Studio', ar: 'انضم Lina Haddad إلى «Sader Studio»' },
   'owner-handover': { en: 'Basel Sader asks you to take over Sader Studio', ar: 'يطلب Basel Sader نقل ملكية «Sader Studio» إليك' },
   'owner-handed-over': { en: 'Lina Haddad is now the main owner of Sader Studio', ar: 'أصبح Lina Haddad المالك الرئيسي لـ «Sader Studio»' },
   'sign-in-code': { en: '482913 is your MTB3A sign-in code', ar: 'رمز تسجيل الدخول إلى متابعة: 482913' },
   'monthly-summary': { en: 'Your November in MTB3A', ar: 'تشرين الثاني في متابعة' },
   'two-factor-code': { en: '482913 is your MTB3A two-step code', ar: 'رمز التحقق بخطوتين في متابعة: 482913' },
-  'two-factor-changed': { en: 'Two-step sign-in is on for your MTB3A account', ar: 'تم تفعيل التحقق بخطوتين لحسابك في متابعة' },
+  'two-factor-changed': { en: 'Two-step sign-in is on for your MTB3A account', ar: 'فُعّل التحقق بخطوتين لحسابك في متابعة' },
   'security-alert': { en: 'New sign-in to your MTB3A account', ar: 'تسجيل دخول جديد إلى حسابك في متابعة' },
   'tax-authority-reconnect': { en: 'Your MTB3A connection to the Tax Authority ends within 6 days', ar: 'ينتهي ربط متابعة بسلطة الضرائب خلال 6 أيام' },
   'form101-decision': { en: 'Studio Haddad: your Form 101 for 2027 was accepted', ar: 'Studio Haddad: نموذج 101 لسنة 2027 قُبل' },
@@ -503,7 +503,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'receipt-sender-verify': { en: 'Confirm basel@studio.example for MTB3A receipts', ar: 'أكِّد basel@studio.example لإيصالات متابعة' },
   // MUT-1104: with the sample's dates (Sunday 28 February 2027) and recap.
   'pilot-end-d30': { en: 'Your pilot ends Sunday, February 28, 2027', ar: 'تنتهي تجربتك يوم الأحد، 28 شباط 2027' },
-  'pilot-end-d14': { en: '14 days left · 137 transactions so far', ar: 'بقي 14 يومًا · 137 حركة حتى الآن' },
+  'pilot-end-d14': { en: '14 days left · 137 transactions so far', ar: 'بقي 14 يومًا · الحركات حتى الآن: 137' },
   'pilot-end-d7': { en: '7 days left in your pilot', ar: 'بقيت 7 أيام على نهاية تجربتك' },
   'pilot-end-d1': { en: 'Your pilot ends tomorrow', ar: 'تنتهي تجربتك غدًا' },
   'pilot-end-end': { en: 'Your pilot ends today', ar: 'تنتهي تجربتك اليوم' },
@@ -619,7 +619,7 @@ describe('MUT-468 frame', () => {
   it('keeps the first-password subject word for word', () => {
     const first = { first: true, signInLink: 'https://portal.example.test/' };
     expect(renderMail('password-changed', 'en', first, FRAME).subject).toBe('Your MTB3A password is set');
-    expect(renderMail('password-changed', 'ar', first, FRAME).subject).toBe('تم تعيين كلمة مرور حسابك في متابعة');
+    expect(renderMail('password-changed', 'ar', first, FRAME).subject).toBe('عُيّنت كلمة مرور حسابك في متابعة');
   });
 
   it('faces directional art right to left in Arabic, and never in English', () => {

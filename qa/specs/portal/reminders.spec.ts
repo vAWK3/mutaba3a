@@ -19,7 +19,7 @@ test('A Business profile with no rhythm gets one calm card in the Waiting lane',
 
   await step('Open Home in Arabic on a Business profile with no rhythm', async () => {
     await api.open(page, HOME, 'ar');
-    await expect(page.getByRole('group', { name: 'كل كم يحتاج محاسبك سجلاتك؟' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'كم مرة يحتاج محاسبك إلى سجلاتك؟' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');
     await attachScreenshot(page, 'ar-portal-rhythm-card');
   });
@@ -31,7 +31,7 @@ test('A Business profile with no rhythm gets one calm card in the Waiting lane',
 
   await step('Save the rhythm', async () => {
     await page.getByRole('button', { name: 'احفظ' }).click();
-    await expect(page.getByRole('group', { name: 'كل كم يحتاج محاسبك سجلاتك؟' })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'كم مرة يحتاج محاسبك إلى سجلاتك؟' })).toHaveCount(0);
   });
 });
 
