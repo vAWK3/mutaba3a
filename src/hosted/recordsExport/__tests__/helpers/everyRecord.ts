@@ -243,8 +243,19 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   // regularItems (MUT-2462, format 51): a range recognised by everything it can be, and a cost with nothing but its rhythm
   const regular = { currency: 'ILS', startMonth: '2026-10', categoryId: null, vendorId: null, customerId: null } as const;
   const anId = '00000000-0000-4000-8000-000000000001';
-  await store.regularItems.create(org, { ...regular, kind: 'INCOME', name: 'Work', amountMinor: 0n, upToMinor: 900_000n, intervalMonths: 1, endMonth: '2027-10', categoryId: anId, vendorId: anId, customerId: anId, suggestionKey: 'income:other:ILS' }, AT);
+  await store.regularItems.create(org, { ...regular, kind: 'INCOME', name: 'Work', amountMinor: 0n, upToMinor: 900_000n, intervalMonths: 1, endMonth: '2027-10', categoryId: anId, vendorId: anId, customerId: anId, suggestionKey: 'income:other:ILS', moneyKind: 'SALARY', payDay: 31, businessId: anId }, AT);
   await store.regularItems.create(org, { ...regular, kind: 'COST', name: null, amountMinor: null, upToMinor: null, intervalMonths: 12, endMonth: null, suggestionKey: null }, LATER);
+
+  // regularMonths (MUT-2622, format 53): a month the money came, one that was Pay yourself, one that did not
+  const [asked] = await store.regularItems.list(org);
+  const months = [['2026-10', 'RECEIVED', { paymentId: anId, withdrawalId: null }], ['2026-11', 'RECEIVED', { paymentId: null, withdrawalId: anId }], ['2026-12', 'NOT_RECEIVED', null]] as const;
+  for (const [month, state, money] of months) {
+    const claim = await store.regularItems.claimMonth(org, asked!.id, month, state, AT);
+    if (money) await store.regularItems.settleMonth(org, claim!.record.id, { ...money, madeMoney: true });
+  }
+  // ...and what a received payment can say it is.
+  const [received] = (await store.payments.list(org, { status: 'POSTED' }, { limit: 1, cursor: null })).items;
+  await store.payments.describe(org, received!.id, { moneyKind: 'SALARY', payer: 'Clinic' }, AT);
 
   // ownWithdrawals (MUT-2452, format 49): one with a note written on You, one with none
   const withdrawal = { organizationId: org, personUserId: user.id, amountMinor: 1_000_000n, currency: 'ILS', occurredOn: '2026-10-01', note: 'October', noteFrom: 'YOU' as const };
