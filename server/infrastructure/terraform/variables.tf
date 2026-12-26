@@ -973,6 +973,12 @@ variable "personal_you" {
   default     = false
 }
 
+variable "money_in" {
+  description = "MUT-2622 (epic MUT-2445, ADR-794): sets MONEY_IN=true: `money_in` in /v1/me, personal money in on a person's own You. Needs migration mut2622. false (default) = off."
+  type        = bool
+  default     = false
+}
+
 variable "your_year" {
   description = "MUT-2462 (epic MUT-2447, ADR-777): sets YOUR_YEAR=true: `your_year` in /v1/me and /v1/regular-items, on a person's own You. Needs migration mut2462. false (default) = off, 404."
   type        = bool

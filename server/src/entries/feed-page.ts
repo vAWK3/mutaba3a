@@ -4,6 +4,7 @@ import type { EntryRow, FeedPageRequest, LedgerStore, MoneyDateCursor, Organizat
 import { todayFor } from '../agreements/compose.js';
 import { incomeBackingFor, type IncomeBackingOf } from '../income/amount-backing-load.js';
 import { expenseContextOf, serializeEntry } from '../serializers.js';
+import { moneyFields } from '../regular-items/money-in.js';
 import { createdAtCursorOf, encodeFeedCursor, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf } from './merge.js';
 import { expenseBackingFor } from '../expenses/backing-load.js';
 import type { OfficeEntryType } from '../office-writes/entries.js';
@@ -17,9 +18,9 @@ const OFFICE_TYPE_OF: Record<'expense' | 'payment' | 'receivable', OfficeEntryTy
  * the Owed each settle paid toward, and serialize. Trusts `organizationIds`: each route resolved them its own way.
  * Never lazy-posts (MUT-270 D2).
  */
-export async function feedPage(store: LedgerStore, organizationIds: readonly string[], request: FeedPageRequest, now: Date) {
+export async function feedPage(store: LedgerStore, organizationIds: readonly string[], request: FeedPageRequest, now: Date, viewerUserId?: string) {
   const page = await store.entries.list(organizationIds, request);
-  return { items: await serializeRows(store, organizationIds, page.items, now), nextCursor: page.nextCursor ? encodeFeedCursor(page.nextCursor) : null };
+  return { items: await serializeRows(store, organizationIds, page.items, now, viewerUserId), nextCursor: page.nextCursor ? encodeFeedCursor(page.nextCursor) : null };
 }
 
 /**
@@ -36,7 +37,7 @@ export async function feedPageWithOwnPay(store: LedgerStore, organizationIds: re
   const paid = own.map((w): Row => ({ key: { occurredOn: w.occurredOn, createdAt: w.createdAt, id: w.id }, own: w }));
   const merged = request.order === 'occurredOn' ? byMoneyDate(entries, paid, request) : byLogged(entries, paid, request);
 
-  const serialized = await serializeRows(store, organizationIds, merged.items.flatMap((row) => ('entry' in row ? [row.entry] : [])), now);
+  const serialized = await serializeRows(store, organizationIds, merged.items.flatMap((row) => ('entry' in row ? [row.entry] : [])), now, you.userId);
   const names = new Map((await store.organizations.getByIds([...new Set(own.map((w) => w.organizationId))])).map((o) => [o.id, o.name]));
   let next = 0;
   const items = merged.items.map((row) => ('entry' in row ? serialized[next++]! : ownPayEntry(row.own, you.profileId, names.get(row.own.organizationId) ?? null)));
@@ -61,7 +62,15 @@ function ownPayEntry(w: OwnWithdrawalRecord, profileId: string, businessName: st
   };
 }
 
-async function serializeRows(store: LedgerStore, organizationIds: readonly string[], rows: readonly EntryRow[], now: Date) {
+/** MUT-2622: of the profiles whose rows say what money in is, those that are the viewer's own You. */
+async function ownYouAmong(store: LedgerStore, rows: readonly EntryRow[], viewerUserId: string | undefined): Promise<ReadonlySet<string>> {
+  const ids = [...new Set(rows.flatMap((row) => (row.kind === 'payment' && (row.record.moneyKind || row.record.payer) ? [row.record.organizationId] : [])))];
+  if (!viewerUserId || ids.length === 0) return new Set();
+  return new Set((await store.organizations.getByIds(ids)).filter((o) => o.personalOwnerUserId === viewerUserId).map((o) => o.id));
+}
+
+async function serializeRows(store: LedgerStore, organizationIds: readonly string[], rows: readonly EntryRow[], now: Date, viewerUserId?: string) {
+  const mine = await ownYouAmong(store, rows, viewerUserId);
   const page = { items: rows };
   const expenseIds = page.items.flatMap((row) => (row.kind === 'expense' ? [row.record.id] : []));
   // Only a capture with money applied can be a settle; most pages ask nothing.
@@ -83,7 +92,8 @@ async function serializeRows(store: LedgerStore, organizationIds: readonly strin
     await Promise.all(expenseProfiles.flatMap((org) => (org ? [org] : [])).map(async (org) => [org.id, await expenseBackingFor(store, org, { expenses: page.items.flatMap((row) => (row.kind === 'expense' && row.record.organizationId === org.id ? [row.record] : [])) })] as const)),
   );
   return page.items.map((row) => {
-    const serialized = serializeEntry(row, { receiptCounts, settledOwed, expenseContexts });
+    const plain = serializeEntry(row, { receiptCounts, settledOwed, expenseContexts });
+    const serialized = row.kind === 'payment' && plain.kind === 'received' && mine.has(row.record.organizationId) ? { ...plain, income: { ...plain.income, ...moneyFields(row.record) } } : plain;
     const backing = backings.get(row.record.organizationId);
     const entry =
       row.kind === 'expense' && serialized.kind === 'expense'

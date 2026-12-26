@@ -6006,9 +6006,10 @@ export class PrismaLedgerStore implements LedgerStore {
     // MUT-443 (R1): one transaction in the order a plain create locks (the year counter, then receivables in id order),
     // after the original's own row: so a correction and a create can't deadlock. Any throw rolls back both halves.
     correct: async (organizationId, paymentId, { expectedVersion, reason, reasonCode, replacement }, at) => {
-      const exists = await this.prisma.payment.findFirst({ where: { id: paymentId, organizationId }, select: { id: true } });
+      const exists = await this.prisma.payment.findFirst({ where: { id: paymentId, organizationId }, select: { id: true, moneyKind: true, payer: true } });
       if (!exists) return null;
-      const input: CreatePaymentInput = { ...replacement, replacesPaymentId: paymentId };
+      // MUT-2622: what the money is and who it came from stay with its correction.
+      const input: CreatePaymentInput = { ...replacement, ...(exists.moneyKind ? { moneyKind: exists.moneyKind } : {}), ...(exists.payer ? { payer: exists.payer } : {}), replacesPaymentId: paymentId };
       return this.paymentWrite(() =>
         this.prisma.$transaction(async (tx) => {
           await lockPaymentPeriodTx(tx, organizationId, paymentId);
@@ -6037,6 +6038,10 @@ export class PrismaLedgerStore implements LedgerStore {
       });
     },
     findByClientRequestKey: (organizationId, clientRequestKey) => this.prisma.payment.findFirst({ where: { organizationId, clientRequestKey } }),
+    describe: async (organizationId, paymentId, patch, at) => {
+      const { count } = await this.prisma.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED' }, data: { ...patch, version: { increment: 1 }, updatedAt: at } });
+      return count === 1 ? this.prisma.payment.findFirst({ where: { id: paymentId, organizationId } }) : null;
+    },
     statementIncomeWithoutInvoice: async (organizationId, limit) => {
       const rows = await this.prisma.$queryRaw<Array<{ id: string; statementMonth: string }>>`
         SELECT p."id", c."statementMonth" FROM "payments" p JOIN "bank_statement_confirms" c ON c."id" = p."statementConfirmId"

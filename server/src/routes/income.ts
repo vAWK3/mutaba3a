@@ -13,7 +13,9 @@ import { formatMoney, type Currency } from '../money.js';
 import { loggedAtOf } from '../expenses/streak.js';
 import { idempotent, paymentRequestKey } from '../idempotency.js';
 import { assertNoInvoiceDocument, assertNoMoneyDocument } from '../payments/document-guard.js';
-import { CAPTURE_UNDO_REASON, type LedgerStore } from '../repositories/ports.js';
+import { CAPTURE_UNDO_REASON, type LedgerStore, type PaymentRecord } from '../repositories/ports.js';
+import { isYou } from '../personal-profile.js';
+import { moneyFields } from '../regular-items/money-in.js';
 import { CreateIncomeRequestSchema, IfMatchHeaderSchema, IncomeCaptureResponseSchema, IncomeIdParamSchema, IncomeResponseSchema, UpdateIncomeRequestSchema } from '../schemas.js';
 import { serializeIncomeEntry } from '../serializers.js';
 import { chequeFromBody, chequeOf } from '../cheques/service.js';
@@ -34,6 +36,8 @@ const noContent = { 204: { description: 'Done' } } as const;
  * allows is `incomeCaptureRulesFor` — on a Malafat-fed one, Received for a
  * linked client only, and Owed is refused as the payments row's write.
  */
+const notHere = () => validationError('MONEY_KIND_NOT_HERE', 'What the money is and who it came from are said about money received on your own You', { field: 'moneyKind' });
+
 export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
@@ -53,6 +57,8 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     async (c) => {
       const { organization, user, writerOfRecord, via, membershipRole } = sessionAuth(c);
       const body = c.req.valid('json');
+      // MUT-2622 (ADR-794): a kind and a payer are a person's own money in; a business keeps its words.
+      if ((body.moneyKind !== undefined || body.payer !== undefined) && (!c.get('moneyIn') || body.kind !== 'received' || !isYou(organization, user.id))) throw notHere();
       const rules = incomeCaptureRulesFor(writerOfRecord, membershipRole);
       // Owed is the payments row's write (a Receivable); on a Malafat firm the role decides (MUT-712), refused before anything else.
       if (body.kind === 'owed' && !rules.owed) throw writeRefusal('payments', writerOfRecord, membershipRole);
@@ -75,7 +81,7 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         // that payment and record nothing. receivedCount is left out: it is the count right after a new capture.
         const clientRequestKey = paymentRequestKey(c);
         const earlier = clientRequestKey ? await store.payments.findByClientRequestKey(organization.id, clientRequestKey) : null;
-        if (earlier) return c.json({ ...serializeIncomeEntry({ kind: 'received', payment: earlier }), ...(await chequeField(store, organization.id, earlier.id, body.cheque !== undefined)), next: await nextOf(earlier.id) }, 201);
+        if (earlier) return c.json({ ...serializeIncomeEntry({ kind: 'received', payment: earlier }), ...(isYou(organization, user.id) ? moneyFields(earlier) : {}), ...(await chequeField(store, organization.id, earlier.id, body.cheque !== undefined)), next: await nextOf(earlier.id) }, 201);
         const method = body.method ?? 'CASH';
         // MUT-1443: a cheque's details, saved with the payment in one write.
         const cheque = await chequeFromBody(c, store, organization.id, method, body.cheque, occurredOn, today);
@@ -98,6 +104,8 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
             // MUT-596: Malafat acting as the person reads "(via Malafat)".
             captureSource: via ? DELEGATED_CAPTURE_SOURCE : (body.captureSource ?? null),
             clientRequestKey,
+            ...(body.moneyKind ? { moneyKind: body.moneyKind } : {}),
+            ...(body.payer ? { payer: body.payer } : {}),
           },
           // MUT-339 (S4): kept as when it was logged on the phone, within 48 hours.
           loggedAtOf(body.capturedAt, now),
@@ -107,7 +115,7 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         // MUT-1957: what the person is told next, kept in the audit so it answers "what was this person told".
         const next = await nextOf(payment.id);
         await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'income.received', entityType: 'payment', entityId: payment.id, metadata: { ...metadata, nextState: next.state }, requestId: c.get('requestId') });
-        return c.json({ ...serializeIncomeEntry({ kind: 'received', payment }), ...(await chequeField(store, organization.id, payment.id, cheque !== undefined)), receivedCount: postedCount, next }, 201);
+        return c.json({ ...serializeIncomeEntry({ kind: 'received', payment }), ...moneyFields(payment), ...(await chequeField(store, organization.id, payment.id, cheque !== undefined)), receivedCount: postedCount, next }, 201);
       }
 
       if (body.cheque !== undefined) throw validationError('CHEQUE_METHOD_MISMATCH', 'Owed money has no cheque yet', { field: 'cheque' });
@@ -222,8 +230,11 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const notFound = () => new ApiError('NOT_FOUND', 'No such income entry');
       if (!onMalafat && !isOwnProfile(organization, user.id, membershipRole)) throw notFound();
 
+      const describes = body.moneyKind !== undefined || body.payer !== undefined;
+      if (describes && (!c.get('moneyIn') || !isYou(organization, user.id))) throw notHere();
       const receivable = await store.receivables.getById(organization.id, incomeId);
       if (receivable) {
+        if (describes) throw notHere();
         if (body.paymentAccountId !== undefined) throw validationError('ACCOUNT_KIND_MISMATCH', 'Owed money has no bank account yet', { field: 'paymentAccountId' });
         if (raw === undefined) throw validationError('DATE_INVALID', 'occurredOn is required', { field: 'occurredOn' });
         // MUT-712: on a Malafat firm any Owed entry is a Partner's to re-date, whichever app made it.
@@ -244,10 +255,23 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 
       const payment = await store.payments.getById(organization.id, incomeId);
       if (!payment || (onMalafat ? payment.status !== 'POSTED' || !mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'received') : !isOwnCapture(payment, user.id))) throw notFound();
+      /** MUT-2622: neither changes money. Written after whatever else the request changes, at the version that left. */
+      const describe = async (from: PaymentRecord) => {
+        if (!describes) return from;
+        const set = await store.payments.describe(organization.id, from.id, { ...(body.moneyKind !== undefined ? { moneyKind: body.moneyKind } : {}), ...(body.payer !== undefined ? { payer: body.payer } : {}) }, now);
+        if (!set) throw notFound();
+        await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'income.described', entityType: 'payment', entityId: from.id, requestId: c.get('requestId') });
+        return set;
+      };
+      const answer = (p: PaymentRecord) => ({ ...serializeIncomeEntry({ kind: 'received' as const, payment: p }), ...(isYou(organization, user.id) ? moneyFields(p) : {}) });
       // MUT-1472: the bank account alone changes no money: no document or allocation check, just the version.
       if (raw === undefined) {
+        if (body.paymentAccountId === undefined) {
+          if (payment.version !== c.get('expectedVersion')) throw versionMismatch(payment.version);
+          return c.json(answer(await describe(payment)), 200);
+        }
         const set = await setOwnCaptureAccount(store, c, payment, body.paymentAccountId ?? null, c.get('expectedVersion'), notFound);
-        return c.json(serializeIncomeEntry({ kind: 'received', payment: set }), 200);
+        return c.json(answer(await describe(set)), 200);
       }
       await assertNoMoneyDocument(store, organization.id, payment.id);
       const occurredOn = redateTo(raw, 'received', organization, now, 'occurredOn');
@@ -258,7 +282,7 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (payment.allocatedMinor > 0n) throw new ApiError('CONFLICT', 'This payment is applied to an entry; change its date through PATCH /v1/payments/{id}', { reason: 'ALREADY_ALLOCATED' });
       const redated = await redateOwnCapture(store, c, payment, occurredOn, notFound);
       const final = body.paymentAccountId === undefined ? redated : await setOwnCaptureAccount(store, c, redated, body.paymentAccountId, redated.version, notFound);
-      return c.json(serializeIncomeEntry({ kind: 'received', payment: final }), 200);
+      return c.json(answer(await describe(final)), 200);
     },
   );
 

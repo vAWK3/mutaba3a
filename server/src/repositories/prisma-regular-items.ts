@@ -1,9 +1,11 @@
-import { Prisma, type PrismaClient, type RegularItem } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import { Prisma, type PrismaClient, type RegularItem, type RegularMonth } from '@prisma/client';
 import type { RegularKind } from '../regular-items/rules.js';
-import type { RegularItemRecord, RegularItemRepository } from './ports.js';
+import type { RegularItemRecord, RegularItemRepository, RegularMonthRecord } from './ports.js';
 
 /** MUT-2462 (ADR-777): regular items on Postgres. */
 const toItem = (r: RegularItem): RegularItemRecord => ({ ...r, kind: r.kind as RegularKind });
+const toMonth = (r: RegularMonth): RegularMonthRecord => ({ ...r, state: r.state as RegularMonthRecord['state'] });
 
 export function prismaRegularItems(prisma: () => PrismaClient): RegularItemRepository {
   const getById = async (organizationId: string, id: string) => {
@@ -47,6 +49,21 @@ export function prismaRegularItems(prisma: () => PrismaClient): RegularItemRepos
     async setDismissed(organizationId, key, dismissed, at) {
       if (dismissed) await prisma().regularDismissal.createMany({ data: [{ organizationId, key, createdAt: at }], skipDuplicates: true });
       else await prisma().regularDismissal.deleteMany({ where: { organizationId, key } });
+    },
+    async months(organizationId) {
+      return (await prisma().regularMonth.findMany({ where: { organizationId }, orderBy: [{ month: 'asc' }, { id: 'asc' }] })).map(toMonth);
+    },
+    async claimMonth(organizationId, itemId, month, state, at) {
+      // ON CONFLICT DO NOTHING: of two answers at once, one takes the month.
+      const { count } = await prisma().regularMonth.createMany({ data: [{ id: randomUUID(), organizationId, itemId, month, state, createdAt: at }], skipDuplicates: true });
+      const row = await prisma().regularMonth.findUniqueOrThrow({ where: { itemId_month: { itemId, month } } });
+      return { kind: count === 1 ? 'claimed' : 'held', record: toMonth(row) };
+    },
+    async settleMonth(organizationId, id, money) {
+      await prisma().regularMonth.updateMany({ where: { id, organizationId }, data: money });
+    },
+    async removeMonth(organizationId, id) {
+      await prisma().regularMonth.deleteMany({ where: { id, organizationId } });
     },
   };
 }

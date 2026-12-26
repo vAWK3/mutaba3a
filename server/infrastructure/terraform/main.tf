@@ -1539,6 +1539,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2622 (ADR-794): personal money in.
+        dynamic "env" {
+          for_each = var.money_in ? { MONEY_IN = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2462 (epic MUT-2447, ADR-777): Your year.
         dynamic "env" {
           for_each = var.your_year ? { YOUR_YEAR = "true" } : {}

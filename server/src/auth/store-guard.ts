@@ -548,6 +548,8 @@ export const STORE_ACCESS: StoreAccess = {
     correct: { write: 'payments' },
     findReplacedBy: 'read',
     findByClientRequestKey: 'read',
+    // MUT-2622: what a received entry is and who it came from; the same write as its date.
+    describe: { write: 'capture' },
     // MUT-1135: Needs invoice (where invoicing is off) reads the statement's income.
     statementIncomeWithoutInvoice: 'read',
     // MUT-2619: across profiles, for the person's own bell (the source narrows the profiles by role).
@@ -672,7 +674,7 @@ export const STORE_ACCESS: StoreAccess = {
     unbuy: 'sessionOnly',
   },
   // MUT-2462 (ADR-777): what is regular on a person's You; reached as goals are.
-  regularItems: { list: 'sessionOnly', getById: 'sessionOnly', create: 'sessionOnly', update: 'sessionOnly', remove: 'sessionOnly', dismissed: 'sessionOnly', setDismissed: 'sessionOnly' },
+  regularItems: { list: 'sessionOnly', getById: 'sessionOnly', create: 'sessionOnly', update: 'sessionOnly', remove: 'sessionOnly', dismissed: 'sessionOnly', setDismissed: 'sessionOnly', months: 'sessionOnly', claimMonth: 'sessionOnly', settleMonth: 'sessionOnly', removeMonth: 'sessionOnly' },
   // MUT-2452 (ADR-750 d5): what owners took from the business, read by whoever reads its budget. Writing is the person's own
   // (the routes: an owner, for themselves), so an office with a writing grant is refused there.
   ownWithdrawals: {

@@ -1,3 +1,4 @@
+import { MONEY_KINDS } from './regular-items/money-in.js';
 import { LIMIT_MAX } from './billing/plan-limits.js';
 import { BUSINESS_TYPES, INCOME_TAX_TRACKS, PROFILE_ACTIVITIES, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
 import { CARD_ACQUIRERS, CARD_DEAL_TYPES } from './repositories/ports.js';
@@ -5658,6 +5659,16 @@ export const AllocationSchema = z
   .object({ id: uuid, receivableId: uuid, projectId: uuid, origin: z.enum(['INSTALLMENT', 'RETAINER_CHARGE', 'ADJUSTMENT', 'ISSUED_DOCUMENT']), amount: AmountSchema, receivableOutstanding: AmountSchema, receivableStatus: ItemStatusSchema, createdAt: z.string().datetime() })
   .openapi('Allocation');
 
+/** MUT-2622 (ADR-794): money in on the caller's own You. Elsewhere, or with `money_in` off, sending one is 422 MONEY_KIND_NOT_HERE. */
+export const MoneyKindSchema = z.enum(MONEY_KINDS).openapi('MoneyKind');
+const moneyKindField = MoneyKindSchema.optional().openapi({ description: 'MUT-2622: what the money is; on your own You only, when `money_in` is in your features.' });
+const payerText = z.string().trim().min(1).max(80);
+export const moneyOutput = {
+  moneyKind: MoneyKindSchema.optional(),
+  payer: z.string().optional().openapi({ description: 'MUT-2622: who it came from (employer, tenant); never a customer. To the owner of the You only.' }),
+  onStatement: z.boolean().optional(),
+};
+
 export const PaymentSchema = z
   .object({
     id: uuid,
@@ -5710,6 +5721,7 @@ export const PaymentSchema = z
     updatedAt: z.string().datetime(),
     cheque: chequeOutput,
     backing: IncomeBackingSchema.optional(),
+    ...moneyOutput,
   })
   .openapi('Payment');
 
@@ -5931,6 +5943,8 @@ export const CreateIncomeRequestSchema = z
     pricesIncludeVat: z.boolean().optional().openapi({ description: 'MUT-2028: `owed` only. true: the amount includes VAT (gross = amount, net and VAT split out at the profile\'s rate on occurredOn); false: Before VAT (net = amount, gross = net + VAT). Applies only on a business profile that charges VAT (GET /v1/me `income.owedVatDefault` not null); elsewhere, or when absent, the Owed is stored as before (no VAT, net = gross = amount). On `received` it is 422 VAT_MODE_ON_RECEIVED. Since 1.443.0-mut2028.' }),
     skipCustomer: z.boolean().optional().openapi({ description: 'MUT-1957 (ADR-558): `received` with no customer only: the person pressed Skip (a private sale). Without it a Received with no customer answers `next` NEEDS_CUSTOMER and no document is offered. With a customerId it is 422 SKIP_WITH_CUSTOMER. Since 1.433.0-mut1957.' }),
     offerAfterSaving: offerAfterSavingInput,
+    moneyKind: moneyKindField,
+    payer: payerText.optional().openapi({ description: 'MUT-2622: `received` on your own You: who it came from.' }),
   })
   .strict()
   .superRefine(noDueDateOnReceived)
@@ -5960,6 +5974,7 @@ export const IncomeResponseSchema = z
     credited: AmountSchema.nullable().optional(),
     paymentAccountId: uuid.nullable().optional().openapi({ description: 'MUT-1472: `received` only, the bank account the money went into; null for `owed` or none named. Optional: a replay stored before 1.337.0 has none. Since 1.337.0-mut1472.' }),
     cheque: chequeOutput,
+    ...moneyOutput,
     vat: z
       .object({ pricesIncludeVat: z.boolean(), rateBasisPoints: z.number().int(), net: AmountSchema, vat: AmountSchema, gross: AmountSchema })
       .optional()
@@ -5984,6 +5999,8 @@ export const UpdateIncomeRequestSchema = z
   .object({
     occurredOn: IncomeMoneyDateSchema.optional(),
     paymentAccountId: uuid.nullable().optional().openapi({ description: 'MUT-1472: `received` only: the bank account it went into (null names none); must fit the payment\'s method (422 ACCOUNT_KIND_MISMATCH). Since 1.337.0-mut1472.' }),
+    moneyKind: MoneyKindSchema.nullable().optional().openapi({ description: 'MUT-2622: `received` on your own You: what the money is; null leaves it out.' }),
+    payer: payerText.nullable().optional(),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, { message: 'Send occurredOn or paymentAccountId' })

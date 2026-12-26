@@ -22,7 +22,7 @@ export function memoryOwnWithdrawals(rows: Map<string, OwnWithdrawalRecord>, ass
     },
     create: async (input, at) => {
       assertOpen(input.organizationId, [input.occurredOn]);
-      const record: OwnWithdrawalRecord = { id: randomUUID(), ...input, version: 1, createdAt: at, updatedAt: at };
+      const record: OwnWithdrawalRecord = { ...input, id: input.id ?? randomUUID(), version: 1, createdAt: at, updatedAt: at };
       rows.set(record.id, record);
       return { ...record };
     },

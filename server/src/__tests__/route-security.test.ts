@@ -1155,6 +1155,7 @@ beforeAll(async () => {
     savingsGoals: true,
     // MUT-2462: Your year, the same.
     yourYear: true,
+    moneyIn: true,
     // MUT-2452: Pay yourself mounted, so its routes are walked too (dark they answer 404 before authentication).
     ownWithdrawals: true,
     // MUT-1800: supplier credits mounted, so their routes are walked too (dark they answer 404 before authentication).
