@@ -1,4 +1,4 @@
-import { Prisma, PrismaClient } from '@prisma/client';
+import { type Prisma, PrismaClient } from '@prisma/client';
 import { TeamClient, type TeamSource } from '../identity/team-client.js';
 import { firmOwnerAudit, rankFirmOwners, type FirmOwnerCandidate } from '../firm-owner.js';
 

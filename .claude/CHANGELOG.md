@@ -5,7 +5,7 @@
 
 ## 2026-12-26 - Personal money in personal words (MUT-2622)
 - Why: money coming to a person spoke the business's words; a salary had nowhere to be said or confirmed.
-- Changed: on your own You a received payment takes a kind and who it came from; a regular amount with a payday is asked about each month (received, changed, not received) and records once; payslips attach; a statement's row is linked, and a Pay yourself transfer is skipped there. Flag `MONEY_IN`, off by default. API 1.631.0-mut2622, analytics 2.299.0, records export 53, ADR-795.
+- Changed: on your own You a received payment takes a kind and who it came from; a regular amount with a payday is asked about each month (received, changed, not received) and records once; payslips attach; a statement's row is linked, and a Pay yourself transfer is skipped there. Flag `MONEY_IN`, off by default. API 1.632.0-mut2622, analytics 2.299.0, records export 53, ADR-796.
 - Files: server/src/regular-items/, routes/{income,regular-items,attachments}.ts, bank-statements/, migration 20261226120000_mut2622_money_in.
 
 ## 2026-12-26 - `matters_opened` names its chip in snake_case (MUT-2658)
