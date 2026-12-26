@@ -188,6 +188,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/PartnerLinkBar.tsx': { ltr: 1 }, // MUT-583: the partner link reads left to right in any language
   'src/hosted/pages/client-books/PartnerTab.tsx': { auto: 1 }, // MUT-583: client names typed in any script
   'src/hosted/pages/operator/OperatorMomentsPage.tsx': { auto: 1 }, // MUT-1230: the search field takes an email or a name, in any script (D)
+  'src/hosted/pages/operator/OperatorFeaturesSection.tsx': { auto: 1 }, // MUT-2621: the operator's typed reason (D)
   'src/hosted/pages/operator/OperatorProductNews.tsx': { ltr: 1, rtl: 1 }, // MUT-1233: InLocale, a language's own text (preview, subject and body fields): English left to right, Arabic and Hebrew right to left
   'src/hosted/pages/operator/OperatorPartnerDrawer.tsx': { ltr: 3 }, // MUT-1020: codes, links and amounts read left to right
   'src/hosted/pages/operator/OperatorPartnersPage.tsx': { ltr: 4 }, // MUT-1020: codes, links and amounts read left to right
@@ -270,7 +271,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // MUT-596: the office address and the MTB3A password (B); the office's name, a firm's name, a member's name (D)
   'src/hosted/pages/auth/malafat/MalafatOfficePage.tsx': { ltr: 1 },
   'src/hosted/pages/auth/malafat/MalafatReturnPage.tsx': { ltr: 1, auto: 1 },
-  'src/hosted/components/ConnectedAppsDrawer.tsx': { auto: 1 },
+  'src/hosted/components/ConnectedAppsDrawer.tsx': { auto: 2 }, // MUT-2620: a business's name on an app's row and in its drawer (D)
   'src/hosted/pages/connect/ConsentPage.tsx': { ltr: 1, auto: 3 }, // MUT-2237: the step count (the host is FSI-isolated in its sentence); the client's name on each step
   'src/hosted/pages/firm-invite/JoinFirmPage.tsx': { auto: 1, ltr: 2 }, // MUT-1130: the invitee's name; the invited email and the password fields
   // MUT-1288: the accountant's ledger views. Account names, memos, event references and the typed text take their own direction (D).
