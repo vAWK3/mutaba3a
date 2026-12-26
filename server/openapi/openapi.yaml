@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.635.0-mut2647
+  version: 1.636.0-mut2647
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -47223,6 +47223,18 @@ components:
         undatedChanges:
           type: integer
           description: Changes MTB3A holds no timestamp for (first seed, role change, removal).
+        kept:
+          type: integer
+          description: Team rows of people who are not MTB3A users, left alone.
+        unsure:
+          type: integer
+          description: Team rows left alone because MTB3A can’t tell whose they are.
+        ownerChanged:
+          type: integer
+          description: "Of skipped: businesses no longer copied because the team has another owner id."
+        ownerLinked:
+          type: integer
+          description: "Of ownerChanged: the same owner, who linked their Barmajiyat account after the first copy."
       required:
         - dryRun
         - businesses
@@ -47233,6 +47245,10 @@ components:
         - skipped
         - oldestUnmirroredSeconds
         - undatedChanges
+        - kept
+        - unsure
+        - ownerChanged
+        - ownerLinked
     BillingEngineJob:
       type: object
       properties:
@@ -52108,6 +52124,24 @@ components:
             - failed
       required:
         - state
+    TeamInviteAccepted:
+      type: object
+      properties:
+        orgId:
+          type: string
+        role:
+          type: string
+          enum:
+            - ADMIN
+            - MEMBER
+        status:
+          type: string
+          enum:
+            - ACTIVE
+      required:
+        - orgId
+        - role
+        - status
     OAuthCleanupSummary:
       type: object
       properties:
@@ -60278,6 +60312,12 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: "NOT_FOUND: the code door is off"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT reason ADDRESS_UNREACHABLE: mail to this address bounced before; no code was sent"
           content:
             application/json:
               schema:
@@ -106300,7 +106340,7 @@ paths:
       tags:
         - Sign in with Barmajiyat
       summary: Bring the Team service copy of every MIRROR business to MTB3A (every 5 minutes; a dry run unless dryRun=false)
-      description: BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds.
+      description: BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds, and one a day while ownerChanged is not 0.
       security:
         - jobToken: []
       parameters:
@@ -110774,6 +110814,66 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: "CONFLICT reason: the Team service's code (LAST_ADMIN, OWNER_PROTECTED, ALREADY_MEMBER …)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/team/invites/{id}/accept:
+    post:
+      tags:
+        - Team
+      summary: Accept your own team invitation (BAR-46)
+      description: Accepts an invitation for the signed-in person's own linked Barmajiyat account, with their own verified address. Neither is taken from the request. The Team service refuses an invitation sent to another address. Joining a team gives no MTB3A role by itself.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: "Accepted: the person is an active member of the team"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInviteAccepted"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: ROLE_NOT_PERMITTED reason NOT_LINKED, EMAIL_NOT_VERIFIED or INVITE_EMAIL_MISMATCH; PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND reason INVITE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason INVITE_EXPIRED, INVITE_NOT_PENDING or NOT_AUTHORITATIVE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
           content:
             application/json:
               schema:

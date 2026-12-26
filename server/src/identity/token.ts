@@ -15,8 +15,13 @@ export interface IdentityClaims {
   authTime: Date | null;
   /** BAR-77: `passkey` when the token's `auth_method` claim says the person signed in with a Barmajiyat passkey; analytics only. */
   authMethod?: 'passkey' | 'other';
-  /** BAR-51: the Barmajiyat page's `second_factor` claim (`totp` | `email`) when the person passed one on the page. MUT-1753: an authenticator app checked by Firebase itself arrives as `firebase.sign_in_second_factor` and reads as `totp`. */
-  secondFactor?: string;
+  /** BAR-51, BAR-221: the second step the person passed, when it is one Barmajiyat has: the page's `second_factor` claim (`totp` | `email`), or an authenticator app checked by Firebase itself (`firebase.sign_in_second_factor`, MUT-1753), read as `totp`. Any other value (a text message, an unknown word) is none. */
+  secondFactor?: 'totp' | 'email';
+}
+
+/** BAR-221: a passkey or a second step. The same answers as the Team service, checked against `strong-sign-in.vectors.json`. */
+export function strengthOf(claims: Pick<IdentityClaims, 'authMethod' | 'secondFactor'>): 'passkey' | 'second_factor' | 'none' {
+  return claims.authMethod === 'passkey' ? 'passkey' : claims.secondFactor ? 'second_factor' : 'none';
 }
 
 export interface IdentityVerifier {
@@ -66,8 +71,8 @@ export function createIdentityVerifier(config: { projectId: string; keys?: JWTVe
   };
 }
 
-function secondFactorOf(payload: Record<string, unknown>): { secondFactor?: string } {
-  if (typeof payload.second_factor === 'string' && payload.second_factor.length <= 16) return { secondFactor: payload.second_factor };
+function secondFactorOf(payload: Record<string, unknown>): { secondFactor?: 'totp' | 'email' } {
+  if (payload.second_factor === 'totp' || payload.second_factor === 'email') return { secondFactor: payload.second_factor };
   const firebase = payload.firebase as { sign_in_second_factor?: unknown } | null | undefined;
   return firebase?.sign_in_second_factor === 'totp' ? { secondFactor: 'totp' } : {};
 }

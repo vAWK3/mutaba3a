@@ -75,7 +75,7 @@ describe('review-open mail (MUT-2259 AC1, AC2)', () => {
     expect(q(3, 'en')).toBe('3 questions from MTB3A');
     expect(q(1, 'en')).toBe('1 question from MTB3A');
     expect(q(4, 'he')).toBe('4 שאלות מ-MTB3A');
-    expect([1, 2, 3, 10, 11].map((n) => q(n, 'ar'))).toEqual(['1 سؤال من متابعة', '2 سؤالان من متابعة', '3 أسئلة من متابعة', '10 أسئلة من متابعة', '11 سؤالًا من متابعة']);
+    expect([1, 2, 3, 10, 11].map((n) => q(n, 'ar'))).toEqual(['سؤال واحد من متابعة', 'سؤالان من متابعة', '3 أسئلة من متابعة', '10 أسئلة من متابعة', '11 سؤالًا من متابعة']);
     expect(renderMail('review-open', 'en', vars).subject).toBe('10 to review from MTB3A');
   });
 });

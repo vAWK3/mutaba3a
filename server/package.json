@@ -117,6 +117,7 @@
     "census:join": "tsx src/scripts/census/join.ts",
     "transfer": "tsx src/scripts/account-transfer/cli.ts",
     "team:backfill": "tsx src/scripts/team-backfill/cli.ts",
+    "team:copy-back": "tsx src/scripts/team-backfill/copy-back-cli.ts",
     "smoke": "tsx src/scripts/smoke.ts",
     "sentry:smoke": "tsx src/scripts/sentry-smoke.ts",
     "pentest:accounts": "tsx src/scripts/pentest-accounts.ts",

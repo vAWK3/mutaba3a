@@ -209,6 +209,8 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-2462: what is regular, and the suggestions put away (also ON DELETE CASCADE).
   'regular_items',
   'regular_dismissals',
+  // BAR-46: what the business's team in the Team service was last known as (also ON DELETE CASCADE).
+  'business_teams',
   // MUT-2452: what the deleted business's owners took (also ON DELETE CASCADE).
   'own_withdrawals',
   // MUT-1072: receipts-by-email senders pointing to the deleted profile, whoever's (also ON DELETE CASCADE).
