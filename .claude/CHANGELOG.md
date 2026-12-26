@@ -4,6 +4,11 @@
 - Files: server/src/{identity/new-account.ts,routes,repositories,schemas,config}, src/hosted (invite, setup, signup, identity return), phone repo `feature/mut-2598-close-own-signup`, Terraform, docs/operations/before-release.md.
 - Not done: the accountant's setup mail and the recovery mail still say "set a password".
 
+## 2026-12-26 - A Personal profile's Books check is back on Waiting for you (MUT-2678)
+- Why: with the two-bar phone app the books check row was the only way in, and the server gave it to business profiles only.
+- Changed: `GET /v1/waiting` answers the `books_check` group on a Personal profile too, when it has findings. API 1.637.0-mut2678. No client change.
+- Files: server/src/waiting/profile-sources.ts, its test, waiting-sources.md, app.ts, the contract.
+
 ## 2026-12-26 - QA: a second Malafat seed run says it is seeded (MUT-2662)
 - Why: it stopped on the firm's slug 409 before reaching the "seeded" exit.
 - Changed: that 409 is read as seeded, exit 0.
