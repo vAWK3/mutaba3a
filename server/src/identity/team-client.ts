@@ -143,6 +143,11 @@ export class TeamClient {
     return { status: res.status, body: ((await res.json().catch(() => ({}))) as Record<string, unknown>) };
   }
 
+  /** BAR-46 G4: accepts a person's invitation by uid, with an address this server has verified is theirs (service key only). */
+  acceptInvite(uid: string, inviteId: string, email: string): Promise<{ orgId: string; role: TeamRole; status: 'ACTIVE' }> {
+    return this.call('POST', `/v1/people/${encodeURIComponent(uid)}/invites/${encodeURIComponent(inviteId)}/accept`, { email });
+  }
+
   feed(after: number, limit = 100): Promise<{ events: TeamEvent[]; next: number }> {
     return this.call('GET', `/v1/feed?after=${after}&limit=${limit}`);
   }

@@ -4040,6 +4040,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
+                /** @description CONFLICT reason ADDRESS_UNREACHABLE: mail to this address bounced before; no code was sent */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
                 /** @description RATE_LIMITED reason COOLDOWN or CODE_LIMIT; details.retryAfterSeconds */
                 429: {
                     headers: {
@@ -77059,6 +77068,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/team/invites/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept your own team invitation (BAR-46)
+         * @description Accepts an invitation for the signed-in person's own linked Barmajiyat account, with their own verified address. Neither is taken from the request. The Team service refuses an invitation sent to another address. Joining a team gives no MTB3A role by itself.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted: the person is an active member of the team */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeamInviteAccepted"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED reason NOT_LINKED, EMAIL_NOT_VERIFIED or INVITE_EMAIL_MISMATCH; PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND reason INVITE_NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason INVITE_EXPIRED, INVITE_NOT_PENDING or NOT_AUTHORITATIVE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/oauth/cleanup": {
         parameters: {
             query?: never;
@@ -110106,6 +110210,10 @@ export interface components {
             oldestUnmirroredSeconds: number | null;
             /** @description Changes MTB3A holds no timestamp for (first seed, role change, removal). */
             undatedChanges: number;
+            /** @description Team rows of people who are not MTB3A users, left alone. */
+            kept: number;
+            /** @description Team rows left alone because MTB3A can’t tell whose they are. */
+            unsure: number;
         };
         BillingEngineJob: {
             /** @description Payments a crash had left without an answer, now finished. */
@@ -111937,6 +112045,13 @@ export interface components {
             idToken?: string;
             /** @enum {string} */
             error?: "cancelled" | "failed";
+        };
+        TeamInviteAccepted: {
+            orgId: string;
+            /** @enum {string} */
+            role: "ADMIN" | "MEMBER";
+            /** @enum {string} */
+            status: "ACTIVE";
         };
         OAuthCleanupSummary: {
             requests: number;

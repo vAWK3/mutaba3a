@@ -623,6 +623,11 @@ const app = createApp({
         verifier: createIdentityVerifier({ projectId: config.IDENTITY_PROJECT_ID }),
         team: teamClient,
         uidOf: async (userId) => (await store.barmajiyatIdentities.findByUser(userId))?.uid ?? null,
+        verifiedEmailOf: async (userId) => {
+          const user = await store.users.getById(userId);
+          return user?.emailVerifiedAt ? user.email : null;
+        },
+        ...(teamChecker ? { forgetMembership: teamChecker.forget } : {}),
         pageOrigin: config.IDENTITY_PAGE_ORIGIN,
         returnUrl: config.IDENTITY_RETURN_URL,
         requireStrong: config.TEAM_CONFIRM_STRONG,

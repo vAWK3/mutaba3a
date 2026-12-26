@@ -118,6 +118,8 @@ export interface TeamMembershipChecker {
   check(orgId: string, uid: string): Promise<MembershipCheck>;
   /** The access path's entry: MIRROR and LEGACY businesses get null and never reach the Team service. */
   forAccess(source: BusinessTeamSource, orgId: string, uid: string): Promise<MembershipCheck | null>;
+  /** After a change made here: the next check asks the Team service again. */
+  forget(orgId: string, uid: string): Promise<void>;
 }
 
 export function createTeamMembershipChecker(options: {
@@ -155,6 +157,9 @@ export function createTeamMembershipChecker(options: {
     check,
     async forAccess(source, orgId, uid) {
       return source === 'TEAM' ? check(orgId, uid) : null;
+    },
+    async forget(orgId, uid) {
+      await store.set(membershipCacheKey(pepper, orgId, uid), { answer: 'UNKNOWN', fetchedAt: 0, source: null }, FRESH_SECONDS);
     },
   };
 }

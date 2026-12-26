@@ -1133,7 +1133,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.626.0-mut2621';
+export const API_VERSION = '1.627.0-bar46';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -2542,7 +2542,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', businessAppRoutes({ store, serviceApps: new Set(INTEGRATION_PROVIDERS.filter((p) => deps.partnerServiceTokens?.[p])) }));
   // BAR-85: always mounted so the dark-launch gate answers 404 while off; the stub is never reached then.
   {
-    const offTeamConfirm = { start: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, complete: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, write: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, endSession: () => undefined } as unknown as TeamConfirm;
+    const offTeamConfirm = { start: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, complete: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, write: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, acceptInvite: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, endSession: () => undefined } as unknown as TeamConfirm;
     app.route('/', teamConfirmRoutes({ confirm: deps.teamConfirm ?? offTeamConfirm }));
   }
   app.route('/', oauthCleanupRoutes(deps.store));
