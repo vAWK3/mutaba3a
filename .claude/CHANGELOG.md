@@ -1,3 +1,8 @@
+## 2026-12-26 - The receipts address is back under an empty Check list (MUT-2670)
+- Why: since To review moved to Waiting for you, the address MUT-1077 put under "Nothing to review" could not be reached.
+- Changed: Waiting for you › Check, when empty, shows the address with Copy to a paid person; so does the empty To review page where the sidebar is off. No new words.
+- Files: src/hosted/pages/{waiting/WaitingPage,review/ReviewPage}.tsx, components/ReceiptEmailEmptyAddress.tsx, tests, qa/.
+
 ## 2026-12-26 - Closing an account reaches the billing engine's records (MUT-2653)
 - Why: the ten `suite_*` tables kept a closed account's email and bill-to; the purge-catalog test was red on purpose (Basel, "billing A": delete the person on closure, keep bills, a paying account is handed over first). ADR-797.
 - Changed: `POST /v1/me/closure` answers `ACCOUNT_CLOSE_BLOCKED` with `details.billingAccounts` while a billing account of theirs pays for MTB3A with no end arranged; the purge waits (`billing-payer`) while a stopped one still runs or a card payment is unfinished; then their billing accounts are anonymized (with bills) or deleted, invites, requests, person rows, stored commands and replayed answers go. Bills stay. API 1.634.0-mut2653; the portal names the account. No migration.

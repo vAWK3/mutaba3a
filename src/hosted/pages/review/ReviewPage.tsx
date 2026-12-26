@@ -7,6 +7,7 @@ import { useTp } from '../../../lib/i18n/plural';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import type { ReviewItem } from '../../api/client';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
+import { ReceiptEmailEmptyAddress } from '../../components/ReceiptEmailEmptyAddress';
 import { useToast } from '../../components/Toast';
 import { REVIEW_VIEWS, afterConfirm, groupCounts, groupReview, isClaudeBatch, isConfirmable, reviewPathOf, walkTo, type ReviewView } from '../../data/reviewRows';
 import { useConfirmItems, useDeleteAgentExpense, useFileEntry, useRemoveItem, useReview, useReviewCounts, useReviewInbox, useRouteItem, useSetDocumentKind } from '../../data/reviewQueries';
@@ -294,7 +295,8 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part }: { view: Re
         data={shown}
         isEmpty={(rows) => rows.length === 0}
         loading={<Skeleton rows={4} />}
-        empty={<Empty title={t('hosted.review.empty')} />}
+        // MUT-2670: the whole list empty is where a person wonders how receipts arrive (MUT-1077)
+        empty={<Empty title={t('hosted.review.empty')} action={!embedded && !part && view === 'all' ? <ReceiptEmailEmptyAddress /> : undefined} />}
       >
         {(rows) => {
           const { question, agent, rest } = groupReview(rows);
