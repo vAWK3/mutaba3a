@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MTHOOL_REQUIRED_SCOPES, SCOPES } from '../auth/scopes.js';
 import { partnerScopeSet } from '../platform/partner-apps.js';
 import { ADMIN, harness, json, operator, post, read, withSession, type Harness } from './helpers/operator-harness.js';
+import { partnerPerson, partnerPersonVerifier } from './helpers/partner-person.js';
 
 /** MUT-1881 (ADR-543, ADR-514 d1/d2): Mthool as a partner app. */
 
@@ -121,17 +122,18 @@ describe('POST /v1/operator/organizations/{id}/integrations/{provider}/delegatio
 describe('POST /partner/v1/{provider}/profiles (provisioning)', () => {
   const path = '/partner/v1/MTHOOL/profiles';
   const call = (h: Harness, body: unknown, headers: Record<string, string> = SERVICE) => h.app.request(path, json(body, headers));
-  const withToken = () => harness({ partnerServiceTokens: { MTHOOL: SERVICE['x-service-token'] } });
+  const withToken = () => harness({ partnerServiceTokens: { MTHOOL: SERVICE['x-service-token'] }, identityVerifier: partnerPersonVerifier });
 
   it('creates a Business profile and its connection at first sign-up, then returns the same one', async () => {
     const h = withToken();
-    const first = await call(h, { externalTenantId: 'new-tenant', displayName: 'Cohen Accounting' });
+    const owner = await partnerPerson(h.store, h.clock.now);
+    const first = await call(h, { externalTenantId: 'new-tenant', displayName: 'Cohen Accounting' }, { ...SERVICE, ...owner.headers });
     expect(first.status).toBe(201);
     const body = await read(first);
     expect(body).toMatchObject({ created: true, integration: { provider: 'MTHOOL', externalTenantId: 'new-tenant', status: 'CONNECTED' } });
     const org = await h.store.organizations.getById(body.profileId);
     expect(org?.name).toBe('Cohen Accounting');
-    expect(org?.personalOwnerUserId).toBeNull();
+    expect(org).toMatchObject({ personalOwnerUserId: null, ownerUserId: owner.userId });
     const again = await call(h, { externalTenantId: 'new-tenant', displayName: 'Another name' });
     expect(again.status).toBe(200);
     expect(await read(again)).toMatchObject({ created: false, profileId: body.profileId });

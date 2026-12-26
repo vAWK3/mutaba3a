@@ -3,6 +3,7 @@ import { teamRoleOf } from '../../identity/team-roles.js';
 import type { LedgerStore, RemoveMemberResult } from '../../repositories/ports.js';
 import { MEMBER_REMOVED_ACTION } from '../../firm.js';
 import { profileOwnerOf } from '../../personal-profile.js';
+import { isTeamBusiness } from './plan.js';
 
 /**
  * BAR-46: before a business goes back from TEAM to MIRROR, MTB3A's memberships have to say what the team says: in MIRROR
@@ -78,12 +79,12 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function copyBack(store: Store, client: Pick<TeamClient, 'state'>, input: { organizationId: string; apply: boolean; at: Date }): Promise<CopyBackResult> {
   const { organizationId, apply, at } = input;
   const organization = await store.organizations.getById(organizationId);
-  if (!organization || organization.profileType !== 'BUSINESS') return { kind: 'refused', reason: 'NOT_FOUND' };
+  if (!organization || !isTeamBusiness(organization)) return { kind: 'refused', reason: 'NOT_FOUND' };
   const team = await client.state(organizationId);
   if (!team) return { kind: 'refused', reason: 'NO_TEAM' };
   // In MIRROR, MTB3A's memberships already are the truth and the copy may lag behind them.
   if (team.source !== 'TEAM') return { kind: 'refused', reason: 'NOT_TEAM' };
-  const ownerUserId = profileOwnerOf(organization);
+  const ownerUserId = profileOwnerOf(organization) ?? organization.firmOwnerUserId;
   const ownerUid = ownerUserId ? (await store.barmajiyatIdentities.findByUser(ownerUserId))?.uid : undefined;
   // Two different owners means one side is wrong about whose business this is: nobody is removed on that.
   if (!ownerUserId || (team.ownerId !== ownerUid && team.ownerId !== ownerUserId)) return { kind: 'refused', reason: 'OWNER_DIFFERS' };

@@ -113,6 +113,19 @@ describe('team:copy-back', () => {
     expect(audits()).toEqual([]);
   });
 
+  it('works for a firm nobody created, whose owner is its named one; a firm with none is refused', async () => {
+    const firm = await store.organizations.create({ name: 'F', slug: 'f', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    orgId = firm.id;
+    expect(await run(false)).toEqual({ kind: 'refused', reason: 'NOT_FOUND' });
+    await store.memberships.grant(people.owner!, firm.id, AT);
+    await store.memberships.grant(people.linked!, firm.id, AT);
+    expect((await store.organizations.getById(firm.id))!).toMatchObject({ ownerUserId: null, firmOwnerUserId: people.owner });
+    team = { ownerId: 'uid-owner', source: 'TEAM', members: [row('uid-owner', 'ACTIVE', 'ADMIN'), row('uid-linked', 'REMOVED')] };
+    expect(((await run(false)) as Done).plan.remove.map((x) => x.userId)).toEqual([people.linked]);
+    team.ownerId = 'uid-linked';
+    expect(await run(true)).toEqual({ kind: 'refused', reason: 'OWNER_DIFFERS' });
+  });
+
   it('takes one --only and --apply, and nothing else', () => {
     const id = '11111111-1111-4111-8111-111111111111';
     expect(parseCopyBackArgs(['--only', id])).toEqual({ organizationId: id, apply: false });

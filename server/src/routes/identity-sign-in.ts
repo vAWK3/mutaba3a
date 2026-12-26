@@ -1,36 +1,26 @@
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
 import type { AuthEventKind } from '../observability/auth-log.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
-import { isSamePortalOrigin, requestClientIp, sessionCookieName, sessionDigest, sessionLifetime } from '../auth/sessions.js';
+import { isSamePortalOrigin, requestClientIp, sessionCookieName, sessionLifetime } from '../auth/sessions.js';
 import type { SignInLockout } from '../auth/sign-in-lockout.js';
 import { browserFamilyOf } from '../analytics/sign-in-events.js';
-import { isAccountGone } from '../accounts/closure.js';
 import { beginOrIssue, identityLinkConflict, invalidCredentials, isLinkRefusalLogged, linkOutcomeOf, underReview, verifyPassword } from '../auth/sign-in.js';
 import type { TwoFactorFlow } from '../auth/two-factor-flow.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
 import { ApiError } from '../errors.js';
 import { EmailCodeUnavailable, type EmailCodeClient } from '../identity/email-code-client.js';
-import { FRESH_SIGN_IN_MS, IdentityUnavailable, isSignInWithin, LINK_SIGN_IN_MS, type IdentityClaims, type IdentityVerifier } from '../identity/token.js';
-import { draftForSignupLink, linkForCode, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
-import { personalProfileFor } from '../personal-profile.js';
-import { defaultDisplayName, signupAccountOutcome } from '../auth/self-service.js';
-import { generateSetupToken } from '../auth/account-setup.js';
-import { businessTrialStarted, type TrialEvents } from '../billing/trial-events.js';
-import type { DomainScreen } from '../email/domains/screen.js';
-import type { Mailer } from '../email/ports.js';
-import type { ReviewDigest } from '../email/review-digest.js';
+import { assertNewAccount, checkedClaims, startAccount, tokenStale, unusableAccount, verifiedEmailOf, type AccountStartSettings } from '../identity/start-account.js';
+import { FRESH_SIGN_IN_MS, isSignInWithin, LINK_SIGN_IN_MS, type IdentityClaims, type IdentityVerifier } from '../identity/token.js';
+import type { PartnerProgramConfig } from '../partners/program.js';
 import { announcePendingSignup } from '../email/under-review.js';
-import type { Logger } from '../logger.js';
-import { StateConflict } from '../repositories/memory.js';
-import { termsAcceptanceOf, termsAcceptedEvent } from '../terms-acceptance.js';
+import { termsAcceptanceOf } from '../terms-acceptance.js';
 import type { CurrentTerms } from '../legal.js';
 import type { RateLimiter } from '../rate-limit.js';
-import type { EmailDomainClass, JsonObject, LedgerStore, PendingIdentityLink, UserRecord } from '../repositories/ports.js';
+import type { LedgerStore, PendingIdentityLink, UserRecord } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, MeSchema } from '../schemas.js';
-import { signupRiskOf } from './account-setup.js';
 import { buildMeFor } from './me.js';
 import { emailNotAccepted, signupClosed } from './self-service.js';
 
@@ -53,9 +43,6 @@ import { emailNotAccepted, signupClosed } from './self-service.js';
  */
 /** MUT-1753 (AC11): tries to connect per Barmajiyat account, on top of the sign-in limits. */
 export const IDENTITY_LINK_TRIES_PER_HOUR = 10;
-/** The SIGNUP link behind an account that starts here is made and spent in one request. */
-const SIGNUP_LINK_MS = 5 * 60_000;
-
 
 export const IDENTITY_SIGN_IN_ENDPOINTS: ReadonlySet<string> = new Set([
   'POST /v1/auth/identity',
@@ -79,18 +66,7 @@ export interface IdentitySignInRouteOptions {
   partnerProgram?: PartnerProgramConfig;
   /** MUT-1753: `IDENTITY_LINK_TRIES_PER_HOUR`, keyed by a digest of the Barmajiyat id. */
   linkLimiter: RateLimiter;
-  /** MUT-1753: what POST /v1/signups goes by, so starting from a Barmajiyat account goes by it too. */
-  signup: {
-    /** SELF_SIGNUP_ENABLED. */
-    enabled: boolean;
-    /** OPEN_SIGNUP. */
-    openSignup: boolean;
-    domainScreen: () => DomainScreen;
-    mailer: Mailer;
-    logger: Logger;
-    reviewDigest: ReviewDigest;
-    trialEvents: TrialEvents;
-  };
+  signup: AccountStartSettings;
 }
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
@@ -166,21 +142,7 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
     await next();
   });
 
-  /** The checked token, from a Barmajiyat sign-in at most `within` old. */
-  async function claimsOf(idToken: string, now: Date, within: number): Promise<IdentityClaims> {
-    let claims: IdentityClaims | null;
-    try {
-      claims = await verifier.verify(idToken);
-    } catch (e) {
-      if (e instanceof IdentityUnavailable) throw new ApiError('SERVICE_UNAVAILABLE', 'The Barmajiyat sign-in could not be checked; try again shortly');
-      throw e;
-    }
-    if (!claims) throw new ApiError('UNAUTHENTICATED', 'The Barmajiyat sign-in is not valid or has expired', { reason: 'TOKEN_INVALID' });
-    if (!isSignInWithin(claims, now, within)) throw tokenStale();
-    return claims;
-  }
-
-  const tokenStale = () => new ApiError('UNAUTHENTICATED', 'The Barmajiyat sign-in is too old; sign in there again', { reason: 'TOKEN_STALE' });
+  const claimsOf = (idToken: string, now: Date, within: number) => checkedClaims(verifier, idToken, now, within);
 
   /** What is known of a refused attempt: who it was about, and the reason when the answer doesn't say it. */
   interface Attempt { userId?: string; email?: string; refused?: string }
@@ -201,17 +163,9 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
   }
 
   // ADR-720: an account may have no password anyone holds (made from a Barmajiyat account); the link, not a password, is its way in.
-  /** Why this account can't be used through Barmajiyat, or null. Waiting for review isn't one: it has its own answer, after the proof. */
-  function unusable(user: UserRecord, now: Date): string | null {
-    if (isAccountGone(user.closure, now)) return 'account_closed';
-    if (user.status === 'DISABLED') return 'account_disabled';
-    if (user.passwordHash === null) return 'account_locked';
-    return null;
-  }
-
-  /** As `unusable`, and an operator is connected by the operator script only (AC8). All read as a wrong password; the log says which. */
+  /** As `unusableAccount`, and an operator is connected by the operator script only (AC8). All read as a wrong password; the log says which. */
   function assertConnectable(user: UserRecord, now: Date, attempt: Attempt): void {
-    const reason = unusable(user, now) ?? (user.operatorAt !== null ? 'operator' : null);
+    const reason = unusableAccount(user, now) ?? (user.operatorAt !== null ? 'operator' : null);
     if (!reason) return;
     attempt.userId = user.id;
     attempt.refused = reason;
@@ -258,7 +212,7 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
         }
         attempt.userId = link.userId;
         const user = await store.users.getById(link.userId);
-        const reason = user ? unusable(user, now) : 'account_gone';
+        const reason = user ? unusableAccount(user, now) : 'account_gone';
         if (!user || reason) {
           attempt.refused = reason ?? 'account_gone';
           throw invalidCredentials();
@@ -426,15 +380,34 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
         const now = c.get('now')();
         await guard(c, body.client);
         const claims = await claimsOf(body.idToken, now, FRESH_SIGN_IN_MS);
-        if (!claims.emailVerified || claims.email === null) throw new ApiError('UNAUTHENTICATED', 'Barmajiyat has not verified this address', { reason: 'EMAIL_NOT_VERIFIED' });
+        const verifiedEmail = verifiedEmailOf(claims);
         if (body.acceptedTermsVersion !== undefined && body.acceptedTermsVersion !== terms.version) throw new ApiError('TERMS_VERSION_STALE', 'The terms changed; read the current version and accept it', { current: terms.version });
-        const email = normalizeEmail(claims.email);
+        const email = normalizeEmail(verifiedEmail);
         attempt.email = email;
-        await assertNew(claims.uid, email);
+        await assertNewAccount(store, claims.uid, email);
         const screened = await signup.domainScreen().screen(email);
         if (screened.kind === 'refused') throw emailNotAccepted(screened.reason);
 
-        const user = await startAccount(c, claims.uid, email, { domainClass: screened.domainClass, domainReasons: screened.reasons }, body, now);
+        const locale = body.locale ?? 'ar';
+        const sessionKind = body.client === 'app' ? 'device' : 'cookie';
+        const user = await startAccount(
+          { store, passwordHasher: options.passwordHasher, pepper: settings.pepper, partnerProgram: options.partnerProgram, signup },
+          {
+            uid: claims.uid,
+            email,
+            domain: { domainClass: screened.domainClass, domainReasons: screened.reasons },
+            locale,
+            defaultCurrency: body.defaultCurrency,
+            timezone: body.timezone,
+            partnerCode: body.partnerCode,
+            acceptance: body.acceptedTermsVersion !== undefined ? termsAcceptanceOf(terms, locale, sessionKind, undefined) : null,
+            trial: true,
+            via: 'identity',
+            requestId: c.get('requestId'),
+            now,
+          },
+        );
+        options.twoFactor.log(c, 'identity.linked', user.id, { method: 'signup', sessionKind });
         attempt.userId = user.id;
         if (user.status === 'PENDING_REVIEW') {
           await announcePendingSignup(signup, user);
@@ -444,81 +417,6 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
       });
     },
   );
-
-  async function assertNew(uid: string, email: string): Promise<void> {
-    if (await store.barmajiyatIdentities.findByUid(uid)) throw new ApiError('CONFLICT', 'This Barmajiyat account is already connected to an MTB3A account', { reason: 'ALREADY_LINKED' });
-    if (await store.users.findByEmail(email)) throw accountExists();
-  }
-  const accountExists = () => new ApiError('CONFLICT', 'An MTB3A account already has this address; connect it instead', { reason: 'ACCOUNT_EXISTS' });
-
-  /**
-   * MUT-1753 (AC5, AC6): the account a sign-up link would open for this address (`signupAccountOutcome`: at once, or
-   * waiting for review), made through that same link and transaction, with its connection. Two at once: the link lock on
-   * the address and the unique Barmajiyat id let one through, and the other is a 409.
-   */
-  async function startAccount(
-    c: Context<AppEnv>,
-    uid: string,
-    email: string,
-    domain: { domainClass: EmailDomainClass; domainReasons: string[] },
-    body: z.infer<typeof SignupRequestSchema>,
-    now: Date,
-  ): Promise<UserRecord> {
-    const locale = body.locale ?? 'ar';
-    const requestId = c.get('requestId');
-    const program = options.partnerProgram ?? PARTNER_PROGRAM_OFF;
-    // As Sign in with Malafat's new account (MUT-596): the password is random and held by nobody.
-    const passwordHash = await options.passwordHasher.hash(randomBytes(32).toString('base64url'));
-    const partnerLink = await linkForCode(store, program, body.partnerCode);
-    const link = await store.accountSetup.issueSignup({
-      email,
-      locale,
-      tokenDigest: sessionDigest(settings.pepper, generateSetupToken()),
-      at: now,
-      expiresAt: new Date(now.getTime() + SIGNUP_LINK_MS),
-      ...domain,
-      ...(partnerLink ? { partnerLinkId: partnerLink.id } : {}),
-    });
-    const outcome = signupAccountOutcome(link, now, { openSignup: signup.openSignup });
-    const acceptance = body.acceptedTermsVersion !== undefined ? termsAcceptanceOf(terms, locale, body.client === 'app' ? 'device' : 'cookie', undefined) : null;
-    const referral = await draftForSignupLink(store, program, settings.pepper, link, now);
-    let made;
-    try {
-      made = await store.accountSetup.redeemSignup({
-        tokenDigest: link.tokenDigest,
-        passwordHash,
-        passwordChosen: false,
-        at: now,
-        displayName: defaultDisplayName(email),
-        personal: personalProfileFor(locale, { defaultCurrency: body.defaultCurrency, timezone: body.timezone }),
-        status: outcome.status,
-        review: outcome.review,
-        trialStartsAt: outcome.trialStartsAt,
-        referral,
-        ...(acceptance ? { terms: acceptance } : {}),
-        identityLink: { uid, proof: 'EMAIL' },
-        auditFor: ({ userId, personalOrganizationId }) => {
-          const row = (action: string, metadata: JsonObject) => ({ organizationId: personalOrganizationId, actorType: 'USER' as const, actorId: userId, action, entityType: 'user', entityId: userId, metadata, requestId });
-          return [
-            { ...row('organization.created', { personal: true, ownerUserId: userId }), entityType: 'organization', entityId: personalOrganizationId },
-            row('user.signed_up', { linkId: link.id, locale, status: outcome.status, via: 'identity', ...signupRiskOf(link) }),
-            row('user.identity_linked', { proof: 'EMAIL', created: true }),
-            ...(acceptance ? [termsAcceptedEvent(personalOrganizationId, userId, acceptance, requestId)] : []),
-          ];
-        },
-      });
-    } catch (e) {
-      if (e instanceof StateConflict && e.entity === 'barmajiyat_identity') await assertNew(uid, email);
-      throw e;
-    }
-    if (!made) {
-      await assertNew(uid, email);
-      throw accountExists();
-    }
-    options.twoFactor.log(c, 'identity.linked', made.user.id, { method: 'signup', sessionKind: body.client === 'app' ? 'device' : 'cookie' });
-    if (outcome.trialStartsAt) signup.trialEvents.trialStarted(businessTrialStarted());
-    return made.user;
-  }
 
   app.openapi(
     createRoute({

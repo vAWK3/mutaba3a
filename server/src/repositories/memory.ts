@@ -83,6 +83,7 @@ import type { EntitlementRepository } from '../platform/entitlements/records.js'
 import { MemoryEntitlements } from './memory-entitlements.js';
 import { MemoryPartnerDevices } from './memory-partner-devices.js';
 import { MemoryPartnerEvents } from './memory-partner-events.js';
+import { memoryPartnerProfiles } from './memory-partner-profiles.js';
 import { MemoryClientRecords } from './memory-client-records.js';
 import { FINAL_REJECTION_PREFIX, keyDigestOf } from '../email/key-digest.js';
 import { dealerTypeOf } from '../tax-identity/business-type.js';
@@ -450,6 +451,7 @@ import type {
   ScanKind,
   ScanTarget,
   PartnerEventRepository,
+  PartnerProfileRepository,
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
 import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
@@ -9766,6 +9768,17 @@ export class MemoryLedgerStore implements LedgerStore {
   });
   /** MUT-1970 (ADR-557): the business identity's version and the partner outbox. */
   private readonly partnerEventRows = new MemoryPartnerEvents(() => this.ints.values(), (events, at) => this.pushEvents(events, at));
+  /** MUT-2554 (ADR-799): an app's business with its owner. */
+  readonly partnerProfiles: PartnerProfileRepository = memoryPartnerProfiles({
+    orgs: this.orgs,
+    integrations: this.ints,
+    memberships: this.members,
+    people: this.people,
+    choices: this.activeBusinessChoices,
+    hasLiveKey: (organizationId) => [...this.keys.values()].some((k) => k.organizationId === organizationId && !k.revokedAt),
+    audit: (events, at) => this.pushEvents(events, at),
+  });
+
   readonly partnerEvents: PartnerEventRepository = {
     businessIdentityVersion: (organizationId) => this.partnerEventRows.businessIdentityVersion(organizationId),
     feed: (provider, page) => this.partnerEventRows.feed(provider, page),
