@@ -785,7 +785,92 @@
         }
       }
     },
+    "businessPage": {
+      "people": {
+        "zero": "{count} شخص",
+        "one": "شخص واحد",
+        "two": "شخصان",
+        "few": "{count} أشخاص",
+        "many": "{count} شخصًا",
+        "other": "{count} شخص"
+      },
+      "invited": {
+        "zero": "{count} دعوة",
+        "one": "دعوة واحدة",
+        "two": "دعوتان",
+        "few": "{count} دعوات",
+        "many": "{count} دعوة",
+        "other": "{count} دعوة"
+      },
+      "noAccountant": "لا محاسب بعد",
+      "onPayroll": {
+        "zero": "{count} على الرواتب",
+        "one": "موظف واحد على الرواتب",
+        "two": "موظفان على الرواتب",
+        "few": "{count} على الرواتب",
+        "many": "{count} على الرواتب",
+        "other": "{count} على الرواتب"
+      },
+      "logoAdded": "الشعار مضاف",
+      "noLogo": "لا شعار بعد",
+      "papers": {
+        "zero": "{count} ورقة",
+        "one": "ورقة واحدة",
+        "two": "ورقتان",
+        "few": "{count} أوراق",
+        "many": "{count} ورقة",
+        "other": "{count} ورقة"
+      },
+      "noPapers": "لا أوراق بعد",
+      "withholdingIn": {
+        "zero": "شهادة الاقتطاع تنتهي اليوم",
+        "one": "شهادة الاقتطاع تنتهي بعد يوم",
+        "two": "شهادة الاقتطاع تنتهي بعد يومين",
+        "few": "شهادة الاقتطاع تنتهي بعد {count} أيام",
+        "many": "شهادة الاقتطاع تنتهي بعد {count} يومًا",
+        "other": "شهادة الاقتطاع تنتهي بعد {count} يوم"
+      },
+      "withholdingToday": "شهادة الاقتطاع تنتهي اليوم",
+      "withholdingExpired": "انتهت شهادة الاقتطاع",
+      "accounts": {
+        "zero": "{count} حساب",
+        "one": "حساب واحد",
+        "two": "حسابان",
+        "few": "{count} حسابات",
+        "many": "{count} حسابًا",
+        "other": "{count} حساب"
+      },
+      "cards": {
+        "zero": "{count} بطاقة",
+        "one": "بطاقة",
+        "two": "بطاقتان",
+        "few": "{count} بطاقات",
+        "many": "{count} بطاقة",
+        "other": "{count} بطاقة"
+      },
+      "accountsAndCards": "{accounts} و{cards}",
+      "noAccounts": "لا حسابات بعد",
+      "categories": {
+        "zero": "{count} تصنيف",
+        "one": "تصنيف واحد",
+        "two": "تصنيفان",
+        "few": "{count} تصنيفات",
+        "many": "{count} تصنيفًا",
+        "other": "{count} تصنيف"
+      },
+      "items": {
+        "zero": "{count} بند",
+        "one": "بند واحد",
+        "two": "بندان",
+        "few": "{count} بنود",
+        "many": "{count} بندًا",
+        "other": "{count} بند"
+      },
+      "invoicingNotReady": "غير جاهزة بعد",
+      "copiesOff": "غير مفعّل"
+    },
     "profilePage": {
+      "nameManagedInMalafat": "الاسم والعملة يُداران في Malafat.",
       "noAccess": "لا يمكنك فتح هذه الصفحة",
       "sections": {
         "details": "التفاصيل",
@@ -11464,7 +11549,8 @@
       "business": {
         "people": "الأشخاص",
         "business": "المصلحة",
-        "issuing": "الإصدار"
+        "issuing": "الإصدار",
+        "data": "البيانات"
       },
       "allBusinesses": "كل مصالحي",
       "you": "أنت",

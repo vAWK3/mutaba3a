@@ -1,3 +1,10 @@
+## 2026-12-26 - The Business page as four illustrated panels, Conversation in the top bar (MUT-2617, ADR-794)
+- Why: Basel picked design A: group the page, say each card's state, and put Conversation beside the bell.
+- Changed: People, The business, Issuing and Data panels with a state line per card; Business details is part of Details (tax details, ways to pay); the owners are on the Team page; old addresses (`…/business`, `…/owners`) redirect; Conversation is a top-bar button for a business's owners, and the row is gone from the page.
+- API 1.629.0-mut2617: `GET /v1/business-summary` (people only, each part behind its card's rule). No migration, no flag. Analytics 2.297.0: place `topbar`. The phone app is unchanged.
+- QA `portal.navigation.business`, `portal.profile.*owners*` updated, not run.
+- Files: server/src/{business-summary/**,routes/business-summary.ts}, src/hosted/{pages/business/**,conversations/**,pages/members/MembersPage.tsx,pages/profile/**,shell/**,i18n/*.json}, assets/illustrations/**.
+
 ## 2026-12-26 - A guide for every main page on the phone (MUT-2608)
 - Why: the "?" is on every main page of the phone, and none may open an empty sheet.
 - Changed: help features `business`, `goals`, `events`; phone-only guides `your-business-page`, `save-for-a-goal`, `what-an-event-costs`, `your-customers`, `your-clients-books` (ar, en, he). A phone-only guide may ship without pictures; the portal drawer and help page skip a missing one. Analytics 2.296.0 adds the ids.

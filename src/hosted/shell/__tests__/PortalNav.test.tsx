@@ -146,21 +146,22 @@ describe('Business', () => {
   it('leads to today’s pages, and Back returns to it', async () => {
     const { user, router } = portal(`/p/${ORG_A}/business`);
     const page = await screen.findByTestId('business-page');
-    await user.click(within(page).getByRole('link', { name: /^Owners/ }));
-    expect(router.state.location.pathname).toBe(`/p/${ORG_A}/profiles/${ORG_A}/owners`);
+    await user.click(within(page).getByRole('link', { name: /^Details/ }));
+    expect(router.state.location.pathname).toBe(`/p/${ORG_A}/profiles/${ORG_A}/details`);
     const settings = await screen.findByTestId('profile-page');
     await user.click(within(settings).getByRole('link', { name: /Back/ }));
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/business`));
   });
 
-  it('has one Team card on a Malafat business, and says who Employees and Accountant are for (MUT-2618)', async () => {
+  it('has one Team card on a Malafat business, with Employees and Accountant apart (MUT-2618)', async () => {
     const synced = profile({ id: ORG_A, name: 'Haddad Law', owned: true, type: null, business: true, role: 'OWNER', team: true, managedInMalafat: true, writerOfRecord: 'MALAFAT' } as Partial<HostedProfile>);
     portal(`/p/${ORG_A}/business`, { ...person([synced], [...NAV, 'payroll', 'accountant_access']), clients: [] });
     const page = await screen.findByTestId('business-page');
     expect(within(page).getByRole('link', { name: 'Team' })).toHaveAttribute('href', `/p/${ORG_A}/firm`);
     expect(within(page).queryByRole('link', { name: /Members/ })).toBeNull();
-    expect(within(page).getByRole('link', { name: /^Employees/ })).toHaveTextContent('On your payroll');
-    expect(within(page).getByRole('link', { name: /^Accountant/ })).toHaveTextContent('Your outside accountant');
+    // MUT-2617: each card says its state (the summary), not who it is for
+    expect(within(page).getByRole('link', { name: /^Employees/ })).toBeInTheDocument();
+    expect(within(page).getByRole('link', { name: /^Accountant/ })).toBeInTheDocument();
   });
 
   it('is not a page of Personal', async () => {

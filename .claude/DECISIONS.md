@@ -13842,3 +13842,9 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** Reports are unchanged. With `PROJECTS_V2` off, the portal's older Matter screens stay as they were. Malafat must send the link template.
 
+
+## ADR-794: The Business page reads one summary; Details and Team absorb the pages beside them (MUT-2617), 2026-12-26
+- **Context:** the page listed up to 16 cards with no state; two of them said "details", and owners and members were listed apart.
+- **Decision:** one person-only read, `GET /v1/business-summary`, returns what each card says, each part behind the rule of the page the card opens (`business-summary/doors.ts`); a part the reader may not open is `null`. Section id `details` stays and gains the tax details; `owners` and `business` are no longer sections, their addresses redirect. The Team page admits an owner of a co-ownable business without a team and lists the owners above the members.
+- **Why not seven reads:** each has its own gate and error; the page would ask seven times on every opening to show one line each.
+- **Consequences:** a new card needs a part in the summary (or none) and a row in `businessCards.ts`, which the types enforce. Conversation in the top bar is in the `portal_nav` frame only.

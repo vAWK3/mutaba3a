@@ -78,7 +78,7 @@ export function ProfileDrawers({ active }: { active: HostedProfile | null }) {
 export function movedToProfilePage(state: ProfileDrawerSearch): { profileId: string; section: ProfileSection } | null {
   if (state.editProfile) return { profileId: state.editProfile, section: 'details' };
   if (state.schedule) return { profileId: state.schedule, section: 'accountant' };
-  if (state.businessDetails) return { profileId: state.businessDetails, section: 'business' };
+  if (state.businessDetails) return { profileId: state.businessDetails, section: 'details' };
   return null;
 }
 

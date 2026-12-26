@@ -20,6 +20,9 @@ const shared: StubProfile = {
 
 const pagePath = (work: string, id: string, section?: string) => `/p/${work}/profiles/${id}${section ? `/${section}` : ''}`;
 
+/** MUT-2617: the owners are a block of the Team page. */
+const ownersList = (page: import('@playwright/test').Page) => page.locator('.hp-owners');
+
 function sectionList(page: import('@playwright/test').Page) {
   return page.getByTestId('profile-page').locator('.hp-settings-list');
 }
@@ -27,28 +30,20 @@ function pane(page: import('@playwright/test').Page) {
   return page.getByTestId('profile-page').locator('.hp-settings-pane');
 }
 
-test('Owners of a business profile sit on its settings page and list Main owner and You', { tag: '@portal.profile.profile-owners-two-clicks-from-sheet' }, async ({ page, step }) => {
+test('Owners of a business profile are on its Team page and list Main owner and You', { tag: '@portal.profile.profile-owners-two-clicks-from-sheet' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [shared, personal], businessDetails: true, identity: {} });
 
   await step('Open the business profile’s settings page', async () => {
     await api.open(page, pagePath(OFFICE_A, OFFICE_A));
     await expect(page.getByTestId('profile-page')).toBeVisible();
+    await expect(sectionList(page).getByRole('link', { name: /^Owners/ })).toHaveCount(0);
   });
 
-  await step('Owners is under Details, Business details and Business papers', async () => {
-    const rows = sectionList(page).getByRole('link').filter({ hasNotText: 'Back' });
-    await expect(rows.nth(0)).toContainText('Details');
-    await expect(rows.nth(1)).toContainText('Business details');
-    await expect(rows.nth(2)).toContainText('Business papers');
-    await expect(rows.nth(3)).toContainText('Owners');
-    await expect(rows.nth(3)).toContainText('2 owners');
-  });
-
-  await step('Press Owners: the owners are listed with Main owner and You', async () => {
-    await sectionList(page).getByRole('link', { name: /^Owners/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/profiles/${OFFICE_A}/owners`));
-    await expect(pane(page).getByRole('heading', { name: 'Owners', level: 3 })).toBeVisible();
-    const owners = pane(page).getByRole('listitem');
+  await step('Press Team: the owners are listed with Main owner and You', async () => {
+    await sectionList(page).getByRole('link', { name: 'Team' }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/firm$`));
+    await expect(page.getByRole('heading', { name: 'Owners', level: 3 })).toBeVisible();
+    const owners = ownersList(page).getByRole('listitem');
     await expect(owners.filter({ hasText: 'Nour Haddad' })).toContainText('Main owner');
     await expect(owners.filter({ hasText: 'Nour Haddad' })).toContainText('You');
     await expect(owners.filter({ hasText: 'Basel Sader' })).toBeVisible();
@@ -59,13 +54,13 @@ test('With owner invites off, adding a partner opens Ask with its subject writte
   const api = new FakeApi({ profiles: [shared, personal], support: { threads: [] } });
 
   await step('Open Owners of the business profile on a server without owner invites', async () => {
-    await api.open(page, pagePath(OFFICE_A, OFFICE_A, 'owners'));
-    await expect(pane(page).getByRole('button', { name: 'To add a partner, message us' })).toBeVisible();
-    await expect(pane(page).getByRole('button', { name: 'Invite a partner' })).toHaveCount(0);
+    await api.open(page, `/p/${OFFICE_A}/firm`);
+    await expect(ownersList(page).getByRole('button', { name: 'To add a partner, message us' })).toBeVisible();
+    await expect(ownersList(page).getByRole('button', { name: 'Invite a partner' })).toHaveCount(0);
   });
 
   await step('Press To add a partner, message us: Ask opens with the message starting Add an owner', async () => {
-    await pane(page).getByRole('button', { name: 'To add a partner, message us' }).click();
+    await ownersList(page).getByRole('button', { name: 'To add a partner, message us' }).click();
     const ask = page.getByRole('dialog', { name: 'Ask for help' });
     await expect(ask).toBeVisible();
     await expect(ask.getByLabel('Your message')).toHaveValue(/^Add an owner: /);
@@ -73,22 +68,22 @@ test('With owner invites off, adding a partner opens Ask with its subject writte
   });
 });
 
-test('With owner invites on, the main owner invites a partner from the Owners section', { tag: '@portal.profile.owners-invites-on-invite' }, async ({ page, step }) => {
+test('With owner invites on, the main owner invites a partner from the Team page', { tag: '@portal.profile.owners-invites-on-invite' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [{ ...shared, ownerInvites: [] }, personal] });
 
   await step('Open Owners with owner invites on: Invite a partner is offered', async () => {
-    await api.open(page, pagePath(OFFICE_A, OFFICE_A, 'owners'));
-    await expect(pane(page).getByRole('button', { name: 'To add a partner, message us' })).toHaveCount(0);
-    await pane(page).getByRole('button', { name: 'Invite a partner' }).click();
+    await api.open(page, `/p/${OFFICE_A}/firm`);
+    await expect(ownersList(page).getByRole('button', { name: 'To add a partner, message us' })).toHaveCount(0);
+    await ownersList(page).getByRole('button', { name: 'Invite a partner' }).click();
   });
 
   await step('Invite a partner by email: the pending row appears in place and the seats line updates', async () => {
-    await pane(page).getByLabel("Partner's email").fill('reem@studio.ps');
-    await pane(page).getByRole('button', { name: 'Send invitation' }).click();
+    await ownersList(page).getByLabel("Partner's email").fill('reem@studio.ps');
+    await ownersList(page).getByRole('button', { name: 'Send invitation' }).click();
     await expect(page.getByTestId('toast-live')).toHaveText('Invitation sent to reem@studio.ps');
     expect(api.calls('POST', new RegExp(`^/v1/profiles/${OFFICE_A}/owner-invites$`))).toHaveLength(1);
-    await expect(pane(page).getByRole('listitem').filter({ hasText: 'reem@studio.ps' })).toContainText(/Pending · ends/);
-    await expect(pane(page).getByText(/3 of \d+ owners/)).toBeVisible();
+    await expect(ownersList(page).getByRole('listitem').filter({ hasText: 'reem@studio.ps' })).toContainText(/Pending · ends/);
+    await expect(ownersList(page).getByText(/3 of \d+ owners/)).toBeVisible();
   });
 });
 

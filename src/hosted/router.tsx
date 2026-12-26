@@ -1154,9 +1154,10 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         const params = route.useParams() as Record<string, string>;
         const section = isProfileSection(params.section) ? params.section : null;
         const work = useProfile();
-        const moved = movedSectionPath(params.editId, params.section);
-        if (moved) return <Navigate to={moved} replace />;
-        return <ProfilePage key={params.editId} work={work} editId={params.editId} section={section} search={parseProfilePageSearch(route.useSearch() as Raw)} />;
+        const search = route.useSearch() as Raw;
+        const moved = movedSectionPath(work.id, params.editId, params.section);
+        if (moved) return <Navigate to={moved} search={search as never} replace />;
+        return <ProfilePage key={params.editId} work={work} editId={params.editId} section={section} search={parseProfilePageSearch(search)} />;
       },
     });
     return route;

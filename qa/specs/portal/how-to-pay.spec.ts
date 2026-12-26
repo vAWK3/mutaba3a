@@ -87,7 +87,7 @@ test('The owner turns on phone and bank transfer in Business details and orders 
   const { api, puts } = await world(page, []);
 
   await step('Open Business details and press the Ways to pay row: the pane lists six ways, all off', async () => {
-    await api.open(page, `/p/${OFFICE_A}/profiles/${OFFICE_A}/business`);
+    await api.open(page, `/p/${OFFICE_A}/profiles/${OFFICE_A}/details`);
     await page.getByTestId('ways-to-pay-row').click();
     const pane = page.getByTestId('pay-methods-pane');
     await expect(pane.getByRole('switch')).toHaveCount(6);

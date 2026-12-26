@@ -2511,6 +2511,8 @@ export class FakeApi {
     if (named && this.gone.has(named)) return notFound();
 
     if (method === 'GET' && path === '/v1/waiting') return json(waitingBody([]));
+    // MUT-2617: the Team page reads the members on an owner's business too; the owners themselves come from /v1/me.
+    if (method === 'GET' && path === '/v1/members') return json({ items: [], managedInMalafat: false });
     // No budget yet, read only: the page itself, without the builder. Flows about budgets use budgetServer.ts.
     if (method === 'GET' && path === '/v1/budgets') {
       const year = new Date().getFullYear();

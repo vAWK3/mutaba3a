@@ -1,6 +1,5 @@
 import type { DeskWaitingFilterKey, WaitingFilterKey } from '../../data/filters';
 import type { Waiting, WaitingGroup, WaitingItem, WaitingSource } from '../../data/waitingQueries';
-import { profilePagePath } from '../../shell/youRoutes';
 
 /** MUT-2542: Waiting for you's pure rules: its filters, where each row opens, its group's own page, and the next one. */
 
@@ -48,7 +47,7 @@ export function doorOf(source: WaitingSource, item: WaitingItem, profileId: stri
     case 'books_check':
       return { at: 'page', to: `${base}/check` };
     case 'handover':
-      return { at: 'page', to: profilePagePath(profileId, profileId, 'owners') };
+      return { at: 'page', to: `/p/${profileId}/firm` };
     case 'accountant_request':
       return { at: 'overlay', search: { request: item.opens.id } };
     case 'budget':

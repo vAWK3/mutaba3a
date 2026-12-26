@@ -169,8 +169,8 @@ export function ownerActions(profile: HostedProfile, viewerId: string): { canRem
 }
 
 /** The Owners section belongs to owned Business profiles (AD5): never the built-in one, an owned Personal one or a firm. */
-export function ownersSectionVisible(profile: HostedProfile): boolean {
-  return ownsItsRecords(profile) && profile.type === 'BUSINESS' && !profile.isPersonalDefault;
+export function ownersSectionVisible(profile: Partial<Pick<HostedProfile, 'owned' | 'managedInMalafat' | 'type' | 'isPersonalDefault'>>): boolean {
+  return ownsItsRecords({ owned: profile.owned === true, managedInMalafat: profile.managedInMalafat === true }) && profile.type === 'BUSINESS' && !profile.isPersonalDefault;
 }
 
 /**

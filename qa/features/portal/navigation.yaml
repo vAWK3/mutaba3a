@@ -75,21 +75,24 @@ features:
   - id: business
     title: "Business holds the organization's pages, and Back returns to where the person came from (MUT-2540)"
     tier: secondary
-    tickets: [MUT-2540]
+    tickets: [MUT-2540, MUT-2617]
     paths:
       - src/hosted/pages/business/BusinessPage.tsx
       - src/hosted/pages/business/businessCards.ts
       - src/hosted/pages/business/business.css
+      - src/hosted/pages/business/cardStates.ts
+      - src/hosted/data/businessSummaryQueries.ts
+      - src/hosted/conversations/ConversationButton.tsx
       - src/hosted/pages/profile/useProfileRows.ts
       - src/hosted/shell/nav/cameFrom.ts
       - src/hosted/shell/nav/useBusinessBack.ts
     steps:
-      - Open Business from the sidebar and open Owners
+      - Open Business from the sidebar and open Business details
       - Press Back
       - Open Income filtered to USD, open Settings from the avatar and press Back
     expect:
-      - Business groups its cards as People, The business and Issuing
-      - Back from Owners is Business
+      - Business groups its cards as People, The business, Issuing and Data, each card saying its state
+      - Back from Business details is Business
       - Settings shows Sign out and nothing of the business, and Back is Income still on USD
   - id: create
     title: "+ opens a form over the page and closing it is back there; Help inside the form keeps what was typed (MUT-2541)"
