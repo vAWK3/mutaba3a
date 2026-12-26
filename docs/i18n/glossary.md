@@ -286,6 +286,7 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | cancelled (P) | Cancelled | ملغى | בוטל | common | - | none: product word | ar: أُلغي, ملغاة (chip), أُلغيت · he: בוטלה (chip) | - | Chips masculine. Sentences agree. |
 | cancellation | Cancellation | إلغاء | ביטול | common | - | none: product word | - | - | A transaction invoice's cancellation record (CX-0002). |
 | valid-until | Valid until | ساري حتى | בתוקף עד | common | - | none: product word | - | - | Quotes (MUT-1975). |
+| not-a-tax-document | Not a tax document | ليس مستندًا ضريبيًا | אינו מסמך מס | common | - | none: product word | - | - | Quotes (MUT-1975) and statements. |
 | expired | Expired | منتهي | פג תוקף | common | - | none: product word | ar: منتهٍ, انتهت | - | Quotes (MUT-1975). |
 | issued-from-quote | Issued from quote | صادر من عرض السعر | הופק מהצעת מחיר | common | - | none: product word | - | - | The line on an issued document. |
 | issue-from-quote | Issue from quote | إصدار من عرض السعر | הפקה מהצעת המחיר | common | - | none: product word | ar: تحويل · he: המרה · en: Convert | - | The action on a quote (Basel, 2026-12-17). Convert words already mean currency and bank transfer, so they never appear on a quote key (the lint checks). |

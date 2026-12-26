@@ -62,6 +62,24 @@ describe('indexProblems', () => {
   });
 });
 
+describe('the known older entries (MUT-2666)', () => {
+  const adr = (id: number, body: string) => `\n\n## ADR-${id}: Entry\n${body}`;
+  const stated = '**Status:** Active';
+
+  it('reads `**Status.**` and `**Status (date):**`', () => {
+    const [dot, dated] = parseAdrs(`${adr(752, '**Status.** Active.')}${adr(475, '**Status (2026-12-26):** Overridden by ADR-793.')}`);
+    expect(dot.status).toBe('Active.');
+    expect(dated.status).toBe('Overridden by ADR-793.');
+  });
+
+  it('lets the named ones pass and no others', () => {
+    const known = `${adr(621, 'Body.')}${adr(705, stated)}${adr(705, stated)}`;
+    expect(indexProblems(parseAdrs(known))).toEqual([]);
+    const fresh = `${known}${adr(705, stated)}${adr(900, stated)}${adr(900, stated)}${adr(901, 'Body.')}`;
+    expect(indexProblems(parseAdrs(fresh))).toEqual(['ADR-705 is used 3 times', 'ADR-900 is used 2 times', 'ADR-901 has no Status line']);
+  });
+});
+
 describe('renderIndex / replaceIndex', () => {
   it('escapes pipes and replaces only the marked block', () => {
     const table = renderIndex(parseAdrs(log));

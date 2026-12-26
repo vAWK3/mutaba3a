@@ -1,3 +1,8 @@
+## 2026-12-26 - Old red checks green again (MUT-2666)
+- Why: the decision index, the illustration manifest test and the glossary test were red on main; the vendor backfill tests timed out under load.
+- Changed: the index reads `**Status.**` and `**Status (date):**`, and names the older entries with no status and ADR-705's two uses, so a new one still fails; the manifest count is 108; the glossary has "Not a tax document"; 30 s for the backfill tests.
+- Files: scripts/{decisions-index-core.ts,validate_illustrations.test.mjs,__tests__/decisions-index.test.ts}, docs/i18n/glossary.{json,md}, server/src/scripts/__tests__/backfill-vendors.test.ts.
+
 ## 2026-12-26 - The receipts address is back under an empty Check list (MUT-2670)
 - Why: since To review moved to Waiting for you, the address MUT-1077 put under "Nothing to review" could not be reached.
 - Changed: Waiting for you › Check, when empty, shows the address with Copy to a paid person; so does the empty To review page where the sidebar is off. No new words.

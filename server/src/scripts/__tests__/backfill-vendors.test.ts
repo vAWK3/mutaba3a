@@ -43,7 +43,8 @@ if (!url) {
 
   const reread = (id: string) => db.expense.findUniqueOrThrow({ where: { id } });
 
-  describe('backfillVendors', () => {
+  // MUT-2666: about 1 s a test alone, past the 5 s default on a loaded machine.
+  describe('backfillVendors', { timeout: 30_000 }, () => {
     it('--dry reports and writes nothing', async () => {
       const w = await world();
       const r = await backfillVendors(db, { dry: true });
