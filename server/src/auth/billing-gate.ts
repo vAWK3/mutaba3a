@@ -19,7 +19,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * LOCKED profile is gated as READ_ONLY, so they keep reading what they were given (they only ever read).
  */
 export async function gateSelectedProfile(c: Context<AppEnv>, auth: SessionAuth, endpoint: string, store: GateStore): Promise<void> {
-  const entitlement = await entitlementOf(store, auth.organization, auth.writerOfRecord === 'MALAFAT', c.get('now')());
+  const entitlement = await entitlementOf(store, auth.organization, c.get('now')());
   const standing = standingOf(entitlement.state);
   const effective = auth.access === 'accountant' && standing === 'locked' ? 'read-only' : standing;
   if (profileGateRefuses(effective, c.req.method, endpoint)) throw lapsedError(auth.organization.id, entitlement);
@@ -48,8 +48,7 @@ async function gatePathProfile(c: Context<AppEnv>, identity: SessionIdentity, en
   const membership = await store.memberships.find(identity.user.id, profileId);
   const organization = membership ? await store.organizations.getById(profileId) : null;
   if (!organization) return;
-  const malafat = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
-  const entitlement = await entitlementOf(store, organization, malafat?.status === 'CONNECTED', now);
+  const entitlement = await entitlementOf(store, organization, now);
   if (standingRefuses(standingOf(entitlement.state), c.req.method)) throw lapsedError(organization.id, entitlement);
 }
 
@@ -60,8 +59,7 @@ async function gatePathProfile(c: Context<AppEnv>, identity: SessionIdentity, en
  */
 export async function agentWriteGate(store: GateStore, organization: SessionAuth['organization'], now: Date, enforced: boolean): Promise<void> {
   if (!enforced) return;
-  const malafat = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
-  const entitlement = await entitlementOf(store, organization, malafat?.status === 'CONNECTED', now);
+  const entitlement = await entitlementOf(store, organization, now);
   if (standingRefuses(standingOf(entitlement.state), 'POST')) throw lapsedError(organization.id, entitlement);
 }
 
@@ -72,8 +70,7 @@ export async function agentWriteGate(store: GateStore, organization: SessionAuth
  */
 export async function agentReadRefusal(store: GateStore, organization: SessionAuth['organization'], now: Date, enforced: boolean): Promise<ApiError | null> {
   if (!enforced) return null;
-  const malafat = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
-  const entitlement = await entitlementOf(store, organization, malafat?.status === 'CONNECTED', now);
+  const entitlement = await entitlementOf(store, organization, now);
   return standingRefuses(standingOf(entitlement.state), 'GET') ? lapsedError(organization.id, entitlement) : null;
 }
 
@@ -98,8 +95,13 @@ export async function agentPersonWriteGate(store: GateStore, userId: string, now
   if (standingRefuses(standing, 'POST')) throw lapsedError(null, representativeOf(standing, entitlements));
 }
 
-async function entitlementOf(store: GateStore, organization: SessionAuth['organization'], malafatConnected: boolean, now: Date): Promise<Entitlement> {
-  const entitlements = await entitlementsFor(store, [{ organization, malafatConnected }], now);
+/**
+ * MUT-2667: the gate reads the Malafat connection itself, never `writerOfRecord`, which is null once MTB3A owns the
+ * profile's money (MUT-1899) while Malafat still covers it, as GET /v1/me says.
+ */
+async function entitlementOf(store: GateStore, organization: SessionAuth['organization'], now: Date): Promise<Entitlement> {
+  const malafat = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
+  const entitlements = await entitlementsFor(store, [{ organization, malafatConnected: malafat?.status === 'CONNECTED' }], now);
   return entitlements.get(organization.id)!;
 }
 

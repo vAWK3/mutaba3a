@@ -1,3 +1,13 @@
+## 2026-12-26 - Close account opens with the date alone (MUT-2654)
+- Why: a sole partner's Malafat firm is kept, so "the profiles you own are deleted" was not always true (Basel, inbox mut-2654-1226021134, option A).
+- Changed: the portal's `hosted.closeAccount.lead` in ar, en and he. What is deleted and what stays are listed below it, unchanged. The closing mail says something else and is unchanged.
+- Files: src/hosted/i18n/{ar,en,he}.json.
+
+## 2026-12-26 - A Malafat firm with "MTB3A owns the money" on can write again (MUT-2667)
+- Why: the lapse gate took "Malafat connected" from `writerOfRecord`, which the switch (MUT-1899) turns null, so a connected firm nothing else covered got 402 while `/v1/me` said active.
+- Changed: every profile gate reads the Malafat connection itself. Only connected firms with the switch on change.
+- Files: server/src/auth/billing-gate.ts, server/src/__tests__/malafat-money-owner.test.ts.
+
 ## 2026-12-26 - Arabic pass: the meaning, grammar and formality rows (MUT-2615)
 - Why: Basel approved the `language` class of the before/after list for this release. The other classes stay open.
 - Changed: Arabic only, portal and server strings; two guide leads with their generated copies and the phone bundle pin; tests and QA literals that pinned the old words. Three period titles keep their old wording: the approved one is over the 40-character title limit.
