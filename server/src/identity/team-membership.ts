@@ -13,7 +13,7 @@ import type { TeamClient, TeamMemberStatus, TeamSource } from './team-client.js'
  *
  * Entries live in Upstash (shared by every Cloud Run instance) under an HMAC of org and uid, so Upstash holds no id
  * (as the rate limits do, ADR-550), and in this process as a fallback when Upstash is unset or doesn't answer.
- * Wiring this into each request's access check is MUT-1893's.
+ * The access path asks it through team-access.ts (MUT-1893).
  */
 export type MembershipAnswer = TeamMemberStatus | 'UNKNOWN';
 export type MembershipVerdict = MembershipAnswer | 'UNAVAILABLE';

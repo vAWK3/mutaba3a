@@ -1212,3 +1212,17 @@ describe('loadConfig: Makhzan (MUT-2398)', () => {
     expect(() => loadConfig({ ...local, NODE_ENV: 'production' })).toThrow(/MAKHZAN_URL: .*https only on production/);
   });
 });
+
+describe('loadConfig — the Team service switches (BAR-46, BAR-85, MUT-1893)', () => {
+  const service = { TEAM_SERVICE_URL: 'https://team.example.com', TEAM_SERVICE_SECRET: 'team-service-test-secret' };
+
+  it('are all off by default', () => {
+    expect(loadConfig(base)).toMatchObject({ TEAM_RECONCILER_ENABLED: false, TEAM_CONFIRM: false, TEAM_PROFILE_LIST: false, TEAM_ACCESS: false });
+  });
+
+  it('TEAM_ACCESS needs the service, its key and the job that records which businesses are TEAM', () => {
+    expect(() => loadConfig({ ...base, TEAM_ACCESS: 'true' })).toThrow('TEAM_ACCESS');
+    expect(() => loadConfig({ ...base, ...service, TEAM_ACCESS: 'true' })).toThrow('TEAM_RECONCILER_ENABLED');
+    expect(loadConfig({ ...base, ...service, TEAM_RECONCILER_ENABLED: 'true', TEAM_ACCESS: 'true' }).TEAM_ACCESS).toBe(true);
+  });
+});

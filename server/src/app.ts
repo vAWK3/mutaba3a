@@ -1,5 +1,6 @@
 import { collectionsPushRoutes } from './routes/collections-push.js';
 import type { Feature, FeatureBoard } from './features.js';
+import { withTeamAccess, type TeamAccessGate } from './identity/team-access.js';
 import type { TeamProfilesView } from './identity/team-profiles.js';
 import { coverageEndingOf, warnCoOwners } from './billing/coverage-ending.js';
 import { uniformFileLedgerOf } from './general-ledger/reader.js';
@@ -796,6 +797,8 @@ export interface AppDependencies {
   withholdingTax?: boolean;
   /** BAR-69 (TEAM_PROFILE_LIST): /v1/me's profile list merged with the Team service; null/absent = off. */
   teamProfiles?: TeamProfilesView | null;
+  /** MUT-1893 (TEAM_ACCESS): refuses a person the team removed from a TEAM business; null/absent = MTB3A's memberships alone. */
+  teamAccess?: TeamAccessGate | null;
   /** BAR-85 (TEAM_CONFIRM): team changes confirmed on the Barmajiyat page; null/absent = /v1/team/* answers 404. */
   teamConfirm?: TeamConfirm | null;
   /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): `business_home` in /v1/me features and the Home payload route. Absent = off. */
@@ -1139,7 +1142,9 @@ const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
  * injected, which is what lets the route tests run against MemoryLedgerStore
  * and the contract tests against Postgres with the same app.
  */
-export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
+export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
+  // MUT-1893 (TEAM_ACCESS): every read of who belongs to a business asks its team first, when the Team service owns it.
+  const deps = input.teamAccess ? { ...input, store: withTeamAccess(input.store, input.teamAccess) } : input;
   const now = deps.now ?? (() => new Date());
 
   const reporter = deps.reporter ?? NOOP_REPORTER;

@@ -95,6 +95,7 @@ import { pruneSecurity } from './security/attack-alerts.js';
 import { createEmailCodeClient } from './identity/email-code-client.js';
 import { createPasskeyServiceClient } from './identity/passkey-client.js';
 import { TeamClient } from './identity/team-client.js';
+import { createTeamAccessGate } from './identity/team-access.js';
 import { createTeamConfirm } from './identity/team-confirm.js';
 import { createTeamReconciler } from './identity/team-reconciler.js';
 import { createTeamProfilesView } from './identity/team-profiles.js';
@@ -614,6 +615,8 @@ const app = createApp({
   // BAR-78: the MIRROR reconciler (every 5 minutes on the scheduler); off = the job answers 404.
   // BAR-69: /v1/me's profile list follows the Team service (off = MTB3A's own list).
   teamProfiles: config.TEAM_PROFILE_LIST && teamClient && teamChecker ? createTeamProfilesView({ identities: store.barmajiyatIdentities, client: teamClient, checker: teamChecker, logger }) : null,
+  // MUT-1893: a person the team removed is refused on their next request (off = MTB3A's own memberships decide alone).
+  teamAccess: config.TEAM_ACCESS && teamChecker ? createTeamAccessGate({ teams: store.businessTeams, identities: store.barmajiyatIdentities, checker: teamChecker }) : null,
   // BAR-85: team changes confirmed on the Barmajiyat page (off = /v1/team/* answers 404).
   teamConfirm: config.TEAM_CONFIRM && teamClient && config.IDENTITY_PROJECT_ID && config.IDENTITY_RETURN_URL
     ? createTeamConfirm({
