@@ -40,7 +40,7 @@ features:
       - Every profile call carried X-Mutaba3a-Profile for that profile
       - A screenshot of the shell is attached in English and in Arabic, for spacing review
   - id: special-menu
-    title: The ✦ More corner opens a menu, not a page, with Reports, Currency exchange and Groups; Escape closes it back onto the corner, and Currency exchange opens its page (MUT-1430, MUT-1661)
+    title: The ✦ More corner opens a menu, not a page, with Reports, Currency exchange and Events; Escape closes it back onto the corner, and Currency exchange opens its page (MUT-1430, MUT-1661)
     tier: secondary
     tickets: [MUT-1430, MUT-1661]
     paths:
