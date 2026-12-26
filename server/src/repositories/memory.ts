@@ -5692,6 +5692,8 @@ export class MemoryLedgerStore implements LedgerStore {
       return (await this.attachments.setKey(created.organizationId, created.id, storageKey(created.organizationId, created.id))) ?? created;
     },
     completePaper: (organizationId, id, at, generation) => this.attachments.complete(organizationId, id, at, generation),
+    createOwnEntryFile: async (input, at) => (this.pays.get(input.paymentId ?? '')?.organizationId === input.organizationId ? this.attachments.createPaper(input, at) : null),
+    completeOwnEntryFile: (organizationId, id, at, generation) => this.attachments.complete(organizationId, id, at, generation),
     listUnplaced: async (organizationId, limit) =>
       [...this.files.values()]
         .filter((f) => this.isUnplaced(f, organizationId))
@@ -10750,7 +10752,7 @@ export class MemoryLedgerStore implements LedgerStore {
       this.contactImportMap,
       this.budgetMaps.budgets, this.budgetMaps.budgetLines, this.budgetMaps.budgetLineChanges, this.budgetMaps.budgetSettings,
       this.savingsGoalMaps.savingsGoals, this.savingsGoalMaps.savingsGoalEntries, this.ownWithdrawalRows,
-      this.regularItemRows, this.regularDismissedRows,
+      this.regularItemRows, this.regularDismissedRows, this.regularMonthRows,
     ];
     // MUT-1515: a transfer to a deleted profile goes with it (ON DELETE CASCADE).
     for (const [id, l] of this.budgetMaps.budgetLines) if (l.transferProfileId && deleted.has(l.transferProfileId)) this.budgetMaps.budgetLines.delete(id);

@@ -587,6 +587,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.296.0': 'd52b18596df5ae87a8383989fc5ca520463d7cb77a63c7fc59d3f193938779b3',
   // MUT-2617: accountant_thread_opened and _started gain place topbar (the portal's top-bar Conversation button).
   '2.297.0': '25b805f6bae7fbabeefe040311145e0276d68d15e9870e6733aa152c0d0f382f',
+  // MUT-2622: money_in_saved and regular_month_answered (portal, ios, android).
+  '2.298.0': '116a97d4808d43f214d58685f8a9550d1e774bf28d06656086f8ddeaa435b6c0',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1058,6 +1060,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       invoicing_identity_shown: ['portal', 'ios', 'android'],
       // MUT-1957 (contract 2.154.0): the result card after money is recorded.
       money_next_step_shown: ['portal', 'ios', 'android'],
+      // MUT-2622: personal money in.
+      money_in_saved: ['portal', 'ios', 'android'],
+      regular_month_answered: ['portal', 'ios', 'android'],
       money_next_step_acted: ['portal', 'ios', 'android'],
       // MUT-2069 (contract 2.164.0): layout C's document-first lists, their bucket rows and the To pay offer.
       money_list_viewed: ['portal', 'ios', 'android'],

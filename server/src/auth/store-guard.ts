@@ -577,6 +577,9 @@ export const STORE_ACCESS: StoreAccess = {
     list: 'read',
     complete: { write: 'attachments' },
     softDelete: { write: 'attachments' },
+    // MUT-2622: a payslip on the person's own received money; the route checks both.
+    createOwnEntryFile: { write: 'capture' },
+    completeOwnEntryFile: { write: 'capture' },
     // MUT-2176 (ADR-643): papers on an issued document.
     createPaper: { write: 'issuing' },
     completePaper: { write: 'issuing' },

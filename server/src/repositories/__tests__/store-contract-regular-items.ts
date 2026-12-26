@@ -5,7 +5,7 @@ import type { LedgerStore, NewRegularItem } from '../ports.js';
 export function describeLedgerStoreRegularItemsContract(name: string, makeStore: () => Promise<LedgerStore>): void {
   const unique = () => Math.random().toString(36).slice(2, 10);
   const at = (ms: number) => new Date(Date.UTC(2026, 11, 10, 10, 0, 0, ms));
-  const item = (over: Partial<NewRegularItem> = {}): NewRegularItem => ({ kind: 'COST', name: 'Rent', currency: 'ILS', amountMinor: 420_000n, upToMinor: null, intervalMonths: 1, startMonth: '2026-12', endMonth: null, categoryId: null, vendorId: null, customerId: null, suggestionKey: null, ...over });
+  const item = (over: Partial<NewRegularItem> = {}): NewRegularItem => ({ kind: 'COST', name: 'Rent', currency: 'ILS', amountMinor: 420_000n, upToMinor: null, intervalMonths: 1, startMonth: '2026-12', endMonth: null, categoryId: null, vendorId: null, customerId: null, suggestionKey: null, moneyKind: null, payDay: null, businessId: null, ...over });
 
   async function world() {
     const store = await makeStore();
@@ -26,6 +26,22 @@ export function describeLedgerStoreRegularItemsContract(name: string, makeStore:
       expect([await s.getById(b, id), await s.list(b)]).toEqual([null, []]);
       expect(await s.update(b, id, 1, { name: 'x' }, at(3))).toEqual({ kind: 'not_found' });
       expect(await s.remove(b, id, 1, at(3))).toEqual({ kind: 'not_found' });
+    });
+
+    it('answers a month once, inside the item’s own profile (MUT-2622)', async () => {
+      const { s, a, b } = await world();
+      const { record } = await s.create(a, item({ kind: 'INCOME', moneyKind: 'SALARY', payDay: 31 }), at(1));
+      expect(record).toMatchObject({ moneyKind: 'SALARY', payDay: 31, businessId: null });
+      expect(await s.claimMonth(b, record.id, '2026-12', 'RECEIVED', at(2))).toBeNull();
+      const [first, second] = await Promise.all([s.claimMonth(a, record.id, '2026-12', 'RECEIVED', at(2)), s.claimMonth(a, record.id, '2026-12', 'NOT_RECEIVED', at(2))]);
+      expect([first!.kind, second!.kind].sort()).toEqual(['claimed', 'held']);
+      expect(first!.record.id).toBe(second!.record.id);
+      const id = first!.record.id;
+      await s.settleMonth(b, id, { paymentId: null, withdrawalId: null, madeMoney: true });
+      await s.removeMonth(b, id);
+      expect([await s.months(b), await s.months(a)]).toEqual([[], [{ ...first!.record, madeMoney: false }]]);
+      await s.remove(a, record.id, 1, at(3));
+      expect(await s.months(a)).toEqual([]);
     });
 
     it('changes at the version read, and refuses an old one', async () => {

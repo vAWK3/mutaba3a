@@ -182,6 +182,10 @@ export function describeLedgerStoreAccountClosureContract(name: string, makeStor
       await store.accountantMessages.setMute({ recipientUserId: user.id, accountantUserId: partner.user.id, muted: true, source: 'SETTINGS', at: T0 });
       await store.accountantMessages.setMute({ recipientUserId: partner.user.id, accountantUserId: user.id, muted: true, source: 'SETTINGS', at: T0 });
 
+      // MUT-2622: a regular amount of theirs and a month answered of it.
+      const salary = (await store.regularItems.create(personalOrganization.id, { kind: 'INCOME', name: 'Clinic', currency: 'ILS', amountMinor: 900_000n, upToMinor: null, intervalMonths: 1, startMonth: '2026-12', endMonth: null, categoryId: null, vendorId: null, customerId: null, suggestionKey: null, moneyKind: 'SALARY', payDay: 1 }, T0)).record;
+      await store.regularItems.claimMonth(personalOrganization.id, salary.id, '2026-12', 'NOT_RECEIVED', T0);
+
       await close(store, user, session.id);
       const plan = await store.accountPurge.planOf(user.id);
       expect(plan).toMatchObject({ userId: user.id, transfers: [{ organizationId: shared.id, toUserId: partner.user.id }], leaveProfileIds: [firm.id], stripeCustomerIds: [customer] });
@@ -219,6 +223,7 @@ export function describeLedgerStoreAccountClosureContract(name: string, makeStor
       expect(await store.organizations.getById(personalOrganization.id)).toBeNull();
       expect(await store.organizations.getById(solo.id)).toBeNull();
       expect(await store.expenses.getById(personalOrganization.id, mine.id)).toBeNull();
+      expect([await store.regularItems.list(personalOrganization.id), await store.regularItems.months(personalOrganization.id)]).toEqual([[], []]);
       expect(await store.accountPurge.listStoragePurges(100)).toEqual(expect.arrayContaining([personalOrganization.id, solo.id]));
 
       // The shared profile passed to the partner, with every record; the closer's is anonymized.

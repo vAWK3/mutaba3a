@@ -1043,6 +1043,9 @@ export interface AttachmentRepository {
    */
   createPaper(input: Omit<CreateAttachmentInput, 'storageKey'>, at: Date): Promise<AttachmentRecord>;
   completePaper(organizationId: string, id: string, at: Date, generation?: string | null): Promise<AttachmentRecord | null>;
+  /** MUT-2622: a payslip on money the person received on their own You; keyed at once, written with the capture door. */
+  createOwnEntryFile(input: Omit<CreateAttachmentInput, 'storageKey'>, at: Date): Promise<AttachmentRecord | null>;
+  completeOwnEntryFile(organizationId: string, id: string, at: Date, generation?: string | null): Promise<AttachmentRecord | null>;
   /** MUT-2176: the live papers linked to an issued document, in link order (`linkedAt`, then id), at most `limit`. */
   papersOf(organizationId: string, issuedDocumentId: string, limit: number): Promise<AttachmentRecord[]>;
   /** MUT-2176: how many live papers an issued document holds. */
@@ -13964,7 +13967,7 @@ export interface RegularItemRepository {
   /** MUT-2622: every month answered, oldest month first. */
   months(organizationId: string): Promise<RegularMonthRecord[]>;
   /** Takes the month before anything is written. `held`: it was already taken; the row there, unchanged. */
-  claimMonth(organizationId: string, itemId: string, month: string, state: RegularMonthRecord['state'], at: Date): Promise<{ kind: 'claimed' | 'held'; record: RegularMonthRecord }>;
+  claimMonth(organizationId: string, itemId: string, month: string, state: RegularMonthRecord['state'], at: Date): Promise<{ kind: 'claimed' | 'held'; record: RegularMonthRecord } | null>;
   settleMonth(organizationId: string, id: string, money: { paymentId: string | null; withdrawalId: string | null; madeMoney: boolean }): Promise<void>;
   removeMonth(organizationId: string, id: string): Promise<void>;
 }

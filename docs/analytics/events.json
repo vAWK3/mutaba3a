@@ -1,5 +1,5 @@
 {
-  "version": "2.297.0",
+  "version": "2.298.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -257,6 +257,23 @@
         "vat_mode": { "type": "enum", "values": ["included", "plus_vat"], "description": "MUT-2028 (contract 2.163.0, epic MUT-2025): how an Owed was recorded on a profile that charges VAT: included (the amount includes VAT) or plus_vat (VAT on top). Sent only on Owed where the choice was shown; absent on Received, on personal profiles and for an exempt dealer. The portal and the phone (MUT-2033) send it once their choice ships." },
         "went_to": { "type": "enum", "values": ["you", "business", "unsorted"], "description": "Where the entry went (MUT-2451). Never which business." },
         "target_changed": { "type": "boolean", "description": "The person changed where it would go (MUT-2451)." }
+      }
+    },
+    "money_in_saved": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2622 (contract 2.298.0, ADR-794): money in was saved on a person's own You. Never an amount, a name or an id.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["salary", "from_business", "rent", "pension", "investments", "gift", "other", "none"], "description": "What the money is; none when left out." },
+        "repeats": { "type": "boolean", "description": "It repeats every month." }
+      }
+    },
+    "regular_month_answered": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2622 (contract 2.298.0): the person answered whether a month's regular money came. Never an amount, a month, a name or an id.",
+      "properties": {
+        "answer": { "type": "enum", "values": ["received", "changed", "not_received", "undone"], "description": "What they chose." },
+        "kind": { "type": "enum", "values": ["salary", "from_business", "rent", "pension", "investments", "gift", "other", "none"], "description": "What the money is." },
+        "from_statement": { "type": "boolean", "description": "Received linked a bank statement's entry." }
       }
     },
     "money_next_step_shown": {

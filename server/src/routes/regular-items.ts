@@ -369,7 +369,11 @@ export function regularItemRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         const taken = (await items.months(you.id)).some((m) => m.paymentId === body.paymentId);
         if (!link || link.status !== 'POSTED' || taken || link.currency !== item.currency) throw notFound('No such payment');
       }
-      if (!row) row = (await items.claimMonth(you.id, itemId, month, body.answer, now)).record;
+      if (!row) {
+        const claim = await items.claimMonth(you.id, itemId, month, body.answer, now);
+        if (!claim) throw notFound('No such item');
+        row = claim.record;
+      }
       if (row.state === 'RECEIVED' && body.answer === 'RECEIVED' && !row.paymentId && !row.withdrawalId) {
         if (link) {
           await store.payments.describe(you.id, link.id, { moneyKind: item.moneyKind, ...(link.payer ? {} : { payer: item.name }) }, now);
@@ -392,21 +396,37 @@ export function regularItemRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     const now = c.get('now')();
     const business = await payingBusiness(c, item.businessId);
     if (business) {
-      const there = await store.ownWithdrawals.getById({ personUserId: userId }, answerId);
-      const made = there ?? (await store.ownWithdrawals.create({ id: answerId, organizationId: business.id, personUserId: userId, amountMinor, currency: item.currency, occurredOn: receivedOn, note: null, noteFrom: null }, now));
+      const find = () => store.ownWithdrawals.getById({ personUserId: userId }, answerId);
+      let there = await find();
+      const made =
+        there ??
+        (await store.ownWithdrawals
+          .create({ id: answerId, organizationId: business.id, personUserId: userId, amountMinor, currency: item.currency, occurredOn: receivedOn, note: null, noteFrom: null }, now)
+          .catch(async (err: unknown) => {
+            // Two answers at once: the other one wrote it.
+            there = await find();
+            if (!there) throw err;
+            return there;
+          }));
       if (!there) await store.audit.append({ organizationId: business.id, actorType: 'USER', actorId: userId, action: 'own_withdrawal.recorded', entityType: 'own_withdrawal', entityId: made.id, metadata: { from: 'YOU' }, requestId: c.get('requestId') });
       return { paymentId: null, withdrawalId: made.id, madeMoney: true };
     }
     const clientRequestKey = monthRequestKey(answerId);
-    const earlier = await store.payments.findByClientRequestKey(you.id, clientRequestKey);
+    const find = () => store.payments.findByClientRequestKey(you.id, clientRequestKey);
+    let earlier = await find();
     const payment =
       earlier ??
-      (
-        await store.payments.capture(
+      (await store.payments
+        .capture(
           { organizationId: you.id, customerId: null, projectId: null, currency: item.currency, amountMinor, receivedOn, method: 'BANK', notes: null, requestId: c.get('requestId'), createdByUserId: userId, captureSource: null, clientRequestKey, moneyKind: item.moneyKind, ...(item.name ? { payer: item.name } : {}) },
           now,
         )
-      ).payment;
+        .then((made) => made.payment)
+        .catch(async (err: unknown) => {
+          earlier = await find();
+          if (!earlier) throw err;
+          return earlier;
+        }));
     if (!earlier) await store.audit.append({ organizationId: you.id, actorType: 'USER', actorId: userId, action: 'income.received', entityType: 'payment', entityId: payment.id, metadata: { origin: 'CAPTURE', regular: true }, requestId: c.get('requestId') });
     return { paymentId: payment.id, withdrawalId: null, madeMoney: true };
   }

@@ -47,6 +47,7 @@ export function memoryRegularItems(items: Map<string, RegularItemRecord>, dismis
     setDismissed: async (organizationId, key, dismissed) => setDismissed(organizationId, key, dismissed),
     months: async (organizationId) => [...answers.values()].filter((a) => a.organizationId === organizationId).sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : a.id < b.id ? -1 : 1)).map((a) => ({ ...a })),
     claimMonth: async (organizationId, itemId, month, state, at) => {
+      if (!find(organizationId, itemId)) return null;
       const there = [...answers.values()].find((a) => a.itemId === itemId && a.month === month);
       if (there) return { kind: 'held', record: { ...there } };
       const record: RegularMonthRecord = { id: randomUUID(), organizationId, itemId, month, state, paymentId: null, withdrawalId: null, madeMoney: false, createdAt: at };

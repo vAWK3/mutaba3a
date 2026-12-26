@@ -124,7 +124,7 @@ const EXPENSE_OPERATIONS = [
 
 /** MUT-65: personal-profile income capture — session-only (Malafat has its own richer payment/allocation routes). */
 // MUT-223 adds the two re-date PATCHes: a person's own entries and captured payments, never a key's.
-const INCOME_OPERATIONS = ['POST /v1/income', 'DELETE /v1/income/{incomeId}', 'PATCH /v1/income/{incomeId}', 'POST /v1/receivables/{receivableId}/settle', 'PATCH /v1/payments/{paymentId}', 'PUT /v1/payments/{paymentId}/client'];
+const INCOME_OPERATIONS = ['POST /v1/income/{incomeId}/payslip', 'POST /v1/income/{incomeId}/payslip/{attachmentId}/complete', 'POST /v1/income', 'DELETE /v1/income/{incomeId}', 'PATCH /v1/income/{incomeId}', 'POST /v1/receivables/{receivableId}/settle', 'PATCH /v1/payments/{paymentId}', 'PUT /v1/payments/{paymentId}/client'];
 
 /** MUT-453: Malafat's reverse and credit, also open to a person on rows a person recorded (both principals). */
 const CORRECTION_OPERATIONS = ['POST /v1/payments/{paymentId}/reverse', 'POST /v1/receivables/{receivableId}/credits'];
@@ -375,7 +375,7 @@ const INBOX_OPERATIONS = [
 /** MUT-2456 (ADR-750 d6): a person's goals, on no profile. Any credential but their own session is 404, as if they weren't there. */
 /** A person's own You: goals (MUT-2456) and what is regular (MUT-2462). */
 const SAVINGS_GOAL_OPERATIONS = [
-  'GET /v1/regular-items', 'POST /v1/regular-items', 'PATCH /v1/regular-items/{itemId}', 'DELETE /v1/regular-items/{itemId}', 'PUT /v1/regular-items/dismissed', 'GET /v1/year-outlook',
+  'GET /v1/regular-items', 'POST /v1/regular-items', 'PATCH /v1/regular-items/{itemId}', 'DELETE /v1/regular-items/{itemId}', 'PUT /v1/regular-items/dismissed', 'PUT /v1/regular-items/{itemId}/months/{month}', 'DELETE /v1/regular-items/{itemId}/months/{month}', 'GET /v1/year-outlook',
   'GET /v1/savings-goals', 'POST /v1/savings-goals', 'GET /v1/savings-goals/{goalId}', 'PATCH /v1/savings-goals/{goalId}', 'DELETE /v1/savings-goals/{goalId}',
   'POST /v1/savings-goals/{goalId}/entries', 'DELETE /v1/savings-goals/{goalId}/entries/{entryId}', 'POST /v1/savings-goals/{goalId}/bought', 'DELETE /v1/savings-goals/{goalId}/bought',
 ];

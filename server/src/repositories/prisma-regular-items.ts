@@ -54,6 +54,7 @@ export function prismaRegularItems(prisma: () => PrismaClient): RegularItemRepos
       return (await prisma().regularMonth.findMany({ where: { organizationId }, orderBy: [{ month: 'asc' }, { id: 'asc' }] })).map(toMonth);
     },
     async claimMonth(organizationId, itemId, month, state, at) {
+      if (!(await prisma().regularItem.findFirst({ where: { id: itemId, organizationId }, select: { id: true } }))) return null;
       // ON CONFLICT DO NOTHING: of two answers at once, one takes the month.
       const { count } = await prisma().regularMonth.createMany({ data: [{ id: randomUUID(), organizationId, itemId, month, state, createdAt: at }], skipDuplicates: true });
       const row = await prisma().regularMonth.findUniqueOrThrow({ where: { itemId_month: { itemId, month } } });

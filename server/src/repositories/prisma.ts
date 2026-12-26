@@ -4788,6 +4788,11 @@ export class PrismaLedgerStore implements LedgerStore {
       return (await this.attachments.setKey(created.organizationId, created.id, storageKey(created.organizationId, created.id))) ?? created;
     },
     completePaper: (organizationId, id, at, generation) => this.attachments.complete(organizationId, id, at, generation),
+    createOwnEntryFile: async (input, at) => {
+      const entry = await this.prisma.payment.findFirst({ where: { id: input.paymentId ?? '', organizationId: input.organizationId }, select: { id: true } });
+      return entry ? this.attachments.createPaper(input, at) : null;
+    },
+    completeOwnEntryFile: (organizationId, id, at, generation) => this.attachments.complete(organizationId, id, at, generation),
     listUnplaced: async (organizationId, limit) =>
       (await this.prisma.attachment.findMany({ where: { organizationId, ...UNPLACED }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(asAttachment),
     countUnplaced: (organizationId) => this.prisma.attachment.count({ where: { organizationId, ...UNPLACED } }),
