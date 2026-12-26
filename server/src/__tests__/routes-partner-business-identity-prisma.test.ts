@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { profileIdVault } from '../pii/sealed-id.js';
 import { PrismaLedgerStore } from '../repositories/prisma.js';
 import { ADMIN, accountantHarness, businessOf, json, person, read, type AccountantHarness } from './helpers/accountants.js';
+import { partnerPerson, partnerPersonVerifier } from './helpers/partner-person.js';
 import { PEPPER } from './helpers/payroll.js';
 
 /**
@@ -22,7 +23,7 @@ if (!url) {
   const store = PrismaLedgerStore.connect(url);
   afterAll(() => store.disconnect());
 
-  const harness = () => accountantHarness({ store, clientIdentity: { vault: VAULT }, oneBusinessIdentity: true, partnerServiceTokens: { MTHOOL: MTHOOL['x-service-token'] } });
+  const harness = () => accountantHarness({ store, clientIdentity: { vault: VAULT }, oneBusinessIdentity: true, partnerServiceTokens: { MTHOOL: MTHOOL['x-service-token'] }, identityVerifier: partnerPersonVerifier });
 
   async function connected(h: AccountantHarness) {
     const owner = await person(h, { email: `partner-identity-${randomUUID()}@studio.ps`, displayName: 'Samer Haddad' });
@@ -78,9 +79,11 @@ if (!url) {
     it('provisioning with details writes them through Business details on the new profile', async () => {
       const h = harness();
       const tenant = `mt-new-${randomUUID()}`;
-      const res = await h.app.request('/partner/v1/MTHOOL/profiles', json({ externalTenantId: tenant, displayName: 'Haddad', businessIdentity: { businessType: 'COMPANY', legalName: 'Haddad Ltd', companyNumber: '515251312', address: { line1: 'Main St 1', city: 'Nazareth', country: 'IL' } } }, MTHOOL));
+      const owner = await partnerPerson(store, h.now());
+      const res = await h.app.request('/partner/v1/MTHOOL/profiles', json({ externalTenantId: tenant, displayName: 'Haddad', businessIdentity: { businessType: 'COMPANY', legalName: 'Haddad Ltd', companyNumber: '515251312', address: { line1: 'Main St 1', city: 'Nazareth', country: 'IL' } } }, { ...MTHOOL, ...owner.headers }));
       expect(res.status, await res.clone().text()).toBe(201);
       const { profileId } = await read(res);
+      expect((await store.organizations.getById(profileId))?.ownerUserId).toBe(owner.userId);
       expect(await store.taxIdentities.get(profileId)).toMatchObject({ legalName: 'Haddad Ltd', businessType: 'COMPANY', companyNumber: '515251312' });
       expect(await store.organizations.getById(profileId)).toMatchObject({ addressLine1: 'Main St 1', city: 'Nazareth', addressCountry: 'IL' });
       expect((await mine(profileId)).map((e) => e.version)).toEqual([1, 2]);

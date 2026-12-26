@@ -4555,6 +4555,8 @@ export interface LedgerStore {
    * Read on the store beneath the guard (the partner door has no person).
    */
   partnerEvents: PartnerEventRepository;
+  /** MUT-2554 (ADR-799): a business an app makes or connects for its person, with its owner, in one transaction. */
+  partnerProfiles: PartnerProfileRepository;
   /** MUT-1751 (ADR-519): what was switched on for a profile, and its answer's version. */
   entitlements: EntitlementRepository;
   /** MUT-1176: partner apps' paired devices. */
@@ -12674,6 +12676,67 @@ export interface PushedEventRecord extends PartnerEventRecord {
   deadAt: Date | null;
   lastStatus: number | null;
   lastError: string | null;
+}
+
+/** MUT-2554 (ADR-799): the business an app's sign-up makes, for the person whose Barmajiyat token it sent. */
+export interface ProvisionPartnerProfileInput {
+  ownerUserId: string;
+  provider: IntegrationProvider;
+  externalTenantId: string;
+  name: string;
+  slug: string;
+  defaultCurrency: string;
+  timezone: string;
+  /** The free plan's business count (`highWaterLimitsOf`), for `keepOpenChoice`. */
+  freeBusinessCap: number;
+  requestId: string | null;
+  at: Date;
+}
+export type ProvisionPartnerProfileResult = { kind: 'created'; organization: Organization; integration: IntegrationRecord } | { kind: 'owner_unavailable' };
+
+export interface ConnectOwnedProfileInput {
+  ownerUserId: string;
+  organizationId: string;
+  provider: IntegrationProvider;
+  externalTenantId: string;
+  displayName: string;
+  requestId: string | null;
+  at: Date;
+}
+/** `not_found`: not a business this person created. `taken`: it has (or had) a connection of this app; the row says which. */
+export type ConnectOwnedProfileResult = { kind: 'connected'; integration: IntegrationRecord } | { kind: 'not_found' } | { kind: 'taken'; integration: IntegrationRecord };
+
+/** A business connected to an app that nobody owns (operator list, `partner:owners`). */
+export interface OwnerlessPartnerProfile {
+  organizationId: string;
+  providers: IntegrationProvider[];
+  createdAt: Date;
+  /** ADR-792: a member already named as its owner, who only needs to become its creator. */
+  firmOwnerUserId: string | null;
+}
+export type AssignProfileOwnerRefusal = 'NOT_FOUND' | 'NOT_AN_APP_BUSINESS' | 'HAS_OWNER' | 'MALAFAT_MEMBERS' | 'HAS_API_KEY' | 'OWNER_UNAVAILABLE';
+export interface AssignProfileOwnerInput {
+  organizationId: string;
+  ownerUserId: string;
+  freeBusinessCap: number;
+  /** Decide and answer, write nothing. */
+  dryRun: boolean;
+  at: Date;
+}
+export type AssignProfileOwnerResult = { kind: 'assigned' | 'would_assign'; organization: Organization } | { kind: 'refused'; reason: AssignProfileOwnerRefusal };
+
+export interface PartnerProfileRepository {
+  /**
+   * The business, its connection, its owner (creator, OWNER member, business role), the free plan's kept-open choice and
+   * the audit, all or none, under the person's row lock. UniqueViolation when the tenant was connected meanwhile.
+   */
+  provision(input: ProvisionPartnerProfileInput): Promise<ProvisionPartnerProfileResult>;
+  /** Connects a business the person created to the app's tenant, audited. UniqueViolation when the tenant has another. */
+  connectOwned(input: ConnectOwnedProfileInput): Promise<ConnectOwnedProfileResult>;
+  /** Every business CONNECTED to an app that nobody created and Malafat does not run, oldest first. */
+  listOwnerless(): Promise<OwnerlessPartnerProfile[]>;
+  /** Operator: gives such a business its owner, audited; the refusals are decided under the same locks. */
+  assignOwner(input: AssignProfileOwnerInput): Promise<AssignProfileOwnerResult>;
 }
 
 export interface PartnerEventRepository {

@@ -3,6 +3,7 @@ import { MALAFAT_OPTIONAL_SCOPES, SCOPES } from '../auth/scopes.js';
 import { partnerMayHold, partnerScopeSet } from '../platform/partner-apps.js';
 import { profileIdVault } from '../pii/sealed-id.js';
 import { connectDelegated, delegatedHarness, lawyer, malafatFirm, type DelegatedHarness, type MalafatFirm } from './helpers/delegated.js';
+import { partnerPerson, partnerPersonVerifier } from './helpers/partner-person.js';
 import { registerStepUpKey, stepUpFor, type StepUpKey } from './helpers/malafat-issuing.js';
 import { accountantHarness, businessOf, person, shared } from './helpers/accountants.js';
 import { ADMIN, json, read, type Person } from './helpers/oauth-agent.js';
@@ -24,6 +25,7 @@ async function h(options: { on?: boolean } = {}) {
       ...(options.on === false ? {} : { oneBusinessIdentity: true }),
       malafatFirmIssuing: true,
       invoicingForAll: true,
+      identityVerifier: partnerPersonVerifier,
       partnerServiceTokens: { MTHOOL: MTHOOL['x-service-token'], MALAFAT: MALAFAT['x-service-token'] },
     },
   });
@@ -360,7 +362,7 @@ describe('the business identity’s brand block (MUT-1883)', () => {
 });
 
 describe('POST /partner/v1/{provider}/profiles with business details', () => {
-  const provision = (t: DelegatedHarness, body: Record<string, unknown>) => t.app.request('/partner/v1/MTHOOL/profiles', json(body, MTHOOL));
+  const provision = async (t: DelegatedHarness, body: Record<string, unknown>) => t.app.request('/partner/v1/MTHOOL/profiles', json(body, { ...MTHOOL, ...(await partnerPerson(t.store, t.now())).headers }));
   const DETAILS = { businessType: 'COMPANY', legalName: 'Haddad Ltd', companyNumber: COMPANY_NO, withholdingFileNumber: '912345678', address: { line1: 'Main St 1', city: 'Nazareth', country: 'IL' } };
 
   it('a new profile starts with them, through Business details’ rules; the owner is never asked again', async () => {

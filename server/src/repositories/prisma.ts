@@ -72,6 +72,7 @@ import { prismaEntitlements } from './prisma-entitlements.js';
 import { prismaDayCloses } from './prisma-day-closes.js';
 import { prismaPartnerDevices } from './prisma-partner-devices.js';
 import { businessIdentityChanged, prismaPartnerEvents } from './prisma-partner-events.js';
+import { prismaPartnerProfiles } from './prisma-partner-profiles.js';
 import { prismaMoments } from './prisma-moments.js';
 import { prismaGoalFacts } from './prisma-goal-facts.js';
 import { prismaMomentProfiles } from './prisma-moment-profiles.js';
@@ -8169,6 +8170,8 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly brandPacks = prismaBrandPacks(() => this.prisma);
   readonly businessBrand = prismaBusinessBrand(() => this.prisma, auditRows);
   readonly partnerEvents = prismaPartnerEvents(() => this.prisma);
+
+  readonly partnerProfiles = prismaPartnerProfiles(() => this.prisma);
   readonly entitlements = prismaEntitlements(() => this.prisma);
   readonly backgroundJobs = prismaBackgroundJobs(() => this.prisma);
   readonly partnerDevices = prismaPartnerDevices(() => this.prisma);

@@ -1,3 +1,12 @@
+## MUT-2554 (2026-12-26): `partner:move` (ADR-799 d9)
+
+`server/src/scripts/__tests__/partner-move.test.ts` (Postgres): dry run, move, twice, two at once, back, back refused after a new employee, back only to where it came from, and each refusal. Not covered: a run on production data.
+
+## MUT-2554 (2026-12-26): a business an app makes has its owner (ADR-799)
+- `routes-partner-owner.test.ts`: the free plan keeps the business already in use; the owner only from the checked token; every refusal makes nothing; repeated and simultaneous calls; picking a business; Team down.
+- Store contract (`store-contract-partner-profiles.ts`), memory and Postgres: all or nothing, races, `assignOwner`. `partner-owners.test.ts`, `team-register.test.ts`.
+- Not covered: the real Team service and a real Barmajiyat token (checked with a fake verifier); no recorded flow, the screens are Mthool's.
+
 ## MUT-2651 (2026-12-26): every firm has one owner (ADR-792)
 - `firm-owner.test.ts`: the rule. `routes-firm-owner.test.ts`: each way in (memory). `scripts/__tests__/assign-firm-owners.test.ts`: the database trigger and the one-time script (Postgres, test:db).
 - Release QA: none; nothing new on screen. The script runs in production only on Basel's command.
