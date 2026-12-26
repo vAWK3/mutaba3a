@@ -1539,7 +1539,7 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
-        # MUT-2622 (ADR-795): personal money in.
+        # MUT-2622 (ADR-796): personal money in.
         dynamic "env" {
           for_each = var.money_in ? { MONEY_IN = "true" } : {}
           content {

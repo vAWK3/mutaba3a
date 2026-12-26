@@ -590,7 +590,7 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-2658: matters_opened.filter says to_collect (it was to-collect, which no contract value may be). The phone's fixture and matter_rules.dart follow (MUT-2613's ticket).
   '2.298.0': '7119c8ff107570361dfd5f3b55aac1c445e573e43751e2a1d4c4e28f4b60aedb',
   // MUT-2622: money_in_saved and regular_month_answered (portal, ios, android).
-  '2.299.0': 'ecb6737e8aff4f4f26e0e6c5e110d112f31a7a2df13b88488e766e46179a0315',
+  '2.299.0': '25e62afc07c2772e75b1e46c7a249e245900fa93e1c720dfd199f3181508b3cf',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
