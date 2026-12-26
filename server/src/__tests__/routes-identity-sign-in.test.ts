@@ -276,6 +276,25 @@ describe('the email-code link proof', () => {
     expect((await read(res)).error.details).toMatchObject({ reason: 'COOLDOWN', retryAfterSeconds: 40 });
   });
 
+  it('an address the mail cannot reach is a 409, and one Barmajiyat says is not this account\u2019s is a plain refusal', async () => {
+    const unreachable = withCode({ send: { sent: false, reason: 'ADDRESS_UNREACHABLE' } });
+    const one = await verifiedPerson(unreachable.h);
+    const res = await unreachable.post('/v1/auth/identity/link/code', { idToken: unreachable.identity('uid-1', { email: one.email, emailVerified: true }), email: one.email });
+    expect(res.status).toBe(409);
+    expect((await read(res)).error.details).toMatchObject({ reason: 'ADDRESS_UNREACHABLE' });
+    const notOwned = withCode({ send: { sent: false, reason: 'EMAIL_NOT_OWNED' } });
+    const two = await verifiedPerson(notOwned.h);
+    expect((await notOwned.post('/v1/auth/identity/link/code', { idToken: notOwned.identity('uid-1', { email: two.email, emailVerified: true }), email: two.email })).status).toBe(401);
+  });
+
+  it('too many tries at the code is a 429 with the wait, and links nothing', async () => {
+    const c = withCode({ verify: () => ({ result: 'RATE_LIMITED', retryAfterSeconds: 30 }) });
+    const { email } = await verifiedPerson(c.h);
+    const res = await c.post('/v1/auth/identity/link', { idToken: c.identity('uid-1', { email, emailVerified: true, authTime: T0 }), email, code: '123456' });
+    expect(res.status).toBe(429);
+    expect(await c.h.store.barmajiyatIdentities.findByUid('uid-1')).toBeNull();
+  });
+
   it('sends nothing for an unverified or different address', async () => {
     const c = withCode();
     const { email } = await verifiedPerson(c.h);

@@ -229,6 +229,23 @@ describe('team change confirm (BAR-85)', () => {
     expect((await read(refused)).error.details).toMatchObject({ reason: 'LAST_ADMIN' });
   });
 
+  it('a 401 for a person whose sign-ins were ended since drops the window and asks again; a 429 is a 429 and keeps it', async () => {
+    const s = setup();
+    const p = await person(s.h, { flag: false });
+    await s.link(p, 'uid-1');
+    const started = await s.start(p, REMOVE);
+    await s.post(p, '/v1/team/confirm/complete', { state: s.stateOf(started.url), idToken: s.token('uid-1') });
+    s.team.state.status = 429; s.team.state.body = { error: { code: 'RATE_LIMITED' } };
+    const busy = await s.post(p, '/v1/team/changes', { orgId: ORG, change: REMOVE });
+    expect(busy.status).toBe(429);
+    s.team.state.status = 401; s.team.state.body = { error: { code: 'UNAUTHENTICATED' } };
+    const ended = await s.post(p, '/v1/team/changes', { orgId: ORG, change: REMOVE });
+    expect(ended.status).toBe(401);
+    expect((await read(ended)).error.details).toMatchObject({ reason: 'CONFIRM_REQUIRED', confirmUrl: expect.stringContaining('mode=confirm') });
+    s.team.state.status = 200; s.team.state.body = {};
+    expect((await s.post(p, '/v1/team/changes', { orgId: ORG, change: REMOVE })).status).toBe(401); // the window is gone
+  });
+
   it('never puts the token in a response body or an error', async () => {
     const s = setup();
     const p = await person(s.h, { flag: false });

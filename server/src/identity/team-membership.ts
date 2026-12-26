@@ -136,8 +136,11 @@ export function createTeamMembershipChecker(options: {
     const cached = await store.get(key);
     if (cached && ageSeconds(cached) < FRESH_SECONDS) return { verdict: cached.answer, stale: false, source: cached.source ?? null };
     try {
+      // Aged from when it was asked, so a slow answer never stretches the minute. No row (404 ORG_NOT_FOUND or NOT_A_MEMBER,
+      // Team 0.6.0) ends access at once: it replaces a cached ACTIVE and is never served from grace.
+      const askedAt = clock();
       const row = await client.memberOf(orgId, uid);
-      const entry: CachedMembership = { answer: row ? row.status : 'UNKNOWN', fetchedAt: clock(), source: row?.source ?? null };
+      const entry: CachedMembership = { answer: row ? row.status : 'UNKNOWN', fetchedAt: askedAt, source: row?.source ?? null };
       await store.set(key, entry, ENTRY_TTL_SECONDS);
       return { verdict: entry.answer, stale: false, source: entry.source ?? null };
     } catch (error) {

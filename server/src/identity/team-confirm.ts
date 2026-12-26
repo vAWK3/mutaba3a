@@ -108,7 +108,8 @@ export function createTeamConfirm(deps: TeamConfirmDeps) {
   async function apply(grant: ConfirmGrant, orgId: string, change: TeamChange): Promise<{ status: number; result: Record<string, unknown> }> {
     const res = await deps.team.personChange(orgId, change, grant.token);
     const code = (res.body.error as { code?: string } | undefined)?.code;
-    if (res.status === 401 && code === 'CONFIRM_REQUIRED') throw UNAUTH('CONFIRM_REQUIRED');
+    if (res.status === 401) throw UNAUTH(code === 'CONFIRM_REQUIRED' ? 'CONFIRM_REQUIRED' : 'TOKEN_INVALID');
+    if (res.status === 429) throw new ApiError('RATE_LIMITED', 'Too many team changes; try again shortly', { reason: code ?? 'RATE_LIMITED' });
     if (res.status >= 500) throw new ApiError('SERVICE_UNAVAILABLE', 'The team service is not answering; try again shortly');
     if (res.status >= 400) throw new ApiError(res.status === 403 ? 'ROLE_NOT_PERMITTED' : res.status === 404 ? 'NOT_FOUND' : 'CONFLICT', 'The team service refused this change', { reason: code ?? 'UNKNOWN' });
     return { status: res.status, result: res.body };
@@ -139,7 +140,13 @@ export function createTeamConfirm(deps: TeamConfirmDeps) {
     if (deps.requireStrong && strong === 'none') throw new ApiError('ROLE_NOT_PERMITTED', 'A passkey or a second step is needed', { reason: 'STRONG_REQUIRED' });
     const grant: ConfirmGrant = { uid, token: i.idToken, expiresAt: authAt + CONFIRM_WINDOW_MS, strong };
     store.putGrant(i.sessionId, grant);
-    const done = await apply(grant, pending.orgId, pending.change);
+    let done;
+    try {
+      done = await apply(grant, pending.orgId, pending.change);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'UNAUTHENTICATED') store.dropGrant(i.sessionId);
+      throw e;
+    }
     return { state: 'applied', ...done, grantExpiresAt: new Date(grant.expiresAt).toISOString(), method: strong === 'none' ? 'password' : strong };
   }
 
@@ -154,8 +161,8 @@ export function createTeamConfirm(deps: TeamConfirmDeps) {
     try {
       return await apply(grant, i.orgId, i.change);
     } catch (e) {
-      // The Team service says the window is over: forget the grant and ask again, with the page URL.
-      if (e instanceof ApiError && e.details && (e.details as { reason?: string }).reason === 'CONFIRM_REQUIRED') {
+      // The Team service says the window is over, or (0.5.0) the person's sign-ins were ended since: forget the grant and ask again, with the page URL.
+      if (e instanceof ApiError && e.code === 'UNAUTHENTICATED') {
         store.dropGrant(i.sessionId);
         const s = await start(i);
         throw UNAUTH('CONFIRM_REQUIRED', { confirmUrl: s.url, windowSeconds: CONFIRM_WINDOW_MS / 1000 });
