@@ -2,7 +2,7 @@ import { test, expect } from '../../support/qa';
 import { attachScreenshot, expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A, OFFICE_B, office } from '../../support/portal';
 import { FakeApi } from '../../support/portalApi';
-import { openYou, openYouEnd, youRow, openProfileSheet } from '../../support/you';
+import { openYou, youRow, openProfileSheet } from '../../support/you';
 import { ClientBooksApi } from '../../support/clientBooksApi';
 import { actAsPerson } from '../../support/posthog';
 
