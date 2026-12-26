@@ -3,6 +3,10 @@
 - Changed: `PUT /v1/profiles/{id}/tax-identity` on a Malafat-managed firm answers 409 `MANAGED_IN_MALAFAT` to another owner who changes the legal name, business type or a printed number. API 1.636.0-mut2647.
 - Files: server/src/{routes/tax-identity,tax-identity/service,co-owners,app}.ts, the contract.
 
+## 2026-12-26 - Test isolation: the account-purge billing test runs in its own database (MUT-2653)
+- Why: it and the engine's Postgres test truncate the same `suite_*` tables; run together on one database they failed.
+- Files: server/src/repositories/__tests__/prisma-account-purge-suite.test.ts.
+
 ## 2026-12-26 - The server is ready for the Barmajiyat Team service, everything off (BAR-46, BAR-85, MUT-1893; ADR-795)
 - Why: the mirror would have removed a firm's Malafat-only staff, and a person removed from a team kept their access here.
 - Contract: Team 0.15.0 vendored with its 15 strong sign-in cases, which MTB3A's own check answers the same. `404 ORG_NOT_FOUND` / `NOT_A_MEMBER` means access ended; any other 404 is an outage. Email-code and passkey clients follow 0.13.0 and 0.9.0.
