@@ -183,10 +183,18 @@ describe('GET /v1/waiting: what an owner sees', () => {
     expect(sources(body)).toEqual(['review']);
   });
 
-  it('a personal profile has only its own review', async () => {
-    const { h, owner } = await setup();
+  it('a personal profile has its own review and its books check findings, and nothing more (MUT-2678)', async () => {
+    const { h, owner } = await setup({ booksCheck: { fx: null } });
     await toReview(h, owner.personalId, owner.userId);
     expect(sources(await waiting(h, owner, owner.personalId))).toEqual(['review']);
+    // An expense with no category is a finding.
+    expect((await post(h, owner, owner.personalId, '/v1/expenses', { amount: '45.00', currency: 'ILS', occurredOn: '2026-11-02', title: 'Lunch' })).status).toBe(201);
+    expect((await h.app.request('/v1/books-check/runs', { method: 'POST', headers: owner.on(owner.personalId) })).status).toBe(201);
+    const body = await waiting(h, owner, owner.personalId);
+    expect(sources(body)).toEqual(['review', 'books_check']);
+    const g = group(body, 'books_check');
+    expect(g.count).toBeGreaterThan(0);
+    expect(g).toMatchObject({ filter: 'CHECK', items: [{ action: 'OPEN', opens: { kind: 'BOOKS_CHECK', id: 'latest' }, count: g.count, party: null }] });
   });
 });
 
