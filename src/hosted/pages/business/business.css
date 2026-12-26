@@ -21,7 +21,7 @@
 .hp-room li + li { border-block-start: 1px solid var(--border); }
 .hp-room-row { display: flex; align-items: center; gap: var(--space-3); min-height: 60px; padding: var(--space-2) var(--space-4); color: var(--text); text-decoration: none; }
 .hp-room-row:hover { background: var(--surface-hover); }
-.hp-room-row:focus-visible { outline: none; box-shadow: inset var(--focus-ring); }
+.hp-room-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-room-icon { display: inline-flex; flex: none; }
 .hp-room-text { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .hp-room-state { min-height: 1.5em; font-size: var(--text-label); }
