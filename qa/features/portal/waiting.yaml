@@ -62,7 +62,7 @@ features:
       - The client's book opens on asking for the receipts (MUT-2543)
       - Back returns to the page with VAT still chosen
   - id: takeover-offer
-    title: "A takeover offer waits on the co-owner it names and opens Owners (MUT-2553)"
+    title: "A takeover offer waits on the co-owner it names and opens the Team page (MUT-2553)"
     tier: secondary
     tickets: [MUT-2553]
     paths:
@@ -72,7 +72,7 @@ features:
       - Open the takeover offer
     expect:
       - The sidebar counts it
-      - The profile's Owners section opens
+      - The Team page, which holds the Owners, opens
   - id: invoice-copies
     title: "Invoice copies from another program are their own group and open in Check (MUT-2523)"
     tier: secondary

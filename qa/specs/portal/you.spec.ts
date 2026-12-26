@@ -105,72 +105,52 @@ test('a locked profile still opens the You page under the locked banner, and Bil
     await expect(page.getByRole('heading', { name: 'Subscribe or download your records' })).toBeVisible();
   });
 
-  await step('Open You › Account from the avatar: the page shows, under the locked banner', async () => {
-    await openYou(page, 'plan');
-    await expect(page.getByRole('region', { name: 'Your plan' })).toContainText('Subscribe or download your records');
-    await expect(youRow(page, 'Billing')).toContainText('Locked');
+  await step('Open You › Account from the avatar: Settings shows, the Plan row reads Locked', async () => {
+    await openYou(page, 'app');
+    await expect(page.locator('nav.hp-settings-list').getByRole('button', { name: /^Plan/ })).toContainText('Locked');
   });
 
-  await step('Billing opens the Billing drawer', async () => {
-    await youRow(page, 'Billing').click();
+  await step('Plan opens the Billing drawer', async () => {
+    await page.locator('nav.hp-settings-list').getByRole('button', { name: /^Plan/ }).click();
     await expect(page).toHaveURL(/billing=true/);
     await expect(page.getByRole('dialog', { name: 'Billing' })).toBeVisible();
   });
 });
 
-test('Sign out is on Settings, Close my account one screen deeper, and Back returns to Settings', { tag: '@portal.you.account-end' }, async ({ page, step }) => {
+test('Sign out and Close my account are on Settings, and Back closes the drawer', { tag: '@portal.you.account-end' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
 
   const list = page.locator('nav.hp-settings-list');
-  const end = page.getByLabel('Sign out or close account', { exact: true });
 
-  await step('Open Settings from Income: Sign out is on the list, Close my account is a row that leads on', async () => {
+  await step('Open Settings from Income: Sign out and Close my account are on the list', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
     await openYou(page, 'app');
-    await expect(list.getByRole('link', { name: /^Close my account/ })).toBeVisible();
     await expect(list.getByRole('button', { name: /^Sign out/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Close my account/ })).toHaveCount(0);
+    await expect(list.getByRole('button', { name: /^Close my account/ })).toBeVisible();
   });
 
-  await step('Press the row: the second screen has Sign out and Close my account, and the second screen replaces the group', async () => {
-    await openYouEnd(page);
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/settings/end`));
-    await expect(end.getByRole('button', { name: /^Sign out/ })).toBeVisible();
-    await expect(end.getByRole('button', { name: /^Close my account/ })).toBeVisible();
-  });
-
-  await step('Close my account opens its drawer over the second screen, and Back closes it', async () => {
-    await end.getByRole('button', { name: /^Close my account/ }).click();
+  await step('Close my account opens its drawer over Settings, and Back closes it', async () => {
+    await list.getByRole('button', { name: /^Close my account/ }).click();
     await expect(page.getByRole('dialog', { name: 'Close my account' })).toBeVisible();
     await page.goBack();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page).toHaveURL(/\/settings\/end/);
-  });
-
-  await step('Back again returns to Settings', async () => {
-    await page.goBack();
-    await expect(list.getByRole('link', { name: /^Close my account/ })).toBeVisible();
-    await expect(end).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/settings`));
   });
 });
 
-test('on a 375px phone in Arabic the Sign out or close account screen reads right to left and fits', { tag: '@portal.you.account-end-arabic' }, async ({ page, step }) => {
+test('on a 375px phone in Arabic Sign out and Close my account read right to left and fit', { tag: '@portal.you.account-end-arabic' }, async ({ page, step }) => {
   await page.setViewportSize(PHONE);
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
 
-  await step('Open the second screen in Arabic: the link, then Sign out and Close my account', async () => {
+  await step('Open Settings in Arabic: Sign out and Close my account are on the list, right to left', async () => {
     await api.open(page, `/p/${OFFICE_A}/settings`, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('button', { name: /^تسجيل الخروج/ })).toBeVisible();
-    await page.getByRole('link', { name: /^إغلاق حسابي/ }).click();
-    await expect(page).toHaveURL(/\/settings\/end/);
-    const end = page.getByLabel('الخروج أو إغلاق الحساب', { exact: true });
-    await expect(end.getByRole('button', { name: /^تسجيل الخروج/ })).toBeVisible();
-    await expect(end.getByRole('button', { name: /^إغلاق حسابي/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^إغلاق حسابي/ })).toBeVisible();
   });
 
   await step('The screen fits: no sideways scroll', async () => {
-    await expectNoHorizontalOverflow(page, 'Sign out or close account, Arabic, 375');
+    await expectNoHorizontalOverflow(page, 'Sign out and close account, Arabic, 375');
     await attachScreenshot(page, 'portal-you-end-ar-375');
   });
 });

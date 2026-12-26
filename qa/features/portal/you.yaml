@@ -51,12 +51,12 @@ features:
       - src/hosted/data/trialPrompt.ts
     steps:
       - Open a profile whose trial locked
-      - Open You › Account from the avatar, then Billing
+      - Open Settings from the avatar, then Plan
     expect:
-      - The locked screen shows on the section; the You page shows under a banner that says Subscribe or download your records
-      - The Billing row reads Locked and opens the Billing drawer
+      - The locked screen shows on the section; Settings shows under a banner that says Subscribe or download your records
+      - The Plan row reads Locked and opens the Billing drawer
   - id: account-end
-    title: Sign out and Close my account are one screen deeper than Account, and Back returns to Account (MUT-333, 2026-11-29)
+    title: Sign out and Close my account are on Settings, and Back closes the drawer (MUT-2620)
     tier: secondary
     tickets: [MUT-425]
     paths:
@@ -64,17 +64,13 @@ features:
       - src/hosted/pages/settings/SettingsPanes.tsx
       - src/hosted/shell/youRoutes.ts
     steps:
-      - From Payments, open You › Account
-      - Press the row "Sign out or close account"
+      - From Payments, open Settings
       - Press Close my account, then Back
-      - Press Back again
     expect:
-      - Account has the one row and no Sign out or Close my account of its own
-      - The second screen (/you/account/end) has Sign out and Close my account, with Account still the current tab and from=payments kept
-      - Close my account opens its drawer over the second screen and Back closes it
-      - Back returns to Account
+      - Sign out and Close my account are rows on the list
+      - Close my account opens its drawer and Back closes it, staying on Settings
   - id: account-end-arabic
-    title: On a 375px phone in Arabic the Sign out or close account screen reads right to left and fits
+    title: On a 375px phone in Arabic, Sign out and Close my account read right to left and fit
     tier: secondary
     tickets: [MUT-425]
     layout: true
@@ -82,7 +78,7 @@ features:
       - src/hosted/pages/settings/YouEnd.tsx
       - src/hosted/hosted.css
     steps:
-      - On a 375px phone in Arabic, open You › Account and press the row to the second screen
+      - On a 375px phone in Arabic, open Settings
     expect:
       - The page is right to left and shows تسجيل الخروج and إغلاق حسابي
       - There is no sideways scroll, and a screenshot is attached for review

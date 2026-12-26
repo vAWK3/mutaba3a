@@ -21,7 +21,7 @@ features:
     tier: secondary
     tickets: [MUT-1712]
     steps:
-      - The client opens the profile chip and presses From your accountant (one conversation opens straight)
+      - The client presses Conversation in the top bar (one conversation opens straight)
       - The client types a reply and presses Reply
       - The accountant opens the pill's Messages › Conversations
       - The accountant presses the row
@@ -33,7 +33,7 @@ features:
     tier: secondary
     tickets: [MUT-1732]
     steps:
-      - The client opens the profile chip and presses From your accountant (no conversation yet)
+      - The client presses Conversation in the top bar (no conversation yet)
       - The empty conversation opens with the composer; the client types a message and presses Reply
       - The accountant opens the pill's Messages › Conversations
     expect:

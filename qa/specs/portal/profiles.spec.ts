@@ -26,22 +26,24 @@ async function openProfileSettings(page: import('@playwright/test').Page, name: 
     await expect(chip).toContainText(name);
   }
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Business', exact: true }).click();
-  await page.getByTestId('business-page').getByRole('link', { name: /^Details/ }).click();
+  await page.getByTestId('business-page').getByRole('link', { name: /^Business details/ }).click();
   await expect(page.getByTestId('profile-page')).toBeVisible();
 }
 
 /**
  * MUT-1657: a profile's settings are one page, `/p/:open/profiles/:id[/:section]`; the section sits in the pane beside the
- * list of sections (no dialog, no profile chip). `settings` is that pane, `ownersPath` the Owners section's address.
+ * list of sections (no dialog, no profile chip). `settings` is that pane.
  */
 const settings = (page: import('@playwright/test').Page) => page.locator('section.hp-settings-pane');
-const ownersPath = (open: string, id: string) => `/p/${open}/profiles/${id}/owners`;
-const ownersOf = (page: import('@playwright/test').Page) => settings(page).getByRole('region', { name: 'Owners' });
+// MUT-2617: a business's owners are on its Team page; the old Owners address opens it
+const ownersPath = (_open: string, id: string) => `/p/${id}/firm`;
+const ownersOf = (page: import('@playwright/test').Page) => page.getByRole('region', { name: 'Owners' });
 const backFromPage = (page: import('@playwright/test').Page) => page.getByTestId('profile-page').getByRole('link', { name: /Back/ });
 
 test('Edit a profile’s name and currency; a change made elsewhere first asks for Reload', { tag: '@portal.profiles.edit' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(OFFICE_B, 'Nour Accounting'), malafatFirm()] });
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(OFFICE_B, 'Nour Accounting'), malafatFirm()], identity: {} });
   const pane = settings(page);
+  const save = page.locator('button[form="hosted-profile-edit-form"]');
 
   await step('Open the profile chip’s sheet: it only switches, with no gears and no Manage profiles', async () => {
     await api.open(page, `/p/${OFFICE_A}/clients`);
@@ -57,31 +59,32 @@ test('Edit a profile’s name and currency; a change made elsewhere first asks f
     await openProfileSettings(page, 'Nour Studio');
     await expect(page).toHaveURL(new RegExp(`/profiles/${OFFICE_A}(/details)?(\\?.*)?$`));
     await expect(page.getByTestId('profile-page').getByRole('heading', { level: 1, name: 'Nour Studio' })).toBeVisible();
-    await expect(pane.getByLabel('Name')).toHaveValue('Nour Studio');
+    await expect(pane.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Nour Studio');
     await expect(pane.getByLabel('Currency')).toHaveValue('ILS');
     await expect(pane).toContainText('Asia/Jerusalem');
-    await expect(pane.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true');
+    // MUT-2617: the tax details sit on the same page with their own Save; the name's Save shows once something is changed
+    await expect(save).toHaveCount(0);
   });
 
   await step('Meanwhile it is renamed on the phone; rename it here and save: refused, with Reload', async () => {
     api.editedElsewhere(OFFICE_A, { name: 'Nour Studio Ltd' });
-    await pane.getByLabel('Name').fill('Nour Design Studio');
+    await pane.getByRole('textbox', { name: 'Name', exact: true }).fill('Nour Design Studio');
     await pane.getByLabel('Currency').selectOption('USD');
-    await pane.getByRole('button', { name: 'Save' }).click();
+    await save.click();
     await expect(pane.getByRole('alert')).toContainText('This profile was changed elsewhere. Reload to see the latest, then save again.');
     expect(api.last('PATCH', /^\/v1\/profiles\//)?.headers['if-match']).toBe('1');
   });
 
   await step('Reload: the form shows the name it has now', async () => {
     await pane.getByRole('button', { name: 'Reload' }).click();
-    await expect(pane.getByLabel('Name')).toHaveValue('Nour Studio Ltd');
+    await expect(pane.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Nour Studio Ltd');
     await expect(pane.getByRole('alert')).toHaveCount(0);
   });
 
   await step('Rename and change the currency again, and save', async () => {
-    await pane.getByLabel('Name').fill('Nour Design Studio');
+    await pane.getByRole('textbox', { name: 'Name', exact: true }).fill('Nour Design Studio');
     await pane.getByLabel('Currency').selectOption('USD');
-    await pane.getByRole('button', { name: 'Save' }).click();
+    await save.click();
     const patch = api.last('PATCH', /^\/v1\/profiles\//);
     await expect.poll(() => patch?.headers['if-match']).toBe('2');
     expect(patch?.body).toEqual({ name: 'Nour Design Studio', defaultCurrency: 'USD' });
@@ -89,7 +92,7 @@ test('Edit a profile’s name and currency; a change made elsewhere first asks f
 
   await step('Saved: the page stays on Details under its new name and currency, and Back shows the chip with the new name', async () => {
     await expect(page.getByTestId('toast-live')).toHaveText(/Profile saved/);
-    await expect(pane.getByLabel('Name')).toHaveValue('Nour Design Studio');
+    await expect(pane.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Nour Design Studio');
     await expect(pane.getByLabel('Currency')).toHaveValue('USD');
     await expect(page.getByTestId('profile-page').getByRole('heading', { level: 1, name: 'Nour Design Studio' })).toBeVisible();
     await backFromPage(page).click();
@@ -267,10 +270,11 @@ test('A co-owner sees the shared profile named for their partner, owns it fully,
     await openProfileSettings(page, 'Sader & Haddad');
   });
 
-  await step('Its Owners section lists Basel as creator and you; there is no Remove, Leave is at its foot', async () => {
+  await step('The Team page’s Owners list Basel as creator and you; there is no Remove, Leave is at its foot', async () => {
     await expect(pane.getByRole('radio', { name: /Personal/ })).toBeDisabled();
-    await page.getByTestId('profile-page').getByRole('link', { name: /^Owners/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/profiles/${OFFICE_A}/owners$`));
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Business', exact: true }).click();
+    await page.getByTestId('business-page').getByRole('link', { name: /^Team/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/firm$`));
     const rows = owners.getByRole('listitem');
     await expect(rows.nth(0)).toContainText('Basel Sader');
     await expect(rows.nth(0)).toContainText('Main owner');
@@ -281,7 +285,6 @@ test('A co-owner sees the shared profile named for their partner, owns it fully,
   });
 
   await step('Go back and add a received income on the shared profile', async () => {
-    await backFromPage(page).click();
     // Payments is where income is added
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
     await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Collected' }).click();
