@@ -62,7 +62,7 @@ export function accountClosureRoutes(options: AccountClosureRouteOptions): OpenA
       responses: {
         200: { description: 'Closing', content: { 'application/json': { schema: CloseAccountResponseSchema } } },
         403: errorResponse('CURRENT_PASSWORD_WRONG (wrong password, or the account is locked), ACCOUNT_CLOSING, CROSS_SITE_REQUEST or PRINCIPAL_NOT_ACCEPTED'),
-        409: errorResponse('ACCOUNT_CLOSE_BLOCKED: a profile the person created has other members and no co-owner; details.profiles names them. CONFLICT reason OPERATOR_ACCOUNT: an operator (MUT-459)'),
+        409: errorResponse('ACCOUNT_CLOSE_BLOCKED: a profile the person created has other members and no co-owner (details.profiles names them), or since 1.634.0-mut2653 a billing account of theirs still pays for MTB3A (details.billingAccounts; details.profiles is then empty). CONFLICT reason OPERATOR_ACCOUNT: an operator (MUT-459)'),
         422: errorResponse('VALIDATION_FAILED'),
         502: errorResponse('STRIPE_UNAVAILABLE: Stripe could not be reached; nothing changed'),
         503: errorResponse('BILLING_NOT_CONFIGURED: the account has a Stripe customer and this server has no Stripe'),
@@ -79,8 +79,16 @@ export function accountClosureRoutes(options: AccountClosureRouteOptions): OpenA
 
       // R18: a profile they created that others belong to, with no co-owner, would take those people's work with it.
       const blocked = await blockingProfilesOf(store, user.id);
-      if (blocked.length > 0) {
-        throw new ApiError('ACCOUNT_CLOSE_BLOCKED', 'A profile you created has other members and no co-owner: add a co-owner or remove them first', { profiles: blocked });
+      // MUT-2653 (ADR-797): a paying account is handed over first.
+      const billingAccounts = await store.users.billingPayerHoldsOf(user.id, now);
+      if (blocked.length > 0 || billingAccounts.length > 0) {
+        throw new ApiError(
+          'ACCOUNT_CLOSE_BLOCKED',
+          blocked.length > 0
+            ? 'A profile you created has other members and no co-owner: add a co-owner or remove them first'
+            : 'You still pay for a subscription: hand the billing account over or stop paying first',
+          { profiles: blocked, ...(billingAccounts.length > 0 ? { billingAccounts } : {}) },
+        );
       }
 
       const customers = await customersOf(store, stripe, user);

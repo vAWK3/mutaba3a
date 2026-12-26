@@ -577,6 +577,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-793 | Malafat's matters have their own place; they are never projects (MUT-2612, overrides the "one Project" part of ADR-475), 2026-12-26 | Active | 2026-12-26 |
 | ADR-794 | The Business page reads one summary; Details and Team absorb the pages beside them (MUT-2617), 2026-12-26 | Accepted. | 2026-12-26 |
 | ADR-796 | Personal money in is a kind on the entry and a monthly question; nothing records itself (MUT-2622, 2026-12-26) | Accepted. | 2026-12-26 |
+| ADR-797 | Closing an MTB3A account deletes the person from the billing engine and keeps the bills; a payer hands over first (MUT-2653, 2026-12-26) | Accepted. One case is open: a billing account that also serves another app. | 2026-12-26 |
 <!-- index:end -->
 
 ---
@@ -13869,3 +13870,24 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **Why not record on payday:** money that did not come would be in the books until someone noticed.
 - **Why columns and not a new table of income:** every total, export and statement match already reads payments; the kind is additive and changes no amount.
 - **Consequences:** readers other than the owner never get the fields, the payer or the payslip. Nothing under push, notifications, moments or reminders may read them (test).
+
+---
+
+## ADR-797: Closing an MTB3A account deletes the person from the billing engine and keeps the bills; a payer hands over first (MUT-2653, 2026-12-26)
+
+**Status:** Accepted. One case is open: a billing account that also serves another app.
+
+**Context:** The engine (ADR-784) keeps a person in `suite_*` tables that the account purge did not reach. Basel: "Delete the person on closure; keep bills 7 years; a paying account is handed over first."
+
+**Decision:**
+- One pure rule (`billing/engine/closure.ts`), applied by both stores inside the purge's transaction, under the engine's own write lock.
+- **Payer.** Closing is refused (`ACCOUNT_CLOSE_BLOCKED`, `details.billingAccounts`) while the person owns a billing account that pays for an `mtb3a.*` line with no end arranged. The purge waits while a stopped one still has days to run, or a card payment is pending or held. Only with `BILLING_ENGINE` on: nothing is charged otherwise. Removal runs whatever the switch says.
+- **Per table.** `suite_people`: the row is deleted. `suite_accounts`: deleted with no bill; with bills, name, bill-to (country kept), owner, managers, card and Stripe customer are cleared; on another person's account they stop managing it and their address leaves its bill-to. `suite_manager_invites` and `suite_payer_requests`: theirs are deleted. `suite_orgs`: payer links to their accounts end or go; a deleted profile's empty, never-charged row goes. `suite_events`: hold no person; dropped with such a row. `suite_charges`, `suite_documents`: kept, they name accounts and organizations by id only. `suite_payments`: the finished command naming them is cleared, the money fields stay. `suite_answers`: replayed answers naming them are deleted.
+- **Bills.** Never deleted and no sweep, as with `billing_invoices` (MUT-581): the Stripe customer is deleted and Stripe keeps each invoice with its bill-to. Retention of documents the person issued stays `ISSUING_RETENTION_YEARS` (issuing/retention.ts).
+- **Who is the person.** Their linked Identity uid, and their address only once proven (`emailVerifiedAt`), so an unproven address takes nobody's records.
+- **Another app.** A billing account with a charge, bill, line or count outside `mtb3a.*` is kept whole, and so is the person's place on it. It does not block the closure; the purge logs it for the operator. Neither the suite decisions nor BAR-123 say what closing one app's account does there, and Identity already refuses to delete a Barmajiyat account that pays (BAR-147).
+
+**Consequences:**
+- The MTB3A tax invoice to the payer (not built, MUT-2183) must copy the bill-to onto the invoice (ADR-786), or anonymizing the account would blank it.
+- A past payer's legal name stays on an account handed to someone else until its new owner edits it.
+- Before `BILLING_ENGINE` is turned on: the other-app case decided, and the phone's close-account screen wording for the new refusal.
