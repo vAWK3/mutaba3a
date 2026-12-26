@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { countFiledHours } from '../repositories/prisma-payroll-hours.js';
 import { auditRows, lockOrganization } from '../repositories/prisma.js';
 
 /**
@@ -53,7 +54,7 @@ async function heldBack(tx: Tx, organizationId: string, since: Date | null): Pro
     ['payslip(s)', await tx.payslip.count({ where: { organizationId, ...(at ? { uploadedAt: at } : {}) } })],
     ['Form 101 version(s)', await tx.form101Version.count({ where: { organizationId, ...newer } })],
     ['Form 101 invitation(s)', await tx.form101Invitation.count({ where: { organizationId, ...newer } })],
-    ['filed month(s) of hours', await tx.payrollHoursFiling.count({ where: { organizationId, ...(at ? { updatedAt: at } : {}) } })],
+    ['filed month(s) of hours', await countFiledHours(tx, organizationId, since)],
     ['live MTHOOL API key(s)', await tx.apiKey.count({ where: { organizationId, provider: PROVIDER, revokedAt: null } })],
   ];
   return counts.filter(([, n]) => n > 0).map(([what, n]) => `--from has ${n} ${what}${since ? ' newer than the move' : ''}`);

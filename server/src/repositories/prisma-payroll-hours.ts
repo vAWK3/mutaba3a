@@ -47,6 +47,10 @@ interface StandingRow {
   paidOn: IsoDate | null;
 }
 
+/** How many months are filed on a profile (since a time): a number for partner:move's refusal, never a figure. */
+export const countFiledHours = (tx: Tx, organizationId: string, since: Date | null): Promise<number> =>
+  tx.payrollHoursFiling.count({ where: { organizationId, ...(since ? { updatedAt: { gte: since } } : {}) } });
+
 export function prismaPayrollHours(client: () => PrismaClient): PayrollHoursRepository {
   return {
     file: (input) =>
