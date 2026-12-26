@@ -36,7 +36,7 @@ test('the filters count what waits, and All shows the first three of each kind',
   await step('Nothing waits, in Arabic at 375 px', async () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await world([]).open(page, WAITING, 'ar');
-    await expect(page.getByText('لا شيء بانتظارك.')).toBeVisible();
+    await expect(page.getByText('لا يوجد شيء بانتظارك.')).toBeVisible();
     await expectNoHorizontalOverflow(page, 'Waiting for you, Arabic, 375');
   });
 });

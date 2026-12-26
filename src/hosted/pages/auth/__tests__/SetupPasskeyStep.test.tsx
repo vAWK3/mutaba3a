@@ -81,7 +81,7 @@ async function setPassword(options: Options = {}) {
   const password = await screen.findByLabelText(options.locale === 'ar' ? 'كلمة المرور الجديدة' : 'New password');
   await view.user.type(password, PASSWORD);
   await view.user.click(screen.getByRole('checkbox', { name: /terms of service|شروط الخدمة/ }));
-  await view.user.click(screen.getByRole('button', { name: options.purpose === 'SIGNUP' ? 'Create account' : /Save and sign in|احفظ وسجّل الدخول/ }));
+  await view.user.click(screen.getByRole('button', { name: options.purpose === 'SIGNUP' ? 'Create account' : /Save and sign in|حفظ وتسجيل الدخول/ }));
   return { ...view, api };
 }
 
@@ -199,7 +199,7 @@ describe('the passkey step after setting a password', () => {
   it('reads right to left in Arabic', async () => {
     localStorage.removeItem(PORTAL_LANGUAGE_KEY);
     await setPassword({ locale: 'ar' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'أنشئ مفتاح مرور' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'إنشاء مفتاح مرور' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'ليس الآن' })).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute('dir', 'rtl');
   });

@@ -152,7 +152,7 @@ describe('the code step', () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     const view = page();
     await view.user.type(await screen.findByLabelText('البريد الإلكتروني'), 'rana@studio.ps');
-    await view.user.click(await screen.findByRole('button', { name: 'أرسل لي رمز دخول بالبريد' }));
+    await view.user.click(await screen.findByRole('button', { name: 'إرسال رمز دخول بالبريد' }));
     const field = await screen.findByLabelText('رمز الدخول');
     expect(field).toHaveAttribute('dir', 'ltr');
     expect((await screen.findByText('rana@studio.ps')).tagName).toBe('BDI');

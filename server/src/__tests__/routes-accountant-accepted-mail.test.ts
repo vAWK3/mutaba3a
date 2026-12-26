@@ -43,7 +43,7 @@ describe('the accepted mail (MUT-612)', () => {
     const acc = await person(h, { email: 'sami@books.ps', displayName: 'سامي' });
     await acceptInvite(h, acc, inviteTokenFor(h, 'sami@books.ps'));
     const [mail] = acceptedMails(h, owner.email);
-    expect(mail).toMatchObject({ locale: 'ar', subject: 'قبل سامي الدعوة' });
+    expect(mail).toMatchObject({ locale: 'ar', subject: 'قَبِل سامي الدعوة' });
     expect(mail!.text).toContain('المشاركة');
   });
 

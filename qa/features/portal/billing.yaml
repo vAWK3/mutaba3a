@@ -149,7 +149,7 @@ features:
       - src/hosted/components/useCancelFlow.ts
     steps:
       - On a 375px phone in Arabic, open Billing on a monthly plan and press إلغاء الاشتراك
-      - Pick a reason and press متابعة; on the pause step press لا، أكمل الإلغاء
+      - Pick a reason and press متابعة; on the pause step press لا، إكمال الإلغاء
       - Read the stay offer, then open the flow again with no offers and continue to Confirm cancel
     expect:
       - Every step is right to left with no sideways scroll, its heading in Arabic (لماذا تريد الإلغاء؟, ما رأيك بإيقاف مؤقت بدل الإلغاء؟, ابقَ معنا بخصم 50% لمدة شهرين, إلغاء اشتراكك؟)

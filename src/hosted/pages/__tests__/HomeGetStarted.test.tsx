@@ -195,7 +195,7 @@ describe('Settings › Get started (MUT-676, MUT-1577)', () => {
     portal({ 'GET /v1/me': () => ok(me([OWN], 'ar')), [STATE]: () => ok(state(FOUR)) }, YOU);
     const list = await screen.findByRole('navigation', { name: 'الإعدادات' });
     await waitFor(() => expect(linkTexts(list)).toContain('ابدأ'));
-    expect(words(within(screen.getByRole('main')).getAllByRole('button'))).toEqual(expect.arrayContaining(['تفاصيل الفوترة تم', 'ربط سلطة الضرائب', 'امسح أول مستند تم', 'ربط Claude']));
+    expect(words(within(screen.getByRole('main')).getAllByRole('button'))).toEqual(expect.arrayContaining(['تفاصيل الفوترة تم', 'ربط سلطة الضرائب', 'مسح أول مستند تم', 'ربط Claude']));
     expect(document.documentElement.dir).toBe('rtl');
   });
 

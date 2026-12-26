@@ -301,7 +301,7 @@ export async function requestSignup(locale: 'en' | 'ar', label: string, partnerC
 /** Opens the mail's /setup link and finishes the account in the page's language; returns the signed-in person. */
 export async function finishSignupInPage(page: Page, signup: { email: string; setupLink: string }, language: 'en' | 'ar'): Promise<TrialPerson> {
   const copy = language === 'ar'
-    ? { choice: 'ماذا ستتابع؟', own: 'لمصاريفي الشخصية', finish: 'أكمل إنشاء حسابك', password: 'كلمة المرور الجديدة', terms: /شروط الخدمة/, create: 'أنشئ الحساب', next: 'التالي', scan: 'صوّر إيصالًا' }
+    ? { choice: 'ماذا ستتابع؟', own: 'لمصاريفي الشخصية', finish: 'أكمل إنشاء حسابك', password: 'كلمة المرور الجديدة', terms: /شروط الخدمة/, create: 'إنشاء الحساب', next: 'التالي', scan: 'مسح إيصال' }
     : { choice: 'What will you track?', own: 'For my own expenses', finish: 'Finish creating your account', password: 'New password', terms: /terms of service/, create: 'Create account', next: 'Next', scan: 'Scan a receipt' };
   await page.goto(signup.setupLink);
   // MUT-788: the link opens on the choice; "for my own expenses" keeps the person on their personal profile

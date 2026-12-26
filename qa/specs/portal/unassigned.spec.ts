@@ -78,7 +78,7 @@ test('many at once report what failed, and delete has Undo', { tag: '@portal.una
     await fake().open(page, `/p/${OFFICE_A}`, 'ar');
     await stub.install(page);
     await page.goto(PAGE);
-    await expect(page.getByText('لا ملفات غير مصنّفة.')).toBeVisible();
+    await expect(page.getByText('لا توجد ملفات غير مصنّفة.')).toBeVisible();
     await expectNoHorizontalOverflow(page, 'Unassigned, Arabic, 375');
   });
 });

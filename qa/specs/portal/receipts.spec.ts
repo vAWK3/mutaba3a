@@ -561,10 +561,10 @@ test('A receipt from a known vendor opens with its last category filled in, unde
     await page.getByRole('link', { name: /egged-2\.jpg/ }).click();
     const category = page.getByLabel(/التصنيف/);
     await expect(category).toHaveValue(travel.name);
-    await expect(page.getByText('آخر فئة لهذا المورّد')).toBeVisible();
+    await expect(page.getByText('آخر تصنيف لهذا المورّد')).toBeVisible();
     await pickCategory(category, groceries.name);
     await expect(category).toHaveValue(groceries.name);
-    await expect(page.getByText('آخر فئة لهذا المورّد')).toHaveCount(0);
+    await expect(page.getByText('آخر تصنيف لهذا المورّد')).toHaveCount(0);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   });
 });
@@ -1288,8 +1288,8 @@ test('In Arabic at phone width, Select enters selection and the bar downloads', 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 
-  await step('AC5: تحميل (zip) saves the zip', async () => {
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'تحميل (zip)' }).click()]);
+  await step('AC5: تنزيل (zip) saves the zip', async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'تنزيل (zip)' }).click()]);
     expect((await zipOf(download)).names.filter((n) => n.startsWith('receipts/'))).toHaveLength(2);
   });
 });

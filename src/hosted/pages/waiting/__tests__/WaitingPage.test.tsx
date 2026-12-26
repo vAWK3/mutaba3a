@@ -147,7 +147,7 @@ describe('the page', () => {
   it('reads right to left in Arabic', async () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     portal(PAGE, waiting([]));
-    expect(await screen.findByText('لا شيء بانتظارك.')).toBeInTheDocument();
+    expect(await screen.findByText('لا يوجد شيء بانتظارك.')).toBeInTheDocument();
     expect(document.documentElement.dir).toBe('rtl');
   });
 });

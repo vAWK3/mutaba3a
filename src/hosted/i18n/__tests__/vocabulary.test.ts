@@ -16,7 +16,7 @@ const EXPECTED: Record<string, [string, string, string]> = {
   'hosted.invoices.tabs.received': ['Received', 'المستلَم', 'התקבל'],
   'hosted.invoices.tabs.toIssue': ['To issue', 'للإصدار', 'להפקה'],
   'hosted.invoices.tabs.documents': ['Documents', 'المستندات', 'מסמכים'],
-  'hosted.special.label': ['Special features', 'ميزات خاصة', 'תכונות מיוחדות'],
+  'hosted.special.label': ['Special features', 'المزيد', 'תכונות מיוחדות'],
   'hosted.special.groups.name': ['Groups', 'المجموعات', 'קבוצות'],
   'hosted.payments.title': ['Money in', 'الداخل', 'התקבל'],
   'hosted.conversions.title': ['Currency exchange', 'صرف العملات', 'החלפת מטבע'],
@@ -32,8 +32,8 @@ const EXPECTED: Record<string, [string, string, string]> = {
   'hosted.status.project.PARTIALLY_PAID': ['Partly received', 'مستلَم جزئيًا', 'התקבל חלקית'],
   'hosted.status.item.PARTIALLY_PAID': ['Partly received', 'مستلَم جزئيًا', 'התקבל חלקית'],
   // MUT-1589 (epic MUT-1584, Basel 2026-12-09): an issued document reads Paid, as everywhere else.
-  'hosted.client.documentsTab.settlement.PAID': ['Paid', 'دُفع بالكامل', 'שולם'],
-  'hosted.issue.paymentRequest.status.PAID': ['Paid', 'دُفع بالكامل', 'שולם'],
+  'hosted.client.documentsTab.settlement.PAID': ['Paid', 'محصَّل', 'שולם'],
+  'hosted.issue.paymentRequest.status.PAID': ['Paid', 'محصَّل', 'שולם'],
   'hosted.redate.payments': ['Received on this entry', 'المستلَم على هذا القيد', 'התקבל ברשומה הזו'],
   'hosted.booksCheck.cause.R5x': ['By recorded exchange', 'بالصرف المسجّل', 'לפי החלפת המטבע שנרשמה'],
 };

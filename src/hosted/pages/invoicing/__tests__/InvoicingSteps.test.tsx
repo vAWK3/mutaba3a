@@ -191,7 +191,7 @@ describe('invoicing setup steps (MUT-646)', () => {
   it('details (MUT-740): the Arabic labels read right to left, with the notice in Arabic', async () => {
     wrap(<DetailsStep profileId="p1" issuer={null} setup={SETUP} onPreview={() => undefined} onDone={() => undefined} />, 'ar');
     await userEvent.selectOptions(screen.getByLabelText('الدولة'), 'JO');
-    expect(screen.getByTestId('country-not-live')).toHaveTextContent('إصدار الفواتير غير متاح بعد للأعمال في الأردن.');
+    expect(screen.getByTestId('country-not-live')).toHaveTextContent('إصدار الفواتير غير متاح بعد للمصالح في الأردن.');
   });
 
   it('details (MUT-740): the server refusing the number’s check digit reads as an invalid number', async () => {

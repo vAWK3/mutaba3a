@@ -268,7 +268,7 @@ describe('the terms (MUT-324)', () => {
     expect(screen.getByRole('link', { name: 'شروط الخدمة' })).toHaveAttribute('href', `${TERMS_URL}/${TERMS_VERSION}?lang=ar`);
     await user.type(password, PASSWORD);
     await user.click(screen.getByRole('checkbox', { name: /شروط الخدمة/ }));
-    await user.click(screen.getByRole('button', { name: 'احفظ وسجّل الدخول' }));
+    await user.click(screen.getByRole('button', { name: 'حفظ وتسجيل الدخول' }));
     await waitFor(() => expect(redeems(api)).toHaveLength(1));
     expect(redeems(api)[0]?.body).toEqual({ token: TOKEN, password: PASSWORD, acceptedTermsVersion: TERMS_VERSION, termsLocale: 'ar', clientRelease: 'web-v0.0.0' });
   });
@@ -317,7 +317,7 @@ describe('the terms (MUT-324)', () => {
     await user.click(screen.getByRole('radio', { name: 'العربية' }));
     const terms = await screen.findByRole('checkbox', { name: /شروط الخدمة/ });
     expect(terms).not.toBeChecked();
-    await user.click(screen.getByRole('button', { name: 'احفظ وسجّل الدخول' }));
+    await user.click(screen.getByRole('button', { name: 'حفظ وتسجيل الدخول' }));
     expect(await screen.findByText('ضع علامة للموافقة على الشروط قبل المتابعة.')).toBeInTheDocument();
     expect(redeems(api)).toHaveLength(0);
   });

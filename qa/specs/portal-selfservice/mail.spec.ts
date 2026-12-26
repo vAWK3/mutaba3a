@@ -78,7 +78,7 @@ test('The Arabic signup mail is on brand, its pictures load from the portal, and
   await step('Open a product-news mail sample: the sender line, an unsubscribe link, no action button', async () => {
     // MUT-1233: the same frame carries the monthly product news. Signing up only issued a setup link; the person (a recipient: ACTIVE) exists once /setup is finished, so finish it on the password screen the step above ends on, then the job reaches the address.
     await page.getByLabel('كلمة المرور الجديدة').fill(PASSWORD);
-    await page.getByRole('button', { name: 'أنشئ الحساب' }).click();
+    await page.getByRole('button', { name: 'إنشاء الحساب' }).click();
     await skipSetupPasskey(page, 'ar');
     const month = newsMonth();
     seedApprovedNews(month, { ar: 'قراءة الإيصالات تلقائيًا', en: 'Receipts read themselves' }, { ar: '## هذا الشهر\n\nصوّر الإيصال وتُملأ التفاصيل.', en: '## This month\n\nPhotograph a receipt and the details fill in.' });
@@ -108,7 +108,7 @@ test("An Arabic account's closing mail faces its directional art right to left",
     await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
     await chooseSignupPath(page, 'ar', 'private');
     await page.getByLabel('كلمة المرور الجديدة').fill(PASSWORD);
-    await page.getByRole('button', { name: 'أنشئ الحساب' }).click();
+    await page.getByRole('button', { name: 'إنشاء الحساب' }).click();
     await skipSetupPasskey(page, 'ar');
     await declineMarketingAsk(page, 'ar');
     // MUT-788: the private path is the receipt tour; its last screen opens capture, then Home is a click away
@@ -149,7 +149,7 @@ test('A new account gets one Arabic welcome with three first steps and the store
     await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
     await chooseSignupPath(page, 'ar', 'private');
     await page.getByLabel('كلمة المرور الجديدة').fill(PASSWORD);
-    await page.getByRole('button', { name: 'أنشئ الحساب' }).click();
+    await page.getByRole('button', { name: 'إنشاء الحساب' }).click();
     await skipSetupPasskey(page, 'ar');
     await declineMarketingAsk(page, 'ar');
   });
@@ -222,7 +222,7 @@ test("The welcome's step links open the add-client drawer and Owed on the first 
     await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
     await chooseSignupPath(page, 'ar', 'private');
     await page.getByLabel('كلمة المرور الجديدة').fill(PASSWORD);
-    await page.getByRole('button', { name: 'أنشئ الحساب' }).click();
+    await page.getByRole('button', { name: 'إنشاء الحساب' }).click();
     await skipSetupPasskey(page, 'ar');
     await declineMarketingAsk(page, 'ar');
     await mailTo(email, 'welcome');

@@ -8,7 +8,7 @@
       "matterColumns": {
         "matter": "المشروع"
       },
-      "noMatters": "لا مشاريع لهذا الزبون بعد.",
+      "noMatters": "لا توجد مشاريع لهذا الزبون بعد.",
       "tabs": {
         "matters": "المشاريع"
       }

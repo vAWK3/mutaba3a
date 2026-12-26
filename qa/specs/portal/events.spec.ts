@@ -335,7 +335,7 @@ test('In Arabic on a 375 px phone the event page reads right to left without sid
   await step('Open the group in Arabic on a 375 px wide screen', async () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await api.open(page, groupPath(jordan.id), 'ar');
-    await expect(page.getByRole('group', { name: 'إجمالي المصروف' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'مجموع المصروف' })).toBeVisible();
   });
 
   await step('It is right to left, folded for a phone, and never scrolls sideways', async () => {

@@ -432,7 +432,7 @@ describe('Group page states (8A)', () => {
   it('opens in Arabic, right to left, by default', async () => {
     localStorage.clear();
     portal(`${BASE}/${G1}`, { members: [pass], locale: 'ar' });
-    expect(await screen.findByRole('group', { name: 'إجمالي المصروف' })).toBeInTheDocument();
+    expect(await screen.findByRole('group', { name: 'مجموع المصروف' })).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute('dir', 'rtl');
   });
 });

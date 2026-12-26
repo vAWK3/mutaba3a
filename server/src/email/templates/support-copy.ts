@@ -51,7 +51,7 @@ export function supportReplyBody(v: TemplateVars['support-reply'], locale: UserL
 }
 
 const ALERT_WORDS = {
-  ar: { p1: 'رسالة جديدة بأولوية P1', due_soon: 'الرد يقترب من موعده', late: 'تأخر الرد', category: 'الفئة', priority: 'الأولوية', replyBy: 'الرد حتى', left: 'المتبقي', open: 'فتح في لوحة التحكم', incident: 'إجراء الحوادث' },
+  ar: { p1: 'رسالة جديدة بأولوية P1', due_soon: 'الرد يقترب من موعده', late: 'تأخر الرد', category: 'التصنيف', priority: 'الأولوية', replyBy: 'الرد حتى', left: 'المتبقي', open: 'فتح في لوحة التحكم', incident: 'إجراء الحوادث' },
   en: { p1: 'New P1 message', due_soon: 'Reply due soon', late: 'Reply late', category: 'Category', priority: 'Priority', replyBy: 'Reply by', left: 'Time left', open: 'Open in the console', incident: 'Incident procedure' },
   he: { p1: 'פנייה חדשה בעדיפות P1', due_soon: 'המענה מתקרב למועדו', late: 'המענה מאחר', category: 'קטגוריה', priority: 'עדיפות', replyBy: 'מענה עד', left: 'זמן שנותר', open: 'פתיחה בקונסולה', incident: 'נוהל אירועים' },
 } as const;

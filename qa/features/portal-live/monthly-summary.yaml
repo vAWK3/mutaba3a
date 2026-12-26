@@ -43,9 +43,9 @@ features:
       - server/src/routes/monthly-summary-mail.ts
     steps:
       - An Arabic trialist gets the monthly summary
-      - Open its "أوقفها" link
+      - Open its "إيقاف" link
       - Press أوقفه
-      - Press أعِد تشغيله
+      - Press إعادة تشغيله
     expect:
       - The page asks first and changes nothing until pressed
       - After the press it says أُوقف الملخّص الشهري, and You › Notifications' switch is off

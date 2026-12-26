@@ -2,9 +2,9 @@
   "_doc": "MUT-2012 (ADR-656): the standard business papers of an Israeli business, one current file each. `expires` only orders the form (typical: the date field shows first). Labels are draft until the arabic-copy-pass review.",
   "kinds": [
     { "kind": "books_approval", "expires": "typical", "labels": { "he": "אישור ניהול ספרים", "ar": "شهادة إدارة الدفاتر", "en": "Books management approval" } },
-    { "kind": "withholding_certificate", "expires": "typical", "labels": { "he": "אישור ניכוי מס במקור", "ar": "شهادة الخصم من المصدر", "en": "Withholding tax certificate" } },
+    { "kind": "withholding_certificate", "expires": "typical", "labels": { "he": "אישור ניכוי מס במקור", "ar": "شهادة اقتطاع الضريبة من المصدر", "en": "Withholding tax certificate" } },
     { "kind": "incorporation_certificate", "expires": "never", "labels": { "he": "תעודת התאגדות", "ar": "شهادة تسجيل الشركة", "en": "Certificate of incorporation" } },
-    { "kind": "owner_id", "expires": "typical", "labels": { "he": "תעודת זהות של הבעלים", "ar": "هوية صاحب العمل", "en": "Owner's ID" } },
+    { "kind": "owner_id", "expires": "typical", "labels": { "he": "תעודת זהות של הבעלים", "ar": "هوية صاحب المصلحة", "en": "Owner's ID" } },
     { "kind": "bank_account_approval", "expires": "never", "labels": { "he": "אישור ניהול חשבון בנק", "ar": "تأكيد الحساب البنكي", "en": "Bank account confirmation" } },
     { "kind": "business_licence", "expires": "typical", "labels": { "he": "רישיון עסק", "ar": "رخصة المصلحة", "en": "Business licence" } }
   ]

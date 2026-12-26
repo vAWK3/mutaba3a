@@ -99,12 +99,12 @@ test('Turn the monthly summary off from its mail, in Arabic, and back on', { tag
     expect((await (await page.request.get('/v1/me/monthly-summary-mail')).json()).on).toBe(true);
   });
   await step('Press أوقفه: it is off, and You › Notifications’ switch says so', async () => {
-    await page.getByRole('button', { name: 'أوقفه' }).click();
+    await page.getByRole('button', { name: 'إيقاف' }).click();
     await expect(page.getByRole('heading', { name: 'أُوقف الملخّص الشهري.' })).toBeVisible();
     expect((await (await page.request.get('/v1/me/monthly-summary-mail')).json()).on).toBe(false);
   });
-  await step('Press أعِد تشغيله: it is on again', async () => {
-    await page.getByRole('button', { name: 'أعِد تشغيله' }).click();
+  await step('Press إعادة تشغيله: it is on again', async () => {
+    await page.getByRole('button', { name: 'إعادة تشغيله' }).click();
     await expect(page.getByRole('heading', { name: 'الملخّص الشهري مُفعَّل.' })).toBeVisible();
   });
 });

@@ -84,7 +84,7 @@ features:
       - Add a card (a trialing subscription through Stripe's API), then reload
     expect:
       - The trial step reads right to left in Arabic with nothing overflowing sideways
-      - Not now lands on Home with one quiet line of the days left in the trial and أضف بطاقة (AC3, MUT-426 D4); the step never returns
+      - Not now lands on Home with one quiet line of the days left in the trial and إضافة بطاقة (AC3, MUT-426 D4); the step never returns
       - Hidden, the banner stays hidden after a reload (the snooze is stored on the account)
       - In the last 3 days it shows again ("بقي يومان من تجربتك المجانية") with no way to hide it
       - Once a card is on file the banner is gone (AC3)
@@ -271,7 +271,7 @@ features:
     expect:
       - One mail, in Arabic, "لم تنجح عملية الدفع ببطاقتك", saying the account stays fully open while Stripe retries; no amount, no currency, no card digits
       - The second run sends nothing new
-      - Billing opens on "لم نتمكن من تحصيل دفعتك الأخيرة" with حدّث البطاقة (Update card) as the button
+      - Billing opens on "لم نتمكن من تحصيل دفعتك الأخيرة" with تحديث البطاقة (Update card) as the button
       - Update card opens Stripe's own card form (the Customer Portal's payment-method flow)
       - Saving a good card brings the person back to Billing, which asks Stripe to pay the open invoice on it now (Stripe's card form alone waits for its next retry); the plan is Active again
   - id: card-failed-reminder

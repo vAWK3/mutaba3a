@@ -176,7 +176,7 @@ describe('the declaration', () => {
     hoisted.api.hello.mockResolvedValue(answer({ ...HELLO, step: 'PASSWORD' }, null));
     hoisted.api.draft.mockResolvedValue(answer(view({ data: COMPLETE, attachments: [{ kind: 'ID_CARD', row: null }] })));
     show(language);
-    const password = language === 'en' ? 'Password' : language === 'ar' ? 'كلمة السر' : 'סיסמה אישית';
+    const password = language === 'en' ? 'Password' : language === 'ar' ? 'كلمة المرور' : 'סיסמה אישית';
     await userEvent.type(await screen.findByLabelText(password), 'correct horse');
     await userEvent.click(screen.getAllByRole('button').find((b) => b.className.includes('btn-primary'))!);
     const code = language === 'en' ? 'Code, 1 / 6' : language === 'ar' ? 'الرمز, 1 / 6' : 'קוד אימות, 1 / 6';

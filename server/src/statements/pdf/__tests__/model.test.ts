@@ -127,7 +127,7 @@ describe('a bounced cheque line (MUT-1830)', () => {
   it('names the cheque number and its bank in the statement language', () => {
     expect(movement('en', { number: '004811', bankCode: '10', bankName: null })).toBe('Cheque bounced 004811 · Bank Leumi');
     expect(movement('he', { number: '004811', bankCode: '10', bankName: null })).toBe("שיק חוזר 004811 · בנק לאומי");
-    expect(movement('ar', { number: '004811', bankCode: '10', bankName: null })).toBe('شيك مرتد 004811 · بنك لئومي');
+    expect(movement('ar', { number: '004811', bankCode: '10', bankName: null })).toBe('شيك مرتجع 004811 · بنك لئومي');
   });
 
   it('a typed bank name wins, and a line with no cheque still says it bounced', () => {

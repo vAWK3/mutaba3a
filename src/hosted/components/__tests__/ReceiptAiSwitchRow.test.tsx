@@ -160,7 +160,7 @@ describe('ReceiptAiSwitchRow', () => {
     wrap(state(), 'ar', NEVER);
     await userEvent.click(screen.getByRole('switch'));
     const sheet = screen.getByRole('complementary', { name: 'قراءة الإيصالات بالذكاء الاصطناعي؟' });
-    expect(within(sheet).getByRole('button', { name: 'أوافق وأشغّل' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'موافقة وتشغيل' })).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: 'ليس الآن' })).toBeInTheDocument();
     expect(within(sheet).getByText('قد يُخطئ الذكاء الاصطناعي. راجِع كل إيصال قبل اعتماده.')).toBeInTheDocument();
     expect(within(sheet).getAllByRole('listitem')).toHaveLength(3);

@@ -127,7 +127,7 @@ describe('the due date and the transfer details (MUT-1607)', () => {
   const TRANSFER = { bankCode: '12', bankName: null, branchCode: '612', accountNumber: '98765432', holderName: 'Acme Digital Ltd.', iban: 'IL620108000000099999999' };
   const WORDS: Record<Lang, { heading: string; bank: string; due: string }> = {
     he: { heading: 'העברה', bank: 'הפועלים', due: 'עד' },
-    ar: { heading: 'التحويل', bank: 'هبوعليم', due: 'الاستحقاق' },
+    ar: { heading: 'التحويل', bank: 'هبوعليم', due: 'موعد' },
     en: { heading: 'Transfer details', bank: 'Bank Hapoalim', due: 'Due date' },
   };
   const withTransfer = (lang: Lang, style: string, extra: Partial<IssuedDocumentRecord> = {}, transfer: JsonObject | null = TRANSFER): IssuedDocumentRecord => {

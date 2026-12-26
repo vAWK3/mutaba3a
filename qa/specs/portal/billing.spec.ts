@@ -131,10 +131,10 @@ test('The locked screen and the read-only banner read right to left in Arabic on
   const noSideScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
   await step('Look at the locked profile', async () => {
-    await expect(page.getByRole('heading', { name: 'اشترك أو حمّل سجلاتك' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'الاشتراك أو تنزيل سجلاتك' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');
-    const subscribe = page.getByRole('button', { name: 'اشترك' });
-    const download = page.getByRole('button', { name: 'حمّل سجلاتي' });
+    const subscribe = page.getByRole('button', { name: 'اشتراك' });
+    const download = page.getByRole('button', { name: 'تنزيل سجلاتي' });
     const [a, b] = [await subscribe.boundingBox(), await download.boundingBox()];
     expect(a && b && Math.abs(a.width - b.width) < 2 && a.y < b.y).toBe(true);
     expect(await noSideScroll()).toBe(true);
@@ -143,7 +143,7 @@ test('The locked screen and the read-only banner read right to left in Arabic on
     await page.goto(`/p/${OFFICE_B}`);
     const banner = page.getByRole('region', { name: 'برنامج اشتراكك' });
     await expect(banner.getByText('هذا الملف للقراءة فقط')).toBeVisible();
-    await expect(banner.getByRole('button', { name: 'اشترك' })).toBeVisible();
+    await expect(banner.getByRole('button', { name: 'اشتراك' })).toBeVisible();
     expect(await noSideScroll()).toBe(true);
   });
 });
@@ -293,11 +293,11 @@ test('The cancel flow reads right to left in Arabic on a 375px phone, every step
     expect(await noSideScroll()).toBe(true);
     await attachScreenshot(page, 'portal-cancel-pause-ar-375');
   });
-  await step('Press لا، أكمل الإلغاء: the stay offer, amounts as ₪ figures', async () => {
-    await page.getByRole('button', { name: 'لا، أكمل الإلغاء' }).click();
+  await step('Press لا، إكمال الإلغاء: the stay offer, amounts as ₪ figures', async () => {
+    await page.getByRole('button', { name: 'لا، إكمال الإلغاء' }).click();
     await expect(flow.getByRole('heading', { name: 'ابقَ معنا بخصم 50% لمدة شهرين' })).toBeVisible();
     await expect(flow.locator('bdi.hp-amount', { hasText: '19.50' }).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /^أبقِ اشتراكي بسعر / })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^إبقاء اشتراكي بسعر / })).toBeVisible();
     expect(await noSideScroll()).toBe(true);
     await attachScreenshot(page, 'portal-cancel-stay-ar-375');
   });
@@ -307,8 +307,8 @@ test('The cancel flow reads right to left in Arabic on a 375px phone, every step
     await flow.getByRole('radio', { name: 'سبب آخر' }).check();
     await page.getByRole('button', { name: 'متابعة' }).click();
     await expect(flow.getByRole('heading', { name: 'إلغاء اشتراكك؟' })).toBeVisible();
-    await expect(flow.getByRole('button', { name: 'أبقِ اشتراكي' })).toBeVisible();
-    await expect(flow.getByRole('button', { name: 'ألغِ الاشتراك' })).toBeVisible();
+    await expect(flow.getByRole('button', { name: 'إبقاء اشتراكي' })).toBeVisible();
+    await expect(flow.getByRole('button', { name: 'إلغاء الاشتراك' })).toBeVisible();
     expect(await noSideScroll()).toBe(true);
     await attachScreenshot(page, 'portal-cancel-confirm-ar-375');
   });

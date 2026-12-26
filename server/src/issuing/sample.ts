@@ -14,7 +14,7 @@ export type SampleDocType = (typeof SAMPLE_DOC_TYPES)[number];
 
 const WORDS: Record<DocumentLanguage, { business: string; address: string; city: string; customer: string; contact: string; customerAddress: string; lines: readonly [string, string, string, string]; notes: string }> = {
   he: { business: 'סטודיו לדוגמה', address: 'רח׳ הדגל 1', city: 'נצרת', customer: 'לקוח לדוגמה בע״מ', contact: 'דנה לוי', customerAddress: 'רח׳ הבנקים 7, חיפה', lines: ['עיצוב זהות חזותית', 'עיצוב אריזות', 'צילום מוצרים', 'כרטיסי ביקור'], notes: 'תודה על שיתוף הפעולה' },
-  ar: { business: 'استوديو للعيّنة', address: 'شارع العلم 1', city: 'الناصرة', customer: 'عميل للعيّنة م.ض.', contact: 'سمير خوري', customerAddress: 'شارع البنوك 7، حيفا', lines: ['تصميم هوية بصرية', 'تصميم تغليف', 'تصوير منتجات', 'بطاقات عمل'], notes: 'شكرًا على ثقتكم' },
+  ar: { business: 'استوديو للعيّنة', address: 'شارع العلم 1', city: 'الناصرة', customer: 'زبون للعيّنة م.ض.', contact: 'سمير خوري', customerAddress: 'شارع البنوك 7، حيفا', lines: ['تصميم هوية بصرية', 'تصميم تغليف', 'تصوير منتجات', 'بطاقات عمل'], notes: 'شكرًا على ثقتكم' },
   en: { business: 'Sample Studio', address: '1 Flag St', city: 'Nazareth', customer: 'Sample Client Ltd.', contact: 'Dana Levi', customerAddress: '7 Banks St, Haifa', lines: ['Visual identity', 'Packaging design', 'Product photography', 'Business cards'], notes: 'Thank you for your business' },
 };
 

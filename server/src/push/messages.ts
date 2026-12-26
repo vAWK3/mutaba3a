@@ -176,7 +176,7 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>
     he: (_v, n) => ({ title: HE_TITLE, body: `${profileLead(n)}השלימו את פרטי העסק כדי להפיק` }),
   },
   accountant_accepted: {
-    ar: () => ({ title: AR_TITLE, body: 'محاسبك قبل الدعوة' }),
+    ar: () => ({ title: AR_TITLE, body: 'محاسبك قَبِل الدعوة' }),
     en: () => ({ title: EN_TITLE, body: 'Your accountant accepted the invite' }),
     he: () => ({ title: HE_TITLE, body: 'רואה החשבון שלך אישר את ההזמנה' }),
   },
@@ -210,7 +210,7 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>
   },
   // MUT-1995 (ADR-563; copy MUT-1887): the employee's first name, `names.employee`; no name: the generic line.
   form101_sent: {
-    ar: (_v, n) => ({ title: AR_TITLE, body: n.employee?.trim() ? `${rtlName(n.employee)} أرسل/ت نموذج 101` : 'وصل نموذج 101 جديد' }),
+    ar: (_v, n) => ({ title: AR_TITLE, body: n.employee?.trim() ? `وصل نموذج 101 من ${rtlName(n.employee)}` : 'وصل نموذج 101 جديد' }),
     en: (_v, n) => ({ title: EN_TITLE, body: n.employee?.trim() ? `${n.employee.trim()} sent Form 101` : 'A new Form 101 arrived' }),
     he: (_v, n) => ({ title: HE_TITLE, body: n.employee?.trim() ? `${rtlName(n.employee)} שלח/ה טופס 101` : 'התקבל טופס 101 חדש' }),
   },
@@ -294,7 +294,7 @@ const CHECKIN: Record<UserLocale, Record<1 | 2 | 3, PushCopy>> = {
   ar: {
     1: { title: 'شيء للتسجيل من اليوم؟', body: 'صورة الإيصال تكفي' },
     2: { title: 'دفعت شيئًا للعمل اليوم؟', body: 'سجّله الآن والإيصال بين يديك' },
-    3: { title: 'دقيقة لدفاتر اليوم', body: 'شيء للتسجيل أم لا شيء اليوم؟' },
+    3: { title: 'دقيقة لدفاتر اليوم', body: 'هل من شيء تسجّله اليوم؟' },
   },
   en: {
     1: { title: 'Anything to log from today?', body: 'A receipt photo is enough' },

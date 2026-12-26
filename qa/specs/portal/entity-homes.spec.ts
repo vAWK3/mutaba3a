@@ -107,7 +107,7 @@ test('Payment accounts in the profile’s settings list the cards, add one and o
     await openIn(api, page, SETTINGS, 'ar');
     await expect(section).toBeVisible();
     await expect(section.getByText('Isracard')).toBeVisible();
-    await expect(section.getByRole('button', { name: 'المحذوفة (1)' })).toBeVisible();
+    await expect(section.getByRole('button', { name: 'المُزالة (1)' })).toBeVisible();
   });
   await step('Choose إضافة بطاقة, type 9020 and the name Leumi Visa, then إضافة', async () => {
     await section.getByRole('button', { name: 'إضافة بطاقة' }).click();
@@ -117,8 +117,8 @@ test('Payment accounts in the profile’s settings list the cards, add one and o
     await expect(section.getByText('Leumi Visa')).toBeVisible();
     expect(api.last('POST', '/v1/payment-accounts')?.body).toMatchObject({ kind: 'CARD', tail: '9020', label: 'Leumi Visa' });
   });
-  await step('Removed accounts open from the المحذوفة (1) row', async () => {
-    await section.getByRole('button', { name: 'المحذوفة (1)' }).click();
+  await step('Removed accounts open from the المُزالة (1) row', async () => {
+    await section.getByRole('button', { name: 'المُزالة (1)' }).click();
     await expect(section.getByText('Old Visa')).toBeVisible();
   });
   await step('Open Isracard: this month’s spending, only the expenses paid with it, and تعديل', async () => {

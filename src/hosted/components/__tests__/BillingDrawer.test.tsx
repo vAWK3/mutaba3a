@@ -107,7 +107,7 @@ describe('Billing drawer: the status view (DR1)', () => {
     portal(`/p/${ORG_B}?billing=true`, { locale: 'ar' });
     const dialog = await screen.findByRole('dialog', { name: 'الاشتراك' });
     expect(await within(dialog).findByRole('heading', { name: 'بقيت 9 أيام من تجربتك المجانية' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'اشترك' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'اشتراك' })).toBeInTheDocument();
   });
 });
 
@@ -734,7 +734,7 @@ describe('MUT-531: switch to yearly in the drawer (AC1–AC3, D1, R2)', () => {
   it('reads in Arabic first', async () => {
     portal(`/p/${ORG_B}?billing=true`, { billing: () => ok(monthly()), entitlement: paid, locale: 'ar' });
     expect(await screen.findByText(/انتقل إلى الدفع السنوي ووفّر/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'انتقل إلى السنوي' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'الانتقال إلى السنوي' })).toBeInTheDocument();
   });
 });
 

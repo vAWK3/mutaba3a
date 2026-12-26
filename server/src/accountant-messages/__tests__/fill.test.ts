@@ -53,8 +53,8 @@ describe('fill (MUT-980)', () => {
   });
 
   it('Arabic text with a Latin business name keeps the sentence in order (isolates around the name)', () => {
-    const r = fill('مرحبا {{clientName}}، تنقصني بعض المستندات لـ{{businessName}}. افتح التطبيق وأرسلها لي.', { clientName: 'سامي', businessName: 'Sami Design Studio' });
-    expect(r.text).toBe(`مرحبا ${iso('سامي')}، تنقصني بعض المستندات لـ${iso('Sami Design Studio')}. افتح التطبيق وأرسلها لي.`);
+    const r = fill('مرحبًا {{clientName}}، تنقصني بعض المستندات لـ{{businessName}}. افتح التطبيق وأرسلها لي.', { clientName: 'سامي', businessName: 'Sami Design Studio' });
+    expect(r.text).toBe(`مرحبًا ${iso('سامي')}، تنقصني بعض المستندات لـ${iso('Sami Design Studio')}. افتح التطبيق وأرسلها لي.`);
     expect(r.text.split(FSI).length).toBe(r.text.split(PDI).length);
   });
 

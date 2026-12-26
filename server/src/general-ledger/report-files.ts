@@ -18,15 +18,15 @@ export interface ReportTable {
 
 const LABELS = {
   trialBalance: ['ميزان المراجعة', 'Trial balance', 'מאזן בוחן'],
-  accountCard: ['كشف حساب الأستاذ', 'Account card', 'כרטסת חשבון'],
+  accountCard: ['بطاقة الحساب', 'Account card', 'כרטסת חשבון'],
   profitAndLoss: ['قائمة الأرباح والخسائر', 'Profit and loss', 'דוח רווח והפסד'],
   balanceSheet: ['الميزانية العمومية', 'Balance sheet', 'מאזן'],
   code: ['الرمز', 'Code', 'קוד'],
   account: ['الحساب', 'Account', 'חשבון'],
-  opening: ['رصيد أول المدة', 'Opening', 'יתרת פתיחה'],
+  opening: ['الرصيد الافتتاحي', 'Opening', 'יתרת פתיחה'],
   debit: ['مدين', 'Debit', 'חובה'],
   credit: ['دائن', 'Credit', 'זכות'],
-  closing: ['رصيد آخر المدة', 'Closing', 'יתרת סגירה'],
+  closing: ['الرصيد الختامي', 'Closing', 'יתרת סגירה'],
   date: ['التاريخ', 'Date', 'תאריך'],
   number: ['رقم القيد', 'Entry', 'מס׳ פקודה'],
   memo: ['البيان', 'Details', 'פרטים'],

@@ -172,7 +172,7 @@ test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last
     ageMomentLedger(person.userId);
     await page.goto(`/p/${person.personalId}`);
     await expect(welcome.getByRole('heading', { name: 'بدأت تجربتك المجانية لمدة 30 يومًا' })).toBeVisible({ timeout: 30_000 });
-    await expect(welcome.getByRole('button', { name: 'أضف بطاقة الآن (موصى به)' })).toBeVisible();
+    await expect(welcome.getByRole('button', { name: 'إضافة بطاقة الآن (موصى به)' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');
     await noOverflow();
   });
@@ -183,7 +183,7 @@ test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`/p/${person.personalId}$`));
     await expect(banner.getByText(/30/).first()).toBeVisible();
-    await expect(banner.getByRole('button', { name: 'أضف بطاقة' })).toBeVisible();
+    await expect(banner.getByRole('button', { name: 'إضافة بطاقة' })).toBeVisible();
     await noOverflow();
   });
   await step('Hide it for 3 days: gone, and still gone after a reload (the step doesn’t return either)', async () => {
@@ -689,7 +689,7 @@ test('A declined renewal - one Arabic mail within the hour, no amount or card; U
     return d;
   });
   await step('Press Update card: Stripe opens its card form', async () => {
-    await drawer.getByRole('button', { name: 'حدّث البطاقة' }).click();
+    await drawer.getByRole('button', { name: 'تحديث البطاقة' }).click();
     await page.waitForURL(/billing\.stripe\.com/, { timeout: 45_000 });
     await expect(page.locator('iframe[name^="__privateStripeFrame"]').first()).toBeVisible({ timeout: 45_000 });
   });
@@ -707,7 +707,7 @@ test('A declined renewal - one Arabic mail within the hour, no amount or card; U
     await expect.poll(async () => (await stripeApi('GET', `subscriptions/${subscriptionId}`)).status, { timeout: 90_000 }).toBe('active');
     const back = page.getByRole('dialog', { name: 'الاشتراك' });
     await expect(back.getByText('لم نتمكن من تحصيل دفعتك الأخيرة')).toBeHidden({ timeout: 45_000 });
-    await expect(back.getByRole('button', { name: 'حدّث البطاقة' })).toBeHidden();
+    await expect(back.getByRole('button', { name: 'تحديث البطاقة' })).toBeHidden();
   });
 });
 

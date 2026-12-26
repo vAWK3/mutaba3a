@@ -97,7 +97,7 @@ test('The Home line counts down: calm from 30 days, butter from 7, and no Hide i
   await step('In Arabic at 375 px', async () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await seed({ pilot: { stage: 'd30', endsAt: iso(25) } }, own(iso(25))).open(page, `/p/${OFFICE_A}`, 'ar');
-    await expect(page.getByTestId('pilot-end-line')).toContainText(/^التجربة · تنتهي /);
+    await expect(page.getByTestId('pilot-end-line')).toContainText(/^التجربة المبكرة · تنتهي /);
     await expect(page.getByTestId('pilot-end-line').getByRole('button', { name: 'اختيار البرنامج' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expectNoHorizontalOverflow(page, 'the pilot line in Arabic at 375 px');
@@ -129,7 +129,7 @@ test('The Pilot panel carries the recap with the server’s numbers', { tag: '@p
     await page.setViewportSize({ width: 375, height: 812 });
     await seed({ pilot: { stage: 'd14', endsAt: iso(12) } }, own(iso(12))).open(page, `/p/${OFFICE_A}?billing=true`, 'ar');
     const card = page.getByRole('dialog').getByTestId('pilot-recap');
-    await expect(card.getByRole('heading', { name: 'تجربتك' })).toBeVisible();
+    await expect(card.getByRole('heading', { name: 'تجربتك المبكرة' })).toBeVisible();
     await expect(card.getByTestId('pilot-recap-transactions')).toContainText('137 حركة مسجّلة');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expectNoHorizontalOverflow(page, 'the recap in Arabic at 375 px');
@@ -209,7 +209,7 @@ test('After the end, Pilot ended · Starter on <date> stays until the grace is o
   await step('In Arabic at 375 px', async () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await seed({ ended }, own(iso(5))).open(page, `/p/${OFFICE_A}`, 'ar');
-    await expect(page.getByTestId('pilot-end-line')).toContainText(/^انتهت التجربة · البداية من /);
+    await expect(page.getByTestId('pilot-end-line')).toContainText(/^انتهت التجربة المبكرة · البداية من /);
     await expectNoHorizontalOverflow(page, 'the grace line in Arabic at 375 px');
   });
 });

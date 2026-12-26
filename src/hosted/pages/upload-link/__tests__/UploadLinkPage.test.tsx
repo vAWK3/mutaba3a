@@ -161,7 +161,7 @@ describe('the employee upload page', () => {
 
   it('opens in Arabic by default, with the item name in Arabic', async () => {
     show('ar');
-    expect(await screen.findByText('أهلاً Samer')).toBeInTheDocument();
+    expect(await screen.findByText('أهلًا Samer')).toBeInTheDocument();
     expect(screen.getByText('ID card (ar)')).toBeInTheDocument();
   });
 

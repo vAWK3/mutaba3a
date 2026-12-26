@@ -110,7 +110,7 @@ describe('the list', () => {
   it('reads right to left in Arabic', async () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     portal(listOf([]));
-    expect(await screen.findByText('لا ملفات غير مصنّفة.')).toBeInTheDocument();
+    expect(await screen.findByText('لا توجد ملفات غير مصنّفة.')).toBeInTheDocument();
     expect(document.documentElement.dir).toBe('rtl');
   });
 });

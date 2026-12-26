@@ -141,7 +141,7 @@ describe('the marketing ask after sign-up (MUT-2378)', () => {
   it('reads in Arabic, right to left, with the drawing for that direction', async () => {
     localStorage.clear();
     const { user, container } = open({ check: link('SIGNUP', 'ar'), locale: 'ar' });
-    await user.click(await screen.findByRole('button', { name: 'لعمل تجاري' }));
+    await user.click(await screen.findByRole('button', { name: 'لمصلحة' }));
     await user.type(await screen.findByLabelText('كلمة المرور الجديدة'), PASSWORD);
     await user.click(screen.getByRole('checkbox'));
     await user.click(container.querySelector('button[type="submit"]')!);

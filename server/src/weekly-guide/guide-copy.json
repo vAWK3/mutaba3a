@@ -58,7 +58,7 @@
     "guideId": "add-a-client-and-read-a-statement",
     "usedWhen": "clients",
     "subjectEn": "Download a client's statement",
-    "subjectAr": "حمّل كشف حساب زبون",
+    "subjectAr": "تنزيل كشف حساب زبون",
     "subjectHe": "הורידו דף חשבון ללקוח",
     "buttonEn": "Add a client",
     "buttonAr": "إضافة زبون",
@@ -105,7 +105,7 @@
     "subjectAr": "أدِر ملفك مع شريك",
     "subjectHe": "נהלו את הפרופיל עם שותף",
     "buttonEn": "Add a co-owner",
-    "buttonAr": "إضافة شريك مالك",
+    "buttonAr": "إضافة شريك",
     "buttonHe": "הוספת שותף בעלים",
     "hero": "guide-coowner-hero"
   },

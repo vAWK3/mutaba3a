@@ -25,7 +25,7 @@ async function openLink(page: Page, api: FakeApi, options: { language?: 'en' | '
   await api.open(page, `/setup${options.hash ?? `#${TOKEN}`}`, options.language ?? 'en', { chooseLanguage: options.chooseLanguage ?? false });
 }
 
-const LABELS = { en: { password: 'New password', submit: 'Save and sign in' }, ar: { password: 'كلمة المرور الجديدة', submit: 'احفظ وسجّل الدخول' } };
+const LABELS = { en: { password: 'New password', submit: 'Save and sign in' }, ar: { password: 'كلمة المرور الجديدة', submit: 'حفظ وتسجيل الدخول' } };
 
 async function typeAndSave(page: Page, password: string, language: 'en' | 'ar' = 'en') {
   await page.getByLabel(LABELS[language].password).fill(password);

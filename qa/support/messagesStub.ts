@@ -22,7 +22,7 @@ const VALUES: Record<string, Record<string, string | undefined>> = {
 const NAMES: Record<string, string> = { [STUDIO]: 'Studio', [BAKERY]: 'Bakery' };
 
 const STARTERS = [
-  { key: 'receipts', name: { ar: 'أرسل لي الفواتير', en: 'Send me the receipts', he: 'שליחת קבלות' }, bodies: { ar: 'مرحبا {{clientName}}، أرسل لي فواتير فترة {{vatPeriod}} حتى {{vatDueDate}}.', en: 'Hi {{clientName}}, please send me the receipts for {{vatPeriod}} by {{vatDueDate}}.', he: 'שלום {{clientName}}, נא לשלוח לי את הקבלות של {{vatPeriod}} עד {{vatDueDate}}.' } },
+  { key: 'receipts', name: { ar: 'أرسل لي الإيصالات', en: 'Send me the receipts', he: 'שליחת קבלות' }, bodies: { ar: 'مرحبا {{clientName}}، أرسل لي فواتير فترة {{vatPeriod}} حتى {{vatDueDate}}.', en: 'Hi {{clientName}}, please send me the receipts for {{vatPeriod}} by {{vatDueDate}}.', he: 'שלום {{clientName}}, נא לשלוח לי את הקבלות של {{vatPeriod}} עד {{vatDueDate}}.' } },
   { key: 'holiday', name: { ar: 'تهنئة بالعيد', en: 'Happy holidays', he: 'ברכת חג' }, bodies: { ar: 'كل عام وأنتم بخير، من {{accountantName}}.', en: 'Happy holidays from {{accountantName}}.', he: 'חג שמח מ{{accountantName}}.' } },
 ];
 
