@@ -74,6 +74,10 @@ const REVIEWED_SELF_SERVICE_PATHS: ReadonlySet<string> = new Set([
   '/v1/clients/invites/{grantId}/accept',
   '/v1/clients/invites/:grantId/decline',
   '/v1/clients/invites/{grantId}/decline',
+  // BAR-46 (G4), deliberately: a signed-in person accepts a team invitation sent to their own verified address, as their own
+  // linked Barmajiyat uid. It creates no account.
+  '/v1/team/invites/:id/accept',
+  '/v1/team/invites/{id}/accept',
   // MUT-1240: the signed-out Ask opens a support thread with an address; it creates no account.
   '/v1/support/public',
   // MUT-834: a handover request names an existing co-owner; it creates no account.

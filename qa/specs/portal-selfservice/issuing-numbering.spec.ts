@@ -21,11 +21,13 @@ test('A number saved from Malafat answers the numbering question, and issuing wo
   const me = (await (await page.request.get('/v1/me')).json()) as { user: { id: string } };
   const setup = async () => (await (await page.request.get('/v1/issuing/setup', { headers: session })).json()) as { canIssue: boolean; missing: string[] };
   let fromMalafat!: () => Record<string, string>;
+  // Malafat's server sends its delegated token and no MTB3A cookie; `page.request` would add the person's (refused).
+  const malafatPut = (path: string, data: unknown) => fetch(`${origin}${path}`, { method: 'PUT', headers: { 'content-type': 'application/json', ...fromMalafat() }, body: JSON.stringify(data) });
 
   await step('A Partner of a Malafat firm saves the business items from Malafat and the address in MTB3A, not the numbering', async () => {
     fromMalafat = await malafatSetupWrites(await connectMalafat(page), me.user.id);
-    const saved = await page.request.put('/v1/issuer', { headers: fromMalafat(), data: { legalName: 'Sader Law Office', vatId: '123456782', dealerType: 'COMPANY' } });
-    expect(saved.status(), await saved.text()).toBe(200);
+    const saved = await malafatPut('/v1/issuer', { legalName: 'Sader Law Office', vatId: '123456782', dealerType: 'COMPANY' });
+    expect(saved.status, await saved.text()).toBe(200);
     const current = (await (await page.request.get('/v1/issuer', { headers: session })).json()) as { version: number };
     const branded = await page.request.put('/v1/issuer', { headers: { ...session, 'if-match': String(current.version) }, data: { legalName: 'Sader Law Office', vatId: '123456782', dealerType: 'COMPANY', address: 'Main St 1', city: 'Nazareth', phone: '0501234567' } });
     expect(branded.status(), await branded.text()).toBe(200);
@@ -33,8 +35,8 @@ test('A number saved from Malafat answers the numbering question, and issuing wo
   });
 
   await step('Malafat saves the next payment request number, the call its Numbering card makes', async () => {
-    const saved = await page.request.put('/v1/issuing/starting-numbers/PAYMENT_REQUEST', { headers: fromMalafat(), data: { start: 41 } });
-    expect(saved.status(), await saved.text()).toBe(200);
+    const saved = await malafatPut('/v1/issuing/starting-numbers/PAYMENT_REQUEST', { start: 41 });
+    expect(saved.status, await saved.text()).toBe(200);
   });
 
   await step('Read the invoicing setup as the portal and the phone do', async () => {

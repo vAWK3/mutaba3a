@@ -8,10 +8,15 @@ import { teamRoleOf } from '../../identity/team-roles.js';
  * BAR-43 makes) plus the Identity links, returns one plan per BUSINESS profile. Personal profiles get no team. Nothing
  * is guessed: a business with no owner is skipped and named, not seeded.
  *
+ * The owner is the person who created the business, else a firm's named owner (MUT-2651), else its first partner by id.
+ * A firm nobody created has no stored profile type (`organizations_owner_type_check`), so it is not planned today and the
+ * last two never apply: adding those firms to the mirror is a decision of its own (ADR-795 d8).
+ *
  * A member's team id is the person's Identity uid once linked, else their MTB3A user id (`memberRef`, "until claimed").
  * A live invitation seeds an INVITED row under an opaque id (`invite:` + a hash), so no email leaves MTB3A.
  */
-export interface TeamPlan { orgId: string; ownerId: string; members: SeedMember[] }
+/** `ownerId` is the owner's team id, `ownerUserId` the same person's MTB3A user id (never sent). */
+export interface TeamPlan { orgId: string; ownerId: string; ownerUserId: string; members: SeedMember[] }
 export interface BackfillPlan {
   plans: TeamPlan[];
   skipped: Array<{ orgId: string; reason: 'NO_OWNER' | 'OWNER_NOT_A_MEMBER' }>;
@@ -33,7 +38,7 @@ export function planBackfill(census: Pick<Mtb3aCensus, 'orgs' | 'memberships' | 
   for (const org of businesses) {
     const rows = census.memberships.filter((m) => m.organizationId === org.organizationId).sort((a, b) => a.userId.localeCompare(b.userId));
     const owners = rows.filter((m) => m.role === 'OWNER');
-    const ownerUserId = org.ownerUserId ?? owners[0]?.userId ?? null;
+    const ownerUserId = org.ownerUserId ?? org.firmOwnerUserId ?? owners[0]?.userId ?? null;
     if (!ownerUserId) { skipped.push({ orgId: org.organizationId, reason: 'NO_OWNER' }); continue; }
     if (!rows.some((m) => m.userId === ownerUserId)) { skipped.push({ orgId: org.organizationId, reason: 'OWNER_NOT_A_MEMBER' }); continue; }
 
@@ -43,7 +48,7 @@ export function planBackfill(census: Pick<Mtb3aCensus, 'orgs' | 'memberships' | 
       members.push({ id: inviteRef(org.organizationId, inv.email), role: teamRoleOf(inv.role), status: 'INVITED' });
       invited += 1;
     }
-    plans.push({ orgId: org.organizationId, ownerId: idOf(ownerUserId), members });
+    plans.push({ orgId: org.organizationId, ownerId: idOf(ownerUserId), ownerUserId, members });
   }
   return {
     plans,

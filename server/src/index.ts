@@ -95,6 +95,7 @@ import { pruneSecurity } from './security/attack-alerts.js';
 import { createEmailCodeClient } from './identity/email-code-client.js';
 import { createPasskeyServiceClient } from './identity/passkey-client.js';
 import { TeamClient } from './identity/team-client.js';
+import { createTeamAccessGate } from './identity/team-access.js';
 import { createTeamConfirm } from './identity/team-confirm.js';
 import { createTeamReconciler } from './identity/team-reconciler.js';
 import { createTeamProfilesView } from './identity/team-profiles.js';
@@ -124,15 +125,20 @@ const serverEvents = posthogEnabled && posthogKey ? posthogServerEvents({ key: p
 const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, pilotEnd: config.PILOT_END, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, billingEngine: config.BILLING_ENGINE, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values'), ...(config.GENERAL_LEDGER ? { posting: prismaPosting, postWrites: { onPosted: (_organizationId, result) => reportPosted(result, serverEvents, logger) } } : {}) });
 // MUT-872 (ADR-550): every budget below is counted in Upstash when it is configured (always, on production and staging),
 // so the limits hold across Cloud Run instances; it is installed before the first limiter is built.
-/** BAR-66/BAR-69: the membership cache in Upstash when configured (shared by every instance), this process as the fallback. */
-function teamProfilesViewOf(client: TeamClient) {
+/** BAR-46: this server's client of the Team service; null while no Team switch has given it an address and a key. */
+const teamClient = config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET ? new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }) : null;
+/** BAR-66/BAR-69: one membership cache for the list and the access path, in Upstash when configured (shared by every instance), this process as the fallback. */
+function teamCheckerOf() {
+  if (!config.TEAM_SERVICE_URL || !config.TEAM_SERVICE_SECRET) return null;
   const shared = config.UPSTASH_REDIS_REST_URL && config.UPSTASH_REDIS_REST_TOKEN
     ? createUpstashMembershipStore(new Redis({ url: config.UPSTASH_REDIS_REST_URL, token: config.UPSTASH_REDIS_REST_TOKEN, retry: false, enableTelemetry: false }))
     : null;
   const cache = createLayeredMembershipStore({ shared, local: createLocalMembershipStore(), onSharedError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'team membership cache unreachable; this instance only') });
-  const checker = createTeamMembershipChecker({ client, store: cache, pepper: config.SESSION_TOKEN_PEPPER, logger });
-  return createTeamProfilesView({ identities: store.barmajiyatIdentities, client, checker, logger });
+  // A request waits on this one, so it gives up sooner than a job does.
+  const client = new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET, timeoutMs: 2_000 });
+  return createTeamMembershipChecker({ client, store: cache, pepper: config.SESSION_TOKEN_PEPPER, logger });
 }
+const teamChecker = teamCheckerOf();
 
 const sharedRateLimits = config.UPSTASH_REDIS_REST_URL && config.UPSTASH_REDIS_REST_TOKEN
   ? createSharedRateLimits({ store: createUpstashWindowStore({ url: config.UPSTASH_REDIS_REST_URL, token: config.UPSTASH_REDIS_REST_TOKEN }), pepper: config.SESSION_TOKEN_PEPPER, logger })
@@ -610,23 +616,28 @@ const app = createApp({
   passkeyService: config.PASSKEY_SERVICE_URL && config.PASSKEY_SERVICE_SECRET ? createPasskeyServiceClient({ baseUrl: config.PASSKEY_SERVICE_URL, app: 'mtb3a', secret: config.PASSKEY_SERVICE_SECRET }) : null,
   // BAR-78: the MIRROR reconciler (every 5 minutes on the scheduler); off = the job answers 404.
   // BAR-69: /v1/me's profile list follows the Team service (off = MTB3A's own list).
-  teamProfiles: config.TEAM_PROFILE_LIST && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET
-    ? teamProfilesViewOf(new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }))
-    : null,
+  teamProfiles: config.TEAM_PROFILE_LIST && teamClient && teamChecker ? createTeamProfilesView({ identities: store.barmajiyatIdentities, client: teamClient, checker: teamChecker, logger }) : null,
+  // MUT-1893: a person the team removed is refused on their next request (off = MTB3A's own memberships decide alone).
+  teamAccess: config.TEAM_ACCESS && teamChecker ? createTeamAccessGate({ teams: store.businessTeams, identities: store.barmajiyatIdentities, checker: teamChecker }) : null,
   // BAR-85: team changes confirmed on the Barmajiyat page (off = /v1/team/* answers 404).
-  teamConfirm: config.TEAM_CONFIRM && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET && config.IDENTITY_PROJECT_ID && config.IDENTITY_RETURN_URL
+  teamConfirm: config.TEAM_CONFIRM && teamClient && config.IDENTITY_PROJECT_ID && config.IDENTITY_RETURN_URL
     ? createTeamConfirm({
         verifier: createIdentityVerifier({ projectId: config.IDENTITY_PROJECT_ID }),
-        team: new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }),
+        team: teamClient,
         uidOf: async (userId) => (await store.barmajiyatIdentities.findByUser(userId))?.uid ?? null,
+        verifiedEmailOf: async (userId) => {
+          const user = await store.users.getById(userId);
+          return user?.emailVerifiedAt ? user.email : null;
+        },
+        ...(teamChecker ? { forgetMembership: teamChecker.forget } : {}),
         pageOrigin: config.IDENTITY_PAGE_ORIGIN,
         returnUrl: config.IDENTITY_RETURN_URL,
         requireStrong: config.TEAM_CONFIRM_STRONG,
         now: () => new Date(),
       })
     : null,
-  teamReconciler: config.TEAM_RECONCILER_ENABLED && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET
-    ? createTeamReconciler({ load: prismaTeamSnapshotLoader(config.DATABASE_URL), client: new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }), now: () => new Date() })
+  teamReconciler: config.TEAM_RECONCILER_ENABLED && teamClient
+    ? createTeamReconciler({ load: prismaTeamSnapshotLoader(config.DATABASE_URL), client: teamClient, teams: store.businessTeams, now: () => new Date() })
     : null,
   billingEngine: store.billingEngine
     ? startBillingEngine({

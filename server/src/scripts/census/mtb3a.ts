@@ -20,7 +20,7 @@ export const QUERIES = {
     u."lastSignInAt", (SELECT count(*) FROM "passkeys" p WHERE p."userId" = u."id") AS "passkeys",
     (SELECT t."method"::text FROM "two_factor" t WHERE t."userId" = u."id") AS "twoFactor"
     FROM "users" u ORDER BY u."email"`,
-  orgs: `SELECT o."id", o."profileType"::text AS "profileType", o."ownerUserId", o."personalOwnerUserId",
+  orgs: `SELECT o."id", o."profileType"::text AS "profileType", o."ownerUserId", o."firmOwnerUserId", o."personalOwnerUserId",
     (o."memberSyncAt" IS NOT NULL) AS "memberSynced", (o."firmEnabledAt" IS NOT NULL) AS "firmEnabled" FROM "organizations" o`,
   memberships: `SELECT m."userId", m."organizationId", m."role"::text AS "role" FROM "memberships" m`,
   invitations: `SELECT i."organizationId", i."email", i."role"::text AS "role", i."expiresAt" FROM "firm_invitations" i WHERE i."status" = 'PENDING'`,
@@ -32,7 +32,8 @@ export interface Mtb3aPerson {
   userId: string; email: string; status: string; emailVerified: boolean; hasPassword: boolean; passwordChosen: boolean;
   signedUpVia: string | null; isOperator: boolean; lastSignInAt: string | null; passkeys: number; twoFactor: string | null;
 }
-export interface Mtb3aOrg { organizationId: string; profileType: string | null; ownerUserId: string | null; personalOwnerUserId: string | null; memberSynced: boolean; firmEnabled: boolean }
+/** `firmOwnerUserId` (MUT-2651): the named owner of a firm nobody created; absent in a census file made before it. */
+export interface Mtb3aOrg { organizationId: string; profileType: string | null; ownerUserId: string | null; firmOwnerUserId?: string | null; personalOwnerUserId: string | null; memberSynced: boolean; firmEnabled: boolean }
 export interface Mtb3aMembership { userId: string; organizationId: string; role: string }
 export interface Mtb3aInvitation { organizationId: string; email: string; role: string; expiresAt: string | null }
 export interface Mtb3aSeat { tenantId: string; organizationId: string | null; email: string; malafatRole: string; userId: string | null; linkedAt: string | null; removedAt: string | null }
@@ -56,7 +57,7 @@ export async function collectMtb3a(inner: Reader, now: Date): Promise<Mtb3aCensu
     })),
     orgs: orgs.map((r) => ({
       organizationId: str(r.id), profileType: r.profileType == null ? null : str(r.profileType), ownerUserId: r.ownerUserId == null ? null : str(r.ownerUserId),
-      personalOwnerUserId: r.personalOwnerUserId == null ? null : str(r.personalOwnerUserId), memberSynced: bool(r.memberSynced), firmEnabled: bool(r.firmEnabled),
+      firmOwnerUserId: r.firmOwnerUserId == null ? null : str(r.firmOwnerUserId), personalOwnerUserId: r.personalOwnerUserId == null ? null : str(r.personalOwnerUserId), memberSynced: bool(r.memberSynced), firmEnabled: bool(r.firmEnabled),
     })),
     memberships: memberships.map((r) => ({ userId: str(r.userId), organizationId: str(r.organizationId), role: str(r.role) })),
     invitations: invitations.map((r) => ({ organizationId: str(r.organizationId), email: normaliseEmail(str(r.email)), role: str(r.role), expiresAt: iso(r.expiresAt) })),

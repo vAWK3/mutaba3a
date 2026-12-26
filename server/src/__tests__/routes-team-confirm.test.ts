@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTeamConfirm, CONFIRM_WINDOW_MS, type TeamConfirm } from '../identity/team-confirm.js';
-import type { TeamChange, TeamMembership } from '../identity/team-client.js';
+import { TeamClientError, type TeamChange, type TeamMembership } from '../identity/team-client.js';
 import { IdentityUnavailable, type IdentityClaims, type IdentityVerifier } from '../identity/token.js';
 import { harness, json, person, read, T0, type Harness, type Person } from './helpers/oauth-agent.js';
 
@@ -15,14 +15,24 @@ function setup(over: { row?: TeamMembership | null; requireStrong?: boolean; tea
   const keysDown = { value: false };
   const verifier: IdentityVerifier = { verify: async (t) => { if (keysDown.value) throw new IdentityUnavailable(); return tokens.get(t) ?? null; } };
   const calls: Array<{ orgId: string; change: TeamChange; token: string }> = [];
+  const accepts: Array<{ uid: string; inviteId: string; email: string }> = [];
+  const emails = new Map<string, string>();
+  const forgotten: string[] = [];
   const team = {
     state: { row: over.row === undefined ? ADMIN_ROW : over.row, status: over.teamStatus ?? 200, body: over.teamBody ?? { ok: true } },
     memberOf: async () => team.state.row,
     personChange: async (orgId: string, change: TeamChange, token: string) => { calls.push({ orgId, change, token }); return { status: team.state.status, body: team.state.body }; },
+    acceptInvite: async (uid: string, inviteId: string, email: string) => {
+      accepts.push({ uid, inviteId, email });
+      if (team.inviteError.value) throw team.inviteError.value;
+      return { orgId: ORG, role: 'MEMBER' as const, status: 'ACTIVE' as const };
+    },
+    inviteError: { value: null as Error | null },
   };
   const uids = new Map<string, string>();
   const confirm = createTeamConfirm({
-    verifier, team, uidOf: async (userId) => uids.get(userId) ?? null, pageOrigin: 'https://id.brmajiyat.com', returnUrl: RETURN,
+    verifier, team, uidOf: async (userId) => uids.get(userId) ?? null,
+    verifiedEmailOf: async (userId) => emails.get(userId) ?? null, forgetMembership: async (orgId, uid) => { forgotten.push(`${orgId}:${uid}`); }, pageOrigin: 'https://id.brmajiyat.com', returnUrl: RETURN,
     requireStrong: over.requireStrong ?? false, now: () => h.now(),
   });
   const h: Harness = harness({ app: { teamConfirm: confirm, identityVerifier: verifier } });
@@ -35,7 +45,7 @@ function setup(over: { row?: TeamMembership | null; requireStrong?: boolean; tea
   const post = (p: Person, path: string, body: unknown) => h.app.request(path, json(body, p.cookie));
   const start = async (p: Person, change: TeamChange) => read(await post(p, '/v1/team/confirm/start', { orgId: ORG, change }));
   const stateOf = (url: string) => new URL(url).searchParams.get('state') as string;
-  return { h, keysDown, confirm, team, calls, token, link, post, start, stateOf };
+  return { h, keysDown, confirm, team, accepts, emails, forgotten, calls, token, link, post, start, stateOf };
 }
 const REMOVE: TeamChange = { kind: 'remove', id: 'uid-9' };
 
@@ -229,6 +239,23 @@ describe('team change confirm (BAR-85)', () => {
     expect((await read(refused)).error.details).toMatchObject({ reason: 'LAST_ADMIN' });
   });
 
+  it('a 401 for a person whose sign-ins were ended since drops the window and asks again; a 429 is a 429 and keeps it', async () => {
+    const s = setup();
+    const p = await person(s.h, { flag: false });
+    await s.link(p, 'uid-1');
+    const started = await s.start(p, REMOVE);
+    await s.post(p, '/v1/team/confirm/complete', { state: s.stateOf(started.url), idToken: s.token('uid-1') });
+    s.team.state.status = 429; s.team.state.body = { error: { code: 'RATE_LIMITED' } };
+    const busy = await s.post(p, '/v1/team/changes', { orgId: ORG, change: REMOVE });
+    expect(busy.status).toBe(429);
+    s.team.state.status = 401; s.team.state.body = { error: { code: 'UNAUTHENTICATED' } };
+    const ended = await s.post(p, '/v1/team/changes', { orgId: ORG, change: REMOVE });
+    expect(ended.status).toBe(401);
+    expect((await read(ended)).error.details).toMatchObject({ reason: 'CONFIRM_REQUIRED', confirmUrl: expect.stringContaining('mode=confirm') });
+    s.team.state.status = 200; s.team.state.body = {};
+    expect((await s.post(p, '/v1/team/changes', { orgId: ORG, change: REMOVE })).status).toBe(401); // the window is gone
+  });
+
   it('never puts the token in a response body or an error', async () => {
     const s = setup();
     const p = await person(s.h, { flag: false });
@@ -274,3 +301,71 @@ describe('Team client person write', () => {
 // A compile-time guard that the service type is what the app takes.
 const _typecheck = (c: TeamConfirm) => c;
 void _typecheck;
+
+describe('accepting your own team invitation (BAR-46 G4)', () => {
+  const accept = (s: ReturnType<typeof setup>, p: Person, body: unknown = {}) => s.post(p, '/v1/team/invites/inv-1/accept', body);
+
+  it('is off (404) with the rest of the Team routes', async () => {
+    const h = harness();
+    const p = await person(h, { flag: false });
+    expect((await h.app.request('/v1/team/invites/inv-1/accept', json({}, p.cookie))).status).toBe(404);
+  });
+
+  it('accepts for the session\'s own linked uid and verified address, whatever the request says, and the new membership counts at once', async () => {
+    const s = setup();
+    const p = await person(s.h, { flag: false });
+    await s.link(p, 'uid-1');
+    s.emails.set(p.userId, 'rana@studio.ps');
+    const res = await accept(s, p, { uid: 'uid-9', email: 'someone@else.ps' });
+    expect(res.status).toBe(200);
+    expect(await read(res)).toEqual({ orgId: ORG, role: 'MEMBER', status: 'ACTIVE' });
+    expect(s.accepts).toEqual([{ uid: 'uid-1', inviteId: 'inv-1', email: 'rana@studio.ps' }]);
+    expect(s.forgotten).toEqual([`${ORG}:uid-1`]);
+  });
+
+  it('asks nothing of the Team service without a session, a linked account or a verified address', async () => {
+    const s = setup();
+    const p = await person(s.h, { flag: false });
+    expect((await s.h.app.request('/v1/team/invites/inv-1/accept', json({}))).status).toBe(401);
+    const unlinked = await accept(s, p);
+    expect(unlinked.status).toBe(403);
+    expect((await read(unlinked)).error.details).toEqual({ reason: 'NOT_LINKED' });
+    await s.link(p, 'uid-1');
+    const unverified = await accept(s, p);
+    expect(unverified.status).toBe(403);
+    expect((await read(unverified)).error.details).toEqual({ reason: 'EMAIL_NOT_VERIFIED' });
+    expect(s.accepts).toEqual([]);
+  });
+
+  it.each([
+    [404, 'INVITE_NOT_FOUND', 404],
+    [403, 'INVITE_EMAIL_MISMATCH', 403],
+    [403, 'EMAIL_NOT_VERIFIED', 403],
+    [410, 'INVITE_EXPIRED', 409],
+    [409, 'INVITE_NOT_PENDING', 409],
+    [409, 'NOT_AUTHORITATIVE', 409],
+    [429, 'RATE_LIMITED', 429],
+    [401, 'BAD_SERVICE_KEY', 503],
+    [404, 'UNKNOWN', 503],
+    [500, 'INTERNAL', 503],
+  ])('the Team service\'s %i %s answers %i', async (status, code, expected) => {
+    const s = setup();
+    const p = await person(s.h, { flag: false });
+    await s.link(p, 'uid-1');
+    s.emails.set(p.userId, 'rana@studio.ps');
+    s.team.inviteError.value = new TeamClientError(status, code);
+    const res = await accept(s, p);
+    expect(res.status).toBe(expected);
+    if (expected !== 503) expect((await read(res)).error.details).toEqual({ reason: code });
+    expect(s.forgotten).toEqual([]);
+  });
+
+  it('no answer at all is a 503', async () => {
+    const s = setup();
+    const p = await person(s.h, { flag: false });
+    await s.link(p, 'uid-1');
+    s.emails.set(p.userId, 'rana@studio.ps');
+    s.team.inviteError.value = new TypeError('fetch failed');
+    expect((await accept(s, p)).status).toBe(503);
+  });
+});

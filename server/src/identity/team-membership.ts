@@ -13,7 +13,7 @@ import type { TeamClient, TeamMemberStatus, TeamSource } from './team-client.js'
  *
  * Entries live in Upstash (shared by every Cloud Run instance) under an HMAC of org and uid, so Upstash holds no id
  * (as the rate limits do, ADR-550), and in this process as a fallback when Upstash is unset or doesn't answer.
- * Wiring this into each request's access check is MUT-1893's.
+ * The access path asks it through team-access.ts (MUT-1893).
  */
 export type MembershipAnswer = TeamMemberStatus | 'UNKNOWN';
 export type MembershipVerdict = MembershipAnswer | 'UNAVAILABLE';
@@ -118,6 +118,8 @@ export interface TeamMembershipChecker {
   check(orgId: string, uid: string): Promise<MembershipCheck>;
   /** The access path's entry: MIRROR and LEGACY businesses get null and never reach the Team service. */
   forAccess(source: BusinessTeamSource, orgId: string, uid: string): Promise<MembershipCheck | null>;
+  /** After a change made here: the next check asks the Team service again. */
+  forget(orgId: string, uid: string): Promise<void>;
 }
 
 export function createTeamMembershipChecker(options: {
@@ -136,8 +138,11 @@ export function createTeamMembershipChecker(options: {
     const cached = await store.get(key);
     if (cached && ageSeconds(cached) < FRESH_SECONDS) return { verdict: cached.answer, stale: false, source: cached.source ?? null };
     try {
+      // Aged from when it was asked, so a slow answer never stretches the minute. No row (404 ORG_NOT_FOUND or NOT_A_MEMBER,
+      // Team 0.6.0) ends access at once: it replaces a cached ACTIVE and is never served from grace.
+      const askedAt = clock();
       const row = await client.memberOf(orgId, uid);
-      const entry: CachedMembership = { answer: row ? row.status : 'UNKNOWN', fetchedAt: clock(), source: row?.source ?? null };
+      const entry: CachedMembership = { answer: row ? row.status : 'UNKNOWN', fetchedAt: askedAt, source: row?.source ?? null };
       await store.set(key, entry, ENTRY_TTL_SECONDS);
       return { verdict: entry.answer, stale: false, source: entry.source ?? null };
     } catch (error) {
@@ -152,6 +157,9 @@ export function createTeamMembershipChecker(options: {
     check,
     async forAccess(source, orgId, uid) {
       return source === 'TEAM' ? check(orgId, uid) : null;
+    },
+    async forget(orgId, uid) {
+      await store.set(membershipCacheKey(pepper, orgId, uid), { answer: 'UNKNOWN', fetchedAt: 0, source: null }, FRESH_SECONDS);
     },
   };
 }
