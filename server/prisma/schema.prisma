@@ -303,6 +303,7 @@ model Organization {
   savingsGoalEntries    SavingsGoalEntry[]
   regularItems          RegularItem[]
   regularDismissals     RegularDismissal[]
+  businessTeam          BusinessTeam?
   ownWithdrawals        OwnWithdrawal[]
   expenseReceipts       ExpenseReceipt[]
   conversions           Conversion[]
@@ -7664,6 +7665,20 @@ model BarmajiyatIdentity {
   linkedAt DateTime
 
   @@map("barmajiyat_identities")
+}
+
+/// BAR-46: what MTB3A knows of a business's team in the Barmajiyat Team service. `mirroredMemberIds` are the rows MTB3A
+/// itself put there (Identity uids, MTB3A user ids, `invite:` ids): the only way to tell them from another app's staff.
+/// `source` is the last one read ('MIRROR' | 'TEAM'): only a TEAM business is ever asked about on the access path.
+model BusinessTeam {
+  organizationId    String       @id @db.Uuid
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  source            String       @db.VarChar(8)
+  mirroredMemberIds String[]     @default([]) @db.VarChar(128)
+  updatedAt         DateTime
+
+  @@index([source])
+  @@map("business_teams")
 }
 
 /// MUT-2341 (epic MUT-2321): a Home item a person put away until `until` (the profile's day), on every device.

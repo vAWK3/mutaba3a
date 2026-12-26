@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createTeamReconciler, TEAM_MIRROR_LAG_ALERT_SECONDS, type TeamSnapshot } from '../team-reconciler.js';
+import { createTeamReconciler, knowledgeOf, TEAM_MIRROR_LAG_ALERT_SECONDS, type TeamSnapshot } from '../team-reconciler.js';
 import type { SeedMember, TeamSource } from '../team-client.js';
 import { planBackfill } from '../../scripts/team-backfill/plan.js';
 import { reconcileAll } from '../../scripts/team-backfill/reconcile.js';
@@ -20,6 +20,8 @@ function snapshot(extra: Partial<TeamSnapshot> = {}): TeamSnapshot {
       invitations: [],
     },
     uids: new Map([['u1', 'uid-1']]),
+    teams: new Map(),
+    userIds: new Set(['u1', 'u2', 'ghost']),
     memberSince: new Map([['b1:u2', at(300)]]),
     ...extra,
   };
@@ -46,7 +48,7 @@ function fakeTeam(initial: Record<string, Copy> = {}, failFor?: string) {
   };
   return { client, calls, copies };
 }
-const make = (team: ReturnType<typeof fakeTeam>, snap: TeamSnapshot = snapshot()) => createTeamReconciler({ load: async () => snap, client: team.client, now: () => NOW });
+const make = (team: ReturnType<typeof fakeTeam>, snap: TeamSnapshot = snapshot()) => createTeamReconciler({ load: async () => snap, client: team.client, teams: { record: async () => undefined }, now: () => NOW });
 
 describe('team reconciler job (BAR-78)', () => {
   it('a dry run counts the drift and writes nothing', async () => {
@@ -83,6 +85,13 @@ describe('team reconciler job (BAR-78)', () => {
     expect(team.copies.get('b1')!.members.find((m) => m.id === 'ghost')!.status).toBe('REMOVED');
   });
 
+  it('another app’s staff are left alone and counted, never drift', async () => {
+    const owner: SeedMember = { id: 'uid-1', role: 'ADMIN', status: 'ACTIVE' };
+    const team = fakeTeam({ b1: { ownerId: 'uid-1', source: 'MIRROR', members: [owner, { id: 'u2', role: 'MEMBER', status: 'ACTIVE' }, { id: 'malafat-staff', role: 'MEMBER', status: 'ACTIVE' }] }, b2: { ownerId: 'uid-1', source: 'MIRROR', members: [owner, { id: '99999999-9999-4999-8999-999999999999', role: 'MEMBER', status: 'ACTIVE' }] } });
+    expect(await make(team).run(false)).toMatchObject({ inSync: 2, drift: 0, kept: 1, unsure: 1 });
+    expect(team.calls.filter((c) => !c.startsWith('state'))).toEqual([]);
+  });
+
   it('skips a business already flipped to TEAM and leaves it untouched', async () => {
     const team = fakeTeam({ b1: { ownerId: 'uid-1', source: 'TEAM', members: [{ id: 'uid-1', role: 'ADMIN', status: 'ACTIVE' }] } });
     const summary = await make(team).run(false);
@@ -106,7 +115,7 @@ describe('team reconciler job (BAR-78)', () => {
     team.calls.length = 0;
     const unlinked = await make(team, { ...snap, uids: new Map() }).run(false);
     expect(unlinked).toMatchObject({ businesses: 2, skipped: 1, inSync: 1, drift: 0 });
-    const report = await reconcileAll(team.client, planBackfill(snap.census, new Map(), NOW).plans, true);
+    const report = await reconcileAll(team.client, planBackfill(snap.census, new Map(), NOW).plans, { dryRun: true, known: knowledgeOf(snap), records: { teams: { record: async () => undefined }, now: () => NOW } });
     expect(report.skipped).toEqual([{ orgId: 'b1', reason: 'OWNER_CHANGED' }]);
     expect(team.copies.get('b1')).toEqual(before);
     expect(team.calls.filter((c) => !c.startsWith('state'))).toEqual([]);

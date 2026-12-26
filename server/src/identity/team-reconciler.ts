@@ -1,7 +1,8 @@
 import type { Mtb3aCensus } from '../scripts/census/mtb3a.js';
 import type { TeamClient } from './team-client.js';
+import type { BusinessTeamRepository } from '../repositories/ports.js';
 import { planBackfill } from '../scripts/team-backfill/plan.js';
-import { reconcileAll } from '../scripts/team-backfill/reconcile.js';
+import { reconcileAll, type ReconcileKnowledge } from '../scripts/team-backfill/reconcile.js';
 
 /**
  * BAR-78 (BAR-46, ADR-711 d3): the MIRROR reconciler as a scheduled job. One run reads MTB3A's businesses (the census,
@@ -13,6 +14,10 @@ export interface TeamSnapshot {
   census: Pick<Mtb3aCensus, 'orgs' | 'memberships' | 'invitations'>;
   /** MTB3A user id to Identity uid, for the people who claimed one. */
   uids: ReadonlyMap<string, string>;
+  /** What MTB3A recorded of each business's team (`business_teams`). */
+  teams: ReconcileKnowledge['teams'];
+  /** Every MTB3A user id. */
+  userIds: ReadonlySet<string>;
   /** When each membership began, keyed `${organizationId}:${userId}`. */
   memberSince: ReadonlyMap<string, Date>;
 }
@@ -31,7 +36,14 @@ export interface TeamReconcileSummary {
   oldestUnmirroredSeconds: number | null;
   /** Changes with no timestamp in MTB3A (a role change, a removal): counted in `drift`, not dated. */
   undatedChanges: number;
+  /** Team rows of people who are not MTB3A users, left alone (another app's staff). */
+  kept: number;
+  /** Team rows left alone because MTB3A can't tell whose they are; `team:backfill --reconcile` lists them. */
+  unsure: number;
 }
+
+export const knowledgeOf = (s: Pick<TeamSnapshot, 'teams' | 'userIds' | 'uids'>): ReconcileKnowledge => ({ teams: s.teams, userIds: s.userIds, linkedUids: new Set(s.uids.values()) });
+const rowsIn = (list: ReadonlyArray<{ ids: readonly string[] }>): number => list.reduce((n, b) => n + b.ids.length, 0);
 
 /** Beyond this the copy is behind the budget and a Sentry message is sent (BAR-46 AC2). */
 export const TEAM_MIRROR_LAG_ALERT_SECONDS = 120;
@@ -43,6 +55,7 @@ export interface TeamReconciler {
 export function createTeamReconciler(deps: {
   load: () => Promise<TeamSnapshot>;
   client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember'>;
+  teams: Pick<BusinessTeamRepository, 'record'>;
   now: () => Date;
 }): TeamReconciler {
   return {
@@ -57,7 +70,7 @@ export function createTeamReconciler(deps: {
       }
       const now = deps.now().getTime();
       const seen: { oldest: number | null; undated: number } = { oldest: null, undated: 0 };
-      const report = await reconcileAll(deps.client, plan.plans, dryRun, (orgId, ops, actual) => {
+      const report = await reconcileAll(deps.client, plan.plans, { dryRun, known: knowledgeOf(snapshot), records: { teams: deps.teams, now: deps.now }, onOps: (orgId, ops, actual) => {
         const known = new Set(actual?.members.map((m) => m.id));
         for (const op of ops) {
           // Only a person MTB3A has and the copy lacks can be dated (their membership began at a known time). A first
@@ -67,7 +80,7 @@ export function createTeamReconciler(deps: {
           const age = Math.max(0, Math.round((now - at.getTime()) / 1000));
           seen.oldest = seen.oldest === null ? age : Math.max(seen.oldest, age);
         }
-      });
+      } });
       return {
         dryRun,
         businesses: report.businesses,
@@ -78,6 +91,8 @@ export function createTeamReconciler(deps: {
         skipped: report.skipped.length,
         oldestUnmirroredSeconds: seen.oldest,
         undatedChanges: seen.undated,
+        kept: rowsIn(report.kept),
+        unsure: rowsIn(report.unsure),
       };
     },
   };

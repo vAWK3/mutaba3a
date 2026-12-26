@@ -25,6 +25,8 @@ export const TeamReconcileSchema = z
     skipped: z.number().int().openapi({ description: 'Businesses left alone: already TEAM, owner changed, or the Team service failed for them.' }),
     oldestUnmirroredSeconds: z.number().int().nullable().openapi({ description: 'Age of the oldest dated change the copy was missing.' }),
     undatedChanges: z.number().int().openapi({ description: 'Changes MTB3A holds no timestamp for (first seed, role change, removal).' }),
+    kept: z.number().int().openapi({ description: 'Team rows of people who are not MTB3A users, left alone.' }),
+    unsure: z.number().int().openapi({ description: 'Team rows left alone because MTB3A can’t tell whose they are.' }),
   })
   .openapi('TeamReconcile');
 

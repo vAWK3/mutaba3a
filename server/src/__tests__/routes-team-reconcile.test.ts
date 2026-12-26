@@ -4,7 +4,7 @@ import { recordingReporter } from './helpers/oauth-agent.js';
 import type { TeamReconciler, TeamReconcileSummary } from '../identity/team-reconciler.js';
 
 /** BAR-78: POST /jobs/v1/team-reconcile (the 5-minute scheduler job). */
-const SUMMARY: TeamReconcileSummary = { dryRun: true, businesses: 2, inSync: 1, drift: 1, changed: 1, seeded: 0, skipped: 0, oldestUnmirroredSeconds: null, undatedChanges: 0 };
+const SUMMARY: TeamReconcileSummary = { dryRun: true, businesses: 2, inSync: 1, drift: 1, changed: 1, seeded: 0, skipped: 0, oldestUnmirroredSeconds: null, undatedChanges: 0, kept: 0, unsure: 0 };
 
 function setup(summary: Partial<TeamReconcileSummary> = {}) {
   const runs: boolean[] = [];

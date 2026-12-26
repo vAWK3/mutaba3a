@@ -16,6 +16,10 @@ export const OPERATOR_ONLY: readonly Listed[] = [
     methods: ['organizations.create', 'organizations.setMoneyOwnerMtb3a', 'organizations.setTeam'],
   },
   {
+    reason: 'The team mirror job and its scripts (BAR-46): which business has a team and which rows we put there.',
+    methods: ['businessTeams.get', 'businessTeams.listTeamSourced', 'businessTeams.record'],
+  },
+  {
     reason: 'Provisioning by the operator: it mints the key that will name the organization.',
     methods: ['apiKeys.create'],
   },

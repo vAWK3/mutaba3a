@@ -119,8 +119,9 @@ describe('personal profiles never reach the Team service (BAR-75)', () => {
       mirrorMember: async (orgId: string) => { touched.push(orgId); return { changed: true }; },
     };
     const plan = planBackfill(census, new Map(), NOW);
-    await reconcileAll(client, plan.plans, false);
-    await reconcileAll(client, plan.plans, true);
+    const options = (dryRun: boolean) => ({ dryRun, known: { teams: new Map(), userIds: new Set<string>(), linkedUids: new Set<string>() }, records: { teams: { record: async (i: { organizationId: string }) => { touched.push(i.organizationId); } }, now: () => NOW } });
+    await reconcileAll(client, plan.plans, options(false));
+    await reconcileAll(client, plan.plans, options(true));
     expect(touched.length).toBeGreaterThan(0);
     expect(touched.filter((id) => id.startsWith('p'))).toEqual([]);
   });
