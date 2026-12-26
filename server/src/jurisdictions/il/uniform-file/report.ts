@@ -23,7 +23,7 @@ export interface ReportMeta {
 const LABELS = {
   ar: {
     title: 'إنتاج الملف الموحّد (מבנה אחיד 1.31)',
-    done: 'تمّ إنتاج الملف الموحّد بنجاح.',
+    done: 'أُنتج الملف الموحّد.',
     vatId: 'رقم المشتغل المرخّص',
     business: 'اسم العمل',
     folder: 'حُفظت الملفات في',

@@ -327,7 +327,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "he": "חיבור Claude"
     },
     "lead": {
-      "ar": "يستطيع Claude الخاص بك قراءة سجلاتك، وإضافة المصاريف عندما توافق عليها في المحادثة.",
+      "ar": "يستطيع Claude قراءة سجلاتك، وإضافة المصاريف عندما توافق عليها في المحادثة.",
       "en": "Your own Claude can read your records and, when you approve it in the chat, add expenses.",
       "he": "ה-Claude שלכם יכול לקרוא את הרשומות שלכם, ולהוסיף הוצאות כשתאשרו בשיחה."
     },
@@ -972,7 +972,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "en": "Scan a receipt"
     },
     "lead": {
-      "ar": "صوّر الإيصال فيقرأ «متابعة» المورّد والمجموع والعملة والتاريخ.",
+      "ar": "صوّر الإيصال فتقرأ «متابعة» المورّد والمجموع والعملة والتاريخ.",
       "en": "Photograph a receipt and MTB3A reads the supplier, total, currency and date."
     },
     "hero": "guide-scan-hero",

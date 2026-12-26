@@ -102,7 +102,7 @@
     "settle": {
       "paidOn": "تاريخ التحصيل",
       "paidInFull": "محصَّل بالكامل",
-      "stillOwed": "{amount} متبقية"
+      "stillOwed": "{amount} متبقٍ"
     },
     "settleClient": {
       "futureHeading": "لم يحن موعد دفعه بعد",

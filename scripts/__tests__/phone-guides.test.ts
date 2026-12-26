@@ -14,7 +14,7 @@ import { PHONE_GUIDES_FORMAT, phoneBundleOf, readGuides, serializeBundle, sha256
  *
  * and set the same hash in the phone's `test/domain/guides/guide_bundle_test.dart`.
  */
-const PINNED_SHA256 = '97467bde737dbb654e1e58519a6655f3d6865f8dd45fa62d49d74646d64677e2';
+const PINNED_SHA256 = '0ee68c88004d17bdb011f689e6abc9c55c728501d2e276d2ae4a7e7041154c6a';
 
 /** The live guides the phone ships (Basel, 2026-12-07; MUT-672 promoted seven more). A draft joins only when he promotes it into src/content/guides/. */
 const PHONE_GUIDE_IDS = [

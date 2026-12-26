@@ -78,7 +78,7 @@ describe('Operator › Pilot ending (MUT-1108)', () => {
     expect(whatsappDigits(null)).toBeNull();
     const base = { displayName: 'Sima Khoury', state: 'running' as const, endsOn: { year: 2027, month: 2, day: 28 }, starterOn: { year: 2027, month: 3, day: 8 }, recap: { transactions: 137, allocationNumbers: 41, minutesSaved: 600 }, link: 'https://app.example.test/?billing=true' };
     expect(pilotEndingMessage({ ...base, locale: 'en' })).toBe('Hi Sima, your MTB3A pilot ends Sunday, February 28, 2027. You recorded 137 transactions and 41 allocation numbers. https://app.example.test/?billing=true');
-    expect(pilotEndingMessage({ ...base, locale: 'ar' })).toContain('سجّلت 137 حركة و41 رقم تخصيص');
+    expect(pilotEndingMessage({ ...base, locale: 'ar' })).toContain('سجّلت الحركات: 137 وأرقام التخصيص: 41');
     expect(pilotEndingMessage({ ...base, locale: 'ar' })).toContain('شباط');
     expect(pilotEndingMessage({ ...base, locale: 'he' })).toContain('רשמת 137 תנועות ו-41 מספרי הקצאה');
     expect(pilotEndingMessage({ ...base, locale: 'en', state: 'grace' })).toContain('Starter from Monday, March 8, 2027.');

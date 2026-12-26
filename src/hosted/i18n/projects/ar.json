@@ -47,7 +47,7 @@
       "matter": "المشروع (اختياري)",
       "matterPlaceholder": "اختر مشروعاً",
       "errors": {
-        "matterNotFound": "هذا المشروع غير موجود في هذا الحساب",
+        "matterNotFound": "هذا المشروع غير موجود في هذا الملف",
         "matterMismatch": "هذا المشروع تابع لزبون آخر",
         "matterRequiredOwed": "اختر المشروع"
       }

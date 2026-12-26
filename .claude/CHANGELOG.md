@@ -1,3 +1,8 @@
+## 2026-12-26 - Arabic pass: the meaning, grammar and formality rows (MUT-2615)
+- Why: Basel approved the `language` class of the before/after list for this release. The other classes stay open.
+- Changed: Arabic only, portal and server strings; two guide leads with their generated copies and the phone bundle pin; tests and QA literals that pinned the old words. Three period titles keep their old wording: the approved one is over the 40-character title limit.
+- Files: src/hosted/i18n/**/ar.json, server/src/{email,push,billing,weekly-guide}/, src/content/guides/, tests, qa/.
+
 ## 2026-12-26 - Nav sprint: red tests closed before the release (MUT-2663)
 - Why: the sprint built with targeted checks only; the full pass found tests red on main.
 - Changed: the focus ring shows again on the Business page's room rows (MUT-2617, a real fault). The rest were tests behind what shipped (records format fingerprint and round-trip, profile sheet, the bell's receipt contract, records export parity). ADR-791, 794 and 796 got their Status line; decision index regenerated.

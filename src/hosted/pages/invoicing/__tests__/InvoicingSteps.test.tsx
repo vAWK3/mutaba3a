@@ -370,7 +370,7 @@ describe('the Tax Authority step (MUT-571 follow-ups)', () => {
     window.history.replaceState(null, '', '/p/p1/you/invoicing?taxAuthority=refused');
     api.taxStatus.mockResolvedValue({ state: 'none', connectedAt: null, until: null, environment: null });
     wrap(<TaxAuthorityStep profileId="p1" onDone={() => undefined} />, 'ar');
-    expect(await screen.findByTestId('tax-authority-returned')).toHaveTextContent('لم تتم الموافقة على الربط');
+    expect(await screen.findByTestId('tax-authority-returned')).toHaveTextContent('لم يُوافَق على الربط');
   });
 
   it('before connecting it shows three numbered steps, no paragraph (MUT-1581)', async () => {

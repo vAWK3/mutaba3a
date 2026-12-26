@@ -22,7 +22,7 @@ features:
       - Choose every two months and keep the 15th
       - Save the rhythm
     expect:
-      - The Waiting lane shows the question «كل كم يحتاج محاسبك سجلاتك؟» with the four answers, right to left
+      - The Waiting lane shows the question «كم مرة يحتاج محاسبك إلى سجلاتك؟» with the four answers, right to left
       - Choosing every two months shows the day, 15 by default
       - Saving sends every two months with day 15 and the card leaves Home
   - id: period-card

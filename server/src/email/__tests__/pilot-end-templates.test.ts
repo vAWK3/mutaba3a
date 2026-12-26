@@ -82,7 +82,7 @@ describe('pilot-end mail copy', () => {
     expect(savedTime(1100, 'en')).toBe('about 18 hours');
     expect(savedTime(60, 'en')).toBe('about 1 hour');
     expect(savedTime(59, 'en')).toBe('about 59 minutes');
-    expect(savedTime(2 * 60 + 59, 'ar')).toBe('نحو ساعتان');
+    expect(savedTime(2 * 60 + 59, 'ar')).toBe('نحو ساعتين');
     expect(savedTime(1100, 'ar')).toBe('نحو 18 ساعة');
     expect(savedTime(5 * 60, 'ar')).toBe('نحو 5 ساعات');
     expect(savedTime(1100, 'he')).toBe('כ-18 שעות');
