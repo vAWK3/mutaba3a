@@ -1,12 +1,19 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { partnerAppOpen, readsEntitlementsOnly, readsPeopleDirectory } from '../platform/partner-apps.js';
 import { UniqueViolation } from '../repositories/memory.js';
-import type { IntegrationProvider, LedgerStore } from '../repositories/ports.js';
-import { ProvisionPartnerProfileRequestSchema, ProvisionPartnerProfileResponseSchema } from '../business-identity/schemas.js';
+import type { IntegrationProvider, IntegrationRecord, LedgerStore, UserLocale, UserRecord } from '../repositories/ports.js';
+import { normalizeEmail } from '../auth/users.js';
+import { highWaterLimitsOf } from '../billing/plan-limits-store.js';
+import { FREE_PLAN } from '../billing/plans.js';
+import { PartnerPersonBusinessesSchema, ProvisionPartnerProfileRequestSchema, ProvisionPartnerProfileResponseSchema } from '../business-identity/schemas.js';
+import { announcePendingSignup } from '../email/under-review.js';
+import { checkedClaims, startAccount, unusableAccount, verifiedEmailOf, type StartAccountDeps } from '../identity/start-account.js';
+import type { RegisterBusinessTeam } from '../identity/team-register.js';
+import { FRESH_SIGN_IN_MS, type IdentityClaims, type IdentityVerifier } from '../identity/token.js';
 import type { BusinessIdentityPatch } from '../business-identity/write.js';
 import { addressColumnsFor } from '../organization-address.js';
 import type { SealedIdVault } from '../pii/sealed-id.js';
@@ -15,19 +22,21 @@ import type { FieldChanges } from '../tax-identity/business-type.js';
 import { EMPTY_TAX_IDENTITY, planTaxIdentityWrite, type PlannedTaxIdentityWrite } from '../tax-identity/plan-write.js';
 import { serializeIntegration } from '../serializers.js';
 import { slugify } from './admin.js';
+import { emailNotAccepted, signupClosed } from './self-service.js';
 
 /**
  * MUT-1881 (ADR-543 d1): the route a partner app's backend calls at its first sign-up. Every business in any app has
  * one MTB3A profile: this finds it by the app's tenant id, or makes it. Pointing a tenant at an EXISTING profile (the
  * owner has one already, or Sader's own) is the operator's connect (PUT /v1/operator/organizations/{id}/integrations/
  * {provider}), done before the tenant first asks: nobody is matched by email, and no profile is ever handed to a caller
- * that merely asks for it. A profile made here has no member until an owner invite (MUT-1099) names one.
+ * that merely asks for it.
  *
  *   POST /partner/v1/{provider}/profiles    X-Service-Token: the app's service token (MTHOOL_SERVICE_TOKEN)
  *
  * Outside /v1: no person signs in here, the token is the app's. 503 while the app has no token on this server.
  */
 export const PARTNER_PROVISIONING_PATH = '/partner/v1/{provider}/profiles';
+export const PARTNER_BUSINESSES_PATH = '/partner/v1/{provider}/businesses';
 
 const ProviderParam = z.object({ provider: IntegrationProviderSchema.openapi({ param: { name: 'provider', in: 'path' } }) });
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
@@ -104,52 +113,213 @@ async function applyDetails(store: LedgerStore, vault: SealedIdVault, organizati
   if (address) await store.issuing.reconcileIdentity(organizationId, { identity: null, address: addressColumnsFor({ ...address, postalCode: address.postalCode ?? null }), copy: {} }, now);
 }
 
-export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?: SealedIdVault | null } = {}): OpenAPIHono<AppEnv> {
+/** MUT-2554 (ADR-799): the person whose Barmajiyat token the app sent. */
+export interface PartnerPersonOptions {
+  /** Null = Sign in with Barmajiyat is off on this server. */
+  verifier: IdentityVerifier | null;
+  account: Omit<StartAccountDeps, 'store'>;
+  /** Null = no Team service here. */
+  registerTeam: RegisterBusinessTeam | null;
+}
+
+const ownerRequired = () => new ApiError('VALIDATION_FAILED', 'A new business needs the person who owns it: send their Barmajiyat token', { reason: 'OWNER_REQUIRED' });
+const noSuchBusiness = () => new ApiError('NOT_FOUND', 'Not found');
+const accountUnavailable = () => new ApiError('CONFLICT', 'This person’s MTB3A account can’t be used', { reason: 'ACCOUNT_UNAVAILABLE' });
+
+export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?: SealedIdVault | null; person: PartnerPersonOptions }): OpenAPIHono<AppEnv> {
   const vault = options.vault ?? null;
+  const { verifier, account, registerTeam } = options.person;
   const app = new OpenAPIHono<AppEnv>();
+
+  /** The person behind `Authorization: Bearer`, checked; null when the app sent none. */
+  async function personOf(c: Context<AppEnv>, now: Date): Promise<IdentityClaims | null> {
+    const header = c.req.header('authorization');
+    if (header === undefined) return null;
+    if (!verifier) throw new ApiError('SERVICE_UNAVAILABLE', 'Sign in with Barmajiyat is not on here, so the person can’t be checked');
+    return checkedClaims(verifier, /^Bearer\s+(\S+)$/i.exec(header)?.[1] ?? '', now, FRESH_SIGN_IN_MS);
+  }
+
+  /** The MTB3A account connected to this Barmajiyat account, or null. */
+  async function linkedUser(claims: IdentityClaims): Promise<UserRecord | null> {
+    const link = await store.barmajiyatIdentities.findByUid(claims.uid);
+    return link ? store.users.getById(link.userId) : null;
+  }
+
+  function usable(user: UserRecord, now: Date): UserRecord {
+    if (unusableAccount(user, now)) throw accountUnavailable();
+    return user;
+  }
+
+  /** The person's account, made when they have none: on the free plan, no trial and no pilot; MTB3A asks for its terms at their first sign-in there. */
+  async function accountOf(claims: IdentityClaims, input: { locale: UserLocale; defaultCurrency: string; timezone: string; provider: IntegrationProvider; requestId: string; now: Date }): Promise<UserRecord> {
+    const existing = await linkedUser(claims);
+    if (existing) return usable(existing, input.now);
+    const { signup } = account;
+    const email = normalizeEmail(verifiedEmailOf(claims));
+    // Read before the switch, so a person who only has to connect their account is told so while signup is closed.
+    if (await store.users.findByEmail(email)) throw new ApiError('CONFLICT', 'An MTB3A account already has this address; the person connects it first, by signing in to MTB3A with Barmajiyat', { reason: 'ACCOUNT_EXISTS' });
+    if (!signup.enabled) throw signupClosed();
+    const screened = await signup.domainScreen().screen(email);
+    if (screened.kind === 'refused') throw emailNotAccepted(screened.reason);
+    try {
+      const user = await startAccount(
+        { store, ...account },
+        { uid: claims.uid, email, domain: { domainClass: screened.domainClass, domainReasons: screened.reasons }, locale: input.locale, defaultCurrency: input.defaultCurrency, timezone: input.timezone, acceptance: null, trial: false, via: `partner:${input.provider}`, requestId: input.requestId, now: input.now },
+      );
+      if (user.status === 'PENDING_REVIEW') await announcePendingSignup(signup, user);
+      return user;
+    } catch (error) {
+      // Another call of the same person's made the account meanwhile.
+      const raced = await linkedUser(claims);
+      if (raced) return usable(raced, input.now);
+      throw error;
+    }
+  }
+
+  /** What the answer says about the owner. A person sent on a business they created is registered in Team again: idempotent. A firm's named owner (ADR-792) is not: whether such a firm has a team from MTB3A is its own decision (ADR-795 d8). */
+  async function ownerOf(integration: IntegrationRecord, claims: IdentityClaims | null): Promise<{ owner: 'SET' | 'KEPT' | 'NONE'; teamRegistered?: boolean }> {
+    const organization = (await store.organizations.getById(integration.organizationId))!;
+    if (organization.ownerUserId === null) return { owner: organization.firmOwnerUserId ? 'KEPT' : 'NONE' };
+    const user = claims ? await linkedUser(claims) : null;
+    if (!claims || user?.id !== organization.ownerUserId) return { owner: 'KEPT' };
+    return { owner: 'SET', teamRegistered: (await registerTeam?.({ organizationId: organization.id, uid: claims.uid })) ?? false };
+  }
+
   app.openapi(
     createRoute({
       method: 'post',
       path: PARTNER_PROVISIONING_PATH,
       tags: ['Partner apps'],
-      summary: 'Find or create the business profile for a partner app’s tenant (MUT-1881, ADR-543)',
+      summary: 'Find or create the business profile for a partner app’s tenant, with its owner (MUT-1881, MUT-2554)',
       description:
-        'Idempotent by (provider, externalTenantId): a tenant that already has a profile gets it (200, `created: false`); a new one gets a new Business profile and its connection (201). A profile that already exists elsewhere is pointed at a tenant by the operator beforehand, never by this call. Audited as the system. MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile keeps its details (`businessIdentityApplied: false`).',
-      security: [{ serviceToken: [] }],
+        'Idempotent by (provider, externalTenantId): a tenant that already has a profile gets its stored state (200, `created: false`); a new one gets a new Business profile, its connection and its owner, together or not at all (201). Audited. ' +
+        'MUT-2554 (ADR-799, since 1.637.0-mut2554): send the person’s Barmajiyat ID token as `Authorization: Bearer`, beside the service token. They own the new business; no field names an owner. A person with no MTB3A account gets one on the free plan, connected to their Barmajiyat account. A new business without a person is refused (422 OWNER_REQUIRED). With `profileId` the person’s own business is connected instead. Every refusal makes nothing, so the same call can be sent again. ' +
+        'MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile, or a picked business, keeps its details (`businessIdentityApplied: false`).',
+      security: [{ serviceToken: [] }, { serviceToken: [], identityToken: [] }],
       request: { params: ProviderParam, body: { required: true, content: { 'application/json': { schema: ProvisionPartnerProfileRequestSchema } } } },
       responses: {
-        200: { description: 'The tenant already had a profile', content: { 'application/json': { schema: ProvisionPartnerProfileResponseSchema } } },
+        200: { description: 'The tenant already had a profile, or the picked business was connected', content: { 'application/json': { schema: ProvisionPartnerProfileResponseSchema } } },
         201: { description: 'A profile was created', content: { 'application/json': { schema: ProvisionPartnerProfileResponseSchema } } },
-        401: errorResponse('SERVICE_UNAUTHORIZED'),
-        409: errorResponse('ORGANIZATION_MISMATCH: the tenant is connected to a profile that was disconnected, or a concurrent call made it'),
-        422: errorResponse('Validation failed; FEATURE_OFF (businessIdentity while ONE_BUSINESS_IDENTITY is off); Business details’ refusals, details.field'),
-        503: errorResponse('PARTNER_SERVICE_NOT_CONFIGURED'),
+        400: errorResponse('EMAIL_NOT_ACCEPTED: a disposable address can’t start an account'),
+        401: errorResponse('SERVICE_UNAUTHORIZED; or UNAUTHENTICATED about the person’s token, details.reason TOKEN_INVALID, TOKEN_STALE (signed in to Barmajiyat over 10 minutes ago) or EMAIL_NOT_VERIFIED (someone new whose address Barmajiyat has not verified)'),
+        404: errorResponse('NOT_FOUND: `profileId` is not a business this person created; or the person is new and signup is closed'),
+        409: errorResponse('ORGANIZATION_MISMATCH: details.reason DISCONNECTED (the operator reconnects it), TENANT_CONNECTED or PROFILE_CONNECTED (a pick that is connected elsewhere). CONFLICT: details.reason ACCOUNT_EXISTS (their address has an MTB3A account that is not connected yet), ACCOUNT_UNAVAILABLE (disabled or closing), OPERATOR_ONLY (this app’s picks are the operator’s)'),
+        422: errorResponse('Validation failed; OWNER_REQUIRED (a new business with no person); FEATURE_OFF (businessIdentity while ONE_BUSINESS_IDENTITY is off); Business details’ refusals, details.field'),
+        503: errorResponse('PARTNER_SERVICE_NOT_CONFIGURED; or SERVICE_UNAVAILABLE: the person’s token could not be checked, try again'),
       },
     }),
     async (c) => {
       const { provider } = c.req.valid('param');
       const body = c.req.valid('json');
+      const now = c.get('now')();
+      const requestId = c.get('requestId');
+      const claims = await personOf(c, now);
       // MUT-1970: checked first, so a refused body never makes a profile; an existing profile keeps its details.
       const details = planDetails(body.businessIdentity as BusinessIdentityPatch | undefined, vault, c.get('oneBusinessIdentity'));
-      const applied = details ? { businessIdentityApplied: false } : {};
+      const kept = details ? { businessIdentityApplied: false } : {};
+      const stored = async (integration: IntegrationRecord) =>
+        c.json({ profileId: integration.organizationId, created: false, integration: serializeIntegration(integration), ...(await ownerOf(integration, claims)), ...kept }, 200);
+
       const found = await store.integrations.findByProviderAndTenant(provider, body.externalTenantId);
-      if (found?.status === 'CONNECTED') return c.json({ profileId: found.organizationId, created: false, integration: serializeIntegration(found), ...applied }, 200);
-      if (found) throw new ApiError('ORGANIZATION_MISMATCH', 'This tenant’s profile was disconnected; an operator reconnects it', { reason: 'DISCONNECTED' });
-      const now = c.get('now')();
-      try {
-        const organization = await store.organizations.create({ name: body.displayName, slug: `${slugify(body.displayName)}-${randomBytes(3).toString('hex')}`, defaultCurrency: body.defaultCurrency, timezone: body.timezone });
-        const integration = await store.integrations.connect({ organizationId: organization.id, provider, externalTenantId: body.externalTenantId, displayName: body.displayName, connectedByApiKeyId: null, at: now });
-        await store.audit.append({ organizationId: organization.id, actorType: 'SYSTEM', actorId: null, action: 'organization.provisioned_for_partner', entityType: 'integration', entityId: integration.id, metadata: { provider }, requestId: c.get('requestId') });
-        if (details && vault) {
-          await applyDetails(store, vault, organization.id, details, now);
-          const fields = [...(details.plan ? [...details.plan.changed, ...(details.plan.tradeNameChanged ? ['tradeName'] : [])] : []), ...(details.address ? ['address'] : [])];
-          await store.audit.append({ organizationId: organization.id, actorType: 'SYSTEM', actorId: null, action: 'tax_identity.updated', entityType: 'tax_identity', entityId: organization.id, metadata: { fields, as: 'owner', via: provider }, requestId: c.get('requestId') });
-        }
-        return c.json({ profileId: organization.id, created: true, integration: serializeIntegration(integration), ...(details ? { businessIdentityApplied: true } : {}) }, 201);
-      } catch (err) {
-        if (err instanceof UniqueViolation) throw new ApiError('ORGANIZATION_MISMATCH', 'This tenant was just connected by another call; retry');
-        throw err;
+      if (found && found.status !== 'CONNECTED') throw new ApiError('ORGANIZATION_MISMATCH', 'This tenant’s profile was disconnected; an operator reconnects it', { reason: 'DISCONNECTED' });
+      if (found) {
+        if (body.profileId && body.profileId !== found.organizationId) throw new ApiError('ORGANIZATION_MISMATCH', 'This tenant is already connected to another business', { reason: 'TENANT_CONNECTED' });
+        return stored(found);
       }
+      if (!claims) throw ownerRequired();
+
+      if (body.profileId) {
+        // A connection to Malafat changes what the business pays and who runs its members: the operator makes it.
+        if (provider === 'MALAFAT') throw new ApiError('CONFLICT', 'This app’s existing businesses are connected by the operator', { reason: 'OPERATOR_ONLY' });
+        const user = await linkedUser(claims);
+        if (!user) throw noSuchBusiness();
+        let result;
+        try {
+          result = await store.partnerProfiles.connectOwned({ ownerUserId: usable(user, now).id, organizationId: body.profileId, provider, externalTenantId: body.externalTenantId, displayName: body.displayName, requestId, at: now });
+        } catch (err) {
+          if (!(err instanceof UniqueViolation)) throw err;
+          return stored(await concurrent(provider, body.externalTenantId, body.profileId));
+        }
+        if (result.kind === 'not_found') throw noSuchBusiness();
+        if (result.kind === 'taken') {
+          // The same pick, sent twice at once: the other call connected it.
+          if (result.integration.status === 'CONNECTED' && result.integration.externalTenantId === body.externalTenantId) return stored(result.integration);
+          throw new ApiError('ORGANIZATION_MISMATCH', 'This business is connected to another tenant of this app, or was', { reason: result.integration.status === 'CONNECTED' ? 'PROFILE_CONNECTED' : 'DISCONNECTED' });
+        }
+        return stored(result.integration);
+      }
+
+      const owner = await accountOf(claims, { locale: body.locale ?? 'ar', defaultCurrency: body.defaultCurrency, timezone: body.timezone, provider, requestId, now });
+      let made;
+      try {
+        made = await store.partnerProfiles.provision({
+          ownerUserId: owner.id,
+          provider,
+          externalTenantId: body.externalTenantId,
+          name: body.displayName,
+          slug: `${slugify(body.displayName)}-${randomBytes(3).toString('hex')}`,
+          defaultCurrency: body.defaultCurrency,
+          timezone: body.timezone,
+          freeBusinessCap: (await highWaterLimitsOf(store, now))[FREE_PLAN].businesses,
+          requestId,
+          at: now,
+        });
+      } catch (err) {
+        if (!(err instanceof UniqueViolation)) throw err;
+        return stored(await concurrent(provider, body.externalTenantId));
+      }
+      if (made.kind === 'owner_unavailable') throw accountUnavailable();
+      const { organization, integration } = made;
+      if (details && vault) {
+        await applyDetails(store, vault, organization.id, details, now);
+        const fields = [...(details.plan ? [...details.plan.changed, ...(details.plan.tradeNameChanged ? ['tradeName'] : [])] : []), ...(details.address ? ['address'] : [])];
+        await store.audit.append({ organizationId: organization.id, actorType: 'SYSTEM', actorId: null, action: 'tax_identity.updated', entityType: 'tax_identity', entityId: organization.id, metadata: { fields, as: 'owner', via: provider }, requestId });
+      }
+      return c.json({ profileId: organization.id, created: true, integration: serializeIntegration(integration), ...(await ownerOf(integration, claims)), ...(details ? { businessIdentityApplied: true } : {}) }, 201);
+    },
+  );
+
+  /** The connection another call for this tenant made while this one ran; 409 when it is not the one asked for. */
+  async function concurrent(provider: IntegrationProvider, externalTenantId: string, profileId?: string): Promise<IntegrationRecord> {
+    const other = await store.integrations.findByProviderAndTenant(provider, externalTenantId);
+    if (other?.status === 'CONNECTED' && (profileId === undefined || other.organizationId === profileId)) return other;
+    throw new ApiError('ORGANIZATION_MISMATCH', 'This tenant was just connected by another call; retry', { reason: 'TENANT_CONNECTED' });
+  }
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: PARTNER_BUSINESSES_PATH,
+      tags: ['Partner apps'],
+      summary: 'The businesses the person already has, to pick one from (MUT-2554)',
+      description:
+        'The Business profiles the person created, oldest first, for the app’s "a business you already have" step; connect one with `profileId` on POST /partner/v1/{provider}/profiles. The person is proved by their Barmajiyat ID token (`Authorization: Bearer`). A business they only share, a firm they belong to and their Personal profile are left out. Makes nothing. Since 1.637.0-mut2554 (ADR-799).',
+      security: [{ serviceToken: [], identityToken: [] }],
+      request: { params: ProviderParam },
+      responses: {
+        200: { description: 'The person’s businesses', content: { 'application/json': { schema: PartnerPersonBusinessesSchema } } },
+        401: errorResponse('SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (or none sent) or TOKEN_STALE (signed in to Barmajiyat over 10 minutes ago)'),
+        409: errorResponse('CONFLICT, details.reason ACCOUNT_UNAVAILABLE: their MTB3A account is disabled or closing'),
+        503: errorResponse('PARTNER_SERVICE_NOT_CONFIGURED; or SERVICE_UNAVAILABLE: the person’s token could not be checked, try again'),
+      },
+    }),
+    async (c) => {
+      const { provider } = c.req.valid('param');
+      const now = c.get('now')();
+      const claims = await personOf(c, now);
+      if (!claims) throw new ApiError('UNAUTHENTICATED', 'Send the person’s Barmajiyat token', { reason: 'TOKEN_INVALID' });
+      const user = await linkedUser(claims);
+      if (!user) {
+        const held = claims.emailVerified && claims.email !== null && (await store.users.findByEmail(normalizeEmail(claims.email))) !== null;
+        return c.json({ account: held ? ('CONNECT_FIRST' as const) : ('NONE' as const), items: [] }, 200);
+      }
+      const businesses = (await store.organizations.listOwnedBy(usable(user, now).id)).filter((o) => o.personalOwnerUserId === null && o.profileType === 'BUSINESS');
+      const connections = new Map((await store.integrations.listByOrganizationsAndProvider(businesses.map((o) => o.id), provider)).map((i) => [i.organizationId, i]));
+      const items = businesses.map((o) => {
+        const connection = connections.get(o.id);
+        return { profileId: o.id, name: o.name, connection: connection?.status ?? ('NONE' as const), externalTenantId: connection?.status === 'CONNECTED' ? connection.externalTenantId : null };
+      });
+      return c.json({ account: 'CONNECTED' as const, items }, 200);
     },
   );
   return app;

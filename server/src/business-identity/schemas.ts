@@ -71,6 +71,23 @@ export const ProvisionPartnerProfileResponseSchema = z
     profileId: z.string().uuid().openapi({ description: 'The business id every app maps its tenant to (ADR-543 d1).' }),
     created: z.boolean().openapi({ description: 'True when this call made the profile; false when the tenant already had one (an operator connected it, or an earlier call made it).' }),
     integration: IntegrationSchema,
+    owner: z.enum(['SET', 'KEPT', 'NONE']).openapi({ description: 'MUT-2554 (ADR-799): SET, the person whose token was sent owns the business (also on a repeated call); KEPT, someone else owns it, it is a firm whose owner did not make it in MTB3A, or no person was sent; NONE, nobody owns it (made before 1.637.0; only the operator gives it an owner). Since 1.637.0-mut2554.' }),
+    teamRegistered: z.boolean().optional().openapi({ description: 'Only with owner SET: whether the Team service has the business with this owner now. False = MTB3A’s reconciler does it within minutes. Since 1.637.0-mut2554.' }),
     businessIdentityApplied: z.boolean().optional().openapi({ description: `Whether the sent \`businessIdentity\` became the new profile’s; false for a profile that existed (its details are kept). Present only when it was sent.${SINCE}` }),
   })
   .openapi('ProvisionPartnerProfileResponse');
+
+/** MUT-2554 (ADR-799): "a business you already have". */
+export const PartnerPersonBusinessesSchema = z
+  .object({
+    account: z.enum(['CONNECTED', 'NONE', 'CONNECT_FIRST']).openapi({ description: 'CONNECTED: the person has an MTB3A account; NONE: they have none (making a business makes it); CONNECT_FIRST: an MTB3A account has their verified address and is not connected yet, so they sign in to MTB3A with Barmajiyat once first.' }),
+    items: z.array(
+      z.object({
+        profileId: z.string().uuid(),
+        name: z.string(),
+        connection: z.enum(['NONE', 'CONNECTED', 'DISCONNECTED']).openapi({ description: 'This app’s own connection to it. Only NONE can be picked.' }),
+        externalTenantId: z.string().nullable().openapi({ description: 'This app’s own tenant id while CONNECTED; null otherwise.' }),
+      }),
+    ),
+  })
+  .openapi('PartnerPersonBusinesses');

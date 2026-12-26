@@ -580,6 +580,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-796 | Personal money in is a kind on the entry and a monthly question; nothing records itself (MUT-2622, 2026-12-26) | Accepted. | 2026-12-26 |
 | ADR-797 | Closing an MTB3A account deletes the person from the billing engine and keeps the bills; a payer hands over first (MUT-2653, 2026-12-26) | Accepted. One case is open: a billing account that also serves another app. | 2026-12-26 |
 | ADR-798 | On a Malafat firm, only the firm's creator changes what documents print from an MTB3A session (MUT-2647, 2026-12-26) | Accepted (applies Basel's MUT-2611 rule of 2026-12-25 and `PUT /v1/issuer`'s refusal to the tax details route). The accountant's door is not decided here. | 2026-12-26 |
+| ADR-799 | A business an app makes belongs to the person whose Barmajiyat token it sends (MUT-2554; ends the exception in ADR-792), 2026-12-26 | Accepted (Basel, 2026-12-26: setup flow approved; no MTB3A pilot for an owner who arrives through Mthool). | 2026-12-26 |
 <!-- index:end -->
 
 ---
@@ -13828,7 +13829,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 4. **Guard.** A deferred constraint trigger on `memberships` (`settle_firm_owner`) covers every writer: routes, jobs, sync, purge; the memory store does the same. The operator create route requires `ownerEmail` (422 `OWNER_REQUIRED` / `OWNER_NOT_FOUND`) and refuses revoking a firm's only member (409 `LAST_OWNER`).
 5. **No `NOT NULL` or `CHECK`.** Today's owner-less rows stay valid, so no release order can fail on them. `firmOwnerAuto = false` marks the firms that had people when the migration ran: the trigger leaves them to the script (`npm run owners:assign`), which runs after the release on Basel's command.
 
-**One exception, temporary: it ends with MUT-2554.** `POST /partner/v1/{provider}/profiles` still creates a profile with no person (partner apps call it with none; refusing it would break a live contract). It gets its owner when the first person joins. MUT-2554 (Basel, 2026-12-26: the person makes their account and business during setup) must remove the exception, including for any call it still leaves without a person. Separately, a firm whose last member left has no owner until the next one joins.
+**No exception for apps since ADR-799 (MUT-2554, 2026-12-26).** The temporary one (a partner app could make a business with no person) is over: `POST /partner/v1/{provider}/profiles` refuses a new business without its person's token. What it left behind is listed and fixed with `npm run partner:owners`. Separately, a firm whose last member left has no owner until the next one joins.
 
 **Team mirror (BAR-46).** `team-backfill/plan.ts` takes the first `OWNER` by user id and does not read `firmOwnerUserId`; its reconciler answers `OWNER_CHANGED` for a mirrored business whose owner differs. The dry run lists those picks; the mirror side is separate work.
 
@@ -13919,3 +13920,22 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Decision.** On a managed firm that route refuses a change of `legalName`, `businessType`, `companyNumber`, `vatFileNumber` or `idNumber` (409 `MANAGED_IN_MALAFAT`, `details.field`) from anyone but the creator, or on a firm nobody created its named owner (ADR-792). Nothing is written. The other fields save as before. The creator's change still prints (ADR-557: one record, which connected apps re-read). Malafat's own writes are unchanged.
 
 **Consequences.** A firm with no creator and no named owner yet (before `owners:assign` runs) takes no such change from a partner's session; Malafat still writes it. The portal shows its general save error to a refused partner.
+
+## ADR-799: A business an app makes belongs to the person whose Barmajiyat token it sends (MUT-2554; ends the exception in ADR-792), 2026-12-26
+
+**Status:** Accepted (Basel, 2026-12-26: setup flow approved; no MTB3A pilot for an owner who arrives through Mthool).
+
+**Context.** `POST /partner/v1/{provider}/profiles` made a profile with nobody in it, so the Team service never got the business. A person who signs in to an app without an organization must leave setup with a business that has its owner and its team.
+
+**Decision**
+
+1. **Two credentials.** The app's service token opens the door; the person's Barmajiyat ID token (`Authorization: Bearer`) says who owns the business. Nothing in the body can name an owner. The sign-in must be at most 10 minutes old (`TOKEN_STALE` otherwise). Every refusal makes nothing. A new business without a person is 422 `OWNER_REQUIRED`.
+2. **The owner is the creator (`ownerUserId`)**, as for a business made in MTB3A, not ADR-792's named owner: it is on their plan, and closing their account follows the rules of a business they made. Business, connection, owner and audit are one transaction (`store.partnerProfiles.provision`).
+3. **Someone new gets an MTB3A account** on the free plan, connected to their Barmajiyat account: no pilot, no 30-day trial, terms asked at their first sign-in to MTB3A. Signup's own rules apply (switch, disposable addresses, review). An address MTB3A already knows is never connected by address: 409 `ACCOUNT_EXISTS`. The account is its own transaction before the business; the call is safe to repeat, so a failure between the two leaves an account and no business until the next call.
+4. **The free plan's one business stays the one already in use.** If the new business takes the person over the free count and they never chose, the ones they had are saved as their choice, in the same transaction. The new one is then read-only in MTB3A and still works in the app (ADR-547).
+5. **A repeated call answers the stored state** and `owner`: `SET` (this person's), `KEPT` (someone else's, a firm its named owner did not make here (ADR-792; no team is made for it, ADR-795 d8), or nobody was sent), `NONE`. It never moves a business to another person.
+6. **Picking an existing business** (`profileId`, listed by `GET /partner/v1/{provider}/businesses`): only one the person created, never one they share or work in; not for Malafat, where the operator connects.
+7. **Team.** The call registers the business (3 seconds at most) and says so in `teamRegistered`; false leaves it to the reconciler.
+8. **`npm run partner:owners`** lists app businesses without an owner and gives one its owner by Barmajiyat id. Dry run unless `--apply`, audited, never replaces an owner. Who the owner is comes from the app's own records; the operator checks it.
+
+**Consequences.** The apps send the token before this API ships (today's API ignores it); after that a call without a person can't make a business. A business made first in Mthool uses the free plan's one place.

@@ -900,6 +900,8 @@ Behind `PAYROLL_HOURS`, Mthool files each employee's approved month to one accou
 ### 2026-12-13 addendum: partner apps and the people directory (MUT-1881, MUT-1882, ADR-547)
 Mthool joins Malafat as an `IntegrationProvider` with its own scope set; an operator connects a profile to a partner tenant, and a partner app provisions or finds its profile through `/partner/v1/{provider}/profiles`. The people directory (`server/src/platform/people`, tables `directory_employees`, `employee_payroll`, `people_events`) holds who works where, reachable by a `people:*` key or by the app's service-token door; payroll keeps its paperwork on the same ids.
 
+**2026-12-26 (MUT-2554, ADR-799):** the app sends the person's Barmajiyat token with the call. They own the new business (`ownerUserId`), get a free-plan account if they have none, and the business is registered in the Team service before the answer where possible. `GET /partner/v1/{provider}/businesses` lists the ones they already have; `profileId` connects one.
+
 **2026-12-24 (MUT-1822):** the directory's changes also reach apps that may read it as signed webhooks (`employee.*`, ids and a version), and a taken ID number answers with the employee who has it. Roles under the Privacy Protection Law: Mthool's [ADR 0001, "Amendment 2026-12-14"](https://github.com/vAWK3/mthool/blob/main/docs/adr/0001-shared-people-directory.md).
 
 ### 2026-12-14 addendum: one business identity across the suite (MUT-1970, ADR-557, behind `ONE_BUSINESS_IDENTITY`)

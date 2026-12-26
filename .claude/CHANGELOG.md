@@ -1,3 +1,8 @@
+## 2026-12-26 - A business an app makes has its owner and its team (MUT-2554)
+- Why: a business made in Mthool got an MTB3A profile with nobody in it, so MTB3A never registered it in the Team service.
+- Changed: `POST /partner/v1/{provider}/profiles` takes the person's Barmajiyat token beside the service token; they own the business, and get a free-plan MTB3A account if they have none. Without a person a new business is refused (MUT-2651's exception is over). `profileId` connects a business they already have, listed by the new `GET /partner/v1/{provider}/businesses`. The business already in use stays the open one on the free plan. `npm run partner:owners` lists and fixes the ones left without an owner. No migration, no flag. API 1.637.0-mut2554, ADR-799.
+- Files: server/src/{partner-profiles.ts,routes/{partner-provisioning,identity-sign-in}.ts,identity/{start-account,team-register}.ts,scripts/partner-owners.ts,repositories/*partner-profiles.ts}.
+
 ## 2026-12-26 - QA: a second Malafat seed run says it is seeded (MUT-2662)
 - Why: it stopped on the firm's slug 409 before reaching the "seeded" exit.
 - Changed: that 409 is read as seeded, exit 0.
@@ -46,6 +51,7 @@
 - Why: renaming a business showed two Cancel/Save pairs, the second under tax details nobody had touched.
 - Changed: on the settings page the tax details' Cancel and Save show only once something there changed. A legal name only offered from the profile name doesn't add a second Save while the name form is unsaved. The drawer is unchanged.
 - Files: src/hosted/{components/{BusinessDetailsDrawer,ProfileEditForm,TaxIdentityForm}.tsx,pages/profile/ProfilePage.tsx}, tests, qa/.
+
 
 ## 2026-12-26 - Close account opens with the date alone (MUT-2654)
 - Why: a sole partner's Malafat firm is kept, so "the profiles you own are deleted" was not always true (Basel, inbox mut-2654-1226021134, option A).
