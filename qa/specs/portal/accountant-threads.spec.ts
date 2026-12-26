@@ -11,9 +11,9 @@ import { MessagesStub } from '../../support/messagesStub';
  */
 
 /** MUT-2540: the client's door to the conversation is on the Business page. */
-async function openFromBusiness(page: Page) {
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Business' }).click();
-  await page.getByTestId('business-page').getByRole('button', { name: 'Conversation' }).click();
+async function openFromTopBar(page: Page) {
+  // MUT-2617: Conversation sits beside the bell, on every page
+  await page.getByRole('button', { name: /^Conversation/ }).click();
 }
 
 const setup = () => {
@@ -27,9 +27,9 @@ test("A client's reply shows unread in Conversations and opening it clears the d
   const { conversations, api } = setup();
   conversations.seed(OFFICE_A, [{ from: 'accountant', body: 'Please send the receipts.' }]);
 
-  await step('Open Business and Conversation: the conversation opens straight', async () => {
+  await step('Open Conversation from the top bar: the conversation opens straight', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
-    await openFromBusiness(page);
+    await openFromTopBar(page);
     await expect(page.getByTestId('conversation-thread')).toContainText('Please send the receipts.');
   });
 
@@ -53,9 +53,9 @@ test('A client with an active accountant and no messages starts the conversation
   const { conversations, api } = setup();
   conversations.grantedProfiles.add(OFFICE_A);
 
-  await step('Open Business and Conversation: an empty conversation opens with the composer', async () => {
+  await step('Open Conversation from the top bar: an empty conversation opens with the composer', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
-    await openFromBusiness(page);
+    await openFromTopBar(page);
     await expect(page.getByTestId('conversation-thread')).toBeVisible();
     await expect(page.getByTestId('conversation-bubble')).toHaveCount(0);
   });
