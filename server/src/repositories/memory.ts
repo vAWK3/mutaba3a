@@ -5303,9 +5303,14 @@ export class MemoryLedgerStore implements LedgerStore {
       const key = membershipKey(input.userId, input.organizationId);
       const existing = this.members.get(key) ?? null;
       const owners = [...this.members.values()].filter((m) => m.organizationId === input.organizationId && m.role === 'OWNER').length;
-      const refusal = removeMemberRefusal(organization, input.userId, existing?.role ?? null, owners);
+      const refusal = removeMemberRefusal(organization, input.userId, existing?.role ?? null, owners, input.byTeam);
       if (refusal) return refusal;
       this.members.delete(key);
+      if (input.byTeam) {
+        this.clientRecords.endStaffPayroll(input.organizationId, input.userId);
+        const tenants = new Set([...this.ints.values()].filter((i) => i.organizationId === input.organizationId).map((i) => i.externalTenantId));
+        this.revokeOAuthGrantsWhere((g) => g.userId === input.userId && g.tenantId !== null && tenants.has(g.tenantId), 'member_removed', input.at);
+      }
       void this.clientRecords.dropMember(input.organizationId, input.userId);
       this.events.push({ id: randomUUID(), createdAt: input.at, ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role: existing!.role } });
       return { kind: 'removed', role: existing!.role };

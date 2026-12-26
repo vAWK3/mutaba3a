@@ -22,5 +22,26 @@ export function describeLedgerStoreBusinessTeamsContract(name: string, makeStore
       expect(await store.businessTeams.get(a)).toEqual({ organizationId: a, source: 'TEAM', mirroredMemberIds: ['uid-1'], updatedAt: at(2) });
       expect(await store.businessTeams.listTeamSourced()).toEqual(expect.arrayContaining([a, b]));
     });
+
+    it('writes down a removal the team already made, where MTB3A alone may not remove, but never the creator', async () => {
+      const store = await makeStore();
+      const person = async () => {
+        const tag = unique();
+        const { user } = await store.users.create({ email: `${tag}@studio.example`, displayName: tag, passwordHash: 'h', locale: 'en', personal: { name: 'P', slug: `p-${tag}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(1) });
+        return user.id;
+      };
+      const [owner, member] = [await person(), await person()];
+      const made = await store.organizations.createOwned(owner, { name: 'B', slug: `b-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: at(1) }, 6, { actorId: owner, requestId: null });
+      if (made.kind !== 'created') throw new Error(made.kind);
+      const organizationId = made.organization.id;
+      await store.memberships.grant(member, organizationId, at(2));
+      const remove = (userId: string, byTeam?: true) =>
+        store.memberships.removeMember({ organizationId, userId, at: at(3), ...(byTeam ? { byTeam } : {}), audit: { organizationId, actorType: 'ADMIN', actorId: null, action: 'member.removed', entityType: 'user', entityId: userId, requestId: null } });
+      expect(await remove(member)).toEqual({ kind: 'not_firm' });
+      expect(await remove(member, true)).toMatchObject({ kind: 'removed' });
+      expect(await store.memberships.find(member, organizationId)).toBeNull();
+      expect(await remove(member, true)).toEqual({ kind: 'not_found' });
+      expect(await remove(owner, true)).toEqual({ kind: 'creator' });
+    });
   });
 }

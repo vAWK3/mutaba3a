@@ -2996,6 +2996,11 @@ export interface RemoveMemberInput {
   at: Date;
   /** `member.removed`; its metadata gets `{ role }`. Written in the same transaction, only when the member is removed. */
   audit: AuditEventInput;
+  /**
+   * BAR-46: the Team service removed the person and MTB3A copies it (`team:copy-back`): allowed on any business, and
+   * ends what a Malafat seat removal ends (clients' payroll, delegated grants). The creator and the last OWNER still stay.
+   */
+  byTeam?: true;
 }
 
 export type RemoveMemberResult =

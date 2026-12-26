@@ -4466,9 +4466,14 @@ export class PrismaLedgerStore implements LedgerStore {
           if (!organization) return { kind: 'not_found' as const };
           const members = await tx.membership.findMany({ where: { organizationId: input.organizationId }, select: { userId: true, role: true } });
           const current = members.find((m) => m.userId === input.userId)?.role ?? null;
-          const refusal = removeMemberRefusal(organization, input.userId, current, members.filter((m) => m.role === 'OWNER').length);
+          const refusal = removeMemberRefusal(organization, input.userId, current, members.filter((m) => m.role === 'OWNER').length, input.byTeam);
           if (refusal) return refusal;
           await tx.membership.deleteMany({ where: { userId: input.userId, organizationId: input.organizationId } });
+          if (input.byTeam) {
+            await endStaffPayroll(tx, input.organizationId, [input.userId]);
+            const tenants = await tx.integration.findMany({ where: { organizationId: input.organizationId }, select: { externalTenantId: true } });
+            await revokeOAuthGrantsWhereInTx(tx, { userId: input.userId, tenantId: { in: tenants.map((t) => t.externalTenantId) } }, 'member_removed', input.at, []);
+          }
           // MUT-1549: a member who leaves an office hands its clients back to the owners.
           await dropOfficeMember(tx, input.organizationId, input.userId);
           await tx.auditEvent.createMany({ data: auditRows([{ ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role: current! } }], input.at) });
