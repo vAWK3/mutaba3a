@@ -86,7 +86,8 @@ const form101: WaitingSource<Ctx> = {
 const booksCheck: WaitingSource<Ctx> = {
   id: 'books_check',
   filter: 'CHECK',
-  open: (ctx) => works(ctx) && ctx.flags.booksCheck,
+  // MUT-2678: a person's own profile has a books check too.
+  open: (ctx) => ctx.role !== 'SUBMITTER' && ctx.flags.booksCheck,
   async find(ctx) {
     const latest = await ctx.store.booksCheck.latest(ctx.organization.id);
     const count = latest ? filterByWindow(latest.findings, ctx.today, DEFAULT_BOOKS_CHECK_WINDOW).length : 0;

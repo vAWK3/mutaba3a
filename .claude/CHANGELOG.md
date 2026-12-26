@@ -10,8 +10,13 @@
 
 ## 2026-12-26 - A business an app makes has its owner and its team (MUT-2554)
 - Why: a business made in Mthool got an MTB3A profile with nobody in it, so MTB3A never registered it in the Team service.
-- Changed: `POST /partner/v1/{provider}/profiles` takes the person's Barmajiyat token beside the service token; they own the business, and get a free-plan MTB3A account if they have none. Without a person a new business is refused (MUT-2651's exception is over). `profileId` connects a business they already have, listed by the new `GET /partner/v1/{provider}/businesses`. The business already in use stays the open one on the free plan. `npm run partner:owners` lists and fixes the ones left without an owner. No migration, no flag. API 1.637.0-mut2554, ADR-799.
+- Changed: `POST /partner/v1/{provider}/profiles` takes the person's Barmajiyat token beside the service token; they own the business, and get a free-plan MTB3A account if they have none. Without a person a new business is refused (MUT-2651's exception is over). `profileId` connects a business they already have, listed by the new `GET /partner/v1/{provider}/businesses`. The business already in use stays the open one on the free plan. `npm run partner:owners` lists and fixes the ones left without an owner. No migration, no flag. API 1.638.0-mut2554, ADR-799.
 - Files: server/src/{partner-profiles.ts,routes/{partner-provisioning,identity-sign-in}.ts,identity/{start-account,team-register}.ts,scripts/partner-owners.ts,repositories/*partner-profiles.ts}.
+
+## 2026-12-26 - A Personal profile's Books check is back on Waiting for you (MUT-2678)
+- Why: with the two-bar phone app the books check row was the only way in, and the server gave it to business profiles only.
+- Changed: `GET /v1/waiting` answers the `books_check` group on a Personal profile too, when it has findings. API 1.637.0-mut2678. No client change.
+- Files: server/src/waiting/profile-sources.ts, its test, waiting-sources.md, app.ts, the contract.
 
 ## 2026-12-26 - QA: a second Malafat seed run says it is seeded (MUT-2662)
 - Why: it stopped on the firm's slug 409 before reaching the "seeded" exit.

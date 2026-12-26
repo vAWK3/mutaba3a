@@ -62698,7 +62698,7 @@ export interface paths {
         put?: never;
         /**
          * Find or create the business profile for a partner app’s tenant, with its owner (MUT-1881, MUT-2554)
-         * @description Idempotent by (provider, externalTenantId): a tenant that already has a profile gets its stored state (200, `created: false`); a new one gets a new Business profile, its connection and its owner, together or not at all (201). Audited. MUT-2554 (ADR-799, since 1.637.0-mut2554): send the person’s Barmajiyat ID token as `Authorization: Bearer`, beside the service token. They own the new business; no field names an owner. A person with no MTB3A account gets one on the free plan, connected to their Barmajiyat account. A new business without a person is refused (422 OWNER_REQUIRED). With `profileId` the person’s own business is connected instead. Every refusal makes nothing, so the same call can be sent again. MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile, or a picked business, keeps its details (`businessIdentityApplied: false`).
+         * @description Idempotent by (provider, externalTenantId): a tenant that already has a profile gets its stored state (200, `created: false`); a new one gets a new Business profile, its connection and its owner, together or not at all (201). Audited. MUT-2554 (ADR-799, since 1.638.0-mut2554): send the person’s Barmajiyat ID token as `Authorization: Bearer`, beside the service token. They own the new business; no field names an owner. A person with no MTB3A account gets one on the free plan, connected to their Barmajiyat account. A new business without a person is refused (422 OWNER_REQUIRED). With `profileId` the person’s own business is connected instead. Every refusal makes nothing, so the same call can be sent again. MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile, or a picked business, keeps its details (`businessIdentityApplied: false`).
          */
         post: {
             parameters: {
@@ -62805,7 +62805,7 @@ export interface paths {
         };
         /**
          * The businesses the person already has, to pick one from (MUT-2554)
-         * @description The Business profiles the person created, oldest first, for the app’s "a business you already have" step; connect one with `profileId` on POST /partner/v1/{provider}/profiles. The person is proved by their Barmajiyat ID token (`Authorization: Bearer`). A business they only share, a firm they belong to and their Personal profile are left out. Makes nothing. Since 1.637.0-mut2554 (ADR-799).
+         * @description The Business profiles the person created, oldest first, for the app’s "a business you already have" step; connect one with `profileId` on POST /partner/v1/{provider}/profiles. The person is proved by their Barmajiyat ID token (`Authorization: Bearer`). A business they only share, a firm they belong to and their Personal profile are left out. Makes nothing. Since 1.638.0-mut2554 (ADR-799).
          */
         get: {
             parameters: {
@@ -109398,11 +109398,11 @@ export interface components {
             created: boolean;
             integration: components["schemas"]["Integration"];
             /**
-             * @description MUT-2554 (ADR-799): SET, the person whose token was sent owns the business (also on a repeated call); KEPT, someone else owns it, it is a firm whose owner did not make it in MTB3A, or no person was sent; NONE, nobody owns it (made before 1.637.0; only the operator gives it an owner). Since 1.637.0-mut2554.
+             * @description MUT-2554 (ADR-799): SET, the person whose token was sent owns the business (also on a repeated call); KEPT, someone else owns it, it is a firm whose owner did not make it in MTB3A, or no person was sent; NONE, nobody owns it (made before 1.637.0; only the operator gives it an owner). Since 1.638.0-mut2554.
              * @enum {string}
              */
             owner: "SET" | "KEPT" | "NONE";
-            /** @description Only with owner SET: whether the Team service has the business with this owner now. False = MTB3A’s reconciler does it within minutes. Since 1.637.0-mut2554. */
+            /** @description Only with owner SET: whether the Team service has the business with this owner now. False = MTB3A’s reconciler does it within minutes. Since 1.638.0-mut2554. */
             teamRegistered?: boolean;
             /** @description Whether the sent `businessIdentity` became the new profile’s; false for a profile that existed (its details are kept). Present only when it was sent. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970. */
             businessIdentityApplied?: boolean;
@@ -109412,11 +109412,11 @@ export interface components {
             externalTenantId: string;
             /**
              * Format: uuid
-             * @description MUT-2554: connect this business instead of making one. It must be one the person created (GET /partner/v1/{provider}/businesses); its name and details are kept. Since 1.637.0-mut2554.
+             * @description MUT-2554: connect this business instead of making one. It must be one the person created (GET /partner/v1/{provider}/businesses); its name and details are kept. Since 1.638.0-mut2554.
              */
             profileId?: string;
             /**
-             * @description MUT-2554: the language of the MTB3A account made for a person who has none; ar when left out. Since 1.637.0-mut2554.
+             * @description MUT-2554: the language of the MTB3A account made for a person who has none; ar when left out. Since 1.638.0-mut2554.
              * @enum {string}
              */
             locale?: "ar" | "en" | "he";

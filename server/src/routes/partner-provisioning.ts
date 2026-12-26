@@ -193,7 +193,7 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
       summary: 'Find or create the business profile for a partner app’s tenant, with its owner (MUT-1881, MUT-2554)',
       description:
         'Idempotent by (provider, externalTenantId): a tenant that already has a profile gets its stored state (200, `created: false`); a new one gets a new Business profile, its connection and its owner, together or not at all (201). Audited. ' +
-        'MUT-2554 (ADR-799, since 1.637.0-mut2554): send the person’s Barmajiyat ID token as `Authorization: Bearer`, beside the service token. They own the new business; no field names an owner. A person with no MTB3A account gets one on the free plan, connected to their Barmajiyat account. A new business without a person is refused (422 OWNER_REQUIRED). With `profileId` the person’s own business is connected instead. Every refusal makes nothing, so the same call can be sent again. ' +
+        'MUT-2554 (ADR-799, since 1.638.0-mut2554): send the person’s Barmajiyat ID token as `Authorization: Bearer`, beside the service token. They own the new business; no field names an owner. A person with no MTB3A account gets one on the free plan, connected to their Barmajiyat account. A new business without a person is refused (422 OWNER_REQUIRED). With `profileId` the person’s own business is connected instead. Every refusal makes nothing, so the same call can be sent again. ' +
         'MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile, or a picked business, keeps its details (`businessIdentityApplied: false`).',
       security: [{ serviceToken: [] }, { serviceToken: [], identityToken: [] }],
       request: { params: ProviderParam, body: { required: true, content: { 'application/json': { schema: ProvisionPartnerProfileRequestSchema } } } },
@@ -293,7 +293,7 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
       tags: ['Partner apps'],
       summary: 'The businesses the person already has, to pick one from (MUT-2554)',
       description:
-        'The Business profiles the person created, oldest first, for the app’s "a business you already have" step; connect one with `profileId` on POST /partner/v1/{provider}/profiles. The person is proved by their Barmajiyat ID token (`Authorization: Bearer`). A business they only share, a firm they belong to and their Personal profile are left out. Makes nothing. Since 1.637.0-mut2554 (ADR-799).',
+        'The Business profiles the person created, oldest first, for the app’s "a business you already have" step; connect one with `profileId` on POST /partner/v1/{provider}/profiles. The person is proved by their Barmajiyat ID token (`Authorization: Bearer`). A business they only share, a firm they belong to and their Personal profile are left out. Makes nothing. Since 1.638.0-mut2554 (ADR-799).',
       security: [{ serviceToken: [], identityToken: [] }],
       request: { params: ProviderParam },
       responses: {
