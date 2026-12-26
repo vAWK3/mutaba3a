@@ -29,6 +29,43 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+    "moneyIn": {
+      "title": "כסף שנכנס",
+      "add": "הוספה",
+      "amount": "סכום",
+      "date": "תאריך",
+      "kind": "סוג",
+      "from": "ממי",
+      "noKind": "ללא סוג",
+      "addKind": "הוספת סוג",
+      "addSalary": "הוספת משכורת",
+      "employer": "מעסיק",
+      "tenant": "שוכר או נכס",
+      "payday": "יום המשכורת",
+      "dayOfMonth": "היום בחודש",
+      "lastDay": "היום האחרון בחודש",
+      "repeats": "חוזר כל חודש",
+      "payslip": "תלוש שכר",
+      "received": "התקבל",
+      "notReceived": "לא התקבל",
+      "change": "שינוי",
+      "comingMonths": "גם לחודשים הבאים",
+      "inStatement": "בדף החשבון",
+      "expected": "צפוי",
+      "empty": "עדיין לא נכנס כסף",
+      "payYourself": "משיכה פרטית",
+      "saved": "נשמר",
+      "kinds": {
+        "salary": "משכורת",
+        "from_business": "מהעסק שלי",
+        "rent": "שכר דירה",
+        "pension": "פנסיה או קצבה",
+        "investments": "השקעות",
+        "gift": "מתנה",
+        "other": "אחר",
+        "none": "ללא סוג"
+      }
+    },
     "mattersPage": {
       "title": "עניינים",
       "new": "עניין חדש",

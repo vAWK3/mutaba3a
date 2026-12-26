@@ -974,7 +974,7 @@ variable "personal_you" {
 }
 
 variable "money_in" {
-  description = "MUT-2622 (epic MUT-2445, ADR-795): sets MONEY_IN=true: `money_in` in /v1/me, personal money in on a person's own You. Needs migration mut2622. false (default) = off."
+  description = "MUT-2622 (epic MUT-2445, ADR-796): sets MONEY_IN=true: `money_in` in /v1/me, personal money in on a person's own You. Needs migration mut2622. false (default) = off."
   type        = bool
   default     = false
 }

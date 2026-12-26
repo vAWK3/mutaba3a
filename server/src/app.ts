@@ -889,7 +889,7 @@ export interface AppDependencies {
   savingsGoals?: boolean;
   /** MUT-2462 (YOUR_YEAR, epic MUT-2447, ADR-777): `your_year` in /v1/me features and the regular items' routes. Absent = off: 404. */
   yourYear?: boolean;
-  /** MUT-2622 (MONEY_IN, ADR-795): personal money in: its fields, answers and `money_in` in /v1/me features. Absent = off. */
+  /** MUT-2622 (MONEY_IN, ADR-796): personal money in: its fields, answers and `money_in` in /v1/me features. Absent = off. */
   moneyIn?: boolean;
   /** MUT-2452 (OWN_WITHDRAWALS, epic MUT-2445, ADR-750 d5): `own_withdrawals` in /v1/me features and Pay yourself's routes. Absent = off: 404. */
   ownWithdrawals?: boolean;
@@ -1138,7 +1138,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.632.0-bar46';
+export const API_VERSION = '1.633.0-bar46';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1362,7 +1362,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: SAVINGS_GOAL_ENDPOINTS, on: deps.savingsGoals ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-2462 (ADR-777): Your year (YOUR_YEAR).
     { endpoints: YEAR_OUTLOOK_ENDPOINTS, on: deps.yourYear ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
-    // MUT-2622 (ADR-795): the regular items also carry money in's monthly answers (MONEY_IN).
+    // MUT-2622 (ADR-796): the regular items also carry money in's monthly answers (MONEY_IN).
     { endpoints: REGULAR_ITEM_ENDPOINTS, on: Boolean(deps.yourYear || deps.moneyIn), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-2452 (ADR-750): Pay yourself (OWN_WITHDRAWALS).
     { endpoints: OWN_WITHDRAWAL_ENDPOINTS, on: deps.ownWithdrawals ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },

@@ -137,3 +137,27 @@ describe('where a row leads', () => {
     expect(monthSlots(null, (k) => k).every((s) => s.lines === null)).toBe(true);
   });
 });
+
+describe('money in (MUT-2622)', () => {
+  const ITEM = '7b000000-0000-4000-8000-000000000001';
+  const regular = () =>
+    ok({
+      month: '2026-12', suggestions: [], yearly: [],
+      items: [{ id: ITEM, kind: 'INCOME', currency: 'ILS', amount: '11400.00', name: 'Al-Madar', moneyKind: 'SALARY', payDay: 10, version: 1 }],
+      questions: [{ itemId: ITEM, month: '2026-12', dueOn: '2026-12-10', amount: '11400.00', currency: 'ILS', statement: null }],
+    });
+
+  it('asks about the month beside what waits, and shows no total', async () => {
+    home([goal(G1)], { features: ['portal_nav', 'savings_goals', 'money_in'], routes: { 'GET /v1/regular-items': regular } });
+    const area = await screen.findByTestId('you-waiting');
+    expect(await within(area).findByRole('group', { name: 'Salary · December' })).toBeInTheDocument();
+    expect(screen.queryByText(/12,000/)).not.toBeInTheDocument();
+  });
+
+  it('asks nothing with money_in off', async () => {
+    const { count } = home([goal(G1)], { routes: { 'GET /v1/regular-items': regular } });
+    await screen.findByTestId('you-waiting');
+    expect(screen.queryByTestId('money-questions')).not.toBeInTheDocument();
+    expect(count('GET /v1/regular-items')).toBe(0);
+  });
+});

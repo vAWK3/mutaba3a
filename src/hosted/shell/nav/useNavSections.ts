@@ -5,6 +5,8 @@ import { useAccountantMessagesOn } from '../../data/accountantMessageQueries';
 import { useStatementsAvailability } from '../../data/bankStatementQueries';
 import { useClientBilling } from '../../data/clientFeesQueries';
 import { useUnassignedCount } from '../../data/unassignedQueries';
+import { useMoneyInOn } from '../../data/moneyIn';
+import { useRegularItems } from '../../data/moneyInQueries';
 import { useDeskWaitingList, useWaitingList } from '../../data/waitingQueries';
 import { useYouRecords } from '../../data/youRecords';
 import { billingGateOf } from '../../data/trialPrompt';
@@ -85,11 +87,14 @@ export function useNavSections(profile: HostedProfile | null): NavModel {
   const waiting = useWaitingList(profile?.id ?? '', !desk && profile !== null && !locked).data?.total ?? 0;
   const unassigned = useUnassignedCount(profile?.id ?? '', reads && kind === 'business');
   const records = useYouRecords(profile?.id ?? '', !desk && kind === 'you');
+  // MUT-2622: You's Income reads Money in, and a month still asked about counts in Waiting for you.
+  const moneyIn = useMoneyInOn(profile) && !desk;
+  const asked = useRegularItems(profile?.id ?? '', moneyIn && !locked).data?.questions?.length ?? 0;
   if (desk) return { sections: deskSections, lit: deskPlaceOf(pathname, view), bar: [...BAR.desk], desk };
   if (!profile || !kind) return { sections: [], lit: null, bar: [], desk };
   const sections = placesFor({ profile, features: me.user.features, locked, statements, records }).map(({ group, places }) => ({
     group,
-    items: places.map((place) => ({ id: place.id, to: placePath(profile.id, place), label: place.label, icon: place.icon, count: place.id === 'waiting' ? waiting : place.id === 'unassigned' ? unassigned : 0 })),
+    items: places.map((place) => ({ id: place.id, to: placePath(profile.id, place), label: moneyIn && place.id === 'income' ? 'hosted.moneyIn.title' : place.label, icon: place.icon, count: place.id === 'waiting' ? waiting + asked : place.id === 'unassigned' ? unassigned : 0 })),
   }));
   // Without Goals, You's bar has Income in its place
   const has = (id: string) => sections.some((section) => section.items.some((item) => item.id === id));

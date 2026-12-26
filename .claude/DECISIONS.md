@@ -575,7 +575,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-791 | A feature is turned off for one person by a `<feature>_off` row (MUT-2621), 2026-12-26 |  | 2026-12-26 |
 | ADR-792 | Every firm has one owner; a firm nobody created gets a named owner (MUT-2651), 2026-12-26 | Accepted (Basel, 2026-12-26). The hand-over rule below is the builder's proposal, built, and put to Basel as a decision. | 2026-12-26 |
 | ADR-793 | Malafat's matters have their own place; they are never projects (MUT-2612, overrides the "one Project" part of ADR-475), 2026-12-26 | Active | 2026-12-26 |
-| ADR-796 | One team, many apps: the mirror removes only its own rows, and the team can only take access away (BAR-46, MUT-1893), 2026-12-26 |  | 2026-12-26 |
+| ADR-795 | One team, many apps: the mirror removes only its own rows, and the team can only take access away (BAR-46, MUT-1893), 2026-12-26 |  | 2026-12-26 |
 <!-- index:end -->
 
 ---
@@ -13852,14 +13852,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **Why not seven reads:** each has its own gate and error; the page would ask seven times on every opening to show one line each.
 - **Consequences:** a new card needs a part in the summary (or none) and a row in `businessCards.ts`, which the types enforce. Conversation in the top bar is in the `portal_nav` frame only.
 
-## ADR-795: Personal money in is a kind on the entry and a monthly question; nothing records itself (MUT-2622, 2026-12-26)
-- **Context:** people use MTB3A for their own money, but money in spoke the business's words (customer, project).
-- **Decision:** on a person's own You only, a received payment may carry `moneyKind` and `payer` (text, never a customer). A regular amount with a kind and a `payDay` is asked about each month; the answer is a row in `regular_months`, claimed first (unique item and month) and used as the key of the money it writes, so a month is never written twice. The first answer stands; Undo takes back only money the answer wrote. A statement's row is linked, not copied; a sole trader's "From my business" is one Pay yourself record, which a later statement on You skips. Flag `MONEY_IN`, `money_in` in /v1/me.
-- **Why not record on payday:** money that did not come would be in the books until someone noticed.
-- **Why columns and not a new table of income:** every total, export and statement match already reads payments; the kind is additive and changes no amount.
-- **Consequences:** readers other than the owner never get the fields, the payer or the payslip. Nothing under push, notifications, moments or reminders may read them (test).
-
-## ADR-796: One team, many apps: the mirror removes only its own rows, and the team can only take access away (BAR-46, MUT-1893; builds on ADR-711 d3, d10 and ADR-719), 2026-12-26
+## ADR-795: One team, many apps: the mirror removes only its own rows, and the team can only take access away (BAR-46, MUT-1893; builds on ADR-711 d3, d10 and ADR-719), 2026-12-26
 
 - **d1, whose row is it:** in MIRROR, MTB3A marks a row REMOVED only when it is known to be its own: it recorded putting it there (`business_teams.mirroredMemberIds`), or the id is `invite:…`, or it is an existing MTB3A user id. A linked uid with no record, or a UUID no account has, is left alone and reported `unsure`. Everything else is `kept`: another app's people.
 - **Why:** a firm's Malafat-only staff sit in the same team, seeded with the same call and key, and the Team service does not say which app wrote a row. The record is what makes a purged or since-unlinked person recognisable.
@@ -13872,3 +13865,10 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **d8, who the owner is, and which firms:** `ownerUserId`, else the firm's named owner (`firmOwnerUserId`, ADR-792), else the first partner by user id. Only the first applies today: a firm nobody created has no stored `profileType` (`organizations_owner_type_check`), the plan takes only `BUSINESS`, so those firms have never been mirrored and ADR-792's `OWNER_CHANGED` warning can't come true for them. Adding them is open (Basel): the job is on in production, so it would enrol them at the next release, and `owners:assign` must run first, because the owner can't be changed after the first copy.
 - **What the platform needs (mac-2):** a service-key call for the home app on a MIRROR team, `{ ownerId, expectedOwnerId }`: refused (409) when the current owner isn't `expectedOwnerId`; idempotent; the new owner becomes a live ADMIN; the old owner's row stays as an ADMIN without the owner's protection, so the next mirror call can set or remove it; the old and new id in one feed event.
 - **Not covered:** MTB3A's own member screens still write to a TEAM business's memberships; background notices to a removed person stop only when the membership is removed; there is no team screen and no list of a person's invitations.
+
+## ADR-796: Personal money in is a kind on the entry and a monthly question; nothing records itself (MUT-2622, 2026-12-26)
+- **Context:** people use MTB3A for their own money, but money in spoke the business's words (customer, project).
+- **Decision:** on a person's own You only, a received payment may carry `moneyKind` and `payer` (text, never a customer). A regular amount with a kind and a `payDay` is asked about each month; the answer is a row in `regular_months`, claimed first (unique item and month) and used as the key of the money it writes, so a month is never written twice. The first answer stands; Undo takes back only money the answer wrote. A statement's row is linked, not copied; a sole trader's "From my business" is one Pay yourself record, which a later statement on You skips. Flag `MONEY_IN`, `money_in` in /v1/me.
+- **Why not record on payday:** money that did not come would be in the books until someone noticed.
+- **Why columns and not a new table of income:** every total, export and statement match already reads payments; the kind is additive and changes no amount.
+- **Consequences:** readers other than the owner never get the fields, the payer or the payslip. Nothing under push, notifications, moments or reminders may read them (test).

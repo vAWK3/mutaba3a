@@ -29,6 +29,43 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "moneyIn": {
+      "title": "Money in",
+      "add": "Add",
+      "amount": "Amount",
+      "date": "Date",
+      "kind": "Kind",
+      "from": "From",
+      "noKind": "No kind",
+      "addKind": "Add a kind",
+      "addSalary": "Add salary",
+      "employer": "Employer",
+      "tenant": "Tenant or property",
+      "payday": "Payday",
+      "dayOfMonth": "Day of the month",
+      "lastDay": "Last day of the month",
+      "repeats": "Repeats every month",
+      "payslip": "Payslip",
+      "received": "Received",
+      "notReceived": "Not received",
+      "change": "Change",
+      "comingMonths": "For the coming months too",
+      "inStatement": "In the statement",
+      "expected": "Expected",
+      "empty": "No money in yet",
+      "payYourself": "Pay yourself",
+      "saved": "Saved",
+      "kinds": {
+        "salary": "Salary",
+        "from_business": "From my business",
+        "rent": "Rent",
+        "pension": "Pension or benefits",
+        "investments": "Investments",
+        "gift": "Gift",
+        "other": "Other",
+        "none": "No kind"
+      }
+    },
     "mattersPage": {
       "title": "Matters",
       "new": "New matter",

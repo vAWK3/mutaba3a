@@ -32,7 +32,7 @@ export function attachmentRoutes(store: LedgerStore, options: AttachmentOptions)
     return options.storage;
   }
 
-  // ---- MUT-2622 (ADR-795): the payslip of money received on your own You -----
+  // ---- MUT-2622 (ADR-796): the payslip of money received on your own You -----
 
   /** Someone else reading a You (a grant held on it) sees no file of its money in. */
   async function hiddenFromReader(c: Context<AppEnv>, paymentId: string | null): Promise<boolean> {

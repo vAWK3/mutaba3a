@@ -742,7 +742,7 @@ const envSchema = z.object({
    */
   YOUR_YEAR: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
-   * MUT-2622 (epic MUT-2445, ADR-795): personal money in on a person's own You: its kind and payer, a payslip, and the
+   * MUT-2622 (epic MUT-2445, ADR-796): personal money in on a person's own You: its kind and payer, a payslip, and the
    * monthly answer for a regular amount. Off (the default): `money_in` is absent from /v1/me and none of it is accepted.
    * Needs migration mut2622.
    */

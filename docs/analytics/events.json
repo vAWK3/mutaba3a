@@ -261,7 +261,7 @@
     },
     "money_in_saved": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2622 (contract 2.299.0, ADR-795): money in was saved on a person's own You. Never an amount, a name or an id.",
+      "description": "MUT-2622 (contract 2.299.0, ADR-796): money in was saved on a person's own You. Never an amount, a name or an id.",
       "properties": {
         "kind": { "type": "enum", "values": ["salary", "from_business", "rent", "pension", "investments", "gift", "other", "none"], "description": "What the money is; none when left out." },
         "repeats": { "type": "boolean", "description": "It repeats every month." }

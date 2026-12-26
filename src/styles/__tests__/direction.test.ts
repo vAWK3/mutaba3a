@@ -43,7 +43,13 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/cheques/ChequesPage.tsx': { ltr: 1, auto: 1 }, // MUT-2541: the other side's name (D); the number (B)
   'src/hosted/pages/client-books/messages/NewConversationDrawer.tsx': { auto: 2 }, // MUT-2553: a client's and its owner's name (D)
   'src/hosted/pages/conversions/ConversionsPlacePage.tsx': { ltr: 1 }, // MUT-2550: a rate (B)
-  'src/hosted/pages/income/IncomeListRows.tsx': { auto: 2 }, // MUT-2539: a row's name and its customer (D)
+  // MUT-2622: who the money came from and typed text (D); amounts and dates (B)
+  'src/hosted/components/moneyIn/MoneyInDrawer.tsx': { auto: 1, ltr: 1 },
+  'src/hosted/components/moneyIn/MoneyKindSection.tsx': { auto: 2 },
+  'src/hosted/components/moneyIn/Questions.tsx': { auto: 1, ltr: 1 },
+  'src/hosted/components/moneyIn/RegularItemDrawer.tsx': { auto: 1, ltr: 1 },
+  'src/hosted/pages/income/IncomeListRows.tsx': { auto: 2 },
+  'src/hosted/pages/income/MoneyInPage.tsx': { auto: 2 }, // MUT-2539: a row's name and its customer (D)
   'src/hosted/pages/quotes/QuoteRounds.tsx': { auto: 1 }, // MUT-2545: what the customer asked to change (D)
   'src/hosted/pages/quotes/QuotesPage.tsx': { ltr: 1, auto: 2 }, // MUT-2545: the customer and the quote's title (D); its number (B)
   'src/hosted/pages/statements/StatementRows.tsx': { auto: 2 }, // MUT-2550: a row's text and its record's name (D)

@@ -1,15 +1,20 @@
-## 2026-12-26 - The server is ready for the Barmajiyat Team service, everything off (BAR-46, BAR-85, MUT-1893; ADR-796)
+## 2026-12-26 - The server is ready for the Barmajiyat Team service, everything off (BAR-46, BAR-85, MUT-1893; ADR-795)
 - Why: the mirror would have removed a firm's Malafat-only staff, and a person removed from a team kept their access here.
 - Contract: Team 0.15.0 vendored with its 15 strong sign-in cases, which MTB3A's own check answers the same. `404 ORG_NOT_FOUND` / `NOT_A_MEMBER` means access ended; any other 404 is an outage. Email-code and passkey clients follow 0.13.0 and 0.9.0.
 - Mirror: removes only rows MTB3A put there; reports `kept` and `unsure`. New table `business_teams` (migration `20261226140000_bar46_business_teams`, additive).
 - Mirror, owners: ready to read `firmOwnerUserId` (MUT-2651), though firms nobody created are not mirrored yet. A business the mirror can't copy because its owner changed or linked their account is counted (`ownerChanged`, `ownerLinked`), listed (`ownerStuck`) and alerted (`team_mirror_owner_changed`).
 - Added: `team:copy-back` (dry run by default), `TEAM_ACCESS` (a removed person is refused within a minute, on every kind of session), `POST /v1/team/invites/{id}/accept`, Terraform variables `team_confirm`, `identity_return_url`, `team_profile_list`, `team_access`.
-- API 1.632.0-bar46. Analytics 2.300.0 `team_invite_accepted` (API only). No switch is on. No screen, no QA flow. Steps in `before-release.md`.
+- API 1.633.0-bar46. Analytics 2.300.0 `team_invite_accepted` (API only). No switch is on. No screen, no QA flow. Steps in `before-release.md`.
 - Files: server/src/{identity/**,scripts/team-backfill/**,routes/{team-confirm,team-reconcile,identity-sign-in}.ts,repositories/**,app.ts,config.ts,index.ts,firm.ts}, server/infrastructure/terraform/**.
+
+## 2026-12-26 - Money in on You: the portal (MUT-2622)
+- Why: the server part had no screen; alternative A (the Money in page) was picked.
+- Changed: with `money_in`, You's `/owed` is Money in (questions per month, kind chips, this month's regular amounts), its add drawer asks the kind, the entry drawer changes it and takes a payslip, and due questions also show in Waiting for you and on You's Home. Without the feature nothing changes.
+- Files: src/hosted/{pages/income/MoneyIn*,components/moneyIn/,data/moneyIn*,analytics/moneyIn.ts}; QA `portal.money-in.*` added, not run.
 
 ## 2026-12-26 - Personal money in personal words (MUT-2622)
 - Why: money coming to a person spoke the business's words; a salary had nowhere to be said or confirmed.
-- Changed: on your own You a received payment takes a kind and who it came from; a regular amount with a payday is asked about each month (received, changed, not received) and records once; payslips attach; a statement's row is linked, and a Pay yourself transfer is skipped there. Flag `MONEY_IN`, off by default. API 1.631.0-mut2622, analytics 2.299.0, records export 53, ADR-795.
+- Changed: on your own You a received payment takes a kind and who it came from; a regular amount with a payday is asked about each month (received, changed, not received) and records once; payslips attach; a statement's row is linked, and a Pay yourself transfer is skipped there. Flag `MONEY_IN`, off by default. API 1.632.0-mut2622, analytics 2.299.0, records export 53, ADR-796.
 - Files: server/src/regular-items/, routes/{income,regular-items,attachments}.ts, bank-statements/, migration 20261226120000_mut2622_money_in.
 
 ## 2026-12-26 - `matters_opened` names its chip in snake_case (MUT-2658)

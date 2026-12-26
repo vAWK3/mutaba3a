@@ -10,6 +10,7 @@ import { maySeeProjects } from '../../data/roleAccess';
 import { useYouRecords } from '../../data/youRecords';
 import { employeesOpen } from '../../pages/employees/employeeRules';
 import { PROJECTS_FEATURE, SAVINGS_GOALS_FEATURE } from '../../session/features';
+import { MONEY_IN_FEATURE } from '../../data/moneyIn';
 import { useMe, useWritableFor } from '../../session/me';
 import { navKindOf } from '../places';
 import { useQuickEntryFacts } from '../useQuickEntryFacts';
@@ -35,6 +36,7 @@ export function useCreateFacts(profile: HostedProfile): CreateFacts {
     deliveryNotes: issuableTypesOf(rules, dealer).includes('DELIVERY_NOTE'),
     invoiceInbox: quick.invoiceInbox,
     recordsIncome: income.length > 0,
+    moneyIn: me.user.features.includes(MONEY_IN_FEATURE),
     recordsReceived: quick.recordsReceived,
     writesExpenses: quick.writesExpenses,
     writesBills: billsWritable(profile, writable),

@@ -5,7 +5,7 @@ export const REGULAR_ITEM_ENDPOINTS: ReadonlySet<string> = new Set([
   'PATCH /v1/regular-items/:itemId',
   'DELETE /v1/regular-items/:itemId',
   'PUT /v1/regular-items/dismissed',
-  // MUT-2622 (ADR-795): one month's answer.
+  // MUT-2622 (ADR-796): one month's answer.
   'PUT /v1/regular-items/:itemId/months/:month',
   'DELETE /v1/regular-items/:itemId/months/:month',
 ]);

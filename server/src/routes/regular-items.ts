@@ -304,7 +304,7 @@ export function regularItemRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     },
   );
 
-  // ---- MUT-2622 (ADR-795): one month's answer -------------------------------
+  // ---- MUT-2622 (ADR-796): one month's answer -------------------------------
 
   const monthParam = z.object({ itemId: z.string().uuid(), month: MonthSchema });
   const AnswerSchema = z

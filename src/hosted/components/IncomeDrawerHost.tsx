@@ -9,6 +9,8 @@ import { EntryDocumentAction } from './documentFirst/EntryDocumentAction';
 import { incomeAffordancesFor, redateAffordancesFor } from '../data/incomeAffordances';
 import type { IncomeDrawerSearch } from '../data/filters';
 import { IncomeCaptureDrawer } from './IncomeCaptureDrawer';
+import { YouIncomeDrawer } from './moneyIn/YouIncomeDrawer';
+import { useMoneyInOn } from '../data/moneyIn';
 import { RecordPaymentDrawer } from './RecordPaymentDrawer';
 import { SettleClientDrawer } from './SettleClientDrawer';
 import { WriteOffDrawer } from './WriteOffDrawer';
@@ -98,6 +100,7 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
   // MUT-648: the save toast's "Issue …" opens the issue drawer for the entry just saved. The profile's layout owns that
   // drawer (IssueOfferProvider), so the button still works after this page is left inside the toast's six seconds.
   const onOfferIssue = useOfferIssue() ?? undefined;
+  const moneyIn = useMoneyInOn(profile);
   if (drawer.settle && canSettle) {
     const receivableId = drawer.settle;
     return (
@@ -138,12 +141,15 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
     );
   }
   if (drawer.newIncome && kinds.length > 0) {
-    return (
+    const capture = (
       <IncomeCaptureDrawer profile={profile} initialKind={drawer.newIncome} initialMethod={drawer.by} defaultCustomerId={defaultCustomerId} defaultProjectId={drawer.forProject} onClose={onClose} onSaved={(saved) => {
           focusAfterAdd();
           onIncomeSaved?.(saved.id);
         }} onOfferIssue={onOfferIssue} onSetUpInvoicing={(step) => void navigate({ to: `/p/${profile.id}/you/invoicing`, search: { step } } as never)} writable={writable} />
     );
+    // MUT-2622: on You, money received asks its kind. A cheque, a client's or a project's entry keeps the form it has.
+    if (!moneyIn || drawer.newIncome !== 'received' || drawer.by || defaultCustomerId || drawer.forProject || !kinds.includes('received')) return capture;
+    return <YouIncomeDrawer profile={profile} canOwe={kinds.includes('owed')} owed={<IncomeCaptureDrawer profile={profile} initialKind="owed" onClose={onClose} onSaved={() => focusAfterAdd()} onOfferIssue={onOfferIssue} writable={writable} />} onClose={onClose} onSaved={focusAfterAdd} />;
   }
   const redateTarget = drawer.income && redate.owed ? { kind: 'owed' as const, id: drawer.income } : drawer.payment && redate.payments ? { kind: 'payment' as const, id: drawer.payment } : null;
   if (redateTarget) {

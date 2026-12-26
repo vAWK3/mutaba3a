@@ -60,9 +60,12 @@ const unseat = async (h: DelegatedHarness, firm: MalafatFirm, subject: string) =
   await h.store.externalIdentities.syncMembers({ organizationId: firm.organizationId, tenantId: firm.tenant, members: firm.seats, at: h.now(), audit: [] });
 };
 
+/** The fields of a `/v1/me` profile these tests read. */
+type MeProfile = { id: string; owned: boolean; keptOnAccountClose?: boolean; owners: { userId: string; creator: boolean }[] };
+
 const me = async (h: DelegatedHarness, cookie: Record<string, string>, profileId: string) => {
   const body = await read(await h.app.request('/v1/me', { headers: cookie }));
-  return (body.profiles as any[]).find((p) => p.id === profileId);
+  return (body.profiles as MeProfile[]).find((p) => p.id === profileId)!;
 };
 
 describe('operator creation', () => {
@@ -138,7 +141,7 @@ describe('Malafat member sync', () => {
     await unseat(h, firm, subject);
     expect(await namedOwner(h, firm.organizationId)).toBe(older.userId);
     expect((await ownerAudits(h, firm.organizationId)).at(-1) ?? null).not.toBeNull();
-    expect((await ownerAudits(h, firm.organizationId)).map((e) => (e.metadata as any).reason).sort()).toEqual(['had_none', 'owner_left']);
+    expect((await ownerAudits(h, firm.organizationId)).map((e) => (e.metadata as { reason: string }).reason).sort()).toEqual(['had_none', 'owner_left']);
   });
 
   it('moves when Malafat re-roles the owner away from partner', async () => {
@@ -217,10 +220,10 @@ describe('/v1/me on a Malafat firm', () => {
   it('marks the owner as creator for every partner; the others see only the owner', async () => {
     const { h, firm, first, second } = await partners();
     const mine = await me(h, first.cookie, firm.organizationId);
-    expect(mine.owners.map((o: any) => [o.userId, o.creator])).toEqual([[first.userId, true], [second.userId, false]]);
+    expect(mine.owners.map((o) => [o.userId, o.creator])).toEqual([[first.userId, true], [second.userId, false]]);
     expect(mine.keptOnAccountClose).toBe(true);
     const theirs = await me(h, second.cookie, firm.organizationId);
-    expect(theirs.owners.map((o: any) => [o.userId, o.creator])).toEqual([[first.userId, true]]);
+    expect(theirs.owners.map((o) => [o.userId, o.creator])).toEqual([[first.userId, true]]);
   });
 
   it('grants nothing: the owner of a partner-less firm stays what their role makes them', async () => {

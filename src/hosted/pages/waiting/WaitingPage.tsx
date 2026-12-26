@@ -25,6 +25,8 @@ import { ReviewPart } from '../review/ReviewPage';
 import { ApprovalQueue } from '../views/ApprovalQueue';
 import { PageHeader } from '../views/shared';
 import { WaitingItemHost } from './WaitingItemHost';
+import { MoneyQuestions } from '../../components/moneyIn/Questions';
+import { useMoneyQuestions } from '../../data/moneyInQueries';
 import { NextOffer, WaitingFilters, WaitingGroupList, WaitingRow, WaitingStates } from './WaitingParts';
 import { clearOpened, noteOpened, useOffer } from './nextOffer';
 import { OWN_PART, chipsOf, doorOf, filterKeyOf, groupPageOf, groupsOf } from './waitingRules';
@@ -125,7 +127,10 @@ function WaitingBody({ profile, search, setSearch }: { profile: HostedProfile; s
   const drawn = (source: WaitingGroup['source']) =>
     (reviewing && (source === 'review' || source === 'invoice_copy')) || (approving && source === 'expense_approval') || (confirming && source === 'cheque_intake') || (period && (source === 'vat_period' || source === 'period_request'));
   const plain = groups.filter((group) => !drawn(group.source));
-  const nothing = groups.length === 0 && !reviewing && !failed;
+  // MUT-2622: a month's money still asked about waits here too.
+  const money = useMoneyQuestions(profile);
+  const asked = filter === undefined || filter === 'check' ? money.questions.length : 0;
+  const nothing = groups.length === 0 && !reviewing && !failed && asked === 0;
 
   return (
     <>
@@ -138,6 +143,7 @@ function WaitingBody({ profile, search, setSearch }: { profile: HostedProfile; s
         <WaitingStates list={list} failed={failed}>
           {() => (
             <>
+              {asked > 0 && <MoneyQuestions profile={profile} />}
               {nothing && !(offer && offer.next === null) && <Empty title={t(filter ? 'hosted.waiting.allDone' : 'hosted.waiting.nothing')} />}
               {reviewing && (
                 <ReviewPart
