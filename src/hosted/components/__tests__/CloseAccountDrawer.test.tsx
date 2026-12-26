@@ -114,6 +114,16 @@ describe('Close my account drawer (MUT-333)', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(`${iso('Haddad Studio')} has other people working in it and no co-owner.`);
   });
 
+  it('names the billing account that still pays (MUT-2653)', async () => {
+    const { user } = portal(`/p/${ORG_A}?closeAccount=true`, {
+      'POST /v1/me/closure': () => fail(409, 'ACCOUNT_CLOSE_BLOCKED', { profiles: [], billingAccounts: [{ id: 'ba_1', name: 'Haddad Office' }] }),
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Close my account' });
+    await user.type(within(dialog).getByLabelText('Your password'), 'the password');
+    await user.click(within(dialog).getByRole('button', { name: 'Close my account' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(`You still pay for a subscription (${iso('Haddad Office')}). Hand it over or stop paying before you close your account.`);
+  });
+
   it('when Stripe isn’t configured, says to write to us', async () => {
     const { user } = portal(`/p/${ORG_A}?closeAccount=true`, { 'POST /v1/me/closure': () => fail(503, 'BILLING_NOT_CONFIGURED') });
     const dialog = await screen.findByRole('dialog', { name: 'Close my account' });

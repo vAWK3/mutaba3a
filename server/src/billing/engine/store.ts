@@ -108,6 +108,8 @@ export class MemoryEngineStore implements EngineStore {
     waiting: async ({ orgIds, accountIds }) => [...this.payments.values()].filter((p) => (p.status === 'pending' && accountIds.includes(p.accountId)) || (['pending', 'held'].includes(p.status) && p.orgIds.some((o) => orgIds.includes(o)))),
   };
   async read(): Promise<State> { return { ...structuredClone(this.s), events: [] }; }
+  /** MUT-2653: the account purge's side reads and changes the kept state itself (`closure.ts`). */
+  amend<T>(fn: (state: State, payments: Payment[]) => T): T { return fn(this.s, [...this.payments.values()]); }
   async orgs(ids: readonly string[]) { return new Map(ids.flatMap((id) => (this.s.orgs[id] ? [[id, structuredClone(this.s.orgs[id])] as const] : []))); }
   async payment(id: string) { return structuredClone(this.payments.get(id) ?? null); }
   async waitingPayments(before: Date) { return [...this.payments.values()].filter((p) => p.status === 'pending' && p.createdAt <= before); }

@@ -121,6 +121,7 @@ export const STORE_ACCESS: StoreAccess = {
     acceptTerms: { write: 'identity' },
     // MUT-333: closing and keeping one's own account, the same identity-row write as changePassword.
     requestClosure: { write: 'identity' },
+    billingPayerHoldsOf: 'sessionOnly',
     cancelClosure: { write: 'identity' },
     // MUT-324 T1: the operator's "who is behind on the terms" list.
     listLatestTermsVersions: 'operator',

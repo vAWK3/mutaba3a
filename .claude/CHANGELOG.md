@@ -1,3 +1,9 @@
+## 2026-12-26 - Closing an account reaches the billing engine's records (MUT-2653)
+- Why: the ten `suite_*` tables kept a closed account's email and bill-to; the purge-catalog test was red on purpose (Basel, "billing A": delete the person on closure, keep bills, a paying account is handed over first). ADR-797.
+- Changed: `POST /v1/me/closure` answers `ACCOUNT_CLOSE_BLOCKED` with `details.billingAccounts` while a billing account of theirs pays for MTB3A with no end arranged; the purge waits (`billing-payer`) while a stopped one still runs or a card payment is unfinished; then their billing accounts are anonymized (with bills) or deleted, invites, requests, person rows, stored commands and replayed answers go. Bills stay. API 1.634.0-mut2653; the portal names the account. No migration.
+- Open: a billing account that also serves another app is kept whole until Basel decides.
+- Files: server/src/billing/engine/closure{,-prisma}.ts, repositories/{ports,memory,prisma}.ts, accounts/purge-run.ts, routes/account-closure.ts, src/hosted/components/CloseAccountDrawer.tsx.
+
 ## 2026-12-26 - Close account opens with the date alone (MUT-2654)
 - Why: a sole partner's Malafat firm is kept, so "the profiles you own are deleted" was not always true (Basel, inbox mut-2654-1226021134, option A).
 - Changed: the portal's `hosted.closeAccount.lead` in ar, en and he. What is deleted and what stays are listed below it, unchanged. The closing mail says something else and is unchanged.

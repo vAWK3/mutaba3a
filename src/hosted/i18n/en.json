@@ -1128,7 +1128,8 @@
       "kept": "Your account stays open.",
       "keptBilling": "Your account stays open. Your subscription is still set to end: open Billing to keep it.",
       "billingMissing": "Nothing changed. Write to us and we'll close your account.",
-      "blocked": "{profiles} has other people working in it and no co-owner. Make one of them a co-owner, or remove them, before you close your account."
+      "blocked": "{profiles} has other people working in it and no co-owner. Make one of them a co-owner, or remove them, before you close your account.",
+      "blockedPayer": "You still pay for a subscription ({accounts}). Hand it over or stop paying before you close your account."
     },
     "setup": {
       "checking": "Checking your link",
