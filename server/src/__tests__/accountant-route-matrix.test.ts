@@ -109,6 +109,8 @@ const ALLOWED_GETS = [
   'GET /v1/issuing/allocation-holds',
   'GET /v1/issuing/styles',
   'GET /v1/issuing/gaps',
+  // MUT-2657: the matters, whose names, fee, money and expenses the accountant already reads as projects and summaries.
+  'GET /v1/matters',
   // MUT-569: the uniform file.
   'GET /v1/issuing/uniform-file',
   // MUT-1321: the sends of the uniform files to the Tax Authority (a read; sending is an owner write).

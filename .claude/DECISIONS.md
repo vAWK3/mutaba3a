@@ -13842,6 +13842,8 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** Reports are unchanged. With `PROJECTS_V2` off, the portal's older Matter screens stay as they were. Malafat must send the link template.
 
+**Amendment 2026-12-26 (MUT-2657).** An accountant with a live grant reads `GET /v1/matters` for that client: the name and customer are already theirs through `GET /v1/projects`, the fee through `GET /v1/summaries/projects/{id}`, the money through payments and receivables, and the expenses narrow to the receipted ones in the store guard (ADR-258). `url` is null for them: the link opens the firm's own Malafat.
+
 
 ## ADR-794: The Business page reads one summary; Details and Team absorb the pages beside them (MUT-2617), 2026-12-26
 - **Context:** the page listed up to 16 cards with no state; two of them said "details", and owners and members were listed apart.
