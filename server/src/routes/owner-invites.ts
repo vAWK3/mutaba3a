@@ -28,6 +28,7 @@ import { NO_EVENT_PUSH, type EventPush } from '../push/event-push.js';
 import { domainOf } from '../email/domains/screen.js';
 import type { Mailer } from '../email/ports.js';
 import { ApiError } from '../errors.js';
+import { newCredential, OWN_PASSWORDS, type NewAccountRules } from '../identity/new-account.js';
 import { identityIdempotent } from '../idempotency.js';
 import type { CurrentTerms } from '../legal.js';
 import type { Logger } from '../logger.js';
@@ -102,6 +103,8 @@ export const OWNER_INVITE_ENDPOINTS: ReadonlySet<string> = new Set([
 
 export interface OwnerInviteRouteOptions {
   store: LedgerStore;
+  /** MUT-2598: whether a new password account may be made. Absent = yes. */
+  newAccounts?: NewAccountRules;
   settings: SessionSettings;
   passwordHasher: PasswordHasher;
   /** The sign-in IP limiter, shared under its own key by the public routes. */
@@ -194,6 +197,7 @@ export function handoverRefusalError(refusal: HandoverRefusal | { kind: 'handove
 }
 
 export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono<AppEnv> {
+  const newAccounts = options.newAccounts ?? OWN_PASSWORDS;
   const { store, settings, passwordHasher, ipLimiter, inviteLimiter, terms, mailer, logger, turnstile, eventPush = NO_EVENT_PUSH } = options;
   const app = new OpenAPIHono<AppEnv>();
 
@@ -524,14 +528,14 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       if (await store.users.findByEmail(invite.inviteEmail)) throw accountExists();
       const organization = await store.organizations.getById(invite.organizationId);
       if (!organization) throw inviteUnusable('not_found');
-      const passwordHash = await passwordHasher.hash(body.password);
+      const credential = await newCredential({ rules: newAccounts, store, passwordHasher }, { password: body.password, idToken: body.idToken, email: invite.inviteEmail, now: c.get('now')() });
       // A fresh instant after the slow hash, as the setup redeem takes.
       const at = c.get('now')();
       const displayName = body.displayName ?? defaultDisplayName(invite.inviteEmail);
       const result = await store.ownerInvites.signupAndAccept({
         tokenDigest,
         at,
-        passwordHash,
+        ...credential,
         displayName,
         personal: personalProfileFor(invite.locale, { defaultCurrency: body.defaultCurrency ?? organization.defaultCurrency, timezone: body.timezone ?? organization.timezone }),
         terms: termsAcceptanceOf(terms, body.termsLocale ?? invite.locale, 'cookie', body.clientRelease),

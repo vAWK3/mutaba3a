@@ -1319,6 +1319,12 @@ variable "identity_project_id" {
   default     = ""
 }
 
+variable "signup_barmajiyat_only" {
+  description = "MUT-2598/2599/2600: sets SIGNUP_BARMAJIYAT_ONLY=true: a new account is made only through Barmajiyat. POST /v1/signups answers 404, the phone's create codes are not mailed, and an invitation or a first setup link is redeemed with a Barmajiyat ID token. Accounts that already sign in are unchanged. false (default) = as before. Needs identity_project_id. Turn on only after the store build with the Barmajiyat signup is out."
+  type        = bool
+  default     = false
+}
+
 variable "malafat_sign_in" {
   description = "MUT-595 (ADR-254 D1): sets MALAFAT_SIGN_IN=true: Sign in with Malafat (GET /v1/self-service says malafatSignIn: true; the portal and phone doors show). false (default) = its routes answer 404. Turn on only after Malafat lists this server's callback in MTB3A_SIGN_IN_REDIRECT_URIS and releases it (MAL-1539)."
   type        = bool

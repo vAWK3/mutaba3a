@@ -7,6 +7,8 @@ import { setupLinkOrigin, setupLinkState, type SetupLinkState } from '../auth/ac
 import { grantAudit } from '../accountants/grants.js';
 import { claimContextOf, claimOfLink, isClaimCodeLocked, verifyClaimCode } from '../accountants/claim.js';
 import { defaultDisplayName, signupAccountOutcome, signupLinkState } from '../auth/self-service.js';
+import { alreadyLinked, neverClaimed, newCredential, OWN_PASSWORDS, type NewAccountRules } from '../identity/new-account.js';
+import { signupClosed } from './self-service.js';
 import { personalProfileFor } from '../personal-profile.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
 import { isSamePortalOrigin, requestClientIp, sessionDigest } from '../auth/sessions.js';
@@ -18,6 +20,7 @@ import type { Mailer } from '../email/ports.js';
 import type { CheckoutGateway } from '../billing/stripe/checkout-gateway.js';
 import { sendPasswordNotice } from '../email/password-notice.js';
 import { announcePendingSignup } from '../email/under-review.js';
+import { StateConflict } from '../repositories/memory.js';
 import type { ReviewDigest } from '../email/review-digest.js';
 import type { Logger } from '../logger.js';
 import type { RateLimiter } from '../rate-limit.js';
@@ -52,6 +55,8 @@ import { emitMarketingEmailChanged, MARKETING_EMAIL_ID, marketingEmailRow } from
 export interface AccountSetupRouteOptions {
   store: LedgerStore;
   passwordHasher: PasswordHasher;
+  /** MUT-2598: whether a new password account may be made. Absent = yes. */
+  newAccounts?: NewAccountRules;
   settings: SessionSettings;
   ipLimiter: RateLimiter;
   /** The sign-in throttle (shared with both sign-in routes); a successful redeem clears the person's lock in it. */
@@ -84,6 +89,7 @@ const errorResponse = (description: string) => ({ description, content: { 'appli
 export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHono<AppEnv> {
   const { store, passwordHasher, settings, ipLimiter, throttle, terms, mailer, logger, reviewDigest, twoFactor } = options;
   const openSignup = options.openSignup ?? false;
+  const newAccounts = options.newAccounts ?? OWN_PASSWORDS;
   const app = new OpenAPIHono<AppEnv>();
 
   async function guard(c: Context<AppEnv>): Promise<Date> {
@@ -136,7 +142,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
       if (state === 'valid' && found.kind === 'signup') {
         const { link } = found;
         // MUT-2318 (ADR-724): the sign-up screen already took the current terms, so the page asks for them no more.
-        return c.json({ state, email: link.email, locale: link.locale, purpose: link.purpose, expiresAt: link.expiresAt.toISOString(), termsVersion: terms.version, wantedPlan: link.wantedPlan, termsAccepted: termsCarried(link) }, 200);
+        return c.json({ state, email: link.email, locale: link.locale, purpose: link.purpose, expiresAt: link.expiresAt.toISOString(), termsVersion: terms.version, wantedPlan: link.wantedPlan, termsAccepted: termsCarried(link), ...(newAccounts.barmajiyatOnly ? { barmajiyat: true } : {}) }, 200);
       }
       if (state === 'valid' && found.kind === 'person' && found.link && found.person) {
         const { link, person } = found;
@@ -154,6 +160,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
             expiresAt: link.expiresAt.toISOString(),
             termsVersion: terms.version,
             twoFactor: second ? { method: second.method } : null,
+            ...(newAccounts.barmajiyatOnly && neverClaimed(person) ? { barmajiyat: true } : {}),
             ...(claim && context ? { claim: { accountantName: context.accountantName, businessName: context.business?.name ?? null, codeLocked: isClaimCodeLocked(claim) } } : {}),
           },
           200,
@@ -257,6 +264,10 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
       const found = await lookUp(body.token);
       const state = stateOf(found, now);
       if (state !== 'valid') throw unusable(refusalOf(state));
+      // MUT-2598: a SIGNUP link mailed before the switch makes nothing; the person starts at Barmajiyat.
+      if (found.kind === 'signup' && newAccounts.barmajiyatOnly) throw signupClosed();
+      // A SIGNUP link sets a new password only.
+      if (found.kind === 'signup' && body.password === undefined) throw new ApiError('VALIDATION_FAILED', 'This link sets a password', { fields: ['password'] });
       // MUT-324 C4: after the link state (a dead link says why it is dead), before the slow hash. MUT-2318: a SIGNUP link
       // that carries the sign-up screen's acceptance of the current terms needs no second one; one sent must be current.
       const carried = found.kind === 'signup' && termsCarried(found.link);
@@ -305,7 +316,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     return grant ? [grantAudit(grant, 'accountant.customer_claimed', person.id, c.get('requestId'))] : [];
   }
 
-  type RedeemBody = { token: string; password: string; claimCode?: string | undefined; challengeToken?: string | undefined; code?: string | undefined; recoveryCode?: string | undefined; marketingEmail?: boolean | undefined; termsLocale?: 'en' | 'ar' | 'he' | undefined; clientRelease?: string | undefined; displayName?: string | undefined; defaultCurrency?: string | undefined; timezone?: string | undefined; business?: boolean | undefined };
+  type RedeemBody = { token: string; password?: string | undefined; idToken?: string | undefined; claimCode?: string | undefined; challengeToken?: string | undefined; code?: string | undefined; recoveryCode?: string | undefined; marketingEmail?: boolean | undefined; termsLocale?: 'en' | 'ar' | 'he' | undefined; clientRelease?: string | undefined; displayName?: string | undefined; defaultCurrency?: string | undefined; timezone?: string | undefined; business?: boolean | undefined };
   /** MUT-367 (D22): the account's status after the redeem; PENDING_REVIEW signs in to 403 ACCOUNT_UNDER_REVIEW. */
   type Redeemed = { email: string; status: 'ACTIVE' | 'PENDING_REVIEW'; referred?: boolean };
   const redeemedStatus = (status: UserRecord['status']): Redeemed['status'] => (status === 'PENDING_REVIEW' ? 'PENDING_REVIEW' : 'ACTIVE');
@@ -319,9 +330,16 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     }
     await secondStepFor(c, link, person, body);
     const tokenDigest = sessionDigest(settings.pepper, body.token);
+    // MUT-2600: a never-claimed account is first got into with Barmajiyat; an account that already signs in keeps its password.
+    const claiming = neverClaimed(person);
+    if (!claiming && body.password === undefined) throw new ApiError('VALIDATION_FAILED', 'This link sets a password', { fields: ['password'] });
     // Hash before claiming, so the slow part never runs inside the transaction.
-    const passwordHash = await passwordHasher.hash(body.password);
+    const credential = await newCredential(
+      { rules: claiming ? newAccounts : OWN_PASSWORDS, store, passwordHasher },
+      { password: body.password, idToken: body.idToken, email: person.email, now: c.get('now')() },
+    );
     const audit = [...(await passwordSetAudit(c, person, link)), ...(claim ? await claimedAudit(c, person) : [])];
+    if (credential.identityLink) audit.push(...(await identityLinkedAudit(c, person)));
     // The setup page is the portal: a cookie surface.
     const acceptance = termsAcceptanceOf(terms, body.termsLocale ?? person.locale, 'cookie', body.clientRelease);
     const termsAudit = await termsAcceptedAudit(store, person, acceptance, c.get('requestId'));
@@ -329,7 +347,13 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     const at = c.get('now')();
     // MUT-2377 (ADR-728): the person's own marketing answer, on an accountant's link only; absent keeps what is on record.
     const marketing = claim && body.marketingEmail !== undefined ? { on: body.marketingEmail, source: 'setup_page' as const, surface: 'portal' as const, at } : null;
-    const redeemed = await store.accountSetup.redeem({ tokenDigest, passwordHash, at, audit, terms: acceptance, termsAudit, consentChange: marketing ? marketingEmailRow(marketing) : null, unlinkAudit: await identityUnlinkedAudit(c, person) });
+    let redeemed;
+    try {
+      redeemed = await store.accountSetup.redeem({ tokenDigest, ...credential, at, audit, terms: acceptance, termsAudit, consentChange: marketing ? marketingEmailRow(marketing) : null, unlinkAudit: await identityUnlinkedAudit(c, person) });
+    } catch (e) {
+      if (e instanceof StateConflict && e.entity === 'barmajiyat_identity') throw alreadyLinked();
+      throw e;
+    }
     if (!redeemed) throw unusable(await stateAfterLosing(body.token, at));
     if (marketing && redeemed.consentChanged) emitMarketingEmailChanged(options.serverEvents, marketing);
     twoFactor.log(c, 'password.reset', person.id, { outcome: link.purpose });
@@ -375,7 +399,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     if (!defaultCurrency || !timezone) {
       throw new ApiError('VALIDATION_FAILED', 'A new account needs its currency and timezone', { fields: [...(defaultCurrency ? [] : ['defaultCurrency']), ...(timezone ? [] : ['timezone'])] });
     }
-    const passwordHash = await passwordHasher.hash(body.password);
+    const passwordHash = await passwordHasher.hash(body.password!);
     const acceptance = termsAcceptanceOf(terms, body.termsLocale ?? link.locale, 'cookie', body.clientRelease);
     const requestId = c.get('requestId');
     const at = c.get('now')();
@@ -423,6 +447,20 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
   async function stateAfterLosing(token: string, at: Date): Promise<SetupLinkRefusal> {
     const after = stateOf(await lookUp(token), at);
     return after === 'valid' ? 'used' : after;
+  }
+
+  /** MUT-2600: the claim that connected a Barmajiyat account, on each of the person's profiles. */
+  async function identityLinkedAudit(c: Context<AppEnv>, person: UserRecord): Promise<AuditEventInput[]> {
+    return (await store.memberships.listByUser(person.id)).map((m) => ({
+      organizationId: m.organizationId,
+      actorType: 'USER',
+      actorId: person.id,
+      action: 'user.identity_linked',
+      entityType: 'user',
+      entityId: person.id,
+      metadata: { proof: 'EMAIL', created: false },
+      requestId: c.get('requestId'),
+    }));
   }
 
   /** MUT-2584: written only when the redeem takes a Barmajiyat connection away (store.accountSetup.redeem). */

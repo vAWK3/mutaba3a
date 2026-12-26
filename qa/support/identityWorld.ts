@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { identityApp, provisionPerson, SAME_ORIGIN, totpNow, type IdentityApp, type TestPerson } from '../../server/src/__tests__/helpers/identity-app';
+import { SlidingWindowRateLimiter } from '../../server/src/rate-limit';
 import { consentEntry } from '../../server/src/consent/catalog';
 import { localIdentity } from '../../server/src/__tests__/helpers/identity-keys';
 import { PORTAL_LANGUAGE_KEY } from './portal';
@@ -17,19 +18,24 @@ export interface IdentityWorld {
   forget: () => void;
 }
 
-export async function identityWorld(options: { twoStep?: boolean } = {}): Promise<IdentityWorld & { open: (page: Page, uid: string) => Promise<void> }> {
+export async function identityWorld(options: { twoStep?: boolean; barmajiyatOnly?: boolean } = {}): Promise<IdentityWorld & { open: (page: Page, uid: string, claims?: { email: string; email_verified: boolean }, path?: string) => Promise<void> }> {
   const { verifier, tokenFor } = await localIdentity('qa-identity');
-  const h = identityApp({ now: () => new Date(), app: { identityVerifier: verifier } });
+  // MUT-2598: `barmajiyatOnly` is SIGNUP_BARMAJIYAT_ONLY over the same open sign-up.
+  const only = options.barmajiyatOnly
+    ? { selfService: { signupEnabled: true, openSignup: true, mailsLinks: true, barmajiyatSignIn: true, barmajiyatOnly: true, turnstile: { mode: 'test' as const, verify: async () => true }, ipLimiter: new SlidingWindowRateLimiter(1000), addressMinuteLimiter: new SlidingWindowRateLimiter(1000), addressDayLimiter: new SlidingWindowRateLimiter(1000), floors: { signupMs: 0, recoveryMs: 0 } } }
+    : {};
+  const h = identityApp({ now: () => new Date(), app: { identityVerifier: verifier, ...only } });
   const person = await provisionPerson(h, options.twoStep ? 'totp' : null);
   // Answered already: the question opens over Home.
   await h.store.consents.recordAnswer({ userId: person.id, consentId: 'usage_analytics', version: consentEntry('usage_analytics')!.version, choice: 'no', source: 'prompt', surface: 'portal', answeredAt: new Date() });
   let cookie = '';
 
-  async function open(page: Page, uid: string): Promise<void> {
+  /** `claims`: the address Barmajiyat vouches for. `path`: where the browser starts. */
+  async function open(page: Page, uid: string, claims?: { email: string; email_verified: boolean }, path = '/sign-in'): Promise<void> {
     await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [PORTAL_LANGUAGE_KEY, 'en'] as const);
     await page.context().route('https://id.brmajiyat.com/**', async (route) => {
       const asked = new URL(route.request().url()).searchParams;
-      const back = `${asked.get('return')}#${new URLSearchParams({ idToken: await tokenFor(uid), state: asked.get('state') ?? '' })}`;
+      const back = `${asked.get('return')}#${new URLSearchParams({ idToken: await tokenFor(uid, claims), state: asked.get('state') ?? '' })}`;
       await route.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(back)})</script>` });
     });
     await page.context().route(/\/v1\//, async (route) => {
@@ -44,7 +50,7 @@ export async function identityWorld(options: { twoStep?: boolean } = {}): Promis
       if (set) cookie = set.split(';')[0]!;
       await route.fulfill({ status: res.status, headers: { 'content-type': res.headers.get('content-type') ?? 'application/json' }, body: res.status === 204 ? '' : Buffer.from(await res.arrayBuffer()) });
     });
-    await page.goto('/sign-in');
+    await page.goto(path);
   }
 
   return { h, person, open, code: () => totpNow(h, person), forget: () => void (cookie = '') };

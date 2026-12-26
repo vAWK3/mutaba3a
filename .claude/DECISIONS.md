@@ -13919,3 +13919,21 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Decision.** On a managed firm that route refuses a change of `legalName`, `businessType`, `companyNumber`, `vatFileNumber` or `idNumber` (409 `MANAGED_IN_MALAFAT`, `details.field`) from anyone but the creator, or on a firm nobody created its named owner (ADR-792). Nothing is written. The other fields save as before. The creator's change still prints (ADR-557: one record, which connected apps re-read). Malafat's own writes are unchanged.
 
 **Consequences.** A firm with no creator and no named owner yet (before `owners:assign` runs) takes no such change from a partner's session; Malafat still writes it. The portal shows its general save error to a refused partner.
+
+## ADR-800: With Barmajiyat-only signup on, a new person is made on a Barmajiyat proof; accounts that sign in are untouched (MUT-2598, MUT-2599, MUT-2600, 2026-12-26)
+
+**Status:** Accepted. The switch is off until Basel turns it on.
+
+**Context:** Basel: new accounts come only through Barmajiyat now; the old sign-in stays until current accounts and organizations are moved. `SELF_SIGNUP_ENABLED=false` would close Barmajiyat signup too.
+
+**Decision:**
+- A separate switch, `SIGNUP_BARMAJIYAT_ONLY`, refused at boot without `IDENTITY_PROJECT_ID`.
+- One rule (`identity/new-account.ts`): no `idToken` is `BARMAJIYAT_REQUIRED`; a token must be fresh, verified and for the invited address, and not already linked. The person is made with a random password nobody holds and linked in the same transaction.
+- "Made for someone" is `passwordHash === null && lastSignInAt === null`: only those links need the proof. A reset link of a person who has signed in takes a password as before.
+- The claim code (MUT-765) and Turnstile stay.
+
+**Consequences:**
+- A person made through Barmajiyat can still set an MTB3A password later by recovery: that is the old sign-in, retired separately.
+- `POST /v1/auth/identity/signup` records no marketing consent, site acquisition or wanted plan.
+- Phone builds without this change cannot make an account while the switch is on.
+

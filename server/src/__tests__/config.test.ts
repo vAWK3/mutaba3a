@@ -1226,3 +1226,14 @@ describe('loadConfig — the Team service switches (BAR-46, BAR-85, MUT-1893)', 
     expect(loadConfig({ ...base, ...service, TEAM_RECONCILER_ENABLED: 'true', TEAM_ACCESS: 'true' }).TEAM_ACCESS).toBe(true);
   });
 });
+
+describe('loadConfig — SIGNUP_BARMAJIYAT_ONLY (MUT-2598)', () => {
+  it('is off by default', () => {
+    expect(loadConfig(base).SIGNUP_BARMAJIYAT_ONLY).toBe(false);
+  });
+
+  it('refuses to start without Sign in with Barmajiyat, which would leave no way to make an account', () => {
+    expect(() => loadConfig({ ...base, SIGNUP_BARMAJIYAT_ONLY: 'true' })).toThrow('SIGNUP_BARMAJIYAT_ONLY');
+    expect(loadConfig({ ...base, SIGNUP_BARMAJIYAT_ONLY: 'true', IDENTITY_PROJECT_ID: 'barmajiyat-identity' }).SIGNUP_BARMAJIYAT_ONLY).toBe(true);
+  });
+});

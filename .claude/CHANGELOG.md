@@ -1,3 +1,9 @@
+## 2026-12-26 - A new account can be made only through Barmajiyat, off until Basel turns it on (MUT-2598, 2599, 2600; ADR-800)
+- Why: Basel: retire MTB3A's own signup now; keep old sign-in until accounts and organizations are moved.
+- Changed: `SIGNUP_BARMAJIYAT_ONLY` (Terraform `signup_barmajiyat_only`, default off). On: `POST /v1/signups` 404s, no phone create codes, the three invitations and a first setup link are redeemed with a Barmajiyat ID token, Malafat creates nobody, and the portal and phone show "Continue with Barmajiyat". `GET /v1/self-service` says `barmajiyatSignupOnly`. API 1.638.0-mut2598.
+- Files: server/src/{identity/new-account.ts,routes,repositories,schemas,config}, src/hosted (invite, setup, signup, identity return), phone repo `feature/mut-2598-close-own-signup`, Terraform, docs/operations/before-release.md.
+- Not done: the accountant's setup mail and the recovery mail still say "set a password".
+
 ## 2026-12-26 - QA: a second Malafat seed run says it is seeded (MUT-2662)
 - Why: it stopped on the firm's slug 409 before reaching the "seeded" exit.
 - Changed: that 409 is read as seeded, exit 0.

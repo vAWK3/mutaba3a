@@ -1,3 +1,6 @@
+## MUT-2598/2599/2600 (2026-12-26): new accounts through Barmajiyat only (ADR-800)
+- `new-account-barmajiyat-only-mut2598.test.ts`: each invitation and setup link, both states, the refusals. `config.test.ts`: the boot refusal. `BarmajiyatOnlySignup.test.tsx`: the portal pages. `terraform/tests/signup_barmajiyat_only.tftest.hcl`.
+
 ## MUT-2651 (2026-12-26): every firm has one owner (ADR-792)
 - `firm-owner.test.ts`: the rule. `routes-firm-owner.test.ts`: each way in (memory). `scripts/__tests__/assign-firm-owners.test.ts`: the database trigger and the one-time script (Postgres, test:db).
 - Release QA: none; nothing new on screen. The script runs in production only on Basel's command.

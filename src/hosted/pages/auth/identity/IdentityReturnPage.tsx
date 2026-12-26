@@ -19,7 +19,13 @@ import { CheckingSession } from '../BootScreens';
 import { CODE_LENGTH, codeDigits } from '../signInCode';
 import { EMAIL_SHAPE, selfServiceFailure } from '../selfService';
 import { UnderReviewNotice } from '../UnderReviewNotice';
+import { forgetPartnerCode, keptPartnerCode } from './keptForTab';
+import { holdNewAccountProof } from './newAccountProof';
 import { goToIdentityPage, identityReturnOf, maskEmail, passkeyOffer, type IdentityReturn } from './identityPage';
+
+/** MUT-2599: the invitation pages that make an account; `/setup` (MUT-2600) claims one that was made for the person. */
+const INVITE_PATHS = ['/firm-invite', '/owner-invite', '/accountant-invite'];
+const SETUP_PATH = '/setup';
 
 const FAILURE_TEXT = {
   cancelled: 'hosted.barmajiyat.error.cancelled',
@@ -104,6 +110,11 @@ export function IdentityReturnPage() {
   async function answered(state: IdentityState, token: string) {
     if (state.state === 'signed_in' && state.me) return signedIn(state.me);
     const facts: Facts = { email: state.email ?? null, verified: state.emailVerified === true, exists: state.accountExists === true };
+    // MUT-2599/2600: the page that asked for a new account gets the proof back and makes it with its own link.
+    if (next && (next === SETUP_PATH || (INVITE_PATHS.includes(next) && !facts.exists)) && (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.barmajiyatSignupOnly) {
+      holdNewAccountProof(token);
+      return go(next);
+    }
     if (facts.verified && facts.exists) {
       // The code door needs the email-code service; without it the same address is proved by its password.
       const codeDoor = (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.barmajiyatLinkCode === true;
@@ -165,7 +176,11 @@ export function IdentityReturnPage() {
   const token = step.token;
   const fail = (error: unknown) => setStep({ kind: 'failed', failure: failureOf(error) });
   if (step.kind === 'choose') {
-    const start = () => void settle(api.identitySignup({ idToken: token, locale: language, defaultCurrency: DEFAULT_HOSTED_CURRENCY, timezone: browserTimezone() }), token, fail);
+    const start = () => {
+      const partnerCode = keptPartnerCode();
+      forgetPartnerCode();
+      void settle(api.identitySignup({ idToken: token, locale: language, defaultCurrency: DEFAULT_HOSTED_CURRENCY, timezone: browserTimezone(), ...(partnerCode ? { partnerCode } : {}) }), token, fail);
+    };
     return <Choose facts={step.facts} onStart={start} onHave={() => setStep({ kind: 'password', token, facts: step.facts, email: '' })} />;
   }
   if (step.kind === 'code') {

@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { CURRENT_TERMS } from '../../../server/src/legal';
-import { json, PASSWORD, SAME_ORIGIN } from '../../../server/src/__tests__/helpers/identity-app';
+import { ADMIN, json, PASSWORD, read, SAME_ORIGIN } from '../../../server/src/__tests__/helpers/identity-app';
+import { setupTokenOf } from '../../../server/src/__tests__/helpers/provision';
 import { identityWorld } from '../../support/identityWorld';
 
 /** MUT-1753, MUT-2584: the portal over the server's own app and a key set made here; only the Barmajiyat page is stood in for. */
@@ -65,5 +66,30 @@ test('A connected account is told, and a password reset ends the connection', { 
     await page.getByRole('button', { name: 'Continue with Barmajiyat' }).click();
     await expect(page.getByLabel('MTB3A password')).toBeVisible();
     expect(await w.h.linkOf(w.person.id)).toBeNull();
+  });
+});
+
+test('With the switch on, a new account is made only through Barmajiyat', { tag: '@portal.barmajiyat-sign-in.new-accounts-only' }, async ({ page, step }) => {
+  const w = await identityWorld({ barmajiyatOnly: true });
+  const email = 'made-for@studio.example';
+  const created = await read(await w.h.app.request('/admin/v1/users', json({ email, displayName: 'Samer Haddad', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', locale: 'en' }, ADMIN)));
+  await step('Open Create your account: only Continue with Barmajiyat', async () => {
+    await w.open(page, 'qa-uid-new', { email, email_verified: true }, '/signup');
+    await expect(page.getByRole('button', { name: 'Continue with Barmajiyat' })).toBeVisible();
+    await expect(page.getByLabel('Email')).toHaveCount(0);
+  });
+  await step('Open the setup link and continue with Barmajiyat', async () => {
+    await page.goto(`/setup#${setupTokenOf(created.setupLink.url)}`);
+    await expect(page.getByLabel('New password')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Continue with Barmajiyat' }).click();
+    await expect(page.getByRole('checkbox', { name: /terms of service/ })).toBeVisible();
+    await expect(page.getByLabel('New password')).toHaveCount(0);
+  });
+  await step('Accept the terms and save: signed in', async () => {
+    await page.getByRole('checkbox', { name: /terms of service/ }).check();
+    await page.getByRole('button', { name: 'Save and sign in' }).click();
+    await expect(page.locator('main')).toBeVisible();
+    await page.waitForURL((url) => url.pathname !== '/setup');
+    expect(await w.h.linkOf(created.user.id)).toMatchObject({ proof: 'EMAIL' });
   });
 });

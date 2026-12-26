@@ -9,6 +9,8 @@ import { selfServiceQuery } from '../../session/selfServiceDoors';
 import { termsHref } from '../../terms';
 import { AuthLayout } from './AuthLayout';
 import { CheckingSession } from './BootScreens';
+import { keepPartnerCode } from './identity/keptForTab';
+import { BarmajiyatSignUp } from './identity/newAccount';
 import { CheckEmailNotice, SentenceWithEmail } from './CheckEmailNotice';
 import { EmailLinkForm } from './EmailLinkForm';
 import { SignedOutOnly } from './SignedOutOnly';
@@ -66,6 +68,21 @@ export function Signup({ partnerCode, invited = false, below, choosePlan = false
   if (doors.isPending) return <CheckingSession />;
   if (doors.isError) return <DoorsUnreachable onRetry={() => void doors.refetch()} retrying={doors.isFetching} />;
   if (!doors.data.signup || phase.kind === 'closed') return <SignupClosed />;
+
+  // MUT-2598: a new account is made through Barmajiyat: no address form and no mailed link here.
+  if (doors.data.barmajiyatSignupOnly) {
+    return (
+      <AuthLayout>
+        <section className="hp-card hp-signin-card">
+          {invited && <p className="hp-two-panel-eyebrow">{t('hosted.join.invited')}</p>}
+          <h1>{t('hosted.signup.title')}</h1>
+          <BarmajiyatSignUp onLeave={partnerCode ? () => keepPartnerCode(partnerCode) : undefined} />
+        </section>
+        <HaveAnAccount />
+        {below}
+      </AuthLayout>
+    );
+  }
 
   const termsLink = termsHref(language);
   // MUT-2319 (flag emailFirstSignIn): the two boxes replace the "Read the terms" line; the door closed keeps today's form.

@@ -122,7 +122,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // MUT-562: the Client books desk, the accept-invite page and a share link's page (names, emails, months, PINs)
   'src/hosted/components/EntriesTable.tsx': { auto: 2 }, // an entry's title and category (D)
   'src/hosted/components/PinBoxes.tsx': { ltr: 1 }, // a PIN's digits run left to right in both languages (B)
-  'src/hosted/pages/accountant-invite/AcceptInvitePage.tsx': { ltr: 2, auto: 1 }, // the invite's address, the password; the name (B, D)
+  'src/hosted/pages/accountant-invite/AcceptInvitePage.tsx': { ltr: 3, auto: 1 }, // the invite's address (both cards), the password; the name (B, D)
   // MUT-768 (accountant channel): the customer's and business's names (D), the email address (B).
   'src/hosted/pages/client-books/AddCustomerDrawer.tsx': { auto: 3, ltr: 1 }, // the two name inputs and "Link sent to <email>" (D); the email input (B)
   'src/hosted/pages/client-books/CustomerDrawer.tsx': { auto: 3, ltr: 2 }, // business, owner and "Link sent to <email>" (D); the email shown and the new-email input (B)
@@ -198,7 +198,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/operator/OperatorProductNews.tsx': { ltr: 1, rtl: 1 }, // MUT-1233: InLocale, a language's own text (preview, subject and body fields): English left to right, Arabic and Hebrew right to left
   'src/hosted/pages/operator/OperatorPartnerDrawer.tsx': { ltr: 3 }, // MUT-1020: codes, links and amounts read left to right
   'src/hosted/pages/operator/OperatorPartnersPage.tsx': { ltr: 4 }, // MUT-1020: codes, links and amounts read left to right
-  'src/hosted/pages/owner-invite/OwnerInvitePage.tsx': { auto: 1, ltr: 2 }, // MUT-1099: the inviter's name; the email and code
+  'src/hosted/pages/owner-invite/OwnerInvitePage.tsx': { auto: 1, ltr: 3 }, // MUT-1099: the inviter's name; the email (both cards) and code
   'src/hosted/pages/operator/partnerLabels.tsx': { ltr: 2 }, // MUT-1020: money and codes read left to right
   'src/pages/landing/help/HelpArticlePage.tsx': { rtl: 1 }, // MUT-692: the page offered in Arabic reads right to left
   'src/pages/landing/help/HelpLayout.tsx': { ltr: 1 }, // MUT-692: the language links read left to right
@@ -265,7 +265,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/views/issued/DocumentHistory.tsx': { auto: 2 }, // MUT-1909: an entry's text (an address inside it) and the person's name
   'src/hosted/pages/views/issued/DocumentNotes.tsx': { auto: 2 }, // MUT-1909: a note's body and the field it is typed in
   'src/hosted/pages/auth/SignInPage.tsx': { ltr: 2 }, // email, password
-  'src/hosted/pages/auth/SetupPage.tsx': { ltr: 2 }, // account email, password (the name moved to SignupBusinessStep, MUT-788)
+  'src/hosted/pages/auth/SetupPage.tsx': { ltr: 3 }, // account email (both cards), password (the name moved to SignupBusinessStep, MUT-788)
   'src/hosted/pages/auth/SignupBusinessStep.tsx': { auto: 3, ltr: 1 }, // MUT-788: business name, address line and city; the postal code
   'src/hosted/pages/auth/EmailLinkForm.tsx': { ltr: 1 }, // the email on /signup and /recover (MUT-368)
   'src/hosted/pages/auth/identity/IdentityReturnPage.tsx': { ltr: 5 }, // BAR-38: the email, the six-digit code and the password on the link screens
@@ -279,7 +279,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/auth/malafat/MalafatReturnPage.tsx': { ltr: 1, auto: 1 },
   'src/hosted/components/ConnectedAppsDrawer.tsx': { auto: 2 }, // MUT-2620: a business's name on an app's row and in its drawer (D)
   'src/hosted/pages/connect/ConsentPage.tsx': { ltr: 1, auto: 3 }, // MUT-2237: the step count (the host is FSI-isolated in its sentence); the client's name on each step
-  'src/hosted/pages/firm-invite/JoinFirmPage.tsx': { auto: 1, ltr: 2 }, // MUT-1130: the invitee's name; the invited email and the password fields
+  'src/hosted/pages/firm-invite/JoinFirmPage.tsx': { auto: 1, ltr: 3 }, // MUT-1130: the invitee's name; the invited email (both cards) and the password fields
   // MUT-1288: the accountant's ledger views. Account names, memos, event references and the typed text take their own direction (D).
   'src/hosted/pages/ledger/AccountsDrawer.tsx': { auto: 2 },
   'src/hosted/pages/ledger/CloseDrawer.tsx': { auto: 1 },

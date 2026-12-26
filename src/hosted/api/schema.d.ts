@@ -93078,6 +93078,7 @@ export interface components {
             };
             wantedPlan?: components["schemas"]["WantedPlan"];
             termsAccepted?: boolean;
+            barmajiyat?: boolean;
         } | {
             /** @enum {string} */
             state: "expired" | "used" | "superseded" | "invalid";
@@ -93121,7 +93122,8 @@ export interface components {
         };
         SetupLinkRedeemRequest: {
             token: string;
-            password: components["schemas"]["NewPassword"];
+            password?: components["schemas"]["NewPassword"];
+            idToken?: string;
             acceptedTermsVersion?: components["schemas"]["TermsVersion"];
             termsLocale?: components["schemas"]["UserLocale"];
             /**
@@ -93144,6 +93146,7 @@ export interface components {
             recovery: boolean;
             malafatSignIn: boolean;
             barmajiyatSignIn?: boolean;
+            barmajiyatSignupOnly?: boolean;
             barmajiyatPasskeyDoor?: boolean;
             barmajiyatLinkCode?: boolean;
             signInCode: boolean;
@@ -93473,7 +93476,8 @@ export interface components {
         };
         AccountantInviteSignupRequest: {
             token: string;
-            password: components["schemas"]["NewPassword"];
+            password?: components["schemas"]["NewPassword"];
+            idToken?: string;
             displayName?: string;
             acceptedTermsVersion?: components["schemas"]["TermsVersion"];
             termsLocale?: components["schemas"]["UserLocale"];
@@ -93658,7 +93662,8 @@ export interface components {
         };
         FirmInvitationRedeemRequest: {
             token: string;
-            password: components["schemas"]["NewPassword"];
+            password?: components["schemas"]["NewPassword"];
+            idToken?: string;
             displayName?: string;
             acceptedTermsVersion?: components["schemas"]["TermsVersion"];
             termsLocale?: components["schemas"]["UserLocale"];
@@ -93715,7 +93720,8 @@ export interface components {
         };
         OwnerInviteSignupRequest: {
             token: string;
-            password: components["schemas"]["NewPassword"];
+            password?: components["schemas"]["NewPassword"];
+            idToken?: string;
             displayName?: string;
             acceptedTermsVersion?: components["schemas"]["TermsVersion"];
             termsLocale?: components["schemas"]["UserLocale"];

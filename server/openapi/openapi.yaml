@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.636.0-mut2647
+  version: 1.638.0-mut2598
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -2626,6 +2626,8 @@ components:
               $ref: "#/components/schemas/WantedPlan"
             termsAccepted:
               type: boolean
+            barmajiyat:
+              type: boolean
           required:
             - state
             - email
@@ -2750,6 +2752,10 @@ components:
           pattern: ^[A-Za-z0-9_-]{43}$
         password:
           $ref: "#/components/schemas/NewPassword"
+        idToken:
+          type: string
+          minLength: 20
+          maxLength: 8192
         acceptedTermsVersion:
           $ref: "#/components/schemas/TermsVersion"
         termsLocale:
@@ -2789,7 +2795,6 @@ components:
           type: boolean
       required:
         - token
-        - password
     SelfServiceDoors:
       type: object
       properties:
@@ -2800,6 +2805,8 @@ components:
         malafatSignIn:
           type: boolean
         barmajiyatSignIn:
+          type: boolean
+        barmajiyatSignupOnly:
           type: boolean
         barmajiyatPasskeyDoor:
           type: boolean
@@ -3571,6 +3578,10 @@ components:
           pattern: ^[A-Za-z0-9_-]{43}$
         password:
           $ref: "#/components/schemas/NewPassword"
+        idToken:
+          type: string
+          minLength: 20
+          maxLength: 8192
         displayName:
           type: string
           minLength: 1
@@ -3597,7 +3608,6 @@ components:
           minLength: 1
       required:
         - token
-        - password
         - turnstileToken
     AccountantClientList:
       type: object
@@ -4031,6 +4041,10 @@ components:
           pattern: ^[A-Za-z0-9_-]{43}$
         password:
           $ref: "#/components/schemas/NewPassword"
+        idToken:
+          type: string
+          minLength: 20
+          maxLength: 8192
         displayName:
           type: string
           minLength: 1
@@ -4053,7 +4067,6 @@ components:
           minLength: 1
       required:
         - token
-        - password
     FirmInvitationAccepted:
       type: object
       properties:
@@ -4169,6 +4182,10 @@ components:
           pattern: ^[A-Za-z0-9_-]{43}$
         password:
           $ref: "#/components/schemas/NewPassword"
+        idToken:
+          type: string
+          minLength: 20
+          maxLength: 8192
         displayName:
           type: string
           minLength: 1
@@ -4195,7 +4212,6 @@ components:
           minLength: 1
       required:
         - token
-        - password
         - turnstileToken
     HandoverRequest:
       type: object

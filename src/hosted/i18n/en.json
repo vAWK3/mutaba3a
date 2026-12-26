@@ -6000,7 +6000,9 @@
           "codeWrong": "Wrong code",
           "codeExpired": "Code expired",
           "codeLocked": "Too many wrong codes. Try again later.",
-          "codeCooldown": "A code was just sent. Wait a moment."
+          "codeCooldown": "A code was just sent. Wait a moment.",
+          "otherAddress": "Use the Barmajiyat account for {masked}.",
+          "unverified": "Verify your email in Barmajiyat first."
         }
       },
     "malafatSignIn": {

@@ -23,6 +23,19 @@ The names are `mutaba3a-api-` + `admin-token`, `database-url`, `forwarder-token`
 `stripe-webhook-secret`, `turnstile-secret`, `two-factor-seal-key`, `inbound-hmac-secret`. A `gcloud` "permission denied" means sign in
 again: `gcloud auth login barmajiyatltd@gmail.com`.
 
+### MUT-2598/2599/2600: new accounts through Barmajiyat only (not on; Basel says when)
+
+`signup_barmajiyat_only` (Terraform, `SIGNUP_BARMAJIYAT_ONLY`) is off. Turning it on, in order:
+
+- [ ] Release the API and the portal with this change (no migration).
+- [ ] Release a phone build with this change. Builds up to `v0.14.1+51` have no Barmajiyat signup: with the setting on they cannot make an account.
+- [ ] Check on that build, on a real iPhone and Android phone: "Continue with Barmajiyat" opens the page and comes back. The `https` return needs iOS 17.4.
+- [ ] Set `signup_barmajiyat_only = true` in `production.tfvars` and apply. Leave `self_signup_enabled = true`: off closes Barmajiyat signup too.
+- [ ] Decide the wording of two mails that still say "set a password": the accountant's setup mail and recovery for a never-claimed account.
+- [ ] Check: `curl -s https://app.mtb3a.com/v1/self-service` says `"barmajiyatSignupOnly": true`, and `POST /v1/signups` answers 404.
+
+Back: set it to `false` and apply.
+
 ### Done
 
 - [x] 2026-12-22 (api 0.39.0): **IDENTITY_PROJECT_ID applied** (`identity_project_id = "barmajiyat-identity"`, migration applied). Server release with migration `20261220120000_bar38_barmajiyat_identities` (additive). `IDENTITY_PROJECT_ID=barmajiyat-identity` turns on `/v1/auth/identity`; leave unset until the passkey RP and Identity Platform upgrade (BAR-44, MUT-1875) are decided. Nothing else needs it.

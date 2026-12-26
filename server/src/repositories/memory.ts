@@ -28,7 +28,7 @@ import type { BudgetLineChangeRecord, BudgetLineRecord, BudgetRecord, BudgetRepo
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import { memoryBusinessTeams } from './memory-business-teams.js';
-import type { BusinessTeamRecord, BarmajiyatIdentityRecord, IdentityProof, BarmajiyatIdentityRepository } from './ports.js';
+import type { BusinessTeamRecord, BarmajiyatIdentityRecord, IdentityProof, BarmajiyatIdentityRepository, PendingIdentityLink } from './ports.js';
 import type { StatementScheduleReadRecord, ContactImportRepository } from './ports.js';
 import type { ContactImportRecord } from '../contact-import/types.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
@@ -1532,10 +1532,12 @@ export class MemoryLedgerStore implements LedgerStore {
       const invitation = [...this.firmInvitationMap.values()].find((i) => i.tokenDigest === input.tokenDigest);
       if (!invitation || invitationDeadState(invitation, input.at)) return { kind: 'unusable' };
       if ([...this.people.values()].some((u) => u.email === invitation.email)) return { kind: 'account_exists' };
+      this.assertUidFree(input.identityLink);
       const { user, personalOrganization } = this.insertPerson({
         email: invitation.email,
         displayName: input.displayName,
         passwordHash: input.passwordHash,
+        ...(input.passwordChosen === undefined ? {} : { passwordChosen: input.passwordChosen }),
         locale: invitation.locale,
         personal: input.personal,
         at: input.at,
@@ -1543,6 +1545,7 @@ export class MemoryLedgerStore implements LedgerStore {
         emailVerifiedAt: input.at,
       });
       this.recordTermsAcceptance(user.id, input.terms, input.at);
+      this.connectNewPerson(input.identityLink, user.id, personalOrganization.id, input.at, null);
       this.pushEvents(input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id, invitation: { ...invitation } }), input.at);
       return { kind: 'created', user, personalOrganization, invitation: { ...invitation } };
     },
@@ -1639,10 +1642,12 @@ export class MemoryLedgerStore implements LedgerStore {
       if (grant && [...this.people.values()].some((u) => u.email === grant.inviteEmail)) return { kind: 'account_exists' };
       const claimable = this.claimableGrant(input.tokenDigest, input.at);
       if (!claimable) return { kind: 'unusable' };
+      this.assertUidFree(input.identityLink);
       const { user, personalOrganization } = this.insertPerson({
         email: claimable.inviteEmail,
         displayName: input.displayName,
         passwordHash: input.passwordHash,
+        ...(input.passwordChosen === undefined ? {} : { passwordChosen: input.passwordChosen }),
         locale: claimable.locale,
         personal: input.personal,
         at: input.at,
@@ -1651,6 +1656,7 @@ export class MemoryLedgerStore implements LedgerStore {
       });
       // Decision A: no trial (trialStarts stays unset: READ_ONLY, source NONE, until they subscribe or are granted).
       this.recordTermsAcceptance(user.id, input.terms, input.at);
+      this.connectNewPerson(input.identityLink, user.id, personalOrganization.id, input.at, null);
       Object.assign(claimable, { status: 'ACTIVE', accountantUserId: user.id, acceptedAt: input.at, tokenDigest: null });
       this.pushEvents(input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id, grant: { ...claimable } }), input.at);
       return { kind: 'created', user, personalOrganization, grant: { ...claimable } };
@@ -1920,10 +1926,12 @@ export class MemoryLedgerStore implements LedgerStore {
       const members = [...this.members.values()].filter((m) => m.organizationId === found.organizationId);
       const refusal = grantOwnerRefusal(organization, null, ownerIdsOf(organization, members).length, ownerCapOf(organization));
       if (refusal) return refusal.kind === 'role_conflict' ? { kind: 'unusable', reason: 'not_found' } : refusal;
+      this.assertUidFree(input.identityLink);
       const { user, personalOrganization } = this.insertPerson({
         email: found.inviteEmail,
         displayName: input.displayName,
         passwordHash: input.passwordHash,
+        ...(input.passwordChosen === undefined ? {} : { passwordChosen: input.passwordChosen }),
         locale: found.locale,
         personal: input.personal,
         at: input.at,
@@ -1932,6 +1940,7 @@ export class MemoryLedgerStore implements LedgerStore {
       });
       if (input.trialStartsAt) this.trialStarts.set(user.id, input.trialStartsAt);
       this.recordTermsAcceptance(user.id, input.terms, input.at);
+      this.connectNewPerson(input.identityLink, user.id, personalOrganization.id, input.at, input.requestId);
       this.pushEvents(
         [
           { organizationId: personalOrganization.id, actorType: 'USER', actorId: user.id, action: 'organization.created', entityType: 'organization', entityId: personalOrganization.id, metadata: { personal: true, ownerUserId: user.id }, requestId: input.requestId },
@@ -5111,6 +5120,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     findByDigest: async (tokenDigest) => clone([...this.setupLinks.values()].find((l) => l.tokenDigest === tokenDigest)),
     redeem: async (input) => {
+      this.assertUidFree(input.identityLink);
       const link = [...this.setupLinks.values()].find((l) => l.tokenDigest === input.tokenDigest);
       const person = link?.userId ? this.people.get(link.userId) : undefined;
       const claimable = link && person && link.usedAt === null && link.cancelledAt === null && input.at < link.expiresAt && SETUP_LINK_STATUSES.has(person.status);
@@ -5118,7 +5128,7 @@ export class MemoryLedgerStore implements LedgerStore {
       link.usedAt = input.at;
       // MUT-366 (review #2): the password is set; any other open link (operator or mailed) is spent with it.
       this.cancelOpenSetupLinks(person.id, input.at, { except: link.id });
-      Object.assign(person, { passwordHash: input.passwordHash, passwordChangedAt: input.at, passwordChosen: true, failedSignIns: 0, lockedUntil: null, updatedAt: input.at });
+      Object.assign(person, { passwordHash: input.passwordHash, passwordChangedAt: input.at, passwordChosen: input.passwordChosen ?? true, failedSignIns: 0, lockedUntil: null, updatedAt: input.at });
       // MUT-366 (D18): a mailed link reached the person through their mailbox.
       if (link.mailed && person.emailVerifiedAt === null) person.emailVerifiedAt = input.at;
       this.revokeSessionsOf(person.id, 'password_set', input.at);
@@ -5134,6 +5144,7 @@ export class MemoryLedgerStore implements LedgerStore {
         this.identityLinks.delete(linked.id);
         this.pushEvents(input.unlinkAudit ?? [], input.at);
       }
+      if (input.identityLink) this.linkIdentityNow({ ...input.identityLink, userId: person.id, at: input.at, audit: [] });
       return { ...person, ...(consent?.changed ? { consentChanged: true as const } : {}), ...(linked ? { identityUnlinked: true as const } : {}) };
     },
     issueSignup: async (input) => {
@@ -5533,6 +5544,17 @@ export class MemoryLedgerStore implements LedgerStore {
   };
 
   /** One step, like the Prisma store's linkIdentityTx: shared by link(), the session and the new account (MUT-1753). */
+  /** No transaction here: a Barmajiyat account already connected is refused before the first write. */
+  private assertUidFree(pending: PendingIdentityLink | undefined): void {
+    if (pending && [...this.identityLinks.values()].some((r) => r.uid === pending.uid)) throw new StateConflict('barmajiyat_identity', 'UID_TAKEN');
+  }
+
+  /** MUT-2599: as `connectNewPersonTx`. */
+  private connectNewPerson(pending: PendingIdentityLink | undefined, userId: string, organizationId: string, at: Date, requestId: string | null): void {
+    if (!pending) return;
+    this.linkIdentityNow({ ...pending, userId, at, audit: [{ organizationId, actorType: 'USER', actorId: userId, action: 'user.identity_linked', entityType: 'user', entityId: userId, metadata: { proof: pending.proof, created: true }, requestId }] });
+  }
+
   private linkIdentityNow({ uid, userId, proof, at, audit }: { uid: string; userId: string; proof: IdentityProof; at: Date; audit: AuditEventInput[] }): { linked: true; identity: BarmajiyatIdentityRecord; created: boolean } | { linked: false; reason: 'UID_TAKEN' | 'USER_LINKED' } {
     const byUid = [...this.identityLinks.values()].find((r) => r.uid === uid);
     if (byUid?.userId === userId) return { linked: true, identity: byUid, created: false };

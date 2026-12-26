@@ -1,0 +1,223 @@
+import { describe, expect, it } from 'vitest';
+import type { AppDependencies } from '../app.js';
+import type { IdentityClaims, IdentityVerifier } from '../identity/token.js';
+import { CURRENT_TERMS } from '../legal.js';
+import { ADMIN, T0, SAME_ORIGIN, accountantHarness, businessOf, idem, inviteAccountant, inviteTokenFor, json, person, read, signupFromInvite, type AccountantHarness, type Person } from './helpers/accountants.js';
+import { OK_ONLY, generous } from './helpers/operator-harness.js';
+import { NEW_ACCOUNT, consent, exchange, malafatSetup, roundTrip } from './helpers/malafat-sign-in.js';
+import { setupTokenOf } from './helpers/provision.js';
+
+/**
+ * MUT-2598/2599/2600: with SIGNUP_BARMAJIYAT_ONLY on, no route makes a person with a password, a mailed code or a
+ * passkey of MTB3A's own; a new account is made with a Barmajiyat ID token for the invited address. Accounts that
+ * already sign in are untouched. People are set up through `off` (the setting off) and the behaviour is asked of `on`,
+ * a second app over the same data.
+ */
+const PASSWORD = 'correct horse battery staple';
+
+const selfService = (barmajiyatOnly: boolean, extra: Partial<NonNullable<AppDependencies['selfService']>> = {}): NonNullable<AppDependencies['selfService']> => ({
+  signupEnabled: true,
+  openSignup: true,
+  mailsLinks: true,
+  barmajiyatSignIn: true,
+  barmajiyatOnly,
+  turnstile: OK_ONLY,
+  ipLimiter: generous(),
+  addressMinuteLimiter: generous(),
+  addressDayLimiter: generous(),
+  floors: { signupMs: 1, recoveryMs: 1 },
+  ...extra,
+});
+
+function setup(options: { signupEnabled?: boolean } = {}) {
+  const tokens = new Map<string, IdentityClaims>();
+  const identityVerifier: IdentityVerifier = { verify: async (t) => tokens.get(t) ?? null };
+  const shared = { ownerInvites: true, accountantProvisioning: true, identityVerifier, signInIpLimiter: generous() };
+  const off = accountantHarness({ ...shared, selfService: selfService(false) });
+  const on = accountantHarness({ ...shared, store: off.store, selfService: selfService(true, options) });
+  let n = 0;
+  /** A Barmajiyat sign-in, verified and fresh unless said otherwise. */
+  const idTokenFor = (email: string, extra: Partial<IdentityClaims> = {}) => {
+    const uid = `uid-${++n}`;
+    const token = `token-for-${uid}-`.padEnd(24, 'x');
+    tokens.set(token, { uid, email, emailVerified: true, authTime: T0, ...extra });
+    return { idToken: token, uid };
+  };
+  return { off, on, idTokenFor };
+}
+
+const reasonOf = async (res: Response) => (await read(res)).error.details?.reason;
+const exists = async (h: AccountantHarness, email: string) => (await h.store.users.findByEmail(email)) !== null;
+const mailed = (h: AccountantHarness, to: string, template: string) => h.transport.list({ to }).filter((m) => m.template === template);
+const linked = async (h: AccountantHarness, uid: string) => h.store.barmajiyatIdentities.findByUid(uid);
+
+async function firmOwner(h: AccountantHarness) {
+  const owner = await person(h, { displayName: 'Rana Saleh' });
+  const firmId = await businessOf(h, owner, 'Saleh & Co');
+  expect((await h.app.request(`/admin/v1/organizations/${firmId}`, json({ firmEnabled: true }, ADMIN, 'PATCH'))).status).toBe(200);
+  expect((await h.app.request('/admin/v1/billing/grants', json({ userId: owner.userId, tier: 'FIRM', reason: 'MUT-2599 test' }, ADMIN))).status).toBe(201);
+  return { owner, firmId };
+}
+
+type InviteKind = 'firm' | 'co-owner' | 'accountant';
+
+/** An invitation of `kind` to `email`, and the redeem that makes its account. */
+async function invited(off: AccountantHarness, on: AccountantHarness, kind: InviteKind, email: string) {
+  if (kind === 'firm') {
+    const { owner, firmId } = await firmOwner(off);
+    expect((await off.app.request('/v1/members/invitations', json({ email, role: 'BOOKKEEPER' }, { ...owner.on(firmId), ...idem() }))).status).toBe(202);
+    const token = /\/firm-invite#([A-Za-z0-9_-]{43})/.exec(mailed(off, email, 'firm-invite').at(-1)!.text)![1]!;
+    return (credential: Record<string, unknown>) => on.app.request('/v1/invitations/redeem', json({ token, acceptedTermsVersion: CURRENT_TERMS.version, ...credential }, SAME_ORIGIN));
+  }
+  const owner: Person = await person(off, { displayName: 'Basel Sader' });
+  const profileId = await businessOf(off, owner, 'Sader Studio');
+  if (kind === 'co-owner') {
+    expect((await off.app.request(`/v1/profiles/${profileId}/owner-invites`, json({ email }, { ...owner.auth, ...idem() }))).status).toBe(201);
+    const token = /\/owner-invite#([A-Za-z0-9_-]{43})/.exec(mailed(off, email, 'owner-invite').at(-1)!.text)![1]!;
+    return (credential: Record<string, unknown>) =>
+      on.app.request('/v1/owner-invites/signup', json({ token, acceptedTermsVersion: CURRENT_TERMS.version, turnstileToken: 'ok', ...credential }, SAME_ORIGIN));
+  }
+  expect((await inviteAccountant(off, owner, profileId, email)).status).toBe(201);
+  const token = inviteTokenFor(off, email);
+  // signupFromInvite sends a password of its own: `undefined` leaves it out.
+  return (credential: Record<string, unknown>) => signupFromInvite(on, token, { password: undefined, turnstileToken: 'ok', ...credential });
+}
+
+describe.each(['firm', 'co-owner', 'accountant'] as const)('MUT-2599: a %s invitation', (kind) => {
+  const email = `new-${kind}@studio.ps`;
+
+  it('refuses a password and makes nobody', async () => {
+    const { off, on } = setup();
+    const redeem = await invited(off, on, kind, email);
+    const res = await redeem({ password: PASSWORD });
+    expect(res.status).toBe(409);
+    expect(await reasonOf(res)).toBe('BARMAJIYAT_REQUIRED');
+    expect(await exists(on, email)).toBe(false);
+  });
+
+  it('makes the account with Barmajiyat for the invited address, connected to it, with no usable password', async () => {
+    const { off, on, idTokenFor } = setup();
+    const redeem = await invited(off, on, kind, email);
+    const { idToken, uid } = idTokenFor(email);
+    expect((await redeem({ idToken })).status).toBeLessThan(300);
+    const user = (await on.store.users.findByEmail(email))!;
+    expect(await linked(on, uid)).toMatchObject({ userId: user.id });
+    const signedIn = await on.app.request('/v1/auth/identity', json({ idToken }, SAME_ORIGIN));
+    expect((await read(signedIn)).state).toBe('signed_in');
+  });
+
+  it('refuses another address, an unverified one, a stale or unknown sign-in; nothing is made', async () => {
+    const { off, on, idTokenFor } = setup();
+    const redeem = await invited(off, on, kind, email);
+    const other = await redeem({ idToken: idTokenFor('someone-else@studio.ps').idToken });
+    expect((await read(other)).error.code).toBe('INVITE_EMAIL_MISMATCH');
+    expect(await reasonOf(await redeem({ idToken: idTokenFor(email, { emailVerified: false }).idToken }))).toBe('EMAIL_NOT_VERIFIED');
+    expect(await reasonOf(await redeem({ idToken: idTokenFor(email, { authTime: new Date(T0.getTime() - 24 * 3_600_000) }).idToken }))).toBe('TOKEN_STALE');
+    expect(await reasonOf(await redeem({ idToken: 'forged-token-'.padEnd(30, 'x') }))).toBe('TOKEN_INVALID');
+    expect(await exists(on, email)).toBe(false);
+  });
+});
+
+describe('MUT-2598: own sign-up is closed while Barmajiyat’s stays open', () => {
+  it('says so on the doors', async () => {
+    const { off, on } = setup();
+    expect(await read(await on.app.request('/v1/self-service'))).toMatchObject({ signup: true, barmajiyatSignupOnly: true, deviceSignupCaptcha: false });
+    const closed = await read(await off.app.request('/v1/self-service'));
+    expect(closed).toMatchObject({ signup: true });
+    expect(closed).not.toHaveProperty('barmajiyatSignupOnly');
+  });
+
+  it('mails no sign-up link and takes no sign-up', async () => {
+    const { on } = setup();
+    const res = await on.app.request('/v1/signups', json({ email: 'new@studio.ps', locale: 'en', turnstileToken: 'ok' }, SAME_ORIGIN));
+    expect(res.status).toBe(404);
+    expect(on.transport.list({ to: 'new@studio.ps' })).toEqual([]);
+  });
+
+  it('mails an unknown address no phone code, consent or not', async () => {
+    const { on } = setup();
+    const res = await on.app.request('/v1/device-sign-in-codes', json({ email: 'new@studio.ps', locale: 'en', consent: { termsVersion: CURRENT_TERMS.version, marketingEmail: false } }));
+    expect(res.status).toBe(202);
+    expect(on.transport.list({ to: 'new@studio.ps' })).toEqual([]);
+  });
+
+  it('a Barmajiyat account starts a new MTB3A account', async () => {
+    const { on, idTokenFor } = setup();
+    const { idToken } = idTokenFor('new@studio.ps');
+    const res = await on.app.request('/v1/auth/identity/signup', json({ idToken, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', locale: 'en', acceptedTermsVersion: CURRENT_TERMS.version }, SAME_ORIGIN));
+    expect(res.status).toBeLessThan(300);
+    expect(await exists(on, 'new@studio.ps')).toBe(true);
+  });
+
+  it('with sign-up closed altogether, Barmajiyat makes nobody either', async () => {
+    const { on, idTokenFor } = setup({ signupEnabled: false });
+    expect(await read(await on.app.request('/v1/self-service'))).toMatchObject({ signup: false, barmajiyatSignupOnly: true });
+    const { idToken } = idTokenFor('new@studio.ps');
+    const res = await on.app.request('/v1/auth/identity/signup', json({ idToken, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', locale: 'en' }, SAME_ORIGIN));
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(await exists(on, 'new@studio.ps')).toBe(false);
+  });
+
+  it('an account that already signs in keeps its password', async () => {
+    const { off, on } = setup();
+    const p = await person(off);
+    expect((await on.app.request('/v1/device-sessions', json({ email: p.email, password: p.password }))).status).toBe(201);
+  });
+});
+
+describe('MUT-2600: an account made for someone', () => {
+  async function operatorMade(off: AccountantHarness) {
+    const res = await off.app.request('/admin/v1/users', json({ email: 'made@studio.ps', displayName: 'Samer Haddad', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', locale: 'en' }, ADMIN));
+    expect(res.status).toBe(201);
+    return setupTokenOf((await read(res)).setupLink.url);
+  }
+  const check = async (h: AccountantHarness, token: string) => read(await h.app.request('/v1/account-setup/check', json({ token }, SAME_ORIGIN)));
+  const redeem = (h: AccountantHarness, token: string, credential: Record<string, unknown>) =>
+    h.app.request('/v1/account-setup', json({ token, acceptedTermsVersion: CURRENT_TERMS.version, ...credential }, SAME_ORIGIN));
+
+  it('by the operator: first gets in with a Barmajiyat account', async () => {
+    const { off, on, idTokenFor } = setup();
+    const token = await operatorMade(off);
+    expect(await check(on, token)).toMatchObject({ state: 'valid', barmajiyat: true });
+    expect((await check(off, token)).barmajiyat).toBeUndefined();
+    expect(await reasonOf(await redeem(on, token, { password: PASSWORD }))).toBe('BARMAJIYAT_REQUIRED');
+    const { idToken, uid } = idTokenFor('made@studio.ps');
+    expect((await redeem(on, token, { idToken })).status).toBe(200);
+    expect(await linked(on, uid)).not.toBeNull();
+  });
+
+  it('by an accountant: the claim code still applies, then Barmajiyat', async () => {
+    const { off, on, idTokenFor } = setup();
+    const accountant = await person(off, { sharing: false, displayName: 'Hadi Khatib' });
+    await off.store.provision.setApproval({ userId: accountant.userId, enabled: true, createLimitPerDay: null, lookupLimitPerDay: null, at: off.now() });
+    const email = 'owner@cafe-nour.ps';
+    const made = await read(await off.app.request('/v1/accountant/customers', json({ email, displayName: 'Samer Haddad', profileName: 'Café Nour', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', locale: 'en' }, { ...accountant.auth, ...idem() })));
+    const token = /setup#([A-Za-z0-9_-]{43})/.exec(mailed(off, email, 'customer-setup').at(-1)!.text)![1]!;
+    expect(await check(on, token)).toMatchObject({ barmajiyat: true });
+    const { idToken, uid } = idTokenFor(email);
+    expect((await redeem(on, token, { idToken })).status).not.toBe(200);
+    expect((await redeem(on, token, { idToken, claimCode: made.claimCode })).status).toBe(200);
+    expect(await linked(on, uid)).toMatchObject({ userId: made.customer.userId });
+  });
+
+  it('a reset link of an account that has signed in still takes a password', async () => {
+    const { off, on } = setup();
+    const p = await person(off);
+    await on.app.request('/v1/device-sessions', json({ email: p.email, password: p.password }));
+    const issued = await read(await off.app.request(`/admin/v1/users/${p.userId}/setup-link`, json({}, ADMIN)));
+    const token = setupTokenOf(issued.setupLink.url);
+    expect((await check(on, token)).barmajiyat).toBeUndefined();
+    expect((await redeem(on, token, { password: `${PASSWORD} again` })).status).toBe(200);
+  });
+});
+
+describe('MUT-2598: Sign in with Malafat makes no account', () => {
+  it('refuses the consent that would create one', async () => {
+    const { h, malafat, who } = await malafatSetup({ app: { selfService: selfService(true) } });
+    malafat.state.who = who();
+    const step = await read(await exchange(h, (await roundTrip(h)).fragment.get('result') ?? ''));
+    expect(step).toMatchObject({ creates: true });
+    expect(await reasonOf(await consent(h, { ticket: step.ticket, ...NEW_ACCOUNT }))).toBe('BARMAJIYAT_REQUIRED');
+    expect(await h.store.users.findByEmail('rana@sader.law')).toBeNull();
+  });
+});

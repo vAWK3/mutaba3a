@@ -29,6 +29,9 @@ import { SignupScanTour } from './SignupScanTour';
 import { SignupAiStep } from './SignupAiStep';
 import { aiStepDue, nextScanStage, pathStartFor, type PathStage, type SignupChoice } from './signupPath';
 import { NEW_PASSWORD_POLICY, answerWasLost, passwordProblem, redeemFailure, tokenFromHash, type PasswordProblem } from './setupLink';
+import { forgetSetupToken, keepSetupToken, keptSetupToken } from './identity/keptForTab';
+import { BarmajiyatSignUp } from './identity/newAccount';
+import { dropNewAccountProof, proofRefusalOf, signInWithProof, useNewAccountDoor } from './identity/newAccountProof';
 import { TwoFactorFields } from '../../twoFactor/TwoFactorFields';
 import { HandoverClaimedMotion } from '../../components/HandoverClaimedMotion';
 import { ClaimCodeStep, ClaimContextLine, ClaimDeadEnd, ClaimStepCount } from './ClaimCodeStep';
@@ -75,7 +78,8 @@ export function SetupPage() {
   const navigate = useNavigate();
   // Kept in state: the strip below empties the hash, and the token must outlive it.
   const incoming = tokenFromHash(location.hash);
-  const [token, setToken] = useState(incoming);
+  // MUT-2600: back from the Barmajiyat page the address bar has no token; this tab kept it.
+  const [token, setToken] = useState(() => incoming ?? keptSetupToken());
   // A newer link pasted into this tab changes only the fragment, so the page doesn't reload: adopt it.
   if (incoming && incoming !== token) setToken(incoming);
 
@@ -103,6 +107,7 @@ function SetupLink({ token }: { token: string }) {
     refetchOnReconnect: false,
   });
   const link = check.data?.state === 'valid' ? check.data : null;
+  const door = useNewAccountDoor();
 
   // Before the form's first paint, so it never shows a frame in the wrong language (MUT-209)
   useLayoutEffect(() => {
@@ -120,7 +125,22 @@ function SetupLink({ token }: { token: string }) {
       />
     );
   }
-  const form = { token, email: link.email, purpose: link.purpose, termsVersion: link.termsVersion, twoFactor: Boolean(link.twoFactor), onOutcome: setOutcome, wantedPlan: link.wantedPlan ?? null, termsAccepted: link.purpose === 'SIGNUP' && !link.claim && link.termsAccepted === true };
+  const form: Omit<SetupFormProps, 'claim' | 'choice'> = { token, email: link.email, purpose: link.purpose, termsVersion: link.termsVersion, twoFactor: Boolean(link.twoFactor), onOutcome: setOutcome, wantedPlan: link.wantedPlan ?? null, termsAccepted: link.purpose === 'SIGNUP' && !link.claim && link.termsAccepted === true };
+  // MUT-2598/2600: the server takes no password here. A mailed sign-up link starts again through Barmajiyat.
+  if (link.barmajiyat && (link.purpose === 'SIGNUP' || !door.proof)) {
+    return (
+      <SetupLayout>
+        <section className="hp-card hp-signin-card">
+          <h1>{t('hosted.setup.title.signup')}</h1>
+          <p className="hp-setup-lead" dir="ltr">
+            {link.email}
+          </p>
+          {link.purpose === 'SIGNUP' ? <BarmajiyatSignUp /> : <BarmajiyatSignUp next="/setup" onLeave={() => keepSetupToken(token!)} />}
+        </section>
+      </SetupLayout>
+    );
+  }
+  if (link.barmajiyat) Object.assign(form, { proof: door.proof, onProofRefused: door.drop });
   if (link.claim) return <ClaimSetup claim={link.claim} form={form} />;
   if (link.purpose === 'SIGNUP') return <SignupFlow form={form} />;
   return <SetupForm {...form} />;
@@ -263,6 +283,9 @@ interface SetupFormProps {
   wantedPlan?: WantedPlan | null;
   /** MUT-2319 (ADR-724): the sign-up screen already recorded the current terms (the check answered `termsAccepted`): no box here. */
   termsAccepted?: boolean;
+  /** MUT-2600: the Barmajiyat ID token that takes the password's place, on a first link while the server asks for one. */
+  proof?: string | null;
+  onProofRefused?: () => void;
 }
 
 type WantedPlan = NonNullable<Extract<SetupLinkCheck, { state: 'valid' }>['wantedPlan']>;
@@ -284,7 +307,7 @@ async function recheckTermsVersion(token: string): Promise<RecheckedTerms> {
   }
 }
 
-function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, twoFactor, onOutcome, claim, choice, wantedPlan = null, termsAccepted = false }: SetupFormProps) {
+function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, twoFactor, onOutcome, claim, choice, wantedPlan = null, termsAccepted = false, proof = null, onProofRefused }: SetupFormProps) {
   const t = useT();
   const tp = useTp();
   const queryClient = useQueryClient();
@@ -360,7 +383,10 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
   async function signIn(address: string, otherwise: Outcome) {
     setPhase('signingIn');
     try {
-      await signedIn(await api.signIn({ email: address, password }));
+      const me = proof ? await signInWithProof(proof) : await api.signIn({ email: address, password });
+      forgetSetupToken();
+      dropNewAccountProof();
+      await signedIn(me);
     } catch (error) {
       // MUT-710: the account asks for its second step at sign-in too.
       const asked = twoFactorChallengeOf(error);
@@ -381,7 +407,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
     // MUT-619: offer a passkey first, on the MUT-370 rules. `due` means no passkey yet, so there is nothing to review.
     if (signup) return afterSignup(me);
     const home = { to: '/', replace: true } as NextPlace;
-    if (passkeyOfferable(me, { supported: passkeySupport() })) return setAfterPasskey(home);
+    if (!proof && passkeyOfferable(me, { supported: passkeySupport() })) return setAfterPasskey(home);
     // MUT-415: a recovery lands on the passkey review when the account has passkeys; they survive the new password.
     const review = await passkeysToReview(queryClient);
     void navigate({ to: '/', ...(review ? { search: { passkeys: true, review: 'recovery' } } : {}), replace: true } as never);
@@ -390,7 +416,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
   /** MUT-788: the passkey offer (when due), then the path the choice picked. */
   function afterSignup(signedInAs: Me) {
     marketingDue.current = Boolean(signedInAs.marketingEmailAsk?.due);
-    if (passkeyOfferable(signedInAs, { supported: passkeySupport() })) return setAfterPasskey('path');
+    if (!proof && passkeyOfferable(signedInAs, { supported: passkeySupport() })) return setAfterPasskey('path');
     startPath();
   }
 
@@ -408,7 +434,8 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
   async function afterClaim(me: Me) {
     const billing = await api.billing({ signal: requestTimeout() }).catch(() => null);
     const next = { ...claimNext(me, billing), replace: true } as NextPlace;
-    if (passkeyOfferable(me, { supported: passkeySupport() })) return setAfterPasskey(next);
+    // An account made on a Barmajiyat proof is offered no MTB3A passkey of its own.
+    if (!proof && passkeyOfferable(me, { supported: passkeySupport() })) return setAfterPasskey(next);
     setClaimedNext(next);
   }
 
@@ -452,7 +479,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (phase !== 'idle') return;
-    const problem = passwordProblem(password);
+    const problem = proof ? null : passwordProblem(password);
     if (problem) return refuseInline(problem);
     setFieldError(null);
     if (!carried && !agreed) {
@@ -469,7 +496,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
     try {
       const termsLocale = termsLanguageOf(language);
       const redeemed = await api.redeemSetupLink(
-        { token, password, ...(carried ? {} : { acceptedTermsVersion: termsVersion, termsLocale }), clientRelease: TERMS_CLIENT_RELEASE, ...newAccountFields(), ...second, ...(claim?.code ? { claimCode: claim.code } : {}), ...(asksMarketing ? { marketingEmail: marketing } : {}) },
+        { token, ...(proof ? { idToken: proof } : { password }), ...(carried ? {} : { acceptedTermsVersion: termsVersion, termsLocale }), clientRelease: TERMS_CLIENT_RELEASE, ...newAccountFields(), ...second, ...(claim?.code ? { claimCode: claim.code } : {}), ...(asksMarketing ? { marketingEmail: marketing } : {}) },
         requestTimeout(),
       );
       // MUT-367: an account waiting for review can't sign in yet; say so without trying
@@ -479,6 +506,11 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
       await signIn(redeemed.email, { kind: 'saved' });
     } catch (error) {
       if (refuseSecondStep(error)) return setPhase('idle');
+      // Another address, or a proof that ran out: back to "Continue with Barmajiyat".
+      if (proof && proofRefusalOf(error)) {
+        setPhase('idle');
+        return onProofRefused?.();
+      }
       // MUT-769: the code locked or changed since its step (a new link from the accountant): back to it.
       if (claim && isClaimRefusal(error)) return claim.onCodeRefused((error as ApiError).code === 'CLAIM_CODE_LOCKED');
       const failure = redeemFailure(error, answerLost.current);
@@ -513,7 +545,8 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
   const errorId = `${ids}-error`;
   const termsErrorId = `${ids}-terms-error`;
   const termsLink = termsHref(language, termsVersion);
-  const variant = purpose === 'RESET' ? 'reset' : signup ? 'signup' : 'setup';
+  // MUT-2600: no password is set on a Barmajiyat proof, so the title says the account, not the password.
+  const variant = purpose === 'RESET' ? 'reset' : signup || proof ? 'signup' : 'setup';
 
   // Signed in (after the second step too): the passkey offer comes before the step that led to it.
   if (afterPasskey) {
@@ -643,43 +676,45 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
           />
         </div>
 
-        <div className="hp-field">
-          <label htmlFor={`${ids}-password`}>{t('hosted.setup.password')}</label>
-          <div className="hp-password">
-            <input
-              ref={passwordRef}
-              id={`${ids}-password`}
-              className={`input hp-ltr-input ${fieldError ? 'input-error' : ''}`}
-              type={showPassword ? 'text' : 'password'}
-              name="new-password"
-              autoComplete="new-password"
-              dir="ltr"
-              autoFocus={!twoFactor}
-              readOnly={pending}
-              value={password}
-              aria-invalid={Boolean(fieldError)}
-              aria-describedby={[ruleId, fieldError ? errorId : null, banner ? bannerId : null].filter(Boolean).join(' ')}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            <button
-              type="button"
-              className="hp-password-toggle press"
-              aria-pressed={showPassword}
-              aria-controls={`${ids}-password`}
-              onClick={() => setShowPassword((shown) => !shown)}
-            >
-              {t(showPassword ? 'hosted.auth.hide' : 'hosted.auth.show')}
-            </button>
-          </div>
-          <p className="hp-field-hint" id={ruleId}>
-            {t('hosted.setup.rule', POLICY_VARS)}
-          </p>
-          {fieldError && (
-            <p className="hp-field-error" id={errorId}>
-              {t(`hosted.setup.${fieldError}`, POLICY_VARS)}
+        {!proof && (
+          <div className="hp-field">
+            <label htmlFor={`${ids}-password`}>{t('hosted.setup.password')}</label>
+            <div className="hp-password">
+              <input
+                ref={passwordRef}
+                id={`${ids}-password`}
+                className={`input hp-ltr-input ${fieldError ? 'input-error' : ''}`}
+                type={showPassword ? 'text' : 'password'}
+                name="new-password"
+                autoComplete="new-password"
+                dir="ltr"
+                autoFocus={!twoFactor}
+                readOnly={pending}
+                value={password}
+                aria-invalid={Boolean(fieldError)}
+                aria-describedby={[ruleId, fieldError ? errorId : null, banner ? bannerId : null].filter(Boolean).join(' ')}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                className="hp-password-toggle press"
+                aria-pressed={showPassword}
+                aria-controls={`${ids}-password`}
+                onClick={() => setShowPassword((shown) => !shown)}
+              >
+                {t(showPassword ? 'hosted.auth.hide' : 'hosted.auth.show')}
+              </button>
+            </div>
+            <p className="hp-field-hint" id={ruleId}>
+              {t('hosted.setup.rule', POLICY_VARS)}
             </p>
-          )}
-        </div>
+            {fieldError && (
+              <p className="hp-field-error" id={errorId}>
+                {t(`hosted.setup.${fieldError}`, POLICY_VARS)}
+              </p>
+            )}
+          </div>
+        )}
 
         {zoneRefused && <p className="hp-field-error">{t('hosted.profiles.errors.timezoneInvalid')}</p>}
 
