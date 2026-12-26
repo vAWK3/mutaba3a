@@ -342,7 +342,8 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
       // The record holds the suggestion (receipt text): never on a log line.
       void _record;
       logger.info({ receiptId, status, attempts, durationMs: Date.now() - started, ...extra }, 'receipt read');
-      if (status === 'done' && !extra.ai && options.onRead && receipt.uploadedByUserId) {
+      // MUT-2650: a cheque's receipt row is gone, so there is nothing to say was read.
+      if (status === 'done' && extra.code !== 'cheque' && !extra.ai && options.onRead && receipt.uploadedByUserId) {
         void Promise.resolve(options.onRead({ receiptId, organizationId: receipt.organizationId, uploaderUserId: receipt.uploadedByUserId })).catch(() => undefined);
       }
       return status;

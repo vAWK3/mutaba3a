@@ -1,3 +1,8 @@
+## 2026-12-26 - An emailed cheque no longer says a receipt was read (MUT-2650)
+- Why: the file is filed as a cheque and its receipt row removed, so the notice opened "Receipt deleted".
+- Changed: no "Receipts read" notice or bell row for a file that became a cheque.
+- Files: server/src/receipts/reading/reader.ts and its test.
+
 ## 2026-12-26 - A Malafat firm's printed name, type and number are the creator's to change (MUT-2647)
 - Why: saving tax details copied them onto the firm's invoicing details from any partner, which the business details route refuses (ADR-798).
 - Changed: `PUT /v1/profiles/{id}/tax-identity` on a Malafat-managed firm answers 409 `MANAGED_IN_MALAFAT` to another owner who changes the legal name, business type or a printed number. API 1.636.0-mut2647.
