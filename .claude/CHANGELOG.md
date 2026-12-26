@@ -4,8 +4,18 @@
 - Mirror: removes only rows MTB3A put there; reports `kept` and `unsure`. New table `business_teams` (migration `20261226140000_bar46_business_teams`, additive).
 - Mirror, owners: ready to read `firmOwnerUserId` (MUT-2651), though firms nobody created are not mirrored yet. A business the mirror can't copy because its owner changed or linked their account is counted (`ownerChanged`, `ownerLinked`), listed (`ownerStuck`) and alerted (`team_mirror_owner_changed`).
 - Added: `team:copy-back` (dry run by default), `TEAM_ACCESS` (a removed person is refused within a minute, on every kind of session), `POST /v1/team/invites/{id}/accept`, Terraform variables `team_confirm`, `identity_return_url`, `team_profile_list`, `team_access`.
-- API 1.630.0-bar46. Analytics 2.298.0 `team_invite_accepted` (API only). No switch is on. No screen, no QA flow. Steps in `before-release.md`.
+- API 1.631.0-bar46. Analytics 2.299.0 `team_invite_accepted` (API only). No switch is on. No screen, no QA flow. Steps in `before-release.md`.
 - Files: server/src/{identity/**,scripts/team-backfill/**,routes/{team-confirm,team-reconcile,identity-sign-in}.ts,repositories/**,app.ts,config.ts,index.ts,firm.ts}, server/infrastructure/terraform/**.
+
+## 2026-12-26 - `matters_opened` names its chip in snake_case (MUT-2658)
+- Why: the contract listed `to-collect`, which its own rule refuses, and two tests were red on main.
+- Changed: the value is `to_collect` in events.json (2.298.0) and in what the portal sends; the address keeps `to-collect`. `matter_created` and `matters_opened` added to the reviewed event list. The phone still sends `to-collect`.
+- Files: docs/analytics/events.json, src/hosted/pages/views/MattersPage.tsx and its test, scripts/__tests__/analytics-taxonomy.test.ts.
+
+## 2026-12-26 - An accountant reads a client's matters, without the Malafat link (MUT-2657)
+- Why: `GET /v1/matters` (MUT-2612) answered an accountant but was on no reviewed allowlist. Everything it shows they already read as projects, summaries, payments and receipted expenses; the one new thing was the link into the firm's Malafat.
+- Changed: the route is on the accountant allowlist; `url` is null for an accountant. API 1.630.0-mut2657. The tenant isolation fixture now holds a matter and a matter link, so three matter probes prove something (they were red).
+- Files: server/src/{routes/matters.ts,app.ts}, server/src/__tests__/{routes-matters-accountant,accountant-route-matrix}.test.ts, server/src/repositories/__tests__/tenant-isolation-{world,papers}.ts, server/openapi/openapi.yaml.
 
 ## 2026-12-26 - The Business page as four illustrated panels, Conversation in the top bar (MUT-2617, ADR-794)
 - Why: Basel picked design A: group the page, say each card's state, and put Conversation beside the bell.
@@ -18374,3 +18384,8 @@ Why: epic MUT-1884 (Tax Authority approvals) is Basel's top priority. What: `doc
 - Files: `server/src/bank-statements/{statement-schedule,schedule-load}.ts`, `routes/{bank-statements,payment-accounts,profile-home}.ts`, `home/{payload,context}.ts`, `repositories/{ports,prisma,memory,prisma-records-export}.ts`, `auth/{store-guard,middleware}.ts`, `app.ts`, `app-shell.ts`, `schemas.ts`, `serializers.ts`, `src/hosted/local/migrations/index.ts`, generated `openapi.yaml` and `schema.d.ts`.
 - Tests: `statement-schedule.test.ts` (day 5 due, day 6 late, three uploads in one evening count once, two uploads in one month default, two months learned, ring medians, zones, month and year ends), `routes-statement-schedule.test.ts`, store contract (memory and Prisma on a scratch database), local-mode migration 41 to 42, format fingerprint.
 - Not done (own tickets): the Add lane and the day control (MUT-2090), the phone (MUT-2164).
+
+## 2026-12-26 - QA seeds that make a firm name its owner (MUT-2660)
+- Why: since MUT-2651 the operator refuses a firm without `ownerEmail`, and two QA paths still sent none.
+- Changed: `qa/support/firmOwner.ts` makes the owner account; `qa/support/malafat.ts` and the `summaries` and `malafat-money-api` specs use it. The phone repo's `qa-malafat-firm.sh` names the QA account.
+- Files: qa/support/{firmOwner,malafat}.ts, qa/specs/portal-selfservice/{summaries,malafat-money-api}.spec.ts.

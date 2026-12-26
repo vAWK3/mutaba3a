@@ -587,8 +587,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.296.0': 'd52b18596df5ae87a8383989fc5ca520463d7cb77a63c7fc59d3f193938779b3',
   // MUT-2617: accountant_thread_opened and _started gain place topbar (the portal's top-bar Conversation button).
   '2.297.0': '25b805f6bae7fbabeefe040311145e0276d68d15e9870e6733aa152c0d0f382f',
+  // MUT-2658: matters_opened.filter says to_collect (it was to-collect, which no contract value may be). The phone's fixture and matter_rules.dart follow (MUT-2613's ticket).
+  '2.298.0': '7119c8ff107570361dfd5f3b55aac1c445e573e43751e2a1d4c4e28f4b60aedb',
   // BAR-46: serverEvents team_invite_accepted (no properties); no client sends it.
-  '2.298.0': '52821166ff8cfa64a2e3909ed5a3fc9058f59b0d16123c5455562b6bb1981576',
+  '2.299.0': 'd5aef8cca7c38234934f20aaee251708546a366f9eb7c27ff1d8815f3b96bb2a',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1041,6 +1043,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       expense_event_created: ['portal', 'ios', 'android'],
       expense_event_viewed: ['portal', 'ios', 'android'],
       expense_event_entry_marked: ['portal', 'ios', 'android'],
+      // MUT-2612 (contract 2.296.0): matters. The phone's fixture must carry the same bytes.
+      matter_created: ['portal', 'ios', 'android'],
+      matters_opened: ['portal', 'ios', 'android'],
       bill_created: ['portal', 'ios', 'android'],
       // MUT-2415 (contract 2.245.0, epic MUT-2343): a bill changed or deleted, and the Tax Authority connection.
       bill_edited: ['portal', 'ios', 'android'],

@@ -3,6 +3,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ORG_A, emptyProfileRoutes, me, ok, profile, renderPortal, stubApi } from '../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
+import contract from '../../../../../docs/analytics/events.json';
+
+const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn() }));
+vi.mock('../../../analytics/portalAnalytics', async (original) => ({ ...(await original<typeof import('../../../analytics/portalAnalytics')>()), trackPortal }));
 
 /** MUT-2612 (ADR-793): Matters have their own page, apart from Projects. */
 
@@ -16,6 +20,7 @@ const matter = (id: string, name: string, extra: Record<string, unknown> = {}) =
 const EMPTY = ok({ items: [], nextCursor: null });
 
 beforeEach(() => {
+  trackPortal.mockClear();
   localStorage.clear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
 });
@@ -79,6 +84,17 @@ describe('Matters', () => {
     const list = await screen.findByRole('listbox');
     expect(within(list).getByRole('group', { name: 'Matters' })).toHaveTextContent('Second branch lease');
     expect(within(list).getByRole('group', { name: 'Projects' })).toHaveTextContent('Office move');
+  });
+
+  it.each([
+    ['', 'all'],
+    ['?filter=to-collect', 'to_collect'],
+    ['?filter=waiting', 'waiting'],
+  ])('reports the chip with a value the analytics contract lists (%s)', async (search, filter) => {
+    portal(`/p/${ORG_A}/matters${search}`);
+    await screen.findByRole('table', { name: 'Matters' });
+    expect(trackPortal).toHaveBeenCalledWith('matters_opened', { filter });
+    expect(contract.events.matters_opened.properties.filter.values).toContain(filter);
   });
 
   it('keeps matters out of Projects', async () => {

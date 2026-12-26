@@ -21,13 +21,13 @@ export function matterRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Matters'],
       summary: 'Malafat matters with their fee, collected, to collect and expenses',
       description:
-        'MUT-2612 (ADR-793). Every matter of the profile (active and archived) with its figures per currency, never summed. `state` null = this profile has no matters and the list is empty. `url` opens the matter in Malafat: only while connected, on a matter Malafat has, once Malafat sent its address. Since 1.628.0-mut2612.',
+        'MUT-2612 (ADR-793). Every matter of the profile (active and archived) with its figures per currency, never summed. `state` null = this profile has no matters and the list is empty. `url` opens the matter in Malafat: only for a member, while connected, on a matter Malafat has, once Malafat sent its address. An accountant reads the list under their grant (expenses as they see them elsewhere) with `url` null. Since 1.628.0-mut2612.',
       security: PERSON_ONLY,
       middleware: [requireScope('projects:read'), requireScope('summaries:read'), requireScope('expenses:read')] as const,
       responses: { 200: { description: 'The matters', content: { 'application/json': { schema: MatterListSchema } } }, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = sessionAuth(c);
+      const { organization, access } = sessionAuth(c);
       const now = c.get('now')();
       const today = todayFor(organization, now);
       const malafat = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
@@ -35,7 +35,8 @@ export function matterRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (!view) return c.json({ asOf: today, state: null, disconnectedOn: null, items: [] }, 200);
       const posting = lazyPostingOf(c, store);
       await postDueItems(posting.store, organization, today, now, posting.actor);
-      const template = view.state === 'CONNECTED' ? await store.integrations.matterLinkOf(organization.id, 'MALAFAT') : null;
+      // MUT-2657: the link opens the firm's own Malafat, so an accountant (outside the firm) is never handed it.
+      const template = view.state === 'CONNECTED' && access === 'member' ? await store.integrations.matterLinkOf(organization.id, 'MALAFAT') : null;
       const rows = await listMatters(store, organization, today);
       return c.json(
         {
