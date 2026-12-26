@@ -1,4 +1,24 @@
 {
+  "0.26.0": {
+    "en": [
+      "Law offices on Malafat: matters have their own page, apart from Projects.",
+      "Business: a new page that brings your business's details together.",
+      "Team: members and invitations are on one page.",
+      "Notifications name the amount and who it was with, and you can mark all as read.",
+      "Income: the table starts with the total of what you filter or search.",
+      "Settings: Plan opens your subscription, and Connected apps shows what is connected to each business.",
+      "Improvements and fixes."
+    ],
+    "ar": [
+      "لمكاتب المحاماة على Malafat: للملفات صفحة خاصة بها، مستقلة عن المشاريع.",
+      "المصلحة: صفحة جديدة تجمع بيانات مصلحتك في مكان واحد.",
+      "الفريق: الأعضاء والدعوات في صفحة واحدة.",
+      "الإشعارات تذكر المبلغ والطرف الآخر، ويمكنك تعليم الكل كمقروء.",
+      "الدخل: يبدأ الجدول بمجموع ما تعرضه التصفية والبحث.",
+      "الإعدادات: «الاشتراك» يفتح اشتراكك، و«التطبيقات المرتبطة» تعرض ما يرتبط بكل مصلحة.",
+      "تحسينات وإصلاحات."
+    ]
+  },
   "0.25.0": {
     "en": [
       "New sidebar: every page in one place, and + to create anything new.",
