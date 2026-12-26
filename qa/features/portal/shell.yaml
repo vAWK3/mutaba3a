@@ -54,7 +54,7 @@ features:
       - Press ✦ again and choose Currency exchange
     expect:
       - The corner is a menu button; the URL gains ?special=1 and no /special page exists
-      - The menu's rows are Reports first, then Currency exchange and Groups, each a name only (MUT-1935: under the Add tiles)
+      - The menu's rows are Reports first, then Currency exchange and Events, each a name only (MUT-1935: under the Add tiles)
       - Escape closes the menu and focus is back on the corner
       - Currency exchange opens at /conversions, titled Currency exchange, with no pill item lit
   - id: bell
