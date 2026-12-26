@@ -1,0 +1,47 @@
+{
+  "id": "your-clients-books",
+  "surfaces": [
+    "phone"
+  ],
+  "features": [
+    "client-books"
+  ],
+  "title": {
+    "ar": "دفاتر عملائك",
+    "en": "Your clients' books",
+    "he": "ספרי הלקוחות שלכם"
+  },
+  "lead": {
+    "ar": "تابع ما ينتظرك لدى عملائك وافتح دفاتر كل عميل.",
+    "en": "See what waits for you across your clients and open each client's books.",
+    "he": "ראו מה ממתין לכם אצל הלקוחות ופתחו את הספרים של כל לקוח."
+  },
+  "steps": [
+    {
+      "text": {
+        "ar": "في «الرئيسية» اضغط سطرًا مما ينتظرك لمعالجته.",
+        "en": "In Home, press a row of what waits for you to deal with it.",
+        "he": "ב«ראשי» לחצו על שורה שממתינה לכם כדי לטפל בה."
+      }
+    },
+    {
+      "text": {
+        "ar": "افتح «العملاء» من الشريط السفلي.",
+        "en": "Open Clients on the bottom bar.",
+        "he": "פתחו את «לקוחות» בסרגל התחתון."
+      }
+    },
+    {
+      "text": {
+        "ar": "اضغط اسم العميل لفتح دفاتره.",
+        "en": "Press a client's name to open their books.",
+        "he": "לחצו על שם הלקוח כדי לפתוח את הספרים שלו."
+      }
+    }
+  ],
+  "note": {
+    "ar": "دفاتر العميل للقراءة فقط.",
+    "en": "A client's books are read-only.",
+    "he": "הספרים של לקוח הם לקריאה בלבד."
+  }
+}

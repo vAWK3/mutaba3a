@@ -183,7 +183,7 @@ const INCOME_INVOICE_OPERATIONS = [
 ];
 
 /** MUT-1456 (ADR-475): bring back, delete and entries are a person's; PATCH and archive stay open to the key too. */
-const PROJECT_PERSON_OPERATIONS = ['POST /v1/projects/{projectId}/unarchive', 'DELETE /v1/projects/{projectId}', 'POST /v1/projects/{projectId}/entries', 'DELETE /v1/projects/{projectId}/entries'];
+const PROJECT_PERSON_OPERATIONS = ['POST /v1/projects/{projectId}/unarchive', 'DELETE /v1/projects/{projectId}', 'POST /v1/projects/{projectId}/entries', 'DELETE /v1/projects/{projectId}/entries', 'GET /v1/matters'];
 const CONVERSION_OPERATIONS = ['POST /v1/conversions', 'GET /v1/conversions', 'GET /v1/conversions/{conversionId}', 'PATCH /v1/conversions/{conversionId}', 'DELETE /v1/conversions/{conversionId}'];
 /** MUT-308 (ADR-360): a firm's bills and bill payments — sessions and device sessions only (PERSON), never a key or Malafat. */
 const BILL_OPERATIONS = [
@@ -1021,6 +1021,8 @@ const SESSION_OPERATIONS = [
   'GET /v1/payments/{paymentId}',
   'GET /v1/projects',
   'GET /v1/projects/{projectId}',
+  // MUT-2612: Malafat's matters with their money.
+  'GET /v1/matters',
   'GET /v1/receivables',
   'GET /v1/receivables/{receivableId}',
   'GET /v1/receivables/{receivableId}/credits',

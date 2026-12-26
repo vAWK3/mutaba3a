@@ -225,7 +225,7 @@ describe('every route sits inside the matrix', () => {
     // MUT-2547: Unassigned and its count make 153.
     // MUT-2545: the quotes page, a quote's rounds and an unsent quote make 156.
     // MUT-2400: the accountant's custom document types (GET /v1/business-papers/types; dark here, 404) make 157.
-    expect(SESSION_READS.length).toBe(157);
+    expect(SESSION_READS.length).toBe(158);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {
@@ -380,6 +380,8 @@ describe('the escape hatch', () => {
       'routes/customers.ts',
       // MUT-664: GET /v1/customer-balances.
       'routes/customers.ts',
+      // MUT-2612: GET /v1/matters bills what is due, as the summaries do.
+      'routes/matters.ts',
       // MUT-1452: POST /v1/close bills what is due before it closes the month.
       'routes/month-close.ts',
       // MUT-718: a person's allocation-engine write (create, allocate, correct) bills due items first, as SYSTEM, as a session read does.
@@ -418,6 +420,7 @@ describe('lazy posting during a session read is a system act (ADR-037 decision 8
     ['GET /v1/customers/{customerId}/statement', (f) => `/v1/customers/${f.customer.id}/statement?currency=ILS`, { installment: 1, charge: 1 }],
     ['GET /v1/customer-balances', () => '/v1/customer-balances', { installment: 1, charge: 1 }],
     ['GET /v1/summaries/projects/{projectId}', (f) => `/v1/summaries/projects/${f.project.id}`, { installment: 1, charge: 1 }],
+    ['GET /v1/matters', () => '/v1/matters', { installment: 1, charge: 1 }],
     ['GET /v1/receivables', () => '/v1/receivables', { installment: 1, charge: 1 }],
     ['GET /v1/agreements', () => '/v1/agreements', { installment: 1, charge: 1 }],
     ['GET /v1/agreements/{agreementId}', (f) => `/v1/agreements/${f.agreement.id}`, { installment: 1, charge: 1 }],

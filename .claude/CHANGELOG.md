@@ -1,15 +1,31 @@
-## 2026-12-26 - The Business page as four illustrated panels, Conversation in the top bar (MUT-2617, ADR-792)
+## 2026-12-26 - The Business page as four illustrated panels, Conversation in the top bar (MUT-2617, ADR-794)
 - Why: Basel picked design A: group the page, say each card's state, and put Conversation beside the bell.
 - Changed: People, The business, Issuing and Data panels with a state line per card; Business details is part of Details (tax details, ways to pay); the owners are on the Team page; old addresses (`…/business`, `…/owners`) redirect; Conversation is a top-bar button for a business's owners, and the row is gone from the page.
-- API 1.627.0-mut2617: `GET /v1/business-summary` (people only, each part behind its card's rule). No migration, no flag. Analytics 2.296.0: place `topbar`. The phone app is unchanged.
+- API 1.629.0-mut2617: `GET /v1/business-summary` (people only, each part behind its card's rule). No migration, no flag. Analytics 2.297.0: place `topbar`. The phone app is unchanged.
 - QA `portal.navigation.business`, `portal.profile.*owners*` updated, not run.
 - Files: server/src/{business-summary/**,routes/business-summary.ts}, src/hosted/{pages/business/**,conversations/**,pages/members/MembersPage.tsx,pages/profile/**,shell/**,i18n/*.json}, assets/illustrations/**.
+
+## 2026-12-26 - A guide for every main page on the phone (MUT-2608)
+- Why: the "?" is on every main page of the phone, and none may open an empty sheet.
+- Changed: help features `business`, `goals`, `events`; phone-only guides `your-business-page`, `save-for-a-goal`, `what-an-event-costs`, `your-customers`, `your-clients-books` (ar, en, he). A phone-only guide may ship without pictures; the portal drawer and help page skip a missing one. Analytics 2.296.0 adds the ids.
+- Needs illustrations: business page, goals, events, client books.
+
+## 2026-12-26 - Every firm has one owner (MUT-2651, ADR-792)
+- Why: firms made by an operator or Malafat had no owner, so nobody could be told apart from the other partners.
+- Changed: `firmOwnerUserId`, kept by a database trigger; operator creation needs an owner; `npm run owners:assign` (dry run by default) names one on older firms. API 1.627.0-mut2651: `ownerEmail` on admin create, `firmOwnerUserId` on admin organizations, `keptOnAccountClose` on profiles.
+- Migration `20261226000000_mut2651_firm_owner` (additive). The script has not run anywhere but a local test database.
+- Files: server/{prisma,src/{firm-owner.ts,co-owners.ts,routes/admin*,repositories/**,scripts/{assign-firm-owners,provision}.ts}}, src/hosted/data/closeAccount.ts, docs
+
+## 2026-12-26 - The 7-day reminder arrives in Monday's support mail (MUT-2621)
+- Why: Basel, 2026-12-26: "reminder in Monday's mail".
+- Changed: `support/weekly.ts` adds `keptOff` to the mail; `support-weekly` shows one panel per feature off for everyone for 7 days or more, under the numbers, in the operator's language. `MailBody.sections` may have no link and may follow `details` (`sectionsLast`). Per-feature "off for one person is refused" tests added for the 12 features that had none; no gate needed a change.
+- Files: server/src/{operator/kept-off,support/weekly,routes/support-sweep,app}.ts, server/src/email/{ports,templates/layout,templates/support-copy}.ts
 
 ## 2026-12-26 - One list of a person's features, off per person with why, and kept-off records (MUT-2621)
 - Why: Basel, 2026-12-25: features are on by default, can be turned off for one person, and what is left off reminds after 7 days.
 - Changed: `FEATURE_REGISTRY` (server/src/features.ts) says what each name is; a `<feature>_off` row turns a feature off for one person and every gate reads it (the old `invoice_inbox_off` / `agent_access_off` rows already had this shape). The operator list shows whether each is really on and why, and asks a reason both ways. No data is deleted.
 - API 1.626.0-mut2621: `PUT /v1/operator/accounts/{userId}/features/{feature}/state {on, reason}` replaces the operator PUT/DELETE pair (the admin-token routes stay); the account view adds `featureStates`. Migration `20261226100000_mut2621_feature_off_reason` (nullable `reason`). No switch value changed.
-- Not done: nothing sends the 7-day reminder yet (`operator/kept-off.ts` computes what is due); where it goes is Basel's choice. QA `portal-selfservice.operator.feature-switches` written, not run.
+- The 7-day reminder's sending came after (entry above). QA `portal-selfservice.operator.feature-switches` written, not run.
 
 ## 2026-12-25 - The bell says what happened with the money, with Mark all read (MUT-2619, ADR-790)
 - Why: the bell was a column of identical "Receipts read" rows.
@@ -17,6 +33,11 @@
 - Amounts are worked out per reader when the list is read, never stored, never in a push. API 1.625.0-mut2619: additive `money`, `count` on receipt rows, `money_received`, `POST /v1/me/notifications/read-all`. No migration, no flag. Analytics 2.295.0 `bell_marked_all_read`.
 - QA `portal.notifications.money-titles` written, not run.
 - Files: server/src/{notifications/**,routes/notifications.ts,repositories/**,auth/store-guard.ts,receipts/bell-target.ts}, src/hosted/{notifications/**,shell/NotificationBell.tsx,i18n/*.json}, docs/**, qa/**.
+
+## Unreleased: Matters apart from Projects (MUT-2612, ADR-793)
+
+- Server (API 1.628.0-mut2612, migration `20261226010000_mut2612_project_is_matter`, safe to run twice): `Project.isMatter`, `GET /v1/matters`, `/v1/me` `profiles[].matters`, `PUT /v1/integration/matter-link`, search group `matters`. Only a matter is announced to Malafat.
+- Portal: a Matters page and place, matters out of Projects, "Matter or project" in the pickers, a Matters tab on a linked customer.
 
 ## 2026-12-25 - Makhzan's plans are on sale from today, not 1 March 2027 (MUT-2571, BAR-207)
 - Why: Basel, 2026-12-25: sell immediately. The March day was a holding date while the prices could still change.

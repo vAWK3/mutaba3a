@@ -189,7 +189,7 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | personal-hidden (P) | Personal expenses hidden | تم إخفاء المصاريف الشخصية | הוצאות אישיות הוסתרו | common | - | none: product word | - | - | The toast after hiding, with Undo (MUT-2121). |
 | account (P) | Account | الحساب | חשבון | common | - | none: product word | - | - | The person's sign-in only. A bank account is bank-account. |
 | business | Business | مصلحة | עסק | common | - | none: gov.il ar uses صاحب مصلحة | ar: العمل, منشأة, نشاط تجاري, مكتب (as any business) · en: Company (as any business) | he: משרד, חברה, פירמה | Any business. Firm stays a plan name. Company is a legal form (company). |
-| matter | Matter | الملف | עניין | common | - | none: MUT-1051 | he: תיק | ar: القضية, ملف قضائي | Until projects_v2 ships. Then project replaces it. |
+| matter | Matter | الملف | עניין | common | - | none: MUT-1051 | he: תיק | ar: القضية, ملف قضائي | Malafat's matters only (ADR-793, MUT-2612), and only on a profile connected to Malafat. A person's own is a project. With projects_v2 off the older screens say matter too. |
 | project | Project | مشروع | פרויקט | common | - | none: MUT-1462 | - | - | Behind the projects_v2 flag. |
 | group (P) | Group | مجموعة | קבוצה | common | - | none: product word | - | he: אשכול, גוש |  |
 | event (P) | Event | مناسبة | אירוע | common | - | none: MUT-2470 | - | - | MUT-2470 (Basel 2026-12-24: Event, not Trip). Replaces group (expense groups) when MUT-2472/MUT-2473 ship. ar and he approved by Basel, 2026-12-24; مناسبة is the word now. |

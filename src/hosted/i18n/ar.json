@@ -29,6 +29,31 @@
     "loadingSlow": "ما زلنا نحمّل…"
   },
   "hosted": {
+    "mattersPage": {
+      "title": "الملفات",
+      "new": "ملف جديد",
+      "add": "إضافة",
+      "rename": "إعادة تسمية",
+      "empty": "لا ملفات بعد",
+      "monthly": "شهريًا",
+      "notYet": "ليس في Malafat بعد",
+      "notInMalafat": "ليس في Malafat",
+      "disconnected": "فُصل Malafat في {date}",
+      "open": "فتح في Malafat",
+      "either": "ملف أو مشروع",
+      "picked": "الملف: {name}",
+      "pickedProject": "المشروع: {name}",
+      "addExpense": "إضافة مصروف",
+      "nameTaken": "يوجد ملف بهذا الاسم",
+      "columns": {
+        "matter": "الملف",
+        "customer": "الزبون",
+        "fee": "الأتعاب",
+        "collected": "محصَّل",
+        "toCollect": "للتحصيل",
+        "expenses": "المصاريف"
+      }
+    },
     "docRequests": {
       "tab": "المستندات",
       "ask": "طلب مستندات",
@@ -10991,6 +11016,7 @@
       "allocation": { "name": "رقم التخصيص" },
       "exchange": { "name": "صرف العملات" },
       "groups": { "name": "المجموعات" },
+      "matters": { "name": "الملفات" },
       "projects": { "name": "المشاريع" },
       "events": { "name": "المناسبات" }
     },
@@ -11471,7 +11497,10 @@
         "customer-drawer": "الزبون",
         "issue-document": "إصدار مستند",
         "bill-payment": "الفاتورة",
-        "settings": "الإعدادات"
+        "settings": "الإعدادات",
+        "business": "المصلحة",
+        "goals": "الأهداف",
+        "events": "المناسبات"
       }
     },
     "search": {
@@ -11499,6 +11528,7 @@
         "year": "سنتك",
         "reports": "التقارير",
         "budget": "الموازنة",
+        "matters": "الملفات",
         "projects": "المشاريع",
         "events": "المناسبات",
         "business": "المصلحة",

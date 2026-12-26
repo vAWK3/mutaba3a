@@ -1,0 +1,28 @@
+app: portal
+area: matters
+title: Malafat matters, apart from projects
+tier: secondary
+# MUT-2612 (ADR-793). Written, never run.
+paths:
+  - src/hosted/pages/views/MattersPage.tsx
+  - src/hosted/pages/views/ClientOfficeMatters.tsx
+  - src/hosted/components/MatterDrawerForm.tsx
+  - src/hosted/data/matters.ts
+  - server/src/matters/**
+  - server/src/routes/matters.ts
+features:
+  - id: own-place
+    title: Matters have their own page with fee, collected, to collect and expenses, and are absent from Projects
+    tier: secondary
+    tickets: [MUT-2612]
+    manual: true
+    steps:
+      - Open Matters on a business connected to Malafat
+      - Choose New matter, type a name, pick a customer and Add
+      - Open the matter and choose Add expense
+      - Open Projects
+    expect:
+      - Each matter shows its fee, collected, to collect and expenses per currency
+      - The new matter says Not in Malafat yet
+      - The expense is listed on the matter
+      - The matter is not in Projects

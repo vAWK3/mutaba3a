@@ -17,8 +17,8 @@ export interface LocalizedText {
 
 export interface GuideStep {
   text: LocalizedText;
-  /** A scene name from `assets/illustrations/source/` (the plain name; the `-rtl` drawing is picked by direction). */
-  scene: string;
+  /** A scene name from `assets/illustrations/source/` (the plain name; the `-rtl` drawing is picked by direction). Left out only by a phone-only guide whose picture is not drawn (MUT-2608). */
+  scene?: string;
 }
 
 export interface GuideSource {
@@ -37,7 +37,8 @@ export interface Guide {
   features?: HelpFeature[];
   title: LocalizedText;
   lead: LocalizedText;
-  hero: string;
+  /** Left out only by a phone-only guide whose picture is not drawn (MUT-2608). */
+  hero?: string;
   steps: GuideStep[];
   note?: LocalizedText;
   /** What to do when it goes wrong: one or two lines, shown after the note. */

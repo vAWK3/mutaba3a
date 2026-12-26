@@ -23,6 +23,8 @@ import { OfficeWriterLine } from '../../components/OfficeWriterLine';
 import { DocumentsList } from './DocumentsList';
 import { ClientMatters, MatterDrawer } from './ClientMatters';
 import { ClientProjects } from './ClientProjects';
+import { ClientOfficeMatters } from './ClientOfficeMatters';
+import { onlyProjects } from '../../data/matters';
 import { ProjectDrawer } from '../../components/ProjectDrawer';
 import { customerProjectRows } from '../../data/projects';
 import { usePortalNav, useProjectsV2 } from '../../session/features';
@@ -50,7 +52,7 @@ interface ClientDetailPageProps {
   setSearch: (next: ClientDetailSearch) => void;
 }
 
-const CLIENT_TAB_ORDER: readonly ClientTab[] = ['ledger', 'documents', 'matters', 'details'];
+const CLIENT_TAB_ORDER: readonly ClientTab[] = ['ledger', 'documents', 'malafat', 'matters', 'details'];
 
 export function ClientDetailPage({ customerId, search, setSearch }: ClientDetailPageProps) {
   const profile = useProfile();
@@ -64,9 +66,12 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
   const projectsOn = useProjectsV2();
   const showMatters = projectsOn || hasMatterMoney(summary.data);
   const matterDirectory = useProjectDirectory(profile.id, projectsOn ? undefined : customerId, projectsOn ? 'all' : undefined);
-  const projectRows = useMemo(() => (matterDirectory.data ? customerProjectRows([...matterDirectory.data.values()], customerId, summary.data) : []), [matterDirectory.data, customerId, summary.data]);
+  const projectRows = useMemo(() => (matterDirectory.data ? customerProjectRows(onlyProjects([...matterDirectory.data.values()]), customerId, summary.data) : []), [matterDirectory.data, customerId, summary.data]);
   const matterRows = useMemo(() => (summary.data && matterDirectory.data ? matterMoneyRows(summary.data, matterDirectory.data) : []), [summary.data, matterDirectory.data]);
-  const tab: ClientTab = search.tab === 'matters' && !showMatters ? 'ledger' : (search.tab ?? 'ledger');
+  // MUT-2612 (ADR-793): Matters beside Projects, only for a customer Malafat has, or one with a matter waiting for it
+  const showOfficeMatters = projectsOn && Boolean(profile.matters) && (customer.data?.externalReference?.provider === 'MALAFAT' || [...(matterDirectory.data?.values() ?? [])].some((p) => p.isMatter && p.customerId === customerId));
+  const hidden = (value: ClientTab) => (value === 'matters' && !showMatters) || (value === 'malafat' && !showOfficeMatters);
+  const tab: ClientTab = search.tab && !hidden(search.tab) ? search.tab : 'ledger';
   const currencies = (summary.data?.currencies ?? []).map((b) => b.currency as Currency);
   // MUT-1025: the currencies something is owed in; Record payment (several entries) shows only when there is one.
   const owedCurrencies = (summary.data?.currencies ?? []).filter((b) => typeof b.outstanding === 'string' && !isZeroDecimal(b.outstanding)).map((b) => b.currency as Currency);
@@ -149,7 +154,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
           )}
           <SegmentedTabs<ClientTab>
             className="hp-tabs"
-            options={CLIENT_TAB_ORDER.filter((value) => value !== 'matters' || showMatters).map((value) => ({ value, label: t(`hosted.client.tabs.${value}`) }))}
+            options={CLIENT_TAB_ORDER.filter((value) => !hidden(value)).map((value) => ({ value, label: t(value === 'malafat' ? 'hosted.mattersPage.title' : `hosted.client.tabs.${value}`) }))}
             value={tab}
             onChange={(next) => setSearch({ tab: next === 'ledger' ? undefined : next })}
           />
@@ -209,6 +214,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
               <DocumentsList fixedCustomerId={customerId} filters={{ kind: search.kind }} setFilters={(f) => setSearch({ tab, kind: f.kind })} />
             </>
           )}
+          {tab === 'malafat' && <ClientOfficeMatters profileId={profile.id} customerId={customerId} />}
           {tab === 'matters' && projectsOn && <ClientProjects rows={projectRows} profileId={profile.id} onNew={writable && canAddClient(profile, writable) ? () => setSearch({ ...rest, tab, newProject: true }) : undefined} />}
           {tab === 'matters' && projectsOn && newProjectOpen && writable && (
             <ProjectDrawer profileId={profile.id} customerId={customerId} onClose={() => setSearch({ ...rest, tab })} onSaved={() => setSearch({ ...rest, tab })} />

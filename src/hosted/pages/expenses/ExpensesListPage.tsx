@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useMattersOn } from '../../session/mattersOn';
 import { useQuery } from '@tanstack/react-query';
 import { SearchInput } from '../../../components/filters/SearchInput';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
@@ -51,6 +52,7 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
   const profile = useProfile();
   const me = useMe();
   const { t } = useLanguage();
+  const mattersOn = useMattersOn();
   const { writable: ungated } = useWriteGate();
   const writable = ungated && profile.access.expenses === 'read-write';
   const canWriteBills = billsWritable(profile, ungated);
@@ -121,7 +123,7 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
         <PickFilter label={t('hosted.moneyPages.category')} value={filters.categoryId} options={categoriesById} onChange={(categoryId) => change({ categoryId })} />
         <DateFilter label={t('hosted.filters.from')} value={filters.from} onChange={(from) => change({ from })} />
         <DateFilter label={t('hosted.filters.to')} value={filters.to} onChange={(to) => change({ to })} />
-        {(filters.projectId || (state !== 'to-pay' && (projects.data?.size ?? 0) > 0)) && <PickFilter label={t('hosted.moneyPages.project')} value={filters.projectId} options={projects.data} onChange={(projectId) => change({ projectId })} />}
+        {(filters.projectId || (state !== 'to-pay' && (projects.data?.size ?? 0) > 0)) && <PickFilter label={t(mattersOn ? 'hosted.mattersPage.either' : 'hosted.moneyPages.project')} value={filters.projectId} options={projects.data} onChange={(projectId) => change({ projectId })} />}
         {/* Only a link sets the customer: shown so the person sees why the list is short, and can clear it. */}
         {filters.customerId && <ClientFilter value={filters.customerId} options={customers.data} onChange={(customerId) => change({ customerId })} />}
         {(filters.currency || manyCurrencies) && <CurrencyFilter value={filters.currency} onChange={(currency) => change({ currency })} />}

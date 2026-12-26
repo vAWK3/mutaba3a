@@ -51,8 +51,8 @@ export interface HelpSource {
 /** What a how-to page adds: the guide's hero and ordered steps, its note and what to do when stuck (MUT-678). */
 export interface HelpHowTo {
   /** Guide scene names (`guide-tax-hero`, `guide-tax-1`): decoration, drawn per direction. */
-  hero: string;
-  steps: Array<{ text: HelpText; scene: string }>;
+  hero?: string;
+  steps: Array<{ text: HelpText; scene?: string }>;
   note?: HelpText;
   ifStuck?: HelpText;
   /** `on-request`: the page says the feature is available on request (invoicing is per-account until MUT-736). */

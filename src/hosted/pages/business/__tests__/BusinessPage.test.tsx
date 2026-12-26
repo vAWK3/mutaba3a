@@ -128,6 +128,16 @@ describe('what each role sees', () => {
   });
 });
 
+describe('the panels’ one movement', () => {
+  it('rises on the first visit only', async () => {
+    const first = portal(`/p/${ORG_A}/business`);
+    expect((await page()).querySelector('.hp-rooms')).toHaveClass('hp-rooms--rise');
+    first.unmount();
+    portal(`/p/${ORG_A}/business`);
+    expect((await page()).querySelector('.hp-rooms')).not.toHaveClass('hp-rooms--rise');
+  });
+});
+
 describe('the old addresses', () => {
   it('Business details opens Details, keeping its search', async () => {
     const { router } = portal(`/p/${ORG_A}/profiles/${ORG_A}/business?entry=business`);
@@ -176,6 +186,24 @@ describe('Conversation in the top bar', () => {
     portal(`/p/${ORG_A}/business`, person([bookkeeper]), oneStartable);
     await page();
     expect(screen.queryByRole('button', { name: /^Conversation/ })).toBeNull();
+  });
+
+  it('opens the conversation over the page it is on', async () => {
+    const { user, router } = portal(`/p/${ORG_A}/business`, person([studio]), threads({ threads: [{ id: 't1', accountantUserId: 'a1', displayName: 'Sami', lastMessage: null, unread: 0 }] }));
+    await user.click(await talkButton());
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/business?thread=t1`));
+  });
+
+  it('on Reports across businesses is the one with the unread message, and nothing without one', async () => {
+    portal('/reports', person([studio], { accountantUnread: [{ profileId: ORG_A, count: 2 }] } as Partial<Me>), oneStartable);
+    expect(await talkButton()).toHaveAccessibleName('Conversation, Unread');
+  });
+
+  it('is not on Reports with nothing unread', async () => {
+    const { fetchMock } = portal('/reports', person([studio]), oneStartable);
+    await screen.findByRole('navigation', { name: 'Sections' });
+    expect(screen.queryByRole('button', { name: /^Conversation/ })).toBeNull();
+    expect(fetchMock.calls.some((c) => c.url.pathname === '/v1/threads')).toBe(false);
   });
 
   it('is no longer a row on the page', async () => {

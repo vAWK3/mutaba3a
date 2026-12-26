@@ -46,7 +46,8 @@ describe('hosted Drawer', () => {
     // MUT-2540: All places is the narrow screen's menu of pages, a sheet of the frame like the profile chip's, not a drawer.
     // MUT-2546: the search drops from the top bar over the page (a sheet on a phone), a part of the frame, not a drawer.
     // MUT-1728: ClientBookBand only asks whether a dialog is open (document.querySelector('[role="dialog"]')); reading one is not building one.
-    const QUERY_READS = /querySelector(?:All)?\(\s*(?:'[^']*'|"[^"]*"|`[^`]*`)\s*\)/g;
+    // MUT-2591: AskDocumentsDrawer finds the drawer it sits in (`closest('[role="dialog"]')`) to keep the keyboard there.
+    const QUERY_READS = /(?:querySelector(?:All)?|closest(?:<\w+>)?)\(\s*(?:'[^']*'|"[^"]*"|`[^`]*`)\s*\)/g;
     const own = files('src/hosted').filter((path) => !path.endsWith('PartnerQrOverlay.tsx') && !path.endsWith('SaveMoment.tsx') && !path.endsWith('ProfileSheet.tsx') && !path.endsWith('NotificationBell.tsx') && !path.endsWith('PortalNav.tsx') && !path.endsWith('PortalSearch.tsx') && !path.endsWith('LetterheadPreview.tsx') && !path.endsWith('RateOverridePopover.tsx') && /role=["']dialog["']|aria-modal/.test(readFileSync(path, 'utf8').replace(QUERY_READS, '')));
     expect(own).toEqual([]);
     expect(readFileSync('src/hosted/components/Drawer.tsx', 'utf8')).toMatch(/from '\.\.\/\.\.\/components\/ui\/drawer\/DrawerFrame'/);

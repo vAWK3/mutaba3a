@@ -7,6 +7,7 @@ import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { adoptionTarget, announce } from '../malafat/two-way.js';
 import { capReached, nameTaken, patchDates, projectCapacity, projectDates, projectName, projectsOff } from '../projects/rules.js';
+import { connectedForMatters, inMalafat } from '../matters/view.js';
 import { ForeignKeyViolation, InsufficientCapacity, UniqueViolation } from '../repositories/memory.js';
 import type { IntegrationProvider, JsonObject, LedgerStore, ProjectRecord, UpdateProjectPatch } from '../repositories/ports.js';
 import {
@@ -110,11 +111,22 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         const adopt = await adoptionTarget(store, organization, 'PROJECT', reference.provider, { linkTo: body.linkTo });
         if (adopt) {
           const project = (await store.projects.getById(organization.id, adopt))!;
+          // MUT-2612: a person's project never becomes Malafat's matter.
+          if (!project.isMatter) throw validationError('LINK_NOT_ALLOWED', '`linkTo` names a project, not a matter', { field: 'linkTo' });
           await sameCustomerOrConflict(project, customerId);
           const ref = await store.externalReferences.link({ organizationId: organization.id, entityType: 'PROJECT', entityId: adopt, ...reference }, now);
           await audit(c, 'project.linked', adopt, { externalReference: reference });
           return c.json(serializeProject(project, ref), 200);
         }
+      }
+
+      // MUT-2612 (ADR-793): Malafat's own are matters. A person's is one when they say so; with projects off, where
+      // their screens say "matter", it is one wherever Malafat takes it.
+      let isMatter = (auth.kind === 'apiKey' && auth.apiKey.provider === 'MALAFAT') || reference?.provider === 'MALAFAT';
+      if (!byKey && (body.isMatter === true || (body.isMatter === undefined && !v2))) {
+        const offered = customerId !== null && (await connectedForMatters(store, organization));
+        if (body.isMatter && !offered) throw validationError('MATTERS_UNAVAILABLE', 'A matter needs a customer and a profile connected to Malafat', { field: 'isMatter' });
+        isMatter = offered;
       }
 
       const name = v2 ? projectName(body.name) : body.name;
@@ -124,7 +136,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       let project: ProjectRecord;
       try {
         project = await store.projects.create(
-          { organizationId: organization.id, customerId, name, currency: body.currency ?? null, vatTreatment: body.vatTreatment ?? null, ...dates, notes: v2 ? (body.notes ?? null) : null, nameUnique: namesAreUnique(c) },
+          { organizationId: organization.id, customerId, name, isMatter, currency: body.currency ?? (isMatter ? organization.defaultCurrency : null), vatTreatment: body.vatTreatment ?? null, ...dates, notes: v2 ? (body.notes ?? null) : null, nameUnique: namesAreUnique(c) },
           now,
           reference,
           v2 ? projectCapacity : undefined,
@@ -141,8 +153,8 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 
       await audit(c, 'project.created', project.id, { customerId: project.customerId, currency: project.currency, ...(v2 ? { hasCustomer: project.customerId !== null } : {}), ...(reference ? { externalReference: reference } : {}) });
       const ref = reference ? await store.externalReferences.findByExternalId(organization.id, reference.provider, 'PROJECT', reference.externalId) : null;
-      // Malafat adds a matter under its client: a project with no customer is not one (MUT-1456).
-      if (!reference && project.customerId !== null) await announce(store, organization, 'matter.created', project, now);
+      // MUT-2612: only a matter is Malafat's to add; a project is never announced.
+      if (!reference && project.isMatter) await announce(store, organization, 'matter.created', project, now);
       return c.json(serializeProject(project, ref), 201);
     },
   );
@@ -160,14 +172,16 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 200: { description: 'A page', content: { 'application/json': { schema: ProjectPageSchema } } }, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = c.get('auth');
+      const auth = c.get('auth');
+      const { organization } = auth;
       const q = c.req.valid('query');
       const page = await store.projects.list(
         organization.id,
         {
           // MUT-1456: with PROJECTS_V2 off the list is the matters, as before projects: after a switch back, a project with
           // no customer never reaches Malafat or a client that reads customerId as always set.
-          kind: c.get('projectsV2') ? q.kind : 'matters',
+          kind: c.get('projectsV2') || q.kind === 'malafat' ? q.kind : 'matters',
+          ...(auth.kind === 'apiKey' && auth.apiKey.provider === 'MALAFAT' ? { mattersOnly: true } : {}),
           ...(q.status ? { status: q.status } : {}),
           ...(q.customerId ? { customerId: q.customerId } : {}),
           ...(q.currency ? { currency: q.currency } : {}),
@@ -215,18 +229,23 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     async (c) => {
       const { organization, kind } = c.get('auth');
       const v2 = c.get('projectsV2');
-      if (!v2 && kind !== 'apiKey') throw projectsOff();
       const body = c.req.valid('json');
+      const id = c.req.valid('param').projectId;
+      // MUT-2612: a matter not in Malafat yet is renamed here whether or not projects are on.
+      if (!v2 && kind !== 'apiKey' && !(await store.projects.getById(organization.id, id))?.isMatter) throw projectsOff();
       if (!v2 && (body.startOn !== undefined || body.endOn !== undefined || body.notes !== undefined || body.currency === null)) {
         throw validationError('PROJECTS_V2_OFF', 'startOn, endOn, notes and a null currency come with projects', { field: 'body' });
       }
-      const id = c.req.valid('param').projectId;
       const current = await mustGet(store, organization.id, id);
 
       const patch: UpdateProjectPatch = { ...patchDates(current, body) };
       let renamed = false;
       if (body.name !== undefined) {
         patch.name = v2 ? projectName(body.name) : body.name;
+        // MUT-2612: a matter Malafat has is named there.
+        if (kind !== 'apiKey' && current.isMatter && patch.name !== current.name && (await inMalafat(store, organization.id, current.id))) {
+          throw new ApiError('CONFLICT', 'This matter is renamed in Malafat', { reason: 'MATTER_IN_MALAFAT' });
+        }
         renamed = patch.name.toLowerCase() !== current.name.toLowerCase() && current.archivedAt === null;
         if (renamed) await assertNameFree(c, current.customerId, patch.name, current.id);
       }
@@ -333,9 +352,9 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 204: { description: 'Deleted' }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      if (!c.get('projectsV2')) throw projectsOff();
       const { organization } = c.get('auth');
       const project = await mustGet(store, organization.id, c.req.valid('param').projectId);
+      if (!c.get('projectsV2') && !project.isMatter) throw projectsOff();
       const counts = await store.projects.entryCounts(organization.id, project.id);
       const notEmpty = () => new ApiError('CONFLICT', 'The project has entries; take them off it or archive it', { reason: 'PROJECT_NOT_EMPTY', counts: { ...counts } });
       if (Object.values(counts).some((n) => n > 0)) throw notEmpty();

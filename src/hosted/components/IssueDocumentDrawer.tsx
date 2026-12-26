@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useMattersOn } from '../session/mattersOn';
 import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
@@ -207,6 +208,7 @@ export function IssueDocumentDrawer(props: { profile: HostedProfile; start?: Iss
 
 function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: HostedProfile; start?: IssueStart; onClose: () => void; onIssued: (doc: IssuedDocument) => void }) {
   const { t, language } = useLanguage();
+  const mattersOn = useMattersOn();
   const toast = useToast();
   const formId = useId();
   const writable = useWritableFor(profile);
@@ -1415,7 +1417,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           {needsMatter && (
             <div className="hp-issue-field">
               <label htmlFor={`${formId}-matter`} className="hp-issue-label">
-                {t('hosted.malafat.matter')}
+                {t(mattersOn ? 'hosted.mattersPage.either' : 'hosted.malafat.matter')}
               </label>
               <ProjectPicker id={`${formId}-matter`} profileId={profile.id} customerId={customerId || undefined} value={matterId} onChange={pickMatter} placeholder={t('hosted.malafat.matterSearch')} />
               {tried && !matterId && <p className="input-error-message">{t('hosted.malafat.matterRequired')}</p>}

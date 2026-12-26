@@ -49,7 +49,7 @@ export function businessSummaryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/business-summary',
       tags: ['Profiles'],
       summary: 'What the Business page’s cards say (MUT-2617)',
-      description: 'One read for the card states of the selected business. A part is null when the caller may not open that page, or the server has it off: everything for a SUBMITTER and on a Personal profile; accountant, employees, details, papers, accounts and categories for anyone who is not an owner. Not for an accountant (403). Since 1.627.0.',
+      description: 'One read for the card states of the selected business. A part is null when the caller may not open that page, or the server has it off: everything for a SUBMITTER and on a Personal profile; accountant, employees, details, papers, accounts and categories for anyone who is not an owner. Not for an accountant (403). Since 1.629.0.',
       security: PERSON,
       responses: { 200: { description: 'The states', content: { 'application/json': { schema: BusinessSummarySchema } } }, ...errorResponses },
     }),

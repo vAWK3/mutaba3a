@@ -1,3 +1,7 @@
+## MUT-2651 (2026-12-26): every firm has one owner (ADR-792)
+- `firm-owner.test.ts`: the rule. `routes-firm-owner.test.ts`: each way in (memory). `scripts/__tests__/assign-firm-owners.test.ts`: the database trigger and the one-time script (Postgres, test:db).
+- Release QA: none; nothing new on screen. The script runs in production only on Basel's command.
+
 ## MUT-2574 (2026-12-25): staff and clients' payroll in an accountant's office (ADR-395 d2)
 - `__tests__/helpers/office-payroll-contract.ts`, run by `routes-office-payroll.test.ts` (memory) and `routes-office-payroll-prisma.test.ts` (Postgres, test:db): every client payroll route closed to staff without the switch and to submitters, with a stranger's 404 (a new route joins by itself; a new write needs a body in `BODY`); on and off on the next request; desk scope; role change and leaving; two offices with one client; who a month can be filed to; no office; the office switch off; audit; the members list; the Books check.
 - `routes-form-101-review.test.ts`: a sent form in Waiting. `store-contract-client-records.ts`: the store. `MembersPage.test.tsx`: the switch.

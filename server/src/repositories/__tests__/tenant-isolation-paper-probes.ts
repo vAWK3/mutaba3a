@@ -105,7 +105,7 @@ read('quoteLinks.changeRequestsOf', ({ s, org, w }) => s.quoteLinks.changeReques
 read('quoteDrafts.get', ({ s, org, w }) => s.quoteDrafts.get(org, w.papers.quoteDraft.id));
 read('quoteDrafts.list', ({ s, org }) => s.quoteDrafts.list(org));
 // MUT-2546: the one search, found by A's own mark and by its ids.
-for (const kind of ['customers', 'suppliers', 'projects', 'quotes', 'quoteDrafts', 'documents', 'expenses', 'bills', 'cheques'] as const) {
+for (const kind of ['customers', 'suppliers', 'projects', 'matters', 'quotes', 'quoteDrafts', 'documents', 'expenses', 'bills', 'cheques'] as const) {
   read(`search.${kind}`, ({ s, org }) => s.search[kind]([{ organizationId: org }], parseSearchTerm(MARK)!, 20));
 }
 read('search.owedBy', ({ s, org, w }) => s.search.owedBy([{ organizationId: org, id: w.customer.id, asOf: '2027-12-31' }]));
@@ -223,6 +223,8 @@ write('accountantGrants.revoke', ({ s, org, w }) => s.accountantGrants.revoke({ 
 read('accountantGrants.findActive', ({ s, org, w }) => s.accountantGrants.findActive(w.papers.accountant, org));
 write('accountantGrants.setContactPhone', ({ s, org, w }) => s.accountantGrants.setContactPhone(w.papers.accountant, org, '0599'));
 write('accountantGrants.leave', ({ s, org, w }) => s.accountantGrants.leave({ organizationId: org, accountantUserId: w.papers.accountant, at: at(20), auditFor: noAudit }));
+read('integrations.matterLinkOf', ({ s, org }) => s.integrations.matterLinkOf(org, 'MALAFAT'));
+write('integrations.setMatterLink', async ({ s, org, w }) => s.integrations.setMatterLink({ organizationId: org, id: (await s.integrations.findByOrganizationAndProvider(w.A, 'MALAFAT'))!.id, template: 'https://x.test/{id}', at: at(20) }), 'on A’s connection');
 read('integrations.findByOrganizationAndProvider', ({ s, org }) => s.integrations.findByOrganizationAndProvider(org, 'MALAFAT'));
 read('integrations.listByOrganizationsAndProvider', ({ s, org }) => s.integrations.listByOrganizationsAndProvider([org], 'MALAFAT'));
 read('integrations.listByOrganization', ({ s, org }) => s.integrations.listByOrganization(org));

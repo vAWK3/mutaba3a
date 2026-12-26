@@ -148,4 +148,17 @@ describe('parseGuide', () => {
     expect(problemsOf(gov({ reviewedAt: '08/12/2026' }))).toEqual([expect.stringContaining('YYYY-MM-DD')]);
     expect(problemsOf({ ...clone(), source: { url: 'https://example.com/a', label, reviewedAt: '2026-12-08' } })).toEqual([]);
   });
+
+  it('only a phone-only guide may leave its pictures out (MUT-2608)', () => {
+    const bare = (surfaces: string[]) => {
+      const raw = clone();
+      delete raw.hero;
+      raw.surfaces = surfaces;
+      for (const step of raw.steps as Array<Record<string, unknown>>) delete step.scene;
+      return problemsOf(raw);
+    };
+    expect(bare(['phone'])).toEqual([]);
+    expect(bare(['portal', 'phone'])).not.toEqual([]);
+    expect(bare(['web'])).not.toEqual([]);
+  });
 });
