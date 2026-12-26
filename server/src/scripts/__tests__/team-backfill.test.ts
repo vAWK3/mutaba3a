@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TeamClient, TeamClientError } from '../../identity/team-client.js';
+import type { Mtb3aOrg } from '../census/mtb3a.js';
 import { inviteRef, planBackfill, teamRoleOf } from '../team-backfill/plan.js';
 import { reconcileAll } from '../team-backfill/reconcile.js';
 
@@ -42,6 +43,21 @@ describe('planBackfill', () => {
   it('skips a business whose named owner has no membership', () => {
     const r = planBackfill({ orgs: [org('b', 'BUSINESS', 'ghost')], memberships: [m('u1', 'b', 'BOOKKEEPER')], invitations: [] }, new Map(), NOW);
     expect(r.skipped).toEqual([{ orgId: 'b', reason: 'OWNER_NOT_A_MEMBER' }]);
+  });
+  it('MUT-2651: a firm nobody created uses its named owner, not the first partner by id; without one, the first partner', () => {
+    const firm = { ...org('f', 'BUSINESS'), firmOwnerUserId: 'u2' };
+    const memberships = [m('u1', 'f', 'OWNER'), m('u2', 'f', 'OWNER')];
+    const of = (o: Mtb3aOrg) => planBackfill({ orgs: [o], memberships, invitations: [] }, new Map([['u2', 'uid-2']]), NOW).plans[0];
+    expect(of(firm)).toMatchObject({ ownerId: 'uid-2', ownerUserId: 'u2' });
+    expect(of({ ...firm, firmOwnerUserId: null })).toMatchObject({ ownerId: 'u1' });
+    expect(of(org('f', 'BUSINESS'))).toMatchObject({ ownerId: 'u1' });
+    expect(of({ ...firm, ownerUserId: 'u1' })).toMatchObject({ ownerId: 'u1' });
+    // As the database stores it, with no type: not planned at all.
+    expect(of({ ...firm, profileType: null })).toBeUndefined();
+  });
+  it('MUT-2651: a named owner who is only a member is still the team’s ADMIN', () => {
+    const plan = planBackfill({ orgs: [{ ...org('f', 'BUSINESS'), firmOwnerUserId: 'u1' }], memberships: [m('u1', 'f', 'BOOKKEEPER')], invitations: [] }, new Map(), NOW);
+    expect(plan.plans[0]).toMatchObject({ ownerId: 'u1', members: [{ id: 'u1', role: 'ADMIN', status: 'ACTIVE' }] });
   });
   it('counts', () => {
     expect(plan.counts).toEqual({ businesses: 3, seeded: 2, skipped: 1, members: 4, invited: 1, claimedMembers: 2 });

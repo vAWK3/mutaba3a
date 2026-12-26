@@ -22,7 +22,7 @@ function records(rows: Array<Pick<BusinessTeamRecord, 'organizationId' | 'source
 }
 
 const m = (id: string, role: SeedMember['role'] = 'MEMBER', status: SeedMember['status'] = 'ACTIVE'): SeedMember => ({ id, role, status });
-const desired = (members: SeedMember[]): TeamPlan => ({ orgId: 'b1', ownerId: 'o', members: [m('o', 'ADMIN'), ...members] });
+const desired = (members: SeedMember[]): TeamPlan => ({ orgId: 'b1', ownerId: 'o', ownerUserId: 'user-o', members: [m('o', 'ADMIN'), ...members] });
 const actual = (members: SeedMember[], source: TeamState['source'] = 'MIRROR', ownerId = 'o'): TeamState => ({ ownerId, source, members: [m('o', 'ADMIN'), ...members] });
 
 describe('planReconcile', () => {
@@ -168,6 +168,13 @@ describe('what MTB3A records of a team', () => {
     t.set(actual([m('a')], 'MIRROR'));
     await reconcileAll(t.client, [desired([m('a')])], r.options(false));
     expect(r.map.get('b1')).toMatchObject({ source: 'MIRROR' });
+  });
+
+  it('a business stuck on its owner is named with both ids, and says when it is the same person under a new id', async () => {
+    const moved = await reconcileAll(team(actual([], 'MIRROR', 'someone')).client, [desired([m('a')])], records().options(false));
+    expect(moved).toMatchObject({ operations: 0, skipped: [{ orgId: 'b1', reason: 'OWNER_CHANGED' }], ownerStuck: [{ orgId: 'b1', teamOwnerId: 'someone', ownerId: 'o', linked: false }] });
+    const linked = await reconcileAll(team(actual([], 'MIRROR', 'user-o')).client, [desired([m('a')])], records().options(false));
+    expect(linked.ownerStuck).toEqual([{ orgId: 'b1', teamOwnerId: 'user-o', ownerId: 'o', linked: true }]);
   });
 
   it('a TEAM business whose team is missing is reported, never seeded', async () => {

@@ -107,6 +107,34 @@ describe('team reconciler job (BAR-78)', () => {
     expect(team.copies.has('b2')).toBe(true);
   });
 
+  it('an owner who links their Barmajiyat account after the first seed stops their business being copied: counted, nobody touched (the contract has no owner change)', async () => {
+    const team = fakeTeam();
+    const before = snapshot({ uids: new Map() });
+    expect(await make(team, before).run(false)).toMatchObject({ seeded: 2, ownerChanged: 0, ownerLinked: 0 });
+    team.calls.length = 0;
+    // u1 owns b1 and b2 and links; u2 leaves b1 meanwhile.
+    const linked = snapshot({ census: { ...before.census, memberships: before.census.memberships.filter((m) => m.userId !== 'u2') } });
+    expect(await make(team, linked).run(false)).toMatchObject({ skipped: 2, ownerChanged: 2, ownerLinked: 2, drift: 0 });
+    expect(team.calls.filter((c) => !c.startsWith('state'))).toEqual([]);
+    expect(team.copies.get('b1')!.members.find((m) => m.id === 'u2')!.status).toBe('ACTIVE');
+  });
+
+  it('another member linking is not stuck: their old row is REMOVED and the uid takes its place', async () => {
+    const team = fakeTeam();
+    await make(team).run(false);
+    const linked = snapshot({ uids: new Map([['u1', 'uid-1'], ['u2', 'uid-2']]) });
+    expect(await make(team, linked).run(false)).toMatchObject({ skipped: 0, ownerChanged: 0, changed: 1 });
+    expect(Object.fromEntries(team.copies.get('b1')!.members.map((m) => [m.id, m.status]))).toEqual({ 'uid-1': 'ACTIVE', u2: 'REMOVED', 'uid-2': 'ACTIVE' });
+  });
+
+  it('a business handed to another partner is counted, and is not a link', async () => {
+    const handed = (ownerUserId: string): TeamSnapshot => snapshot({ census: { orgs: [org('b1', 'BUSINESS', ownerUserId)], memberships: [{ userId: 'u1', organizationId: 'b1', role: 'OWNER' }, { userId: 'u2', organizationId: 'b1', role: 'OWNER' }], invitations: [] } });
+    const team = fakeTeam();
+    await make(team, handed('u2')).run(false);
+    expect(team.copies.get('b1')!.ownerId).toBe('u2');
+    expect(await make(team, handed('u1')).run(false)).toMatchObject({ skipped: 1, ownerChanged: 1, ownerLinked: 0 });
+  });
+
   it('MUT-2584: an owner whose connection a reset removed keeps the Team’s owner, reported OWNER_CHANGED until they connect again', async () => {
     const team = fakeTeam();
     const snap = { ...snapshot(), census: { ...snapshot().census, orgs: [org('b1', 'BUSINESS', 'u1'), org('b3', 'BUSINESS', 'u2')], memberships: [{ userId: 'u1', organizationId: 'b1', role: 'OWNER' }, { userId: 'u2', organizationId: 'b3', role: 'OWNER' }] } };

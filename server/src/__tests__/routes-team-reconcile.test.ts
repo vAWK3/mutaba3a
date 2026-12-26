@@ -4,7 +4,7 @@ import { recordingReporter } from './helpers/oauth-agent.js';
 import type { TeamReconciler, TeamReconcileSummary } from '../identity/team-reconciler.js';
 
 /** BAR-78: POST /jobs/v1/team-reconcile (the 5-minute scheduler job). */
-const SUMMARY: TeamReconcileSummary = { dryRun: true, businesses: 2, inSync: 1, drift: 1, changed: 1, seeded: 0, skipped: 0, oldestUnmirroredSeconds: null, undatedChanges: 0, kept: 0, unsure: 0 };
+const SUMMARY: TeamReconcileSummary = { dryRun: true, businesses: 2, inSync: 1, drift: 1, changed: 1, seeded: 0, skipped: 0, oldestUnmirroredSeconds: null, undatedChanges: 0, kept: 0, unsure: 0, ownerChanged: 0, ownerLinked: 0 };
 
 function setup(summary: Partial<TeamReconcileSummary> = {}) {
   const runs: boolean[] = [];
@@ -37,6 +37,26 @@ describe('POST /jobs/v1/team-reconcile', () => {
   it('answers 404 when the reconciler is off', async () => {
     const h = accountantHarness();
     expect((await post(h)).status).toBe(404);
+  });
+
+  it('alerts when a business is no longer copied because its owner changed: once a day, and again when the number changes', async () => {
+    let owner = { ownerChanged: 2, ownerLinked: 1 };
+    const rec = recordingReporter();
+    const h = accountantHarness({ teamReconciler: { run: async (dryRun) => ({ ...SUMMARY, ...owner, dryRun }) }, reporter: rec.reporter });
+    h.setNow(new Date('2026-12-26T10:00:00Z'));
+    await post(h, '?dryRun=false');
+    h.setNow(new Date('2026-12-26T10:05:00Z'));
+    await post(h, '?dryRun=false');
+    expect(rec.messages).toEqual([{ level: 'warning', message: 'team_mirror_owner_changed', tags: { ownerChanged: '2', ownerLinked: '1' } }]);
+    owner = { ownerChanged: 3, ownerLinked: 1 };
+    await post(h, '?dryRun=false');
+    expect(rec.messages).toHaveLength(2);
+    h.setNow(new Date('2026-12-27T10:05:00Z'));
+    await post(h, '?dryRun=false');
+    expect(rec.messages).toHaveLength(3);
+    owner = { ownerChanged: 0, ownerLinked: 0 };
+    await post(h, '?dryRun=false');
+    expect(rec.messages).toHaveLength(3);
   });
 
   it('sends one Sentry message when the oldest unmirrored change is over 2 minutes, none otherwise', async () => {

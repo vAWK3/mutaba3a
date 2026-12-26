@@ -40,6 +40,10 @@ export interface TeamReconcileSummary {
   kept: number;
   /** Team rows left alone because MTB3A can't tell whose they are; `team:backfill --reconcile` lists them. */
   unsure: number;
+  /** Of `skipped`: no longer copied because the team has another owner id, which the Team contract can't change. */
+  ownerChanged: number;
+  /** Of `ownerChanged`: the same owner, who linked their Barmajiyat account after the first copy. */
+  ownerLinked: number;
 }
 
 export const knowledgeOf = (s: Pick<TeamSnapshot, 'teams' | 'userIds' | 'uids'>): ReconcileKnowledge => ({ teams: s.teams, userIds: s.userIds, linkedUids: new Set(s.uids.values()) });
@@ -47,6 +51,9 @@ const rowsIn = (list: ReadonlyArray<{ ids: readonly string[] }>): number => list
 
 /** Beyond this the copy is behind the budget and a Sentry message is sent (BAR-46 AC2). */
 export const TEAM_MIRROR_LAG_ALERT_SECONDS = 120;
+
+/** A stuck business stays stuck, so its Sentry message repeats daily, not every run. */
+export const TEAM_OWNER_ALERT_EVERY_MS = 86_400_000;
 
 export interface TeamReconciler {
   run(dryRun: boolean): Promise<TeamReconcileSummary>;
@@ -93,6 +100,8 @@ export function createTeamReconciler(deps: {
         undatedChanges: seen.undated,
         kept: rowsIn(report.kept),
         unsure: rowsIn(report.unsure),
+        ownerChanged: report.ownerStuck.length,
+        ownerLinked: report.ownerStuck.filter((b) => b.linked).length,
       };
     },
   };

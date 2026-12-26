@@ -17,6 +17,11 @@ import type { TeamPlan } from './plan.js';
  *   2. its id starts with `invite:`, which only MTB3A writes; or
  *   3. its id is an existing MTB3A user id. Every app writes its own ids, so only MTB3A writes these.
  *
+ * THE OWNER CAN'T FOLLOW (Team 0.15.0). The contract has no call that changes a MIRROR team's owner: a seed with another
+ * `ownerId` is 409 OWNER_MISMATCH and the owner's row can't be removed or demoted. So a business whose owner differs is
+ * left untouched and reported in `ownerStuck`, whether another person owns it now (a handover, MUT-834, or a closed account) or the same owner linked
+ * their Barmajiyat account since the seed (`linked`), which turns their id from the MTB3A user id into the uid.
+ *
  * Every other row is left as it is. It is reported `unsure` when it could have been MTB3A's: the uid of a linked MTB3A
  * person with no record, or an id shaped like an MTB3A user id that no account has (a purge, or another app's id). The
  * rest are `kept`: people who are not MTB3A users.
@@ -88,6 +93,8 @@ export interface ReconcileReport {
   changed: number;
   skipped: Array<{ orgId: string; reason: string }>;
   operations: number;
+  /** Businesses not copied any more because the team has another owner id. Opaque ids only. */
+  ownerStuck: Array<{ orgId: string; teamOwnerId: string; ownerId: string; linked: boolean }>;
   /** Rows of people who are not MTB3A users, left alone. */
   kept: Array<{ orgId: string; ids: string[] }>;
   /** Rows that could have been MTB3A's, left alone: for a person to look at. */
@@ -108,7 +115,7 @@ const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.s
 /** Reads each business's copy, diffs, and (unless `dryRun`) applies. Never throws on one business: it is reported. */
 export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember'>, plans: readonly TeamPlan[], options: ReconcileOptions): Promise<ReconcileReport> {
   const { dryRun, known, records, onOps } = options;
-  const report: ReconcileReport = { businesses: plans.length, inSync: 0, seeded: 0, changed: 0, skipped: [], operations: 0, kept: [], unsure: [] };
+  const report: ReconcileReport = { businesses: plans.length, inSync: 0, seeded: 0, changed: 0, skipped: [], operations: 0, ownerStuck: [], kept: [], unsure: [] };
 
   for (const desired of plans) {
     const { orgId } = desired;
@@ -129,6 +136,7 @@ export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | '
       const diff = planReconcile(desired, actual, { mirrored, userIds: known.userIds, linkedUids: known.linkedUids });
       if (diff.kind === 'skip') {
         report.skipped.push({ orgId, reason: diff.reason });
+        if (actual && diff.reason === 'OWNER_CHANGED') report.ownerStuck.push({ orgId, teamOwnerId: actual.ownerId, ownerId: desired.ownerId, linked: actual.ownerId === desired.ownerUserId });
         // The access path asks the Team service only about a business recorded TEAM.
         if (actual) await record(actual.source, mirrored);
         continue;

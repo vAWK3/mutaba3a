@@ -69607,7 +69607,7 @@ export interface paths {
         put?: never;
         /**
          * Bring the Team service copy of every MIRROR business to MTB3A (every 5 minutes; a dry run unless dryRun=false)
-         * @description BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds.
+         * @description BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds, and one a day while ownerChanged is not 0.
          */
         post: {
             parameters: {
@@ -110522,6 +110522,10 @@ export interface components {
             kept: number;
             /** @description Team rows left alone because MTB3A can’t tell whose they are. */
             unsure: number;
+            /** @description Of skipped: businesses no longer copied because the team has another owner id. */
+            ownerChanged: number;
+            /** @description Of ownerChanged: the same owner, who linked their Barmajiyat account after the first copy. */
+            ownerLinked: number;
         };
         BillingEngineJob: {
             /** @description Payments a crash had left without an answer, now finished. */

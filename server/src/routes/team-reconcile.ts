@@ -1,7 +1,7 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
-import { TEAM_MIRROR_LAG_ALERT_SECONDS, type TeamReconciler } from '../identity/team-reconciler.js';
+import { TEAM_MIRROR_LAG_ALERT_SECONDS, TEAM_OWNER_ALERT_EVERY_MS, type TeamReconciler } from '../identity/team-reconciler.js';
 import type { Logger } from '../logger.js';
 import type { ErrorReporter } from '../observability/reporter.js';
 import { ErrorEnvelopeSchema } from '../schemas.js';
@@ -10,7 +10,8 @@ import { ErrorEnvelopeSchema } from '../schemas.js';
  * BAR-78 (BAR-46, ADR-711 d3): Cloud Scheduler runs this every 5 minutes. It brings the Team service's copy of every
  * MIRROR business to MTB3A's memberships (`team:backfill --reconcile --apply`), idempotently. Off (no reconciler) = 404
  * after the job token. Counts and ages only; never a person or a business id. One Sentry message per run when the oldest
- * dated change the copy was missing is older than 2 minutes.
+ * dated change the copy was missing is older than 2 minutes, and one a day (per instance, and when the number changes) while
+ * a business is not copied because its owner changed.
  */
 export const TEAM_RECONCILE_JOB_PATH = '/jobs/v1/team-reconcile';
 
@@ -27,6 +28,8 @@ export const TeamReconcileSchema = z
     undatedChanges: z.number().int().openapi({ description: 'Changes MTB3A holds no timestamp for (first seed, role change, removal).' }),
     kept: z.number().int().openapi({ description: 'Team rows of people who are not MTB3A users, left alone.' }),
     unsure: z.number().int().openapi({ description: 'Team rows left alone because MTB3A can’t tell whose they are.' }),
+    ownerChanged: z.number().int().openapi({ description: 'Of skipped: businesses no longer copied because the team has another owner id.' }),
+    ownerLinked: z.number().int().openapi({ description: 'Of ownerChanged: the same owner, who linked their Barmajiyat account after the first copy.' }),
   })
   .openapi('TeamReconcile');
 
@@ -34,13 +37,14 @@ const errorResponse = (description: string) => ({ description, content: { 'appli
 
 export function teamReconcileJobRoutes(options: { reconciler: TeamReconciler | null; logger: Logger; reporter: Pick<ErrorReporter, 'captureMessage'> }): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
+  let alerted = { count: 0, at: 0 };
   app.openapi(
     createRoute({
       method: 'post',
       path: TEAM_RECONCILE_JOB_PATH,
       tags: ['Sign in with Barmajiyat'],
       summary: 'Bring the Team service copy of every MIRROR business to MTB3A (every 5 minutes; a dry run unless dryRun=false)',
-      description: 'BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds.',
+      description: 'BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds, and one a day while ownerChanged is not 0.',
       security: [{ jobToken: [] }],
       request: { query: z.object({ dryRun: z.enum(['true', 'false']).default('true').openapi({ description: 'false writes to the Team service; anything else is a dry run.' }) }) },
       responses: {
@@ -55,6 +59,12 @@ export function teamReconcileJobRoutes(options: { reconciler: TeamReconciler | n
       options.logger.info({ job: 'team-reconcile', ...summary }, 'team reconcile');
       if (summary.oldestUnmirroredSeconds !== null && summary.oldestUnmirroredSeconds > TEAM_MIRROR_LAG_ALERT_SECONDS) {
         options.reporter.captureMessage('warning', 'team_mirror_lag', { oldestUnmirroredSeconds: String(summary.oldestUnmirroredSeconds) });
+      }
+      const now = c.get('now')().getTime();
+      if (summary.ownerChanged === 0) alerted = { count: 0, at: 0 };
+      else if (summary.ownerChanged !== alerted.count || now - alerted.at >= TEAM_OWNER_ALERT_EVERY_MS) {
+        alerted = { count: summary.ownerChanged, at: now };
+        options.reporter.captureMessage('warning', 'team_mirror_owner_changed', { ownerChanged: String(summary.ownerChanged), ownerLinked: String(summary.ownerLinked) });
       }
       return c.json(summary, 200);
     },
