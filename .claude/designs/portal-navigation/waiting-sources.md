@@ -19,7 +19,7 @@ Filters are the phone's (MUT-2515): Check, Approve, Documents, Pay, Messages, Ne
 | 6 | What Claude sent for review (`review`) | Check | Open | The sender | Covered |
 | 7 | Files with no known customer or direction (`review`) | Check | Income or expense? | As 1 and 2 | Covered |
 | 8 | Cheques to confirm (`cheque_intake`) | Check | Check | Business, cheques on, not a submitter | Missing |
-| 9 | Books check findings (`books_check`) | Check | Open | Business, books check on, not a submitter | Missing |
+| 9 | Books check findings (`books_check`) | Check | Open | Business or Personal (MUT-2678), books check on, not a submitter; only with findings | Missing |
 | 10 | Form 101s to check (`form_101`) | Check | Check | Owner and co-owner, Form 101 on | Missing |
 | 11 | Own expenses sent back (`sent_back`) | Check | Fix | The submitter who sent them | Missing |
 | 12 | Expenses to approve (`expense_approval`) | Approve | Approve | Owner, co-owner, bookkeeper of a firm | Missing |
