@@ -1,3 +1,8 @@
+## 2026-12-26 - An emailed cheque no longer says a receipt was read (MUT-2650)
+- Why: the file is filed as a cheque and its receipt row removed, so the notice opened "Receipt deleted".
+- Changed: no "Receipts read" notice or bell row for a file that became a cheque.
+- Files: server/src/receipts/reading/reader.ts and its test.
+
 ## 2026-12-26 - The receipts address is back under an empty Check list (MUT-2670)
 - Why: since To review moved to Waiting for you, the address MUT-1077 put under "Nothing to review" could not be reached.
 - Changed: Waiting for you › Check, when empty, shows the address with Copy to a paid person; so does the empty To review page where the sidebar is off. No new words.
