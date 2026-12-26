@@ -109,6 +109,8 @@ export async function seedWorld(store: LedgerStore) {
   const proposed = await store.projects.create({ organizationId: A, customerId: customer.id, name: `${MARK} proposed`, currency: 'ILS' }, at(0));
   const archivedProject = await store.projects.create({ organizationId: A, customerId: customer.id, name: `${MARK} archived`, currency: 'ILS' }, at(0));
   await store.projects.archive(A, archivedProject.id, at(1));
+  // MUT-2612 (MUT-2657): one of A's is a Malafat matter, so hasMatters and the matters search have something to prove.
+  await store.projects.create({ organizationId: A, customerId: customer.id, name: `${MARK} matter`, currency: 'ILS', isMatter: true }, at(0));
   const category = await store.expenseCategories.create(A, { name: MARK, color: null }, at(0));
   const vendor = (await store.vendors.resolve({ organizationId: A, name: MARK, registrationNo: TAX_ID }, at(0)))!;
   const unusedVendor = (await store.vendors.resolve({ organizationId: A, name: `${MARK} unused` }, at(0)))!;

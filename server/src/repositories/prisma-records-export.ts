@@ -189,7 +189,7 @@ const SAVINGS_GOAL_ENTRY: Record<keyof SavingsGoalEntry, true> = {
 };
 // MUT-2462 (ADR-777): what is regular.
 const REGULAR_ITEM = cols<RegularItemRecord>()({ id: true, organizationId: true, kind: true, name: true, currency: true, amountMinor: true, upToMinor: true, intervalMonths: true, startMonth: true, endMonth: true, categoryId: true, vendorId: true, customerId: true, suggestionKey: true, moneyKind: true, payDay: true, businessId: true, version: true, createdAt: true, updatedAt: true });
-// MUT-2622 (ADR-794).
+// MUT-2622 (ADR-795).
 const REGULAR_MONTH = cols<RegularMonthRecord>()({ id: true, organizationId: true, itemId: true, month: true, state: true, paymentId: true, withdrawalId: true, madeMoney: true, createdAt: true });
 // MUT-2452 (ADR-750 d5): Pay yourself.
 const OWN_WITHDRAWAL: Record<keyof OwnWithdrawal, true> = { id: true, organizationId: true, personUserId: true, amountMinor: true, currency: true, occurredOn: true, note: true, noteFrom: true, version: true, createdAt: true, updatedAt: true };

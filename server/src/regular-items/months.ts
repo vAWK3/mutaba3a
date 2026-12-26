@@ -5,7 +5,7 @@ import type { LedgerStore, Organization, PaymentRecord, RegularItemRecord, Regul
 import { isAsked, loggedByHand, MONTHS_ASKED_BACK, monthsDue, onStatementFor, payDateIn, type MoneyRow } from './money-in.js';
 import { dueIn } from './rules.js';
 
-/** MUT-2622 (ADR-794): the months the person answered, read against the money that is really there. */
+/** MUT-2622 (ADR-795): the months the person answered, read against the money that is really there. */
 export interface LiveAnswer {
   itemId: string;
   month: IsoMonth;

@@ -1900,7 +1900,7 @@ model Payment {
   withheldMinor      BigInt          @default(0)
   /// MUT-1322: the percent chosen, in basis points (500 = 5%); null when none, or an amount was typed.
   withholdingRateBp  Int?
-  /// MUT-2622 (ADR-794): what money in on a person's own You is (MONEY_KINDS) and who it came from. Null on every
+  /// MUT-2622 (ADR-795): what money in on a person's own You is (MONEY_KINDS) and who it came from. Null on every
   /// business row and every earlier one; additive, so no amount or total reads them.
   moneyKind          String?         @db.VarChar(16)
   payer              String?         @db.VarChar(80)
@@ -7872,7 +7872,7 @@ model RegularItem {
   @@map("regular_items")
 }
 
-/// MUT-2622 (ADR-794): the person's answer for one month of a regular amount. One row per item and month, claimed before
+/// MUT-2622 (ADR-795): the person's answer for one month of a regular amount. One row per item and month, claimed before
 /// any money is written, so a month never makes money twice.
 model RegularMonth {
   id             String       @id @default(uuid()) @db.Uuid

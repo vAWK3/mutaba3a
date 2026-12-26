@@ -13842,9 +13842,18 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** Reports are unchanged. With `PROJECTS_V2` off, the portal's older Matter screens stay as they were. Malafat must send the link template.
 
+**Amendment 2026-12-26 (MUT-2657).** An accountant with a live grant reads `GET /v1/matters` for that client: the name and customer are already theirs through `GET /v1/projects`, the fee through `GET /v1/summaries/projects/{id}`, the money through payments and receivables, and the expenses narrow to the receipted ones in the store guard (ADR-258). `url` is null for them: the link opens the firm's own Malafat.
+
 
 ## ADR-794: The Business page reads one summary; Details and Team absorb the pages beside them (MUT-2617), 2026-12-26
 - **Context:** the page listed up to 16 cards with no state; two of them said "details", and owners and members were listed apart.
 - **Decision:** one person-only read, `GET /v1/business-summary`, returns what each card says, each part behind the rule of the page the card opens (`business-summary/doors.ts`); a part the reader may not open is `null`. Section id `details` stays and gains the tax details; `owners` and `business` are no longer sections, their addresses redirect. The Team page admits an owner of a co-ownable business without a team and lists the owners above the members.
 - **Why not seven reads:** each has its own gate and error; the page would ask seven times on every opening to show one line each.
 - **Consequences:** a new card needs a part in the summary (or none) and a row in `businessCards.ts`, which the types enforce. Conversation in the top bar is in the `portal_nav` frame only.
+
+## ADR-795: Personal money in is a kind on the entry and a monthly question; nothing records itself (MUT-2622, 2026-12-26)
+- **Context:** people use MTB3A for their own money, but money in spoke the business's words (customer, project).
+- **Decision:** on a person's own You only, a received payment may carry `moneyKind` and `payer` (text, never a customer). A regular amount with a kind and a `payDay` is asked about each month; the answer is a row in `regular_months`, claimed first (unique item and month) and used as the key of the money it writes, so a month is never written twice. The first answer stands; Undo takes back only money the answer wrote. A statement's row is linked, not copied; a sole trader's "From my business" is one Pay yourself record, which a later statement on You skips. Flag `MONEY_IN`, `money_in` in /v1/me.
+- **Why not record on payday:** money that did not come would be in the books until someone noticed.
+- **Why columns and not a new table of income:** every total, export and statement match already reads payments; the kind is additive and changes no amount.
+- **Consequences:** readers other than the owner never get the fields, the payer or the payslip. Nothing under push, notifications, moments or reminders may read them (test).

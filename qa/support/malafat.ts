@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
+import { firmOwner } from './firmOwner';
 import { liveState } from './selfService';
 
 /**
@@ -59,8 +60,8 @@ const writeState = (state: FirmState) => fs.writeFileSync(STATE, JSON.stringify(
 async function firm(): Promise<FirmState> {
   const known = readState();
   if (known) return known;
-  const { origin } = liveState();
-  const org = await call('POST', `${origin}/admin/v1/organizations`, admin(), { name: OFFICE.name, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+  const { origin, adminToken } = liveState();
+  const org = await call('POST', `${origin}/admin/v1/organizations`, admin(), { ownerEmail: await firmOwner(origin, adminToken), name: OFFICE.name, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
   const organizationId = org.id as string;
   const key = await call('POST', `${origin}/admin/v1/organizations/${organizationId}/api-keys`, admin(), { name: 'Malafat (QA stub)', scopes: ['integration:write'] });
   const orgKey = key.secret as string;

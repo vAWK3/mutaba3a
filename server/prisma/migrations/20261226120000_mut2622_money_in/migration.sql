@@ -1,4 +1,4 @@
--- MUT-2622 (ADR-794): personal money in. Additive only: no row and no amount is changed. Safe to run twice.
+-- MUT-2622 (ADR-795): personal money in. Additive only: no row and no amount is changed. Safe to run twice.
 ALTER TABLE "payments" ADD COLUMN IF NOT EXISTS "moneyKind" VARCHAR(16);
 ALTER TABLE "payments" ADD COLUMN IF NOT EXISTS "payer" VARCHAR(80);
 ALTER TABLE "regular_items" ADD COLUMN IF NOT EXISTS "moneyKind" VARCHAR(16);

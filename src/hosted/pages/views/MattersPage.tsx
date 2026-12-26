@@ -71,7 +71,8 @@ export function MattersPage({ search, setSearch }: { search: MattersSearch; setS
   const filter: MattersFilter = search.filter ?? 'all';
 
   useEffect(() => {
-    void trackPortal('matters_opened', { filter });
+    // The address keeps the chip as `to-collect`; the contract's values are snake_case (MUT-2658).
+    void trackPortal('matters_opened', { filter: filter === 'to-collect' ? 'to_collect' : filter });
   }, [filter]);
 
   const data = list.data;

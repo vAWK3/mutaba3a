@@ -142,7 +142,7 @@ export interface ApiShellDependencies {
   savingsGoals?: boolean;
   /** MUT-2462 (YOUR_YEAR, epic MUT-2447, ADR-777): `your_year` in /v1/me features and the regular items' routes. Absent = off: 404. */
   yourYear?: boolean;
-  /** MUT-2622 (MONEY_IN, ADR-794): `money_in` in /v1/me features, personal money in's fields and answers. Absent = off. */
+  /** MUT-2622 (MONEY_IN, ADR-795): `money_in` in /v1/me features, personal money in's fields and answers. Absent = off. */
   moneyIn?: boolean;
   /** MUT-2452 (OWN_WITHDRAWALS, epic MUT-2445, ADR-750 d5): `own_withdrawals` in /v1/me features and Pay yourself's routes. Absent = off: 404. */
   ownWithdrawals?: boolean;

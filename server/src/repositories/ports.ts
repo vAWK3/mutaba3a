@@ -2183,7 +2183,7 @@ export interface PaymentRecord {
   statementConfirmId?: string | null;
   /** MUT-2558 (ADR-760): the statement Confirm that linked a row to it (recorded by hand, then seen on the statement); absent or null: none. */
   statementLinkConfirmId?: string | null;
-  /** MUT-2622 (ADR-794): what money in on a You is (MONEY_KINDS) and who it came from; absent or null everywhere else. */
+  /** MUT-2622 (ADR-795): what money in on a You is (MONEY_KINDS) and who it came from; absent or null everywhere else. */
   moneyKind?: string | null;
   payer?: string | null;
   /** MUT-1472 (ADR-482): the bank account the money went into (card income settles into one); absent or null = none named. */
@@ -13936,7 +13936,7 @@ export interface RegularItemRecord extends RegularFacts {
 export type NewRegularItem = Omit<RegularItemRecord, 'id' | 'organizationId' | 'version' | 'createdAt' | 'updatedAt' | 'moneyKind' | 'payDay' | 'businessId'> & Partial<Pick<RegularItemRecord, 'moneyKind' | 'payDay' | 'businessId'>>;
 export type RegularItemPatch = Partial<Pick<RegularItemRecord, 'name' | 'amountMinor' | 'upToMinor' | 'intervalMonths' | 'startMonth' | 'endMonth' | 'categoryId' | 'moneyKind' | 'payDay' | 'businessId'>>;
 
-/** MUT-2622 (ADR-794): the answer for one month of a regular amount. */
+/** MUT-2622 (ADR-795): the answer for one month of a regular amount. */
 export interface RegularMonthRecord {
   id: string;
   organizationId: string;

@@ -279,7 +279,7 @@ export type AppEnv = {
     savingsGoals: boolean;
     /** MUT-2462 (app-shell.ts, from YOUR_YEAR, ADR-777): Your year. */
     yourYear: boolean;
-    /** MUT-2622 (app-shell.ts, from MONEY_IN, ADR-794): personal money in. */
+    /** MUT-2622 (app-shell.ts, from MONEY_IN, ADR-795): personal money in. */
     moneyIn: boolean;
     /** MUT-2452 (app-shell.ts, from OWN_WITHDRAWALS, ADR-750): Pay yourself. */
     ownWithdrawals: boolean;

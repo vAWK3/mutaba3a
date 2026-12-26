@@ -5659,7 +5659,7 @@ export const AllocationSchema = z
   .object({ id: uuid, receivableId: uuid, projectId: uuid, origin: z.enum(['INSTALLMENT', 'RETAINER_CHARGE', 'ADJUSTMENT', 'ISSUED_DOCUMENT']), amount: AmountSchema, receivableOutstanding: AmountSchema, receivableStatus: ItemStatusSchema, createdAt: z.string().datetime() })
   .openapi('Allocation');
 
-/** MUT-2622 (ADR-794): money in on the caller's own You. Elsewhere, or with `money_in` off, sending one is 422 MONEY_KIND_NOT_HERE. */
+/** MUT-2622 (ADR-795): money in on the caller's own You. Elsewhere, or with `money_in` off, sending one is 422 MONEY_KIND_NOT_HERE. */
 export const MoneyKindSchema = z.enum(MONEY_KINDS).openapi('MoneyKind');
 const moneyKindField = MoneyKindSchema.optional().openapi({ description: 'MUT-2622: what the money is; on your own You only, when `money_in` is in your features.' });
 const payerText = z.string().trim().min(1).max(80);

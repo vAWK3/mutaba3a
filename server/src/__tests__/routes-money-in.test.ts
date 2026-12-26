@@ -6,7 +6,7 @@ import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import type { BusinessType } from '../tax-identity/business-type.js';
 import { accountantHarness, businessOf, idem, json, person, read, type Loose, type Person } from './helpers/accountants.js';
 
-/** MUT-2622 (epic MUT-2445, ADR-794): personal money in over the routes, at 10 December 2026. */
+/** MUT-2622 (epic MUT-2445, ADR-795): personal money in over the routes, at 10 December 2026. */
 const DECEMBER = new Date('2026-12-10T09:00:00Z');
 const SALARY = { kind: 'INCOME', name: 'Lilac Clinic', currency: 'ILS', amount: '9000.00', intervalMonths: 1, startMonth: '2026-12', moneyKind: 'SALARY', payDay: 5 };
 

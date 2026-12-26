@@ -20185,7 +20185,7 @@ export interface paths {
         };
         /**
          * Malafat matters with their fee, collected, to collect and expenses
-         * @description MUT-2612 (ADR-793). Every matter of the profile (active and archived) with its figures per currency, never summed. `state` null = this profile has no matters and the list is empty. `url` opens the matter in Malafat: only while connected, on a matter Malafat has, once Malafat sent its address. Since 1.628.0-mut2612.
+         * @description MUT-2612 (ADR-793). Every matter of the profile (active and archived) with its figures per currency, never summed. `state` null = this profile has no matters and the list is empty. `url` opens the matter in Malafat: only for a member, while connected, on a matter Malafat has, once Malafat sent its address. An accountant reads the list under their grant (expenses as they see them elsewhere) with `url` null. Since 1.628.0-mut2612.
          */
         get: {
             parameters: {

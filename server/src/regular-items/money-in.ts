@@ -1,5 +1,5 @@
 /**
- * MUT-2622 (ADR-794): personal money in, on the person's own You. Pure. A regular amount is asked about once a month from
+ * MUT-2622 (ADR-795): personal money in, on the person's own You. Pure. A regular amount is asked about once a month from
  * its payday; nothing is ever recorded without the answer.
  */
 import { addMonths, endOfMonth, monthOf, type IsoDate, type IsoMonth } from '../dates.js';

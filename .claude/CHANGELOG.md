@@ -1,3 +1,18 @@
+## 2026-12-26 - Personal money in personal words (MUT-2622)
+- Why: money coming to a person spoke the business's words; a salary had nowhere to be said or confirmed.
+- Changed: on your own You a received payment takes a kind and who it came from; a regular amount with a payday is asked about each month (received, changed, not received) and records once; payslips attach; a statement's row is linked, and a Pay yourself transfer is skipped there. Flag `MONEY_IN`, off by default. API 1.631.0-mut2622, analytics 2.299.0, records export 53, ADR-795.
+- Files: server/src/regular-items/, routes/{income,regular-items,attachments}.ts, bank-statements/, migration 20261226120000_mut2622_money_in.
+
+## 2026-12-26 - `matters_opened` names its chip in snake_case (MUT-2658)
+- Why: the contract listed `to-collect`, which its own rule refuses, and two tests were red on main.
+- Changed: the value is `to_collect` in events.json (2.298.0) and in what the portal sends; the address keeps `to-collect`. `matter_created` and `matters_opened` added to the reviewed event list. The phone still sends `to-collect`.
+- Files: docs/analytics/events.json, src/hosted/pages/views/MattersPage.tsx and its test, scripts/__tests__/analytics-taxonomy.test.ts.
+
+## 2026-12-26 - An accountant reads a client's matters, without the Malafat link (MUT-2657)
+- Why: `GET /v1/matters` (MUT-2612) answered an accountant but was on no reviewed allowlist. Everything it shows they already read as projects, summaries, payments and receipted expenses; the one new thing was the link into the firm's Malafat.
+- Changed: the route is on the accountant allowlist; `url` is null for an accountant. API 1.630.0-mut2657. The tenant isolation fixture now holds a matter and a matter link, so three matter probes prove something (they were red).
+- Files: server/src/{routes/matters.ts,app.ts}, server/src/__tests__/{routes-matters-accountant,accountant-route-matrix}.test.ts, server/src/repositories/__tests__/tenant-isolation-{world,papers}.ts, server/openapi/openapi.yaml.
+
 ## 2026-12-26 - The Business page as four illustrated panels, Conversation in the top bar (MUT-2617, ADR-794)
 - Why: Basel picked design A: group the page, say each card's state, and put Conversation beside the bell.
 - Changed: People, The business, Issuing and Data panels with a state line per card; Business details is part of Details (tax details, ways to pay); the owners are on the Team page; old addresses (`…/business`, `…/owners`) redirect; Conversation is a top-bar button for a business's owners, and the row is gone from the page.
@@ -18365,3 +18380,8 @@ Why: epic MUT-1884 (Tax Authority approvals) is Basel's top priority. What: `doc
 - Files: `server/src/bank-statements/{statement-schedule,schedule-load}.ts`, `routes/{bank-statements,payment-accounts,profile-home}.ts`, `home/{payload,context}.ts`, `repositories/{ports,prisma,memory,prisma-records-export}.ts`, `auth/{store-guard,middleware}.ts`, `app.ts`, `app-shell.ts`, `schemas.ts`, `serializers.ts`, `src/hosted/local/migrations/index.ts`, generated `openapi.yaml` and `schema.d.ts`.
 - Tests: `statement-schedule.test.ts` (day 5 due, day 6 late, three uploads in one evening count once, two uploads in one month default, two months learned, ring medians, zones, month and year ends), `routes-statement-schedule.test.ts`, store contract (memory and Prisma on a scratch database), local-mode migration 41 to 42, format fingerprint.
 - Not done (own tickets): the Add lane and the day control (MUT-2090), the phone (MUT-2164).
+
+## 2026-12-26 - QA seeds that make a firm name its owner (MUT-2660)
+- Why: since MUT-2651 the operator refuses a firm without `ownerEmail`, and two QA paths still sent none.
+- Changed: `qa/support/firmOwner.ts` makes the owner account; `qa/support/malafat.ts` and the `summaries` and `malafat-money-api` specs use it. The phone repo's `qa-malafat-firm.sh` names the QA account.
+- Files: qa/support/{firmOwner,malafat}.ts, qa/specs/portal-selfservice/{summaries,malafat-money-api}.spec.ts.

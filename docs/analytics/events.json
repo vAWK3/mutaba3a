@@ -1,5 +1,5 @@
 {
-  "version": "2.298.0",
+  "version": "2.299.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -261,7 +261,7 @@
     },
     "money_in_saved": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2622 (contract 2.298.0, ADR-794): money in was saved on a person's own You. Never an amount, a name or an id.",
+      "description": "MUT-2622 (contract 2.299.0, ADR-795): money in was saved on a person's own You. Never an amount, a name or an id.",
       "properties": {
         "kind": { "type": "enum", "values": ["salary", "from_business", "rent", "pension", "investments", "gift", "other", "none"], "description": "What the money is; none when left out." },
         "repeats": { "type": "boolean", "description": "It repeats every month." }
@@ -269,7 +269,7 @@
     },
     "regular_month_answered": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2622 (contract 2.298.0): the person answered whether a month's regular money came. Never an amount, a month, a name or an id.",
+      "description": "MUT-2622 (contract 2.299.0): the person answered whether a month's regular money came. Never an amount, a month, a name or an id.",
       "properties": {
         "answer": { "type": "enum", "values": ["received", "changed", "not_received", "undone"], "description": "What they chose." },
         "kind": { "type": "enum", "values": ["salary", "from_business", "rent", "pension", "investments", "gift", "other", "none"], "description": "What the money is." },
@@ -2585,7 +2585,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2612 (ADR-793, contract 2.296.0): a person opened Matters, or changed its chip. Never a matter, a customer or an amount.",
       "properties": {
-        "filter": { "type": "enum", "values": ["all", "to-collect", "waiting"], "description": "The chip shown: waiting = not in Malafat yet." }
+        "filter": { "type": "enum", "values": ["all", "to_collect", "waiting"], "description": "The chip shown: waiting = not in Malafat yet. to_collect since contract 2.298.0 (MUT-2658)." }
       }
     },
     "matter_created": {

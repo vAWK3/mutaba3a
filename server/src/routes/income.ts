@@ -57,7 +57,7 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     async (c) => {
       const { organization, user, writerOfRecord, via, membershipRole } = sessionAuth(c);
       const body = c.req.valid('json');
-      // MUT-2622 (ADR-794): a kind and a payer are a person's own money in; a business keeps its words.
+      // MUT-2622 (ADR-795): a kind and a payer are a person's own money in; a business keeps its words.
       if ((body.moneyKind !== undefined || body.payer !== undefined) && (!c.get('moneyIn') || body.kind !== 'received' || !isYou(organization, user.id))) throw notHere();
       const rules = incomeCaptureRulesFor(writerOfRecord, membershipRole);
       // Owed is the payments row's write (a Receivable); on a Malafat firm the role decides (MUT-712), refused before anything else.
