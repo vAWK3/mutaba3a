@@ -1,3 +1,8 @@
+## 2026-12-26 - Moving a Mthool business to the office's own profile (MUT-2554)
+- What: `npm run partner:move -- --tenant <uuid> --from <profile> --to <profile>` moves the MTHOOL connection to another profile. Dry run unless `--apply`, one transaction, audited on both profiles (`organization.partner_moved`), reversible.
+- Why: an office that Malafat already gave a profile got a second, empty one when it started in Mthool.
+- Files: `server/src/scripts/partner-move.ts` and its test, `server/package.json`, ADR-799 d9, `docs/operations/before-release.md`.
+
 ## 2026-12-26 - A business an app makes has its owner and its team (MUT-2554)
 - Why: a business made in Mthool got an MTB3A profile with nobody in it, so MTB3A never registered it in the Team service.
 - Changed: `POST /partner/v1/{provider}/profiles` takes the person's Barmajiyat token beside the service token; they own the business, and get a free-plan MTB3A account if they have none. Without a person a new business is refused (MUT-2651's exception is over). `profileId` connects a business they already have, listed by the new `GET /partner/v1/{provider}/businesses`. The business already in use stays the open one on the free plan. `npm run partner:owners` lists and fixes the ones left without an owner. No migration, no flag. API 1.637.0-mut2554, ADR-799.
