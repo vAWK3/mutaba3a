@@ -16,7 +16,7 @@ import { Drawer } from './Drawer';
  */
 
 const FORM_ID = 'hosted-close-account-form';
-type Banner = { kind: 'wrongPassword' | 'stripeDown' | 'billingMissing' | 'unreachable' } | { kind: 'blocked'; profiles: string[] };
+type Banner = { kind: 'wrongPassword' | 'stripeDown' | 'billingMissing' | 'unreachable' } | { kind: 'blocked'; profiles: string[] } | { kind: 'blockedPayer'; accounts: string[] };
 
 export function CloseAccountDrawer({ onClose, onDownload }: { onClose: () => void; onDownload: () => void }) {
   const t = useT();
@@ -52,8 +52,10 @@ export function CloseAccountDrawer({ onClose, onDownload }: { onClose: () => voi
         setBanner({ kind: 'wrongPassword' });
         passwordRef.current?.focus();
       } else if (error instanceof ApiError && error.code === 'ACCOUNT_CLOSE_BLOCKED') {
-        const named = (error.details as { profiles?: Array<{ name?: unknown }> } | null)?.profiles ?? [];
-        setBanner({ kind: 'blocked', profiles: named.map((p) => String(p.name ?? '')) });
+        const details = error.details as { profiles?: Array<{ name?: unknown }>; billingAccounts?: Array<{ name?: unknown }> } | null;
+        const names = (rows: Array<{ name?: unknown }> | undefined) => (rows ?? []).map((r) => String(r.name ?? ''));
+        // Profiles first; with those settled, the next try names the billing account (MUT-2653).
+        setBanner(details?.profiles?.length || !details?.billingAccounts?.length ? { kind: 'blocked', profiles: names(details?.profiles) } : { kind: 'blockedPayer', accounts: names(details.billingAccounts) });
       } else if (error instanceof ApiError && error.code === 'STRIPE_UNAVAILABLE') {
         setBanner({ kind: 'stripeDown' });
       } else if (error instanceof ApiError && error.code === 'BILLING_NOT_CONFIGURED') {
@@ -91,7 +93,9 @@ export function CloseAccountDrawer({ onClose, onDownload }: { onClose: () => voi
             <span>
               {banner.kind === 'blocked'
                 ? t('hosted.closeAccount.blocked', { profiles: list(banner.profiles) })
-                : t(banner.kind === 'unreachable' ? 'hosted.auth.unreachable' : `hosted.closeAccount.${banner.kind}`)}
+                : banner.kind === 'blockedPayer'
+                  ? t('hosted.closeAccount.blockedPayer', { accounts: list(banner.accounts) })
+                  : t(banner.kind === 'unreachable' ? 'hosted.auth.unreachable' : `hosted.closeAccount.${banner.kind}`)}
             </span>
           </div>
         )}

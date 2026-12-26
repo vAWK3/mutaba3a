@@ -3,6 +3,12 @@
 - Changed: Waiting for you › Check, when empty, shows the address with Copy to a paid person; so does the empty To review page where the sidebar is off. No new words.
 - Files: src/hosted/pages/{waiting/WaitingPage,review/ReviewPage}.tsx, components/ReceiptEmailEmptyAddress.tsx, tests, qa/.
 
+## 2026-12-26 - Closing an account reaches the billing engine's records (MUT-2653)
+- Why: the ten `suite_*` tables kept a closed account's email and bill-to; the purge-catalog test was red on purpose (Basel, "billing A": delete the person on closure, keep bills, a paying account is handed over first). ADR-797.
+- Changed: `POST /v1/me/closure` answers `ACCOUNT_CLOSE_BLOCKED` with `details.billingAccounts` while a billing account of theirs pays for MTB3A with no end arranged; the purge waits (`billing-payer`) while a stopped one still runs or a card payment is unfinished; then their billing accounts are anonymized (with bills) or deleted, invites, requests, person rows, stored commands and replayed answers go. Bills stay. API 1.634.0-mut2653; the portal names the account. No migration.
+- Open: a billing account that also serves another app is kept whole until Basel decides.
+- Files: server/src/billing/engine/closure{,-prisma}.ts, repositories/{ports,memory,prisma}.ts, accounts/purge-run.ts, routes/account-closure.ts, src/hosted/components/CloseAccountDrawer.tsx.
+
 ## 2026-12-26 - Business details: one Save (MUT-2669)
 - Why: renaming a business showed two Cancel/Save pairs, the second under tax details nobody had touched.
 - Changed: on the settings page the tax details' Cancel and Save show only once something there changed. A legal name only offered from the profile name doesn't add a second Save while the name form is unsaved. The drawer is unchanged.

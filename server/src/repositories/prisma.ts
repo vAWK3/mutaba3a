@@ -92,6 +92,7 @@ import { withoutReceiptSummariesOf } from '../expenses/without-receipt.js';
 import { presetKeyForName, presetNameKeys } from '../expenses/presets.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey, VENDOR_NAME_SCAN_CAP, VENDOR_PREFILTER_ROWS } from '../vendors/keys.js';
 import { bestVendorSuggestions } from './memory.js';
+import { closeOutSuite, suiteClosureOf } from '../billing/engine/closure-prisma.js';
 import { organizationLines } from '../billing/engine/lines.js';
 import { PrismaEngineStore } from '../billing/engine/prisma-store.js';
 import { SENTRY_RULES } from '../observability/sentry-rules.js';
@@ -1090,6 +1091,8 @@ export class PrismaLedgerStore implements LedgerStore {
         }),
       ),
     // MUT-333: the same row lock the hard delete's claim takes (R1), so a close, a cancel and a claim serialize.
+    billingPayerHoldsOf: async (userId, at) =>
+      this.billingEngine ? this.prisma.$transaction(async (tx) => (await suiteClosureOf(tx, userId, at))?.blockers ?? []) : [],
     requestClosure: (input) =>
       this.prisma.$transaction(async (tx) => {
         const [person] = await tx.$queryRaw<Array<{ deleteAfter: Date | null }>>`SELECT "deleteAfter" FROM users WHERE id = ${input.userId}::uuid FOR NO KEY UPDATE`;
@@ -9011,11 +9014,18 @@ export class PrismaLedgerStore implements LedgerStore {
         if (!person.closure || !isDueForPurge(person.closure, at)) return null;
         return toUser(await tx.user.update({ where: { id: userId }, data: { purgeStartedAt: person.closure.purgeStartedAt ?? at, purgeLastTriedAt: at } }));
       }),
-    planOf: async (userId) => {
+    planOf: async (userId, at = new Date()) => {
       const person = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
       if (!person) return null;
-      const [decision, accounts] = await Promise.all([purgeDecisionIn(this.prisma, userId), this.prisma.billingAccount.findMany({ where: { userId }, select: { stripeCustomerId: true } })]);
-      return { userId, ...decision, stripeCustomerIds: accounts.map((a) => a.stripeCustomerId) };
+      const [decision, accounts, suite] = await Promise.all([purgeDecisionIn(this.prisma, userId), this.prisma.billingAccount.findMany({ where: { userId }, select: { stripeCustomerId: true } }), this.prisma.$transaction((tx) => suiteClosureOf(tx, userId, at))]);
+      return {
+        userId,
+        ...decision,
+        stripeCustomerIds: [...accounts.map((a) => a.stripeCustomerId), ...(suite?.stripeCustomerIds ?? [])],
+        // Nothing is charged while the engine is off, so nothing waits on it then.
+        billingWaits: this.billingEngine !== null && suite?.waits === true,
+        sharedBillingAccountIds: suite?.shared ?? [],
+      };
     },
     purge: (userId, at) =>
       this.prisma.$transaction(async (tx) => {
@@ -9030,6 +9040,8 @@ export class PrismaLedgerStore implements LedgerStore {
         await tx.$executeRaw`SELECT set_config('app.gl_purge', 'on', true)`;
         // R18: never with other people's work in it; the transaction writes nothing.
         if (decision.blockedProfileIds.length > 0) throw new StateConflict('account', 'PROFILE_HAS_MEMBERS');
+        // MUT-2653 (ADR-797): the engine's records, before the user row and their Identity link go.
+        if ((await closeOutSuite(tx, userId, decision.deleteProfileIds, at))?.waits && this.billingEngine) throw new StateConflict('account', 'BILLING_PAYER');
         // MUT-834: the handover's own writes (its audit is the purge's tombstone set, reason account_deleted).
         for (const { organizationId, toUserId } of decision.transfers) {
           await handOverTx(tx, { organizationId, fromUserId: userId, toUserId, at, keepFrom: false });

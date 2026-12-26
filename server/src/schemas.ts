@@ -3775,7 +3775,7 @@ export const AccountPurgeRowSchema = z
   .object({
     userId: z.string().uuid(),
     outcome: z.enum(['purged', 'would-purge', 'skipped', 'failed']),
-    reason: z.enum(['stripe-failed', 'stripe-unavailable', 'not-due', 'has-members', 'error']).nullable(),
+    reason: z.enum(['stripe-failed', 'stripe-unavailable', 'not-due', 'has-members', 'billing-payer', 'error']).nullable().openapi({ description: 'billing-payer (since 1.634.0-mut2653): a billing account of theirs still pays, or a card payment is unfinished' }),
     deleteProfileIds: z.array(z.string().uuid()),
     transfers: z.array(z.object({ organizationId: z.string().uuid(), toUserId: z.string().uuid() })),
     leaveProfileIds: z.array(z.string().uuid()),
