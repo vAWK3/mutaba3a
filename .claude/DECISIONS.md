@@ -13851,7 +13851,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **Why not seven reads:** each has its own gate and error; the page would ask seven times on every opening to show one line each.
 - **Consequences:** a new card needs a part in the summary (or none) and a row in `businessCards.ts`, which the types enforce. Conversation in the top bar is in the `portal_nav` frame only.
 
-## ADR-795: Personal money in is a kind on the entry and a monthly question; nothing records itself (MUT-2622, 2026-12-26)
+## ADR-796: Personal money in is a kind on the entry and a monthly question; nothing records itself (MUT-2622, 2026-12-26)
 - **Context:** people use MTB3A for their own money, but money in spoke the business's words (customer, project).
 - **Decision:** on a person's own You only, a received payment may carry `moneyKind` and `payer` (text, never a customer). A regular amount with a kind and a `payDay` is asked about each month; the answer is a row in `regular_months`, claimed first (unique item and month) and used as the key of the money it writes, so a month is never written twice. The first answer stands; Undo takes back only money the answer wrote. A statement's row is linked, not copied; a sole trader's "From my business" is one Pay yourself record, which a later statement on You skips. Flag `MONEY_IN`, `money_in` in /v1/me.
 - **Why not record on payday:** money that did not come would be in the books until someone noticed.
