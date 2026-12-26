@@ -62697,8 +62697,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Find or create the business profile for a partner app’s tenant (MUT-1881, ADR-543)
-         * @description Idempotent by (provider, externalTenantId): a tenant that already has a profile gets it (200, `created: false`); a new one gets a new Business profile and its connection (201). A profile that already exists elsewhere is pointed at a tenant by the operator beforehand, never by this call. Audited as the system. MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile keeps its details (`businessIdentityApplied: false`).
+         * Find or create the business profile for a partner app’s tenant, with its owner (MUT-1881, MUT-2554)
+         * @description Idempotent by (provider, externalTenantId): a tenant that already has a profile gets its stored state (200, `created: false`); a new one gets a new Business profile, its connection and its owner, together or not at all (201). Audited. MUT-2554 (ADR-799, since 1.638.0-mut2554): send the person’s Barmajiyat ID token as `Authorization: Bearer`, beside the service token. They own the new business; no field names an owner. A person with no MTB3A account gets one on the free plan, connected to their Barmajiyat account. A new business without a person is refused (422 OWNER_REQUIRED). With `profileId` the person’s own business is connected instead. Every refusal makes nothing, so the same call can be sent again. MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile, or a picked business, keeps its details (`businessIdentityApplied: false`).
          */
         post: {
             parameters: {
@@ -62716,7 +62716,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The tenant already had a profile */
+                /** @description The tenant already had a profile, or the picked business was connected */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -62734,7 +62734,16 @@ export interface paths {
                         "application/json": components["schemas"]["ProvisionPartnerProfileResponse"];
                     };
                 };
-                /** @description SERVICE_UNAUTHORIZED */
+                /** @description EMAIL_NOT_ACCEPTED: a disposable address can’t start an account */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED about the person’s token, details.reason TOKEN_INVALID, TOKEN_STALE (signed in to Barmajiyat over 10 minutes ago) or EMAIL_NOT_VERIFIED (someone new whose address Barmajiyat has not verified) */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -62743,7 +62752,16 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description ORGANIZATION_MISMATCH: the tenant is connected to a profile that was disconnected, or a concurrent call made it */
+                /** @description NOT_FOUND: `profileId` is not a business this person created; or the person is new and signup is closed */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ORGANIZATION_MISMATCH: details.reason DISCONNECTED (the operator reconnects it), TENANT_CONNECTED or PROFILE_CONNECTED (a pick that is connected elsewhere). CONFLICT: details.reason ACCOUNT_EXISTS (their address has an MTB3A account that is not connected yet), ACCOUNT_UNAVAILABLE (disabled or closing), OPERATOR_ONLY (this app’s picks are the operator’s) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -62752,7 +62770,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description Validation failed; FEATURE_OFF (businessIdentity while ONE_BUSINESS_IDENTITY is off); Business details’ refusals, details.field */
+                /** @description Validation failed; OWNER_REQUIRED (a new business with no person); FEATURE_OFF (businessIdentity while ONE_BUSINESS_IDENTITY is off); Business details’ refusals, details.field */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -62761,7 +62779,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description PARTNER_SERVICE_NOT_CONFIGURED */
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED; or SERVICE_UNAVAILABLE: the person’s token could not be checked, try again */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -62772,6 +62790,75 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/{provider}/businesses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The businesses the person already has, to pick one from (MUT-2554)
+         * @description The Business profiles the person created, oldest first, for the app’s "a business you already have" step; connect one with `profileId` on POST /partner/v1/{provider}/profiles. The person is proved by their Barmajiyat ID token (`Authorization: Bearer`). A business they only share, a firm they belong to and their Personal profile are left out. Makes nothing. Since 1.638.0-mut2554 (ADR-799).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The person’s businesses */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerPersonBusinesses"];
+                    };
+                };
+                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (or none sent) or TOKEN_STALE (signed in to Barmajiyat over 10 minutes ago) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason ACCOUNT_UNAVAILABLE: their MTB3A account is disabled or closing */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED; or SERVICE_UNAVAILABLE: the person’s token could not be checked, try again */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -109316,12 +109403,29 @@ export interface components {
             /** @description True when this call made the profile; false when the tenant already had one (an operator connected it, or an earlier call made it). */
             created: boolean;
             integration: components["schemas"]["Integration"];
+            /**
+             * @description MUT-2554 (ADR-799): SET, the person whose token was sent owns the business (also on a repeated call); KEPT, someone else owns it, it is a firm whose owner did not make it in MTB3A, or no person was sent; NONE, nobody owns it (made before 1.637.0; only the operator gives it an owner). Since 1.638.0-mut2554.
+             * @enum {string}
+             */
+            owner: "SET" | "KEPT" | "NONE";
+            /** @description Only with owner SET: whether the Team service has the business with this owner now. False = MTB3A’s reconciler does it within minutes. Since 1.638.0-mut2554. */
+            teamRegistered?: boolean;
             /** @description Whether the sent `businessIdentity` became the new profile’s; false for a profile that existed (its details are kept). Present only when it was sent. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970. */
             businessIdentityApplied?: boolean;
         };
         ProvisionPartnerProfileRequest: {
             /** @description The app’s own tenant id for this business; the key the profile is found by on every later call. */
             externalTenantId: string;
+            /**
+             * Format: uuid
+             * @description MUT-2554: connect this business instead of making one. It must be one the person created (GET /partner/v1/{provider}/businesses); its name and details are kept. Since 1.638.0-mut2554.
+             */
+            profileId?: string;
+            /**
+             * @description MUT-2554: the language of the MTB3A account made for a person who has none; ar when left out. Since 1.638.0-mut2554.
+             * @enum {string}
+             */
+            locale?: "ar" | "en" | "he";
             /** @description The business name, used only when a profile is created. */
             displayName: string;
             defaultCurrency?: components["schemas"]["Currency"];
@@ -109351,6 +109455,25 @@ export interface components {
             /** @description The VAT file number, when it differs from the company or ID number: 9 digits with the check digit. */
             vatFileNumber?: string | null;
             address?: components["schemas"]["OrganizationAddress"] & unknown;
+        };
+        PartnerPersonBusinesses: {
+            /**
+             * @description CONNECTED: the person has an MTB3A account; NONE: they have none (making a business makes it); CONNECT_FIRST: an MTB3A account has their verified address and is not connected yet, so they sign in to MTB3A with Barmajiyat once first.
+             * @enum {string}
+             */
+            account: "CONNECTED" | "NONE" | "CONNECT_FIRST";
+            items: {
+                /** Format: uuid */
+                profileId: string;
+                name: string;
+                /**
+                 * @description This app’s own connection to it. Only NONE can be picked.
+                 * @enum {string}
+                 */
+                connection: "NONE" | "CONNECTED" | "DISCONNECTED";
+                /** @description This app’s own tenant id while CONNECTED; null otherwise. */
+                externalTenantId: string | null;
+            }[];
         };
         /** @description Since 1.537.0-mut1751. */
         ProfileEntitlements: {

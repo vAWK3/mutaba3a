@@ -55,6 +55,8 @@ import { businessBrandRoutes } from './routes/business-brand.js';
 import { businessIdentityJobRoutes } from './routes/business-identity.js';
 import { teamReconcileJobRoutes } from './routes/team-reconcile.js';
 import { billingEngineJobRoutes } from './routes/billing-engine-job.js';
+import type { AccountStartSettings } from './identity/start-account.js';
+import type { RegisterBusinessTeam } from './identity/team-register.js';
 import type { TeamReconciler } from './identity/team-reconciler.js';
 import { TAX_IDENTITY_ENDPOINTS, TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, taxIdentityJobRoutes, taxIdentityRoutes } from './routes/tax-identity.js';
 import { profileIdVault, type SealedIdVault } from './pii/sealed-id.js';
@@ -460,6 +462,8 @@ export interface AppDependencies {
   jobToken?: string | null;
   /** MUT-1881: each partner app's service token for /partner/v1/* (MTHOOL_SERVICE_TOKEN). Absent = that app's calls answer 503. */
   partnerServiceTokens?: PartnerServiceTokens;
+  /** MUT-2554: registers a business an app just made in the Team service. Null or absent = the reconciler does it alone. */
+  registerBusinessTeam?: RegisterBusinessTeam | null;
   /** Per-IP budget for the Stripe webhook. Defaults to STRIPE_WEBHOOK_POLICY. */
   stripeWebhookIpLimiter?: RateLimiter;
   /** MUT-255: per-person budget for starting receipts-library uploads. Defaults to RECEIPT_UPLOAD_POLICY. */
@@ -1138,7 +1142,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.638.0-mut2598';
+export const API_VERSION = '1.639.0-mut2598';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1539,6 +1543,8 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
     '/',
     malafatSignInRoutes({ newAccounts, store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, webauthn: deps.webauthn ?? null, config: deps.malafatSignIn ?? null, twoFactor, partnerProgram, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }),
   );
+  // MUT-1753, MUT-2554: what an account started from a Barmajiyat account goes by, at the sign-in and at the partner door.
+  const accountStart: AccountStartSettings = { enabled: selfService.signupEnabled, openSignup, domainScreen: domainScreenOf(selfService, { now, logger: deps.logger }), mailer, logger: deps.logger, reviewDigest: signupReview.digest, trialEvents };
   // BAR-38: Sign in with Barmajiyat Identity, on the raw store like the other sign-ins, sharing their throttle and IP limiter.
   {
     // Always mounted so the dark-launch gate can answer 404 while off; the stub is never reached then.
@@ -1546,7 +1552,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
     app.route('/', identitySignInRoutes({
       store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, twoFactor, verifier: deps.identityVerifier ?? offVerifier, emailCode: deps.emailCode ?? null, partnerProgram,
       linkLimiter: limiterFor('identityLink', IDENTITY_LINK_TRIES_PER_HOUR, 3_600_000),
-      signup: { enabled: selfService.signupEnabled, openSignup, domainScreen: domainScreenOf(selfService, { now, logger: deps.logger }), mailer, logger: deps.logger, reviewDigest: signupReview.digest, trialEvents },
+      signup: accountStart,
     }));
   }
   // MUT-1727: what billing an office's clients needs; the fee routes and the desk (MUT-1779) share it.
@@ -2141,7 +2147,10 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', adminSignupReviewRoutes({ store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup, welcomeMail }));
   // MUT-459 (ADR-212): the portal's operator console. The unguarded base store, as /admin's: the store guard refuses
   // `operator` methods to every principal, and these routes reach them only through operatorGate.
-  app.route('/', partnerProvisioningRoutes(deps.store, { vault: deps.clientIdentity?.vault ?? null }));
+  app.route('/', partnerProvisioningRoutes(deps.store, {
+    vault: deps.clientIdentity?.vault ?? null,
+    person: { verifier: deps.identityVerifier ?? null, account: { passwordHasher, pepper: sessions.pepper, partnerProgram, signup: accountStart }, registerTeam: deps.registerBusinessTeam ?? null },
+  }));
   // MUT-1751 (ADR-519): one answer for every app, with the switches the product's own gates read. Beneath the guard: the routes decide who asks.
   const entitlements = new EntitlementService(deps.store, {
     invoicingForAll: deps.invoicingForAll ?? false,
@@ -2750,6 +2759,11 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
     in: 'header',
     name: 'X-Job-Token',
     description: 'The nightly Cloud Scheduler job (MUTABA3A_JOB_TOKEN, MUT-360). Opens /jobs/* only.',
+  });
+  app.openAPIRegistry.registerComponent('securitySchemes', 'identityToken', {
+    type: 'http',
+    scheme: 'bearer',
+    description: 'MUT-2554: the person’s Barmajiyat Identity ID token, from a sign-in at most 10 minutes old. Sent by a partner app’s backend beside its service token; MTB3A checks it and keeps nothing of it.',
   });
   app.openAPIRegistry.registerComponent('securitySchemes', 'serviceToken', {
     type: 'apiKey',

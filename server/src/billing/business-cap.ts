@@ -98,6 +98,17 @@ function cappedSource(entitlement: Entitlement): boolean {
   return entitlement.source === 'STARTER';
 }
 
+/**
+ * MUT-2554 (ADR-799): a business an app adds must not freeze the ones the person already uses. `existing` are the
+ * businesses they had (Starter would count them), `cap` the free plan's count. Answers the choice to store before the
+ * new one is added, or null to leave things as they are: they had none, were already past the count (that choice is
+ * still theirs to make), or chose already.
+ */
+export function keepOpenChoice(existing: readonly string[], chosen: readonly string[], cap: number): string[] | null {
+  if (existing.length === 0 || existing.length > cap) return null;
+  return existing.every((id) => chosen.includes(id)) ? null : [...existing];
+}
+
 /** The wire shape (GET /v1/billing `activeBusinesses`, PUT /v1/billing/active-businesses). */
 export function businessCapView(state: BusinessCapState) {
   return { cap: state.cap, active: state.active, readOnly: state.readOnly, mustChoose: state.mustChoose };

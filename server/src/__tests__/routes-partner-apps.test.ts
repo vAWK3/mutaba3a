@@ -4,6 +4,7 @@ import { profileWriterOf } from '../auth/writability.js';
 import { EVENT_PROVIDERS, INTEGRATION_PROVIDERS, PARTNER_APPS, hasCapability, partnerAppOpen } from '../platform/partner-apps.js';
 import type { IntegrationProvider } from '../repositories/ports.js';
 import { ADMIN, harness, json, operator, read, withSession, type Harness } from './helpers/operator-harness.js';
+import { partnerPerson, partnerPersonVerifier } from './helpers/partner-person.js';
 
 /** MUT-1750 (ADR-518): the partner registry, a key's own app, and what each app's key may do. */
 
@@ -123,12 +124,13 @@ describe('several apps on one profile', () => {
 
 describe('PARTNER_APPS off', () => {
   it('answers 404 for Sondok at every door, and leaves Malafat and Mthool alone', async () => {
-    const h = harness({ partnerServiceTokens: { SONDOK: 'sondok-service-token-with-at-least-32-chars', MTHOOL: 'mthool-service-token-with-at-least-32-chars' } });
+    const h = harness({ partnerServiceTokens: { SONDOK: 'sondok-service-token-with-at-least-32-chars', MTHOOL: 'mthool-service-token-with-at-least-32-chars' }, identityVerifier: partnerPersonVerifier });
+    const owner = await partnerPerson(h.store, h.clock.now);
     const org = await business(h);
     const op = await operator(h);
     expect((await bind(h, (await keyOf(h, org, 'SONDOK')).secret, 'SONDOK', 's-1')).status).toBe(404);
     expect((await h.app.request(`/v1/operator/organizations/${org}/integrations/SONDOK`, json({ externalTenantId: 's-1', displayName: 'S' }, withSession(op.token), 'PUT'))).status).toBe(404);
-    const provision = (provider: string, token: string) => h.app.request(`/partner/v1/${provider}/profiles`, json({ externalTenantId: 's-2', displayName: 'S' }, { 'x-service-token': token }));
+    const provision = (provider: string, token: string) => h.app.request(`/partner/v1/${provider}/profiles`, json({ externalTenantId: 's-2', displayName: 'S' }, { 'x-service-token': token, ...owner.headers }));
     expect((await provision('SONDOK', 'sondok-service-token-with-at-least-32-chars')).status).toBe(404);
     expect((await h.app.request(`/partner/v1/SONDOK/profiles/${org}/business-identity`, { headers: { 'x-service-token': 'sondok-service-token-with-at-least-32-chars' } })).status).toBe(404);
     expect((await provision('MTHOOL', 'mthool-service-token-with-at-least-32-chars')).status).toBe(201);

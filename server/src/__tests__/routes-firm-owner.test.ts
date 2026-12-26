@@ -94,22 +94,14 @@ describe('operator creation', () => {
   });
 });
 
-/**
- * THE ONE EXCEPTION to "no owner-less organization", and a temporary one: it ends with MUT-2554. Today
- * `POST /partner/v1/{provider}/profiles` is called by a partner app (Mthool) with no person, so refusing it would break a
- * live contract; the first person to join becomes the owner. MUT-2554 has the person make their account and business
- * during setup, and must remove this exception and this test.
- */
-describe('the temporary exception (until MUT-2554): a business a partner app creates before its person signs in', () => {
-  it('is accepted with no owner, then the first person to join owns it', async () => {
+describe('a business a partner app creates (MUT-2554, ADR-799; the exception of ADR-792 is over)', () => {
+  it('is refused without its person, so no organization is made without an owner', async () => {
     const h = await delegatedHarness({ app: { partnerServiceTokens: { MTHOOL: 'mthool-service-token-with-32-characters!' } } });
+    const before = (await h.store.organizations.list()).length;
     const res = await h.app.request('/partner/v1/MTHOOL/profiles', json({ externalTenantId: 't-1', displayName: 'Atelier' }, { 'x-service-token': 'mthool-service-token-with-32-characters!' }));
-    expect(res.status).toBe(201);
-    const { profileId } = await read(res);
-    expect(await namedOwner(h, profileId)).toBeNull();
-    const p = await person(h, { flag: false });
-    await h.store.memberships.grant(p.userId, profileId, h.now());
-    expect(await namedOwner(h, profileId)).toBe(p.userId);
+    expect(res.status).toBe(422);
+    expect((await read(res)).error.details.reason).toBe('OWNER_REQUIRED');
+    expect((await h.store.organizations.list()).length).toBe(before);
   });
 });
 

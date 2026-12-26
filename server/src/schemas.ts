@@ -2794,7 +2794,7 @@ export const SetupLinkCheckResponseSchema = z
        * Additive since 1.509.0-mut2318.
        */
       termsAccepted: z.boolean().optional(),
-      /** MUT-2598/2600: true while this link is redeemed with a Barmajiyat ID token, not a password. Additive since 1.638.0-mut2598. */
+      /** MUT-2598/2600: true while this link is redeemed with a Barmajiyat ID token, not a password. Additive since 1.639.0-mut2598. */
       barmajiyat: z.boolean().optional(),
     }),
     z.object({
@@ -3488,7 +3488,7 @@ export const SelfServiceDoorsSchema = z
     malafatSignIn: z.boolean(),
     /** BAR-38: Sign in with Barmajiyat is open (IDENTITY_PROJECT_ID is set), so the sign-in door shows it. Additive. */
     barmajiyatSignIn: z.boolean().optional(),
-    /** MUT-2598: a new account is made only through Barmajiyat (SIGNUP_BARMAJIYAT_ONLY). Additive since 1.638.0-mut2598. */
+    /** MUT-2598: a new account is made only through Barmajiyat (SIGNUP_BARMAJIYAT_ONLY). Additive since 1.639.0-mut2598. */
     barmajiyatSignupOnly: z.boolean().optional(),
     /** BAR-77: the passkey service's kill switch. Present only with Sign in with Barmajiyat and a passkey service; false hides the Passkey link. Additive. */
     barmajiyatPasskeyDoor: z.boolean().optional(),
@@ -8224,6 +8224,8 @@ export const OperatorDisconnectPartnerResponseSchema = z
 /** MUT-1881: the provisioning body; the route's schema (business-identity/schemas.ts) adds MUT-1970's business identity. */
 export const ProvisionPartnerProfileBaseSchema = z.object({
   externalTenantId: z.string().trim().min(1).max(128).openapi({ description: 'The app’s own tenant id for this business; the key the profile is found by on every later call.' }),
+  profileId: z.string().uuid().optional().openapi({ description: 'MUT-2554: connect this business instead of making one. It must be one the person created (GET /partner/v1/{provider}/businesses); its name and details are kept. Since 1.638.0-mut2554.' }),
+  locale: z.enum(['ar', 'en', 'he']).optional().openapi({ description: 'MUT-2554: the language of the MTB3A account made for a person who has none; ar when left out. Since 1.638.0-mut2554.' }),
   displayName: z.string().trim().min(1).max(200).openapi({ description: 'The business name, used only when a profile is created.' }),
   defaultCurrency: CurrencySchema.default('ILS'),
   timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).default('Asia/Jerusalem'),

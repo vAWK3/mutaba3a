@@ -1,8 +1,23 @@
 ## 2026-12-26 - A new account can be made only through Barmajiyat, off until Basel turns it on (MUT-2598, 2599, 2600; ADR-800)
 - Why: Basel: retire MTB3A's own signup now; keep old sign-in until accounts and organizations are moved.
-- Changed: `SIGNUP_BARMAJIYAT_ONLY` (Terraform `signup_barmajiyat_only`, default off). On: `POST /v1/signups` 404s, no phone create codes, the three invitations and a first setup link are redeemed with a Barmajiyat ID token, Malafat creates nobody, and the portal and phone show "Continue with Barmajiyat". `GET /v1/self-service` says `barmajiyatSignupOnly`. API 1.638.0-mut2598.
+- Changed: `SIGNUP_BARMAJIYAT_ONLY` (Terraform `signup_barmajiyat_only`, default off). On: `POST /v1/signups` 404s, no phone create codes, the three invitations and a first setup link are redeemed with a Barmajiyat ID token, Malafat creates nobody, and the portal and phone show "Continue with Barmajiyat". `GET /v1/self-service` says `barmajiyatSignupOnly`. API 1.639.0-mut2598.
 - Files: server/src/{identity/new-account.ts,routes,repositories,schemas,config}, src/hosted (invite, setup, signup, identity return), phone repo `feature/mut-2598-close-own-signup`, Terraform, docs/operations/before-release.md.
 - Not done: the accountant's setup mail and the recovery mail still say "set a password".
+
+## 2026-12-26 - Firms with a named owner get a shared team (BAR-46)
+- Why: the team copy took only businesses a person created, so Sader Law Firm, F.M. Tour Guide and Delivery had none.
+- Changed: a firm nobody created is copied once its named owner has linked their Barmajiyat account; `team:copy-back` accepts it. Firms nobody has joined stay out.
+- Files: server/src/scripts/team-backfill/{plan,copy-back}.ts, their tests, ADR-795 d8, docs/operations/before-release.md.
+
+## 2026-12-26 - Moving a Mthool business to the office's own profile (MUT-2554)
+- What: `npm run partner:move -- --tenant <uuid> --from <profile> --to <profile>` moves the MTHOOL connection to another profile. Dry run unless `--apply`, one transaction, audited on both profiles (`organization.partner_moved`), reversible.
+- Why: an office that Malafat already gave a profile got a second, empty one when it started in Mthool.
+- Files: `server/src/scripts/partner-move.ts` and its test, `server/package.json`, ADR-799 d9, `docs/operations/before-release.md`.
+
+## 2026-12-26 - A business an app makes has its owner and its team (MUT-2554)
+- Why: a business made in Mthool got an MTB3A profile with nobody in it, so MTB3A never registered it in the Team service.
+- Changed: `POST /partner/v1/{provider}/profiles` takes the person's Barmajiyat token beside the service token; they own the business, and get a free-plan MTB3A account if they have none. Without a person a new business is refused (MUT-2651's exception is over). `profileId` connects a business they already have, listed by the new `GET /partner/v1/{provider}/businesses`. The business already in use stays the open one on the free plan. `npm run partner:owners` lists and fixes the ones left without an owner. No migration, no flag. API 1.638.0-mut2554, ADR-799.
+- Files: server/src/{partner-profiles.ts,routes/{partner-provisioning,identity-sign-in}.ts,identity/{start-account,team-register}.ts,scripts/partner-owners.ts,repositories/*partner-profiles.ts}.
 
 ## 2026-12-26 - A Personal profile's Books check is back on Waiting for you (MUT-2678)
 - Why: with the two-bar phone app the books check row was the only way in, and the server gave it to business profiles only.
@@ -57,6 +72,7 @@
 - Why: renaming a business showed two Cancel/Save pairs, the second under tax details nobody had touched.
 - Changed: on the settings page the tax details' Cancel and Save show only once something there changed. A legal name only offered from the profile name doesn't add a second Save while the name form is unsaved. The drawer is unchanged.
 - Files: src/hosted/{components/{BusinessDetailsDrawer,ProfileEditForm,TaxIdentityForm}.tsx,pages/profile/ProfilePage.tsx}, tests, qa/.
+
 
 ## 2026-12-26 - Close account opens with the date alone (MUT-2654)
 - Why: a sole partner's Malafat firm is kept, so "the profiles you own are deleted" was not always true (Basel, inbox mut-2654-1226021134, option A).

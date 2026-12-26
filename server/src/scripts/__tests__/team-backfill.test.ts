@@ -52,8 +52,21 @@ describe('planBackfill', () => {
     expect(of({ ...firm, firmOwnerUserId: null })).toMatchObject({ ownerId: 'u1' });
     expect(of(org('f', 'BUSINESS'))).toMatchObject({ ownerId: 'u1' });
     expect(of({ ...firm, ownerUserId: 'u1' })).toMatchObject({ ownerId: 'u1' });
-    // As the database stores it, with no type: not planned at all.
-    expect(of({ ...firm, profileType: null })).toBeUndefined();
+  });
+  it('BAR-46: a firm nobody created is planned as the database stores it, with no type, once its named owner has linked', () => {
+    const firm = { ...org('f', null), firmOwnerUserId: 'u2' };
+    const memberships = [m('u1', 'f', 'OWNER'), m('u2', 'f', 'OWNER')];
+    const run = (o: Mtb3aOrg, links: Array<[string, string]> = []) => planBackfill({ orgs: [o], memberships, invitations: [] }, new Map(links), NOW);
+    expect(run(firm, [['u2', 'uid-2']]).plans).toEqual([{ orgId: 'f', ownerId: 'uid-2', ownerUserId: 'u2', members: [{ id: 'u1', role: 'ADMIN', status: 'ACTIVE' }, { id: 'uid-2', role: 'ADMIN', status: 'ACTIVE' }] }]);
+    // Another partner's link is not the owner's.
+    expect(run(firm, [['u1', 'uid-1']])).toMatchObject({ plans: [], skipped: [{ orgId: 'f', reason: 'OWNER_NOT_LINKED' }] });
+  });
+  it('BAR-46: a firm without a named owner and a personal profile are not planned or counted', () => {
+    const orgs = [{ ...org('empty', null), firmOwnerUserId: null }, org('older', null), { ...org('me', null), personalOwnerUserId: 'u1', firmOwnerUserId: 'u1' }];
+    expect(planBackfill({ orgs, memberships: [m('u1', 'me', 'OWNER')], invitations: [] }, new Map([['u1', 'uid-1']]), NOW)).toMatchObject({ plans: [], skipped: [], counts: { businesses: 0 } });
+  });
+  it('BAR-46: a business a person created is planned before its owner links, as before', () => {
+    expect(planBackfill({ orgs: [org('b', 'BUSINESS', 'u1')], memberships: [m('u1', 'b', 'OWNER')], invitations: [] }, new Map(), NOW).plans).toHaveLength(1);
   });
   it('MUT-2651: a named owner who is only a member is still the team’s ADMIN', () => {
     const plan = planBackfill({ orgs: [{ ...org('f', 'BUSINESS'), firmOwnerUserId: 'u1' }], memberships: [m('u1', 'f', 'BOOKKEEPER')], invitations: [] }, new Map(), NOW);
