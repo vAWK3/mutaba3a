@@ -51,13 +51,14 @@ features:
   - id: empty-address
     title: With nothing to review a paid person sees their receipts address under the empty line
     tier: secondary
-    tickets: [MUT-1077]
+    tickets: [MUT-1077, MUT-2670]
     paths:
       - src/hosted/components/ReceiptEmailEmptyAddress.tsx
+      - src/hosted/pages/waiting/WaitingPage.tsx
     steps:
-      - As a paid person with nothing to review, open Expenses › Receipts
+      - As a paid person with nothing to check, open Waiting for you › Check
     expect:
-      - The empty list says "Nothing to review" and shows the receipts address with Copy
+      - The empty list says "Nothing here. All done." and shows the receipts address with Copy
   - id: add-sender
     title: Adding an address sends a link and shows it waiting; an address on another account is refused without naming it
     tier: secondary

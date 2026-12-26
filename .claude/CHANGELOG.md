@@ -1,3 +1,8 @@
+## 2026-12-26 - The receipts address is back under an empty Check list (MUT-2670)
+- Why: since To review moved to Waiting for you, the address MUT-1077 put under "Nothing to review" could not be reached.
+- Changed: Waiting for you › Check, when empty, shows the address with Copy to a paid person; so does the empty To review page where the sidebar is off. No new words.
+- Files: src/hosted/pages/{waiting/WaitingPage,review/ReviewPage}.tsx, components/ReceiptEmailEmptyAddress.tsx, tests, qa/.
+
 ## 2026-12-26 - Business details: one Save (MUT-2669)
 - Why: renaming a business showed two Cancel/Save pairs, the second under tax details nobody had touched.
 - Changed: on the settings page the tax details' Cancel and Save show only once something there changed. A legal name only offered from the profile name doesn't add a second Save while the name form is unsaved. The drawer is unchanged.

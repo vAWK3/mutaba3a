@@ -278,3 +278,32 @@ describe('the accountant’s desk', () => {
     await waitFor(() => expect(locationOf(router)).toBe('/client-books'));
   });
 });
+
+describe('the receipts address under an empty Check list (MUT-2670, MUT-1077)', () => {
+  const ADDRESS = 'receipts@mtb3a.cloud';
+  const email = (available: boolean) => () => ok({ address: ADDRESS, senders: [], maxSenders: 10, available, month: { used: 0, cap: 50, resetsOn: '2027-01-01' }, lastReceivedAt: null, gmailConfirmations: [], introSeen: true, enabled: true });
+
+  it('shows it, with Copy, to a paid person', async () => {
+    portal(`${PAGE}?filter=check`, waiting([]), { routes: { 'GET /v1/receipt-email': email(true) } });
+    expect(await screen.findByDisplayValue(ADDRESS)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /copy/i })).toBeInTheDocument();
+  });
+
+  it('shows nothing of it where the plan has no receipts by email', async () => {
+    const { api } = portal(`${PAGE}?filter=check`, waiting([]), { routes: { 'GET /v1/receipt-email': email(false) } });
+    await filters();
+    await waitFor(() => expect(api.count('GET /v1/receipt-email')).toBeGreaterThan(0));
+    expect(screen.queryByDisplayValue(ADDRESS)).toBeNull();
+  });
+
+  it('keeps it off the whole list’s empty state', async () => {
+    portal(PAGE, waiting([]), { routes: { 'GET /v1/receipt-email': email(true) } });
+    await filters();
+    expect(screen.queryByDisplayValue(ADDRESS)).toBeNull();
+  });
+
+  it('shows it under the empty To review page where the sidebar is off', async () => {
+    portal(`/p/${ORG_A}/review`, waiting([]), { features: ['review_inbox'], routes: { 'GET /v1/receipt-email': email(true) } });
+    expect(await screen.findByDisplayValue(ADDRESS)).toBeInTheDocument();
+  });
+});
