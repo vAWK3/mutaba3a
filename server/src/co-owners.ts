@@ -66,6 +66,11 @@ export function ownerRemovedAudit(input: RemoveOwnerInput, reason: 'left' | 'rem
   };
 }
 
+/** Who stands first among a profile's owners: the creator; on a firm nobody created, the named owner (MUT-2651, ADR-792). */
+export function mainOwnerOf(organization: Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'firmOwnerUserId'>): string | null {
+  return profileOwnerOf(organization) ?? organization.firmOwnerUserId ?? null;
+}
+
 /**
  * One profile's owners as the profile responses publish them: the creator first, then co-owners in the order they joined.
  * MUT-2651 (ADR-792): on a firm nobody created, the named owner takes the creator's place. That owner reads the other
@@ -74,8 +79,8 @@ export function ownerRemovedAudit(input: RemoveOwnerInput, reason: 'left' | 'rem
  */
 export function profileOwnersOf(organization: CoOwnable & Pick<Organization, 'firmOwnerUserId'>, entries: readonly ProfileOwnerEntry[], viewerId: string) {
   const creator = profileOwnerOf(organization);
-  const named = creator ? null : (organization.firmOwnerUserId ?? null);
-  const main = creator ?? named;
+  const main = mainOwnerOf(organization);
+  const named = creator ? null : main;
   const all = named !== null && viewerId === named;
   const owners = entries.filter((e) => e.userId === main || all || canCoOwn(organization));
   const ordered = [...owners].sort((a, b) => Number(b.userId === main) - Number(a.userId === main) || a.createdAt.getTime() - b.createdAt.getTime());

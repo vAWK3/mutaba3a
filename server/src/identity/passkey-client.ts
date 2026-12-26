@@ -1,6 +1,6 @@
 /**
  * BAR-77 (ADR-720, ADR-721): MTB3A's client for the passkey service (`barmajiyat-platform/services/passkey`, contract
- * `openapi.yaml` vendored by hand: consumers never install a service). Two reads, both safe to lose:
+ * `openapi.yaml` 0.9.0, read by hand: consumers never install a service). Two reads, both safe to lose:
  *  - `count(uid)`: how many Barmajiyat passkeys the person holds, by uid with this app's service key
  *    (`GET /v1/people/{uid}/passkeys/count`). The offer never shows when one exists.
  *  - `door()`: the kill switch (`GET /v1/config`, public, cached 60 s): `passkeyDoor` false hides the Passkey link.

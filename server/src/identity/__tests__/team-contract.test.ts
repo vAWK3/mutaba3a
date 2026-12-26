@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { TEAM_CONTRACT_VERSION, TeamClient } from '../team-client.js';
-import { checkVendored, compareVersions, readVendored, stamp, vendorText, VENDORED_PATH } from '../../scripts/team-contract.js';
+import { checkVendored, compareVersions, readVendored, stamp, vendorText, VECTORS_PATH, VENDORED_PATH } from '../../scripts/team-contract.js';
 
 const vendored = readFileSync(VENDORED_PATH, 'utf8');
+const vectors = readFileSync(VECTORS_PATH, 'utf8');
 const spec = parse(readVendored(vendored).body) as {
   paths: Record<string, Record<string, unknown>>;
   components: { schemas: Record<string, { required?: string[]; properties?: Record<string, unknown> }> };
@@ -12,19 +13,20 @@ const spec = parse(readVendored(vendored).body) as {
 
 describe('vendored Team contract (BAR-66)', () => {
   it('matches its stamp and the version team-client.ts is written against', () => {
-    expect(checkVendored(vendored, TEAM_CONTRACT_VERSION)).toEqual([]);
+    expect(checkVendored(vendored, vectors, TEAM_CONTRACT_VERSION)).toEqual([]);
   });
 
   it('notices a hand edit and a version the client was not written for', () => {
-    expect(checkVendored(vendored.replace('Liveness', 'Alive'), TEAM_CONTRACT_VERSION)).toContain('the vendored body was edited: run team:vendor again');
-    expect(checkVendored(vendored, '0.3.0')[0]).toMatch(/written against 0.3.0/);
-    expect(checkVendored('openapi: 3.1.0\n', TEAM_CONTRACT_VERSION)).toEqual(['team-openapi.yaml has no vendored stamp']);
+    expect(checkVendored(vendored.replace('Liveness', 'Alive'), vectors, TEAM_CONTRACT_VERSION)).toContain('the vendored body was edited: run team:vendor again');
+    expect(checkVendored(vendored, vectors, '0.3.0')[0]).toMatch(/written against 0.3.0/);
+    expect(checkVendored('openapi: 3.1.0\n', vectors, TEAM_CONTRACT_VERSION)).toEqual(['team-openapi.yaml has no vendored stamp']);
+    expect(checkVendored(vendored, vectors.replace('"strong": false', '"strong": true'), TEAM_CONTRACT_VERSION)[0]).toMatch(/strong-sign-in.vectors.json was edited/);
   });
 
   it('refuses to vendor an older contract', () => {
     const older = 'openapi: 3.1.0\ninfo:\n  version: 0.3.0\n';
-    expect(() => vendorText(older, 'abc', 'main', vendored)).toThrow(/0.4.0 is already vendored/);
-    expect(vendorText(readVendored(vendored).body, 'abc', 'main', vendored)).toBe(stamp(readVendored(vendored).body, 'abc', 'main'));
+    expect(() => vendorText(older, vectors, 'abc', 'main', vendored)).toThrow(/0.15.0 is already vendored/);
+    expect(vendorText(readVendored(vendored).body, vectors, 'abc', 'main', vendored)).toBe(stamp(readVendored(vendored).body, vectors, 'abc', 'main'));
     expect(compareVersions('0.10.0', '0.4.0')).toBeGreaterThan(0);
   });
 
@@ -60,6 +62,20 @@ describe('TeamClient by-uid reads (BAR-66)', () => {
     expect(await f.client.memberOf('o1', 'u1')).toEqual(m);
     expect(f.urls).toEqual(['GET https://team.example/v1/orgs/o1/members/u1 mtb3a.s']);
     expect(await fake(404, { error: { code: 'NOT_A_MEMBER' } }).client.memberOf('o1', 'u1')).toBeNull();
+    expect(await fake(404, { error: { code: 'ORG_NOT_FOUND' } }).client.memberOf('o1', 'u1')).toBeNull();
     await expect(fake(503, {}).client.memberOf('o1', 'u1')).rejects.toMatchObject({ status: 503 });
+  });
+
+  it('a 404 that is not about the membership is thrown, so a wrong address never reads as "removed" or gets a team seeded', async () => {
+    for (const body of [{}, { error: { code: 'NOT_FOUND' } }]) {
+      await expect(fake(404, body).client.memberOf('o1', 'u1')).rejects.toMatchObject({ status: 404 });
+      await expect(fake(404, body).client.state('o1')).rejects.toMatchObject({ status: 404 });
+    }
+    expect(await fake(404, { error: { code: 'ORG_NOT_FOUND' } }).client.state('o1')).toBeNull();
+  });
+
+  it('a call that never answers ends as an error, not a hung request', async () => {
+    const fetch = ((_url: URL, init: RequestInit) => new Promise((_resolve, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason as Error)))) as unknown as typeof globalThis.fetch;
+    await expect(new TeamClient({ baseUrl: 'https://team.example', app: 'mtb3a', secret: 's', fetch, timeoutMs: 5 }).memberOf('o1', 'u1')).rejects.toThrow();
   });
 });

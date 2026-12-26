@@ -815,7 +815,7 @@ const REVIEWER_OPERATIONS = [
 /** MUT-593 (ADR-254): You › Connected apps, from the portal or the phone; never a delegated token. */
 const CONNECTED_APP_OPERATIONS = ['GET /v1/me/connected-apps', 'DELETE /v1/me/connected-apps/{grantId}', 'GET /v1/me/business-apps'];
 /** BAR-85: team changes confirmed on the Barmajiyat page; a person's own session only. */
-const TEAM_CONFIRM_OPERATIONS = ['POST /v1/team/confirm/start', 'POST /v1/team/confirm/complete', 'POST /v1/team/changes'];
+const TEAM_CONFIRM_OPERATIONS = ['POST /v1/team/confirm/start', 'POST /v1/team/confirm/complete', 'POST /v1/team/changes', 'POST /v1/team/invites/{id}/accept'];
 /** MUT-1158: the person's own switch for connecting an AI (portal and phone sessions; never an API key or an agent). */
 const AGENT_SWITCH_OPERATIONS = ['PUT /v1/me/agent-access'];
 /** MUT-596: who is on the selected profile, read-only (a Malafat firm's seats); a person's, never a key's. */

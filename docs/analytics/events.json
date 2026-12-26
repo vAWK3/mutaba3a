@@ -1,5 +1,5 @@
 {
-  "version": "2.299.0",
+  "version": "2.300.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -4314,6 +4314,12 @@
       "description": "BAR-85 (decision A): a team change was confirmed on the Barmajiyat page (mode=confirm) and made. Sent by the API when the page's fresh token comes back. No business, person or address.",
       "properties": {
         "method": { "type": "enum", "values": ["passkey", "second_factor", "password"], "description": "passkey = a Barmajiyat passkey sign-in; second_factor = the page's authenticator or email step; password = a fresh sign-in with neither." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "team_invite_accepted": {
+      "description": "BAR-46 (contract 2.296.0): a person accepted their own team invitation from MTB3A. Sent by the API. No business, person, address or role.",
+      "properties": {
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },

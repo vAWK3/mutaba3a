@@ -2,14 +2,19 @@
 # each MIRROR business to MTB3A's memberships (the `team:backfill --reconcile --apply` logic), idempotently. Off by default
 # (team_reconciler_enabled): no scheduler job exists and the route answers 404. In MTB3A's own project, not the Identity project.
 
+# BAR-46: the Team service's address and this server's key reach the API while any of these is on.
+locals {
+  team_service_used = var.team_reconciler_enabled || var.team_confirm || var.team_profile_list || var.team_access
+}
+
 data "google_secret_manager_secret" "team_service_secret" {
-  count     = var.team_reconciler_enabled ? 1 : 0
+  count     = local.team_service_used ? 1 : 0
   project   = var.project_id
   secret_id = var.team_service_secret
 }
 
 resource "google_secret_manager_secret_iam_member" "api_reads_team_service_secret" {
-  count     = var.team_reconciler_enabled ? 1 : 0
+  count     = local.team_service_used ? 1 : 0
   project   = var.project_id
   secret_id = data.google_secret_manager_secret.team_service_secret[0].secret_id
   role      = "roles/secretmanager.secretAccessor"

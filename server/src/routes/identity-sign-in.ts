@@ -347,6 +347,7 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
       throw e;
     }
     if (verdict.result === 'OK') return;
+    if (verdict.result === 'RATE_LIMITED') throw new ApiError('RATE_LIMITED', 'Too many tries; try again shortly', { reason: 'CODE_LIMIT', retryAfterSeconds: verdict.retryAfterSeconds });
     if (verdict.result === 'LOCKED') throw new ApiError('RATE_LIMITED', 'Too many wrong codes; ask for a new one later', { reason: 'CODE_LOCKED' });
     throw new ApiError('UNAUTHENTICATED', 'The code is not right', { reason: verdict.result === 'WRONG' ? 'CODE_WRONG' : verdict.result === 'EXPIRED' ? 'CODE_EXPIRED' : 'CODE_NOT_FOUND', ...(verdict.result === 'WRONG' ? { attemptsLeft: verdict.attemptsLeft } : {}) });
   }
@@ -364,6 +365,7 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
         200: { description: 'Sent', content: { 'application/json': { schema: CodeSentSchema } } },
         401: errorResponse('UNAUTHENTICATED reason TOKEN_INVALID or TOKEN_STALE (over 30 minutes old), or INVALID_CREDENTIALS: the addresses do not match or are not verified'),
         404: errorResponse('NOT_FOUND: the code door is off'),
+        409: errorResponse('CONFLICT reason ADDRESS_UNREACHABLE: mail to this address bounced before; no code was sent'),
         429: errorResponse('RATE_LIMITED reason COOLDOWN or CODE_LIMIT; details.retryAfterSeconds'),
         503: errorResponse('SERVICE_UNAVAILABLE'),
       },
@@ -383,6 +385,10 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
         } catch (e) {
           if (e instanceof EmailCodeUnavailable) throw new ApiError('SERVICE_UNAVAILABLE', 'The code could not be sent; try again shortly');
           throw e;
+        }
+        if (!sent.sent && !('retryAfterSeconds' in sent)) {
+          if (sent.reason === 'EMAIL_NOT_OWNED') throw invalidCredentials();
+          throw new ApiError('CONFLICT', 'Mail does not reach this address', { reason: 'ADDRESS_UNREACHABLE' });
         }
         if (!sent.sent) {
           c.header('Retry-After', String(sent.retryAfterSeconds));

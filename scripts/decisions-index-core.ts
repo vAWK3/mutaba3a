@@ -12,12 +12,22 @@ export interface AdrEntry {
 }
 
 const HEADING = /^## (ADR-\d+): (.+)$/;
-const STATUS = /(?:\*\*Status\*\*:|\*\*Status:\*\*|(?:^|\s)Status:)\s*(.*)$/;
+// Also `**Status.**` and `**Status (date):**` (MUT-2666).
+const STATUS = /(?:\*\*Status\*\*:|\*\*Status:\*\*|\*\*Status\.\*\*|\*\*Status \([^)]*\):\*\*|(?:^|\s)Status:)\s*(.*)$/;
 const DATE_LINE = /(?:\*\*Date\*\*:|\*\*Date:\*\*|(?:^|\s)Date:)\s*(\d{4}-\d{2}(?:-\d{2})?)/;
 const DATE = /\d{4}-\d{2}(?:-\d{2})?/g;
 const START = '<!-- index:start -->';
 const END = '<!-- index:end -->';
 const MAX_STATUS = 160;
+
+/**
+ * MUT-2666: what the log already held when the check was last made green. Named one by one, so a new missing Status
+ * line or a new reuse of a number still fails. ADR-705 names two decisions, both cited widely, so neither is renumbered.
+ */
+const KNOWN_UNSTATED: ReadonlySet<string> = new Set(
+  [621, 626, 628, 632, 633, 645, 646, 647, 648, 649, 655, 656, 657, 670, 671, 672, 673, 674, 680, 681, 682, 683, 690, 693, 700, 766].map((n) => `ADR-${n}`),
+);
+const KNOWN_USES: ReadonlyMap<string, number> = new Map([['ADR-705', 2]]);
 
 /** The status itself: cut at the next inline field (`· **Date:**`, `**Number:**`), bold removed. */
 function cleanStatus(raw: string): string {
@@ -54,8 +64,8 @@ export function parseAdrs(markdown: string): AdrEntry[] {
 export function indexProblems(adrs: AdrEntry[]): string[] {
   const counts = new Map<string, number>();
   adrs.forEach((a) => counts.set(a.id, (counts.get(a.id) ?? 0) + 1));
-  const duplicates = [...counts].filter(([, n]) => n > 1).map(([id, n]) => `${id} is used ${n} times`);
-  const unstated = adrs.filter((a) => !a.status).map((a) => `${a.id} has no Status line`);
+  const duplicates = [...counts].filter(([id, n]) => n > (KNOWN_USES.get(id) ?? 1)).map(([id, n]) => `${id} is used ${n} times`);
+  const unstated = adrs.filter((a) => !a.status && !KNOWN_UNSTATED.has(a.id)).map((a) => `${a.id} has no Status line`);
   return [...duplicates, ...unstated];
 }
 

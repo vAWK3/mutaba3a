@@ -3,6 +3,34 @@
 - Changed: that 409 is read as seeded, exit 0.
 - Files: qa/stubs/malafat-seed.mjs, scripts/__tests__/malafat-seed.test.ts.
 
+## 2026-12-26 - Old red checks green again (MUT-2666)
+- Why: the decision index, the illustration manifest test and the glossary test were red on main; the vendor backfill tests timed out under load.
+- Changed: the index reads `**Status.**` and `**Status (date):**`, and names the older entries with no status and ADR-705's two uses, so a new one still fails; the manifest count is 108; the glossary has "Not a tax document"; 30 s for the backfill tests.
+- Files: scripts/{decisions-index-core.ts,validate_illustrations.test.mjs,__tests__/decisions-index.test.ts}, docs/i18n/glossary.{json,md}, server/src/scripts/__tests__/backfill-vendors.test.ts.
+
+## 2026-12-26 - An emailed cheque no longer says a receipt was read (MUT-2650)
+- Why: the file is filed as a cheque and its receipt row removed, so the notice opened "Receipt deleted".
+- Changed: no "Receipts read" notice or bell row for a file that became a cheque.
+- Files: server/src/receipts/reading/reader.ts and its test.
+
+## 2026-12-26 - A Malafat firm's printed name, type and number are the creator's to change (MUT-2647)
+- Why: saving tax details copied them onto the firm's invoicing details from any partner, which the business details route refuses (ADR-798).
+- Changed: `PUT /v1/profiles/{id}/tax-identity` on a Malafat-managed firm answers 409 `MANAGED_IN_MALAFAT` to another owner who changes the legal name, business type or a printed number. API 1.636.0-mut2647.
+- Files: server/src/{routes/tax-identity,tax-identity/service,co-owners,app}.ts, the contract.
+
+## 2026-12-26 - Test isolation: the account-purge billing test runs in its own database (MUT-2653)
+- Why: it and the engine's Postgres test truncate the same `suite_*` tables; run together on one database they failed.
+- Files: server/src/repositories/__tests__/prisma-account-purge-suite.test.ts.
+
+## 2026-12-26 - The server is ready for the Barmajiyat Team service, everything off (BAR-46, BAR-85, MUT-1893; ADR-795)
+- Why: the mirror would have removed a firm's Malafat-only staff, and a person removed from a team kept their access here.
+- Contract: Team 0.15.0 vendored with its 15 strong sign-in cases, which MTB3A's own check answers the same. `404 ORG_NOT_FOUND` / `NOT_A_MEMBER` means access ended; any other 404 is an outage. Email-code and passkey clients follow 0.13.0 and 0.9.0.
+- Mirror: removes only rows MTB3A put there; reports `kept` and `unsure`. New table `business_teams` (migration `20261226140000_bar46_business_teams`, additive).
+- Mirror, owners: ready to read `firmOwnerUserId` (MUT-2651), though firms nobody created are not mirrored yet. A business the mirror can't copy because its owner changed or linked their account is counted (`ownerChanged`, `ownerLinked`), listed (`ownerStuck`) and alerted (`team_mirror_owner_changed`).
+- Added: `team:copy-back` (dry run by default), `TEAM_ACCESS` (a removed person is refused within a minute, on every kind of session), `POST /v1/team/invites/{id}/accept`, Terraform variables `team_confirm`, `identity_return_url`, `team_profile_list`, `team_access`.
+- API 1.635.0-bar46. Analytics 2.300.0 `team_invite_accepted` (API only). No switch is on. No screen, no QA flow. Steps in `before-release.md`.
+- Files: server/src/{identity/**,scripts/team-backfill/**,routes/{team-confirm,team-reconcile,identity-sign-in}.ts,repositories/**,app.ts,config.ts,index.ts,firm.ts}, server/infrastructure/terraform/**.
+
 ## 2026-12-26 - The receipts address is back under an empty Check list (MUT-2670)
 - Why: since To review moved to Waiting for you, the address MUT-1077 put under "Nothing to review" could not be reached.
 - Changed: Waiting for you › Check, when empty, shows the address with Copy to a paid person; so does the empty To review page where the sidebar is off. No new words.

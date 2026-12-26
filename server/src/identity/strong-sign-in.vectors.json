@@ -1,0 +1,21 @@
+{
+  "about": "BAR-221: what counts as a strong sign-in, for the Team service and every app that checks one before a team change. Each vector is the payload of a Barmajiyat Identity ID token (only the claims that matter) and the answer. Vendor this file beside openapi.yaml and run your own check against it.",
+  "rule": "Strong when any one holds: auth_method is \"passkey\"; second_factor is \"email\" or \"totp\"; firebase.sign_in_second_factor is \"totp\". Nothing else is strong.",
+  "vectors": [
+    { "name": "password only", "claims": { "sub": "u1", "firebase": { "sign_in_provider": "password" } }, "strong": false },
+    { "name": "Google or Apple only", "claims": { "sub": "u1", "firebase": { "sign_in_provider": "google.com" } }, "strong": false },
+    { "name": "email link only", "claims": { "sub": "u1", "firebase": { "sign_in_provider": "password" }, "email_verified": true }, "strong": false },
+    { "name": "password and authenticator app (Firebase's own claim)", "claims": { "sub": "u1", "firebase": { "sign_in_provider": "password", "sign_in_second_factor": "totp", "second_factor_identifier": "f-1" } }, "strong": true },
+    { "name": "password and emailed code (the email-code service's claim)", "claims": { "sub": "u1", "second_factor": "email", "firebase": { "sign_in_provider": "custom" } }, "strong": true },
+    { "name": "second_factor totp, should a service ever write it", "claims": { "sub": "u1", "second_factor": "totp", "firebase": { "sign_in_provider": "custom" } }, "strong": true },
+    { "name": "passkey", "claims": { "sub": "u1", "auth_method": "passkey", "firebase": { "sign_in_provider": "custom" } }, "strong": true },
+    { "name": "passkey, then the emailed code", "claims": { "sub": "u1", "auth_method": "passkey", "second_factor": "email", "firebase": { "sign_in_provider": "custom" } }, "strong": true },
+    { "name": "a text message is not accepted (Barmajiyat has no SMS step)", "claims": { "sub": "u1", "firebase": { "sign_in_provider": "password", "sign_in_second_factor": "phone" } }, "strong": false },
+    { "name": "an unknown second_factor value", "claims": { "sub": "u1", "second_factor": "sms" }, "strong": false },
+    { "name": "an empty second_factor", "claims": { "sub": "u1", "second_factor": "" }, "strong": false },
+    { "name": "second_factor that is not text", "claims": { "sub": "u1", "second_factor": true }, "strong": false },
+    { "name": "auth_method other than passkey", "claims": { "sub": "u1", "auth_method": "password" }, "strong": false },
+    { "name": "firebase that is not an object", "claims": { "sub": "u1", "firebase": "totp" }, "strong": false },
+    { "name": "totp written at the top level by mistake", "claims": { "sub": "u1", "sign_in_second_factor": "totp" }, "strong": false }
+  ]
+}

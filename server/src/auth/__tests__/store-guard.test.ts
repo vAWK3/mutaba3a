@@ -201,6 +201,9 @@ describe('STORE_ACCESS', () => {
       'businessPapers.openTypesReading',
       'businessPapers.purgeOld',
       'businessPapers.recordLinkOpen',
+      'businessTeams.get',
+      'businessTeams.listTeamSourced',
+      'businessTeams.record',
       // MUT-2323: the daily collections run deletes removed evidence after its 30 days, unguarded.
       'caseEvidence.purgeOld',
       'chequeIntakes.create',

@@ -926,6 +926,22 @@ export type PendingIdentityLink = {
   uid: string;
   proof: IdentityProof;
 };
+/** BAR-46: what MTB3A knows of a business's team in the Team service (see `scripts/team-backfill/reconcile.ts`). */
+export interface BusinessTeamRecord {
+  organizationId: string;
+  /** The source last read from the Team service. */
+  source: 'MIRROR' | 'TEAM';
+  /** The team rows MTB3A itself put there. */
+  mirroredMemberIds: string[];
+  updatedAt: Date;
+}
+export interface BusinessTeamRepository {
+  get(organizationId: string): Promise<BusinessTeamRecord | null>;
+  /** The businesses whose team the Team service owns: the only ones the access path asks it about. */
+  listTeamSourced(): Promise<string[]>;
+  record(input: { organizationId: string; source: 'MIRROR' | 'TEAM'; mirroredMemberIds: readonly string[]; at: Date }): Promise<void>;
+}
+
 export type LinkIdentityOutcome = { linked: true; identity: BarmajiyatIdentityRecord } | { linked: false; reason: 'UID_TAKEN' | 'USER_LINKED' };
 export interface BarmajiyatIdentityRepository {
   findByUid(uid: string): Promise<BarmajiyatIdentityRecord | null>;
@@ -3015,6 +3031,11 @@ export interface RemoveMemberInput {
   at: Date;
   /** `member.removed`; its metadata gets `{ role }`. Written in the same transaction, only when the member is removed. */
   audit: AuditEventInput;
+  /**
+   * BAR-46: the Team service removed the person and MTB3A copies it (`team:copy-back`): allowed on any business, and
+   * ends what a Malafat seat removal ends (clients' payroll, delegated grants). The creator and the last OWNER still stay.
+   */
+  byTeam?: true;
 }
 
 export type RemoveMemberResult =
@@ -4326,6 +4347,7 @@ export interface LedgerStore {
   malafatSignIns: MalafatSignInRepository;
   /** BAR-38: the link between a person and their Barmajiyat Identity uid. */
   barmajiyatIdentities: BarmajiyatIdentityRepository;
+  businessTeams: BusinessTeamRepository;
   audit: AuditRepository;
   idempotency: IdempotencyRepository;
   customers: CustomerRepository;
