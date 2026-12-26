@@ -365,7 +365,7 @@ export async function buildMe(
   notices: ClientNotices = { approvalNotices: true, joinNotices: true, takenNotices: true, invoiceNotices: true, moneyNotices: true },
   /** MUT-2462 (YOUR_YEAR, ADR-777): `your_year` in features. */
   yourYearOn = false,
-  /** MUT-2622 (MONEY_IN, ADR-795): `money_in` in features. */
+  /** MUT-2622 (MONEY_IN, ADR-796): `money_in` in features. */
   moneyInOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
