@@ -155,7 +155,8 @@ export async function standingOfPerson(
  */
 export async function billingStatusOf(store: Pick<LedgerStore, 'billing'>, profiles: readonly ProfileForBilling[], now: Date) {
   const { entitlements: current, facts } = await entitlementsWithFactsFor(store, profiles, now);
-  const withoutGrants = { ...facts, grants: [] };
+  const { lines, ...rest } = facts;
+  const withoutGrants = { ...rest, grants: [], ...(lines ? { lines: lines.filter((l) => l.movedFrom === undefined) } : {}) };
   const options = resolveOptionsOf(store);
   return {
     subscriptions: facts.subscriptions,

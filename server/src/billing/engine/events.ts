@@ -3,7 +3,10 @@ import type { Logger } from '../../logger.js';
 import type { EngineStore } from './store.js';
 
 const BATCH = 100;
-const TIMEOUT_MS = 5_000;
+/** Longer than the billing service's cold start (6.8 s on 2026-12-26). */
+const TIMEOUT_MS = 15_000;
+/** No event is begun after this: a slow service must not hold the job to its 300 s limit. The next round goes on. */
+const ROUND_MS = 60_000;
 const LONGEST_WAIT_MS = 60 * 60_000;
 
 export interface EventSenderOptions {
@@ -37,7 +40,9 @@ export function eventSender(o: EventSenderOptions): () => Promise<{ sent: number
   };
   return async () => {
     let sent = 0, failed = 0;
+    const started = now().getTime();
     for (const { tries, ...event } of await o.store.unsentEvents(now(), BATCH)) {
+      if (now().getTime() - started >= ROUND_MS) break;
       const status = await post(event);
       if (status >= 200 && status < 300) {
         await o.store.eventSent(event.id, now());

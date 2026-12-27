@@ -14,6 +14,8 @@ export const priceSchema = z.strictObject({
   amountMinor: z.int().min(0),
   /** Charged instead in an organization's first year with a plan of the app. */
   firstYearMinor: z.int().min(0).optional(),
+  /** A per-unit price: the least a month with any unit costs an organization. A month with none costs nothing. */
+  minimumMinor: z.int().positive().optional(),
   interval: z.enum(INTERVALS),
   from: day,
   /** The last day it is offered. Whoever subscribed inside the row keeps it. */
@@ -41,6 +43,9 @@ export const lineSchema = z.strictObject({
 
 type Line = z.infer<typeof lineSchema>;
 
+/** What an operator's one-time setup fee for an app is charged as (BAR-238). It has no price here: the amount is given each time. */
+export const setupFeeLine = (app: App): string => `${app}.setup_fee`;
+
 const overlaps = (l: Line): boolean =>
   l.prices.some((a, i) => l.prices.some((b, j) => i < j && a.currency === b.currency && a.interval === b.interval && a.from <= (b.to ?? '9999') && b.from <= (a.to ?? '9999')));
 
@@ -62,6 +67,8 @@ export const catalogSchema = z
         for (const p of l.prices) if (p.to !== undefined && p.to < p.from) issue(`${l.line}: a price ends before it starts`);
         if (!l.plan && l.prices.some((p) => p.firstYearMinor !== undefined)) issue(`${l.line}: only a plan has a first-year price`);
         for (const p of l.prices) if (p.firstYearMinor !== undefined && p.firstYearMinor >= p.amountMinor) issue(`${l.line}: a first-year price is lower than the price`);
+        for (const p of l.prices) if (p.minimumMinor !== undefined && (l.kind !== 'per_unit' || p.minimumMinor <= p.amountMinor)) issue(`${l.line}: only a per-unit price has a minimum, above the price of one`);
+        if (l.line === setupFeeLine(a.app)) issue(`${l.line} is the operator's setup fee, not a line`);
         if (overlaps(l)) issue(`${l.line}: two prices in one currency and interval overlap`);
         for (const other of [...(l.includes ?? []), ...(l.requires ?? [])]) if (!ids.has(other)) issue(`${l.line} names ${other}, which is not in the catalog`);
       }

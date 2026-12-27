@@ -1,3 +1,9 @@
+## 2026-12-27 - The billing engine serves contract 0.10.0 (MUT-2571, BAR-238)
+- Why: Mthool can't be sold without its ILS 24 minimum and setup fee, and the pilots' grants must move to their businesses before 2027-02-01.
+- Changed: an operator's grant shows on the bill and blocks buying MTB3A twice; the operator can move a grant to one business and undo it (`/engine/v1/people/{uid}/move-plan`, `/engine/v1/orgs/{id}/cover/move`); a planned next line can be cancelled; monthly minimum; setup fees. MTB3A's gates follow a moved grant. The event job waits 15 s for the billing service (was 5) and begins none after a minute. API 1.641.0-mut2571, migration `20261227100000_mut2571_monthly_minimum` (one nullable column).
+- Files: server/src/billing/{engine/**,entitlement.ts,coverage.ts}, server/prisma, ADR-784 d6 and d12 to d14, docs/operations/before-release.md.
+- Order: the billing service first, then this API, back to back.
+
 ## 2026-12-27 - Continue with Barmajiyat is back on the sign-in page (MUT-2697)
 - Why: the email-first card replaced the form that had the button, so nobody could connect an existing MTB3A account to Barmajiyat from the portal.
 - Changed: with `barmajiyatSignIn` open the email-first card shows "Continue with Barmajiyat" as its main button above the email (ADR-720); Email code, Passkey and Password stay under it. On the step for an address MTB3A doesn't know, "I already have an MTB3A account" is now first and the main button, and "Start with MTB3A" second (Basel). No server change, no new strings.

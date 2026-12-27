@@ -22,7 +22,7 @@ async function setup() {
   const real = store.billing.factsFor;
   store.billing.factsFor = async (input) => ({ ...(await real(input)), ...facts }) as Awaited<ReturnType<typeof real>>;
   const reader = personFacts({ store, catalog: SUITE_CATALOG, idsAfter: async () => [] });
-  return { store, facts, userId: user.id, orgId, of: async () => (await reader.of([orgId], NOW)).get(orgId)!, gate: async () => (await entitlementsFor(store, [{ organization: personalOrganization, malafatConnected: false }], NOW)).get(orgId)! };
+  return { store, facts, reader, userId: user.id, orgId, of: async () => (await reader.of([orgId], NOW)).get(orgId)!, gate: async () => (await entitlementsFor(store, [{ organization: personalOrganization, malafatConnected: false }], NOW)).get(orgId)! };
 }
 const sub = (userId: string, o: object = {}) => ({ id: 's1', userId, organizationId: null, tier: 'BUSINESS', status: 'active', currentPeriodEnd: inDays(20), cancelAtPeriodEnd: false, pausedFrom: null, pauseResumesAt: null, endedAt: null, endedReason: null, trialEnd: null, createdAt: inDays(-60), priceLookupKey: 'business_list_yearly_ils', ...o }) as unknown as SubscriptionFact;
 const grant = (userId: string, o: object = {}) => ({ id: 'g1', userId, organizationId: null, tier: 'BUSINESS', expiresAt: null, revokedAt: null, ...o }) as unknown as GrantFact;
@@ -40,17 +40,52 @@ describe('what a person’s own plan already gives', () => {
     s.facts.subscriptions = [sub(s.userId, { cancelAtPeriodEnd: true })];
     expect((await s.of()).covered[0]!.renews).toBe(false);
   });
-  it('a grant turns the plan’s things on and stands in nobody’s way to buy', async () => {
+  it('an operator’s grant is a plan given to its owner, to its last day', async () => {
+    const s = await setup();
+    s.facts.grants = [grant(s.userId, { expiresAt: new Date('2027-03-14T22:00:00Z') }), grant('somebody-else', { id: 'g2' }), grant(s.userId, { id: 'g3', revokedAt: NOW }), grant(s.userId, { id: 'g4', expiresAt: NOW })];
+    expect(await s.of()).toEqual({ covered: [], granted: [], given: [{ grantRef: 'g1', app: 'mtb3a', plan: 'business', until: '2027-03-14' }] });
+    // Its owner has a Barmajiyat account now: only then can it move.
+    await s.store.barmajiyatIdentities.link({ uid: 'uid-1', userId: s.userId, proof: 'PASSWORD', at: NOW, audit: [] });
+    expect((await s.of()).given).toMatchObject([{ grantRef: 'g1', uid: 'uid-1' }]);
+  });
+  it('a grant of the organization’s own names nobody', async () => {
+    const s = await setup();
+    s.facts.grants = [grant(s.userId, { userId: null, organizationId: s.orgId })];
+    expect((await s.of()).given).toEqual([{ grantRef: 'g1', app: 'mtb3a', plan: 'business' }]);
+  });
+  it('says of a grant that its owner ever paid, whatever became of the plan', async () => {
     const s = await setup();
     s.facts.grants = [grant(s.userId)];
-    const f = await s.of();
-    expect(f.covered).toEqual([]);
-    expect(f.granted.length).toBeGreaterThan(0);
+    s.facts.subscriptions = [sub(s.userId, { status: 'incomplete_expired' })];
+    expect((await s.of()).given![0]).not.toHaveProperty('paid');
+    s.facts.subscriptions = [sub(s.userId, { status: 'canceled', currentPeriodEnd: inDays(-90) })];
+    expect((await s.of()).given![0]).toMatchObject({ paid: true });
+  });
+  it('knows what somebody owns and was given, ended grants too, by their Barmajiyat uid', async () => {
+    const s = await setup();
+    s.facts.grants = [grant(s.userId, { revokedAt: NOW })];
+    expect(await s.reader.person('uid-1')).toBeNull();
+    await s.store.barmajiyatIdentities.link({ uid: 'uid-1', userId: s.userId, proof: 'PASSWORD', at: NOW, audit: [] });
+    expect(await s.reader.person('uid-1')).toEqual({ orgIds: [s.orgId], refs: ['g1'], paid: false });
+  });
+  it('Malafat’s add-on pays for MTB3A there, so no grant is told', async () => {
+    const s = await setup();
+    s.facts.grants = [grant(s.userId)];
+    s.store.integrations.listByOrganizationsAndProvider = async () => [{ organizationId: s.orgId, status: 'CONNECTED' }] as never;
+    expect((await s.of()).given).toEqual([]);
+  });
+  it('a grant moved away no longer hides the plan its owner pays for', async () => {
+    const s = await setup();
+    s.facts.grants = [grant(s.userId)];
+    s.facts.subscriptions = [sub(s.userId)];
+    expect((await s.of()).covered).toEqual([]);
+    s.store.organizationLines = async ([id]) => [{ organizationId: id!, tier: 'BUSINESS', until: inDays(-1), movedFrom: 'g1' }];
+    expect((await s.of()).covered).toMatchObject([{ app: 'mtb3a', plan: 'business' }]);
   });
   it('a trial of their own leaves no second one', async () => {
     const s = await setup();
     s.facts.trialStarts = new Map([[s.userId, inDays(-200)]]);
-    expect(await s.of()).toMatchObject({ covered: [], granted: [], trialled: ['mtb3a'] });
+    expect(await s.of()).toEqual({ covered: [], granted: [], given: [], trialled: ['mtb3a'] });
   });
   it('the engine’s own line is not read back as somebody’s plan', async () => {
     const s = await setup();
@@ -74,6 +109,26 @@ describe('MTB3A’s own gates and an organization’s line', () => {
     expect(resolveEntitlement(profile, { ...line('FIRM'), subscriptions: [sub('u1')] }, NOW)).toMatchObject({ source: 'ORGANIZATION', tier: 'FIRM' });
     expect(resolveEntitlement(profile, { ...line('SOLO'), grants: [grant('u1')] }, NOW)).toMatchObject({ source: 'OPERATOR', tier: 'BUSINESS' });
   });
+  describe('a grant moved to the organization', () => {
+    const moved = (until: Date) => ({ ...base, lines: [{ organizationId: 'o1', tier: 'BUSINESS' as const, until, movedFrom: 'g1' }] });
+    it('is an operator’s grant to its own end, and the person’s is gone there alone', () => {
+      const facts = { ...moved(inDays(5)), grants: [grant('u1', { tier: 'FIRM' })] };
+      expect(resolveEntitlement(profile, facts, NOW)).toEqual({ state: 'ACTIVE', source: 'OPERATOR', tier: 'BUSINESS', until: inDays(5) });
+      expect(resolveEntitlement({ ...profile, organizationId: 'o2' }, facts, NOW)).toMatchObject({ source: 'OPERATOR', tier: 'FIRM', until: null });
+    });
+    it('is over on its day, though the person’s goes on elsewhere, also as an Accountant’s', () => {
+      expect(resolveEntitlement(profile, { ...moved(inDays(-1)), grants: [grant('u1')] }, NOW).state).toBe('READ_ONLY');
+      expect(resolveEntitlement({ ...profile, business: true }, { ...moved(inDays(-1)), grants: [grant('u1', { tier: 'ACCOUNTANT' })] }, NOW).state).toBe('READ_ONLY');
+    });
+    it('has no week after it, though the person’s pilot has', () => {
+      const pilot = grant('u1', { cohort: 'first', expiresAt: inDays(-1) });
+      expect(resolveEntitlement(profile, { ...base, grants: [pilot] }, NOW, { starter: true, pilotEnd: true }).source).toBe('PILOT_GRACE');
+      expect(resolveEntitlement(profile, { ...moved(inDays(-1)), grants: [pilot] }, NOW, { starter: true, pilotEnd: true }).source).toBe('STARTER');
+    });
+    it('stays when the operator takes the person’s back', () => {
+      expect(resolveEntitlement(profile, { ...moved(inDays(5)), grants: [grant('u1', { revokedAt: NOW })] }, NOW)).toMatchObject({ source: 'OPERATOR', until: inDays(5) });
+    });
+  });
   it('another organization’s line gives nothing here', () => {
     expect(resolveEntitlement({ ...profile, organizationId: 'o2' }, line('FIRM'), NOW).state).toBe('READ_ONLY');
   });
@@ -84,5 +139,7 @@ describe('MTB3A’s own gates and an organization’s line', () => {
     expect(await of({ paused: true })).toEqual([]);
     expect(await of({ pastDue: { since: '2026-12-04', readOnlyFrom: '2027-01-01' } })).toEqual([]);
     expect(await of({ lines: [{ ...on.lines[0]!, endsAt: '2027-01-05' }] })).toEqual([]);
+    // Midnight in Jerusalem after its last day.
+    expect(await of({ lines: [], planGrants: [{ app: 'mtb3a', plan: 'solo', until: '2027-01-05', grantRef: 'g1', charged: 0 }] })).toEqual([{ organizationId: 'o1', tier: 'SOLO', until: new Date('2027-01-05T22:00:00Z'), movedFrom: 'g1' }]);
   });
 });

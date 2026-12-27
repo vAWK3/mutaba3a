@@ -3,13 +3,13 @@ import { profileOwnerOf } from '../../personal-profile.js';
 import type { ProfileEntitlementRecord } from '../../platform/entitlements/resolve.js';
 import type { BillingFactsRecord, LedgerStore, Organization } from '../../repositories/ports.js';
 import { entitlementsWithFactsFor } from '../coverage.js';
-import { grantSource, type Entitlement } from '../entitlement.js';
+import { liveGrantsOver, NEVER_PAID_STATUSES, type Entitlement } from '../entitlement.js';
 import { intervalOfLookupKey, type ProfilePlanTier } from '../plans.js';
 import type { Catalog } from './contract/catalog.schema.js';
 import { dayOf } from './contract/calendar.js';
 import type { FactsReader, PersonFacts } from './service.js';
 
-export type FactsStore = Pick<LedgerStore, 'billing' | 'planLimits' | 'organizations' | 'integrations' | 'entitlements'>;
+export type FactsStore = Pick<LedgerStore, 'billing' | 'planLimits' | 'organizations' | 'integrations' | 'entitlements' | 'barmajiyatIdentities'>;
 
 /** The plan of the catalog that a tier has. Freelancer is no longer sold and moves to Solo (MUT-707); Accountant ranks with Firm. */
 const PLAN: Record<Exclude<ProfilePlanTier, 'STARTER'>, string> = { SOLO: 'solo', FREELANCER: 'solo', BUSINESS: 'business', FIRM: 'firm', ACCOUNTANT: 'firm' };
@@ -19,16 +19,19 @@ const NOTHING: PersonFacts = { covered: [], granted: [] };
 
 /**
  * What people's own plans and MTB3A's grants already give each organization, as MTB3A's gates read it, less the engine's own
- * lines. A paid plan covers the app: it is never charged again. A grant or a trial only turns things on, so a plan can be bought over it.
+ * lines. A paid plan covers the app: it is never charged again. While an operator's grant is on, no plan of the app is sold either
+ * (port 0.8.0). A trial, and the week after a pilot, only turn things on, so a plan can be bought over them.
  */
 export function personFacts(o: { store: FactsStore; catalog: Catalog; idsAfter: FactsReader['idsAfter'] }): FactsReader {
   const { store } = o;
   const billing: LedgerStore['billing'] = Object.create(store.billing, {
-    factsFor: { value: async (input: Parameters<LedgerStore['billing']['factsFor']>[0]): Promise<BillingFactsRecord> => { const { lines: _, ...facts } = await store.billing.factsFor(input); return facts; } },
+    factsFor: { value: async (input: Parameters<LedgerStore['billing']['factsFor']>[0]): Promise<BillingFactsRecord> => { const { lines, ...facts } = await store.billing.factsFor(input); return { ...facts, ...(lines ? { lines: lines.filter((l) => l.movedFrom !== undefined) } : {}) }; } },
   });
   const grantsOf = (plan: string) => o.catalog.apps.flatMap((a) => a.lines).find((l) => l.line === `mtb3a.${plan}`)?.grants ?? [];
 
-  const factOf = (organization: Organization, entitlement: Entitlement, facts: BillingFactsRecord, rows: readonly ProfileEntitlementRecord[], now: Date): PersonFacts => {
+  const paidOnce = (facts: Pick<BillingFactsRecord, 'subscriptions'>, userId: string) => facts.subscriptions.some((s) => s.userId === userId && !NEVER_PAID_STATUSES.has(s.status));
+
+  const factOf = (organization: Organization, entitlement: Entitlement, facts: BillingFactsRecord, rows: readonly ProfileEntitlementRecord[], uids: ReadonlyMap<string, string>, now: Date): PersonFacts => {
     const owner = profileOwnerOf(organization);
     const { source, state, tier } = entitlement;
     const on = (state === 'ACTIVE' || state === 'GRACE') && tier !== null && tier !== 'STARTER' ? PLAN[tier] : null;
@@ -44,15 +47,37 @@ export function personFacts(o: { store: FactsStore; catalog: Catalog; idsAfter: 
         renews: sub !== undefined && !sub.cancelAtPeriodEnd && sub.pausedFrom === null && state === 'ACTIVE',
       }] : [],
       granted: [
-        ...(on !== null && (grantSource(source) || source === 'TRIAL') ? grantsOf(on).map((g) => ({ key: g.key, ...(g.limits ? { limits: g.limits } : {}) })) : []),
+        ...(on !== null && (source === 'PILOT_GRACE' || source === 'TRIAL') ? grantsOf(on).map((g) => ({ key: g.key, ...(g.limits ? { limits: g.limits } : {}) })) : []),
         ...live.map((r) => ({ key: r.key, ...(r.limits ? { limits: Object.fromEntries(Object.entries(r.limits).map(([k, v]) => [k, v ?? NO_LIMIT])) } : {}) })),
       ],
+      // Malafat's add-on pays there, so no grant is what turns MTB3A on.
+      given: source === 'MALAFAT' ? [] : grantsOver(organization, facts, now).map((g) => {
+        const uid = g.userId === null ? undefined : uids.get(g.userId);
+        return {
+          grantRef: g.id, app: 'mtb3a', plan: PLAN[g.tier], ...(g.expiresAt ? { until: dayOf(new Date(g.expiresAt.getTime() - 1)) } : {}),
+          ...(uid !== undefined ? { uid } : {}), ...(g.userId !== null && paidOnce(facts, g.userId) ? { paid: true } : {}),
+        };
+      }),
       ...(owner !== null && facts.trialStarts.get(owner) ? { trialled: ['mtb3a'] } : {}),
     };
   };
 
+  const grantsOver = (organization: Organization, facts: BillingFactsRecord, now: Date) =>
+    liveGrantsOver({ organizationId: organization.id, ownerUserId: profileOwnerOf(organization), malafatConnected: false, business: organization.ownerUserId !== null && organization.personalOwnerUserId === null }, facts.grants, now);
+  const uidsOf = async (organizations: readonly Organization[], facts: BillingFactsRecord, now: Date): Promise<Map<string, string>> => {
+    const people = [...new Set(organizations.flatMap((x) => grantsOver(x, facts, now).flatMap((g) => g.userId ?? [])))];
+    const links = await Promise.all(people.map((id) => store.barmajiyatIdentities.findByUser(id)));
+    return new Map(links.flatMap((l) => (l ? [[l.userId, l.uid] as const] : [])));
+  };
+
   return {
     idsAfter: o.idsAfter,
+    async person(uid) {
+      const link = await store.barmajiyatIdentities.findByUid(uid);
+      if (!link) return null;
+      const [organizations, facts] = await Promise.all([store.organizations.listOwnedBy(link.userId), store.billing.factsFor({ ownerUserIds: [link.userId], organizationIds: [] })]);
+      return { orgIds: organizations.map((x) => x.id), refs: facts.grants.filter((g) => g.userId === link.userId).map((g) => g.id), paid: paidOnce(facts, link.userId) };
+    },
     async of(orgIds, now) {
       if (!orgIds.length) return new Map();
       const organizations = await store.organizations.getByIds(orgIds);
@@ -62,7 +87,8 @@ export function personFacts(o: { store: FactsStore; catalog: Catalog; idsAfter: 
       ]);
       const malafat = new Set(integrations.filter((i) => i.status === 'CONNECTED').map((i) => i.organizationId));
       const { entitlements, facts } = await entitlementsWithFactsFor({ billing, planLimits: store.planLimits }, organizations.map((organization) => ({ organization, malafatConnected: malafat.has(organization.id) })), now);
-      const found = new Map(organizations.map((x, i) => [x.id, factOf(x, entitlements.get(x.id)!, facts, rows[i]!, now)]));
+      const uids = await uidsOf(organizations, facts, now);
+      const found = new Map(organizations.map((x, i) => [x.id, factOf(x, entitlements.get(x.id)!, facts, rows[i]!, uids, now)]));
       // An organization that MTB3A doesn't know has no person plan here, and can still buy.
       return new Map(orgIds.map((id) => [id, found.get(id) ?? NOTHING]));
     },

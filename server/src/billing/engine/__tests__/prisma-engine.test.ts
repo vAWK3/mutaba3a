@@ -2,9 +2,13 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import { engineConformance } from '../contract/__tests__/conformance.js';
+import { PrismaLedgerStore } from '../../../repositories/prisma.js';
+import { entitlementsFor } from '../../coverage.js';
+import { SUITE_CATALOG } from '../catalog.js';
+import { personFacts } from '../facts.js';
 import { emptyState } from '../ledger.js';
 import { PrismaEngineStore } from '../prisma-store.js';
-import { harness } from './harness.js';
+import { CARD, harness } from './harness.js';
 
 const url = process.env.MUTABA3A_TEST_DATABASE_URL;
 
@@ -44,6 +48,76 @@ if (!url) {
       expect(order).toEqual(['a', 'a done', 'b']);
       await expect(store.write(async (tx) => { await tx.keepAnswer('gone', 'h', { status: 200, body: {} }, new Date()); throw new Error('no'); })).rejects.toThrow('no');
       expect(await store.write((tx) => tx.answer('gone'))).toBeNull();
+    });
+  });
+
+  describe('what the 0.7.0 engine wrote', () => {
+    it('is read as it is: the same bill, no event, nothing charged again', async () => {
+      await empty();
+      last = harness('2027-03-10', { store, newOrg: randomUUID });
+      const h = last, { uid } = await h.adapter.seedPerson(), orgId = randomUUID();
+      const { body } = await h.call('POST', '/engine/v1/accounts', { uid, body: { name: 'A', currency: 'ILS', billTo: { legalName: 'A', email: 'a@example.test', address: { country: 'IL' } } } });
+      const accountId = (body as { id: string }).id;
+      await h.engine.saveCard(accountId, CARD);
+      await h.call('PUT', `/engine/v1/orgs/${orgId}/payer`, { uid, body: { accountId } });
+      expect((await h.call('PUT', `/engine/v1/orgs/${orgId}/lines/makhzan.plus`, { uid, body: {} })).status).toBe(200);
+      const bill = async () => (await h.call('GET', `/engine/v1/orgs/${orgId}/subscription`)).body;
+      const before = [await bill(), await h.engine.entitlements(orgId), await prisma.suiteEvent.count()];
+      // The fields that version didn't have.
+      await prisma.$executeRaw`UPDATE "suite_orgs" SET "state" = "state" - 'planGrants' - 'planned' - 'fees' WHERE "orgId" = ${orgId}::uuid`;
+      const row = await prisma.suiteOrg.findUniqueOrThrow({ where: { orgId } });
+      expect(row.state).not.toHaveProperty('planGrants');
+      await h.engine.job();
+      expect([await bill(), await h.engine.entitlements(orgId), await prisma.suiteEvent.count()]).toEqual(before);
+      expect(await prisma.suiteOrg.findUniqueOrThrow({ where: { orgId } })).toEqual(row);
+      expect(h.collector.bills).toHaveLength(1);
+    });
+  });
+
+  describe('MTB3A’s own grants, moved', () => {
+    const mtb3a = PrismaLedgerStore.connect(url, { billingEngine: true, starterPlan: true });
+    afterAll(() => mtb3a.disconnect());
+    it('the engine and MTB3A’s gates say the same before, after, once it is over and when it is put back', async () => {
+      await empty();
+      const at = new Date(), day = (n: number) => new Date(at.getTime() + n * 86_400_000).toISOString().slice(0, 10), name = randomUUID().slice(0, 8);
+      const { user } = await mtb3a.users.create({
+        email: `pilot-${name}@example.test`, displayName: 'Pilot', passwordHash: '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA', locale: 'en',
+        personal: { name: 'Personal', slug: `pilot-${name}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at,
+      });
+      const uid = `uid-${name}`;
+      const [one, two] = await Promise.all(['a', 'b'].map((x) => prisma.organization.create({ data: { name: x, slug: `${x}-${name}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', ownerUserId: user.id } })));
+      const grant = await prisma.entitlementGrant.create({ data: { userId: user.id, tier: 'BUSINESS', reason: 'pilot', grantedBy: 'admin' } });
+      last = harness(day(0), { store, newOrg: randomUUID });
+      const h = last;
+      // The gates read the real clock.
+      h.setNow(at);
+      Object.assign(h.options.facts, personFacts({ store: mtb3a, catalog: SUITE_CATALOG, idsAfter: async () => [] }));
+      const gate = async (o: { id: string }) => { const organization = (await mtb3a.organizations.getById(o.id))!; return (await entitlementsFor(mtb3a, [{ organization, malafatConnected: false }], new Date())).get(o.id)!; };
+      const on = async (o: { id: string }) => (await h.engine.entitlements(o.id)).items.length > 0;
+      const plan = async () => (await h.call('GET', `/engine/v1/people/${uid}/move-plan`)).body as { check: string; lines: { orgId: string; moved: boolean }[] };
+      const move = (until: string) => h.call('POST', `/engine/v1/orgs/${one!.id}/cover/move`, { operator: true, body: { grantRef: grant.id, until } });
+
+      expect(await plan()).toEqual({ uid, check: 'ok', lines: [] });
+      expect((await move(day(9))).status).toBe(404);
+      await mtb3a.barmajiyatIdentities.link({ uid, userId: user.id, proof: 'PASSWORD', at, audit: [] });
+      const before = await plan();
+      expect(before.check).toBe('ok');
+      expect(before.lines.map((l) => l.orgId)).toEqual(expect.arrayContaining([one!.id, two!.id]));
+      expect([await on(one!), (await gate(one!)).source]).toEqual([true, 'OPERATOR']);
+
+      expect(await move(day(9))).toMatchObject({ status: 200, body: { app: 'mtb3a', plan: 'business', until: day(9) } });
+      expect((await plan()).lines.find((l) => l.orgId === one!.id)).toMatchObject({ moved: true, until: day(9) });
+      expect(await gate(one!)).toMatchObject({ source: 'OPERATOR', tier: 'BUSINESS', until: expect.any(Date) });
+      expect((await gate(two!)).until).toBeNull();
+      expect([await on(one!), await on(two!)]).toEqual([true, true]);
+
+      // Its last day was yesterday: over for this business alone, in the engine and in MTB3A.
+      await prisma.$executeRaw`UPDATE "suite_orgs" SET "state" = jsonb_set("state", '{planGrants,0,until}', to_jsonb(${day(-2)}::text)) WHERE "orgId" = ${one!.id}::uuid`;
+      expect([await on(one!), (await gate(one!)).source]).toEqual([false, 'STARTER']);
+      expect([await on(two!), (await gate(two!)).source]).toEqual([true, 'OPERATOR']);
+
+      expect((await h.call('POST', `/engine/v1/orgs/${one!.id}/cover/move/undo`, { operator: true, body: { grantRef: grant.id } })).status).toBe(200);
+      expect([await on(one!), (await gate(one!)).source]).toEqual([true, 'OPERATOR']);
     });
   });
 }

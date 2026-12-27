@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { IdentityVerifier } from '../../identity/token.js';
 import { IdentityUnavailable } from '../../identity/token.js';
 import type { Logger } from '../../logger.js';
+import { APPS } from './contract/catalog.schema.js';
 import { askSomeone, editAccount, inviteManager, lineChoice, newAccount } from './contract/engine/bodies.js';
 import { StripeGatewayError } from '../stripe/errors.js';
 import { ENGINE_ERRORS, EngineError, type EnginePerson, type Ledger } from './ledger.js';
@@ -18,7 +19,7 @@ export interface EngineRoutesOptions {
   engine: BillingEngine;
   /** The billing service's key. */
   token: string;
-  /** Opens `GET /engine/v1/orgs` and nothing else; absent, that route is closed. */
+  /** The operator's own key: the list of organizations, a person's move plan, the move and its undo, and setup fees. Absent, they are closed to it. */
   operatorToken?: string;
   verifier: IdentityVerifier;
   logger: Pick<Logger, 'error' | 'warn'>;
@@ -30,7 +31,11 @@ const payerBody = z.union([ownAccount, askSomeone]);
 const previewBody = lineChoice.extend({ currency: z.string().regex(/^[A-Z]{3}$/).optional() });
 const quantityBody = z.strictObject({ quantity: z.int().min(0).max(1_000_000), digest: z.string().min(1).max(128), through: day.optional() });
 const claimBody = z.strictObject({ claimedOn: day.optional(), previousOwner: z.string().min(1).max(128) });
+const refBody = z.strictObject({ grantRef: z.string().min(1).max(128) });
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const feeBody = z.strictObject({ amountMinor: z.int().min(1).max(100_000_000), currency: z.string().regex(/^[A-Z]{3}$/), month: z.string().regex(MONTH) });
+/** The operator's key opens these and the door's doesn't; `SHARED`, either. */
+const OPERATORS = /^\/engine\/v1\/orgs(\/[^/]+\/(cover\/move(\/undo)?|setup-fees(\/[^/]+)?))?$/, SHARED = /^\/engine\/v1\/people\/[^/]+\/move-plan$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_KEY = 255;
 
@@ -52,7 +57,10 @@ export function engineRoutes(o: EngineRoutesOptions): Hono {
     return fail(c, 500, 'INTERNAL');
   });
   app.notFound((c) => fail(c, 404, 'NOT_FOUND'));
-  app.use('*', async (c, next) => (same(c.req.header('x-service-key'), c.req.path === '/engine/v1/orgs' ? o.operatorToken : o.token) ? next() : fail(c, 401, 'UNAUTHENTICATED')));
+  app.use('*', async (c, next) => {
+    const { path } = c.req, keys = OPERATORS.test(path) ? [o.operatorToken] : SHARED.test(path) ? [o.token, o.operatorToken] : [o.token];
+    return keys.some((k) => same(c.req.header('x-service-key'), k)) ? next() : fail(c, 401, 'UNAUTHENTICATED');
+  });
 
   const personOf = async (c: Context): Promise<EnginePerson | null> => {
     const token = /^Bearer (.+)$/.exec(c.req.header('authorization') ?? '')?.[1];
@@ -95,6 +103,7 @@ export function engineRoutes(o: EngineRoutesOptions): Hono {
   read('/people/:uid/accounts', true, ({ who }) => ({ uid: who.uid }), (l, { who }) => l.accounts(who.uid));
   read('/people/:uid/payer-requests', true, ({ who }) => ({ uid: who.uid, ...(who.email !== undefined ? { email: who.email } : {}) }), (l, { who }) => l.payerRequests(who));
   read('/people/:uid/holds', false, ({ p }) => ({ uid: p.uid! }), (l, { p }) => l.holds(p.uid!));
+  route('get', '/people/:uid/move-plan', false, null, async ({ p }, c) => c.json(await engine.movePlan(p.uid!)));
   write('post', '/people/:uid/manager-invites/take-up', true, null, ({ who }) => ({ op: 'takeUpManagerInvites', args: [who] }));
   write('post', '/accounts', true, newAccount, ({ who, body }) => ({ op: 'createAccount', args: [who.uid, body], status: 201 }));
   read('/accounts/:id', true, ({ p }) => ({ accountIds: [p.id!] }), (l, { p, who }) => l.accountFor(p.id!, who.uid));
@@ -115,6 +124,12 @@ export function engineRoutes(o: EngineRoutesOptions): Hono {
   const ofOrg = <B>(method: Method, path: string, person: boolean, schema: z.ZodType<B> | null, step: (call: Call<B>, orgId: string) => Step) => write(method, `/orgs/:orgId${path}`, person, schema, (call) => ({ orgId: org(call), ...step(call, org(call)) }));
   const orgScope = (call: { p: Record<string, string> }): Scope => ({ orgIds: [org(call)] });
   route('get', '/orgs', false, null, async ({ q }, c) => { if (q.cursor !== undefined && !UUID.test(q.cursor)) throw invalid('/query/cursor'); return c.json(await engine.orgsToday(q.cursor)); });
+  ofOrg('post', '/cover/move', false, refBody.extend({ until: day }), ({ body }, id) => ({ op: 'moveCover', args: [id, body] }));
+  ofOrg('post', '/cover/move/undo', false, refBody, ({ body }, id) => ({ op: 'undoMove', args: [id, body] }));
+  const feeApp = (v: string | undefined) => { const a = z.enum(APPS).safeParse(v); if (!a.success) throw invalid('/path/app'); return a.data; };
+  read('/orgs/:orgId/setup-fees', false, orgScope, (l, call) => l.setupFees(org(call)));
+  ofOrg('put', '/setup-fees/:app', false, feeBody, ({ p, body }, id) => ({ op: 'putSetupFee', args: [id, feeApp(p.app), body] }));
+  ofOrg('delete', '/setup-fees/:app', false, null, ({ p }, id) => ({ op: 'dropSetupFee', args: [id, feeApp(p.app)] }));
   read('/orgs/:orgId/payer', false, orgScope, (l, call) => l.payer(org(call)));
   ofOrg('put', '/payer', true, payerBody, ({ who, body }, id) => ('email' in body ? { op: 'askPayer', args: [id, who.uid, body], status: 202 } : { op: 'setPayer', args: [id, who.uid, body], accountId: body.accountId }));
   route('post', '/orgs/:orgId/payer/preview', true, ownAccount, async (call, c) => c.json(await engine.look({ ...orgScope(call), accountIds: [call.body.accountId] }, (l) => l.previewPayer(org(call), call.who.uid, call.body))));
@@ -127,6 +142,7 @@ export function engineRoutes(o: EngineRoutesOptions): Hono {
 
   // ─── Lines and the bill ───────────────────────────────────────────────────
   read('/orgs/:orgId/subscription', false, orgScope, (l, call) => l.subscription(org(call)));
+  ofOrg('delete', '/subscription/next/:line', true, null, ({ p }, id) => ({ op: 'endPlanned', args: [id, p.line] }));
   ofOrg('put', '/lines/:line', true, lineChoice, ({ p, body }, id) => ({ op: 'putLine', args: [id, { line: p.line, ...body }] }));
   ofOrg('delete', '/lines/:line', true, null, ({ p }, id) => ({ op: 'endLine', args: [id, p.line] }));
   route('post', '/orgs/:orgId/lines/:line/preview', true, previewBody, async (call, c) => { const { currency, ...choice } = call.body; return c.json(await engine.look(orgScope(call), (l) => l.preview(org(call), { line: call.p.line!, ...choice } as Parameters<Ledger['preview']>[1], currency))); });
