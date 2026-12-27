@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Barmajiyat billing engine port
-  version: 0.7.0
+  version: 0.10.0
   description: |
     What a billing engine serves and the billing door (`services/billing`) calls (BAR-143, docs/bar-123/plan.md §4.2). MTB3A's
     server serves it; `src/engine/reference.ts` is a stand-in for tests. An engine must pass `src/engine/conformance.ts`.
@@ -18,6 +18,11 @@ info:
       none.
     - An organization is charged once a month, on the 4th: this month's flat lines and last month's counts, on one invoice.
       `(orgId, line, month)` is charged at most once, whoever pays.
+    - A per-unit price can have a monthly minimum (`minimumMinor` in the catalog, 0.10.0): a month with any unit above what the
+      plan includes costs `max(quantity × unitMinor, minimum)`, whole, however many days the line was on. A count of 0 is not
+      charged, and neither is a month nobody reported.
+    - An operator can give an organization one setup fee for each app (0.10.0). It is a charge of the line `<app>.setup_fee`, with
+      no quantity. There is none unless the operator gives it, and no default amount or month.
     - After it commits a change, the engine posts an `EngineEvent` to the door's `/internal/engine-events`, with
       `x-engine-timestamp` (Unix seconds) and `x-engine-signature`: hex HMAC-SHA256 of `<timestamp>.<raw body>` with the shared
       secret. Anything but a 200 is sent again with the same `id`, a new timestamp and a new signature.
@@ -137,6 +142,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Holds'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/people/{uid}/move-plan:
+    parameters:
+      - $ref: '#/components/parameters/Uid'
+    get:
+      summary: What a person's grants cover, what of it has moved, and whether anyone may move it
+      description: Takes the door's key or the operator's. Someone the engine doesn't know has no lines
+      security:
+        - doorKey: []
+        - operatorKey: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonMovePlan'
         '401':
           description: UNAUTHENTICATED
           content:
@@ -646,6 +673,110 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/setup-fees:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    get:
+      summary: The organization's one-time setup fees, waiting and charged
+      security:
+        - operatorKey: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupFeeList'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/setup-fees/{app}:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - { name: app, in: path, required: true, schema: { type: string, enum: [mtb3a, malafat, mthool, makhzan] } }
+    put:
+      summary: Gives the organization a one-time setup fee for an app
+      description: |
+        One for each app, ever. Given again before it is charged, the new one takes its place; after, `409 ALREADY_CHARGED`.
+        It is charged on the 4th of `month`, on the organization's invoice of that day, to whoever pays then. While nobody pays,
+        paused or off it waits for the next charge, and the charge's `month` is the one it was made in. The caller names the
+        amount and the month; the engine has no default. Until it is charged, an account in another currency can't be made the
+        payer (`NO_PRICE`).
+      security:
+        - operatorKey: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewSetupFee'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupFee'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: NO_PAYER, NO_PAYMENT_METHOD, ALREADY_CHARGED, IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      summary: Takes back a setup fee that isn't charged yet
+      security:
+        - operatorKey: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: FEE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: ALREADY_CHARGED, IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /engine/v1/orgs/{orgId}/payer:
     parameters:
       - $ref: '#/components/parameters/OrgId'
@@ -1031,6 +1162,107 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/cover/move:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    post:
+      summary: Turns a person's grant into the organization's own, to a day
+      description: |
+        One step: the person's grant stops covering the organization, and the organization has the same plan as its own grant
+        through `until`. What is on doesn't change and nothing is charged. The caller names `until`; the engine never works it
+        out. The day after, the organization is covered by nothing.
+        The person's grant ends with the last organization it covers. The trial isn't given again (`trialsUsed`).
+        Moved already to the same day: the same answer. To another day: `409 ALREADY_MOVED`, undo it first.
+        `409 HAS_PAID_PLAN`: the person has a plan of their own or a charge on record, or the organization's app is paid for.
+      security:
+        - operatorKey: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrantMove'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MovedGrant'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: GRANT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: HAS_PAID_PLAN, ALREADY_MOVED, IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/cover/move/undo:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    post:
+      summary: Puts the organization back under the person's grant
+      description: |
+        Until the organization's first charge for the app after the move, then `409 ALREADY_CHARGED`. Not moved: nothing to do.
+      security:
+        - operatorKey: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrantUndo'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: GRANT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: ALREADY_CHARGED, IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /engine/v1/orgs/{orgId}/subscription:
     parameters:
       - $ref: '#/components/parameters/OrgId'
@@ -1045,6 +1277,49 @@ paths:
                 $ref: '#/components/schemas/Subscription'
         '401':
           description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/subscription/next/{line}:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - $ref: '#/components/parameters/LineId'
+    delete:
+      summary: "End the planned line before its day (0.9.0). The cover stays to `until`"
+      description: "The business then has on that day what one with no line has. When that is nothing, the answer and every later one before the business takes a line carry `readOnlyFrom` = the day after `until`; a business that stays on a free plan has none"
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: LINE_UNKNOWN, LINE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT
           content:
             application/json:
               schema:
@@ -1303,7 +1578,7 @@ paths:
     get:
       summary: Every organization with a covered app, a line or a grant, and who pays for it today
       description: |
-        For the operator's move report. Takes the operator's own key and never the door's, and that key opens nothing else.
+        For the operator's move report. Takes the operator's own key and never the door's.
         Ordered by organization id. Ids only: no person's name, email or account name.
       security:
         - operatorKey: []
@@ -1379,7 +1654,7 @@ paths:
 components:
   securitySchemes:
     doorKey: { type: apiKey, in: header, name: x-service-key, description: "The door's key" }
-    operatorKey: { type: apiKey, in: header, name: x-service-key, description: "The operator's key, for GET /engine/v1/orgs only" }
+    operatorKey: { type: apiKey, in: header, name: x-service-key, description: "The operator's key: GET /engine/v1/orgs, a person's move plan, the move of a grant and its undo, and an organization's setup fees. Nothing else" }
     person: { type: http, scheme: bearer, bearerFormat: JWT, description: "The person's Barmajiyat Identity token, forwarded by the door" }
   parameters:
     OrgId: { name: orgId, in: path, required: true, schema: { type: string } }
@@ -1539,6 +1814,7 @@ components:
         taxMinor: { $ref: '#/components/schemas/Minor' }
         totalMinor: { $ref: '#/components/schemas/Minor' }
         currency: { $ref: '#/components/schemas/Currency' }
+        minimum: { type: object, required: [amountMinor, taxMinor, totalMinor], description: "A per-unit line whose price has one: the least a month with any unit costs (0.10.0)", properties: { amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
         later: { type: object, required: [on, amountMinor, taxMinor, totalMinor], description: "The first charge at the full price. There only while what is charged is a first-year price", properties: { on: { $ref: '#/components/schemas/Day' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
     Subscription:
       type: object
@@ -1553,13 +1829,67 @@ components:
         readOnlyFrom: { $ref: '#/components/schemas/Day', description: The first day paid features are off if nothing is paid }
         unpaid: { $ref: '#/components/schemas/Unpaid' }
         lines: { type: array, items: { $ref: '#/components/schemas/Line' } }
-        covered: { type: array, items: { type: object, required: [app, plan, coveredBy], properties: { app: { type: string }, plan: { type: string }, coveredBy: { const: person-plan } } } }
+        covered: { type: array, items: { $ref: '#/components/schemas/CoveredLine' } }
         nextCharge:
           type: object
           required: [on, currency, countedLines, amountMinor, taxMinor, totalMinor]
           properties: { on: { $ref: '#/components/schemas/Day' }, currency: { $ref: '#/components/schemas/Currency' }, countedLines: { type: boolean, description: Per-unit lines come on top }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } }
+        setupFees: { type: array, description: "One-time setup fees still to be charged, inside `nextCharge` when it is the same day (0.10.0). Left out while the day isn't known: nobody pays then, paused, or unpaid", items: { $ref: '#/components/schemas/ComingFee' } }
         request: { $ref: '#/components/schemas/PayerPending' }
         lastRequest: { $ref: '#/components/schemas/LastRequest' }
+    CoveredLine:
+      type: object
+      description: "On with nothing to pay here: in a person's own plan, or an app's grant (`grant`, 0.9.0). One for each app. Every field added in 0.9.0 is optional"
+      required: [app, plan, coveredBy]
+      properties:
+        app: { type: string }
+        plan: { type: string }
+        coveredBy: { type: string, enum: [person-plan, grant] }
+        until: { $ref: '#/components/schemas/Day', description: "The last day it is covered. Absent: it has no end" }
+        next:
+          type: object
+          description: "The line that starts the day after `until`, while one is planned (0.9.0). `from` is that day, and the line is not in `lines` as well. From that day it is an ordinary line and there is no `next`"
+          required: [line, plan, amountMinor, currency, from]
+          properties:
+            line: { type: string }
+            plan: { type: string }
+            amountMinor: { $ref: '#/components/schemas/Minor', description: "Of a month, before VAT" }
+            taxMinor: { $ref: '#/components/schemas/Minor', description: Absent while nobody pays on `from` }
+            currency: { $ref: '#/components/schemas/Currency' }
+            from: { $ref: '#/components/schemas/Day' }
+            payer: { type: object, required: [accountId, name], description: "The account that pays on `from`, when one does", properties: { accountId: { type: string }, name: { type: string } } }
+    ComingFee:
+      type: object
+      required: [app, line, 'on', amountMinor, taxMinor, totalMinor, currency]
+      properties:
+        app: { type: string, enum: [mtb3a, malafat, mthool, makhzan] }
+        line: { type: string, description: '`<app>.setup_fee`' }
+        'on': { $ref: '#/components/schemas/Day' }
+        amountMinor: { $ref: '#/components/schemas/Minor' }
+        taxMinor: { $ref: '#/components/schemas/Minor' }
+        totalMinor: { $ref: '#/components/schemas/Minor' }
+        currency: { $ref: '#/components/schemas/Currency' }
+    NewSetupFee:
+      type: object
+      additionalProperties: false
+      required: [amountMinor, currency, month]
+      properties:
+        amountMinor: { type: integer, minimum: 1, maximum: 100000000, description: Before VAT }
+        currency: { $ref: '#/components/schemas/Currency', description: "The paying account's" }
+        month: { $ref: '#/components/schemas/Month', description: "Charged on this month's charge day, which hasn't come yet" }
+    SetupFee:
+      type: object
+      required: [app, line, month, amountMinor, taxMinor, totalMinor, currency, charged]
+      properties:
+        app: { type: string, enum: [mtb3a, malafat, mthool, makhzan] }
+        line: { type: string, description: '`<app>.setup_fee`' }
+        month: { $ref: '#/components/schemas/Month', description: 'Once charged: the month it was charged in' }
+        amountMinor: { $ref: '#/components/schemas/Minor' }
+        taxMinor: { $ref: '#/components/schemas/Minor' }
+        totalMinor: { $ref: '#/components/schemas/Minor' }
+        currency: { $ref: '#/components/schemas/Currency' }
+        charged: { type: boolean }
+    SetupFeeList: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/SetupFee' } } } }
     PersonCover:
       type: object
       required: [app, plan, planRef, interval, currency, paidThrough, renews]
@@ -1571,6 +1901,44 @@ components:
         currency: { $ref: '#/components/schemas/Currency' }
         paidThrough: { $ref: '#/components/schemas/Day', description: "The last day the plan is paid for, or on trial" }
         renews: { type: boolean, description: False when it ends on paidThrough }
+    PlanGrant:
+      type: object
+      description: "An app's plan that is on without anyone paying. While it is, a plan of the app can't be added (`LINE_COVERED`)"
+      required: [app, plan]
+      properties:
+        app: { type: string, enum: [mtb3a, malafat, mthool, makhzan] }
+        plan: { type: string }
+        until: { $ref: '#/components/schemas/Day', description: The last day it is on. Absent when it has no end }
+    GrantMove: { type: object, additionalProperties: false, required: [grantRef, until], properties: { grantRef: { type: string }, until: { $ref: '#/components/schemas/Day', description: "The last day it is on, today or later" } } }
+    GrantUndo: { type: object, additionalProperties: false, required: [grantRef], properties: { grantRef: { type: string } } }
+    MovedGrant:
+      type: object
+      required: [orgId, app, plan, until, grantRef]
+      properties:
+        orgId: { type: string }
+        app: { type: string, enum: [mtb3a, malafat, mthool, makhzan] }
+        plan: { type: string }
+        until: { $ref: '#/components/schemas/Day' }
+        grantRef: { type: string }
+    PersonMovePlan:
+      type: object
+      required: [uid, check, lines]
+      properties:
+        uid: { type: string }
+        check: { type: string, enum: [ok, has_paid_plan], description: "`has_paid_plan`: the person has a plan of their own or a charge on record, or a business not moved yet is paid for. Nothing of theirs moves" }
+        lines:
+          type: array
+          description: One for each business and grant. Nothing is paid for a grant, so there is no amount
+          items:
+            type: object
+            required: [orgId, app, plan, grantRef, moved]
+            properties:
+              orgId: { type: string }
+              app: { type: string, enum: [mtb3a, malafat, mthool, makhzan] }
+              plan: { type: string }
+              until: { $ref: '#/components/schemas/Day', description: "The last day: of the business's own grant once moved, also after it has passed; of the person's before. Absent when it has no end" }
+              grantRef: { type: string, description: "Names the person's grant and not the person. Every business it covers has the same one" }
+              moved: { type: boolean }
     OrgToday:
       type: object
       required: [orgId, status, lines, covers, grants, trialsUsed]
@@ -1581,7 +1949,9 @@ components:
         lines: { type: array, items: { $ref: '#/components/schemas/Line' } }
         nextCharge: { type: object, required: [on, currency, countedLines, amountMinor, taxMinor, totalMinor], properties: { on: { $ref: '#/components/schemas/Day' }, currency: { $ref: '#/components/schemas/Currency' }, countedLines: { type: boolean }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
         covers: { type: array, items: { $ref: '#/components/schemas/PersonCover' } }
-        grants: { type: array, items: { type: string }, description: Keys that are on without anyone paying }
+        grants: { type: array, items: { type: string }, description: "Keys that are on without anyone paying, each once" }
+        grantsUntil: { type: object, additionalProperties: { $ref: '#/components/schemas/Day' }, description: "The last day of each key in `grants` that ends (0.8.0). A key that isn't here has no end" }
+        planGrants: { type: array, items: { $ref: '#/components/schemas/PlanGrant' }, description: "The plans behind those keys: the organization's own, or a person's that covers it (0.8.0)" }
         trialsUsed: { type: array, items: { type: string, enum: [mtb3a, malafat, mthool, makhzan] }, description: "Apps whose plan starts with no trial here. An app a person's plan covers is one: they had the trial on their own plan" }
     OrgTodayPage: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/OrgToday' } }, nextCursor: { type: string } } }
     LinePreview:
@@ -1595,6 +1965,7 @@ components:
         taxMinor: { $ref: '#/components/schemas/Minor' }
         totalMinor: { $ref: '#/components/schemas/Minor' }
         nextFull: { type: object, required: [on, amountMinor], properties: { on: { $ref: '#/components/schemas/Day' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
+        minimum: { type: object, description: "A per-unit line whose price has one: the least a month with any unit costs (0.10.0). `nextFull` is the price of one", required: [amountMinor], properties: { amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
         later: { type: object, description: "The first charge at the full price. There only while what is charged is a first-year price", required: [on, amountMinor], properties: { on: { $ref: '#/components/schemas/Day' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
     Quantity:
       type: object
@@ -1642,8 +2013,9 @@ components:
         amountMinor: { $ref: '#/components/schemas/Minor' }
         taxMinor: { $ref: '#/components/schemas/Minor' }
         totalMinor: { $ref: '#/components/schemas/Minor' }
-        quantity: { type: integer, description: "A per-unit line only, like the four below: the units charged" }
+        quantity: { type: integer, description: "A per-unit line only, like the five below: the units charged" }
         unitMinor: { $ref: '#/components/schemas/Minor', description: The price of one }
+        minimumMinor: { $ref: '#/components/schemas/Minor', description: "The month's minimum, only when it was charged instead of `quantity` × `unitMinor`: `amountMinor` is then the same (0.10.0)" }
         from: { $ref: '#/components/schemas/Day', description: The first day of the month the line was on }
         to: { $ref: '#/components/schemas/Day', description: The last one }
         through: { $ref: '#/components/schemas/Day', description: Counted only up to this day }

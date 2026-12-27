@@ -7,11 +7,11 @@ const NOW = new Date('2027-01-04T10:00:00Z');
 const SECRET = 'events-secret-for-tests';
 const event = (id: string, orgId = 'o1', tries = 0) => ({ id, type: 'entitlements.changed', orgId, version: 2, at: NOW.toISOString(), tries }) as QueuedEvent;
 
-function sender(events: QueuedEvent[], statusOf: (body: { id: string }) => number) {
+function sender(events: QueuedEvent[], statusOf: (body: { id: string }) => number, now = () => NOW) {
   const sent: string[] = [], failed: [string, Date][] = [], seen: { url: string; headers: Record<string, string>; body: string }[] = [], logs: unknown[] = [];
   const run = eventSender({
     store: { unsentEvents: async () => events, eventSent: async (id) => { sent.push(id); }, eventFailed: async (id, next) => { failed.push([id, next]); } },
-    url: 'https://billing.example.test', secret: SECRET, now: () => NOW, logger: { warn: (...a: unknown[]) => { logs.push(a); } } as never,
+    url: 'https://billing.example.test', secret: SECRET, now, logger: { warn: (...a: unknown[]) => { logs.push(a); } } as never,
     fetch: (async (url: URL, init: RequestInit) => {
       seen.push({ url: String(url), headers: init.headers as Record<string, string>, body: init.body as string });
       const status = statusOf(JSON.parse(init.body as string) as { id: string });
@@ -42,5 +42,11 @@ describe('telling the billing service', () => {
     expect(await s.run()).toEqual({ sent: 0, failed: 1 });
     expect(s.seen).toHaveLength(1);
     expect(JSON.stringify(s.logs)).not.toContain(SECRET);
+  });
+  it('begins no event after a minute: a slow service must not hold the job, and the rest wait for the next round', async () => {
+    let at = NOW.getTime();
+    const s = sender([event('e1'), event('e2'), event('e3'), event('e4'), event('e5'), event('e6')], () => { at += 14_000; return 204; }, () => new Date(at));
+    expect(await s.run()).toEqual({ sent: 5, failed: 0 });
+    expect(s.failed).toEqual([]);
   });
 });

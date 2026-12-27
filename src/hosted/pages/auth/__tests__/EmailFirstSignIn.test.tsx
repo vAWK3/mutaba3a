@@ -114,7 +114,7 @@ describe('with the Barmajiyat door open', () => {
 
   it('Continue with Barmajiyat is there before the email, and opens the Barmajiyat page', async () => {
     const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, origin: 'https://app.mtb3a.com', assign });
+    vi.stubGlobal('location', { ...window.location, origin: 'https://app.example.com', assign });
     const view = page(DOORS);
     await screen.findByRole('button', { name: 'Continue with Barmajiyat' });
     await vi.waitFor(() => expect(screen.queryByLabelText('Password')).toBeNull());
@@ -123,7 +123,7 @@ describe('with the Barmajiyat door open', () => {
     const url = new URL(assign.mock.calls[0]![0] as string);
     expect(url.origin).toBe('https://id.brmajiyat.com');
     expect(url.searchParams.get('mode')).toBe('signin');
-    expect(url.searchParams.get('return')).toBe('https://app.mtb3a.com/identity/return');
+    expect(url.searchParams.get('return')).toBe('https://app.example.com/identity/return');
   });
 
   it('is the one main button, the three MTB3A ways stay under it, and it leaves while the password is typed', async () => {

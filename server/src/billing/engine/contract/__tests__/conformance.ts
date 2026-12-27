@@ -12,8 +12,12 @@ export interface EngineAdapter {
   advanceTo(isoDate: string): Promise<void>;
   seedPerson(): Promise<{ uid: string; email: string }>;
   seedOrg(ownerUid: string): Promise<string>;
-  /** The organization's `app` is covered by a person's own plan. */
-  cover(orgId: string, app: string, plan: string): Promise<void>;
+  /** The organization's `app` is covered by a person's own plan: `uid`'s when given. */
+  cover(orgId: string, app: string, plan: string, uid?: string): Promise<void>;
+  /** The person has `plan` of `app` as a gift, with no end, and it covers these organizations. Answers its `grantRef`. */
+  grantPerson(uid: string, app: string, plan: string, orgIds: string[]): Promise<string>;
+  /** Has `line` start the day after the organization's grant of that app ends, as a move plans it (0.9.0). */
+  planLine(orgId: string, line: string): Promise<void>;
   /** The account's card, as the hosted page would leave it: one that pays, or one that is refused. */
   setCard(accountId: string, card: 'pays' | 'declines'): Promise<void>;
   /** Every event sent to the door so far, oldest first. */
@@ -64,6 +68,8 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
     await ok(add(org, line, body));
     await e.advanceTo('2027-03-10');
   };
+  /** What the operator's setup fee of an app is charged as. */
+  const FEE = 'mthool.setup_fee';
   /** Nobody pays twice: one row for each line and month. */
   const onlyOnce = (rows: any[]) => expect(new Set(rows.map((c) => `${c.line}|${c.month}`)).size).toBe(rows.length);
 
@@ -390,8 +396,10 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         await e.advanceTo('2027-03-04');
         const { items, ...totals } = await charged(firm, owner.uid, '2027-02');
         const unit = await priceOf(org, EMPLOYEES);
+        const least = (await bill(org)).lines.find((l: any) => l.line === EMPLOYEES).minimum.amountMinor;
+        const costs = (n: number) => Math.max(n * unit, least);
         const counts = items.filter((c: any) => c.line === EMPLOYEES);
-        expect(counts.map((c: any) => [c.orgId, c.group, c.quantity, c.unitMinor, c.amountMinor, c.month, c.from, c.to]).sort()).toEqual([[org, mine, 4, unit, 4 * unit, '2027-01', '2027-01-01', '2027-01-31'], [client, mine, 11, unit, 11 * unit, '2027-01', '2027-01-01', '2027-01-31'], [mine, undefined, 2, unit, 2 * unit, '2027-01', '2027-01-01', '2027-01-31']].sort());
+        expect(counts.map((c: any) => [c.orgId, c.group, c.quantity, c.unitMinor, c.amountMinor, c.month, c.from, c.to]).sort()).toEqual([[org, mine, 4, unit, costs(4), '2027-01', '2027-01-01', '2027-01-31'], [client, mine, 11, unit, costs(11), '2027-01', '2027-01-01', '2027-01-31'], [mine, undefined, 2, unit, costs(2), '2027-01', '2027-01-01', '2027-01-31']].sort());
         expect(items.find((c: any) => c.line === SOLO && c.month === '2027-02')).toMatchObject({ orgId: org, group: mine, invoiceId: counts.find((c: any) => c.orgId === client).invoiceId });
         expect(new Set(items.map((c: any) => c.invoiceId)).size).toBe(2);
         const total = (k: string) => items.reduce((n: number, c: any) => n + c[k], 0);
@@ -603,6 +611,161 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
       });
     });
 
+    describe('a per-unit line with a monthly minimum', () => {
+      /** Counted for January, on 4 February. */
+      const start = async () => {
+        await ok(pay(org, owner.uid, await account(owner.uid)));
+        await ok(add(org, EMPLOYEES));
+        const { amountMinor: unit, minimum } = (await bill(org)).lines[0];
+        await e.advanceTo('2027-02-04');
+        return { unit, minimum, /** The most units the minimum still covers. */ most: Math.floor(minimum.amountMinor / unit) };
+      };
+
+      it('charges the minimum for any count it covers, and the count above it', async () => {
+        const { unit, minimum, most } = await start();
+        expect(most).toBeGreaterThan(1);
+        const months = ['2027-01', '2027-02', '2027-03'], counts = [1, most, most + 1];
+        for (const [i, m] of months.entries()) {
+          await e.advanceTo(`2027-0${i + 2}-04`);
+          expect(await ok(count(org, m, counts[i]!))).toMatchObject({ quantity: counts[i], charged: true });
+        }
+        const [one, full, above] = await charges(org, ...months);
+        expect(one).toMatchObject({ quantity: 1, unitMinor: unit, minimumMinor: minimum.amountMinor, amountMinor: minimum.amountMinor, taxMinor: minimum.taxMinor, totalMinor: minimum.totalMinor });
+        expect(full.amountMinor).toBe(Math.max(most * unit, minimum.amountMinor));
+        expect(above).toMatchObject({ quantity: most + 1, unitMinor: unit, amountMinor: (most + 1) * unit });
+        expect(above.amountMinor).toBeGreaterThan(minimum.amountMinor);
+        // It is said only when it is why the amount is higher than the count's.
+        for (const c of [full, above]) expect(c.minimumMinor).toBe(c.amountMinor > c.quantity * unit ? c.amountMinor : undefined);
+      });
+
+      it('says it on the charge an account\'s statement is made from, and on its invoice', async () => {
+        const { minimum } = await start();
+        await ok(count(org, '2027-01', 1));
+        const { payer } = await bill(org);
+        expect(await charged(payer.accountId, owner.uid, '2027-02')).toMatchObject({ amountMinor: minimum.amountMinor, items: [{ quantity: 1, minimumMinor: minimum.amountMinor, amountMinor: minimum.amountMinor }] });
+      });
+
+      it('charges nothing for a month with nobody in it, or one nobody reported', async () => {
+        await start();
+        expect(await ok(count(org, '2027-01', 0))).toMatchObject({ quantity: 0, charged: false });
+        // February is never reported.
+        await e.advanceTo('2027-04-10');
+        expect(await charges(org, '2027-01', '2027-02', '2027-03', '2027-04')).toEqual([]);
+        expect((await bill(org)).status).toBe('active');
+      });
+
+      it('is the whole of it for a line that was on for a part of the month', async () => {
+        await ok(pay(org, owner.uid, await account(owner.uid)));
+        await e.advanceTo('2027-01-30');
+        await ok(add(org, EMPLOYEES));
+        const { minimum } = (await bill(org)).lines[0];
+        await e.advanceTo('2027-02-04');
+        await ok(count(org, '2027-01', 1));
+        expect(await charges(org, '2027-01')).toMatchObject([{ from: '2027-01-30', amountMinor: minimum.amountMinor }]);
+      });
+
+      it('is told before the line is added, with and without a payer, and only of a line that has one', async () => {
+        const ask = (line: string, body: object = {}) => ok(e.call('POST', `${at(org)}/lines/${line}/preview`, { uid: owner.uid, body }));
+        const bare = await ask(EMPLOYEES, { currency: 'ILS' });
+        expect(Object.keys(bare.minimum)).toEqual(['amountMinor']);
+        expect(bare.minimum.amountMinor).toBeGreaterThan(bare.nextFull.amountMinor);
+        await ok(pay(org, owner.uid, await account(owner.uid)));
+        const seen = await ask(EMPLOYEES);
+        expect(seen.minimum.amountMinor).toBe(bare.minimum.amountMinor);
+        expect(seen.minimum.totalMinor).toBe(seen.minimum.amountMinor + seen.minimum.taxMinor);
+        await ok(add(org, EMPLOYEES));
+        await ok(add(org, SOLO));
+        const { lines } = await bill(org);
+        expect(lines.find((l: any) => l.line === EMPLOYEES).minimum).toEqual(seen.minimum);
+        expect(lines.find((l: any) => l.line === SOLO)).not.toHaveProperty('minimum');
+        expect(await ask(BASIC)).not.toHaveProperty('minimum');
+      });
+    });
+
+    describe('a one-time setup fee', () => {
+      const fees = `/engine/v1/orgs`;
+      const give = (month: string, amountMinor = 12_345, extra: object = {}, orgId = org) => e.call('PUT', `${fees}/${orgId}/setup-fees/mthool`, { body: { amountMinor, currency: 'ILS', month, ...extra }, operator: true });
+      const drop = () => e.call('DELETE', `${fees}/${org}/setup-fees/mthool`, { operator: true });
+      const list = async () => (await ok(e.call('GET', `${fees}/${org}/setup-fees`, { operator: true }))).items;
+      const months = ['2027-01', '2027-02', '2027-03', '2027-04', '2027-05'];
+
+      it('isn\'t there unless the operator gives it', async () => {
+        await ok(pay(org, owner.uid, await account(owner.uid)));
+        await ok(add(org, EMPLOYEES));
+        expect(await list()).toEqual([]);
+        await e.advanceTo('2027-04-10');
+        expect(await charges(org, ...months)).toEqual([]);
+        expect(await bill(org)).not.toHaveProperty('setupFees');
+      });
+
+      it('is charged once, on the 4th of its month, on that day\'s invoice, as the bill said', async () => {
+        const a = await account(owner.uid);
+        await ok(pay(org, owner.uid, a));
+        await ok(add(org, SOLO));
+        const plain = (await bill(org)).nextCharge;
+        const given = await ok(give('2027-02'));
+        expect(given).toMatchObject({ app: 'mthool', line: FEE, month: '2027-02', amountMinor: 12_345, currency: 'ILS', charged: false });
+        expect(given.totalMinor).toBe(given.amountMinor + given.taxMinor);
+        const s = await bill(org);
+        expect(s.setupFees).toEqual([{ app: 'mthool', line: FEE, on: '2027-02-04', amountMinor: 12_345, taxMinor: given.taxMinor, totalMinor: given.totalMinor, currency: 'ILS' }]);
+        expect(s.nextCharge).toMatchObject({ on: '2027-02-04', amountMinor: plain.amountMinor + 12_345, taxMinor: plain.taxMinor + given.taxMinor });
+        await e.advanceTo('2027-02-03');
+        expect(await charges(org, '2027-02')).toEqual([]);
+        await e.advanceTo('2027-05-10');
+        const rows = await charges(org, ...months), mine = rows.filter((c) => c.line === FEE);
+        expect(mine).toMatchObject([{ month: '2027-02', accountId: a, amountMinor: 12_345, taxMinor: given.taxMinor, status: 'paid' }]);
+        expect(mine[0].quantity).toBeUndefined();
+        expect(mine[0].invoiceId).toBe(rows.find((c) => c.line === SOLO && c.month === '2027-02').invoiceId);
+        expect(await bill(org)).not.toHaveProperty('setupFees');
+        expect(await list()).toMatchObject([{ month: '2027-02', charged: true }]);
+        await refused(give('2027-06'), 409, 'ALREADY_CHARGED');
+        await refused(drop(), 409, 'ALREADY_CHARGED');
+        onlyOnce(rows);
+      });
+
+      it('is replaced or taken back until it is charged', async () => {
+        await ok(pay(org, owner.uid, await account(owner.uid)));
+        await ok(give('2027-02'));
+        await ok(give('2027-03', 777));
+        expect(await list()).toMatchObject([{ month: '2027-03', amountMinor: 777 }]);
+        await ok(drop());
+        await refused(drop(), 404, 'FEE_NOT_FOUND');
+        await e.advanceTo('2027-04-10');
+        expect(await charges(org, ...months)).toEqual([]);
+      });
+
+      it('needs an amount, the payer\'s currency, a charge day still to come, and an account with a card', async () => {
+        await refused(give('2027-02'), 409, 'NO_PAYER');
+        const a = await account(owner.uid, 'ILS', null);
+        await ok(pay(org, owner.uid, a));
+        await refused(give('2027-02'), 409, 'NO_PAYMENT_METHOD');
+        await e.setCard(a, 'pays');
+        for (const bad of [{ amountMinor: 0 }, { amountMinor: 1.5 }, { amountMinor: undefined }, { currency: 'USD' }, { month: undefined }]) await refused(give('2027-02', 100, bad), 400, 'VALIDATION_FAILED');
+        await e.advanceTo('2027-02-04');
+        await refused(give('2027-02'), 400, 'VALIDATION_FAILED');
+        expect(await list()).toEqual([]);
+      });
+
+      it('waits while nobody pays, and never makes the business unpaid for that', async () => {
+        const [x, y] = [await account(owner.uid), await account(owner.uid)];
+        await ok(pay(org, owner.uid, x));
+        await ok(give('2027-03'));
+        // Stopped with notice: February is the last month it pays for.
+        await ok(e.call('DELETE', `${at(org)}/payer`, { uid: owner.uid }));
+        await e.advanceTo('2027-03-10');
+        expect(await charges(org, ...months)).toEqual([]);
+        expect((await bill(org)).unpaid).toBeUndefined();
+        await ok(pay(org, owner.uid, y));
+        expect((await bill(org)).setupFees).toMatchObject([{ on: '2027-04-04' }]);
+        await e.advanceTo('2027-04-04');
+        expect(await charges(org, ...months)).toMatchObject([{ line: FEE, month: '2027-04', accountId: y }]);
+      });
+
+      it('is the operator\'s to give: the door\'s key opens none of it', async () => {
+        for (const [method, path] of [['GET', ''], ['PUT', '/mthool'], ['DELETE', '/mthool']] as const) expect((await e.call(method, `${fees}/${org}/setup-fees${path}`, { ...(method === 'PUT' ? { body: { amountMinor: 1, currency: 'ILS', month: '2027-02' } } : {}) })).status).toBe(401);
+      });
+    });
+
     describe('a card that is refused', () => {
       it('leaves everything on until the read-only day, off from it, and on again once paid', async () => {
         const a = await account(owner.uid);
@@ -660,6 +823,178 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         expect(JSON.stringify(all)).not.toContain('"Account"');
         expect((await e.call('GET', '/engine/v1/orgs')).status).toBe(401);
         expect((await e.call('GET', `${at(org)}/subscription`, { operator: true })).status).toBe(401);
+      });
+    });
+
+    /** Port 0.8.0 (BAR-195): a pilot's grant, which covers all they own, becomes one grant on each business, to a day the operator names. */
+    describe('a person\'s grant moves to each of their businesses', () => {
+      const UNTIL = '2027-03-15';
+      let second: string, grantRef: string;
+      const move = (orgId: string, body: object = {}, key?: string) => e.call('POST', `${at(orgId)}/cover/move`, { operator: true, body: { grantRef, until: UNTIL, ...body }, ...(key ? { key } : {}) });
+      const undo = (orgId: string) => e.call('POST', `${at(orgId)}/cover/move/undo`, { operator: true, body: { grantRef } });
+      const plan = (uid = owner.uid) => ok(e.call('GET', `/engine/v1/people/${uid}/move-plan`));
+      const keys = async (orgId: string): Promise<string[]> => (await ok(e.call('GET', `${at(orgId)}/entitlements`))).items.filter((i: any) => i.on && i.sources.some((x: any) => x.type === 'grant')).map((i: any) => i.key);
+      const today = async (orgId: string) => {
+        for (let cursor: string | undefined, i = 0; i === 0 || cursor; i++) {
+          const page: any = await ok(e.call('GET', `/engine/v1/orgs${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`, { operator: true }));
+          const found = page.items.find((o: any) => o.orgId === orgId);
+          if (found) return found;
+          cursor = page.nextCursor;
+        }
+        return undefined;
+      };
+      const MONTHS = ['2027-01', '2027-02', '2027-03', '2027-04'];
+      beforeEach(async () => {
+        second = await e.seedOrg(owner.uid);
+        grantRef = await e.grantPerson(owner.uid, 'mtb3a', 'solo', [org, second]);
+      });
+
+      it('one business at a time, with everything still on and nothing to pay', async () => {
+        const before = await keys(org);
+        expect(before.length).toBeGreaterThan(0);
+        expect(await plan()).toEqual({ uid: owner.uid, check: 'ok', lines: expect.arrayContaining([org, second].map((orgId) => ({ orgId, app: 'mtb3a', plan: 'solo', grantRef, moved: false }))) });
+        expect(await ok(move(org))).toEqual({ orgId: org, app: 'mtb3a', plan: 'solo', until: UNTIL, grantRef });
+        expect([await keys(org), await keys(second)]).toEqual([before, before]);
+        const [moved, waits] = [await today(org), await today(second)];
+        expect(moved).toMatchObject({ lines: [], covers: [], planGrants: [{ app: 'mtb3a', plan: 'solo', until: UNTIL }], trialsUsed: ['mtb3a'] });
+        expect([...moved.grants].sort()).toEqual([...before].sort());
+        expect(moved.grantsUntil).toEqual(Object.fromEntries(before.map((k) => [k, UNTIL])));
+        expect(waits).toMatchObject({ planGrants: [{ app: 'mtb3a', plan: 'solo' }], grantsUntil: {} });
+        expect(waits.planGrants[0]).not.toHaveProperty('until');
+        expect(JSON.stringify([moved, waits])).not.toContain(owner.uid);
+        await ok(move(second));
+        const { check, lines } = await plan();
+        expect([check, lines.length, lines.every((l: any) => l.moved && l.until === UNTIL)]).toEqual(['ok', 2, true]);
+        await e.advanceTo('2027-03-10');
+        for (const o of [org, second]) expect(await charges(o, ...MONTHS)).toEqual([]);
+      });
+
+      it('changes nothing the second time, and has one day only', async () => {
+        const first = await ok(move(org, {}, 'one'));
+        expect(await ok(move(org, {}, 'one'))).toEqual(first);
+        await refused(move(org, { until: '2027-03-16' }, 'one'), 409, 'IDEMPOTENCY_CONFLICT');
+        expect(await ok(move(org))).toEqual(first);
+        await refused(move(org, { until: '2027-03-16' }), 409, 'ALREADY_MOVED');
+        expect((await today(org)).planGrants).toHaveLength(1);
+      });
+
+      it('is on through its last day and off the day after, with no charge for any day of it', async () => {
+        await ok(move(org));
+        const a = await account(owner.uid);
+        await ok(pay(org, owner.uid, a));
+        await refused(add(org, SOLO), 409, 'LINE_COVERED');
+        await e.advanceTo(UNTIL);
+        expect(await keys(org)).not.toEqual([]);
+        expect((await ok(e.call('GET', `${at(org)}/entitlements`))).nextChangeAt).toBeDefined();
+        const { version } = await ok(e.call('GET', `${at(org)}/entitlements`));
+        await e.advanceTo('2027-03-16');
+        expect(await keys(org)).toEqual([]);
+        expect((await ok(e.call('GET', `${at(org)}/entitlements`))).version).toBeGreaterThan(version);
+        expect(await today(org)).toBeUndefined();
+        expect(await charges(org, ...MONTHS)).toEqual([]);
+        await ok(add(org, SOLO));
+        const [line] = (await bill(org)).lines;
+        expect(line).toMatchObject({ line: SOLO, status: 'active', since: '2027-03-16' });
+        await e.advanceTo('2027-04-20');
+        const rows = await charges(org, ...MONTHS);
+        expect(rows.map((c) => c.month)).toEqual(['2027-03', '2027-04']);
+        expect(rows[0].amountMinor).toBe(Math.round((line.amountMinor * 16) / 31));
+        onlyOnce(rows);
+      });
+
+      it('goes back until the business is charged, and can move again', async () => {
+        const before = await keys(org);
+        await ok(move(org));
+        await ok(undo(org));
+        await ok(undo(org));
+        expect(await keys(org)).toEqual(before);
+        expect((await plan()).lines.find((l: any) => l.orgId === org)).toEqual({ orgId: org, app: 'mtb3a', plan: 'solo', grantRef, moved: false });
+        expect(await ok(move(org, { until: '2027-02-10' }))).toMatchObject({ until: '2027-02-10' });
+        await ok(move(second, { until: '2027-02-10' }));
+        await e.advanceTo('2027-02-11');
+        await ok(pay(org, owner.uid, await account(owner.uid)));
+        await ok(add(org, SOLO));
+        await refused(undo(org), 409, 'ALREADY_CHARGED');
+        await ok(undo(second));
+        expect(await keys(second)).toEqual(before);
+      });
+
+      it('moves nobody who has a paid plan or was ever charged, and no business that pays already', async () => {
+        const [payer, charged, other] = [await e.seedPerson(), await e.seedPerson(), await e.seedPerson()];
+        const [a, b, c, d] = [await e.seedOrg(payer.uid), await e.seedOrg(charged.uid), await e.seedOrg(charged.uid), await e.seedOrg(other.uid)];
+        const refs = [await e.grantPerson(payer.uid, 'mtb3a', 'solo', [a]), await e.grantPerson(charged.uid, 'mtb3a', 'solo', [b]), await e.grantPerson(other.uid, 'mtb3a', 'solo', [d])];
+        await e.cover(await e.seedOrg(payer.uid), 'mtb3a', 'solo', payer.uid);
+        const acc = await account(charged.uid);
+        await ok(pay(c, charged.uid, acc));
+        await ok(e.call('PUT', `${at(c)}/lines/${BASIC}`, { uid: charged.uid, body: {} }));
+        await e.cover(d, 'mtb3a', 'solo');
+        for (const [i, [who, o]] of ([[payer, a], [charged, b], [other, d]] as const).entries()) {
+          expect(await plan(who.uid)).toMatchObject({ check: 'has_paid_plan', lines: [{ orgId: o, moved: false }] });
+          await refused(move(o, { grantRef: refs[i] }), 409, 'HAS_PAID_PLAN');
+        }
+        expect((await plan()).check).toBe('ok');
+      });
+
+      /** Port 0.9.0 (BAR-201): the covered line says until when, and what starts after. */
+      describe('a line planned for the day the cover ends', () => {
+        const FROM = '2027-03-16';
+        const endNext = (orgId = org, line = SOLO, key?: string) => e.call('DELETE', `${at(orgId)}/subscription/next/${line}`, { uid: owner.uid, ...(key ? { key } : {}) });
+        const row = async () => (await bill(org)).covered.find((c: any) => c.app === 'mtb3a');
+        beforeEach(async () => {
+          await ok(move(org));
+          await e.planLine(org, SOLO);
+        });
+
+        it('says until when it is covered and what starts the day after, not among the lines', async () => {
+          const s = await bill(org);
+          expect(s.lines).toEqual([]);
+          expect(await row()).toMatchObject({ app: 'mtb3a', plan: 'solo', coveredBy: 'grant', until: UNTIL, next: { line: SOLO, plan: 'solo', from: FROM, currency: 'ILS', amountMinor: expect.any(Number) } });
+          expect((await row()).next).not.toHaveProperty('payer');
+        });
+
+        it('says who pays and the VAT once someone does', async () => {
+          const a = await account(owner.uid);
+          await ok(pay(org, owner.uid, a));
+          expect((await row()).next).toMatchObject({ taxMinor: expect.any(Number), payer: { accountId: a, name: 'Account' } });
+        });
+
+        it('is an ordinary line on its day, with no cover and nothing coming', async () => {
+          await ok(pay(org, owner.uid, await account(owner.uid)));
+          const amount = (await row()).next.amountMinor;
+          await e.advanceTo(FROM);
+          const s = await bill(org);
+          expect(s.covered).toEqual([]);
+          expect(s.lines).toMatchObject([{ line: SOLO, since: FROM, status: 'active', amountMinor: amount }]);
+        });
+
+        it('can be ended before its day, once, and the cover stays to its last day', async () => {
+          const first = await ok(endNext(org, SOLO, 'end-next'));
+          expect(await ok(endNext(org, SOLO, 'end-next'))).toEqual(first);
+          expect(first.covered).toEqual([{ app: 'mtb3a', plan: 'solo', coveredBy: 'grant', until: UNTIL }]);
+          await refused(endNext(), 404, 'LINE_NOT_FOUND');
+          await e.advanceTo(UNTIL);
+          expect((await keys(org)).length).toBeGreaterThan(0);
+          await e.advanceTo(FROM);
+          expect(await bill(org)).toMatchObject({ lines: [], covered: [] });
+          expect(await keys(org)).toEqual([]);
+        });
+
+        it('has nothing to end once it has started, or for a business with none planned', async () => {
+          await refused(endNext(second), 404, 'LINE_NOT_FOUND');
+          await e.advanceTo(FROM);
+          await refused(endNext(), 404, 'LINE_NOT_FOUND');
+        });
+      });
+
+      it('refuses a day that has passed, a grant or business it doesn\'t know, and any key but the operator\'s', async () => {
+        await refused(move(org, { until: '2026-12-31' }), 400, 'VALIDATION_FAILED');
+        await refused(e.call('POST', `${at(org)}/cover/move`, { operator: true, body: { grantRef } }), 400, 'VALIDATION_FAILED');
+        await refused(move(org, { grantRef: 'nope' }), 404, 'GRANT_NOT_FOUND');
+        await refused(move(await e.seedOrg(owner.uid)), 404, 'GRANT_NOT_FOUND');
+        await refused(e.call('POST', `${at(org)}/cover/move/undo`, { operator: true, body: { grantRef: 'nope' } }), 404, 'GRANT_NOT_FOUND');
+        for (const path of ['cover/move', 'cover/move/undo']) expect((await e.call('POST', `${at(org)}/${path}`, { uid: owner.uid, body: { grantRef, until: UNTIL } })).status).toBe(401);
+        expect((await e.call('GET', `/engine/v1/people/${owner.uid}/move-plan`, { operator: true })).status).toBe(200);
+        expect(await plan('nobody-known')).toEqual({ uid: 'nobody-known', check: 'ok', lines: [] });
       });
     });
 

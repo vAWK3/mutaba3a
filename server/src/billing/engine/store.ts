@@ -17,7 +17,7 @@ export interface Scope {
 }
 
 export interface Answer { status: number; body: unknown }
-export interface PaymentLine { orgId: string; line: string; month: string; quantity?: number; amountMinor: number; taxMinor: number }
+export interface PaymentLine { orgId: string; line: string; month: string; quantity?: number; /** The month's minimum was charged, and not the quantity's price. */ minimumMinor?: number; amountMinor: number; taxMinor: number }
 export interface Payment {
   id: string;
   kind: 'step' | 'document';
@@ -99,7 +99,7 @@ export class MemoryEngineStore implements EngineStore {
       for (const key of Object.keys(after.charges)) if (!before.charges[key] && this.s.charges[key]) throw new Error(`charge ${key} exists`);
       const next = structuredClone(after);
       for (const o of Object.values(next.orgs)) Object.assign(o, { covered: [], granted: [] });
-      this.s = { ...next, events: [...this.s.events, ...next.events] };
+      this.s = { ...next, given: {}, events: [...this.s.events, ...next.events] };
     },
     answer: async (key) => structuredClone(this.answers.get(key) ?? null),
     keepAnswer: async (key, hash, a) => { this.answers.set(key, structuredClone({ hash, ...a })); },

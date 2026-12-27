@@ -141,6 +141,8 @@ export interface SubscriptionFact {
 }
 
 export interface GrantFact {
+  /** MUT-2571: how a moved grant (`OrganizationLineFact.movedFrom`) names it. Doubles may leave it out. */
+  id?: string;
   /** Exactly one of userId (the person's own profiles) and organizationId (that profile) is set. */
   userId: string | null;
   organizationId: string | null;
@@ -156,6 +158,11 @@ export interface OrganizationLineFact {
   organizationId: string;
   tier: Extract<BillingTier, 'SOLO' | 'BUSINESS' | 'FIRM'>;
   until: Date | null;
+  /**
+   * Set: not a line but the organization's own part of a person's grant, moved to it with an end of its own (port 0.8.0).
+   * The value is that grant's id: it covers this organization no more, also after `until`.
+   */
+  movedFrom?: string;
 }
 
 export interface BillingFacts {
@@ -210,16 +217,16 @@ type ProfileGrantFact = GrantFact & { tier: ProfileBillingTier };
 
 export function resolveEntitlement(profile: ProfileFacts, allFacts: BillingFacts, now: Date, options: ResolveOptions = { starter: false }): Entitlement {
   // MUT-565: every row below the covering ones reads the profile plans only (no ACCOUNTANT fact).
-  const filtered = profileFacts(allFacts);
+  const filtered = profileFacts(withMovedGrants(allFacts, profile.organizationId));
   const facts = { ...filtered, subscriptions: filtered.subscriptions as readonly ProfileSubscriptionFact[], grants: filtered.grants as readonly ProfileGrantFact[] };
   if (profile.malafatConnected) return { state: 'ACTIVE', source: 'MALAFAT', tier: null, until: null };
 
   // MUT-1724: a live ACCOUNTANT grant or covering subscription competes on rank for the subscriber's own businesses.
-  const accountant = accountantCovers(profile) ? allFacts : NO_FACTS;
+  const accountant = accountantCovers(profile) ? withMovedGrants(allFacts, profile.organizationId) : NO_FACTS;
   const grants = [...facts.grants, ...accountant.grants.filter((g) => g.tier === 'ACCOUNTANT')] as readonly ProfileGrantFact[];
   const grant = bestGrant(grants.filter((g) => grantCovers(g, profile) && grantIsLive(g, now)));
   // MUT-2571: paid for this organization alone, so it counts wherever nothing of the person's gives as much.
-  const line = facts.lines?.find((l) => l.organizationId === profile.organizationId);
+  const line = facts.lines?.find((l) => l.organizationId === profile.organizationId && l.movedFrom === undefined);
   const byLine = (over: ProfileBillingTier | undefined): Entitlement | null => (line && (over === undefined || RANK[line.tier] > RANK[over]) ? { state: 'ACTIVE', source: 'ORGANIZATION', tier: line.tier, until: line.until } : null);
   if (grant) return byLine(grant.tier) ?? { state: 'ACTIVE', source: 'OPERATOR', tier: grant.tier, until: grant.expiresAt };
 
@@ -348,6 +355,20 @@ const NO_FACTS: Pick<BillingFacts, 'subscriptions' | 'grants'> = { subscriptions
  */
 function accountantCovers(profile: ProfileFacts): boolean {
   return profile.business === true && profile.ownerUserId !== null;
+}
+
+/** MUT-2571: the grants as this organization has them: a moved one is its own, to its own end, and the person's is gone here. */
+function withMovedGrants<F extends BillingFacts>(facts: F, organizationId: string): F {
+  const moved = facts.lines?.filter((l) => l.organizationId === organizationId && l.movedFrom !== undefined) ?? [];
+  if (!moved.length) return facts;
+  const gone = new Set(moved.map((m) => m.movedFrom));
+  const own = moved.map((m): GrantFact => ({ userId: null, organizationId, tier: m.tier, expiresAt: m.until, revokedAt: null }));
+  return { ...facts, grants: [...facts.grants.filter((g) => g.id === undefined || !gone.has(g.id)), ...own] };
+}
+
+/** MUT-2571: the live operator grants over a profile as they were given, before any was moved to it. */
+export function liveGrantsOver<G extends GrantFact>(profile: ProfileFacts, grants: readonly G[], now: Date): G[] {
+  return grants.filter((g) => (g.tier !== 'ACCOUNTANT' || accountantCovers(profile)) && grantCovers(g, profile) && grantIsLive(g, now));
 }
 
 function grantCovers(grant: GrantFact, profile: ProfileFacts): boolean {

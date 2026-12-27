@@ -104,6 +104,13 @@ describe('taking money through Stripe', () => {
     await expect(down.collector.collect(BILL)).rejects.toMatchObject({ transient: true });
   });
 
+  it('says that a month was charged at the minimum, or the count beside the amount reads as a mistake', async () => {
+    const s = stripe();
+    const month = { orgId: 'o1', line: 'mthool.employees', month: '2027-01' };
+    await s.collector.collect({ ...BILL, taxMinor: 1512, totalMinor: 9912, lines: [{ ...month, quantity: 1, minimumMinor: 2400, amountMinor: 2400, taxMinor: 432 }, { ...month, quantity: 10, amountMinor: 6000, taxMinor: 1080 }] });
+    const lines = s.asked('/add_lines')[0]!.form;
+    expect([0, 1].map((i) => lines.get(`lines[${i}][description]`))).toEqual(['mthool.employees · 2027-01 · 1 · minimum', 'mthool.employees · 2027-01 · 10']);
+  });
   it('writes no VAT for a country that has none', async () => {
     const s = stripe();
     await s.collector.collect({ ...BILL, taxMinor: 0, totalMinor: 5900, billTo: { ...BILL.billTo, address: { country: 'PS' } }, lines: [{ ...BILL.lines[0]!, taxMinor: 0 }] });
