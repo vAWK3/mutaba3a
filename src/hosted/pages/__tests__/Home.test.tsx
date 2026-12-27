@@ -9,7 +9,7 @@ import { CUSTOMERS, C1, C2, C3, page } from './fixtures';
 
 /**
  * MUT-657: home, "Two lanes". An Add lane (drop zone, Add receipt, Take a photo, Add income) beside a Waiting lane of
- * groups (To review, Customers overdue), each hidden at 0, one calm sentence when nothing waits, and no totals.
+ * groups (To review, Customers who are late), each hidden at 0, one calm sentence when nothing waits, and no totals.
  */
 
 const R1 = 'b0000000-0000-4000-8000-000000000001';
@@ -113,7 +113,7 @@ describe('home, Receipts & to-dos (MUT-657)', () => {
 
   it('names up to three overdue clients, most days late first, with no amounts, each opening the client', async () => {
     portal(HOME, { summary: BUSY });
-    const group = await screen.findByRole('region', { name: 'Customers overdue' });
+    const group = await screen.findByRole('region', { name: 'Customers who are late' });
     const rows = await within(group).findAllByRole('listitem');
     expect(rows.map((r) => r.textContent)).toEqual(['Nablus Trading12 days late', 'Al-Quds Bakery5 days late']);
     expect(within(group).getByRole('link', { name: /Nablus Trading/ })).toHaveAttribute('href', `/p/${ORG_A}/clients/${C2}`);
@@ -125,7 +125,7 @@ describe('home, Receipts & to-dos (MUT-657)', () => {
     const person = me([OWN]);
     person.user.features = ['portal_nav'];
     portal(HOME, { summary: BUSY, account: person });
-    const group = await screen.findByRole('region', { name: 'Customers overdue' });
+    const group = await screen.findByRole('region', { name: 'Customers who are late' });
     expect(within(group).getByRole('link', { name: 'Show all customers who are late' })).toHaveAttribute('href', `/p/${ORG_A}/owed?view=owed&late=true`);
   });
 
@@ -138,13 +138,13 @@ describe('home, Receipts & to-dos (MUT-657)', () => {
     const card = await screen.findByTestId('late-to-pay-card');
     expect(within(card).getByText('Nablus Trading')).toBeInTheDocument();
     expect(screen.getAllByText('Nablus Trading')).toHaveLength(1);
-    expect(screen.queryByRole('region', { name: 'Customers overdue' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Customers who are late' })).toBeNull();
   });
 
   it('shows no totals anywhere on Receipts & to-dos', async () => {
     const filed = receipt(R2, { expense: { vendor: 'Spinneys', title: null, amount: '212.00', currency: 'ILS', occurredOn: '2026-11-20', categoryId: null } });
     portal(HOME, { receipts: [receipt(R1), filed], summary: BUSY });
-    await screen.findByRole('region', { name: 'Customers overdue' });
+    await screen.findByRole('region', { name: 'Customers who are late' });
     await screen.findByRole('region', { name: 'To review' });
     expect(screen.getByRole('main').querySelector('.hp-amount')).toBeNull();
   });
@@ -152,14 +152,14 @@ describe('home, Receipts & to-dos (MUT-657)', () => {
   it('hides each group at zero', async () => {
     portal(HOME, { receipts: [receipt(R1)], summary: summary([row(C3, 'OUTSTANDING', null)]) });
     await screen.findByRole('region', { name: 'To review' });
-    expect(screen.queryByRole('region', { name: 'Customers overdue' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Customers who are late' })).toBeNull();
   });
 
   it('says one calm sentence when nothing waits', async () => {
     portal(HOME, { summary: summary([row(C3, 'OUTSTANDING', null)]) });
     expect(await screen.findByText('Nothing needs you right now.')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'To review' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Customers overdue' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Customers who are late' })).toBeNull();
   });
 
   it('when the library is off, the receipt parts give way to the unavailable copy and overdue still shows', async () => {
@@ -167,7 +167,7 @@ describe('home, Receipts & to-dos (MUT-657)', () => {
     expect(await screen.findByText("Documents aren't available here")).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Choose file' })).toBeNull();
     expect(screen.queryByText('Drop documents here')).toBeNull();
-    expect(await screen.findByRole('region', { name: 'Customers overdue' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Customers who are late' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'To review' })).toBeNull();
   });
 
@@ -203,7 +203,7 @@ describe('home, Receipts & to-dos (MUT-657)', () => {
 
   it('a read-only profile adds nothing', async () => {
     portal(HOME, { account: { ...me([{ ...OWN, billing: { state: 'READ_ONLY', source: 'TRIAL', until: '2099-01-01T00:00:00Z' } as never }]), billingStanding: 'read-only' } as never, summary: BUSY });
-    await screen.findByRole('region', { name: 'Customers overdue' });
+    await screen.findByRole('region', { name: 'Customers who are late' });
     expect(screen.queryByRole('button', { name: 'Choose file' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add income' })).toBeNull();
   });

@@ -160,7 +160,7 @@ describe('Income on layout C (MUT-2030)', () => {
     const today = todayInZone(BUSINESS.timezone);
     setup(['business_terms'], () => ok({ items: [doc(1, { overdue: true, dueDate: '2020-01-01' }), doc(2, { dueDate: today })], nextCursor: null }));
     const rows = await screen.findAllByTestId('income-document-row');
-    expect(within(rows[0]!).getByTestId('income-document-overdue')).toHaveTextContent('Late');
+    expect(within(rows[0]!).getByTestId('income-document-overdue')).toHaveTextContent('days late');
     expect(within(rows[0]!).queryByTestId('income-document-state')).toBeNull();
     expect(within(rows[1]!).getByTestId('income-document-due')).toHaveTextContent('Due');
     expect(within(rows[1]!).queryByTestId('income-document-state')).toBeNull();

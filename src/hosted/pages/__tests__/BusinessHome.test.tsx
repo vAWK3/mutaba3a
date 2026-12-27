@@ -298,7 +298,7 @@ describe('business Home, Needs you (MUT-2145)', () => {
       }),
     ).toBeInTheDocument();
     const line = await within(needs).findByRole('link', {
-      name: /Customers overdue/,
+      name: /Customers who are late/,
     });
     expect(line).toHaveAttribute('href', `${HOME}/owed`);
     expect(line.textContent).toContain('1');
