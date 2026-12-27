@@ -1,3 +1,8 @@
+## 2026-12-27 - Long links in mails wrap on a phone
+- Why: the link printed to copy has a token with no space to wrap at, so the whole mail grew wider than the screen (cut off in Outlook, overlapping text in Proton).
+- Changed: every printed link in the mail layout may break anywhere. No new strings, no API change.
+- Files: server/src/email/{templates/layout.ts,__tests__/link-wrap.test.ts}.
+
 ## 2026-12-27 - Continue with Barmajiyat is back on the sign-in page (MUT-2697)
 - Why: the email-first card replaced the form that had the button, so nobody could connect an existing MTB3A account to Barmajiyat from the portal.
 - Changed: with `barmajiyatSignIn` open the email-first card shows "Continue with Barmajiyat" as its main button above the email (ADR-720); Email code, Passkey and Password stay under it. On the step for an address MTB3A doesn't know, "I already have an MTB3A account" is now first and the main button, and "Start with MTB3A" second (Basel). No server change, no new strings.
