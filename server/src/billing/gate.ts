@@ -276,8 +276,8 @@ export function standingRefuses(standing: Standing, method: string): boolean {
   return !SAFE_METHODS.has(method);
 }
 
-/** MUT-2546: reads that are a POST so what is typed never sits in an address; a read-only profile answers them as it does a GET. */
-export const READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/search']);
+/** MUT-2687: the link to sign a document is handed over, never kept. MUT-2546: reads that are a POST so what is typed never sits in an address; a read-only profile answers them as it does a GET. */
+export const READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/search', 'POST /v1/document-requests/:requestId/sign-link']);
 
 /** Whether the gate refuses `endpoint` (`METHOD /hono/:path`) on a profile-scoped route at this standing. */
 export function profileGateRefuses(standing: Standing, method: string, endpoint: string): boolean {

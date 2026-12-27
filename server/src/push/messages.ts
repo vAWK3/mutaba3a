@@ -197,6 +197,17 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>
     en: () => ({ title: EN_TITLE, body: 'Your accountant asked for missing receipts' }),
     he: () => ({ title: HE_TITLE, body: 'רואה החשבון שלך ביקש קבלות חסרות' }),
   },
+  // MUT-2687: the office's name is the title; no document is named.
+  document_request: {
+    ar: (v, n) => ({ title: n.office?.trim() || AR_TITLE, body: v.reminder ? 'تذكير بطلب المستندات' : 'طلب مستندات' }),
+    en: (v, n) => ({ title: n.office?.trim() || EN_TITLE, body: v.reminder ? 'Document request reminder' : 'Document request' }),
+    he: (v, n) => ({ title: n.office?.trim() || HE_TITLE, body: v.reminder ? 'תזכורת לבקשת המסמכים' : 'בקשת מסמכים' }),
+  },
+  document_sent_back: {
+    ar: (_v, n) => ({ title: n.office?.trim() || AR_TITLE, body: 'مستند مطلوب من جديد' }),
+    en: (_v, n) => ({ title: n.office?.trim() || EN_TITLE, body: 'A document is needed again' }),
+    he: (_v, n) => ({ title: n.office?.trim() || HE_TITLE, body: 'נדרש מסמך מחדש' }),
+  },
   period_ready: {
     ar: () => ({ title: AR_TITLE, body: 'أرسل أحد عملائك فترة جاهزة للمراجعة' }),
     en: () => ({ title: EN_TITLE, body: 'A client sent a period ready for review' }),

@@ -105,6 +105,7 @@ import { prismaRecordsExport } from './prisma-records-export.js';
 import { prismaScans, RESCAN_AFTER_COPY } from './prisma-scans.js';
 import { prismaBusinessPapers } from './prisma-business-papers.js';
 import { prismaDocumentRequests } from './prisma-document-requests.js';
+import { prismaDocumentRequestBatches } from './prisma-document-request-batches.js';
 import { prismaRepeatSchedules, recordRepeatIssueTx } from './prisma-repeat.js';
 import { prismaQuoteDrafts } from './prisma-quote-drafts.js';
 import { PURGE_PROFILE_TABLES, PURGE_UNKEYED_USER_COLUMNS, PURGE_USER_COLUMNS, RETAINED_ISSUING_DOCUMENT_TABLES, RETAINED_ISSUING_PROFILE_TABLES, RETAINED_ISSUING_TABLES } from './prisma-purge-tables.js';
@@ -8127,6 +8128,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly businessPapers = prismaBusinessPapers(() => this.prisma);
   /** MUT-2398: document requests through Makhzan. */
   readonly documentRequests = prismaDocumentRequests(() => this.prisma);
+  readonly documentRequestBatches = prismaDocumentRequestBatches(() => this.prisma);
   /** MUT-2323: collection files' decisions and their evidence. */
   readonly collectionCases = prismaCollectionCases(() => this.prisma);
   readonly caseEvidence = prismaCaseEvidence(() => this.prisma);

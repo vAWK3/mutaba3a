@@ -1,3 +1,4 @@
+import type { OpenRequestsReader } from '../document-requests/client-side.js';
 import { isVisibleProfile, visibilityUserOf } from '../profile-visibility.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { NOTIFICATION_WINDOW_DAYS } from './types.js';
@@ -21,18 +22,22 @@ export interface NotificationContext {
   invoiceNotices: boolean;
   /** MUT-2619: whether this client can word and open the `money_received` row. */
   moneyNotices?: boolean;
+  /** MUT-2687: whether this client can word and open the `document_request` and `document_sent_back` rows. */
+  requestNotices?: boolean;
+  /** MUT-2687: the open document requests of a profile, beneath the guard; null while CLIENT_ANSWERS is off. */
+  clientRequests?: OpenRequestsReader | null;
 }
 
-export type ClientNotices = Pick<NotificationContext, 'approvalNotices' | 'joinNotices' | 'takenNotices' | 'invoiceNotices' | 'moneyNotices'>;
+export type ClientNotices = Pick<NotificationContext, 'approvalNotices' | 'joinNotices' | 'takenNotices' | 'invoiceNotices' | 'moneyNotices' | 'requestNotices'>;
 
 /**
  * MUT-2525 (ADR-767), MUT-2528, MUT-2519, MUT-2523: a phone (X-App-Platform) from before it can word a bell row would light its dot for nothing,
- * so it gets the row only once it names it in `X-Mutaba3a-Notices` (`approvals`, `joined`, `taken`, `invoices`, `money`). The portal always does.
+ * so it gets the row only once it names it in `X-Mutaba3a-Notices` (`approvals`, `joined`, `taken`, `invoices`, `money`, `requests`). The portal always does.
  */
 export function clientNotices(header: (name: string) => string | undefined): ClientNotices {
   const portal = !header('x-app-platform');
   const named = namedNotices(header);
-  return { approvalNotices: portal || named.has('approvals'), joinNotices: portal || named.has('joined'), takenNotices: portal || named.has('taken'), invoiceNotices: portal || named.has('invoices'), moneyNotices: portal || named.has('money') };
+  return { approvalNotices: portal || named.has('approvals'), joinNotices: portal || named.has('joined'), takenNotices: portal || named.has('taken'), invoiceNotices: portal || named.has('invoices'), moneyNotices: portal || named.has('money'), requestNotices: portal || named.has('requests') };
 }
 
 /** What the client names in `X-Mutaba3a-Notices`. MUT-2514: `channels` on `POST /v1/push-devices` = it has the Android channels. */

@@ -40,6 +40,7 @@ describe('sound and channel per kind (MUT-2514)', () => {
   it('a message, a question, an approval and a request sound; everything else is silent', () => {
     expect(KINDS.filter((kind) => PUSH_SOUND[kind]).sort()).toEqual([
       'accountant_message', 'accountant_request', 'accountant_thread_reply', 'approvals_waiting', 'document_inquiry',
+      'document_request', 'document_sent_back',
       'expense_decided', 'receipts_asked', 'support_alert', 'support_reply', 'test',
     ]);
   });

@@ -50,6 +50,8 @@ export function doorOf(source: WaitingSource, item: WaitingItem, profileId: stri
       return { at: 'page', to: `/p/${profileId}/firm` };
     case 'accountant_request':
       return { at: 'overlay', search: { request: item.opens.id } };
+    case 'document_request':
+      return { at: 'overlay', search: { asked: item.opens.id } };
     case 'budget':
       return { at: 'page', to: `${base}/budget` };
     case 'quote_changes_asked':

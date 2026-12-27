@@ -618,6 +618,13 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/clients/document-requests', 'GET /v1/clients/{profileId}/document-requests', 'POST /v1/clients/{profileId}/document-requests', 'GET /v1/clients/{profileId}/document-requests/options', 'GET /v1/clients/{profileId}/document-requests/usage', 'GET /v1/clients/{profileId}/document-requests/{requestId}',
   'POST /v1/clients/{profileId}/document-requests/{requestId}/link', 'POST /v1/clients/{profileId}/document-requests/{requestId}/remind', 'POST /v1/clients/{profileId}/document-requests/{requestId}/cancel', 'POST /v1/clients/{profileId}/document-requests/{requestId}/add-to-papers',
   'POST /v1/clients/{profileId}/document-requests/{requestId}/documents/{documentId}/send-back', 'GET /v1/clients/{profileId}/document-requests/{requestId}/documents/{documentId}/file', 'POST /v1/clients/{profileId}/document-requests/{requestId}/documents/{documentId}/add-to-papers',
+  // MUT-2689: an office's saved document lists, and one ask sent to many clients (session-only, the person's own office).
+  'GET /v1/clients/document-request-lists', 'POST /v1/clients/document-request-lists', 'PATCH /v1/clients/document-request-lists/{listId}', 'DELETE /v1/clients/document-request-lists/{listId}',
+  'GET /v1/clients/document-request-batches', 'POST /v1/clients/document-request-batches', 'POST /v1/clients/document-request-batches/check', 'GET /v1/clients/document-request-batches/{batchId}', 'POST /v1/clients/document-request-batches/{batchId}/retry',
+  // MUT-2688: a PDF for a client to sign (session-only, the client named in the path).
+  'POST /v1/clients/{profileId}/signature-requests',
+  // MUT-2687: the client's side of the same requests (session-only, on the selected profile).
+  'GET /v1/document-requests', 'GET /v1/document-requests/{requestId}', 'POST /v1/document-requests/{requestId}/sign-link', 'GET /v1/document-requests/{requestId}/documents/{documentId}/signed-copy',
   // MUT-1410: the accountant's door to a client's tax identity (session-only, the client named in the path).
   'GET /v1/clients/{profileId}/tax-identity',
   'PUT /v1/clients/{profileId}/tax-identity',
@@ -1186,7 +1193,7 @@ beforeAll(async () => {
     clientIdentity: { vault: profileIdVault('route-security-profile-key-32-characters!', 'route-security-pepper-32-characters-long') },
     accountantOffice: true,
     clientFees: true,
-    makhzan: { client: new FakeMakhzan().client, webhookSecret: HOOK_SECRET },
+    clientAnswers: true, makhzan: { client: new FakeMakhzan().client, webhookSecret: HOOK_SECRET },
     // MUT-1060: the books check, so its doors are tested like the rest.
     booksCheck: { fx: null },
     // MUT-1489: To review's two reads.

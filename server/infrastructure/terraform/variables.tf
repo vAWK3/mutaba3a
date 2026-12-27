@@ -1021,6 +1021,12 @@ variable "portal_nav" {
   default     = false
 }
 
+variable "client_answers" {
+  description = "MUT-2687 (epic MUT-1840, ADR-801): sets CLIENT_ANSWERS=true: a client's owners hear of an accountant's document requests in MTB3A (push, bell, Home, Waiting for you). No migration. false (default) = as before. Turn on only with the phone build that opens them."
+  type        = bool
+  default     = false
+}
+
 variable "approval_notices" {
   description = "MUT-2525 (epic MUT-2509, ADR-767): sets APPROVAL_NOTICES=true: approval notices (push and bell) and GET /v1/firm/approvers. No migration. false (default) = as before. Turn on once the texts are approved on the Review Desk."
   type        = bool

@@ -31,6 +31,7 @@ Filters are the phone's (MUT-2515): Check, Approve, Documents, Pay, Messages, Ne
 | 17b | Quotes whose customer asked for changes, until a new round, a yes or closing (`quote_changes_asked`, MUT-2572) | Documents | Answer | Whoever may issue, quotes and acceptance on | New |
 | 18 | Accepted quotes with no invoice (`quote_accepted`) | Documents | Invoice | Whoever may issue, quotes and acceptance on | Missing |
 | 19 | Expenses that need a receipt (`needs_receipt`) | Documents | Attach | Business, not a submitter | Missing |
+| 19b | What an accountant's office asks the owner to send or sign (`document_request`, MUT-2687, `CLIENT_ANSWERS`) | Documents | Open | Owner and co-owner, on a business or their Personal | New |
 | 20 | VAT period to send (`vat_period`) | Documents | Open | Owner and co-owner | Missing |
 | 21 | What the accountant asked for (`period_request`) | Documents | Open | Owner and co-owner | Missing |
 | 22 | A month not closed (`month_not_closed`) | Documents | Open | Owner, co-owner, bookkeeper of a firm | Missing |

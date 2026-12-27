@@ -1,3 +1,4 @@
+import { isClientsToDo, toSign } from '../../document-requests/client-side.js';
 import type { HomeContext } from '../context.js';
 
 export interface HomeAccountant {
@@ -9,6 +10,18 @@ export interface HomeAccountant {
   /** Requests from accountants to take the person on as a client, waiting for an answer (ADR-626). */
   pendingRequests: number;
   latest: { threadId: string; kind: 'message' | 'inquiry' | 'request'; fromName: string | null; at: string } | null;
+  /** MUT-2687: the open document requests, newest first. */
+  openDocumentRequests: HomeDocumentRequest[];
+}
+
+export interface HomeDocumentRequest {
+  requestId: string;
+  officeName: string;
+  dueOn: string | null;
+  overdue: boolean;
+  /** Documents still to send or sign. */
+  waiting: number;
+  toSign: boolean;
 }
 
 /**
@@ -19,10 +32,11 @@ export interface HomeAccountant {
  */
 export async function homeAccountant(ctx: HomeContext): Promise<HomeAccountant> {
   const { store, organization, userId } = ctx;
-  const [grants, threads, requests] = await Promise.all([
+  const [grants, threads, requests, asked] = await Promise.all([
     store.accountantGrants.listByOrganization(organization.id),
     store.support.unreadThreadsOf({ userId, organizationId: organization.id, kinds: ['accountant', 'document_inquiry'], authorKinds: ['accountant'] }),
     ctx.flags.accountantRequests ? store.accountantRequests.listPendingForTarget({ userId, email: ctx.userEmail, at: ctx.now }) : Promise.resolve([]),
+    ctx.clientRequests ? ctx.clientRequests(organization.id, ctx.now) : [],
   ]);
   const newest = threads[0];
   const request = requests[0];
@@ -37,5 +51,6 @@ export async function homeAccountant(ctx: HomeContext): Promise<HomeAccountant> 
       : request
         ? { threadId: request.id, kind: 'request', fromName: requester?.displayName ?? null, at: (request.resentAt ?? request.createdAt).toISOString() }
         : null,
+    openDocumentRequests: asked.map(({ row, officeName }) => ({ requestId: row.id, officeName, dueOn: row.dueOn, overdue: row.dueOn !== null && row.dueOn < ctx.today, waiting: row.snapshot.items.filter(isClientsToDo).length, toSign: toSign(row) !== null })),
   };
 }

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { z } from 'zod';
-import { MakhzanLinkSchema, MakhzanRequestSchema, MakhzanTypeSchema, MakhzanTypesSchema, MakhzanUsageSchema, type MakhzanActor, type MakhzanLink, type MakhzanRequest, type MakhzanUsage, type NewRequest } from './contract.js';
+import { DOCUMENT_REFUSALS, MakhzanLinkSchema, MakhzanRequestSchema, MakhzanTypeSchema, MakhzanTypesSchema, MakhzanUsageSchema, type DocumentRefusal, type MakhzanActor, type MakhzanLink, type MakhzanRequest, type MakhzanUsage, type NewRequest } from './contract.js';
 
 /**
  * MUT-2398: MTB3A's client for Makhzan, server to server, acting for the business that asks (`orgId`, an office's profile
@@ -13,7 +13,7 @@ export class MakhzanRefused extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
-    readonly details: { retryAfterSeconds?: number; max?: number; used?: number; limit?: number; nextMonthStartsOn?: string } = {},
+    readonly details: { retryAfterSeconds?: number; max?: number; used?: number; limit?: number; nextMonthStartsOn?: string; document?: DocumentRefusal } = {},
   ) {
     super(`Makhzan refused: ${code}`);
     this.name = 'MakhzanRefused';
@@ -153,7 +153,9 @@ export function createMakhzanClient(config: MakhzanConfig): MakhzanClient {
     const used = count(error.used) ?? count(nested.used);
     const limit = count(error.limit) ?? count(nested.limit);
     const nextMonthStartsOn = day(error.nextMonthStartsOn) ?? day(nested.nextMonthStartsOn);
+    const document = code === 'DOCUMENT_REFUSED' ? DOCUMENT_REFUSALS.find((r) => r === (error.reason ?? nested.reason)) : undefined;
     return new MakhzanRefused(res.status, code, {
+      ...(document ? { document } : {}),
       ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
       ...(max ? { max } : {}),
       ...(used === undefined ? {} : { used }),
@@ -185,7 +187,9 @@ export function createMakhzanClient(config: MakhzanConfig): MakhzanClient {
   const one = (orgId: string, id: string) => `${requests(orgId)}/${idOf(id)}`;
 
   return {
-    createRequest: async (orgId, request, idempotencyKey) => json(MakhzanRequestSchema, requests(orgId), { method: 'POST', body: request, idempotencyKey }),
+    createRequest: async (orgId, request, idempotencyKey) =>
+      // A document to sign goes with it, and Makhzan reads it before it answers.
+      json(MakhzanRequestSchema, requests(orgId), { method: 'POST', body: request, idempotencyKey, ...(request.items.some((i) => i.kind === 'SIGN') ? { timeoutMs: config.fileTimeoutMs ?? FILE_TIMEOUT_MS } : {}) }),
     getRequest: async (orgId, id) => json(MakhzanRequestSchema, one(orgId, id)),
     cancelRequest: async (orgId, id, cancelledBy, idempotencyKey) => json(MakhzanRequestSchema, `${one(orgId, id)}/cancel`, { method: 'POST', body: { cancelledBy }, idempotencyKey }),
     remind: async (orgId, id, remindedBy, idempotencyKey) => json(MakhzanRequestSchema, `${one(orgId, id)}/remind`, { method: 'POST', body: { remindedBy }, idempotencyKey }),

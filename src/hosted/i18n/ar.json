@@ -10881,6 +10881,8 @@
         "expense_returned": "أُعيد المصروف للتصحيح",
         "member_joined": "انضم أحدهم إلى «{client}»",
         "period_taken": "استلمه المحاسب",
+        "document_request": "طلب مستندات من {accountant}",
+        "document_sent_back": "مستند مطلوب من جديد: {accountant}",
         "invoices_arrived": {
           "zero": "وصلت {count} فواتير",
           "one": "وصلت فاتورة",
@@ -11697,6 +11699,7 @@
         "sent_back": "أُعيدت إليك",
         "cheque_intake": "شيكات للتأكيد",
         "accountant_request": "طلبات ربط",
+        "document_request": "طلبات المستندات",
         "vat_period": "فترة التقرير",
         "quote_changes_asked": "عروض أسعار مطلوب تعديلها",
         "quote_accepted": "عروض أسعار مقبولة",
@@ -11713,6 +11716,8 @@
       "next": "التالي",
       "offline": "لا يوجد اتصال. البيانات حتى {time}.",
       "missing": "الناقص: {count}",
+      "documentsFor": "طلب مستندات من {office}",
+      "toSign": "مستند للتوقيع من {office}",
       "edit": "تعديل",
       "deleted": "حُذف.",
       "undo": "تراجع"

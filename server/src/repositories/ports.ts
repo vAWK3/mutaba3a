@@ -1,4 +1,5 @@
 import type { DocumentRequestRepository } from '../document-requests/records.js';
+import type { DocumentRequestBatchRepository } from '../document-requests/batches.js';
 import type { OrganizationLineFact } from '../billing/entitlement.js';
 import type { DeliveryNoteRefusal } from '../issuing/delivery-note-invoice.js';
 import type { DocumentSearch } from '../accountants/document-search.js';
@@ -4521,6 +4522,8 @@ export interface LedgerStore {
   businessPapers: BusinessPaperRepository;
   /** MUT-2398: documents an office asked its client for through Makhzan, their files and Makhzan's webhooks. Only beneath the guard: the routes check the grant. */
   documentRequests: DocumentRequestRepository;
+  /** MUT-2689: an office's saved document lists, and one ask sent to many clients. */
+  documentRequestBatches: DocumentRequestBatchRepository;
   /** MUT-2008: documents repeated on a schedule (who may issue writes; accountants read). The issue of an occurrence rides `issuing.issue`. */
   repeatSchedules: RepeatScheduleRepository;
   /** MUT-2274 (epic MUT-2005): the ways a business's customers may pay it, as one ordered set per profile. */

@@ -1,9 +1,10 @@
 import type { Context } from 'hono';
-import type { AppEnv } from '../auth/middleware.js';
+import { sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { accountantReadOnly } from '../auth/writability.js';
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { clientDoor } from '../client-records/service.js';
 import { ApiError } from '../errors.js';
+import { ownsProfile } from '../personal-profile.js';
 import type { LedgerStore, Organization, UserRecord } from '../repositories/ports.js';
 
 /**
@@ -41,4 +42,14 @@ export async function requestDoor(c: Context<AppEnv>, { store, plan }: RequestDo
 export const FILE_REQUESTED_DOCUMENT = 'business_papers.file_requested_document';
 export async function requestFilingDoor(c: Context<AppEnv>, options: RequestDoorOptions, profileId: string): Promise<RequestActor> {
   return requestDoor(c, options, profileId, 'write');
+}
+
+/**
+ * MUT-2687 (ADR-801): the client's side: an owner or co-owner of the selected profile, a business or their own. For anyone
+ * else on it (staff, an accountant of any office) there is no such page: one 404.
+ */
+export function ownRequestDoor(c: Context<AppEnv>): { organization: Organization; user: UserRecord } {
+  const { organization, user, membershipRole } = sessionAuth(c);
+  if (!membershipRole || !ownsProfile(organization, user.id, membershipRole)) throw new ApiError('NOT_FOUND', 'Not found');
+  return { organization, user };
 }

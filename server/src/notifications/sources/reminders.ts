@@ -9,7 +9,7 @@ import { windowStart, profileNameFor, type NotificationContext } from '../contex
 import { expenseMoney, mayReadRecord, receiptMoney, viewerOf } from '../money.js';
 import { NOTIFICATION_LIMIT, type NotificationItem, type NotificationMoney, type NotificationTarget } from '../types.js';
 
-const targetOf = (kind: Exclude<NonNullable<NotificationItem['reminderKind']>, 'approvals_waiting' | 'expense_decided' | 'money_received'>, profileId: string | null, periodKey: string | null, eventKey: string): NotificationTarget => {
+const targetOf = (kind: Exclude<NonNullable<NotificationItem['reminderKind']>, 'approvals_waiting' | 'expense_decided' | 'money_received' | 'document_request' | 'document_sent_back'>, profileId: string | null, periodKey: string | null, eventKey: string): NotificationTarget => {
   const profile = profileId ? { profileId } : {};
   const period = periodKey ? { periodKey } : {};
   switch (kind) {

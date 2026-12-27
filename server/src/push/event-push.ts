@@ -36,7 +36,7 @@ import type { PushService } from './service.js';
  * MUT-2083 (ADR-631): before the decision, the four reminder kinds (`NOTIFICATION_REMINDER_KINDS`) are also stored as the
  * person's bell events, whatever the push's outcome: the bell lists what happened, and a skipped or dark push is still news.
  */
-export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'claude_review' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken' | 'invoices_arrived'>;
+export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'claude_review' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken' | 'invoices_arrived' | 'document_request' | 'document_sent_back'>;
 
 export type EventPushSkip = 'off' | 'moment_off' | 'no_person' | 'switch_off' | 'quiet_hours' | 'day_off' | 'outside_slot' | 'budget' | 'no_device';
 export type EventPushResult = { status: 'sent' } | { status: 'failed' } | { status: 'skipped'; reason: EventPushSkip };
@@ -85,6 +85,9 @@ export const EVENT_PUSH: Readonly<Record<EventPushKind, EventSpec>> = {
   period_taken: { momentId: 'push.period_taken', replaces: null, nudge: false },
   // MUT-2523: as a question about a document (MUT-1563): a batch is one notification with its count, silent.
   invoices_arrived: { momentId: 'push.invoices_arrived', replaces: null, nudge: false, mail: 'documentNotices', unblocked: true },
+  // MUT-2687: the accountant's office asks; under the accountant notices' switch.
+  document_request: { momentId: 'push.document_request', replaces: null, nudge: false },
+  document_sent_back: { momentId: 'push.document_sent_back', replaces: null, nudge: false },
 };
 
 export interface EventPushInput {

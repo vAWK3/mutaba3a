@@ -24,6 +24,7 @@ export const SOURCE_TITLE: Record<WaitingSource, string> = {
   handover: 'hosted.ownerInvite.takeOver',
   accountant_request: 'hosted.waiting.source.accountant_request',
   budget: 'hosted.budget.title',
+  document_request: 'hosted.waiting.source.document_request',
   vat_period: 'hosted.waiting.source.vat_period',
   period_request: 'hosted.vat.client.more',
   to_issue: 'hosted.documentsDue.title',
@@ -43,7 +44,7 @@ export const SOURCE_TITLE: Record<WaitingSource, string> = {
   client_invite: 'hosted.waiting.source.client_invite',
 };
 
-const DUE_SOURCES: ReadonlySet<WaitingSource> = new Set(['bill', 'cheque_out', 'cheque_in', 'vat_period', 'vat_ready', 'vat_missing', 'period_request', 'to_issue']);
+const DUE_SOURCES: ReadonlySet<WaitingSource> = new Set(['document_request', 'bill', 'cheque_out', 'cheque_in', 'vat_period', 'vat_ready', 'vat_missing', 'period_request', 'to_issue']);
 
 export function titleOf(source: WaitingSource, item: WaitingItem, t: T, language: Language): string {
   const party = item.party ? isolate(item.party) : null;
@@ -53,6 +54,8 @@ export function titleOf(source: WaitingSource, item: WaitingItem, t: T, language
       return `${t(`hosted.review.kind.${item.opens.params?.kind ?? 'UNKNOWN'}`)} ${party ?? t('hosted.review.unnamed')}`;
     case 'accountant_request':
       return t('hosted.invites.request.title', { name: party ?? '' }).trim();
+    case 'document_request':
+      return t(item.opens.params?.kind === 'SIGN' ? 'hosted.waiting.toSign' : 'hosted.waiting.documentsFor', { office: party ?? '' }).trim();
     case 'budget':
       return `${t('hosted.budget.title')} ${item.opens.params?.year ?? ''}`.trim();
     case 'month_not_closed':

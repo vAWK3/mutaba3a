@@ -54,6 +54,7 @@ import { memoryPayrollHours } from './memory-payroll-hours.js';
 import type { PayrollHoursRepository } from '../payroll/hours/records.js';
 import { MemoryBusinessPapers } from './memory-business-papers.js';
 import { MemoryDocumentRequests } from './memory-document-requests.js';
+import { MemoryDocumentRequestBatches } from './memory-document-request-batches.js';
 import { MemoryReviews } from './memory-reviews.js';
 
 /** MUT-992, MUT-2012: payroll's files and business papers share the files map and are never an attachment's. */
@@ -9426,6 +9427,8 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly businessPapers: MemoryBusinessPapers = new MemoryBusinessPapers(this.files, this.orgs);
   /** MUT-2398: document requests through Makhzan over the same files map. */
   readonly documentRequests: MemoryDocumentRequests = new MemoryDocumentRequests(this.files, this.orgs, this.businessPapers);
+  /** MUT-2689: saved document lists and batches. */
+  readonly documentRequestBatches: MemoryDocumentRequestBatches = new MemoryDocumentRequestBatches(this.orgs, this.documentRequests);
   /** MUT-2323: collection files' decisions and their evidence (files in the shared files map). */
   readonly collectionCases: MemoryCollectionCases = new MemoryCollectionCases(this.custs);
   readonly caseEvidence: MemoryCaseEvidence = new MemoryCaseEvidence(this.files, this.custs);
@@ -10875,6 +10878,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, acceptance] of this.quoteAcceptanceMap) if (deleted.has(acceptance.organizationId)) this.quoteAcceptanceMap.delete(key);
     this.businessPapers.dropOrganizations(deleted);
     this.documentRequests.dropOrganizations(deleted);
+    this.documentRequestBatches.dropOrganizations(deleted);
     for (const [key, request] of this.quoteChangeRequestMap) if (deleted.has(request.organizationId)) this.quoteChangeRequestMap.delete(key);
     for (const [key, mark] of this.noteMarks) if (deleted.has(mark.organizationId)) this.noteMarks.delete(key);
     this.quoteDrafts.dropOrganizations(deleted);
@@ -10981,6 +10985,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const mark of this.noteMarks.values()) if (mark.markedByUserId === id) mark.markedByUserId = null;
     this.businessPapers.forgetUser(id);
     this.documentRequests.forgetUser(id);
+    this.documentRequestBatches.forgetUser(id);
     this.reviewDesk.forgetUser(id);
     this.repeatSchedules.forgetUser(id);
     this.quoteDrafts.forgetUser(id);

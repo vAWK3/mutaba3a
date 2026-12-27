@@ -77,6 +77,10 @@ export const PURGE_PROFILE_TABLES = [
   // the files are attachments (kind REQUESTED_DOCUMENT), which the profile's attachments purge takes with their objects.
   'document_request_files',
   'document_requests',
+  // MUT-2689: an office's document lists and batches, and a client out of every batch (also ON DELETE CASCADE).
+  'document_request_batch_clients',
+  'document_request_batches',
+  'document_request_lists',
   // MUT-2008: repeat schedules and their occurrence facts go with the profile (also ON DELETE CASCADE); issued documents are retained.
   'repeat_occurrences',
   'repeat_schedules',
@@ -482,6 +486,10 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'business_paper_kinds.createdByUserId',
   // MUT-2398: who asked for the documents; a plain id.
   'document_requests.createdByUserId',
+  // MUT-2689: who saved a list, sent a batch, or asks a client of it; plain ids.
+  'document_request_lists.createdByUserId',
+  'document_request_batches.createdByUserId',
+  'document_request_batch_clients.userId',
   // MUT-2008: who made a repeat schedule; a plain id.
   'repeat_schedules.createdByUserId',
   'receivables.createdByUserId',

@@ -105,6 +105,11 @@ async function entitlementOf(store: GateStore, organization: SessionAuth['organi
   return entitlements.get(organization.id)!;
 }
 
+/** MUT-2687: whether the profile opens nothing for its own people now; always false while the gate is not enforced. */
+export async function profileLocked(store: GateStore, organization: SessionAuth['organization'], now: Date, enforced: boolean): Promise<boolean> {
+  return enforced && standingOf((await entitlementOf(store, organization, now)).state) === 'locked';
+}
+
 /** For a person-level refusal: the entitlement behind the person's standing (the details name its source and date). */
 function representativeOf(standing: Standing, entitlements: ReadonlyMap<string, Entitlement>): Entitlement {
   const match = [...entitlements.values()].find((e) => standingOf(e.state) === standing);

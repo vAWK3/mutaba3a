@@ -1,5 +1,5 @@
 /** MUT-1640 (ADR-742): long work done in steps outside the request. Ids and counts only in `input`, `cursor` and `progress`: never a name or an amount. */
-export const BACKGROUND_JOB_KINDS = ['gl_replay', 'documents_zip'] as const;
+export const BACKGROUND_JOB_KINDS = ['gl_replay', 'documents_zip', 'document_request_batch'] as const;
 export type BackgroundJobKind = (typeof BACKGROUND_JOB_KINDS)[number];
 export type BackgroundJobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
 

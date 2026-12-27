@@ -83605,6 +83605,594 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/document-request-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your office’s saved document lists
+         * @description By name; everyone who works in the office sees them all. MUT-2689 (ADR-802). Additive since 1.642.0-mut2689.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The lists */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentRequestLists"];
+                    };
+                };
+                /** @description No office of yours, not one of its lists or batches, or Makhzan is not connected on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE or DOCUMENT_TYPES_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Save a document list
+         * @description At most 30 an office. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2689 (ADR-802). Additive since 1.642.0-mut2689.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewDocumentRequestList"];
+                };
+            };
+            responses: {
+                /** @description Saved */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavedDocumentList"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason ACCOUNTANT_READ_ONLY */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No office of yours, not one of its lists or batches, or Makhzan is not connected on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason LIST_NAME_TAKEN, LISTS_FULL (`max`), TYPE_NOT_OFFERED or TYPE_LIST_FULL */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason LIST_NAME_INVALID, DOCUMENT_INVALID, DOCUMENT_TWICE or TYPE_NAME_INVALID */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE or DOCUMENT_TYPES_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/document-request-lists/{listId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a document list
+         * @description Batches sent from it stay. MUT-2689 (ADR-802). Additive since 1.642.0-mut2689.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    listId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description READ_ONLY_PROFILE, details.reason ACCOUNTANT_READ_ONLY */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No office of yours, not one of its lists or batches, or Makhzan is not connected on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change a document list
+         * @description `documents` replaces them all. Batches already sent keep what they asked for. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2689 (ADR-802). Additive since 1.642.0-mut2689.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    listId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DocumentRequestListPatch"];
+                };
+            };
+            responses: {
+                /** @description Changed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavedDocumentList"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason ACCOUNTANT_READ_ONLY */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No office of yours, not one of its lists or batches, or Makhzan is not connected on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason LIST_NAME_TAKEN, TYPE_NOT_OFFERED or TYPE_LIST_FULL */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason LIST_NAME_INVALID, DOCUMENT_INVALID, DOCUMENT_TWICE or TYPE_NAME_INVALID */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE or DOCUMENT_TYPES_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/clients/document-request-batches/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look at a batch before sending it
+         * @description Sends and saves nothing. How each client is reached, never the address itself. A client that is not on your desk answers as one you can’t write to. MUT-2689 (ADR-802). Additive since 1.642.0-mut2689.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DocumentRequestBatchCheckRequest"];
+                };
+            };
+            responses: {
+                /** @description The clients */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentRequestBatchCheck"];
+                    };
+                };
+                /** @description No office of yours, not one of its lists or batches, or Makhzan is not connected on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE or DOCUMENT_TYPES_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/document-request-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The batches your office sent
+         * @description Newest first, 20 a page (`cursor` = `nextCursor`). Only clients on your desk are counted, and a batch with none of them is left out. MUT-2689 (ADR-802). Additive since 1.642.0-mut2689.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The batches */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentRequestBatchPage"];
+                    };
+                };
+                /** @description No office of yours, not one of its lists or batches, or Makhzan is not connected on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: the cursor */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Ask many clients for the same documents
+         * @description 1 to 200 clients, each with a request, a link and a code of their own. Answers at once and sends in the background; one client’s failure stops no other. An email goes to who has one; for a client without one, take the link and the code from that request’s `/link`: a batch never shows them. A client with an open request for one of the documents is left out unless named in `askAgain`. All or nothing at the start: 422 CLIENTS_NOT_WRITABLE (`profileIds`), 409 MONTHLY_LIMIT (`used`, `limit`, `nextMonthStartsOn`) and nothing is sent. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2689 (ADR-802). Additive since 1.642.0-mut2689.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewDocumentRequestBatch"];
+                };
+            };
+            responses: {
+                /** @description Being sent */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SentDocumentRequestBatch"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason ACCOUNTANT_READ_ONLY */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No office of yours, not one of its lists or batches, or Makhzan is not connected on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason REQUESTS_OFF, MONTHLY_LIMIT, ALREADY_ASKED (every client was left out), TYPE_NOT_OFFERED or TYPE_LIST_FULL */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason CLIENTS_NOT_WRITABLE, CLIENT_TWICE, DUE_DATE_PAST, DOCUMENT_INVALID, DOCUMENT_TWICE or TYPE_NAME_INVALID */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE or DOCUMENT_TYPES_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/document-request-batches/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What became of each client of a batch
+         * @description In the order they were sent. Clients that are not on your desk are left out, except for who sent the batch. MUT-2689 (ADR-802). Additive since 1.642.0-mut2689.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    batchId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The batch */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentRequestBatch"];
+                    };
+                };
+                /** @description No office of yours, not one of its lists or batches, or Makhzan is not connected on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/document-request-batches/{batchId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send again to those not asked
+         * @description Clients already asked are never asked again. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2689 (ADR-802). Additive since 1.642.0-mut2689.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    batchId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Being sent */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentRequestBatch"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason ACCOUNTANT_READ_ONLY */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No office of yours, not one of its lists or batches, or Makhzan is not connected on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason STILL_SENDING, NOTHING_TO_SEND, REQUESTS_OFF or MONTHLY_LIMIT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason DUE_DATE_PAST */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE or DOCUMENT_TYPES_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/document-requests": {
         parameters: {
             query?: never;
@@ -84005,6 +84593,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/{profileId}/signature-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a client to sign a PDF
+         * @description One PDF, one signature. Makhzan emails the client, who reads and signs on its page; the sealed copy comes back on the request and opens through `…/document-requests/{requestId}/documents/{documentId}/file`. Follow, remind and cancel it as any document request. `details` is a JSON part, `NewSignatureRequest`. Needs a grant that writes and `docs.signatures` on for the office (409 CONFLICT reason SIGNATURES_OFF; `options.canAskSignature` says it before). 409 reason MONTHLY_LIMIT as for documents. 422 reason DOCUMENT_REFUSED with `document`: UNREADABLE, FORM, SIGNED_VISIBLY, LAYERS, ROTATED or PLACE; null when Makhzan gave another reason. Send an `Idempotency-Key`: the same key with the same PDF and details never asks twice. MUT-2688 (ADR-803). Since 1.643.0-mut2688.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": components["schemas"]["SignatureRequestUpload"];
+                };
+            };
+            responses: {
+                /** @description Asked */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentRequest"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason ACCOUNTANT_READ_ONLY: this grant only reads */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your office’s clients, or Makhzan is not connected on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason SIGNATURES_OFF or MONTHLY_LIMIT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PAYLOAD_TOO_LARGE: over 10 MB */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason FILE_REQUIRED, DETAILS_INVALID, EMAIL_REQUIRED, NAME_INVALID, PLACE_INVALID, DUE_DATE_PAST, DOCUMENT_REFUSED or REQUEST_REFUSED; or IDEMPOTENCY_KEY_REUSED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE: Makhzan did not answer; try again with the same Idempotency-Key */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/{profileId}/document-requests/{requestId}/link": {
         parameters: {
             query?: never;
@@ -84097,8 +84793,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Email the client again
-         * @description Requests sent by email only, once in 24 hours unless the last email did not arrive: 409 CONFLICT reason REMINDED (`retryAfterSeconds`), NO_EMAIL, NOT_SENT or REQUEST_CLOSED. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398.
+         * Remind the client
+         * @description By email; a client asked without one is reminded in MTB3A when an owner has it on a phone (since 1.641.0-mut2687), else NO_EMAIL. Once in 24 hours unless the last email did not arrive: 409 CONFLICT reason REMINDED (`retryAfterSeconds`), NO_EMAIL, NOT_SENT, REQUEST_CLOSED or TOO_LATE (a document nobody signed in time). Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398.
          */
         post: {
             parameters: {
@@ -84139,7 +84835,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason REMINDED, NO_EMAIL, NOT_SENT or REQUEST_CLOSED */
+                /** @description CONFLICT, details.reason REMINDED, NO_EMAIL, NOT_SENT, REQUEST_CLOSED or TOO_LATE */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -84300,7 +84996,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason DOCUMENT_CHANGED or REQUEST_CLOSED */
+                /** @description CONFLICT, details.reason DOCUMENT_CHANGED, REQUEST_CLOSED or SIGNED_DOCUMENT */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -84392,7 +85088,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason PAPER_CHANGED, DOCUMENT_CHANGED, FILE_NOT_READY or TYPE_CAP */
+                /** @description CONFLICT, details.reason PAPER_CHANGED, DOCUMENT_CHANGED, FILE_NOT_READY, TYPE_CAP or SIGNED_DOCUMENT */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -84463,6 +85159,232 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/document-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What accountants’ offices ask of this profile
+         * @description Open requests and those closed in the last 30 days, newest first, at most 100. Owners and co-owners only. An office whose access ended is left out. From what MTB3A holds; Makhzan is not asked. MUT-2687 (ADR-801). Since 1.641.0-mut2687.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The requests */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnDocumentRequestList"];
+                    };
+                };
+                /** @description Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/document-requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One request to this profile
+         * @description An open request last read over a minute ago is read from Makhzan again; when Makhzan does not answer, what was last known comes with `fresh: false`. MUT-2687 (ADR-801). Since 1.641.0-mut2687.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The request */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnDocumentRequestRead"];
+                    };
+                };
+                /** @description Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/document-requests/{requestId}/sign-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open the document to sign
+         * @description Makhzan’s page, where the document is read and signed; Makhzan sends the code to the signer itself. Open it at once: MTB3A keeps and logs it nowhere. 409 CONFLICT reason NOTHING_TO_SIGN when no document waits for a signature. MUT-2687 (ADR-801). Since 1.641.0-mut2687.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentRequestSignLink"];
+                    };
+                };
+                /** @description Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason NOTHING_TO_SIGN, TOO_LATE or REQUEST_CLOSED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/document-requests/{requestId}/documents/{documentId}/signed-copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your copy of a signed document
+         * @description A short-lived signed link to the sealed PDF MTB3A keeps. Signed documents only. 409 CONFLICT reason FILE_NOT_READY until it has arrived and is scanned. MUT-2687 (ADR-801). Since 1.641.0-mut2687.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    requestId: string;
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SignedDocumentCopy"];
+                    };
+                };
+                /** @description Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason FILE_NOT_READY */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -94921,6 +95843,18 @@ export interface components {
                 /** Format: date-time */
                 at: string;
             } | null;
+            /** @description MUT-2687: what accountants’ offices ask of the business, newest first; open one with GET /v1/document-requests/{requestId}. Never a document’s name. Empty while CLIENT_ANSWERS is off. Since 1.641.0-mut2687. */
+            openDocumentRequests: {
+                /** Format: uuid */
+                requestId: string;
+                officeName: string;
+                /** Format: date */
+                dueOn: string | null;
+                overdue: boolean;
+                /** @description Documents still to send or sign. */
+                waiting: number;
+                toSign: boolean;
+            }[];
         } | null;
         /** @description MUT-2088 (ADR-640): one live card or bank account’s statement day and whether it is in. Dates only, never an amount. */
         StatementScheduleItem: {
@@ -94987,10 +95921,10 @@ export interface components {
             /** @enum {string} */
             kind: "message" | "inquiry" | "request" | "reminder";
             /**
-             * @description MUT-2619: `money_received` (id `money:<paymentId>`; `money`; target `payment`) since 1.625.0-mut2619, left out for a phone that does not send `X-Mutaba3a-Notices: money`. MUT-2523: `invoices_arrived` (subject null; `count`; target `receipts`) since 1.614.0-mut2523, left out for a phone that does not send `X-Mutaba3a-Notices: invoices`. MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
+             * @description MUT-2687: `document_request` and `document_sent_back` (id `document_request:<requestId>`; subject: the asking office’s name) since 1.641.0-mut2687, left out for a phone that does not send `X-Mutaba3a-Notices: requests`. MUT-2619: `money_received` (id `money:<paymentId>`; `money`; target `payment`) since 1.625.0-mut2619, left out for a phone that does not send `X-Mutaba3a-Notices: money`. MUT-2523: `invoices_arrived` (subject null; `count`; target `receipts`) since 1.614.0-mut2523, left out for a phone that does not send `X-Mutaba3a-Notices: invoices`. MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
              * @enum {string|null}
              */
-            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | "member_joined" | "period_taken" | "invoices_arrived" | "money_received" | null;
+            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | "member_joined" | "period_taken" | "invoices_arrived" | "money_received" | "document_request" | "document_sent_back" | null;
             /** Format: uuid */
             profileId: string | null;
             profileName: string | null;
@@ -95024,10 +95958,10 @@ export interface components {
         };
         NotificationTarget: {
             /**
-             * @description MUT-2619: `payment` (with `profileId` and `paymentId`) for `money_received`, since 1.625.0-mut2619. MUT-2528: `people` (with `profileId`) for `member_joined`, since 1.606.0-mut2528: the business’s people. MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525.
+             * @description MUT-2687: `document_request` (with `profileId` and `requestId`: GET /v1/document-requests/{requestId}) for `document_request` and `document_sent_back`, since 1.641.0-mut2687. MUT-2619: `payment` (with `profileId` and `paymentId`) for `money_received`, since 1.625.0-mut2619. MUT-2528: `people` (with `profileId`) for `member_joined`, since 1.606.0-mut2528: the business’s people. MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525.
              * @enum {string}
              */
-            type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers" | "budget" | "quote" | "expense" | "expense_queue" | "people" | "payment";
+            type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers" | "budget" | "quote" | "expense" | "expense_queue" | "people" | "payment" | "document_request";
             /** Format: uuid */
             threadId?: string;
             /** Format: uuid */
@@ -113929,7 +114863,7 @@ export interface components {
             /** @description The sources that could not be read this time: say so, never "nothing waits". */
             failed: {
                 /** @enum {string} */
-                source: "review" | "invoice_copy" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+                source: "review" | "invoice_copy" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "document_request" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
                 /** @enum {string} */
                 filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
             }[];
@@ -113941,7 +114875,7 @@ export interface components {
         };
         WaitingGroup: {
             /** @enum {string} */
-            source: "review" | "invoice_copy" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+            source: "review" | "invoice_copy" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "document_request" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
             /** @enum {string} */
             filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
             count: number;
@@ -113958,7 +114892,7 @@ export interface components {
             /** @description The record to open, with the screen the client already has for it. */
             opens: {
                 /** @enum {string} */
-                kind: "REVIEW_ITEM" | "EXPENSE" | "CHEQUE_INTAKE" | "FORM_101" | "BOOKS_CHECK" | "HANDOVER" | "ACCOUNTANT_REQUEST" | "BUDGET" | "VAT_PERIOD" | "DUE_ENTRY" | "DOCUMENT" | "ALLOCATION_HOLD" | "INCOME" | "MONTH" | "BILL" | "CHEQUE" | "THREAD" | "CUSTOMER";
+                kind: "REVIEW_ITEM" | "EXPENSE" | "CHEQUE_INTAKE" | "FORM_101" | "BOOKS_CHECK" | "HANDOVER" | "ACCOUNTANT_REQUEST" | "BUDGET" | "VAT_PERIOD" | "DUE_ENTRY" | "DOCUMENT" | "ALLOCATION_HOLD" | "INCOME" | "MONTH" | "BILL" | "CHEQUE" | "THREAD" | "CUSTOMER" | "DOCUMENT_REQUEST";
                 id: string;
                 params?: {
                     [key: string]: string;
@@ -114280,6 +115214,174 @@ export interface components {
                 }[] | null;
             }[];
         };
+        DocumentRequestLists: {
+            lists: components["schemas"]["SavedDocumentList"][];
+        };
+        SavedDocumentList: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            documents: components["schemas"]["AskedDocument"][];
+            /** @description Saved types of the list that were removed since; they are left out of `documents`. */
+            removed: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AskedDocument: {
+            /** @description `id_card`, `company_registration`, `bank_confirmation` or `custom`. */
+            documentType: string;
+            /**
+             * Format: uuid
+             * @description A saved type of the office.
+             */
+            typeId: string | null;
+            /** @description The office’s own name for a custom document. */
+            name: string | null;
+        };
+        NewDocumentRequestList: {
+            /** @description 1 to 60 characters, once in the office. */
+            name: string;
+            documents: components["schemas"]["NewRequestedDocument"][];
+        };
+        /** @description Exactly one of the three. */
+        NewRequestedDocument: {
+            /** @enum {string} */
+            documentType?: "id_card" | "company_registration" | "bank_confirmation";
+            /**
+             * Format: uuid
+             * @description One of the office’s saved types.
+             */
+            typeId?: string;
+            /** @description A new type by name, 1 to 60 characters; it is saved for the office’s next requests. */
+            name?: string;
+        };
+        DocumentRequestListPatch: {
+            /** @description 1 to 60 characters, once in the office. */
+            name?: string;
+            documents?: components["schemas"]["NewRequestedDocument"][];
+        };
+        DocumentRequestBatchCheck: {
+            clients: {
+                /** Format: uuid */
+                profileId: string;
+                /** @description Who the request goes to. */
+                name: string | null;
+                /**
+                 * @description EMAIL: by email. APP: no email, but an owner has MTB3A on a phone (never a locked business). LINK: a phone number to pass the link on. NONE: none of these.
+                 * @enum {string}
+                 */
+                reach: "EMAIL" | "APP" | "LINK" | "NONE";
+                /** @description False: can’t be in the batch. */
+                canWrite: boolean;
+                /**
+                 * Format: uuid
+                 * @description An open request of your office for one of the same documents.
+                 */
+                openRequestId: string | null;
+            }[];
+            month: components["schemas"]["DocumentRequestMonth"];
+        };
+        /** @description The office’s Makhzan requests this month; null when nothing limits them, or it is not known. */
+        DocumentRequestMonth: {
+            used: number;
+            limit: number;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            nextMonthStartsOn: string;
+        } | null;
+        DocumentRequestBatchCheckRequest: {
+            documents: components["schemas"]["NewRequestedDocument"][];
+            clients: string[];
+        };
+        SentDocumentRequestBatch: components["schemas"]["DocumentRequestBatch"] & {
+            /** @description Already asked for one of the documents, and not in `askAgain`. */
+            leftOut: string[];
+        };
+        DocumentRequestBatch: {
+            /** Format: uuid */
+            id: string;
+            /** @description The saved list’s name when it was sent from one. */
+            name: string | null;
+            documents: components["schemas"]["AskedDocument"][];
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            dueOn: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * @description HELD: the rest waits for a retry; `heldReason` says why, null when it stopped by itself.
+             * @enum {string}
+             */
+            state: "SENDING" | "HELD" | "DONE";
+            /** @enum {string|null} */
+            heldReason: "MONTHLY_LIMIT" | "MAKHZAN_UNAVAILABLE" | "REQUESTS_OFF" | null;
+            clients: {
+                /** Format: uuid */
+                profileId: string;
+                /** @enum {string} */
+                state: "WAITING" | "ASKED" | "NOT_SENT";
+                /**
+                 * @description Why not: ACCESS_ENDED, TYPE_NOT_OFFERED (a saved type was removed), NOT_CONFIRMED (Makhzan may hold it; a retry finds it) or REFUSED.
+                 * @enum {string|null}
+                 */
+                reason: "ACCESS_ENDED" | "TYPE_NOT_OFFERED" | "NOT_CONFIRMED" | "REFUSED" | null;
+                request: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @enum {string} */
+                    status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "DECLINED" | "CANCELLED";
+                    overdue: boolean;
+                    /** @enum {string} */
+                    delivery: "EMAIL" | "LINK";
+                } | null;
+            }[];
+        };
+        NewDocumentRequestBatch: {
+            /**
+             * Format: uuid
+             * @description The saved list it was sent from: only its name is kept with the batch.
+             */
+            listId?: string;
+            documents: components["schemas"]["NewRequestedDocument"][];
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            dueOn?: string | null;
+            clients: {
+                /** Format: uuid */
+                profileId: string;
+                /** @enum {string} */
+                language: "ar" | "he" | "en";
+            }[];
+            /** @description Clients to ask although an open request already asks them for one of the documents. Any other such client is left out. */
+            askAgain?: string[];
+        };
+        DocumentRequestBatchPage: {
+            items: components["schemas"]["DocumentRequestBatchRow"][];
+            nextCursor: string | null;
+        };
+        DocumentRequestBatchRow: {
+            /** Format: uuid */
+            id: string;
+            /** @description The saved list’s name when it was sent from one. */
+            name: string | null;
+            documents: components["schemas"]["AskedDocument"][];
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            dueOn: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * @description HELD: the rest waits for a retry; `heldReason` says why, null when it stopped by itself.
+             * @enum {string}
+             */
+            state: "SENDING" | "HELD" | "DONE";
+            /** @enum {string|null} */
+            heldReason: "MONTHLY_LIMIT" | "MAKHZAN_UNAVAILABLE" | "REQUESTS_OFF" | null;
+            clients: number;
+            /** @description Completed or declined. */
+            answered: number;
+            notAnswered: number;
+            cancelled: number;
+            /** @description Not tried yet, or held back. */
+            waiting: number;
+            notSent: number;
+        };
         ClientDocumentRequestCounts: {
             clients: {
                 /** Format: uuid */
@@ -114318,7 +115420,16 @@ export interface components {
             documents: {
                 /** Format: uuid */
                 id: string;
+                /**
+                 * @description SIGN: a PDF the client signs. It is never sent back, nor added to business papers. Since 1.643.0-mut2688.
+                 * @enum {string}
+                 */
+                kind: "UPLOAD" | "SIGN";
+                /** @description To sign, and nobody did in time: it can only be cancelled. Since 1.643.0-mut2688. */
+                tooLate: boolean;
+                /** @description `id_card`, `company_registration`, `bank_confirmation` or `custom`. */
                 documentType: string;
+                /** @description The office’s own name for a custom document, as it was asked. */
                 name: string | null;
                 /**
                  * @description REJECTED: sent back, and waiting for the client.
@@ -114330,6 +115441,8 @@ export interface components {
         DocumentRequestOptions: {
             /** @description This grant may write, and Makhzan is on for the office. */
             canSend: boolean;
+            /** @description This grant may write, and signatures are on for the office. Since 1.643.0-mut2688. */
+            canAskSignature: boolean;
             recipient: {
                 name: string | null;
                 email: string | null;
@@ -114395,6 +115508,13 @@ export interface components {
         RequestedDocument: {
             /** Format: uuid */
             id: string;
+            /**
+             * @description SIGN: a PDF the client signs. It is never sent back, nor added to business papers. Since 1.643.0-mut2688.
+             * @enum {string}
+             */
+            kind: "UPLOAD" | "SIGN";
+            /** @description To sign, and nobody did in time: it can only be cancelled. Since 1.643.0-mut2688. */
+            tooLate: boolean;
             /** @description `id_card`, `company_registration`, `bank_confirmation` or `custom`. */
             documentType: string;
             /** @description The office’s own name for a custom document, as it was asked. */
@@ -114453,17 +115573,14 @@ export interface components {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             dueOn?: string | null;
         };
-        /** @description Exactly one of the three. */
-        NewRequestedDocument: {
-            /** @enum {string} */
-            documentType?: "id_card" | "company_registration" | "bank_confirmation";
+        SignatureRequestUpload: {
             /**
-             * Format: uuid
-             * @description One of the office’s saved types.
+             * Format: binary
+             * @description The PDF, at most 10 MB. MTB3A keeps no copy.
              */
-            typeId?: string;
-            /** @description A new type by name, 1 to 60 characters; it is saved for the office’s next requests. */
-            name?: string;
+            file: string;
+            /** @description JSON: `NewSignatureRequest`. */
+            details: string;
         };
         DocumentRequestLink: {
             url: string;
@@ -114507,6 +115624,59 @@ export interface components {
                 /** @enum {string} */
                 reason: "PLACE_TAKEN" | "NOT_READY" | "NO_PLACE" | "TYPE_CAP";
             }[];
+        };
+        OwnDocumentRequestList: {
+            requests: components["schemas"]["OwnDocumentRequest"][];
+        };
+        OwnDocumentRequest: {
+            /** Format: uuid */
+            id: string;
+            officeName: string;
+            /** @enum {string} */
+            status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "DECLINED" | "CANCELLED";
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            dueOn: string | null;
+            overdue: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description A document waits for a signature: `…/sign-link` opens it. */
+            toSign: boolean;
+            /** @description Who signs, by name: Makhzan’s code goes to that person only. Null when nothing is to be signed, or it is not known. */
+            signer: string | null;
+            documents: components["schemas"]["OwnRequestedDocument"][];
+        };
+        OwnRequestedDocument: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "UPLOAD" | "SIGN";
+            /** @description `id_card`, `company_registration`, `bank_confirmation` or `custom`. */
+            documentType: string;
+            /** @description The office’s own name for a custom document. */
+            name: string | null;
+            /**
+             * @description REJECTED: needed again.
+             * @enum {string}
+             */
+            status: "PENDING" | "SUBMITTED" | "REJECTED" | "SIGNED";
+            /** @description The office’s words. */
+            rejectReason: string | null;
+            /** @description Why it opened again by itself: `INFECTED` or `UNSCANNED`. */
+            problem: string | null;
+            /** @description To sign, and nobody did in time: it can’t be signed any more. MUT-2688. */
+            tooLate: boolean;
+        };
+        OwnDocumentRequestRead: components["schemas"]["OwnDocumentRequest"] & {
+            /** @description False: Makhzan did not answer just now, and this is what was last known. */
+            fresh: boolean;
+        };
+        DocumentRequestSignLink: {
+            url: string;
+        };
+        SignedDocumentCopy: {
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         CardMap: {
             /** @description The If-Match of the next PUT; 0 before the first save. */

@@ -40,7 +40,7 @@ import type { PushChannel } from './presentation.js';
  * MUT-1391: `claude_review` = what the person's own agent sent waits for them, unopened for 15 minutes: how many lines
  * (`vars.count`), never a vendor or an amount. `data`: `reviewId`, `profileId`, `route` (To review with the item open).
  */
-export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'document_inquiry' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'tax_details_reminder' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'collections_due' | 'claude_review' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken' | 'invoices_arrived' | 'test';
+export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'document_inquiry' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'tax_details_reminder' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'collections_due' | 'claude_review' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken' | 'invoices_arrived' | 'document_request' | 'document_sent_back' | 'test';
 
 
 /**
@@ -52,6 +52,12 @@ export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_messag
 /**
  * MUT-2523 (ADR-781): `invoices_arrived` = invoice copies came in by email, to each owner: how many (`vars.count`, those of the
  * last 15 minutes), never a supplier or an amount. `data`: `profileId`.
+ */
+
+/**
+ * MUT-2687 (ADR-801): `document_request` = an accountant's office asks the client for documents, or reminds them (`vars.reminder` = 1);
+ * `document_sent_back` = the office needs one again. To each owner: the office's name as the title (`names.office`), never a
+ * document's name or the reason. `data`: `requestId`, `profileId`.
  */
 
 /** What a feature asks for; the words are chosen per person's locale by push/messages.ts. */
