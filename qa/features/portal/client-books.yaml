@@ -124,7 +124,7 @@ features:
       - Open a client that is a firm with bills in two currencies
       - Open a client that is not a firm
     expect:
-      - The side pane shows We owe and Overdue per currency, each in its own digits, never summed; the payables are asked with the client's profile header and nothing is written
+      - The side pane shows We owe and Late per currency, each in its own digits, never summed; the payables are asked with the client's profile header and nothing is written
       - A client the server answers 409 for has no We owe block and no error; the desk rows carry no amounts
   - id: accountant-terms
     title: A business client's book reads the accountant's terms, in Arabic and in Hebrew (MUT-2071)

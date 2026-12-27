@@ -158,8 +158,9 @@ describe('no figure leaves (ADR-780 d2)', () => {
     }
   }, 120_000);
 
-  it('nor to the operator’s tools, the jobs, or the accountant’s own routes before MUT-2575', async () => {
+  it('nor to the operator’s tools or the jobs; the accountant reads them in one place only (MUT-2575)', async () => {
     const w = await hoursWorld(hoursHarness(null));
+    const before = (await sweep(w, ['/v1/'], w.accountant.on(w.profileId), [w.profileId])).leaks;
     await everything(w);
     const operator = await person(w.h);
     expect(await w.h.store.users.setOperator({ userId: operator.userId, operator: true, at: w.h.now(), audit: [] } as never)).not.toBeNull();
@@ -168,7 +169,10 @@ describe('no figure leaves (ADR-780 d2)', () => {
     expect((await sweep(w, ['/v1/operator/'], operator.auth, ids)).leaks).toEqual([]);
     expect((await sweep(w, ['/admin/'], ADMIN, ids)).leaks).toEqual([]);
     expect((await sweep(w, ['/jobs/'], JOB, ids)).leaks).toEqual([]);
-    expect((await sweep(w, ['/v1/clients/', '/v1/client-books'], w.accountant.auth, ids)).leaks).toEqual([]);
+    // The bell, Me and every page of the desk included.
+    const own = newIn((await sweep(w, ['/v1/'], w.accountant.on(w.profileId), ids)).leaks, before);
+    expect([...new Set(own.map((l) => l.split(': ')[0]))]).toEqual(['/v1/clients/{profileId}/payroll/hours']);
+    expect(own.length).toBeGreaterThan(20);
     expect((await sweep(w, ['/partner/'], MTHOOL, ids)).leaks).toEqual([]);
   }, 120_000);
 
@@ -206,14 +210,20 @@ describe('who may touch the table (ADR-780 d4)', () => {
 
   it('only payroll/hours/ calls the repository; the rest is the store itself and its guard', () => {
     // `.payrollHours.` is a call on a store. An export, the support desk, an agent tool or an operator page never belongs here.
-    expect(naming(/\.payrollHours\s*[.[]/)).toEqual(['payroll/hours/service.ts']);
+    expect(naming(/\.payrollHours\s*[.[]/)).toEqual(['payroll/hours/desk.ts', 'payroll/hours/service.ts']);
+    // The desk counts and compares; it holds no key and never asks for the sealed value. The logger names it to drop it.
+    expect(naming(/\.sealedFor\(|figuresSealed/).filter((f) => !f.startsWith('repositories/'))).toEqual(['logger.ts', 'payroll/hours/records.ts', 'payroll/hours/service.ts']);
     expect(naming(/payroll_hours_filings|payrollHoursFiling\b/)).toEqual(['repositories/prisma-payroll-hours.ts', 'repositories/prisma-purge-tables.ts']);
   });
 
-  it('only the service opens what is sealed, and only the partner’s routes and the app reach the service', () => {
+  it('only the service opens what is sealed, and only the app, the partner’s routes and the accountant’s one route reach the service', () => {
     expect(naming(/HoursSealer/)).toEqual(['app.ts', 'index.ts', 'payroll/hours/figures.ts', 'payroll/hours/service.ts']);
-    expect(naming(/payroll\/hours\/service\.js|\.\/service\.js.*PayrollHoursService/)).toEqual(['app.ts', 'routes/partner-payroll.ts']);
-    // Nothing calls the reader yet: the accountant's route is MUT-2575's.
-    expect(naming(/\.readable\(/).filter((f) => f.startsWith('routes/') || f === 'app.ts')).toEqual([]);
+    expect(naming(/payroll\/hours\/service\.js|\.\/service\.js.*PayrollHoursService/)).toEqual(['app.ts', 'routes/partner-payroll.ts', 'routes/payroll.ts']);
+    // MUT-2575: figures reach a person through `open`, which refuses the business's own people and records the read, and one route calls it.
+    expect(naming(/\.readable\(/)).toEqual(['payroll/hours/service.ts']);
+    expect(naming(/\bhours\.open\(|payrollHours\.open\(/)).toEqual(['routes/payroll.ts']);
+    const routes = readFileSync(join(SRC, 'routes/payroll.ts'), 'utf8');
+    expect(routes.match(/hours\.open\(/g)).toHaveLength(1);
+    expect(routes.match(/payroll\/hours'/g)).toHaveLength(2);
   });
 });

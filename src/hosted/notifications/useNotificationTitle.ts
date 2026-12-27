@@ -1,5 +1,6 @@
-import { useLanguage, useT } from '../../lib/i18n/core';
+import { useLanguage } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
+import { formatMonth } from '../format/ledger';
 import { isolate } from '../pages/sharing/sharingRules';
 import { isolateAmount } from '../../lib/utils';
 import type { Currency } from '../api/client';
@@ -12,9 +13,8 @@ import { isReminderKind, moneyTitleKey, type NotificationItem } from './notifica
  * News (MUT-2542) say the same.
  */
 export function useNotificationTitle(): (item: NotificationItem) => string {
-  const t = useT();
+  const { t, language } = useLanguage();
   const tp = useTp();
-  const { language } = useLanguage();
   return (item) => {
     const accountant = isolate(item.subject ?? '');
     if (item.kind === 'request') return t('hosted.invites.request.title', { name: accountant }).trim();
@@ -36,6 +36,8 @@ export function useNotificationTitle(): (item: NotificationItem) => string {
     // MUT-2523: how many arrived, never a supplier or an amount
     if (item.reminderKind === 'invoices_arrived') return tp('hosted.notifications.reminder.invoices_arrived', item.count ?? 1);
     // period_ready goes to the accountant: the client is the row's profile (Basel's line, 2026-12-16)
+    // MUT-2575: the client and the month (the subject, YYYY-MM)
+    if (item.reminderKind === 'payroll_hours_filed') return t('hosted.notifications.reminder.payroll_hours_filed', { client: isolate(item.profileName ?? ''), month: item.subject ? formatMonth(item.subject, language) : '' });
     if (isReminderKind(item.reminderKind)) return t(`hosted.notifications.reminder.${item.reminderKind}`, { accountant, quote: accountant, client: isolate(item.profileName ?? '') });
     return '';
   };

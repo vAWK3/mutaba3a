@@ -594,7 +594,7 @@ features:
       - Open a credit note, a paid receipt and a cancelled payment request
       - Narrow the window to 375 px
     expect:
-      - The status line reads Overdue with its days and Still owed in dollars, above the PDF in reading order
+      - The status line reads the days late and Still owed in dollars, above the PDF in reading order
       - The PDF's pages are drawn on the page and a click opens the PDF in a new tab
       - The chips read Credit note, Paid and Cancelled, and only Sent or Shared shows under Delivery
       - The rail comes first and the PDF below it

@@ -179,8 +179,8 @@ test('An overdue bill is marked and sits in its aging bucket', { tag: '@portal.b
     await expect(page.getByRole('group', { name: 'We owe · ILS' })).toContainText('₪2,340.00');
   });
 
-  await step('Filter to Overdue', async () => {
-    await page.getByRole('tab', { name: 'Overdue' }).click();
+  await step('Filter to Late', async () => {
+    await page.getByRole('tab', { name: 'Late' }).click();
     const rows = page.getByRole('table', { name: 'Bills' }).getByRole('row');
     await expect(rows.filter({ hasText: 'Jerusalem Power Co.' })).toHaveCount(1);
     await expect(rows.filter({ hasText: 'Al-Quds Office Supplies' })).toHaveCount(0);

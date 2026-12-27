@@ -43,7 +43,7 @@ paths:
   - src/hosted/components/IncomeDrawerHost.tsx
 features:
   - id: documents-states
-    title: The old Receivables address opens To collect, each document with its state word, Overdue as a chip instead of the word
+    title: The old Receivables address opens To collect, each document with its state word, Late as a chip instead of the word
     tier: secondary
     tickets: [MUT-2030]
     steps:
@@ -51,7 +51,7 @@ features:
       - Read the rows in Arabic, then in English
     expect:
       - The State filter reads To collect and the server is asked for billing documents that are not paid
-      - The unpaid row shows the state word To collect, the overdue row shows the Overdue chip and no state word
+      - The unpaid row shows the state word To collect, the overdue row shows the Late chip and no state word
       - The partly collected row shows Partly collected with what is left and the gross
   - id: documents-segments
     title: The State filter switches the list between All, To collect and Collected, a receipt sits inside the tax invoice it paid, and old Received links open Collected
@@ -213,3 +213,16 @@ features:
     expect:
       - Only documents not sent yet show
       - The bar offers Send and Download, and one send goes out for all of them
+  - id: dates
+    title: Income shows Date and Due, and the document lists all its dates
+    tier: secondary
+    tickets: [MUT-1793]
+    steps:
+      - Open Income and read Date and Due
+      - Open the document and read its dates
+      - Read the same list in Arabic
+      - Read it on a narrow window
+    expect:
+      - Each document with terms shows both dates
+      - The document lists Date and Due
+      - A narrow row shows one date, Due while unpaid

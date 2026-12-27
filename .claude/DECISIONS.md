@@ -581,6 +581,9 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-797 | Closing an MTB3A account deletes the person from the billing engine and keeps the bills; a payer hands over first (MUT-2653, 2026-12-26) | Accepted. One case is open: a billing account that also serves another app. | 2026-12-26 |
 | ADR-798 | On a Malafat firm, only the firm's creator changes what documents print from an MTB3A session (MUT-2647, 2026-12-26) | Accepted (applies Basel's MUT-2611 rule of 2026-12-25 and `PUT /v1/issuer`'s refusal to the tax details route). The accountant's door is not decided here. | 2026-12-26 |
 | ADR-799 | A business an app makes belongs to the person whose Barmajiyat token it sends (MUT-2554; ends the exception in ADR-792), 2026-12-26 | Accepted (Basel, 2026-12-26: setup flow approved; no MTB3A pilot for an owner who arrives through Mthool). | 2026-12-26 |
+| ADR-801 | A client's owners read, hear of and sign an office's document requests in MTB3A (MUT-2687, epic MUT-1840; amends ADR-774 d1), 2026-12-27 | Accepted (layout A, Basel, 2026-12-27). Server part built, off until the phone build. | 2026-12-27 |
+| ADR-802 | An office's saved document lists, and one ask sent to many clients by a background job (MUT-2689, epic MUT-1840; extends ADR-774, ADR-742), 2026-12-27 | Accepted. Server part built; no screen before MUT-2402. | 2026-12-27 |
+| ADR-803 | An accountant asks a client to sign one PDF through Makhzan (MUT-2688, epic MUT-1840; extends ADR-774, ADR-801), 2026-12-27 | Accepted. Server part built; `docs.signatures` off for every office. | 2026-12-27 |
 <!-- index:end -->
 
 ---
@@ -13606,6 +13609,19 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - The digest is keyed from `PAYROLL_PII_KEY`, like the seal. Changing that key makes filed months unreadable and the same figures read as other ones, so months must be filed again under a higher version.
 - The repository is refused to every principal by the store guard (`operator`), figures included; `payroll/hours/` runs beneath it and holds the readers' rule itself (`readers.ts`), which MUT-2575 uses.
 
+**As built (MUT-2575, 2026-12-25; API 1.644.0-mut2576): the accountant's side.**
+- One route opens figures, through `PayrollHoursService.open`: the client door first, then the role in the business (`hidden`, not even whether something is filed), then the readers' rule per access. The audit row (`payroll.hours.viewed`, the month only) is stored before the answer; if it can't be, no figure leaves. A month that holds nothing for the reader writes none.
+- A filed value that doesn't open is a 500, never a missing employee, which would read as "no hours yet".
+- The notice goes to whoever the client's alerts go to, if they may read the hours; when none of them may, to everyone who may. The bell row is the claim, so two calls at once tell once. A push held back by quiet hours, the switch or the daily limit is not sent later (ADR-531); the bell and Waiting have it.
+- The bell shows the row only while the person may still open that month, so it goes when their access ends or they join the business. A phone gets it only with `X-Mutaba3a-Notices: hours`.
+- In Waiting a payslip still being scanned counts as filed, one that failed the scan doesn't.
+- `payroll/hours/desk.ts` answers the bell and Waiting without the key to the figures.
+
+**As built (MUT-2576, 2026-12-25): the portal.**
+- The figures live in one React Query entry with `gcTime` 0; a 404 is returned as an answer that replaces them, so access ending leaves nothing held.
+- The overtime bands' rates (125%, 150%) are a table by the employee's jurisdiction in `hoursRules.ts`; the read sends no names for them.
+- The Documents column stays beside the figures: the pick's sample left it out, and nothing was removed.
+
 ## ADR-781: Invoice copies are their own source on Waiting for you, and their owners are told once a batch (MUT-2523, epic MUT-2509; amends ADR-758 and ADR-531), 2026-12-25
 
 **Status:** Accepted (planner's plan on MUT-2523). Server part built. The notice's text is a draft for Basel. Number re-checked at merge.
@@ -13965,3 +13981,53 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - `POST /v1/auth/identity/signup` records no marketing consent, site acquisition or wanted plan.
 - Phone builds without this change cannot make an account while the switch is on.
 
+## ADR-801: A client's owners read, hear of and sign an office's document requests in MTB3A (MUT-2687, epic MUT-1840; amends ADR-774 d1), 2026-12-27
+
+**Status:** Accepted (layout A, Basel, 2026-12-27). Server part built. Number re-checked at merge.
+
+**Decision.**
+1. **The owners have a door of their own** (`ownRequestDoor`): owners and co-owners of the selected profile, a business or their own, on `/v1/document-requests`. This ends ADR-774 d1's "the client's own owner get one 404" for these reads only; the office's routes still answer them 404. Staff and every accountant get 404 here.
+2. **Only while the office may ask.** A request shows while its office holds an ACTIVE grant on the profile. When the access ends, the request leaves the list, Home, Waiting for you and the bell.
+3. **The link to sign is made each time and kept nowhere.** It is a POST with no Idempotency-Key and `no-store`, and writes one audit row on the client's record with ids only. A code that came with it would be dropped and logged as a fault without its value. A read-only profile may still open it: nothing is written in its books.
+4. **The one file that opens to the client is the signed copy.** What the client itself uploaded stays with the office's door.
+5. **News is decided where a reading is kept**, under the row's lock: a request's first reading, a document newly sent back, a reminder. So two sweeps at once tell once. A document that opened again by itself (a scan) is not pushed. `told` and `appRemindedAt` are ours; a reading never clears them.
+6. **A push names the office and nothing else.** Never a document, a reason or the recipient. A locked business is not told, and does not count as reached.
+7. **Remind works without an email** when an owner has MTB3A on a phone: once in 24 hours. With an email, both go, and the phone counts its own 24 hours.
+8. **The signer's name is kept and shown to the owners**, only on a request with a document to sign, and never the email: Makhzan's code goes to that person alone, so a co-owner must see whose it is. This narrows ADR-774 d3. Basel's answer of 2026-12-27 (inbox `mut-2687-1227101228`, relayed by the epic board).
+9. **`CLIENT_ANSWERS` holds all of it** (the routes, push, bell, Home, Waiting for you), off until the phone build that opens a request is out.
+
+**Consequences.** Sending a file and declining from MTB3A need Makhzan's door for the client's app (MAKH-87).
+
+## ADR-802: An office's saved document lists, and one ask sent to many clients (MUT-2689, epic MUT-1840; extends ADR-774, ADR-742), 2026-12-27
+
+**Status:** Accepted. Server part built; no screen calls it until MUT-2402. Number re-checked at merge.
+
+**Decision.**
+1. **A batch is a row with its clients, not a job's progress.** `document_request_batches` and `document_request_batch_clients` say what was asked and what became of each client. The job (ADR-742) carries only the batch's id, and is forgotten after 30 days; the batch stays. The client row names its request, so `document_requests` needs no column of its own for it.
+2. **A request's id is made from the batch and the client, before it is sent.** `DocumentRequests.send` answers the row that is there, and Makhzan gets the id as the key, so a step that runs twice, or a retry, never asks a client twice.
+3. **Addresses are read when a client is asked and kept nowhere**: not in the job, the batch or its clients. The check says how a client is reached, never where.
+4. **A batch never shows a link or a code.** A client without an email is asked too; the office takes the link and the code from that request's own `/link`, one client at a time.
+5. **All or nothing at the start, one by one after.** A client the person can't write to, or more clients than requests left this month, refuses the whole batch. After that one client's refusal is kept as a code and the others go on.
+6. **What concerns every client holds the rest back** until someone retries: the month used up, Makhzan off for the office, or Makhzan silent four times in a row. These never use up the job's own tries.
+7. **The server leaves out who is asked already** for one of the same documents, unless `askAgain` names them.
+8. **Each client is asked in the name of whoever sent the batch, or retried that client**, and only while that person still works the client and may write there.
+9. **The office is the one the person works in.** Its lists are seen by all who work there; a batch shows a colleague only the clients on their own desk. Who sent it also sees who was left when a client's access ended, by id alone.
+
+**Consequences.** Up to 200 clients at a second or so each take a few minutes over the minute's runs. Makhzan's 300 emails a day per business still holds: what is over waits there (`emailWaiting`).
+
+## ADR-803: An accountant asks a client to sign one PDF through Makhzan (MUT-2688, epic MUT-1840; extends ADR-774, ADR-801), 2026-12-27
+
+**Status:** Accepted. Server part built; `docs.signatures` is off for every office until MAKH-9 (the lawyer's answer) and MAKH-57. Number re-checked at merge.
+
+**Decision.**
+1. **A signature is a document request with one SIGN document.** It has its own door to be asked through, and everything after that (follow, link, remind, cancel, the file) is the request's.
+2. **MTB3A keeps no copy of what is sent.** The PDF goes on in the same call, with the sha256 of its exact bytes. What comes back sealed is kept as any received document is.
+3. **The email is required**, and refused here before Makhzan is asked: its code goes to that person alone.
+4. **A key goes with what is in the upload**, the PDF's sha256 and the details, not with the multipart body, whose boundary changes on every try.
+5. **MTB3A checks the shape, Makhzan the document**: a PDF by its first bytes, 10 MB, and a place of at least 80 × 24 points here; whether it fits the page and can be sealed, there. Six reasons are passed on by name; any other answers `document: null`.
+6. **`docs.signatures` is its own switch**, apart from `docs.requests`: an office may have either.
+7. **A signed document is never sent back, and never filed as a business paper.**
+8. **Too late is Makhzan's word**: a document it reports as `DELETED` (30 days after the link ended, unsigned) answers `tooLate`. Remind is refused without asking Makhzan, the owners are no longer told it waits for them, and Cancel works.
+9. **It is counted as a signature only**: `signature_request_sent`, `_signed` and `_declined` take the place of `doc_request_*`. MUT-2396 sends the same three.
+
+**Consequences.** Until MAKH-87 lets an app ask, a PDF that can't be signed is found out at Send.

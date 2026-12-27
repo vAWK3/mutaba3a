@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isHeld, isOpen, EMPTY_SNAPSHOT, type DocumentRequestRecord, type DocumentRequestRepository, type MakhzanEventRecord, type RequestCounts, type RequestFileRecord } from '../document-requests/records.js';
+import { isHeld, isOpen, mayRemindInApp, remindedInApp, snapshotAfter, EMPTY_SNAPSHOT, type DocumentRequestRecord, type DocumentRequestRepository, type MakhzanEventRecord, type RequestCounts, type RequestFileRecord } from '../document-requests/records.js';
 import type { MemoryBusinessPapers } from './memory-business-papers.js';
 import { ForeignKeyViolation } from './memory.js';
 import type { AttachmentRecord, Organization } from './ports.js';
@@ -34,6 +34,11 @@ export class MemoryDocumentRequests implements DocumentRequestRepository {
     for (const [fileId, f] of this.#files) if (f.requestId === id) this.#files.delete(fileId);
   }
 
+  /** MUT-2689: the office's requests, for its batches. */
+  askedBy(askingOrganizationId: string, wanted: (r: DocumentRequestRecord) => boolean): DocumentRequestRecord[] {
+    return structuredClone([...this.#requests.values()].filter((r) => r.askingOrganizationId === askingOrganizationId && wanted(r)));
+  }
+
   start: DocumentRequestRepository['start'] = async (input) => {
     if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('document_requests.organizationId');
     const known = this.#requests.get(input.id);
@@ -60,6 +65,18 @@ export class MemoryDocumentRequests implements DocumentRequestRepository {
       .slice(0, limit)
       .map((r) => structuredClone(r));
 
+  listForClient: DocumentRequestRepository['listForClient'] = async (organizationId, askingOrganizationIds, since, limit) =>
+    [...this.#requests.values()]
+      .filter((r) => r.organizationId === organizationId && askingOrganizationIds.includes(r.askingOrganizationId) && r.status !== 'SENDING' && (isOpen(r.status) || (r.readAt !== null && r.readAt >= since)))
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id))
+      .slice(0, limit)
+      .map((r) => structuredClone(r));
+
+  getForClient: DocumentRequestRepository['getForClient'] = async (organizationId, id) => {
+    const row = this.#requests.get(id);
+    return row && row.organizationId === organizationId && row.status !== 'SENDING' ? structuredClone(row) : null;
+  };
+
   counts: DocumentRequestRepository['counts'] = async (askingOrganizationId, organizationIds, today) => {
     const out = new Map<string, RequestCounts>();
     for (const r of this.#requests.values()) {
@@ -83,7 +100,9 @@ export class MemoryDocumentRequests implements DocumentRequestRepository {
   applyReading: DocumentRequestRepository['applyReading'] = async ({ id, askingOrganizationId, reading, at }) => {
     const row = this.#requests.get(id);
     if (!row || row.askingOrganizationId !== askingOrganizationId || row.version > reading.version || (row.makhzanId !== null && row.makhzanId !== reading.makhzanId)) return null;
-    Object.assign(row, structuredClone(reading), { readAt: at });
+    const was = row.status;
+    const { snapshot, news } = snapshotAfter(row, reading, at);
+    Object.assign(row, structuredClone({ ...reading, snapshot }), { readAt: at });
     const held = new Set<string>();
     for (const item of reading.snapshot.items.filter(isHeld)) {
       held.add(`${item.id}:${item.submission}`);
@@ -92,6 +111,13 @@ export class MemoryDocumentRequests implements DocumentRequestRepository {
       this.#files.set(file.id, file);
     }
     for (const f of this.#files.values()) if (f.requestId === id && f.state === 'WANTED' && !held.has(`${f.itemId}:${f.submission}`)) f.state = 'GONE';
+    return { request: structuredClone(row), was, news };
+  };
+
+  remindInApp: DocumentRequestRepository['remindInApp'] = async ({ organizationId, askingOrganizationId, id, at }) => {
+    const row = this.#requests.get(id);
+    if (!row || row.organizationId !== organizationId || row.askingOrganizationId !== askingOrganizationId || !isOpen(row.status) || !mayRemindInApp(row.snapshot, at)) return null;
+    row.snapshot = { ...row.snapshot, ...remindedInApp(at) };
     return structuredClone(row);
   };
 

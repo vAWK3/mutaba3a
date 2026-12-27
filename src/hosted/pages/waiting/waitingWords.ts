@@ -1,3 +1,4 @@
+import { pluralKey } from '../../../lib/i18n/plural';
 import type { Language } from '../../../lib/i18n/types';
 import type { Currency } from '../../api/client';
 import type { WaitingItem, WaitingSource } from '../../data/waitingQueries';
@@ -24,6 +25,7 @@ export const SOURCE_TITLE: Record<WaitingSource, string> = {
   handover: 'hosted.ownerInvite.takeOver',
   accountant_request: 'hosted.waiting.source.accountant_request',
   budget: 'hosted.budget.title',
+  document_request: 'hosted.waiting.source.document_request',
   vat_period: 'hosted.waiting.source.vat_period',
   period_request: 'hosted.vat.client.more',
   to_issue: 'hosted.documentsDue.title',
@@ -31,6 +33,7 @@ export const SOURCE_TITLE: Record<WaitingSource, string> = {
   quote_changes_asked: 'hosted.waiting.source.quote_changes_asked',
   quote_accepted: 'hosted.waiting.source.quote_accepted',
   allocation_hold: 'hosted.clientBooks.holds.title',
+  payroll_hours: 'hosted.waiting.source.payroll_hours',
   needs_receipt: 'hosted.statements.needs.title',
   month_not_closed: 'hosted.close.tab',
   bill: 'hosted.bills.home.title',
@@ -43,7 +46,7 @@ export const SOURCE_TITLE: Record<WaitingSource, string> = {
   client_invite: 'hosted.waiting.source.client_invite',
 };
 
-const DUE_SOURCES: ReadonlySet<WaitingSource> = new Set(['bill', 'cheque_out', 'cheque_in', 'vat_period', 'vat_ready', 'vat_missing', 'period_request', 'to_issue']);
+const DUE_SOURCES: ReadonlySet<WaitingSource> = new Set(['document_request', 'bill', 'cheque_out', 'cheque_in', 'vat_period', 'vat_ready', 'vat_missing', 'period_request', 'to_issue']);
 
 export function titleOf(source: WaitingSource, item: WaitingItem, t: T, language: Language): string {
   const party = item.party ? isolate(item.party) : null;
@@ -53,6 +56,8 @@ export function titleOf(source: WaitingSource, item: WaitingItem, t: T, language
       return `${t(`hosted.review.kind.${item.opens.params?.kind ?? 'UNKNOWN'}`)} ${party ?? t('hosted.review.unnamed')}`;
     case 'accountant_request':
       return t('hosted.invites.request.title', { name: party ?? '' }).trim();
+    case 'document_request':
+      return t(item.opens.params?.kind === 'SIGN' ? 'hosted.waiting.toSign' : 'hosted.waiting.documentsFor', { office: party ?? '' }).trim();
     case 'budget':
       return `${t('hosted.budget.title')} ${item.opens.params?.year ?? ''}`.trim();
     case 'month_not_closed':
@@ -75,6 +80,11 @@ export function titleOf(source: WaitingSource, item: WaitingItem, t: T, language
 export function factsOf(source: WaitingSource, item: WaitingItem, t: T, language: Language): string[] {
   const facts: Array<string | null> = [];
   if (item.client && source !== 'conversation' && item.party) facts.push(isolate(item.party));
+  // MUT-2576: a month of hours says which month and for how many, in place of the day it arrived
+  if (source === 'payroll_hours') {
+    const count = item.count ?? 1;
+    return [t(`hosted.waiting.hoursLine.${pluralKey(language, count)}`, { month: formatMonth(item.opens.id, language), count })];
+  }
   if (source === 'form_101') facts.push(item.opens.params?.taxYear ?? null);
   if (item.client && item.period) facts.push(vatPeriodWords(item.period, language));
   if (item.number) facts.push(t('hosted.deliveryNote.numberMeta', { n: isolate(item.number) }));

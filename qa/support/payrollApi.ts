@@ -72,6 +72,25 @@ export function employee(over: Partial<StubEmployee> = {}): StubEmployee {
 export const SAMER = employee({ id: 'e0000000-0000-4000-8000-00000000000a', items: [item('il.id_card', 'ID card with appendix', true, 'START', 'UPLOADED'), ...START_ITEMS.slice(1).map(([k, n, r]) => item(k, n, r))] });
 export const LEILA = employee({ id: 'e0000000-0000-4000-8000-00000000000b', firstName: 'Leila', lastName: 'Nasser', idNumber: null, position: 'Cashier', payslips: [{ id: 'p-leila-10', month: '2026-10', scanStatus: 'CLEAN' }] });
 
+/** MUT-2576: one employee's month as an HR app filed it to the accountant; `outdated`: the payslip is older than it. */
+export interface StubHours {
+  employeeId: string;
+  month: string;
+  figures: Record<string, unknown>;
+  changed?: Record<string, unknown> | null;
+  outdated?: boolean;
+}
+
+/** A plain month (20 days, 168:30) with whatever a spec changes. Fixtures, never a real person's hours. */
+export function stubHours(employeeId: string, month: string, figures: Record<string, unknown> = {}, over: Partial<StubHours> = {}): StubHours {
+  return {
+    employeeId,
+    month,
+    figures: { amended: false, days: 20, minutes: 10110, perDay: [], overtimeMinutes: { band1: 0, band2: 0, rest: 0 }, vacationDays: 0, vacationLeft: 7.5, sickDays: 0, sickLeft: 40, sickPeriods: [], unpaidLeaveDays: 0, otherLeaveDays: 0, paidHolidayDays: 0, ...figures },
+    ...over,
+  };
+}
+
 export interface Logged {
   method: string;
   path: string;
@@ -88,6 +107,10 @@ export interface PayrollOptions {
   features?: string[];
   /** MUT-1575: what the payslip read answers (default: net pay 7,250.00 for November 2026, no matching expense). */
   reading?: Record<string, unknown>;
+  /** MUT-2576: the months filed to the accountant (GET /v1/clients/{id}/payroll/hours); none by default. */
+  hours?: StubHours[];
+  /** MUT-2576: the accountant also has a role in the business: the hours read answers `hidden`. */
+  hoursHidden?: boolean;
 }
 
 /** MUT-1575: an expense the stub holds: made by POST /v1/expenses, or seeded as the Salaries expense a payslip matches. */
@@ -110,9 +133,18 @@ export class PayrollApi {
   deskMonth = '2026-11';
   /** The client the desk's month status names (the accountant's client book). */
   clientId = BUSINESS;
+  /** MUT-2576: the filed hours; a payslip filed for the month brings its employee's up to date. */
+  hours: StubHours[];
 
   constructor(private readonly options: PayrollOptions = {}) {
     this.employees = (options.employees ?? [SAMER, LEILA]).map((e) => structuredClone(e));
+    this.hours = structuredClone(options.hours ?? []);
+  }
+
+  /** MUT-2576: Waiting's rows, as the server derives them: a month with an employee whose payslip is missing or older. */
+  hoursWaiting(): Array<{ month: string; employees: number }> {
+    const open = this.hours.filter((h) => h.outdated || !this.employees.find((e) => e.id === h.employeeId)?.payslips.some((p) => p.month === h.month));
+    return [...new Set(open.map((h) => h.month))].map((month) => ({ month, employees: open.filter((h) => h.month === month).length }));
   }
 
   calls(method: string, path: string): Logged[] {
@@ -224,6 +256,12 @@ export class PayrollApi {
     const m = /^\/v1\/(?:profiles|clients)\/[^/]+\/payroll(.*)$/.exec(path);
     if (!m) return null;
     const rest = m[1];
+    if (rest === '/hours' && method === 'GET' && path.startsWith('/v1/clients/')) {
+      const month = url.searchParams.get('month') ?? '';
+      if (this.options.hoursHidden) return json({ access: 'hidden', month });
+      const items = this.hours.filter((h) => h.month === month).map((h) => ({ employeeId: h.employeeId, filingId: `f-${h.employeeId}`, version: h.changed ? 2 : 1, figuresAt: `${month}-28T09:00:00.000Z`, payslipOutdated: h.outdated ?? false, figures: h.figures, changed: h.changed ?? null }));
+      return json({ access: 'full', month, items });
+    }
     if (rest === '/employees' && method === 'GET') return json({ items: this.employees.map((e) => this.summary(e)) });
     if (rest === '/employees' && method === 'POST') {
       const id = String(body?.idNumber ?? '');
@@ -286,6 +324,7 @@ export class PayrollApi {
     if (slipDone && method === 'POST') {
       const month = String(body?.month);
       e.payslips = [...e.payslips.filter((p) => p.month !== month), { id: slipDone[1], month, scanStatus: 'CLEAN' }];
+      for (const h of this.hours) if (h.employeeId === e.id && h.month === month) h.outdated = false;
       return json({ id: slipDone[1], employeeId: e.id, month, filename: 'payslip.pdf', sizeBytes: 5000, scanStatus: 'CLEAN', uploadedAt: new Date().toISOString(), uploadedByUserId: null, salary: null });
     }
     const slipRead = /^\/payslips\/([^/]+)\/read$/.exec(tail);

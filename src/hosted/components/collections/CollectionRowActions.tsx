@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
@@ -123,7 +124,8 @@ function Actions({ profile, customerId, customerName, currency, late, children }
         </Button>
       )}
       {action === 'start' && children}
-      {sending && <ChaseDrawer profile={profile} customerId={customerId} currency={currency} pane={{ kind: 'step' }} place="owed_row" onClose={() => setSending(false)} />}
+      {/* On the page itself: the list around the row is a size container, and older browsers keep a fixed drawer inside one. */}
+      {sending && createPortal(<ChaseDrawer profile={profile} customerId={customerId} currency={currency} pane={{ kind: 'step' }} place="owed_row" onClose={() => setSending(false)} />, document.body)}
     </span>
   );
 }

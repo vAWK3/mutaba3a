@@ -1,4 +1,5 @@
 import type { DocumentRequestRepository } from '../document-requests/records.js';
+import type { DocumentRequestBatchRepository } from '../document-requests/batches.js';
 import type { OrganizationLineFact } from '../billing/entitlement.js';
 import type { DeliveryNoteRefusal } from '../issuing/delivery-note-invoice.js';
 import type { DocumentSearch } from '../accountants/document-search.js';
@@ -4521,6 +4522,8 @@ export interface LedgerStore {
   businessPapers: BusinessPaperRepository;
   /** MUT-2398: documents an office asked its client for through Makhzan, their files and Makhzan's webhooks. Only beneath the guard: the routes check the grant. */
   documentRequests: DocumentRequestRepository;
+  /** MUT-2689: an office's saved document lists, and one ask sent to many clients. */
+  documentRequestBatches: DocumentRequestBatchRepository;
   /** MUT-2008: documents repeated on a schedule (who may issue writes; accountants read). The issue of an occurrence rides `issuing.issue`. */
   repeatSchedules: RepeatScheduleRepository;
   /** MUT-2274 (epic MUT-2005): the ways a business's customers may pay it, as one ordered set per profile. */
@@ -13715,7 +13718,7 @@ export interface CustomerReminderLogRecord {
 // ---- MUT-2083 (epic MUT-2041, ADR-631): the bell's own rows --------------------------------------------------------
 
 /** The server pushes the bell lists as reminders (ADR-531); an accountant's request is its own source. */
-export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided', 'member_joined', 'period_taken', 'invoices_arrived'] as const;
+export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided', 'member_joined', 'period_taken', 'invoices_arrived', 'payroll_hours_filed'] as const;
 export type NotificationReminderKind = (typeof NOTIFICATION_REMINDER_KINDS)[number];
 
 export interface NotificationEventRecord {
@@ -13739,9 +13742,9 @@ export interface NotificationEventRecord {
 export interface NotificationRepository {
   /**
    * Stores the event unless the person already has its key (a re-run lands once). MUT-2525: with `replace`, the stored row
-   * takes this `subjectRef` and reads unread again, keeping its `createdAt`.
+   * takes this `subjectRef` and reads unread again, keeping its `createdAt`. True when it was not stored before.
    */
-  record(input: { userId: string; profileId: string | null; kind: NotificationReminderKind; eventKey: string; subjectRef: string | null; at: Date; replace?: boolean }): Promise<void>;
+  record(input: { userId: string; profileId: string | null; kind: NotificationReminderKind; eventKey: string; subjectRef: string | null; at: Date; replace?: boolean }): Promise<boolean>;
   /** The person's reminder events with `createdAt` after `since`, newest first, at most `limit`. */
   recentOf(userId: string, since: Date, limit: number): Promise<NotificationEventRecord[]>;
   /** Whether the person has a reminder event after `since` that is not read. */

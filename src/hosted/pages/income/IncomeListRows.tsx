@@ -5,6 +5,7 @@ import { stateLabel } from '../../components/stateLabel';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { QuestionMark } from '../../inquiries/QuestionMark';
+import { incomeNarrowDue } from '../views/incomeDocumentRows';
 import { incomeWordKey, type IncomeListRow } from './incomePlace';
 
 const AMOUNT_MARK = '‹amount›';
@@ -71,6 +72,7 @@ export function IncomeListRowItem({ row, onOpen, onOpenCreditNote, pick, action,
   ) : (
     <DecimalAmount value={row.amount} currency={row.currency} />
   );
+  const due = incomeNarrowDue(row);
   const cells = (
     <>
       <span className="hp-idoc-doc">
@@ -84,8 +86,10 @@ export function IncomeListRowItem({ row, onOpen, onOpenCreditNote, pick, action,
         <bdi dir="auto">{row.client}</bdi>
       </span>
       <span className="hp-idoc-date">{formatDay(row.date, language)}</span>
+      <span className="hp-idoc-due">{row.due && formatDay(row.due, language)}</span>
       <span className="hp-idoc-statecell">{state}</span>
       <span className="hp-idoc-amount">{amount}</span>
+      <span className="hp-doc-narrow-date">{due ? t('hosted.dates.due', { date: formatDay(due, language) }) : formatDay(row.date, language)}</span>
     </>
   );
   return (

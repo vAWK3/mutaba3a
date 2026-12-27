@@ -36,8 +36,10 @@ export interface DocumentRow {
   number: string | null;
   supplier: string;
   whatFor: string | null;
-  /** The due date of a To pay row, the date of a Paid one. */
+  /** The document's own date: a bill's bill date, a receipt's receipt date. */
   date: string;
+  /** MUT-1793: a bill's due date, printed or from the profile's terms; a receipt has none. */
+  due: string | null;
   state: DocumentState;
   overdue: boolean;
   daysOverdue: number;
@@ -62,7 +64,8 @@ export function billRow(bill: Bill): DocumentRow {
     number: bill.reference?.trim() || null,
     supplier: bill.vendor,
     whatFor: bill.title,
-    date: bill.dueDate,
+    date: bill.issueDate,
+    due: bill.dueDate,
     state,
     overdue: state !== 'PAID' && bill.overdue,
     daysOverdue: bill.daysOverdue,
@@ -95,6 +98,7 @@ export function expenseRow(expense: ExpenseListItem, marks = false): DocumentRow
     supplier: expense.vendor ?? '—',
     whatFor: mark ? null : (expense.title ?? null),
     date: expense.occurredOn,
+    due: null,
     state: 'PAID',
     overdue: false,
     daysOverdue: 0,

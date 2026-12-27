@@ -14,6 +14,7 @@ paths:
   - src/hosted/pages/expenses/expenseDocumentRows.ts
   - src/hosted/pages/views/ExpenseDocumentsList.tsx
   - src/hosted/pages/views/ExpenseDocumentRow.tsx
+  - src/hosted/components/AddedLine.tsx
   - src/hosted/pages/views/expenseDocuments.css
   - src/hosted/analytics/moneyLists.ts
   - src/hosted/data/showUndocumented.ts
@@ -28,7 +29,7 @@ features:
       - Read the To pay rows in Arabic, then in English
     expect:
       - The Documents segment lists the bills with the state word To pay
-      - The overdue bill shows the Overdue chip and no state word
+      - The overdue bill shows the Late chip and no state word
       - The To pay segment has no Needs receipt or Without receipt row
   - id: backing-paid
     title: Paid lists the expenses that carry their document, and All lists the To pay rows first
@@ -106,3 +107,16 @@ features:
     expect:
       - Paid shows with the category, currency and month chosen, and only what was spent on it
       - The check opens over the list
+  - id: dates
+    title: Expenses shows Date and Due, and the bill lists all its dates
+    tier: secondary
+    tickets: [MUT-1793]
+    steps:
+      - Open Expenses and read Date and Due on the unpaid bills and the paid expense
+      - Open a bill and read all its dates
+      - Read the same list in Arabic
+      - Read it on a narrow window
+    expect:
+      - Unpaid bills show both dates; a receipt leaves Due empty
+      - The bill says when it was added
+      - A narrow row shows one date, Due while unpaid

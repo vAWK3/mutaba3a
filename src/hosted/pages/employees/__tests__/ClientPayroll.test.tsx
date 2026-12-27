@@ -3,6 +3,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import type { AccountantClient, AccountantClientWithStats } from '../../../api/client';
 import { emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
+import type { HoursItem } from '../hoursRules';
+import { figures, hoursItem } from './hoursFixture';
 
 const track = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('../../../analytics/portalAnalytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../../analytics/portalAnalytics')>()), trackPortal: track }));
@@ -182,5 +184,154 @@ describe('who gets Payroll', () => {
     portal(`/client-books/${BAKERY}`);
     expect((await screen.findAllByText(/no longer shared|stopped sharing/i)).length).toBeGreaterThan(0);
     expect(screen.queryByRole('radio', { name: 'Payroll' })).not.toBeInTheDocument();
+  });
+});
+
+/** MUT-2576 (ADR-780): the month of hours an HR app filed, on the accountant's Payroll. */
+describe('the month of hours', () => {
+  const HOURS = `GET ${BASE}/hours`;
+  const FEATURES = ['payroll', 'payroll_hours'];
+  const path = `/client-books/${STUDIO}?view=payroll&month=${MONTH}`;
+  const day = (date: string, minutes: number, sessions: HoursItem['figures']['perDay'][number]['sessions']) => ({ date, minutes, sessions });
+  const samer = hoursItem(SAMER, {
+    figures: figures({
+      sickDays: 2,
+      sickPeriods: [{ from: '2026-11-29', to: null, days: 2 }],
+      paidHolidayDays: null,
+      perDay: [
+        day('2026-11-02', 510, [
+          { start: '2026-11-02T08:02:00+02:00', end: '2026-11-02T12:00:00+02:00', autoClosed: false },
+          { start: '2026-11-02T13:00:00+02:00', end: '2026-11-03T00:00:00+02:00', autoClosed: true },
+        ]),
+        day('2026-11-03', 480, null),
+      ],
+    }),
+  });
+  const full = (items: HoursItem[]) => () => ok({ access: 'full', month: MONTH, items });
+  const withHours = (items: HoursItem[], routes: Record<string, Handler> = {}) => portal(path, { features: FEATURES, routes: { [HOURS]: full(items), [`GET ${BASE}/employees/${SAMER}`]: () => ok({ ...summary(SAMER, 'Samer'), idNumber: null, items: [], uploadLink: null }), ...routes } });
+  const employeesTable = () => screen.findByRole('table', { name: 'Employees' });
+  const headers = (table: HTMLElement) => within(table).getAllByRole('columnheader').map((th) => th.textContent);
+  const rowOf = (table: HTMLElement, name: string) => within(table).getByRole('row', { name: new RegExp(name) });
+
+  it('puts each figure in a column, leaves out unused ones, and says who has no hours', async () => {
+    withHours([samer]);
+    const table = await employeesTable();
+    expect(headers(table)).toEqual(['Name', 'Days', 'Hours', 'Sick', 'Documents', 'November 2026']);
+    expect(rowOf(table, 'Samer X')).toHaveTextContent('168:30');
+    expect(rowOf(table, 'Leila X')).toHaveTextContent('No hours yet');
+    await waitFor(() => expect(track).toHaveBeenCalledWith('payroll_hours_viewed', { employees: 'one' }));
+    expect(track.mock.calls.filter(([event]) => event === 'payroll_hours_viewed')).toHaveLength(1);
+    expect(JSON.stringify(track.mock.calls)).not.toMatch(/Samer|168|2026-11/);
+  });
+
+  it('is Payroll as it was with nothing filed, and asks for no hours without the feature', async () => {
+    const empty = withHours([]);
+    expect(headers(await employeesTable())).toEqual(['Name', 'Documents', 'November 2026']);
+    expect(track.mock.calls.some(([event]) => event === 'payroll_hours_viewed')).toBe(false);
+    empty.unmount();
+
+    const off = portal(path, { routes: { [HOURS]: full([samer]) } });
+    expect(headers(await employeesTable())).toEqual(['Name', 'Documents', 'November 2026']);
+    expect(off.stub.calls.some((c) => c.url.pathname.endsWith('/hours'))).toBe(false);
+  });
+
+  it('asks to replace a payslip older than the hours, shows the earlier figure, and does not count it', async () => {
+    const changed = hoursItem(SAMER, { payslipOutdated: true, version: 2, changed: { minutes: 10080 } });
+    let replaced = false;
+    const { user } = withHours([], {
+      [HOURS]: () => ok({ access: 'full', month: MONTH, items: [{ ...changed, payslipOutdated: !replaced }] }),
+      [`POST ${BASE}/employees/${SAMER}/payslips`]: () => ok({ fileId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', upload: { url: 'https://files.test/put/samer', method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, expiresAt: '2026-12-03T12:10:00.000Z' } }, 201),
+      'PUT /put/samer': () => new Response(null, { status: 200 }),
+      [`POST ${BASE}/employees/${SAMER}/payslips/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/complete`]: () => {
+        replaced = true;
+        return ok(slip('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', SAMER, MONTH));
+      },
+    });
+    const table = await employeesTable();
+    const row = rowOf(table, 'Samer X');
+    expect(row).toHaveTextContent('Hours changed');
+    expect(row).toHaveTextContent('was \u2066168:00\u2069');
+    await waitFor(() => expect(screen.getByTestId('payroll-count')).toHaveTextContent('0 of 2'));
+    await user.upload(within(row).getByLabelText('Replace payslip Samer X', { selector: 'input' }), new File(['%PDF'], 'a.pdf', { type: 'application/pdf' }));
+    await waitFor(() => expect(screen.getByTestId('payroll-count')).toHaveTextContent('1 of 2'));
+    expect(rowOf(table, 'Samer X')).not.toHaveTextContent('Hours changed');
+    expect(track).toHaveBeenCalledWith('payroll_payslip_uploaded', { mode: 'single', after_hours: 'changed' });
+  });
+
+  it('opens a row on Hours with the month in the header, balances, sick dates and the days', async () => {
+    const { user } = withHours([samer]);
+    await user.click(within(rowOf(await employeesTable(), 'Samer X')).getByRole('button', { name: 'Samer X' }));
+    const drawer = await screen.findByRole('dialog', { name: /Samer X.*November 2026/ });
+    expect(await within(drawer).findByRole('radio', { name: 'Hours' })).toBeChecked();
+    expect(drawer).toHaveTextContent('\u20667.5\u2069 left');
+    expect(drawer).toHaveTextContent('Not known');
+    expect(drawer).toHaveTextContent('November 29 – continues');
+    const calendar = within(drawer).getByRole('table', { name: 'By day' });
+    expect(calendar.querySelector('[data-date="2026-11-30"]')).toHaveTextContent('Sick');
+    expect(track).toHaveBeenCalledWith('payroll_hours_employee_opened', {});
+  });
+
+  it('shows a day’s shifts on focus and on a tap, one per line, the automatic close marked, and none where not known', async () => {
+    const { user } = withHours([samer]);
+    await user.click(within(rowOf(await employeesTable(), 'Samer X')).getByRole('button', { name: 'Samer X' }));
+    const calendar = await screen.findByRole('table', { name: 'By day' });
+    const button = within(calendar).getByRole('button', { name: /November 2, 8:30, 08:02 – 12:00, 13:00 – 00:00 \(\+1\) Closed automatically/ });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    await user.click(button);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('08:02 – 12:00');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Closed automatically');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    // Escape put the times away, not the drawer
+    expect(screen.getByRole('dialog', { name: /Samer X/ })).toBeInTheDocument();
+    await user.unhover(button);
+    await user.hover(button);
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    await user.unhover(button);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    // 3 November has hours and no shifts: nothing to open
+    expect(calendar.querySelector('[data-date="2026-11-03"] button')).toBeNull();
+    expect(calendar.querySelector('[data-date="2026-11-03"]')).toHaveTextContent('8:00');
+  });
+
+  it('shows the plan’s short line and no figure to an accountant who also belongs to the business; payslips work', async () => {
+    portal(path, { features: FEATURES, routes: { [HOURS]: () => ok({ access: 'hidden', month: MONTH }) } });
+    const table = await employeesTable();
+    expect(headers(table)).toEqual(['Name', 'Hours', 'Documents', 'November 2026']);
+    expect(rowOf(table, 'Samer X')).toHaveTextContent('Not shown to you');
+    expect(rowOf(table, 'Leila X')).toHaveTextContent('Missing');
+    expect(within(rowOf(table, 'Leila X')).getByRole('button', { name: 'Upload payslip' })).toBeEnabled();
+  });
+
+  it('offers Retry where the hours can’t be loaded, and Payroll goes on', async () => {
+    let down = true;
+    const { user } = withHours([], { [HOURS]: () => (down ? fail(503, 'UNAVAILABLE') : ok({ access: 'full', month: MONTH, items: [samer] })) });
+    const retry = await screen.findByRole('button', { name: /again|retry/i }, { timeout: 5000 });
+    expect(headers(await employeesTable())).toEqual(['Name', 'Documents', 'November 2026']);
+    down = false;
+    await user.click(retry);
+    await waitFor(() => expect(screen.getByRole('table', { name: 'Employees' })).toHaveTextContent('168:30'));
+  });
+
+  it('drops the figures from the page and the cache once the access has ended', async () => {
+    let ended = false;
+    const view = withHours([], {
+      [HOURS]: () => (ended ? fail(404, 'NOT_FOUND') : ok({ access: 'full', month: MONTH, items: [samer] })),
+      'GET /v1/clients': () => ok({ items: ended ? [client({ status: 'ended', endedReason: 'revoked', endedAt: '2026-12-03T00:00:00.000Z' })] : [client()] }),
+    });
+    await waitFor(() => expect(screen.getByRole('table', { name: 'Employees' })).toHaveTextContent('168:30'));
+    ended = true;
+    await view.queryClient.invalidateQueries({ predicate: (q) => q.queryKey.includes('hours') });
+    expect((await screen.findAllByText(/no longer shared|stopped sharing/i)).length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toContain('168:30');
+    expect(JSON.stringify(view.queryClient.getQueryCache().getAll().map((q) => q.state.data ?? null))).not.toContain('10110');
+  });
+
+  it('keeps the figures out of the address and browser storage', async () => {
+    const { user } = withHours([samer]);
+    await user.click(within(rowOf(await employeesTable(), 'Samer X')).getByRole('button', { name: 'Samer X' }));
+    await screen.findByRole('table', { name: 'By day' });
+    const kept = window.location.href + JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
+    expect(kept).not.toMatch(/168:30|10110|sick/i);
   });
 });

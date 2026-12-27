@@ -19,6 +19,6 @@ describe('stateLabel for a quote', () => {
     expect(stateLabel(translator(en as Tree), 'en', { key: 'QUOTE_EXPIRED', tone: 'warning', days: null })).toBe('Expired');
   });
   it('the overdue forms are unchanged', () => {
-    expect(stateLabel(translator(en as Tree), 'en', { key: 'OVERDUE', tone: 'overdue', days: 3 })).toBe('Overdue · 3 days');
+    expect(stateLabel(translator(en as Tree), 'en', { key: 'OVERDUE', tone: 'overdue', days: 3 })).toBe('3 days late');
   });
 });

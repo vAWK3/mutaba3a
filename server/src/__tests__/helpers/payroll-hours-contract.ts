@@ -479,11 +479,11 @@ export function describePayrollHours(name: string, makeStore: () => LedgerStore 
       const gone = (await addEmployee(w.h, w.owner.auth, ownerBase(w.profileId), { endOn: '2026-11-30' })).id as string;
       await w.file([hoursFor(gone), hoursFor(w.employees[0])]);
       const grant = w.accountantId;
-      expect((await w.h.store.payrollHours.sealedFor(w.profileId, MONTH, grant)).map((r) => r.employeeId).sort()).toEqual([gone, w.employees[0]].sort());
+      expect((await w.h.store.payrollHours.sealedFor(w.profileId, MONTH, grant, true)).map((r) => r.employeeId).sort()).toEqual([gone, w.employees[0]].sort());
       const args = { organizationId: w.profileId, employeeId: gone, endedOnOrBefore: '2026-11-30', at: new Date('2033-12-01T09:00:00Z') };
       expect(await w.h.store.payroll.claimForPurge(args)).toBe(true);
       expect(await w.h.store.payroll.purgeEmployee({ ...args, audit: { organizationId: w.profileId, actorType: 'SYSTEM', actorId: null, action: 'payroll.employee.purged', entityType: 'employee', entityId: gone, metadata: {}, requestId: null } })).not.toBeNull();
-      expect((await w.h.store.payrollHours.sealedFor(w.profileId, MONTH, grant)).map((r) => r.employeeId)).toEqual([w.employees[0]]);
+      expect((await w.h.store.payrollHours.sealedFor(w.profileId, MONTH, grant, true)).map((r) => r.employeeId)).toEqual([w.employees[0]]);
     });
   });
 }

@@ -4,12 +4,12 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { stateLabel } from '../../components/stateLabel';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
-import type { IncomeDocumentRow as Row } from './incomeDocumentRows';
+import { incomeNarrowDue, type IncomeDocumentRow as Row } from './incomeDocumentRows';
 import './incomeDocuments.css';
 
 /**
  * MUT-2030 (layout C): one document of Income's list. Desktop is a grid: Document (the receipts that paid it beside its
- * title) · Client · Date · State · Amount; a narrow window folds it into two lines. The state is a quiet word, or the Overdue
+ * title) · Client · Date · Due (MUT-1793) · State · Amount; a narrow list folds it and shows the one date that matters. The state is a quiet word, or the Overdue
  * or Due chip, never both. Amounts sit in `<bdi>` (DecimalAmount) so they read the same in right-to-left.
  */
 const AMOUNT_MARK = '‹amount›';
@@ -60,6 +60,7 @@ export function IncomeDocumentRow({ row, showClient, onOpen, children }: IncomeD
     ) : (
       <DecimalAmount value={row.amount} currency={row.currency} />
     );
+  const due = incomeNarrowDue(row);
   const cells = (
     <>
       <span className="hp-idoc-doc">
@@ -77,8 +78,10 @@ export function IncomeDocumentRow({ row, showClient, onOpen, children }: IncomeD
         </span>
       )}
       <span className="hp-idoc-date">{formatDay(row.date, language)}</span>
+      <span className="hp-idoc-due">{row.due && formatDay(row.due, language)}</span>
       <span className="hp-idoc-statecell">{state}</span>
       <span className="hp-idoc-amount">{amount}</span>
+      <span className="hp-doc-narrow-date">{due ? t('hosted.dates.due', { date: formatDay(due, language) }) : formatDay(row.date, language)}</span>
     </>
   );
   return (
@@ -104,6 +107,7 @@ export function IncomeDocumentsHead({ showClient }: { showClient: boolean }) {
       <span>{t('hosted.issue.colDocument')}</span>
       {showClient && <span>{t('hosted.issue.colClient')}</span>}
       <span>{t('hosted.issue.colDate')}</span>
+      <span>{t('hosted.expenseDocuments.columns.due')}</span>
       <span>{t('hosted.incomeDocuments.columns.state')}</span>
       <span>{t('hosted.issue.colAmount')}</span>
     </div>

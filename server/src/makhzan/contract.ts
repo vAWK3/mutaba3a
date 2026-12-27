@@ -33,6 +33,12 @@ export interface NewRequest {
   items: NewRequestItem[];
 }
 
+/** MUT-2688: why Makhzan can't take a document to sign. Any other word it answers is not passed on. */
+export const DOCUMENT_REFUSALS = ['UNREADABLE', 'FORM', 'SIGNED_VISIBLY', 'LAYERS', 'ROTATED', 'PLACE'] as const;
+export type DocumentRefusal = (typeof DOCUMENT_REFUSALS)[number];
+/** `problem` of a document nobody signed in time: its PDF is deleted there 30 days after the link ended. */
+export const DELETED_PROBLEM = 'DELETED';
+
 const when = z.string().datetime({ offset: true }).nullish();
 const ItemSchema = z.object({
   id: z.string().uuid(),
@@ -59,6 +65,8 @@ export const MakhzanRequestSchema = z.object({
   mailWaiting: z.boolean().nullish(),
   declineReason: z.string().max(40).nullish(),
   declineNote: z.string().max(4000).nullish(),
+  /** MUT-2687: read for the signer's name only; an odd one never makes the request unreadable. */
+  recipient: z.object({ name: z.string().max(200) }).nullish().catch(null),
   items: z.array(ItemSchema).max(50),
 });
 export type MakhzanRequest = z.infer<typeof MakhzanRequestSchema>;

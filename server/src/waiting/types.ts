@@ -18,7 +18,7 @@ export type WaitingFilter = (typeof WAITING_FILTERS)[number];
 export const WAITING_SOURCES = [
   'review', 'invoice_copy', 'sent_back', 'cheque_intake', 'form_101', 'books_check',
   'expense_approval', 'handover', 'accountant_request', 'budget',
-  'vat_period', 'period_request', 'to_issue', 'to_attach', 'quote_changes_asked', 'quote_accepted', 'allocation_hold', 'needs_receipt', 'month_not_closed',
+  'document_request', 'vat_period', 'period_request', 'to_issue', 'to_attach', 'quote_changes_asked', 'quote_accepted', 'allocation_hold', 'payroll_hours', 'needs_receipt', 'month_not_closed',
   'bill', 'cheque_out', 'cheque_in',
   'conversation', 'inquiry',
   'vat_ready', 'vat_missing',
@@ -31,7 +31,7 @@ export const WAITING_ACTIONS = ['CHECK', 'FIX', 'APPROVE', 'OPEN', 'INVOICE', 'A
 export type WaitingAction = (typeof WAITING_ACTIONS)[number];
 
 /** What the item is, for the client to open with the screen it already has. `id` is that record's. */
-export const WAITING_OPENS = ['REVIEW_ITEM', 'EXPENSE', 'CHEQUE_INTAKE', 'FORM_101', 'BOOKS_CHECK', 'HANDOVER', 'ACCOUNTANT_REQUEST', 'BUDGET', 'VAT_PERIOD', 'DUE_ENTRY', 'DOCUMENT', 'ALLOCATION_HOLD', 'INCOME', 'MONTH', 'BILL', 'CHEQUE', 'THREAD', 'CUSTOMER'] as const;
+export const WAITING_OPENS = ['REVIEW_ITEM', 'EXPENSE', 'CHEQUE_INTAKE', 'FORM_101', 'BOOKS_CHECK', 'HANDOVER', 'ACCOUNTANT_REQUEST', 'BUDGET', 'VAT_PERIOD', 'DUE_ENTRY', 'DOCUMENT', 'ALLOCATION_HOLD', 'INCOME', 'MONTH', 'BILL', 'CHEQUE', 'THREAD', 'CUSTOMER', 'DOCUMENT_REQUEST', 'PAYROLL_MONTH'] as const;
 export type WaitingOpens = (typeof WAITING_OPENS)[number];
 
 export interface WaitingPeriod {
@@ -60,7 +60,7 @@ export interface WaitingItem {
   at: string | null;
   /** Someone's own words about it (why an expense was sent back, what the accountant asked for). */
   note: string | null;
-  /** How many, where one row stands for several (findings, missing receipts). */
+  /** How many, where one row stands for several (findings, missing receipts, employees). */
   count: number | null;
   period: WaitingPeriod | null;
   /** On the desk: whose it is. */

@@ -35,7 +35,7 @@ export function describeDocumentRequestsContract(name: string, makeStore: () => 
       const started = await store.documentRequests.start({ id, organizationId: client, askingOrganizationId: office, byEmail: true, dueOn: '2026-12-31', createdByUserId: null, createdAt: at(0) });
       const items = over.items ?? [item()];
       const row = await store.documentRequests.applyReading({ id, askingOrganizationId: office, reading: reading(makhzanId, over.version ?? 1, items, over.reading), at: at(0) });
-      return { client, office, id, makhzanId, items, started, row: row! };
+      return { client, office, id, makhzanId, items, started, row: row!.request };
     }
 
     it('starts once per id, is invisible until sent, and goes when the send is refused', async () => {
@@ -62,14 +62,74 @@ export function describeDocumentRequestsContract(name: string, makeStore: () => 
       const r = await request(store, at, { version: 5 });
       const apply = (version: number, over: Partial<RequestReading> = {}, office = r.office, makhzanId = r.makhzanId) => store.documentRequests.applyReading({ id: r.id, askingOrganizationId: office, reading: reading(makhzanId, version, r.items, over), at: at(9) });
       expect(await apply(4, { status: 'CANCELLED' })).toBeNull();
-      expect(await apply(6, { status: 'CANCELLED', mailFailed: true })).toMatchObject({ status: 'CANCELLED', version: 6, mailFailed: true, readAt: at(9) });
+      expect(await apply(6, { status: 'CANCELLED', mailFailed: true })).toMatchObject({ request: { status: 'CANCELLED', version: 6, mailFailed: true, readAt: at(9) }, was: 'IN_PROGRESS', news: null });
       expect(await apply(7, {}, randomUUID())).toBeNull();
       expect(await apply(7, {}, r.office, randomUUID())).toBeNull();
       expect(await store.documentRequests.findByMakhzanId(r.office, r.makhzanId)).toMatchObject({ id: r.id, version: 6 });
       expect(await store.documentRequests.findByMakhzanId(r.client, r.makhzanId)).toBeNull();
       const races = await Promise.all([8, 12, 9, 11, 10].map((v) => apply(v)));
-      expect(races.some((x) => x?.version === 12)).toBe(true);
+      expect(races.some((x) => x?.request.version === 12)).toBe(true);
       expect((await store.documentRequests.get(r.client, r.office, r.id))!.version).toBe(12);
+    });
+
+    it('says once what is news to the client, and a reading never clears it (MUT-2687)', async () => {
+      const store = await makeStore();
+      const at = hour();
+      const [a, b] = [item({ status: 'SUBMITTED', submission: 1 }), item()];
+      const r = await request(store, at, { items: [a, b] });
+      expect(r.row.snapshot.told).toEqual({ what: 'ASKED', at: at(0).toISOString() });
+      const apply = (version: number, items: RequestItem[], over: Partial<RequestReading['snapshot']> = {}, when = at(version)) =>
+        store.documentRequests.applyReading({ id: r.id, askingOrganizationId: r.office, reading: reading(r.makhzanId, version, items, { snapshot: { ...EMPTY_SNAPSHOT, items, ...over } }), at: when });
+      const back: RequestItem = { ...a, status: 'REJECTED', rejectReason: 'Blurred' };
+      expect((await apply(2, [a, b]))?.news).toBeNull();
+      const sentBack = (await Promise.all([apply(3, [back, b]), apply(3, [back, b])])).map((x) => x?.news ?? null);
+      expect(sentBack.filter(Boolean)).toEqual(['SENT_BACK']);
+      expect((await apply(4, [back, b]))?.news).toBeNull();
+      // The same document, sent again and needed again.
+      expect((await apply(5, [{ ...a, submission: 2 }, b]))?.news).toBeNull();
+      expect((await apply(6, [{ ...back, submission: 2 }, b]))?.news).toBe('SENT_BACK');
+      // It opened again by itself: the list says so, nobody is told.
+      expect((await apply(7, [{ ...back, submission: 2 }, { ...b, status: 'REJECTED', submission: 1, problem: 'INFECTED' }]))?.news).toBeNull();
+      const kept = [{ ...back, submission: 2 }, b];
+      expect((await apply(8, kept, { remindedAt: at(8).toISOString() }))?.news).toBe('REMINDED');
+      expect((await apply(9, kept, { remindedAt: at(9).toISOString() }))?.news).toBeNull();
+      expect((await store.documentRequests.get(r.client, r.office, r.id))!.snapshot).toMatchObject({ told: { what: 'REMINDED', at: at(8).toISOString() }, appRemindedAt: at(8).toISOString(), remindedAt: at(9).toISOString() });
+    });
+
+    it('reminds in MTB3A once a day, and never a closed request or another office’s (MUT-2687)', async () => {
+      const store = await makeStore();
+      const at = hour();
+      const r = await request(store, at);
+      const remind = (when: Date, over: Partial<{ organizationId: string; askingOrganizationId: string }> = {}) => store.documentRequests.remindInApp({ id: r.id, organizationId: r.client, askingOrganizationId: r.office, at: when, ...over });
+      expect(await remind(at(1), { organizationId: r.office })).toBeNull();
+      expect(await remind(at(1), { askingOrganizationId: r.client })).toBeNull();
+      expect((await Promise.all([remind(at(1)), remind(at(1))])).filter(Boolean)).toHaveLength(1);
+      expect(await remind(at(24 * 3_600))).toBeNull();
+      expect((await remind(at(24 * 3_600 + 1)))!.snapshot).toMatchObject({ told: { what: 'REMINDED' }, items: r.items });
+      await store.documentRequests.applyReading({ id: r.id, askingOrganizationId: r.office, reading: reading(r.makhzanId, 9, r.items, { status: 'CANCELLED' }), at: at(200_000) });
+      expect(await remind(at(300_000))).toBeNull();
+    });
+
+    it('lists for the client by office: open ones, and those closed lately (MUT-2687)', async () => {
+      const store = await makeStore();
+      const at = hour();
+      const client = await profile(store);
+      const [one, two, other] = [await profile(store, 'One'), await profile(store, 'Two'), await profile(store, 'Other')];
+      const open = await request(store, at, { client, office: one });
+      const closed = await request(store, at, { client, office: two, reading: { status: 'COMPLETED' } });
+      const elsewhere = await request(store, at, { client, office: other });
+      await store.documentRequests.start({ id: randomUUID(), organizationId: client, askingOrganizationId: one, byEmail: true, dueOn: null, createdByUserId: null, createdAt: at(5) });
+      const ids = async (offices: string[], since = at(0), limit = 10) => (await store.documentRequests.listForClient(client, offices, since, limit)).map((x) => x.id).sort();
+      expect(await ids([one, two])).toEqual([open.id, closed.id].sort());
+      expect(await ids([one, two], at(1))).toEqual([open.id]);
+      expect(await ids([])).toEqual([]);
+      expect(await ids([one, two, other], at(0), 1)).toHaveLength(1);
+      expect(await store.documentRequests.listForClient(one, [one, two, other], at(0), 10)).toEqual([]);
+      expect(await store.documentRequests.getForClient(client, elsewhere.id)).toEqual(elsewhere.row);
+      expect(await store.documentRequests.getForClient(one, open.id)).toBeNull();
+      const sending = randomUUID();
+      await store.documentRequests.start({ id: sending, organizationId: client, askingOrganizationId: one, byEmail: true, dueOn: null, createdByUserId: null, createdAt: at(6) });
+      expect(await store.documentRequests.getForClient(client, sending)).toBeNull();
     });
 
     it('wants one file per document and sending, and lets one go that is not held any more', async () => {

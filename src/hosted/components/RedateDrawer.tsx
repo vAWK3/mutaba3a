@@ -30,6 +30,7 @@ import { DateInput } from '../../components/ui/DateInput';
 import { useRefusalText } from './pausedRefusal';
 import { ClosedMonthNotice } from './ClosedMonthNotice';
 import { closedMonthOf } from '../data/closeRules';
+import { AddedLine } from './AddedLine';
 
 /**
  * MUT-224: change the date of an Owed entry (`?income=`, PATCH /v1/income/{id}) or of a payment the person recorded
@@ -308,6 +309,13 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
             {backing}
           </p>
         )}
+        {/* MUT-1793: the due date stays a fact once the Owed is paid (an open one says it above), and when it entered the app. */}
+        {receivable && !openItem && (
+          <p className="hp-settle-context" data-testid="entry-due">
+            {t('hosted.dates.due', { date: formatDay(receivable.dueDate, language) })}
+          </p>
+        )}
+        <AddedLine at={receivable ? receivable.postedAt : pay!.createdAt} date={loadedDate} timeZone={profile.timezone} />
         {pay?.cheque && <ChequeLink profile={profile} cheque={pay.cheque} />}
         {/* MUT-1777: «Added by ‹office›» for a row the accountant's office wrote or amended */}
         <OfficeWriterLine createdBy={record.createdBy} createdByUserId={receivable ? receivable.capturedByUserId : (pay!.capturedBy?.userId ?? null)} meUserId={meUserId} officeView={officeView} at={pay?.createdAt} />

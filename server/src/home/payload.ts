@@ -46,7 +46,7 @@ export interface HomePayload {
   received: { status: 'ok' | 'error'; items: HomeReceived[] };
   /** MUT-2163: recent customers. */
   customers: { status: 'ok' | 'error'; items: HomeCustomer[] };
-  accountant: (HomeAccountant & { status: 'ok' }) | { status: 'error'; state: null; unreadThreads: 0; openInquiries: 0; pendingRequests: 0; latest: null } | null;
+  accountant: (HomeAccountant & { status: 'ok' }) | { status: 'error'; state: null; unreadThreads: 0; openInquiries: 0; pendingRequests: 0; latest: null; openDocumentRequests: [] } | null;
   /** MUT-2088 (ADR-640): null where statements are off. */
   statements: { status: 'ok' | 'error'; accounts: StatementScheduleItem[] } | null;
 }
@@ -111,7 +111,7 @@ export async function buildHome(ctx: HomeContext, deps: HomeDeps = {}): Promise<
     documents: documents.ok ? { status: 'ok', items: documents.value } : { status: 'error', items: [] },
     received: received.ok ? { status: 'ok', items: received.value } : { status: 'error', items: [] },
     customers: customers.ok ? { status: 'ok', items: customers.value } : { status: 'error', items: [] },
-    accountant: accountant === null ? null : accountant.ok ? { status: 'ok', ...accountant.value } : { status: 'error', state: null, unreadThreads: 0, openInquiries: 0, pendingRequests: 0, latest: null },
+    accountant: accountant === null ? null : accountant.ok ? { status: 'ok', ...accountant.value } : { status: 'error', state: null, unreadThreads: 0, openInquiries: 0, pendingRequests: 0, latest: null, openDocumentRequests: [] },
     statements: statements === null ? null : statements.ok ? { status: 'ok', accounts: statements.value } : { status: 'error', accounts: [] },
   };
 }

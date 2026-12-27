@@ -11,19 +11,34 @@ import { opensPayrollThrough } from '../access.js';
  */
 type ReaderStore = Pick<LedgerStore, 'organizations' | 'features' | 'accountantGrants' | 'clientRecords' | 'memberships'>;
 
+/** Owner, co-owner, bookkeeper or submitter: they never read the business's filed hours, whatever else they are (MUT-2575: `hidden`). */
+export async function hasRoleIn(store: Pick<LedgerStore, 'memberships'>, userId: string, organization: Organization): Promise<boolean> {
+  return organization.ownerUserId === userId || (await store.memberships.find(userId, organization.id)) !== null;
+}
+
 export async function mayReadHours(store: ReaderStore, userId: string, organization: Organization, grantId: string | null, officeOn: boolean): Promise<boolean> {
-  if (grantId === null || organization.personalOwnerUserId !== null || organization.ownerUserId === userId) return false;
-  if (await store.memberships.find(userId, organization.id)) return false;
+  if (grantId === null || organization.personalOwnerUserId !== null || (await hasRoleIn(store, userId, organization))) return false;
   const grant = (await store.accountantGrants.listByOrganization(organization.id)).find((g) => g.id === grantId);
   return grant !== undefined && opensPayrollThrough(store, userId, grant, officeOn);
 }
 
-async function somebodyReads(store: ReaderStore, organization: Organization, grant: AccountantGrantRecord, officeOn: boolean): Promise<boolean> {
+/** Whoever might read through an access: the person who accepted it, and the office's members. */
+async function candidatesOf(store: ReaderStore, grant: AccountantGrantRecord, officeOn: boolean): Promise<Set<string>> {
   const staff = officeOn && grant.officeOrganizationId ? (await store.memberships.listByOrganization(grant.officeOrganizationId)).map((m) => m.userId) : [];
-  for (const userId of new Set([...(grant.accountantUserId ? [grant.accountantUserId] : []), ...staff])) {
-    if (await mayReadHours(store, userId, organization, grant.id, officeOn)) return true;
-  }
+  return new Set([...(grant.accountantUserId ? [grant.accountantUserId] : []), ...staff]);
+}
+
+async function somebodyReads(store: ReaderStore, organization: Organization, grant: AccountantGrantRecord, officeOn: boolean): Promise<boolean> {
+  for (const userId of await candidatesOf(store, grant, officeOn)) if (await mayReadHours(store, userId, organization, grant.id, officeOn)) return true;
   return false;
+}
+
+/** MUT-2575: everyone who may read what is filed to this access. */
+export async function readersThrough(store: ReaderStore, organization: Organization, grantId: string, officeOn: boolean): Promise<string[]> {
+  const grant = (await store.accountantGrants.listByOrganization(organization.id)).find((g) => g.id === grantId);
+  const readers: string[] = [];
+  for (const userId of grant ? await candidatesOf(store, grant, officeOn) : []) if (await mayReadHours(store, userId, organization, grantId, officeOn)) readers.push(userId);
+  return readers;
 }
 
 /** The accesses a month can be filed to, oldest first: ACTIVE, and somebody would read it there. */

@@ -116,7 +116,7 @@ export function ExpenseDocumentsList({ search, state, setSearch }: ExpenseDocume
             <section className="hp-xdoc-section" aria-label={t('hosted.expenseDocuments.table')}>
               <ul className={`hp-xdoc-list${showVat ? '' : ' hp-xdoc-list--no-vat'}`}>
                 <li aria-hidden="true">
-                  <ExpenseDocumentsHead showVat={showVat} dueLabel={state === 'to-pay'} />
+                  <ExpenseDocumentsHead showVat={showVat} />
                 </li>
                 {r.map((row) => (
                   <ExpenseDocumentRow key={row.key} row={row} showVat={showVat} onOpen={open} />

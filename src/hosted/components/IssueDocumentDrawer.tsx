@@ -1368,6 +1368,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 onChange={chooseClient}
                 disabled={(linked && !(entryNoCustomer && incomeLinkedTo === null)) || quote !== null || start.replaces !== undefined}
                 placeholder={t('hosted.issue.clientPlaceholder')}
+                openOnFocus={!focusClient}
                 onTyped={(has) => {
                   if (has) stepTyped.current = true;
                 }}

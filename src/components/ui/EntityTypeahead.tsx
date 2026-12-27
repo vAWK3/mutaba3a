@@ -33,8 +33,13 @@ export interface EntityTypeaheadProps<T = unknown> {
   disabled?: boolean;
   className?: string;
   createLabel?: string;
-  /** MUT-1031: called when the input gains focus (the list opens). */
+  /** MUT-1031: called when the input gains focus (the list opens, unless `openOnFocus` is false). */
   onFocus?: () => void;
+  /**
+   * MUT-2594: false when focus alone must not open the list, e.g. a field the drawer focuses by itself, whose list
+   * would cover what sits under it. A press, typing and Arrow Down still open it. Default true.
+   */
+  openOnFocus?: boolean;
   /** Called when the input loses focus, before the list closes */
   onBlur?: () => void;
   /** Which option typed text highlights, when the default rule doesn't fit the options */
@@ -90,6 +95,7 @@ export function EntityTypeahead<T = unknown>({
   className,
   createLabel,
   onFocus,
+  openOnFocus = true,
   onBlur,
   autoHighlight = defaultAutoHighlight,
   id,
@@ -288,7 +294,7 @@ export function EntityTypeahead<T = unknown>({
   };
 
   const handleFocus = () => {
-    setIsOpen(true);
+    if (openOnFocus) setIsOpen(true);
     onFocus?.();
   };
 

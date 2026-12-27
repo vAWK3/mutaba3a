@@ -68,6 +68,7 @@ describe('where a row opens', () => {
     expect(deskDoorOf('conversation', item('conversation', 't', { client }))).toEqual({ at: 'overlay', search: { talk: ORG_A } });
     expect(deskDoorOf('inquiry', item('inquiry', 't', { client }))).toEqual({ at: 'page', to: `/client-books/${ORG_A}`, search: { inquiry: 't' } });
     expect(deskDoorOf('vat_ready', item('vat_ready', '2026-11', { client }))).toEqual({ at: 'page', to: `/client-books/${ORG_A}` });
+    expect(deskDoorOf('payroll_hours', item('payroll_hours', '2026-11', { client }))).toEqual({ at: 'page', to: `/client-books/${ORG_A}`, search: { view: 'payroll', month: '2026-11' } });
     expect(deskDoorOf('client_invite', item('client_invite', 'u'))).toEqual({ at: 'page', to: '/client-books', search: { customer: 'u' } });
   });
 });

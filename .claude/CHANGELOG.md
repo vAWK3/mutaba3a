@@ -1,3 +1,63 @@
+## 2026-12-27 - Expenses and Income show Date and Due; a detail says when it was added (MUT-1793)
+- Why: a row showed one date and not always the right one (Basel picked layout A and the word "Added").
+- Changed: both lists have Date and Due columns; a list too narrow for them (by its own width) shows one date, "Due {date}" while unpaid. Bill, expense, issued document and entry details show "Added {date}" when it is another day, and an issued document shows its due date. No API change. New strings `hosted.dates.{added,due}` in ar, en, he.
+- Files: src/hosted/{components,pages/{expenses,income,views},i18n}.
+
+## 2026-12-27 - English says "Late", not "Overdue" (MUT-2581)
+- Why: Basel, 2026-12-25: the English word for an unpaid document past its due date is Late.
+- Changed: every English value in the portal dictionary and the monthly summary mail; the glossary row `overdue`. Arabic, Hebrew, keys, API values and analytics names are unchanged. A test refuses "overdue" in `en.json`.
+- Files: src/hosted/i18n/en.json, server/src/email/templates/copy.ts, docs/i18n/glossary.json, their tests, qa/{specs,features}.
+
+## 2026-12-27 - A card purchase with "credit" in its name is money out (MUT-2565)
+- Why: on a card statement "CHATGPT CREDIT" was read as money back, so it came in as income or a refund.
+- Changed: one list of refund words for the reader and the suggestions (`bank-statements/refund-words.ts`); bare "credit" left it, "استرجاع" and "reversal" now count in both. A printed minus is still money in; bank statements are unchanged.
+- Files: server/src/bank-statements/{refund-words,read,suggest}.ts and their tests.
+
+## 2026-12-27 - An accountant asks a client to sign a PDF (MUT-2688, server; ADR-803)
+- Why: MUT-1850 left signatures out; an office still sends an engagement letter for signing outside MTB3A.
+- Changed: `POST /v1/clients/{profileId}/signature-requests` (multipart: the PDF and `details`), sent to Makhzan and kept nowhere here; the sealed copy comes back on the request. Documents gain `kind` and `tooLate`, `options` gains `canAskSignature`. Refused for a document to sign: send back, add to papers, and Remind once it is too late. API 1.643.0-mut2688, analytics 2.303.0 (`signature_request_sent`, `_signed`, `_declined`). No migration.
+- Files: server/src/routes/{signature-requests,document-requests,own-document-requests}.ts, makhzan/{client,contract}.ts, document-requests/{records,service,answers,client-side}.ts.
+- Not done: the check when a PDF is picked (`signature-requests/check`, waits for MAKH-87). The screens are MUT-2691 and MUT-2693. `docs.signatures` stays off for every office until MAKH-9 and MAKH-57.
+
+## 2026-12-27 - An office saves document lists and asks many clients at once (MUT-2689, server; ADR-802)
+- Why: an office asks the same documents of many clients at the same time of year, one client at a time today.
+- Changed: `/v1/clients/document-request-lists` (30 an office), `/v1/clients/document-request-batches` with `/check`, the list of batches, one batch and `/retry`. Sent by the background job `document_request_batch`, one client a step, each an ordinary request. API 1.642.0-mut2689, analytics 2.302.0 (`doc_request_batch_sent`). Migration `20261227100000_mut2689_document_request_batches`, additive.
+- Files: server/src/document-requests/{batches,batch-job,asking}.ts, routes/document-request-batches.ts, repositories/{memory,prisma}-document-request-batches.ts.
+- Not done: the screens (MUT-2402); signatures in a batch; scheduled reminders (MAKH-15).
+
+## 2026-12-27 - A client's owners read, hear of and sign what their accountant asks for (MUT-2687, server; ADR-801)
+- Why: a client could answer a document request only from Makhzan's email or a link someone passed on; MTB3A showed them nothing.
+- Changed: `GET /v1/document-requests` and `/{id}` for owners and co-owners of the profile, `POST …/sign-link` to Makhzan's page, `GET …/signed-copy` for the sealed PDF, with push, bell, Home (`accountant.openDocumentRequests`) and Waiting for you. All behind `CLIENT_ANSWERS` (off). Remind reaches a client asked without an email in MTB3A. API 1.641.0-mut2687, analytics 2.301.0, moments 1.23.0. No migration.
+- Files: server/src/document-requests/{client-side,client-news,answers}.ts, routes/own-document-requests.ts, notifications/sources/document-requests.ts, home, waiting, push; the portal's words for the new rows.
+- Not done: sending a file and declining from MTB3A wait for Makhzan's door (MAKH-87). The screens are MUT-2690 and the phone's tickets.
+
+## 2026-12-27 - Issue document: Skip (private sale) is not covered when the drawer opens (MUT-2594)
+- Why: the drawer focuses the client field by itself, and focus opened the suggestions over Skip.
+- Changed: `EntityTypeahead` takes `openOnFocus` (default true); the Issue drawer passes false while it focuses the field itself. A press, typing and Arrow Down still open the list; every other picker is unchanged.
+- Files: src/components/ui/EntityTypeahead.tsx, src/hosted/components/{ClientPicker,IssueDocumentDrawer}.tsx, their tests, qa/specs/portal/issuing.spec.ts.
+
+## 2026-12-27 - Long links in mails wrap on a phone
+- Why: the link printed to copy has a token with no space to wrap at, so the whole mail grew wider than the screen (cut off in Outlook, overlapping text in Proton).
+- Changed: every printed link in the mail layout may break anywhere. No new strings, no API change.
+- Files: server/src/email/{templates/layout.ts,__tests__/link-wrap.test.ts}.
+
+## 2026-12-25 - The month of hours on the accountant's Payroll (MUT-2576 portal, epic MUT-1747, ADR-780, Basel's pick A), off
+- Why: a month Mthool filed reached the accountant's door and no screen showed it.
+- Added: in a client's Payroll, one column per figure (unused ones left out, "Not known" never 0), "No hours yet" for an employee with no filing, and "Not shown to you" for an accountant with a role in the business. A row opens the drawer on Hours: balances, sick dates and the month by day; a day's shifts show on hover, focus and tap. The drawer's header has the month.
+- Added: a payslip older than the hours reads "Hours changed", is not counted as filed and offers Replace payslip; changed figures show what they were.
+- Changed: Waiting's row says the month and how many employees; it and the bell open the client's Payroll on that month. The desk's own count (`month-status`) still counts a payslip older than the hours.
+- Privacy: the hours query is held only while the page shows it (`gcTime` 0); a 404 replaces it and the book is read again.
+- Analytics 2.295.0: `payroll_hours_viewed {employees}`, `payroll_hours_employee_opened`, `payroll_payslip_uploaded.after_hours`. No ids or figures.
+- Files: src/hosted/pages/employees/{ClientPayroll,EmployeeDrawer,EmployeePayslips,EmployeeHours,HoursFigure,PayslipUpload}.tsx, hoursRules.ts, useFigureLabel.ts, src/hosted/data/payrollQueries.ts, pages/waiting/**, notifications/notificationRules.ts, i18n, qa/**.
+
+## 2026-12-25 - The accountant reads a filed month of hours, hears it arrived, finds it in Waiting (MUT-2575 server part, epic MUT-1747, ADR-780), off
+- Why: a month Mthool files was stored and nobody could open it.
+- Added: `GET /v1/clients/{profileId}/payroll/hours?month=`: every employee filed, with the days and their sessions, sick periods, what changed and whether the payslip is older. `hidden` for an accountant with any role in the business; the owner's door has no such route.
+- Added: push and bell kind `payroll_hours_filed` (the client's name and the month), once per person, client and month in 24 hours; a phone gets the bell row with `X-Mutaba3a-Notices: hours`. Waiting source `payroll_hours` on the desk. `payroll_hours` in `/v1/me` for who opens clients' payroll.
+- Audited `payroll.hours.viewed` once per person, client, month and day.
+- API 1.644.0-mut2576. No migration. Analytics 2.304.0 (`payroll_hours_notice_sent {channel}`), moments 1.24.0. Behind `PAYROLL_HOURS`. The portal has the group's name and the bell's sentence only; the screen is MUT-2576.
+- Files: server/src/payroll/hours/{desk,notice,readers,records,schemas,service}.ts, server/src/routes/{payroll,partner-payroll,waiting,notifications,me}.ts, server/src/push/**, server/src/notifications/**, server/src/waiting/**, server/src/repositories/**, src/hosted/{notifications,pages/waiting,i18n}/**.
+
 ## 2026-12-27 - The billing engine serves contract 0.10.0 (MUT-2571, BAR-238)
 - Why: Mthool can't be sold without its ILS 24 minimum and setup fee, and the pilots' grants must move to their businesses before 2027-02-01.
 - Changed: an operator's grant shows on the bill and blocks buying MTB3A twice; the operator can move a grant to one business and undo it (`/engine/v1/people/{uid}/move-plan`, `/engine/v1/orgs/{id}/cover/move`); a planned next line can be cancelled; monthly minimum; setup fees. MTB3A's gates follow a moved grant. The event job waits 15 s for the billing service (was 5) and begins none after a minute. API 1.641.0-mut2571, migration `20261227100000_mut2571_monthly_minimum` (one nullable column).

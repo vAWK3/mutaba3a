@@ -1,5 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, type CreateEmployeeRequest, type EmployeeSummary, type Payslip, type Employee, type PayrollChecklistItem, type PayrollDoor, type UpdateEmployeeRequest } from '../api/client';
+import type { HoursAnswer } from '../pages/employees/hoursRules';
 import { profileKey } from '../session/me';
 import { putToSignedUrl } from './receiptUpload';
 
@@ -17,6 +18,30 @@ export const payslipsKey = (door: PayrollDoor, employeeId: string) => profileKey
 
 export function useEmployees(door: PayrollDoor, enabled = true) {
   return useQuery({ enabled, queryKey: employeesKey(door), queryFn: ({ signal }) => api.payrollEmployees(door, signal) });
+}
+
+const hoursKey = (profileId: string) => profileKey(profileId, 'payroll', 'client', 'hours');
+
+/**
+ * MUT-2576 (ADR-780): the month of hours filed to this accountant. Employees' health data: held only while a page shows
+ * it (`gcTime` 0), asked again on every look (`staleTime` 0). A 404 (access ended, or off) is an answer, not an error:
+ * it replaces what was held, so no figure outlives it.
+ */
+export function usePayrollHours(profileId: string, month: string, enabled: boolean) {
+  return useQuery({
+    enabled,
+    queryKey: [...hoursKey(profileId), month],
+    queryFn: async ({ signal }): Promise<HoursAnswer | { access: 'gone' }> => {
+      try {
+        return await api.payrollHours(profileId, month, signal);
+      } catch (failure) {
+        if (failure instanceof ApiError && failure.status === 404) return { access: 'gone' };
+        throw failure;
+      }
+    },
+    gcTime: 0,
+    staleTime: 0,
+  });
 }
 
 export function useEmployee(door: PayrollDoor, employeeId: string | null) {
@@ -56,6 +81,8 @@ export function useRefetchPayroll(door: PayrollDoor) {
       void queryClient.invalidateQueries({ queryKey: payslipsKey(door, employeeId) });
     }
     void queryClient.invalidateQueries({ queryKey: MONTH_STATUS_KEY });
+    // MUT-2576: a payslip filed or withdrawn changes whether it is older than the hours.
+    if (door.kind === 'client') void queryClient.invalidateQueries({ queryKey: hoursKey(door.profileId) });
   };
 }
 

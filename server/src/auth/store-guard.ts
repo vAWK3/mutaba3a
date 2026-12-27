@@ -1352,7 +1352,7 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-2431 (ADR-780): filed hours. payroll/hours/ runs beneath the guard (the app has no person, and the reader's rule is its
   // own), so every guard refuses every principal: a session of the business, a key, an agent, a share link.
-  payrollHours: { file: 'operator', list: 'operator', untold: 'operator', tell: 'operator', sealedFor: 'operator' },
+  payrollHours: { file: 'operator', list: 'operator', untold: 'operator', tell: 'operator', sealedFor: 'operator', filedTo: 'operator', waiting: 'operator', recordView: 'operator' },
   // MUT-1901 (epic MUT-1884): Form 101. The owner's and the accountant's reads are session only (their doors check payroll
   // access first); the employee's writes (MUT-1902) run beneath the guard with the invitation standing in, so every guard
   // refuses them.
@@ -1664,9 +1664,12 @@ export const STORE_ACCESS: StoreAccess = {
     abandon: 'operator',
     get: 'operator',
     listFor: 'operator',
+    listForClient: 'operator',
+    getForClient: 'operator',
     counts: 'operator',
     findByMakhzanId: 'operator',
     applyReading: 'operator',
+    remindInApp: 'operator',
     filesOf: 'operator',
     claimFile: 'operator',
     storeFile: 'operator',
@@ -1678,6 +1681,24 @@ export const STORE_ACCESS: StoreAccess = {
     pruneEvents: 'operator',
     dropUnsent: 'operator',
     dropOrphans: 'operator',
+  },
+  /** MUT-2689 (ADR-802): an office's lists and batches; the routes check the office and each client, the job the sender. */
+  documentRequestBatches: {
+    listsOf: 'operator',
+    getList: 'operator',
+    createList: 'operator',
+    updateList: 'operator',
+    deleteList: 'operator',
+    create: 'operator',
+    get: 'operator',
+    clientsOf: 'operator',
+    list: 'operator',
+    nextWaiting: 'operator',
+    settle: 'operator',
+    hold: 'operator',
+    again: 'operator',
+    requestsOf: 'operator',
+    openRequests: 'operator',
   },
   quoteLinks: {
     create: { write: 'issuing' },

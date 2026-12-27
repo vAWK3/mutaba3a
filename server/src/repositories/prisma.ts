@@ -105,6 +105,7 @@ import { prismaRecordsExport } from './prisma-records-export.js';
 import { prismaScans, RESCAN_AFTER_COPY } from './prisma-scans.js';
 import { prismaBusinessPapers } from './prisma-business-papers.js';
 import { prismaDocumentRequests } from './prisma-document-requests.js';
+import { prismaDocumentRequestBatches } from './prisma-document-request-batches.js';
 import { prismaRepeatSchedules, recordRepeatIssueTx } from './prisma-repeat.js';
 import { prismaQuoteDrafts } from './prisma-quote-drafts.js';
 import { PURGE_PROFILE_TABLES, PURGE_UNKEYED_USER_COLUMNS, PURGE_USER_COLUMNS, RETAINED_ISSUING_DOCUMENT_TABLES, RETAINED_ISSUING_PROFILE_TABLES, RETAINED_ISSUING_TABLES } from './prisma-purge-tables.js';
@@ -5162,6 +5163,7 @@ export class PrismaLedgerStore implements LedgerStore {
     record: async ({ userId, profileId, kind, eventKey, subjectRef, at, replace }) => {
       const { count } = await this.prisma.notificationEvent.createMany({ data: [{ userId, profileId, kind, eventKey, subjectRef, createdAt: at }], skipDuplicates: true });
       if (count === 0 && replace) await this.prisma.notificationEvent.updateMany({ where: { userId, eventKey }, data: { subjectRef, readAt: null } });
+      return count > 0;
     },
     recentOf: async (userId, since, limit) => {
       const rows = await this.prisma.notificationEvent.findMany({ where: { userId, kind: { not: 'request' }, createdAt: { gt: since } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit });
@@ -8127,6 +8129,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly businessPapers = prismaBusinessPapers(() => this.prisma);
   /** MUT-2398: document requests through Makhzan. */
   readonly documentRequests = prismaDocumentRequests(() => this.prisma);
+  readonly documentRequestBatches = prismaDocumentRequestBatches(() => this.prisma);
   /** MUT-2323: collection files' decisions and their evidence. */
   readonly collectionCases = prismaCollectionCases(() => this.prisma);
   readonly caseEvidence = prismaCaseEvidence(() => this.prisma);

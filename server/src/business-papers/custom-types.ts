@@ -49,13 +49,13 @@ export const sameTypeName = (a: string, b: string): boolean => a.normalize('NFC'
 
 /**
  * Whether Makhzan is on for the business that asks: its app is connected to that profile and `docs.requests` is switched
- * on (MUT-1843, by the operator). An accountant with no business of their own has neither.
+ * on (MUT-1843, by the operator); MUT-2688: `docs.signatures` for documents to sign, apart from it. An accountant with no business of their own has neither.
  */
-export async function makhzanOn(store: Pick<LedgerStore, 'integrations' | 'entitlements'>, organizationId: string, now: Date): Promise<boolean> {
+export async function makhzanOn(store: Pick<LedgerStore, 'integrations' | 'entitlements'>, organizationId: string, now: Date, key: 'docs.requests' | 'docs.signatures' = 'docs.requests'): Promise<boolean> {
   const connection = await store.integrations.findByOrganizationAndProvider(organizationId, 'DOCS');
   if (connection?.status !== 'CONNECTED') return false;
   const rows = await store.entitlements.liveRows(organizationId);
-  return rows.some((r) => r.key === 'docs.requests' && r.revokedAt === null && r.startsAt <= now && (r.endsAt === null || r.endsAt > now));
+  return rows.some((r) => r.key === key && r.revokedAt === null && r.startsAt <= now && (r.endsAt === null || r.endsAt > now));
 }
 
 /**

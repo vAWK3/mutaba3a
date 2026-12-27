@@ -29,6 +29,10 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+    "dates": {
+      "added": "נוסף {date}",
+      "due": "לתשלום עד {date}"
+    },
     "moneyIn": {
       "title": "כסף שנכנס",
       "add": "הוספה",
@@ -9705,6 +9709,33 @@
         "confirm": "אישור",
         "later": "אחר כך"
       },
+      "hours": {
+        "part": "שעות עבודה",
+        "figure": {
+          "days": "ימי עבודה",
+          "hours": "שעות",
+          "overtime": "נוספות {rate}",
+          "restDay": "יום מנוחה",
+          "vacation": "חופשה",
+          "sick": "מחלה",
+          "unpaid": "חופשה ללא תשלום",
+          "other": "היעדרות אחרת",
+          "holidays": "ימי חג בתשלום"
+        },
+        "left": "יתרה {n}",
+        "balanceNotKnown": "יתרה לא ידועה",
+        "sickDates": "תאריכי מחלה",
+        "continues": "נמשכת",
+        "byDay": "לפי יום",
+        "notKnown": "לא ידוע",
+        "changed": "השעות עודכנו",
+        "was": "קודם {value}",
+        "replace": "החלפת תלוש שכר",
+        "none": "טרם התקבלו שעות",
+        "hidden": "לא מוצג לך",
+        "autoClosed": "נסגרה אוטומטית",
+        "sickDay": "מחלה"
+      },
       "payroll": {
         "tab": "שכר",
         "month": "חודש",
@@ -10316,6 +10347,9 @@
         "expense_returned": "ההוצאה הוחזרה לתיקון",
         "member_joined": "מישהו הצטרף אל {client}",
         "period_taken": "התקבל אצל רואה החשבון",
+        "document_request": "בקשת מסמכים מאת {accountant}",
+        "document_sent_back": "נדרש מסמך מחדש: {accountant}",
+        "payroll_hours_filed": "{client}: התקבלו שעות העבודה לחודש {month}",
         "invoices_arrived": {
           "one": "התקבלה חשבונית",
           "two": "התקבלו {count} חשבוניות",
@@ -11087,6 +11121,7 @@
         "sent_back": "הוחזרו אליך",
         "cheque_intake": "שיקים לאישור",
         "accountant_request": "בקשות חיבור",
+        "document_request": "בקשות מסמכים",
         "vat_period": "תקופת מע״מ",
         "quote_changes_asked": "הצעות מחיר שהתבקשו בהן שינויים",
         "quote_accepted": "הצעות מחיר שאושרו",
@@ -11095,7 +11130,14 @@
         "inquiry": "שאלות",
         "vat_ready": "הכול התקבל",
         "vat_missing": "קבלות חסרות",
-        "client_invite": "טרם התחבר"
+        "client_invite": "טרם התחבר",
+        "payroll_hours": "שעות הממתינות לתלושי שכר"
+      },
+      "hoursLine": {
+        "one": "שעות {month} · עובד אחד",
+        "two": "שעות {month} · 2 עובדים",
+        "many": "שעות {month} · {count} עובדים",
+        "other": "שעות {month} · {count} עובדים"
       },
       "nothing": "אין דבר לטיפולך.",
       "allDone": "אין כאן כלום. הכול בוצע.",
@@ -11103,6 +11145,8 @@
       "next": "הבא",
       "offline": "אין חיבור. נכון ל-{time}.",
       "missing": "חסר: {count}",
+      "documentsFor": "בקשת מסמכים מאת {office}",
+      "toSign": "מסמך לחתימה מאת {office}",
       "edit": "עריכה",
       "deleted": "נמחק.",
       "undo": "ביטול"

@@ -1492,6 +1492,13 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
         dynamic "env" {
+          for_each = var.client_answers ? { CLIENT_ANSWERS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
           for_each = var.approval_notices ? { APPROVAL_NOTICES = "true" } : {}
           content {
             name  = env.key

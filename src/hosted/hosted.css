@@ -3624,6 +3624,55 @@ div.hp-msg-row-main { cursor: default; }
 .hp-emp-month { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .hp-emp-month .btn:last-child { margin-inline-start: auto; }
 .hp-emp-cell { display: inline-flex; align-items: center; gap: var(--space-2); }
+/* MUT-2576: the month of hours (ADR-780). One table: the name stays in view while the figures scroll, the payslip stays at
+   the end. A person can copy it into a spreadsheet, so a value is one selectable line and "was" is left out of the copy. */
+.hp-hours-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; unicode-bidi: isolate; }
+.hp-hours-was, .hp-hours-left { display: block; font-size: var(--text-micro); color: var(--muted); }
+.hp-hours-was { display: inline-block; width: 100%; -webkit-user-select: none; user-select: none; }
+/* The wide table scrolls inside its card instead of widening the page */
+.hp-emp-payroll { grid-template-columns: minmax(0, 1fr); }
+.hp-payroll-hours .table th { white-space: normal; vertical-align: bottom; }
+.hp-payroll-hours .table :is(th, td) { padding-inline: var(--space-2); }
+.hp-hours-none { display: inline-block; width: 6em; }
+@media (max-width: 760px) { .hp-hours-none { width: auto; } }
+/* The payslip's status is not one of the figures: copying the table leaves it, so a row stays one line */
+.hp-payroll-hours .table td.hp-sticky-end { -webkit-user-select: none; user-select: none; }
+.hp-payroll-hours .row-link { -webkit-user-select: text; user-select: text; text-align: start; }
+.hp-hours-label { display: none; }
+@media (min-width: 761px) {
+  .hp-payroll-hours .hp-emp-cell { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+  .hp-payroll-hours .hp-payroll-name { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--surface); border-inline-end: 1px solid var(--border); }
+}
+@media (max-width: 760px) {
+  .hp-hours-label { display: inline; }
+  .hp-stack .hp-hours-was { display: inline; margin-inline-start: var(--space-1); }
+}
+.hp-hours { display: grid; gap: var(--space-4); }
+.hp-hours > section { min-width: 0; }
+.hp-hours-changed { justify-self: start; margin: 0; }
+.hp-hours-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: var(--space-2); margin: 0; }
+.hp-hours-facts > div { background: var(--surface); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.hp-hours-facts dt { font-size: var(--text-micro); color: var(--muted); }
+.hp-hours-facts dd { margin: 0; font-size: var(--text-body); }
+.hp-hours-title { font-size: var(--text-label); font-weight: var(--weight-bold); margin: 0 0 var(--space-2); }
+.hp-hours-sick { list-style: none; margin: 0; padding: 0; }
+.hp-hours-days { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 2px; }
+.hp-hours-days th { font-size: var(--text-micro); font-weight: var(--weight-medium); color: var(--muted); text-align: center; }
+.hp-hours-days td { height: 56px; padding-block: var(--space-1); padding-inline: 0; vertical-align: top; text-align: center; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); font-size: var(--text-micro); }
+.hp-hours-days td.hp-hours-void { border-color: transparent; background: none; }
+.hp-hours-days td[data-sick] { background: var(--warning-subtle); color: var(--warning); }
+.hp-hours-date, .hp-hours-ill { display: block; }
+.hp-hours-date { color: var(--muted); }
+.hp-hours-days td[data-sick] .hp-hours-date { color: inherit; }
+.hp-hours-day { position: relative; display: block; }
+.hp-hours-day-button { display: block; width: 100%; min-height: 28px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+/* The padding bridges the gap, so the pointer can move onto the times without losing them */
+.hp-hours-tip { position: absolute; top: 100%; inset-inline-start: 0; z-index: 5; width: max-content; max-width: 190px; padding-block: var(--space-1); text-align: start; }
+.hp-hours-tip[data-end] { inset-inline: auto 0; }
+.hp-hours-tip[data-above] { top: auto; bottom: 100%; }
+.hp-hours-tip-body { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); background: var(--bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-3); font-size: var(--text-label); }
+.hp-hours-shift { display: block; }
+.hp-hours-auto { display: block; font-size: var(--text-micro); color: var(--warning); }
 .hp-desk-payslips { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .hp-desk-payslips[data-complete] { color: var(--success); }
 

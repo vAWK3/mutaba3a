@@ -13,6 +13,8 @@ export const PUSH_SOUND: Readonly<Record<PushKind, boolean>> = {
   support_alert: true,
   accountant_request: true,
   receipts_asked: true,
+  document_request: true,
+  document_sent_back: true,
   approvals_waiting: true,
   expense_decided: true,
   /** The operator's check, so it also checks the sound. */
@@ -35,6 +37,7 @@ export const PUSH_SOUND: Readonly<Record<PushKind, boolean>> = {
   quote_changes_asked: false,
   member_joined: false,
   period_taken: false,
+  payroll_hours_filed: false,
   invoices_arrived: false,
 };
 

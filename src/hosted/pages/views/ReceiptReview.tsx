@@ -57,6 +57,7 @@ import { trackChequesSaved } from '../../components/cheques/chequeAnalytics';
 import { useChequesOn } from '../../data/chequeQueries';
 import { SaveFailedBanner } from '../../support/SaveFailedBanner';
 import { useSaveFailure } from '../../support/saveFailure';
+import { AddedLine } from '../../components/AddedLine';
 
 /**
  * One receipt's review page (MUT-260 D1, layout B): the original large on one side, the expense form on the other
@@ -719,26 +720,30 @@ function FiledOnExpense({ profile, receipt }: { profile: HostedProfile; receipt:
     <div className="hp-receipt-filed">
       <h2 className="hp-receipt-filed-title">{t('hosted.receipts.review.onExpense')}</h2>
       {shown ? (
-        <dl className="hp-receipt-filed-facts">
-          {(shown.vendor || shown.title) && (
+        <>
+          <dl className="hp-receipt-filed-facts">
+            {(shown.vendor || shown.title) && (
+              <div>
+                <dt>{t(shown.vendor ? 'hosted.expenses.drawer.vendor' : 'hosted.expenses.drawer.title')}</dt>
+                <dd>
+                  <bdi>{shown.vendor ?? shown.title}</bdi>
+                </dd>
+              </div>
+            )}
             <div>
-              <dt>{t(shown.vendor ? 'hosted.expenses.drawer.vendor' : 'hosted.expenses.drawer.title')}</dt>
+              <dt>{t('hosted.expenses.drawer.amount')}</dt>
               <dd>
-                <bdi>{shown.vendor ?? shown.title}</bdi>
+                <DecimalAmount value={shown.amount} currency={shown.currency} />
               </dd>
             </div>
-          )}
-          <div>
-            <dt>{t('hosted.expenses.drawer.amount')}</dt>
-            <dd>
-              <DecimalAmount value={shown.amount} currency={shown.currency} />
-            </dd>
-          </div>
-          <div>
-            <dt>{t('hosted.expenses.drawer.date')}</dt>
-            <dd>{formatDay(shown.occurredOn, language)}</dd>
-          </div>
-        </dl>
+            <div>
+              <dt>{t('hosted.expenses.drawer.date')}</dt>
+              <dd>{formatDay(shown.occurredOn, language)}</dd>
+            </div>
+          </dl>
+          {/* The day the document itself entered the app. */}
+          <AddedLine at={receipt.createdAt} date={shown.occurredOn} timeZone={profile.timezone} />
+        </>
       ) : (
         fetched.isLoading && (
           <div className="loading loading--section">

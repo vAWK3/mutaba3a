@@ -2,6 +2,7 @@ import { billOutstanding } from '../bills/state.js';
 import { DEFAULT_BOOKS_CHECK_WINDOW, filterByWindow } from '../books-check/window.js';
 import { ownerInviteStateOf } from '../co-owner-invites.js';
 import { addDays } from '../dates.js';
+import { isClientsToDo, lastNewsAt, toSign } from '../document-requests/client-side.js';
 import { mayApprove } from '../expenses/approval.js';
 import { DUE_SOON_DAYS, monthNotClosed, pickHomePeriod } from '../home/rules.js';
 import { customerNames } from '../home/sources/issuing.js';
@@ -138,6 +139,17 @@ const budget: WaitingSource<Ctx> = {
     const rows = (await ctx.store.budgets.list(ctx.organization.id)).filter((b) => b.status === 'DRAFT' && b.preparedByUserId !== null && b.preparedByUserId !== ctx.userId);
     const by = await Promise.all(rows.map((b) => ctx.store.users.getById(b.preparedByUserId!)));
     return found(rows.map((b, n) => item({ id: `budget:${b.id}`, action: 'OPEN', opens: { kind: 'BUDGET', id: b.id, params: { year: String(b.fiscalYear) } }, party: by[n]?.displayName ?? null, at: b.createdAt.toISOString() })));
+  },
+};
+
+/** MUT-2687: what an accountant's office asks the owners for, on a business or a person's own profile. */
+const documentRequest: WaitingSource<Ctx> = {
+  id: 'document_request',
+  filter: 'DOCUMENTS',
+  open: (ctx) => ctx.owner && Boolean(ctx.clientRequests),
+  async find(ctx) {
+    const rows = await ctx.clientRequests!(ctx.organization.id, ctx.now);
+    return found(rows.map(({ row, officeName }) => item({ id: `document_request:${row.id}`, action: 'OPEN', opens: { kind: 'DOCUMENT_REQUEST', id: row.id, params: { kind: toSign(row) ? 'SIGN' : 'UPLOAD' } }, party: officeName, dueOn: row.dueOn, at: lastNewsAt(row).toISOString(), count: row.snapshot.items.filter(isClientsToDo).length })));
   },
 };
 
@@ -290,7 +302,7 @@ const threads = (id: 'conversation' | 'inquiry', kind: 'accountant' | 'document_
 export const PROFILE_WAITING_SOURCES: readonly WaitingSource<Ctx>[] = [
   review, invoiceCopies, sentBack, chequeIntake, form101, booksCheck,
   expenseApproval, handover, accountantRequest, budget,
-  vatPeriod, periodRequest, dueEntries('to_issue', 'ISSUE'), dueEntries('to_attach', 'ATTACH'), quoteChangesAsked, quoteAccepted, needsReceipt, monthOpen,
+  documentRequest, vatPeriod, periodRequest, dueEntries('to_issue', 'ISSUE'), dueEntries('to_attach', 'ATTACH'), quoteChangesAsked, quoteAccepted, needsReceipt, monthOpen,
   bill, cheques('cheque_out', 'ISSUED'), cheques('cheque_in', 'RECEIVED'),
   threads('conversation', 'accountant'), threads('inquiry', 'document_inquiry'),
 ];

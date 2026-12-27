@@ -171,10 +171,16 @@ function checkedActionHref(href: string): string {
 /** An origin from config, without any path or trailing slash. */
 const originOf = (value: string): string => new URL(checkedHref(value)).origin;
 
+/**
+ * A printed link: its token has no space to wrap at, so without this the mail grows wider than the phone.
+ * `word-break`, which Outlook's Word engine also honours, on a span: some clients drop attributes from `<bdi>`.
+ */
+const printedUrl = (href: string) => `<span style="word-break:break-all;"><bdi dir="ltr">${escapeHtml(href)}</bdi></span>`;
+
 function inlineHtml(part: Inline): string {
   if (typeof part === 'string') return escapeHtml(part);
   if ('ltr' in part) {
-    const value = `<bdi dir="ltr">${escapeHtml(part.ltr)}</bdi>`;
+    const value = part.ltr === part.href ? printedUrl(part.ltr) : `<bdi dir="ltr">${escapeHtml(part.ltr)}</bdi>`;
     return part.href ? `<a href="${escapeHtml(checkedHref(part.href))}" style="color:${LINK};">${value}</a>` : value;
   }
   return `<a href="mailto:${escapeHtml(part.mailto)}" style="color:${LINK};"><bdi dir="ltr">${escapeHtml(part.mailto)}</bdi></a>`;
@@ -248,7 +254,7 @@ function stepsBlock(steps: NonNullable<MailBody['steps']>, locale: UserLocale, a
     const lead = step.button
       ? `<div style="margin:0 0 6px;"><span style="font-weight:700;color:${SECONDARY_INK};">${index + 1}</span></div>${buttonHtml(step.label, href)}`
       : `<span style="font-weight:700;color:${SECONDARY_INK};">${index + 1}</span>&nbsp; <a href="${escapeHtml(href)}" style="color:${LINK};font-weight:700;">${escapeHtml(step.label)}</a>`;
-    return `<tr><td width="56" valign="top" style="width:56px;padding:0 0 18px;">${picture}</td><td valign="top" style="padding:0 0 18px;font-size:16px;line-height:1.5;">${lead}<br><span style="font-size:12px;color:${SECONDARY_INK};"><bdi dir="ltr">${escapeHtml(href)}</bdi></span></td></tr>`;
+    return `<tr><td width="56" valign="top" style="width:56px;padding:0 0 18px;">${picture}</td><td valign="top" style="padding:0 0 18px;font-size:16px;line-height:1.5;">${lead}<br><span style="font-size:12px;color:${SECONDARY_INK};">${printedUrl(href)}</span></td></tr>`;
   };
   return `<table data-steps role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 8px;">${steps.map(row).join('')}</table>`;
 }
@@ -310,7 +316,7 @@ function section(entry: NonNullable<MailBody['sections']>[number], look: Look | 
     `<h2 data-section style="margin:8px 0 8px;font-size:18px;line-height:1.4;font-weight:700;color:${INK};"><bdi>${escapeHtml(entry.title)}</bdi></h2>`,
     details(entry.rows, look, align).replace('margin:4px 0 24px;', 'margin:4px 0 8px;'),
     // As every link in a mail, also shown to copy (the profile's id makes it long, so small and quiet).
-    ...(link ? [`<p style="margin:0 0 24px;font-size:15px;"><a href="${escapeHtml(link.href)}" style="color:${LINK};font-weight:700;">${escapeHtml(link.label)}</a><br><span style="font-size:12px;color:${SECONDARY_INK};"><bdi dir="ltr">${escapeHtml(link.href)}</bdi></span></p>`] : []),
+    ...(link ? [`<p style="margin:0 0 24px;font-size:15px;"><a href="${escapeHtml(link.href)}" style="color:${LINK};font-weight:700;">${escapeHtml(link.label)}</a><br><span style="font-size:12px;color:${SECONDARY_INK};">${printedUrl(link.href)}</span></p>`] : []),
   ].join('');
 }
 
@@ -326,7 +332,7 @@ function footer(locale: UserLocale, frame: MailFrame, { optOut, sender, plainFoo
     ...(service ? [`<p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:${SECONDARY_INK};">${service}</p>`] : []),
     ...(sender ? [`<p data-sender style="margin:0 0 8px;font-size:13px;line-height:1.6;color:${SECONDARY_INK};">${escapeHtml(sender)}</p>`] : []),
     ...(optOut
-      ? [`<p data-opt-out style="margin:0 0 8px;font-size:13px;line-height:1.6;color:${SECONDARY_INK};">${escapeHtml(optOut.text)} <a href="${escapeHtml(checkedHref(optOut.href))}" style="color:${LINK};">${escapeHtml(optOut.label)}</a> ${escapeHtml(optOut.after)}<br><bdi dir="ltr">${escapeHtml(checkedHref(optOut.href))}</bdi></p>`]
+      ? [`<p data-opt-out style="margin:0 0 8px;font-size:13px;line-height:1.6;color:${SECONDARY_INK};">${escapeHtml(optOut.text)} <a href="${escapeHtml(checkedHref(optOut.href))}" style="color:${LINK};">${escapeHtml(optOut.label)}</a> ${escapeHtml(optOut.after)}<br>${printedUrl(checkedHref(optOut.href))}</p>`]
       : []),
     ...(privacy ? [`<p style="margin:0;font-size:13px;line-height:1.6;"><a href="${escapeHtml(privacy)}" style="color:${LINK};">${escapeHtml(PRIVACY[locale])}</a></p>`] : []),
     '</td></tr>',
@@ -376,10 +382,10 @@ export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look
       ? [
           `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 16px;"><tr><td align="center" bgcolor="${LINK}" style="background:${LINK};border-radius:10px;"><a href="${escapeHtml(action.href)}" style="display:inline-block;padding:14px 28px;font-size:16px;line-height:20px;font-weight:700;color:${ON_LINK};text-decoration:none;">${escapeHtml(action.label)}</a></td></tr></table>`,
           // A mailto button has no link to copy: its address is printed in the text above it.
-          ...(action.href.startsWith('mailto:') ? [] : [`<p style="margin:0 0 16px;font-size:14px;color:${SECONDARY_INK};">${escapeHtml(COPY_HINT[locale])}<br><bdi dir="ltr">${escapeHtml(action.href)}</bdi></p>`]),
+          ...(action.href.startsWith('mailto:') ? [] : [`<p style="margin:0 0 16px;font-size:14px;color:${SECONDARY_INK};">${escapeHtml(COPY_HINT[locale])}<br>${printedUrl(action.href)}</p>`]),
         ]
       : []),
-    ...secondary.map((link) => `<p style="margin:0 0 16px;font-size:14px;color:${SECONDARY_INK};"><a href="${escapeHtml(link.href)}" style="color:${LINK};">${escapeHtml(link.label)}</a><br><bdi dir="ltr">${escapeHtml(link.href)}</bdi></p>`),
+    ...secondary.map((link) => `<p style="margin:0 0 16px;font-size:14px;color:${SECONDARY_INK};"><a href="${escapeHtml(link.href)}" style="color:${LINK};">${escapeHtml(link.label)}</a><br>${printedUrl(link.href)}</p>`),
     ...(body.steps && body.steps.length > 0 ? [stepsBlock(body.steps, locale, artOrigin)] : []),
     ...(body.apps && body.apps.stores.length > 0 ? [appsBlock(body.apps, artOrigin)] : []),
     ...(body.signoff ? [`<p style="margin:8px 0 4px;color:${INK};">${escapeHtml(body.signoff.text)}</p><p style="margin:0 0 8px;font-weight:700;color:${INK};">${escapeHtml(body.signoff.signed)}</p>`] : []),

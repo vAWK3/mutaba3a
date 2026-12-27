@@ -60,6 +60,18 @@ export interface SealedHoursRecord {
   version: number;
   figuresAt: Date;
   figuresSealed: string;
+  /** When the live payslip was filed; null when there is none or its file failed the scan (a scan still running counts). */
+  payslipAt: Date | null;
+}
+
+/** MUT-2575: a month's employees filed to one access that still wait for a payslip. */
+export interface HoursWaitingRecord {
+  organizationId: string;
+  month: string;
+  grantId: string;
+  employees: number;
+  /** When the first of them arrived. */
+  since: Date;
 }
 
 export interface PayrollHoursRepository {
@@ -75,7 +87,13 @@ export interface PayrollHoursRepository {
   /** One transaction: compares again, raises `stateVersion` and records the event. False: nothing to tell, or not connected. */
   tell(input: { filingId: string; scanning: boolean; at: Date }): Promise<boolean>;
   /** The month's sealed figures filed to this access. */
-  sealedFor(organizationId: string, month: string, grantId: string): Promise<SealedHoursRecord[]>;
+  sealedFor(organizationId: string, month: string, grantId: string, scanning: boolean): Promise<SealedHoursRecord[]>;
+  /** MUT-2575: the accesses a month is filed to now, deleted employees left out. */
+  filedTo(organizationId: string, month: string): Promise<string[]>;
+  /** MUT-2575: across these businesses, each month and access with an employee whose payslip is missing or older than their hours. One grouped read; nothing sealed. */
+  waiting(input: { organizationIds: readonly string[]; scanning: boolean }): Promise<HoursWaitingRecord[]>;
+  /** MUT-2575: stores the audit row unless this person already read this month since `dayStart`; true when it was stored. */
+  recordView(input: { organizationId: string; month: string; userId: string; dayStart: Date; at: Date; audit: AuditEventInput }): Promise<boolean>;
 }
 
 /**

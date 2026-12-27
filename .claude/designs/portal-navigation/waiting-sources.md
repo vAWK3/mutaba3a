@@ -31,6 +31,7 @@ Filters are the phone's (MUT-2515): Check, Approve, Documents, Pay, Messages, Ne
 | 17b | Quotes whose customer asked for changes, until a new round, a yes or closing (`quote_changes_asked`, MUT-2572) | Documents | Answer | Whoever may issue, quotes and acceptance on | New |
 | 18 | Accepted quotes with no invoice (`quote_accepted`) | Documents | Invoice | Whoever may issue, quotes and acceptance on | Missing |
 | 19 | Expenses that need a receipt (`needs_receipt`) | Documents | Attach | Business, not a submitter | Missing |
+| 19b | What an accountant's office asks the owner to send or sign (`document_request`, MUT-2687, `CLIENT_ANSWERS`) | Documents | Open | Owner and co-owner, on a business or their Personal | New |
 | 20 | VAT period to send (`vat_period`) | Documents | Open | Owner and co-owner | Missing |
 | 21 | What the accountant asked for (`period_request`) | Documents | Open | Owner and co-owner | Missing |
 | 22 | A month not closed (`month_not_closed`) | Documents | Open | Owner, co-owner, bookkeeper of a firm | Missing |
@@ -53,6 +54,7 @@ the plan and a client that office staff don't manage are never read, shown or co
 | D3 | VAT periods past their day with records missing (`vat_missing`) | VAT | Ask | Missing |
 | D4 | Invoices held by the Tax Authority (`allocation_hold`) | Documents | Decide | Missing |
 | D5 | Form 101s to check (`form_101`) | Check | Check | Missing |
+| D7 | A client's month of hours with an employee who has no payslip, or one older than the hours (`payroll_hours`, MUT-2575). One row per client and month, counting employees; only for who may read those hours (ADR-780 d2), behind `PAYROLL_HOURS` | Documents | Open the client's Payroll on that month | New |
 | D6 | Invited clients who have not signed in (`client_invite`) | Clients | Resend link | Missing |
 
 Confirming a VAT period inside the client's book is MUT-2543; D2 opens today's period drawer.

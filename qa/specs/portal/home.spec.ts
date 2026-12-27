@@ -45,14 +45,14 @@ function world(seed: Partial<FakeApiSeed> = {}) {
 
 const addLane = (page: Page) => page.getByRole('region', { name: 'Add' });
 const toReview = (page: Page) => page.getByRole('region', { name: 'To review' });
-const overdue = (page: Page) => page.getByRole('region', { name: 'Customers overdue' });
+const overdue = (page: Page) => page.getByRole('region', { name: 'Customers who are late' });
 
 test('signed in, the portal opens on home: an Add lane beside what is waiting, and no totals', { tag: '@portal.home.waiting' }, async ({ page, step }) => {
   // MUT-2145: a business's Home is the actions, Needs you and the recent lists.
   const api = world({ home: {} });
   const nav = page.getByRole('navigation', { name: 'Sections' });
   const needsYou = page.getByRole('region', { name: 'Needs you' });
-  const overdueLine = needsYou.getByRole('link', { name: /^Customers overdue/ });
+  const overdueLine = needsYou.getByRole('link', { name: /^Customers who are late/ });
 
   await step('Sign in and open the portal at /', async () => {
     await api.open(page, '/');
@@ -80,7 +80,7 @@ test('signed in, the portal opens on home: an Add lane beside what is waiting, a
   });
 
   await step('Needs you: how many customers are overdue', async () => {
-    await expect(overdueLine).toContainText('2 customers overdue');
+    await expect(overdueLine).toContainText('2 late customers');
     await expect(needsYou.getByRole('button', { name: /Remind/ })).toHaveCount(0);
   });
 
@@ -89,7 +89,7 @@ test('signed in, the portal opens on home: an Add lane beside what is waiting, a
     await expect(page.getByRole('main')).not.toContainText('2,400');
   });
 
-  await step('Open Customers overdue: Income on what is late, then come back with Home', async () => {
+  await step('Open Customers who are late: Income on what is late, then come back with Home', async () => {
     await overdueLine.click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?view=owed&late=true$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();

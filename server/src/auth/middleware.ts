@@ -1,3 +1,4 @@
+import type { HoursDesk } from '../payroll/hours/desk.js';
 import type { ServerEvents } from '../analytics/server-events.js';
 import type { ApprovalNotices } from '../expenses/approval-notices.js';
 import { ledgerPrincipalRefusal } from '../general-ledger/access.js';
@@ -31,6 +32,7 @@ import { authenticatePartnerDevice, type DeviceIdentity } from '../platform/devi
 import { isPartnerDeviceToken } from '../platform/devices/token.js';
 import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, sessionCookieName, sessionDigest } from './sessions.js';
 import { accountantStoreGuard, deviceStoreGuard, principalStoreGuard, unguarded, type OfficeWrite, type StoreGuard } from './store-guard.js';
+import type { OpenRequestsReader } from '../document-requests/client-side.js';
 import { withOwnerTeamAccessOne } from '../firm.js';
 import { firmRoleOf, roleNotPermitted, type FirmRole } from './firm-roles.js';
 import { ACCOUNTANT_NOTE_ROUTES, ACCOUNTANT_READ_POSTS, ACCOUNTANT_WRITE_ROUTES, accountantMayRead, accountantMayWrite, accountantReadOnly, accountantScopes, domainOfScope, firmRecordsRefusal, firmRecordsWriteAllowed, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
@@ -157,6 +159,8 @@ export type AppEnv = {
     ownerInvites: boolean;
     /** MUT-992 (app-shell.ts, from PAYROLL): whether /v1/me names `payroll` in features for an owner or an accountant. */
     payroll: boolean;
+    /** MUT-2575 (app-shell.ts, from PAYROLL_HOURS): which filed months a person may open; null while it is off. */
+    payrollHoursDesk: HoursDesk | null;
     /** MUT-1901 (app-shell.ts, from FORM_101): whether /v1/me names `form_101` beside `payroll`. */
     form101: boolean;
     /** MUT-1903 (app-shell.ts, from FORM_101_SIGNER=inApp): /v1/me names `form_101_sign_in_app`. */
@@ -249,6 +253,8 @@ export type AppEnv = {
     phoneNav: boolean;
     /** MUT-2525 (app.ts, APPROVAL_NOTICES, ADR-767): the approval notices; a no-op while off. */
     approvalNotices: ApprovalNotices;
+    /** MUT-2687 (app.ts, CLIENT_ANSWERS): the open document requests of a profile, for its owners' Home, Waiting for you and bell; unset while off. */
+    clientRequests?: OpenRequestsReader;
     /** MUT-2525 (app-shell.ts): /v1/me names `approval_notices`. */
     approvalNoticesOn: boolean;
     /** MUT-2006 (app-shell.ts, from CUSTOMER_REMINDERS): `customer_reminders` in /v1/me; its routes answer 404 while off. */

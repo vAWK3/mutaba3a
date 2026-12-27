@@ -119,7 +119,7 @@ describe('the Bills list (S1)', () => {
   it('filters by Overdue and Paid', async () => {
     const { user, api } = portal(BILLS);
     await screen.findByText('No bills yet');
-    await user.click(screen.getByRole('tab', { name: 'Overdue' }));
+    await user.click(screen.getByRole('tab', { name: 'Late' }));
     await waitFor(() => expect(lastCall(api, 'GET /v1/bills')?.url.searchParams.get('overdue')).toBe('true'));
     await user.click(screen.getByRole('tab', { name: 'Paid' }));
     await waitFor(() => expect(lastCall(api, 'GET /v1/bills')?.url.searchParams.get('status')).toBe('SETTLED'));
@@ -550,7 +550,7 @@ describe('MUT-309 art and motion (Claude Design, 2026-11-29)', () => {
   it('a filter with nothing in it has no art', async () => {
     const { user } = portal(BILLS);
     await screen.findByText('No bills yet');
-    await user.click(screen.getByRole('tab', { name: 'Overdue' }));
+    await user.click(screen.getByRole('tab', { name: 'Late' }));
     await waitFor(() => expect(screen.queryByText('No bills yet')).not.toBeInTheDocument());
     expect(document.querySelector('[data-scene="bills-empty"]')).toBeNull();
   });

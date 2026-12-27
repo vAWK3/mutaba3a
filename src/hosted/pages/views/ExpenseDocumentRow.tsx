@@ -7,8 +7,8 @@ import { documentTitle, type DocumentRow } from '../expenses/expenseDocumentRows
 import './expenseDocuments.css';
 
 /**
- * MUT-2070 (layout C): one supplier document. Desktop is a grid: Document · Supplier (What for under it) · Date · State ·
- * Deductible VAT · Amount; a narrow window folds it into two lines (document and amount, then supplier and state). The state
+ * MUT-2070 (layout C): one supplier document. Desktop is a grid: Document · Supplier (What for under it) · Date · Due (MUT-1793) ·
+ * State · Deductible VAT · Amount; a narrow list folds it: document and amount, supplier and state, then the one date that matters. The state
  * is a quiet word, or the Overdue chip when overdue, never both. Deductible VAT is the figure or a dash, and the column is
  * absent for an exempt dealer. Amounts sit in `<bdi>` (DecimalAmount) so they read the same in right-to-left.
  */
@@ -69,6 +69,7 @@ export function ExpenseDocumentRow({ row, showVat, onOpen }: ExpenseDocumentRowP
           )}
         </span>
         <span className="hp-xdoc-date">{formatDay(row.date, language)}</span>
+        <span className="hp-xdoc-due">{row.due && formatDay(row.due, language)}</span>
         <span className="hp-xdoc-statecell">{state}</span>
         {showVat && (
           <span className="hp-xdoc-vat" data-testid="expense-document-vat">
@@ -76,18 +77,20 @@ export function ExpenseDocumentRow({ row, showVat, onOpen }: ExpenseDocumentRowP
           </span>
         )}
         <span className="hp-xdoc-amount">{amount}</span>
+        <span className="hp-doc-narrow-date">{row.due && row.state !== 'PAID' ? t('hosted.dates.due', { date: formatDay(row.due, language) }) : formatDay(row.date, language)}</span>
       </button>
     </li>
   );
 }
 
-export function ExpenseDocumentsHead({ showVat, dueLabel }: { showVat: boolean; dueLabel: boolean }) {
+export function ExpenseDocumentsHead({ showVat }: { showVat: boolean }) {
   const { t } = useLanguage();
   return (
     <div className="hp-xdoc-head" aria-hidden="true">
       <span>{t('hosted.expenseDocuments.columns.document')}</span>
       <span>{t('hosted.expenseDocuments.columns.supplier')}</span>
-      <span>{t(dueLabel ? 'hosted.expenseDocuments.columns.due' : 'hosted.expenseDocuments.columns.date')}</span>
+      <span>{t('hosted.expenseDocuments.columns.date')}</span>
+      <span>{t('hosted.expenseDocuments.columns.due')}</span>
       <span>{t('hosted.expenseDocuments.columns.state')}</span>
       {showVat && <span>{t('hosted.expenseDocuments.columns.deductibleVat')}</span>}
       <span>{t('hosted.expenseDocuments.columns.amount')}</span>

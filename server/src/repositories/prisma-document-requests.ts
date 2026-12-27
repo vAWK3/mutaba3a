@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Prisma, type Attachment, type DocumentRequest, type DocumentRequestFile, type MakhzanEvent, type PrismaClient } from '@prisma/client';
-import { EMPTY_SNAPSHOT, isHeld, type DocumentRequestRecord, type DocumentRequestRepository, type MakhzanEventRecord, type RequestCounts, type RequestFileRecord, type RequestFileState, type RequestSnapshot, type RequestStatus } from '../document-requests/records.js';
+import { EMPTY_SNAPSHOT, isHeld, isOpen, mayRemindInApp, remindedInApp, snapshotAfter, type DocumentRequestRecord, type DocumentRequestRepository, type MakhzanEventRecord, type RequestCounts, type RequestFileRecord, type RequestFileState, type RequestSnapshot, type RequestStatus } from '../document-requests/records.js';
 import { toPaper } from './prisma-business-papers.js';
 import type { AttachmentRecord } from './ports.js';
 
@@ -8,7 +8,7 @@ const FILE_KIND = 'REQUESTED_DOCUMENT' as const;
 const LIVE = { replacedAt: null, deletedAt: null } as const;
 const isUnique = (err: unknown) => err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
 
-const toRequest = (row: DocumentRequest): DocumentRequestRecord => ({ ...row, status: row.status as RequestStatus, snapshot: { ...EMPTY_SNAPSHOT, ...(row.snapshot as unknown as Partial<RequestSnapshot>) } });
+export const toRequest = (row: DocumentRequest): DocumentRequestRecord => ({ ...row, status: row.status as RequestStatus, snapshot: { ...EMPTY_SNAPSHOT, ...(row.snapshot as unknown as Partial<RequestSnapshot>) } });
 const toFile = (row: DocumentRequestFile): RequestFileRecord => ({ ...row, state: row.state as RequestFileState });
 const toEvent = (row: MakhzanEvent): MakhzanEventRecord => ({ ...row });
 const toAttachment = (row: Attachment): AttachmentRecord => row as unknown as AttachmentRecord;
@@ -29,6 +29,20 @@ export function prismaDocumentRequests(db: () => PrismaClient): DocumentRequestR
     },
     listFor: async (organizationId, askingOrganizationId, limit) =>
       (await db().documentRequest.findMany({ where: { organizationId, askingOrganizationId, status: { not: 'SENDING' } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(toRequest),
+    listForClient: async (organizationId, askingOrganizationIds, since, limit) =>
+      askingOrganizationIds.length === 0
+        ? []
+        : (
+            await db().documentRequest.findMany({
+              where: { organizationId, askingOrganizationId: { in: [...askingOrganizationIds] }, OR: [{ status: { in: ['PENDING', 'IN_PROGRESS'] } }, { status: { in: ['COMPLETED', 'DECLINED', 'CANCELLED'] }, readAt: { gte: since } }] },
+              orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+              take: limit,
+            })
+          ).map(toRequest),
+    getForClient: async (organizationId, id) => {
+      const row = await db().documentRequest.findFirst({ where: { id, organizationId, status: { not: 'SENDING' } } });
+      return row ? toRequest(row) : null;
+    },
     counts: async (askingOrganizationId, organizationIds, today) => {
       if (organizationIds.length === 0) return [];
       return db().$queryRaw<RequestCounts[]>`
@@ -48,15 +62,20 @@ export function prismaDocumentRequests(db: () => PrismaClient): DocumentRequestR
     },
     applyReading: async ({ id, askingOrganizationId, reading, at }) =>
       db().$transaction(async (tx) => {
-        const { snapshot, ...columns } = reading;
-        // The version check and the write are one statement, so two readings can't cross.
+        const { snapshot: read, ...columns } = reading;
+        // Locked first, so what is news to the client is decided against what was really kept.
+        await tx.$queryRaw`SELECT 1 FROM "document_requests" WHERE "id" = ${id}::uuid FOR UPDATE`;
+        const before = await tx.documentRequest.findUnique({ where: { id } });
+        if (!before) return null;
+        const was = toRequest(before);
+        const { snapshot, news } = snapshotAfter(was, reading, at);
         const { count } = await tx.documentRequest.updateMany({
           where: { id, askingOrganizationId, version: { lte: reading.version }, OR: [{ makhzanId: null }, { makhzanId: reading.makhzanId }] },
           data: { ...columns, snapshot: json(snapshot), readAt: at },
         });
         if (count === 0) return null;
         const row = await tx.documentRequest.findUniqueOrThrow({ where: { id } });
-        const held = snapshot.items.filter(isHeld).map((item) => ({ itemId: item.id, submission: item.submission }));
+        const held = read.items.filter(isHeld).map((item) => ({ itemId: item.id, submission: item.submission }));
         if (held.length > 0) {
           await tx.documentRequestFile.createMany({
             data: held.map((h) => ({ id: randomUUID(), organizationId: row.organizationId, requestId: id, ...h, state: 'WANTED', nextTryAt: at, createdAt: at })),
@@ -64,7 +83,16 @@ export function prismaDocumentRequests(db: () => PrismaClient): DocumentRequestR
           });
         }
         await tx.documentRequestFile.updateMany({ where: { requestId: id, state: 'WANTED', ...(held.length > 0 ? { NOT: { OR: held } } : {}) }, data: { state: 'GONE' } });
-        return toRequest(row);
+        return { request: toRequest(row), was: was.status, news };
+      }),
+    remindInApp: async ({ organizationId, askingOrganizationId, id, at }) =>
+      db().$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM "document_requests" WHERE "id" = ${id}::uuid FOR UPDATE`;
+        const row = await tx.documentRequest.findFirst({ where: { id, organizationId, askingOrganizationId } });
+        if (!row) return null;
+        const { status, snapshot } = toRequest(row);
+        if (!isOpen(status) || !mayRemindInApp(snapshot, at)) return null;
+        return toRequest(await tx.documentRequest.update({ where: { id }, data: { snapshot: json({ ...snapshot, ...remindedInApp(at) }) } }));
       }),
     filesOf: async (organizationId, requestId) => {
       const files = await db().documentRequestFile.findMany({ where: { organizationId, requestId }, orderBy: [{ itemId: 'asc' }, { submission: 'asc' }] });

@@ -1865,18 +1865,18 @@ const monthlySummary: Copy<'monthly-summary'> = {
             ]
           : []),
         { label: 'Still owed', value: p.owed.length > 0 ? amounts(p.owed) : 'Nothing owed' },
-        { label: 'Overdue', value: p.overdue.length > 0 ? `${amounts(p.overdue)} (${enEntries(p.overdueCount)})` : 'Nothing overdue' },
+        { label: 'Late', value: p.overdue.length > 0 ? `${amounts(p.overdue)} (${enEntries(p.overdueCount)})` : 'Nothing late' },
       ],
       link: { label: `Open ${p.name}`, href: p.link },
     });
     return {
       subject: `Your ${name} in MTB3A`,
-      preheader: "What came in, what's still owed, and what's overdue.",
+      preheader: "What came in, what's still owed, and what's late.",
       headline: `${monthName(month, 'en', true)} at a glance`,
       intro: [["Here's last month in your books."]],
       sections: profiles.map(panel),
       ...(yearly ? { secondary: { label: `Switch to yearly and save ${summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) })} a year`, href: yearly.link } } : {}),
-      outro: [[`Still owed and overdue as of ${mailDay(asOf, 'en')}.`]],
+      outro: [[`Still owed and late as of ${mailDay(asOf, 'en')}.`]],
       optOut: { text: "Don't want this monthly email?", label: 'Turn it off.', href: offLink, after: 'You can turn it back on in Settings › Notifications.' },
     };
   },

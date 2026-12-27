@@ -29,6 +29,10 @@
     "loadingSlow": "ما زلنا نحمّل…"
   },
   "hosted": {
+    "dates": {
+      "added": "أُضيف {date}",
+      "due": "موعد الدفع {date}"
+    },
     "moneyIn": {
       "title": "الوارد",
       "add": "إضافة",
@@ -10127,6 +10131,33 @@
         "confirm": "تأكيد",
         "later": "لاحقًا"
       },
+      "hours": {
+        "part": "ساعات العمل",
+        "figure": {
+          "days": "أيام العمل",
+          "hours": "الساعات",
+          "overtime": "إضافية {rate}",
+          "restDay": "يوم الراحة",
+          "vacation": "إجازة سنوية",
+          "sick": "إجازة مرضية",
+          "unpaid": "إجازة غير مدفوعة",
+          "other": "إجازات أخرى",
+          "holidays": "أعياد مدفوعة"
+        },
+        "left": "الرصيد {n}",
+        "balanceNotKnown": "الرصيد غير معروف",
+        "sickDates": "تواريخ الإجازة المرضية",
+        "continues": "مستمرة",
+        "byDay": "حسب اليوم",
+        "notKnown": "غير معروف",
+        "changed": "تغيّرت الساعات",
+        "was": "سابقًا {value}",
+        "replace": "استبدال قسيمة الراتب",
+        "none": "لم تصل الساعات",
+        "hidden": "غير معروض لك",
+        "autoClosed": "أُغلقت تلقائيًا",
+        "sickDay": "مرض"
+      },
       "payroll": {
         "tab": "الرواتب",
         "month": "الشهر",
@@ -10881,6 +10912,9 @@
         "expense_returned": "أُعيد المصروف للتصحيح",
         "member_joined": "انضم أحدهم إلى «{client}»",
         "period_taken": "استلمه المحاسب",
+        "document_request": "طلب مستندات من {accountant}",
+        "document_sent_back": "مستند مطلوب من جديد: {accountant}",
+        "payroll_hours_filed": "وصلت ساعات العمل عن {month}: {client}",
         "invoices_arrived": {
           "zero": "وصلت {count} فواتير",
           "one": "وصلت فاتورة",
@@ -11697,6 +11731,7 @@
         "sent_back": "أُعيدت إليك",
         "cheque_intake": "شيكات للتأكيد",
         "accountant_request": "طلبات ربط",
+        "document_request": "طلبات المستندات",
         "vat_period": "فترة التقرير",
         "quote_changes_asked": "عروض أسعار مطلوب تعديلها",
         "quote_accepted": "عروض أسعار مقبولة",
@@ -11705,7 +11740,16 @@
         "inquiry": "أسئلة",
         "vat_ready": "كل شيء مكتمل",
         "vat_missing": "إيصالات ناقصة",
-        "client_invite": "لم يسجّل الدخول بعد"
+        "client_invite": "لم يسجّل الدخول بعد",
+        "payroll_hours": "ساعات بانتظار قسائم الرواتب"
+      },
+      "hoursLine": {
+        "zero": "ساعات {month} · {count} موظف",
+        "one": "ساعات {month} · موظف واحد",
+        "two": "ساعات {month} · موظفان",
+        "few": "ساعات {month} · {count} موظفين",
+        "many": "ساعات {month} · {count} موظفًا",
+        "other": "ساعات {month} · {count} موظف"
       },
       "nothing": "لا يوجد شيء بانتظارك.",
       "allDone": "لا يوجد شيء هنا. اكتمل كل شيء.",
@@ -11713,6 +11757,8 @@
       "next": "التالي",
       "offline": "لا يوجد اتصال. البيانات حتى {time}.",
       "missing": "الناقص: {count}",
+      "documentsFor": "طلب مستندات من {office}",
+      "toSign": "مستند للتوقيع من {office}",
       "edit": "تعديل",
       "deleted": "حُذف.",
       "undo": "تراجع"

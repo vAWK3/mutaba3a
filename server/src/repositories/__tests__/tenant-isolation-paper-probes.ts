@@ -27,7 +27,14 @@ write('payrollHours.file', async ({ s, org, user, w }) => {
   return s.payrollHours.file(hoursCall(org, invited.grant.id, w.papers.staff.id, '2026-11', 3));
 }, 'A’s employee', (w) => [w.papers.staff.id]);
 read('payrollHours.list', async ({ s, org, w }) => [...(await s.payrollHours.list(org, 'MTHOOL', { filingId: w.papers.hoursFilingId })), ...(await s.payrollHours.list(org, 'MTHOOL', { month: '2026-11' }))]);
-read('payrollHours.sealedFor', ({ s, org, w }) => s.payrollHours.sealedFor(org, '2026-11', w.papers.grant.id));
+read('payrollHours.sealedFor', ({ s, org, w }) => s.payrollHours.sealedFor(org, '2026-11', w.papers.grant.id, true));
+read('payrollHours.filedTo', ({ s, org }) => s.payrollHours.filedTo(org, '2026-11'));
+// Nothing waits until a month without a payslip is filed: to A's accountant, for A's employee, which B is refused.
+write('payrollHours.waiting', async ({ s, org, w }) => {
+  await s.payrollHours.file(hoursCall(org, w.papers.grant.id, w.papers.staff.id, '2026-12'));
+  return s.payrollHours.waiting({ organizationIds: [org], scanning: true });
+});
+write('payrollHours.recordView', ({ s, org, user }) => s.payrollHours.recordView({ organizationId: org, month: '2026-11', userId: user, dayStart: DAY_START, at: at(20), audit: { ...auditRow(org, user), entityType: 'payroll_hours', entityId: null, action: 'payroll.hours.viewed', metadata: { month: '2026-11' } } }));
 
 // The queue needs a sent form, so the probe sends one first: on A's employee, which B is refused, and B's queue stays empty.
 write('form101.listQueueAcross', async (c) => {
@@ -170,12 +177,27 @@ write('businessPapers.saveType', ({ s, org, user }) => s.businessPapers.saveType
 read('documentRequests.start', ({ s, org, user, w }) => s.documentRequests.start({ id: w.papers.requested.pendingId, organizationId: org, askingOrganizationId: org, byEmail: true, dueOn: null, createdByUserId: user, createdAt: at(20) }));
 read('documentRequests.get', ({ s, org, w }) => s.documentRequests.get(org, org, w.papers.requested.id));
 read('documentRequests.listFor', ({ s, org }) => s.documentRequests.listFor(org, org, 10));
+read('documentRequests.listForClient', ({ s, org, w }) => s.documentRequests.listForClient(org, [w.A], at(0), 10));
+read('documentRequests.getForClient', ({ s, org, w }) => s.documentRequests.getForClient(org, w.papers.requested.id));
 read('documentRequests.counts', ({ s, org, w }) => s.documentRequests.counts(org, [w.A], TODAY));
 read('documentRequests.findByMakhzanId', ({ s, org, w }) => s.documentRequests.findByMakhzanId(org, w.papers.requested.makhzanId));
 read('documentRequests.filesOf', ({ s, org, w }) => s.documentRequests.filesOf(org, w.papers.requested.id));
 write('documentRequests.applyReading', ({ s, org, w }) => s.documentRequests.applyReading({ id: w.papers.requested.id, askingOrganizationId: org, reading: requestReading(w.papers.requested.makhzanId, w.papers.requested.items, 'x', 2), at: at(20) }));
+write('documentRequests.remindInApp', ({ s, org, w }) => s.documentRequests.remindInApp({ id: w.papers.requested.id, organizationId: org, askingOrganizationId: org, at: at(20) }));
 write('documentRequests.addToPapers', ({ s, org, user, w }) => s.documentRequests.addToPapers({ paperId: randomUUID(), organizationId: org, kind: 'owner_id', expectedPaperId: null, requestFileId: w.papers.requested.fileId, file: { id: randomUUID(), filename: 'owner_id.pdf', mimeType: 'application/pdf', sizeBytes: 1, storageKey: `k/${randomUUID()}`, generation: null }, userId: user, requestId: null, at: at(20) }));
 write('documentRequests.abandon', ({ s, org, w }) => s.documentRequests.abandon(org, w.papers.requested.pendingId));
+read('documentRequestBatches.listsOf', ({ s, org }) => s.documentRequestBatches.listsOf(org));
+read('documentRequestBatches.getList', ({ s, org, w }) => s.documentRequestBatches.getList(org, w.papers.requested.listId));
+write('documentRequestBatches.createList', ({ s, org, user }) => s.documentRequestBatches.createList({ id: randomUUID(), organizationId: org, name: 'Mine', documents: [], createdByUserId: user, createdAt: at(20), updatedAt: at(20) }));
+write('documentRequestBatches.updateList', ({ s, org, w }) => s.documentRequestBatches.updateList(org, w.papers.requested.listId, { name: 'Changed' }, at(20)));
+read('documentRequestBatches.create', ({ s, org, user, w }) => s.documentRequestBatches.create({ id: w.papers.requested.batchId, organizationId: org, name: null, documents: [], dueOn: null, heldReason: null, createdByUserId: user, createdAt: at(20) }, []));
+read('documentRequestBatches.get', ({ s, org, w }) => s.documentRequestBatches.get(org, w.papers.requested.batchId));
+read('documentRequestBatches.clientsOf', ({ s, org, w }) => s.documentRequestBatches.clientsOf(org, w.papers.requested.batchId));
+read('documentRequestBatches.list', ({ s, org, w }) => s.documentRequestBatches.list(org, [w.A], { before: null, limit: 10 }));
+read('documentRequestBatches.requestsOf', ({ s, org, w }) => s.documentRequestBatches.requestsOf(org, [w.papers.requested.id]));
+read('documentRequestBatches.openRequests', ({ s, org, w }) => s.documentRequestBatches.openRequests(org, [w.A]));
+write('documentRequestBatches.again', ({ s, org, user, w }) => s.documentRequestBatches.again(org, w.papers.requested.batchId, [w.A], user));
+write('documentRequestBatches.deleteList', ({ s, org, w }) => s.documentRequestBatches.deleteList(org, w.papers.requested.listId));
 read('businessPapers.current', ({ s, org }) => s.businessPapers.current(org));
 read('businessPapers.getById', ({ s, org, w }) => s.businessPapers.getById(org, w.papers.paper.id));
 read('businessPapers.versionOf', ({ s, org, w }) => s.businessPapers.versionOf(org, w.papers.paper.id));
