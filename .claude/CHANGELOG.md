@@ -1,3 +1,8 @@
+## 2026-12-27 - Expenses and Income show Date and Due; a detail says when it was added (MUT-1793)
+- Why: a row showed one date and not always the right one (Basel picked layout A and the word "Added").
+- Changed: both lists have Date and Due columns; a list too narrow for them (by its own width) shows one date, "Due {date}" while unpaid. Bill, expense, issued document and entry details show "Added {date}" when it is another day, and an issued document shows its due date. No API change. New strings `hosted.dates.{added,due}` in ar, en, he.
+- Files: src/hosted/{components,pages/{expenses,income,views},i18n}.
+
 ## 2026-12-27 - English says "Late", not "Overdue" (MUT-2581)
 - Why: Basel, 2026-12-25: the English word for an unpaid document past its due date is Late.
 - Changed: every English value in the portal dictionary and the monthly summary mail; the glossary row `overdue`. Arabic, Hebrew, keys, API values and analytics names are unchanged. A test refuses "overdue" in `en.json`.

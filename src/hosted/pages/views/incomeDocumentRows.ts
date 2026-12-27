@@ -24,6 +24,8 @@ export interface IncomeDocumentRow {
   paidBy: { docType: IssuedDocumentListItem['docType']; number: string }[];
   client: string;
   date: string;
+  /** MUT-1793: the due date, printed or from the payment terms; null when it has none. */
+  due: string | null;
   /** The word of a calm row; a chip row carries `chip` as well, and its word is not drawn. */
   word: IncomeRowWord;
   chip: { kind: 'overdue'; days: number } | { kind: 'due' } | null;
@@ -49,6 +51,7 @@ export function incomeRow(doc: IssuedDocumentListItem, today: string, walkInLabe
     paidBy: (doc.paidBy ?? []).map((p) => ({ docType: p.docType, number: p.displayNumber })),
     client: buyerName(doc, walkInLabel),
     date: doc.documentDate,
+    due: doc.dueDate,
     word,
     chip,
     currency: doc.currency as Currency,
@@ -73,12 +76,18 @@ export function entryRow(entry: UndocumentedAmount, today: string, noClient: str
     paidBy: [],
     client: entry.client ?? noClient,
     date: entry.date,
+    due: entry.dueDate,
     word,
     chip,
     currency: entry.currency,
     amount: entry.amount,
     left: word === 'PARTLY_PAID' ? entry.left : null,
   };
+}
+
+/** MUT-1793: a narrow row's one date: what is still to collect says when it is due, the rest the document's date. */
+export function incomeNarrowDue(row: Pick<IncomeDocumentRow, 'word' | 'due'>): string | null {
+  return row.word === 'UNPAID' || row.word === 'PARTLY_PAID' ? row.due : null;
 }
 
 /** The server filter a segment names: To collect is open and partly paid (overdue or not), Collected is paid; All has none. */

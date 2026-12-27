@@ -70,6 +70,7 @@ import { stepStart, stepText, typeProp, type FlowStep } from './issued/documentF
 import { useWideRail } from './issued/useWideRail';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { trackDocumentHistoryOpened } from '../../analytics/documentHistory';
+import { AddedLine } from '../../components/AddedLine';
 
 /**
  * MUT-570: issued documents in the portal. Documents gets two tabs where issuing is on for the profile: Issued (this
@@ -568,6 +569,12 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
                   <dt>{t('hosted.issue.colDate')}</dt>
                   <dd>{formatDay(d.documentDate, language)}</dd>
                 </div>
+                {d.dueDate && (
+                  <div data-testid="issued-due">
+                    <dt>{t('hosted.expenseDocuments.columns.due')}</dt>
+                    <dd>{formatDay(d.dueDate, language)}</dd>
+                  </div>
+                )}
                 {d.docType === 'DELIVERY_NOTE' ? (
                   <>
                     <DeliveryNoteQuantities doc={d} />
@@ -622,6 +629,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
                   </div>
                 )}
               </dl>
+              <AddedLine at={d.issuedAt} date={d.documentDate} timeZone={profile.timezone} />
               {steps?.main && <NextStep meta={stepLabelOf(steps.main).meta} />}
               {wideRail && linked}
       {d.paymentRequest && (
@@ -768,6 +776,12 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
           <dt>{t('hosted.issue.gross')}</dt>
           <dd>{formatDecimal(d.gross, docCurrency, language)}</dd>
         </div>
+        {d.dueDate && (
+          <div data-testid="issued-due">
+            <dt>{t('hosted.expenseDocuments.columns.due')}</dt>
+            <dd>{formatDay(d.dueDate, language)}</dd>
+          </div>
+        )}
         {outstanding !== null && (
           <div>
             <dt>{t('hosted.issue.outstanding')}</dt>
@@ -791,6 +805,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
         )}
         {d.fromQuote && <FromQuoteFact profileId={profile.id} fromQuote={d.fromQuote} />}
       </dl>
+      <AddedLine at={d.issuedAt} date={d.documentDate} timeZone={profile.timezone} />
       {d.paymentRequest && (
         <section className="hp-issued-request" aria-labelledby="hp-issued-request-title" data-testid="payment-request-block">
           <progress className="hp-issued-request-bar" max={100} value={coveredPercent(d.paymentRequest.covered, d.gross)} aria-label={t('hosted.issue.colStatus')} />

@@ -144,3 +144,31 @@ test('Show without document mixes expenses with no receipt into the Paid rows', 
   });
 });
 
+
+test('Expenses shows Date and Due, and the bill lists all its dates', { tag: '@portal.expenses-documents.dates' }, async ({ page, step }) => {
+  const api = seed({ expenses: [expense(1, { amount: '312.00', vendor: 'Paz', title: 'Fuel', occurredOn: '2026-10-03' })] });
+  await step('Open Expenses and read Date and Due on the unpaid bills and the paid expense', async () => {
+    await api.open(page, EXPENSES, 'en');
+    await page.getByRole('tab', { name: 'All' }).click();
+    const rows = page.getByTestId('expense-document-row');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0).locator('.hp-xdoc-due')).not.toBeEmpty();
+    await expect(rows.nth(2).locator('.hp-xdoc-date')).toHaveText('Oct 3, 2026');
+    await expect(rows.nth(2).locator('.hp-xdoc-due')).toBeEmpty();
+  });
+  await step('Open a bill and read all its dates', async () => {
+    await page.getByTestId('expense-document-row').nth(0).click();
+    await expect(page.getByRole('dialog').getByTestId('added-line')).toHaveText('Added Nov 1, 2026');
+    await page.keyboard.press('Escape');
+  });
+  await step('Read the same list in Arabic', async () => {
+    await api.open(page, EXPENSES, 'ar');
+    await expect(page.locator('.hp-xdoc-head')).toContainText('موعد الدفع');
+  });
+  await step('Read it on a narrow window: one date per row', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await api.open(page, EXPENSES, 'en');
+    await expect(page.getByTestId('expense-document-row').nth(0).locator('.hp-doc-narrow-date')).toHaveText(/^Due /);
+    await expect(page.getByTestId('expense-document-row').nth(0).locator('.hp-xdoc-due')).toBeHidden();
+  });
+});

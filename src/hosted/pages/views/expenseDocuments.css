@@ -3,14 +3,14 @@
 .hp-xdoc-head,
 .hp-xdoc-row {
   display: grid;
-  grid-template-columns: minmax(8rem, 1.2fr) minmax(9rem, 1.6fr) 7rem 7rem 8rem 9rem;
+  grid-template-columns: minmax(6.5rem, 1.2fr) minmax(7rem, 1.6fr) 6.5rem 6.5rem 7rem 8rem 9rem;
   gap: var(--space-3);
   align-items: center;
   padding-block: var(--space-3);
   padding-inline: var(--space-3);
 }
 .hp-xdoc-list--no-vat .hp-xdoc-head,
-.hp-xdoc-list--no-vat .hp-xdoc-row { grid-template-columns: minmax(8rem, 1.2fr) minmax(9rem, 1.6fr) 7rem 7rem 9rem; }
+.hp-xdoc-list--no-vat .hp-xdoc-row { grid-template-columns: minmax(6.5rem, 1.2fr) minmax(7rem, 1.6fr) 6.5rem 6.5rem 7rem 9rem; }
 .hp-xdoc-head { color: var(--muted); font-size: var(--text-micro); border-block-end: 1px solid var(--border); }
 .hp-xdoc-item { border-block-end: 1px solid var(--border); }
 .hp-xdoc-row { width: 100%; background: none; border: 0; text-align: start; color: inherit; font: inherit; cursor: pointer; }
@@ -22,19 +22,23 @@
 .hp-xdoc-vat, .hp-xdoc-amount { text-align: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .hp-xdoc-left { display: inline-flex; flex-wrap: wrap; gap: 0.25em; justify-content: flex-end; }
 .hp-xdoc-head span:last-child, .hp-xdoc-head span:nth-last-child(2) { text-align: end; }
-.hp-xdoc-section { margin-block-start: var(--space-4); }
+.hp-xdoc-section { margin-block-start: var(--space-4); container-type: inline-size; }
 
-@media (max-width: 720px) {
+/* MUT-1793: the list folds by its own width, before the two date columns would cut text. */
+.hp-doc-narrow-date { display: none; }
+
+@container (max-width: 57rem) {
   .hp-xdoc-head { display: none; }
   .hp-xdoc-row,
   .hp-xdoc-list--no-vat .hp-xdoc-row {
     grid-template-columns: 1fr auto;
-    grid-template-areas: 'doc amount' 'supplier state';
+    grid-template-areas: 'doc amount' 'supplier state' 'date date';
     row-gap: var(--space-1);
   }
   .hp-xdoc-doc { grid-area: doc; font-weight: 600; }
   .hp-xdoc-amount { grid-area: amount; }
   .hp-xdoc-supplier { grid-area: supplier; }
   .hp-xdoc-statecell { grid-area: state; text-align: end; }
-  .hp-xdoc-date, .hp-xdoc-vat { display: none; }
+  .hp-xdoc-row .hp-doc-narrow-date { display: block; grid-area: date; color: var(--muted); font-size: var(--text-label); }
+  .hp-xdoc-date, .hp-xdoc-due, .hp-xdoc-vat { display: none; }
 }

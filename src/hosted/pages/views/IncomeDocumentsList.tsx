@@ -126,7 +126,7 @@ export function IncomeDocumentsList({ profile, state, search, onChange, customer
       >
         {(r) => (
           <>
-            <section className="hp-idoc-section" aria-label={t('hosted.incomeDocuments.table')}>
+            <section className="hp-idoc-section hp-idoc-section--dated" aria-label={t('hosted.incomeDocuments.table')}>
               <ul className={`hp-idoc-list${showClient ? '' : ' hp-idoc-list--no-client'}`}>
                 <li aria-hidden="true">
                   <IncomeDocumentsHead showClient={showClient} />
