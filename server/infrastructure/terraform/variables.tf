@@ -1588,7 +1588,7 @@ variable "billing_engine_token_secret" {
 }
 
 variable "billing_engine_operator_token_secret" {
-  description = "MUT-2571: the id of the EXISTING Secret Manager secret holding the operator's key for GET /engine/v1/orgs (moving subscribers, BAR-152). Empty (default) = that route is closed. Used only with billing_engine_enabled."
+  description = "MUT-2571: the id of the EXISTING Secret Manager secret holding the operator's key for the operator's own calls of /engine/v1: the list of who pays, moving a person's plan or grant, and setup fees (BAR-152, BAR-238). Empty (default) = those routes are closed. Used only with billing_engine_enabled."
   type        = string
   default     = ""
 }

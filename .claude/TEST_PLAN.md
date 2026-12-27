@@ -7366,6 +7366,8 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - `service.test.ts`: a lost answer, a crash after the money was taken, a held bill, a refused card, keys, another customer's card page. `stripe-collector.test.ts`: Stripe's SDK over a fake network; a lost answer at each step still pays once. `events.test.ts`: signature, retry, a service that is down. `facts.test.ts`: what a person's plan covers, and MTB3A's gates.
 - `server/src/__tests__/routes-billing-engine.test.ts`: the switch off and on, the job, the front door, the catalog's keys.
 - The first-year price is in the vendored suite (`a first-year price`): its last day through plan changes and restarts, monthly and yearly, and what a preview says of it.
+- `live-door.test.ts` (2026-12-27): the billing service's own client of contract 0.7.0 (`live-door-0.7.0.ts`, a copy) over this engine, for everything Makhzan uses, and the two answers it can't read. Delete both files once the new door is live.
+- Contract 0.10.0: moved grants through the engine, the port and MTB3A's gates on Postgres (`prisma-engine.test.ts`), state the 0.7.0 engine wrote, setup fees and the minimum on Stripe's lines, and the event job's time limit.
 - Not covered: Stripe itself (test mode, before the switch is turned on).
 
 ## MUT-2619: the bell names the money, and Mark all read (2026-12-25, ADR-790)

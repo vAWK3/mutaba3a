@@ -2,17 +2,22 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Logger } from '../../logger.js';
 import type { Catalog } from './contract/catalog.schema.js';
 import { dayOf, startOfDay, type Month } from './contract/calendar.js';
-import type { PaymentMethod } from './contract/engine/types.js';
+import type { PaymentMethod, PersonMovePlan } from './contract/engine/types.js';
 import { BillHeld, type Collected, type Collector } from './collector.js';
-import { emptyOrg, EngineError, Ledger, type EnginePerson, type EngineRules, type OrgState, type OwnDocument, type State } from './ledger.js';
+import { emptyOrg, EngineError, Ledger, type EnginePerson, type EngineRules, type GivenGrant, type OrgState, type OwnDocument, type State } from './ledger.js';
 import type { Answer, EngineStore, EngineTx, Payment, PaymentLine, Scope, StoredCommand } from './store.js';
 
 /** What a person's own plan and MTB3A's grants already give an organization, read from today's facts. */
-export type PersonFacts = Pick<OrgState, 'covered' | 'granted'> & { /** Apps the person had a trial of on their own. */ trialled?: readonly string[] };
+export type PersonFacts = Pick<OrgState, 'covered' | 'granted'> & {
+  /** The plans MTB3A's operator gave: the owner's, over all they own, or the organization's. As given: whether one was moved, the engine knows. */
+  given?: readonly (Omit<GivenGrant, 'orgs'> & { grantRef: string })[];
+  /** Apps the person had a trial of on their own. */ trialled?: readonly string[] };
 export interface FactsReader {
   of(orgIds: readonly string[], now: Date): Promise<ReadonlyMap<string, PersonFacts>>;
   /** Organizations after `cursor`, by id, that may have any. */
   idsAfter(cursor: string | undefined, limit: number): Promise<string[]>;
+  /** Somebody by their Barmajiyat uid: what they own, their grants with the ended ones, and whether they have or had a paid plan. */
+  person(uid: string): Promise<{ orgIds: string[]; refs: string[]; paid: boolean } | null>;
 }
 
 export interface EngineServiceOptions {
@@ -55,7 +60,7 @@ export interface Write {
   accountId?: string;
   status?: number;
 }
-const STEP_OPS = ['createAccount', 'editAccount', 'setManager', 'inviteManager', 'withdrawManagerInvite', 'takeUpManagerInvites', 'giveAccount', 'setPayer', 'askPayer', 'approve', 'deny', 'withdraw', 'stopPaying', 'keepPaying', 'handover', 'putLine', 'endLine'] as const;
+const STEP_OPS = ['createAccount', 'editAccount', 'setManager', 'inviteManager', 'withdrawManagerInvite', 'takeUpManagerInvites', 'giveAccount', 'setPayer', 'askPayer', 'approve', 'deny', 'withdraw', 'stopPaying', 'keepPaying', 'handover', 'putLine', 'endLine', 'endPlanned', 'moveCover', 'undoMove', 'putSetupFee', 'dropSetupFee'] as const;
 type StepOp = (typeof STEP_OPS)[number] | 'setQuantity';
 
 const hashOf = (request: unknown) => createHash('sha256').update(canonical(request)).digest('hex');
@@ -88,13 +93,17 @@ export class BillingEngine {
 
   private ledger(state: State, facts: ReadonlyMap<string, PersonFacts>, now: Date): Ledger {
     for (const [id, f] of facts) {
-      const has = f.covered.length > 0 || f.granted.length > 0 || !!f.trialled?.length;
+      const has = f.covered.length > 0 || f.granted.length > 0 || !!f.given?.length || !!f.trialled?.length;
       if (!state.orgs[id] && has) state.orgs[id] = emptyOrg(dayOf(now));
       const org = state.orgs[id];
       if (!org) continue;
       Object.assign(org, structuredClone({ covered: f.covered, granted: f.granted }));
       // The person had the trial on their own: the organization gets no second one.
       for (const app of [...f.covered.map((c) => c.app), ...(f.trialled ?? [])]) if (!org.trials.includes(app)) org.trials.push(app);
+      for (const { grantRef, ...g } of f.given ?? []) {
+        const given = (state.given[grantRef] ??= { ...g, orgs: [] });
+        if (!org.planGrants.some((x) => x.grantRef === grantRef)) given.orgs.push(id);
+      }
     }
     return new Ledger({ state, now, catalog: this.o.catalog, newId: (prefix) => `${prefix}_${randomUUID().replaceAll('-', '')}`, known: new Set(facts.keys()), ...(this.o.rules ? { rules: this.o.rules } : {}) });
   }
@@ -154,7 +163,7 @@ export class BillingEngine {
       const kept = await tx.answer(w.key);
       if (kept && kept.hash !== hash) throw new EngineError('IDEMPOTENCY_CONFLICT');
       if (kept) return { answer: { status: kept.status, body: kept.body } };
-      const before = await tx.load(this.scopeOf(w));
+      const before = await tx.load({ ...this.scopeOf(w), ...(w.op === 'moveCover' ? this.giverOf(w, facts) : {}) });
       const waiting = w.op === 'setQuantity' ? [] : await tx.waiting({ orgIds, accountIds: w.accountId !== undefined ? [w.accountId] : [] });
       // Money may have been taken for a held one: nothing more is charged here until the operator has looked.
       if (waiting.some((p) => p.status === 'held')) throw new EngineBusy();
@@ -177,6 +186,12 @@ export class BillingEngine {
   /** The person's address always: it is kept with them, and may have been somebody else's. */
   private scopeOf({ orgId, accountId, person }: Pick<Write, 'orgId' | 'accountId' | 'person'>): Scope {
     return { ...(orgId !== undefined ? { orgIds: [orgId] } : {}), ...(accountId !== undefined ? { accountIds: [accountId] } : {}), ...(person.email !== undefined ? { email: person.email } : {}) };
+  }
+  /** A grant isn't moved when the person it was given to was ever charged: that needs their accounts and every document. */
+  private giverOf(w: Write, facts: ReadonlyMap<string, PersonFacts>): Scope {
+    const { grantRef } = w.args[1] as { grantRef: string };
+    const uid = facts.get(w.orgId!)?.given?.find((g) => g.grantRef === grantRef)?.uid;
+    return uid === undefined ? {} : { uid, documents: 'all' };
   }
   private run(ledger: Ledger, c: StoredCommand): Answer {
     ledger.met(c.person);
@@ -387,6 +402,11 @@ export class BillingEngine {
 
   // ─── Lists over every organization ────────────────────────────────────────
 
+  /** What a person's grants cover, what of it has moved, and whether it may be. */
+  async movePlan(uid: string): Promise<PersonMovePlan> {
+    const person = await this.o.facts.person(uid);
+    return this.look({ uid, orgIds: person?.orgIds ?? [], documents: 'all' }, (l) => l.movePlan(uid, person));
+  }
   async countedLines(unit: string | undefined, month: Month) {
     const orgIds = await this.o.store.countedOrgIds();
     return this.look({ orgIds }, (l) => l.countedLines(unit, month));
@@ -408,4 +428,4 @@ export class BillingEngine {
 }
 
 const lineOf = (c: PaymentLine): PaymentLine =>
-  ({ orgId: c.orgId, line: c.line, month: c.month, amountMinor: c.amountMinor, taxMinor: c.taxMinor, ...(c.quantity !== undefined ? { quantity: c.quantity } : {}) });
+  ({ orgId: c.orgId, line: c.line, month: c.month, amountMinor: c.amountMinor, taxMinor: c.taxMinor, ...(c.quantity !== undefined ? { quantity: c.quantity } : {}), ...(c.minimumMinor !== undefined ? { minimumMinor: c.minimumMinor } : {}) });

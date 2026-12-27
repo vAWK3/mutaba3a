@@ -103,6 +103,8 @@ export interface Line {
   taxMinor: number;
   totalMinor: number;
   currency: string;
+  /** A per-unit line whose price has one: the least a month with any unit costs (0.10.0). */
+  minimum?: Money;
   /** The first charge at the full price, while the line is at its first-year price. */
   later?: { on: Day } & Money;
 }
@@ -114,6 +116,26 @@ export interface CountedLine {
   to: Day;
   /** Count only up to this day: a firm pays for the employees present until its client claimed the organization. */
   through?: Day;
+}
+/** An app that is on with nothing to pay here: in a person's own plan, or an app's grant (0.9.0, BAR-201). */
+export interface Covered {
+  app: App;
+  plan: string;
+  coveredBy: 'person-plan' | 'grant';
+  /** The last day it is covered. Absent: it has no end. */
+  until?: Day;
+  /** The line that starts the day after `until`, while the engine has one planned. Never in `lines` as well. */
+  next?: ComingLine;
+}
+/** `taxMinor` and `payer` are absent while nobody pays on `from`: there is no invoice address, so no VAT. */
+export interface ComingLine {
+  line: string;
+  plan: string;
+  amountMinor: number;
+  taxMinor?: number;
+  currency: string;
+  from: Day;
+  payer?: { accountId: string; name: string };
 }
 export interface Subscription {
   orgId: string;
@@ -127,12 +149,19 @@ export interface Subscription {
   readOnlyFrom?: Day;
   unpaid?: { currency: string; since: Day } & Money;
   lines: Line[];
-  covered: { app: App; plan: string; coveredBy: 'person-plan' }[];
+  covered: Covered[];
   /** `countedLines`: per-unit lines come on top, counted after the month ends. */
   nextCharge?: { on: Day; currency: string; countedLines: boolean } & Money;
+  /** One-time setup fees still to be charged, inside `nextCharge` when it is the same day (0.10.0). Absent while nothing says the day: nobody pays then, paused or unpaid. */
+  setupFees?: ComingFee[];
   request?: { id: string; expiresAt: string; lines: WantedLine[] };
   lastRequest?: LastRequest;
 }
+export interface ComingFee extends Money { app: App; /** `<app>.setup_fee`: what its charge is called. */ line: string; on: Day; currency: string }
+/** What an operator gives: nothing here has a default. `month`: on its charge day at the earliest. */
+export interface NewSetupFee { amountMinor: number; currency: string; month: Month }
+/** An app's one setup fee for an organization, as the operator sees it. `month`, once charged: the month it was charged in. */
+export interface SetupFee extends Money { app: App; line: string; month: Month; currency: string; charged: boolean }
 /** With nobody paying there is no bill-to country, so no VAT and no total: `taxMinor` and `totalMinor` are absent, here and in `nextFull`. */
 export interface LinePreview extends Price {
   currency: string;
@@ -142,6 +171,8 @@ export interface LinePreview extends Price {
   nextFull: { on: Day } & Price;
   /** The first charge at the full price, when what is charged before it is a first-year price. */
   later?: { on: Day } & Price;
+  /** A per-unit line whose price has one: the least a month with any unit costs (0.10.0). `nextFull` is the price of one. */
+  minimum?: Price;
 }
 export interface Price { amountMinor: number; taxMinor?: number; totalMinor?: number }
 
@@ -158,6 +189,17 @@ export interface PersonCover {
   /** False when it ends on `paidThrough`. */
   renews: boolean;
 }
+/** An app's plan that is on without anyone paying. No `until`: it has no end. */
+export interface PlanGrant { app: App; plan: string; /** The last day it is on. */ until?: Day }
+/** The grant an organization has of its own after the move, and the person's it came from. */
+export interface MovedGrant extends PlanGrant { orgId: string; until: Day; grantRef: string }
+/**
+ * What a person's grant covers and what of it has moved (BAR-195). `has_paid_plan`: the person has a plan of their own or was
+ * ever charged, or one of these businesses pays already. Nobody moves them.
+ */
+export interface PersonMovePlan { uid: string; check: 'ok' | 'has_paid_plan'; lines: MovePlanLine[] }
+/** `moved`: the business has its own grant. `until` is then that grant's; before, the person's own, if it ends. */
+export interface MovePlanLine extends PlanGrant { orgId: string; /** Names the person's grant and not the person. */ grantRef: string; moved: boolean }
 /** Who pays for one organization today, for the operator's move report (BAR-152). Ids only, no person's name or email. */
 export interface OrgToday {
   orgId: string;
@@ -168,6 +210,10 @@ export interface OrgToday {
   covers: PersonCover[];
   /** Keys that are on without anyone paying. */
   grants: string[];
+  /** The last day of each key in `grants` that ends (0.8.0). */
+  grantsUntil?: Record<string, Day>;
+  /** The plans that are on without anyone paying: the organization's own, or a person's that covers it (0.8.0). */
+  planGrants?: PlanGrant[];
   /** Apps whose plan starts with no trial here. */
   trialsUsed: App[];
 }
@@ -182,6 +228,8 @@ export interface Charge extends Money {
   /** A per-unit line: units charged, the price of one, and the days of the month the line was on, both included. */
   quantity?: number;
   unitMinor?: number;
+  /** The month's minimum, only when it was charged instead of `quantity` × `unitMinor`: `amountMinor` is then the same (0.10.0). */
+  minimumMinor?: number;
   from?: Day;
   to?: Day;
   /** Units counted only up to this day (a claimed organization's last month with the firm). */

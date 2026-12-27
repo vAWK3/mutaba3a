@@ -1,3 +1,9 @@
+## 2026-12-27 - The billing engine serves contract 0.10.0 (MUT-2571, BAR-238)
+- Why: Mthool can't be sold without its ILS 24 minimum and setup fee, and the pilots' grants must move to their businesses before 2027-02-01.
+- Changed: an operator's grant shows on the bill and blocks buying MTB3A twice; the operator can move a grant to one business and undo it (`/engine/v1/people/{uid}/move-plan`, `/engine/v1/orgs/{id}/cover/move`); a planned next line can be cancelled; monthly minimum; setup fees. MTB3A's gates follow a moved grant. The event job waits 15 s for the billing service (was 5) and begins none after a minute. API 1.641.0-mut2571, migration `20261227100000_mut2571_monthly_minimum` (one nullable column).
+- Files: server/src/billing/{engine/**,entitlement.ts,coverage.ts}, server/prisma, ADR-784 d6 and d12 to d14, docs/operations/before-release.md.
+- Order: the billing service first, then this API, back to back.
+
 ## 2026-12-26 - A new account can be made only through Barmajiyat, off until Basel turns it on (MUT-2598, 2599, 2600; ADR-800)
 - Why: Basel: retire MTB3A's own signup now; keep old sign-in until accounts and organizations are moved.
 - Changed: `SIGNUP_BARMAJIYAT_ONLY` (Terraform `signup_barmajiyat_only`, default off). On: `POST /v1/signups` 404s, no phone create codes, the three invitations and a first setup link are redeemed with a Barmajiyat ID token, Malafat creates nobody, and the portal and phone show "Continue with Barmajiyat". `GET /v1/self-service` says `barmajiyatSignupOnly`. API 1.639.0-mut2598.

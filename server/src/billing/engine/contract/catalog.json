@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-26.1",
+  "version": "2026-12-27.1",
   "apps": [
     {
       "app": "mtb3a",
@@ -261,7 +261,10 @@
           "unit": "employees",
           "countRule": "present_any_day",
           "grants": [{"key": "hr.work_hours"}],
-          "prices": [{"currency": "ILS", "amountMinor": 300, "interval": "month", "from": "2026-12-12"}]
+          "prices": [
+            {"currency": "ILS", "amountMinor": 300, "interval": "month", "from": "2026-12-12", "to": "2026-12-27"},
+            {"currency": "ILS", "amountMinor": 600, "minimumMinor": 2400, "interval": "month", "from": "2026-12-28"}
+          ]
         }
       ]
     },

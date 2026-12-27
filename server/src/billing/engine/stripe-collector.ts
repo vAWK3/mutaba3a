@@ -66,7 +66,7 @@ export function createStripeCollector(o: StripeCollectorOptions): Collector {
     }
     const country = bill.billTo.address.country, percentage = RULES.vat[country];
     const lines = bill.lines.map((l, n) => ({
-      amount: l.amountMinor, description: `${o.nameOf(l.line)} · ${l.month}${l.quantity !== undefined ? ` · ${l.quantity}` : ''}`, discountable: false, metadata: { n: String(n) },
+      amount: l.amountMinor, description: `${o.nameOf(l.line)} · ${l.month}${l.quantity !== undefined ? ` · ${l.quantity}` : ''}${l.minimumMinor !== undefined ? ' · minimum' : ''}`, discountable: false, metadata: { n: String(n) },
       ...(percentage !== undefined ? { tax_amounts: [{ amount: l.taxMinor, taxable_amount: l.amountMinor, tax_rate_data: { display_name: 'VAT', inclusive: false, percentage, country, tax_type: 'vat' as const } }] } : {}),
     })).filter((l) => !has.has(l.metadata.n));
     let filled = invoice;
