@@ -205,6 +205,14 @@ describe('Hebrew monthly summary and finish-signup (MUT-685 AC6)', () => {
     expect(mail.html).toContain('dir="rtl"');
   });
 
+  it('says באיחור for the late total, and that nothing is late (MUT-2581)', () => {
+    const vars = SAMPLE['monthly-summary'] as TemplateVars['monthly-summary'];
+    const mail = renderMail('monthly-summary', 'he', vars, FRAME);
+    const none = renderMail('monthly-summary', 'he', { ...vars, profiles: [{ ...vars.profiles[0]!, overdue: [], overdueCount: 0 }] }, FRAME);
+    expect(mail.text).toContain('באיחור: \u2068₪1,100\u2069 (3 רשומות)');
+    expect(none.text).toContain('באיחור: אין חוב באיחור');
+  });
+
   it('names the sender in a Hebrew promotional mail and leaves the advertisement label out of its subject (MUT-2050)', () => {
     const mail = renderMail('comeback-offer', 'he', SAMPLE['comeback-offer'], FRAME);
     expect(mail.subject).not.toContain('פרסומת');
