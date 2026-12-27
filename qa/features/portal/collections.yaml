@@ -56,6 +56,18 @@ features:
       - Press Remind in steps on a late row
     expect:
       - The due friendly reminder opens, or a toast says the steps started and offers Undo
+  - id: send-from-row
+    title: A due step is sent from a To collect row, in a drawer that fills the window
+    tier: secondary
+    tickets: [MUT-1793]
+    paths:
+      - src/hosted/components/collections/CollectionRowActions.tsx
+      - src/hosted/pages/views/incomeDocuments.css
+    steps:
+      - Open Income on To collect with a late row that has steps running
+      - Press Send
+    expect:
+      - The step's drawer and its backdrop fill the window
   - id: level
     title: The owner switches a customer between Reminders only and Escalate
     tier: secondary

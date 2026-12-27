@@ -163,3 +163,31 @@ test('The owner downloads the collection file', { tag: '@portal.collections.file
     await expect(page.getByText('Collection file downloaded')).toBeVisible();
   });
 });
+
+// MUT-1793: the Income list folds by its own width (a size container), and a fixed drawer inside one is drawn
+// within it in older browsers. The step drawer a row opens is drawn on the page itself.
+test('Send from a To collect row opens a drawer that fills the window', { tag: '@portal.collections.send-from-row' }, async ({ page, step }) => {
+  const api = await world(page);
+  for (const [width, height] of [[1440, 900], [1024, 800]] as const) {
+    await step(`Income › To collect in a ${width} px window: the late row has steps and Send`, async () => {
+      await page.setViewportSize({ width, height });
+      await api.open(page, `/p/${OFFICE_A}/owed`);
+      await expect(page.getByTestId('collect-line').first()).toBeVisible();
+      await expect(page.getByTestId('collect-send').first()).toBeVisible();
+    });
+    await step('Press Send: the drawer and its backdrop fill the window', async () => {
+      await page.getByTestId('collect-send').first().click();
+      const drawer = page.getByRole('dialog');
+      await expect(drawer).toBeVisible();
+      await expect.poll(async () => {
+        const box = (await drawer.boundingBox())!;
+        return [Math.round(box.y), Math.round(box.height), Math.round(box.x + box.width)];
+      }).toEqual([0, height, width]);
+      expect(await page.locator('.drawer-overlay').boundingBox()).toEqual({ x: 0, y: 0, width, height });
+      expect(await drawer.evaluate((el) => el.parentElement === document.body)).toBe(true);
+      await page.screenshot({ path: `/private/tmp/claude-501/s/792081760214/scratchpad/drawer-${page.context().browser()!.browserType().name()}-${width}.png` });
+      await page.keyboard.press('Escape');
+      await expect(drawer).toHaveCount(0);
+    });
+  }
+});
