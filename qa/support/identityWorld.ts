@@ -18,11 +18,12 @@ export interface IdentityWorld {
   forget: () => void;
 }
 
-export async function identityWorld(options: { twoStep?: boolean; barmajiyatOnly?: boolean } = {}): Promise<IdentityWorld & { open: (page: Page, uid: string, claims?: { email: string; email_verified: boolean }, path?: string) => Promise<void> }> {
+export async function identityWorld(options: { twoStep?: boolean; barmajiyatOnly?: boolean; emailFirst?: boolean } = {}): Promise<IdentityWorld & { open: (page: Page, uid: string, claims?: { email: string; email_verified: boolean }, path?: string, language?: 'ar' | 'en' | 'he') => Promise<void> }> {
   const { verifier, tokenFor } = await localIdentity('qa-identity');
   // MUT-2598: `barmajiyatOnly` is SIGNUP_BARMAJIYAT_ONLY over the same open sign-up.
-  const only = options.barmajiyatOnly
-    ? { selfService: { signupEnabled: true, openSignup: true, mailsLinks: true, barmajiyatSignIn: true, barmajiyatOnly: true, turnstile: { mode: 'test' as const, verify: async () => true }, ipLimiter: new SlidingWindowRateLimiter(1000), addressMinuteLimiter: new SlidingWindowRateLimiter(1000), addressDayLimiter: new SlidingWindowRateLimiter(1000), floors: { signupMs: 0, recoveryMs: 0 } } }
+  // MUT-2319: `emailFirst` is production's sign-in card.
+  const only = options.barmajiyatOnly || options.emailFirst
+    ? { selfService: { signupEnabled: true, openSignup: true, mailsLinks: true, barmajiyatSignIn: true, barmajiyatOnly: options.barmajiyatOnly === true, emailFirstSignIn: options.emailFirst === true, turnstile: { mode: 'test' as const, verify: async () => true }, ipLimiter: new SlidingWindowRateLimiter(1000), addressMinuteLimiter: new SlidingWindowRateLimiter(1000), addressDayLimiter: new SlidingWindowRateLimiter(1000), floors: { signupMs: 0, recoveryMs: 0 } } }
     : {};
   const h = identityApp({ now: () => new Date(), app: { identityVerifier: verifier, ...only } });
   // With the switch on no password account can be made, and that flow makes its own people.
@@ -32,8 +33,8 @@ export async function identityWorld(options: { twoStep?: boolean; barmajiyatOnly
   let cookie = '';
 
   /** `claims`: the address Barmajiyat vouches for. `path`: where the browser starts. */
-  async function open(page: Page, uid: string, claims?: { email: string; email_verified: boolean }, path = '/sign-in'): Promise<void> {
-    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [PORTAL_LANGUAGE_KEY, 'en'] as const);
+  async function open(page: Page, uid: string, claims?: { email: string; email_verified: boolean }, path = '/sign-in', language: 'ar' | 'en' | 'he' = 'en'): Promise<void> {
+    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [PORTAL_LANGUAGE_KEY, language] as const);
     await page.context().route('https://id.brmajiyat.com/**', async (route) => {
       const asked = new URL(route.request().url()).searchParams;
       const back = `${asked.get('return')}#${new URLSearchParams({ idToken: await tokenFor(uid, claims), state: asked.get('state') ?? '' })}`;

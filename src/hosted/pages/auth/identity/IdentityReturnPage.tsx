@@ -235,12 +235,13 @@ function Choose({ facts, onStart, onHave }: { facts: Facts; onStart: () => void;
       <section className="hp-card hp-signin-card">
         <h1>{t('hosted.barmajiyat.choice.title')}</h1>
         <p dir="ltr" className="hp-ltr-input">{maskEmail(facts.email ?? '')}</p>
-        <button type="button" className="btn btn-primary btn-md hp-block" disabled={pending} aria-busy={pending} onClick={() => { setPending(true); onStart(); }}>
+        {/* MUT-2697: the account they have comes first; starting makes a second one. */}
+        <button type="button" className="btn btn-primary btn-md hp-block" disabled={pending} onClick={onHave}>
+          {t('hosted.barmajiyat.choice.have')}
+        </button>
+        <button type="button" className="btn btn-secondary btn-md hp-block" disabled={pending} aria-busy={pending} onClick={() => { setPending(true); onStart(); }}>
           {pending && <span className="btn-spinner hp-inline-spinner" aria-hidden="true" />}
           <span>{t('hosted.barmajiyat.choice.start')}</span>
-        </button>
-        <button type="button" className="btn btn-secondary btn-md hp-block" disabled={pending} onClick={onHave}>
-          {t('hosted.barmajiyat.choice.have')}
         </button>
       </section>
     </AuthLayout>
