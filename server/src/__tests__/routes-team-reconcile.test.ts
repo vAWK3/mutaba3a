@@ -4,7 +4,7 @@ import { recordingReporter } from './helpers/oauth-agent.js';
 import type { TeamReconciler, TeamReconcileSummary } from '../identity/team-reconciler.js';
 
 /** BAR-78: POST /jobs/v1/team-reconcile (the 5-minute scheduler job). */
-const SUMMARY: TeamReconcileSummary = { dryRun: true, businesses: 2, inSync: 1, drift: 1, changed: 1, seeded: 0, skipped: 0, oldestUnmirroredSeconds: null, undatedChanges: 0, kept: 0, unsure: 0, ownerChanged: 0, ownerLinked: 0 };
+const SUMMARY: TeamReconcileSummary = { dryRun: true, businesses: 2, inSync: 1, drift: 1, changed: 1, seeded: 0, skipped: 0, oldestUnmirroredSeconds: null, undatedChanges: 0, kept: 0, unsure: 0, ownerMoved: 0, ownerChanged: 0, ownerLinked: 0 };
 
 function setup(summary: Partial<TeamReconcileSummary> = {}) {
   const runs: boolean[] = [];
@@ -39,7 +39,7 @@ describe('POST /jobs/v1/team-reconcile', () => {
     expect((await post(h)).status).toBe(404);
   });
 
-  it('alerts when a business is no longer copied because its owner changed: once a day, and again when the number changes', async () => {
+  it('alerts when a business is not copied because its owner could not be changed: once a day, and again when the number changes', async () => {
     let owner = { ownerChanged: 2, ownerLinked: 1 };
     const rec = recordingReporter();
     const h = accountantHarness({ teamReconciler: { run: async (dryRun) => ({ ...SUMMARY, ...owner, dryRun }) }, reporter: rec.reporter });
@@ -57,6 +57,12 @@ describe('POST /jobs/v1/team-reconcile', () => {
     owner = { ownerChanged: 0, ownerLinked: 0 };
     await post(h, '?dryRun=false');
     expect(rec.messages).toHaveLength(3);
+  });
+
+  it('an owner the job did change is in the counts and alerts nobody', async () => {
+    const h = setup({ ownerMoved: 2 });
+    expect(await (await post(h, '?dryRun=false')).json()).toMatchObject({ ownerMoved: 2, ownerChanged: 0 });
+    expect(h.rec.messages).toEqual([]);
   });
 
   it('sends one Sentry message when the oldest unmirrored change is over 2 minutes, none otherwise', async () => {

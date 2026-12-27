@@ -1,4 +1,4 @@
-import type { SeedMember, TeamClient, TeamSource } from '../../identity/team-client.js';
+import { TeamClientError, type SeedMember, type TeamClient, type TeamSource } from '../../identity/team-client.js';
 import type { BusinessTeamRecord, BusinessTeamRepository } from '../../repositories/ports.js';
 import type { TeamPlan } from './plan.js';
 
@@ -17,10 +17,16 @@ import type { TeamPlan } from './plan.js';
  *   2. its id starts with `invite:`, which only MTB3A writes; or
  *   3. its id is an existing MTB3A user id. Every app writes its own ids, so only MTB3A writes these.
  *
- * THE OWNER CAN'T FOLLOW (Team 0.15.0). The contract has no call that changes a MIRROR team's owner: a seed with another
- * `ownerId` is 409 OWNER_MISMATCH and the owner's row can't be removed or demoted. So a business whose owner differs is
- * left untouched and reported in `ownerStuck`, whether another person owns it now (a handover, MUT-834, or a closed account) or the same owner linked
- * their Barmajiyat account since the seed (`linked`), which turns their id from the MTB3A user id into the uid.
+ * THE OWNER FOLLOWS (Team 0.16.0, BAR-241). The team's owner is changed first, then the team is read again and diffed as
+ * usual in the same run, which removes the old id or gives a former owner their role. It happens when the business is
+ * handed over (MUT-834, a closed account) and when the same owner links their Barmajiyat account (`linked`), which turns
+ * their id from the MTB3A user id into the uid. The old owner's id is MTB3A's own row: only MTB3A sets a MIRROR team's owner.
+ *
+ * Left untouched, removals included, and reported in `ownerStuck`:
+ *   - the call is refused: the owner changed meanwhile (409, the next run reads it again), or the Team service is still
+ *     0.15.0 and has no such call (404 NOT_FOUND);
+ *   - the team's owner is an id no MTB3A person has now (`TEAM_OWNER_UNKNOWN`). A password reset removes the owner's
+ *     connection until they connect again (ADR-782): following it would take their uid out of the team every app reads.
  *
  * Every other row is left as it is. It is reported `unsure` when it could have been MTB3A's: the uid of a linked MTB3A
  * person with no record, or an id shaped like an MTB3A user id that no account has (a purge, or another app's id). The
@@ -28,7 +34,8 @@ import type { TeamPlan } from './plan.js';
  */
 export type MirrorOp =
   | { op: 'seed'; orgId: string; ownerId: string; members: SeedMember[] }
-  | { op: 'mirror'; orgId: string; id: string; role: SeedMember['role']; status: SeedMember['status'] };
+  | { op: 'mirror'; orgId: string; id: string; role: SeedMember['role']; status: SeedMember['status'] }
+  | { op: 'owner'; orgId: string; ownerId: string; expectedOwnerId: string };
 
 export interface TeamState { ownerId: string; source: TeamSource; members: SeedMember[] }
 
@@ -86,6 +93,9 @@ export function planReconcile(desired: TeamPlan, actual: TeamState | null, known
   return { kind: 'ops', ops: ops.sort((a, b) => a.id.localeCompare(b.id)), kept: kept.sort(), unsure: unsure.sort() };
 }
 
+/** `linked`: the same person, whose id became their Barmajiyat uid. */
+export interface OwnerMove { orgId: string; teamOwnerId: string; ownerId: string; linked: boolean }
+
 export interface ReconcileReport {
   businesses: number;
   inSync: number;
@@ -93,8 +103,10 @@ export interface ReconcileReport {
   changed: number;
   skipped: Array<{ orgId: string; reason: string }>;
   operations: number;
-  /** Businesses not copied any more because the team has another owner id. Opaque ids only. */
-  ownerStuck: Array<{ orgId: string; teamOwnerId: string; ownerId: string; linked: boolean }>;
+  /** Businesses whose owner was changed in the team (dry run: would be). Opaque ids only. */
+  ownerMoved: OwnerMove[];
+  /** Businesses not copied because the team's owner is another id and could not be changed, and why. */
+  ownerStuck: Array<OwnerMove & { because: string }>;
   /** Rows of people who are not MTB3A users, left alone. */
   kept: Array<{ orgId: string; ids: string[] }>;
   /** Rows that could have been MTB3A's, left alone: for a person to look at. */
@@ -110,12 +122,19 @@ export interface ReconcileOptions {
   onOps?: (orgId: string, ops: readonly MirrorOp[], actual: TeamState | null) => void;
 }
 
+/** The team as `changeOwner` leaves it, for a dry run. */
+const withOwner = (team: TeamState, ownerId: string): TeamState => ({ ...team, ownerId, members: [...team.members.filter((m) => m.id !== ownerId), { id: ownerId, role: 'ADMIN', status: 'ACTIVE' }] });
+
+/** Refused with nothing done: the owner is not the one just read, or the service has no such call (before 0.16.0). */
+const ownerRefused = (e: unknown): e is TeamClientError =>
+  e instanceof TeamClientError && ((e.status === 409 && e.code === 'OWNER_MISMATCH') || (e.status === 404 && e.code === 'NOT_FOUND'));
+
 const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size === b.size && [...a].every((id) => b.has(id));
 
 /** Reads each business's copy, diffs, and (unless `dryRun`) applies. Never throws on one business: it is reported. */
-export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember'>, plans: readonly TeamPlan[], options: ReconcileOptions): Promise<ReconcileReport> {
+export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember' | 'changeOwner'>, plans: readonly TeamPlan[], options: ReconcileOptions): Promise<ReconcileReport> {
   const { dryRun, known, records, onOps } = options;
-  const report: ReconcileReport = { businesses: plans.length, inSync: 0, seeded: 0, changed: 0, skipped: [], operations: 0, ownerStuck: [], kept: [], unsure: [] };
+  const report: ReconcileReport = { businesses: plans.length, inSync: 0, seeded: 0, changed: 0, skipped: [], operations: 0, ownerMoved: [], ownerStuck: [], kept: [], unsure: [] };
 
   for (const desired of plans) {
     const { orgId } = desired;
@@ -128,15 +147,55 @@ export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | '
       last = { source, ids: new Set(ids) };
     };
     try {
-      const actual = await client.state(orgId);
+      let actual: TeamState | null = await client.state(orgId);
       const mirrored = new Set(before?.mirroredMemberIds);
       const wanted = new Set(desired.members.map((m) => m.id));
       // A business MTB3A knows as TEAM whose team is not there: never seeded over, that would hand it back to MTB3A.
       if (!actual && before?.source === 'TEAM') { report.skipped.push({ orgId, reason: 'TEAM_MISSING' }); continue; }
+      const move = actual?.source === 'MIRROR' && actual.ownerId !== desired.ownerId
+        ? { orgId, teamOwnerId: actual.ownerId, ownerId: desired.ownerId, linked: actual.ownerId === desired.ownerUserId } : null;
+      if (actual && move) {
+        const stuck = (because: string) => {
+          report.skipped.push({ orgId, reason: 'OWNER_CHANGED' });
+          report.ownerStuck.push({ ...move, because });
+        };
+        if (!known.userIds.has(move.teamOwnerId) && !known.linkedUids.has(move.teamOwnerId)) {
+          stuck('TEAM_OWNER_UNKNOWN');
+          await record('MIRROR', mirrored);
+          continue;
+        }
+        if (dryRun) actual = withOwner(actual, move.ownerId);
+        else {
+          // Recorded first, as below: a run that stops after the call still knows both ids are MTB3A's.
+          await record('MIRROR', new Set([...mirrored, move.teamOwnerId, move.ownerId]));
+          try {
+            await client.changeOwner(orgId, move.ownerId, move.teamOwnerId);
+          } catch (e) {
+            // Moved to TEAM meanwhile: nothing is stuck, the next run records it.
+            if (e instanceof TeamClientError && e.code === 'NOT_MIRRORED') throw e;
+            if (!ownerRefused(e)) {
+              report.ownerStuck.push({ ...move, because: e instanceof Error ? e.message : 'ERROR' });
+              throw e;
+            }
+            stuck(e.code);
+            await record('MIRROR', mirrored);
+            continue;
+          }
+          actual = await client.state(orgId);
+        }
+        mirrored.add(move.teamOwnerId).add(move.ownerId);
+        report.ownerMoved.push(move);
+        report.operations += 1;
+        report.changed += 1;
+        onOps?.(orgId, [{ op: 'owner', orgId, ownerId: move.ownerId, expectedOwnerId: move.teamOwnerId }], actual);
+        // Gone between the two reads: never seeded over.
+        if (!actual) { report.skipped.push({ orgId, reason: 'TEAM_MISSING' }); continue; }
+      }
       const diff = planReconcile(desired, actual, { mirrored, userIds: known.userIds, linkedUids: known.linkedUids });
       if (diff.kind === 'skip') {
         report.skipped.push({ orgId, reason: diff.reason });
-        if (actual && diff.reason === 'OWNER_CHANGED') report.ownerStuck.push({ orgId, teamOwnerId: actual.ownerId, ownerId: desired.ownerId, linked: actual.ownerId === desired.ownerUserId });
+        // Changed again since this run's own change: the next run reads it again.
+        if (actual && diff.reason === 'OWNER_CHANGED') report.ownerStuck.push({ orgId, teamOwnerId: actual.ownerId, ownerId: desired.ownerId, linked: actual.ownerId === desired.ownerUserId, because: 'OWNER_MISMATCH' });
         // The access path asks the Team service only about a business recorded TEAM.
         if (actual) await record(actual.source, mirrored);
         continue;
@@ -144,20 +203,20 @@ export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | '
       if (diff.kept.length > 0) report.kept.push({ orgId, ids: diff.kept });
       if (diff.unsure.length > 0) report.unsure.push({ orgId, ids: diff.unsure });
       if (diff.ops.length === 0) {
-        report.inSync += 1;
+        if (!move) report.inSync += 1;
         await record('MIRROR', wanted);
         continue;
       }
       onOps?.(orgId, diff.ops, actual);
       report.operations += diff.ops.length;
-      if (diff.ops[0]!.op === 'seed') report.seeded += 1; else report.changed += 1;
+      if (diff.ops[0]!.op === 'seed') report.seeded += 1; else if (!move) report.changed += 1;
       if (dryRun) continue;
       // Recorded before it is sent, so a run that stops half way still knows its own rows; narrowed once all of it landed,
       // so a person MTB3A let go who another app then adds is that app's.
       await record('MIRROR', new Set([...mirrored, ...wanted]));
       for (const o of diff.ops) {
         if (o.op === 'seed') await client.seed(o.orgId, o.ownerId, o.members);
-        else await client.mirrorMember(o.orgId, o.id, o.role, o.status);
+        else if (o.op === 'mirror') await client.mirrorMember(o.orgId, o.id, o.role, o.status);
       }
       await record('MIRROR', wanted);
     } catch (e) {

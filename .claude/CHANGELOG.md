@@ -1,3 +1,8 @@
+## 2026-12-27 - The team copy follows a change of owner (BAR-46, BAR-241; ADR-795 d7)
+- Why: the Team service could not change an owner, so a business stopped being copied, removals included, once it was handed over or its owner linked their Barmajiyat account.
+- Changed: Team 0.16.0 vendored. The reconciler changes the owner in the team, reads it again and copies the rest in the same run. New count `ownerMoved`; `ownerChanged`, `ownerLinked` and the Sentry alert now count only businesses it could not change, and `ownerStuck` says why. On a Team service still at 0.15.0 those businesses stay stuck as before and the others are copied. After a password reset the owner's team is left alone until they connect again (ADR-782). No migration, no flag. API 1.640.0-bar46.
+- Files: server/src/{identity/{team-client,team-reconciler}.ts,identity/team-openapi.yaml,scripts/team-backfill/reconcile.ts,routes/team-reconcile.ts,app.ts}, their tests, the contract, ADR-795, docs/operations/before-release.md.
+
 ## 2026-12-26 - A new account can be made only through Barmajiyat, off until Basel turns it on (MUT-2598, 2599, 2600; ADR-800)
 - Why: Basel: retire MTB3A's own signup now; keep old sign-in until accounts and organizations are moved.
 - Changed: `SIGNUP_BARMAJIYAT_ONLY` (Terraform `signup_barmajiyat_only`, default off). On: `POST /v1/signups` 404s, no phone create codes, the three invitations and a first setup link are redeemed with a Barmajiyat ID token, Malafat creates nobody, and the portal and phone show "Continue with Barmajiyat". `GET /v1/self-service` says `barmajiyatSignupOnly`. API 1.639.0-mut2598.

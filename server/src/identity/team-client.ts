@@ -5,7 +5,7 @@
  * The types below are written by hand and checked against the vendored YAML by `__tests__/team-contract.test.ts`.
  */
 /** The vendored contract this client is written against (`npm run team:check`). */
-export const TEAM_CONTRACT_VERSION = '0.15.0';
+export const TEAM_CONTRACT_VERSION = '0.16.0';
 
 export type TeamRole = 'ADMIN' | 'MEMBER';
 export type TeamMemberStatus = 'INVITED' | 'ACTIVE' | 'REMOVED';
@@ -83,6 +83,14 @@ export class TeamClient {
 
   mirrorMember(orgId: string, id: string, role: TeamRole, status: TeamMemberStatus): Promise<{ changed: boolean }> {
     return this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}/members/${encodeURIComponent(id)}`, { role, status });
+  }
+
+  /**
+   * 0.16.0 (BAR-241): changes the owner of a MIRROR team, only while its owner is `expectedOwnerId` (409 OWNER_MISMATCH).
+   * The new owner becomes a live ADMIN; the old one stays an ADMIN without the owner's protection. Safe to repeat.
+   */
+  changeOwner(orgId: string, ownerId: string, expectedOwnerId: string): Promise<{ ownerId: string; changed: boolean }> {
+    return this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}/owner`, { ownerId, expectedOwnerId });
   }
 
   setSource(orgId: string, source: TeamSource): Promise<{ source: TeamSource; changed: boolean }> {
