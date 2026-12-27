@@ -1,3 +1,8 @@
+## 2026-12-27 - A release that stops after its rehearsal can go on from it; the smoke knows a firm needs an owner
+- Why: releasing 0.44.2, a slow connection failed the smoke and each re-run repeated a 25-minute backup and rehearsal; then the admin step failed because a firm needs an owner since MUT-2651.
+- Changed: `REUSE_DB_RUN=<run> ./scripts/deploy.sh` goes on from that run's db phase, only when the gate's records say it passed for this commit in the last 6 hours. The smoke asks a GET that got no answer again, at most three times. With the admin token it checks that a firm with no owner is refused; the round trip needs `SMOKE_OWNER_EMAIL`.
+- Files: server/scripts/{deploy.sh,lib/release-gate.sh,lib/reuse-db-phase.mjs}, server/src/{smoke.ts,scripts/smoke.ts}, their tests, server/DEPLOYMENT.md.
+
 ## 2026-12-27 - Expenses and Income show Date and Due; a detail says when it was added (MUT-1793)
 - Why: a row showed one date and not always the right one (Basel picked layout A and the word "Added").
 - Changed: both lists have Date and Due columns; a list too narrow for them (by its own width) shows one date, "Due {date}" while unpaid. Bill, expense, issued document and entry details show "Added {date}" when it is another day, and an issued document shows its due date. No API change. New strings `hosted.dates.{added,due}` in ar, en, he.

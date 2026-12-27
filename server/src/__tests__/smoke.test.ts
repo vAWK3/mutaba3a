@@ -26,7 +26,8 @@ afterAll(async () => {
   await rm(portalDistDir, { recursive: true, force: true });
 });
 
-function appFetch(version = '0.1.0-test', store = new MemoryLedgerStore()): Fetch {
+// Production's rule (MUT-2651), which the suite's bare-firm fixture turns off for everyone else.
+function appFetch(version = '0.1.0-test', store = new MemoryLedgerStore(), requireFirmOwner = true): Fetch {
   const app = createApp({
     store,
     logger: pino({ level: 'silent' }),
@@ -35,6 +36,7 @@ function appFetch(version = '0.1.0-test', store = new MemoryLedgerStore()): Fetc
     keyEnvironment: 'test',
     version,
     portal: { distDir: portalDistDir },
+    requireFirmOwner,
   });
   return async (input, init) => app.request(input.slice(BASE.length), init);
 }
@@ -120,9 +122,48 @@ describe('post-deploy smoke checks', () => {
     expect(expectedOn.filter((r) => !r.ok)).toHaveLength(1);
   });
 
-  it('with an admin token, provisions, validates, revokes and proves the revoked key is rejected', async () => {
+  it('with an admin token alone, proves a firm with no owner is refused and makes nothing', async () => {
+    const store = new MemoryLedgerStore();
+    const results = await runSmoke({ baseUrl: BASE, fetch: appFetch(undefined, store), adminToken: ADMIN_TOKEN });
+    expect(results.filter((r) => !r.ok)).toEqual([]);
+    expect(results.filter((r) => r.name.startsWith('admin:')).map((r) => [r.name, r.detail])).toEqual([['admin: a firm with no owner is refused → 422 OWNER_REQUIRED', '422 OWNER_REQUIRED']]);
+    const lax = await runSmoke({ baseUrl: BASE, fetch: appFetch(undefined, undefined, false), adminToken: ADMIN_TOKEN });
+    expect(lax.filter((r) => !r.ok).map((r) => r.name)).toEqual(['admin: a firm with no owner is refused → 422 OWNER_REQUIRED']);
+  });
+
+  it('asks a GET that got no answer again, at most three times, and never repeats a failed answer or a POST', async () => {
+    const app = appFetch();
+    const asked: string[] = [];
+    const flaky = (path: string, losses: number): Fetch => async (input, init) => {
+      asked.push(input.slice(BASE.length));
+      if (input === `${BASE}${path}` && asked.filter((p) => p === path).length <= losses) throw new DOMException('timed out', 'TimeoutError');
+      return app(input, init);
+    };
+    const results = await runSmoke({ baseUrl: BASE, fetch: flaky('/openapi.json', 2) });
+    expect(results.filter((r) => !r.ok)).toEqual([]);
+    expect(asked.filter((p) => p === '/openapi.json')).toHaveLength(3);
+    asked.length = 0;
+    await expect(runSmoke({ baseUrl: BASE, fetch: flaky('/openapi.json', 3) })).rejects.toThrow('timed out');
+    asked.length = 0;
+    await expect(runSmoke({ baseUrl: BASE, fetch: flaky('/admin/v1/organizations', 1) })).rejects.toThrow('timed out');
+    expect(asked.filter((p) => p === '/admin/v1/organizations')).toHaveLength(1);
+    asked.length = 0;
+    await runSmoke({ baseUrl: BASE, fetch: async (input) => { asked.push(input); return new Response('{}', { status: 500 }); } });
+    expect(asked.filter((u) => u.endsWith('/ready'))).toHaveLength(1);
+  });
+
+  it('with an owner too, provisions, validates, revokes and proves the revoked key is rejected', async () => {
     const lines: string[] = [];
-    const results = await runSmoke({ baseUrl: BASE, fetch: appFetch(), adminToken: ADMIN_TOKEN, log: (l) => lines.push(l) });
+    const store = new MemoryLedgerStore();
+    await store.users.create({
+      email: 'smoke-owner@example.com',
+      displayName: 'Smoke Owner',
+      passwordHash: null,
+      locale: 'en',
+      personal: { name: 'Smoke Owner', slug: 'smoke-owner', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
+      at: new Date(),
+    });
+    const results = await runSmoke({ baseUrl: BASE, fetch: appFetch(undefined, store), adminToken: ADMIN_TOKEN, ownerEmail: 'smoke-owner@example.com', log: (l) => lines.push(l) });
     expect(results.filter((r) => !r.ok)).toEqual([]);
     expect(results.map((r) => r.name)).toContain('revoked key → 401 API_KEY_REVOKED');
     // The secret is printed exactly once by provision.ts, never by the smoke run.
