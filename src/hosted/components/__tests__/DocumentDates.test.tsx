@@ -36,9 +36,9 @@ describe('a row’s dates', () => {
     expect(container.querySelector('.hp-doc-narrow-date')).toHaveTextContent(text);
   });
 
-  it('in Arabic the due date reads with its own words and a Levantine month', () => {
+  it('in Arabic the due date reads with its own words, in the portal’s Arabic date', () => {
     const { container } = inLanguage('ar', <ul><ExpenseDocumentRow row={unpaid} showVat={false} onOpen={() => {}} /></ul>);
-    expect(container.querySelector('.hp-doc-narrow-date')).toHaveTextContent(/^موعد الدفع .*كانون الأول/);
+    expect(container.querySelector('.hp-doc-narrow-date')).toHaveTextContent(/^موعد الدفع .*02.*12.*2026/);
   });
 
   it('income: only what is still to collect leads with its due date', () => {

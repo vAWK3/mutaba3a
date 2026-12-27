@@ -741,7 +741,8 @@ function FiledOnExpense({ profile, receipt }: { profile: HostedProfile; receipt:
               <dd>{formatDay(shown.occurredOn, language)}</dd>
             </div>
           </dl>
-          <AddedLine at={shown.createdAt} date={shown.occurredOn} timeZone={profile.timezone} />
+          {/* The day the document itself entered the app. */}
+          <AddedLine at={receipt.createdAt} date={shown.occurredOn} timeZone={profile.timezone} />
         </>
       ) : (
         fetched.isLoading && (
