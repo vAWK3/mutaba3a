@@ -10,6 +10,8 @@ import { EMAIL_SHAPE } from './selfService';
  * its field in the same card, with Forgot (recovery door) and "Another way" back to the buttons. There is no per-email
  * lookup, so all three always show and a method the account lacks answers like any wrong credential. SignInForm owns
  * the state, the ceremonies and the refusals; this is the card's markup.
+ * With the Barmajiyat door open, "Continue with Barmajiyat" is the main button above the email, as on today's form
+ * (ADR-720): it is the only way a person connects the account they already have.
  */
 export type EmailFirstStep = 'choose' | 'password';
 
@@ -37,6 +39,8 @@ interface EmailFirstSignInProps {
   onPasswordMethod: () => void;
   onSubmitPassword: (event: FormEvent) => void;
   onOtherWay: () => void;
+  /** Absent = the Barmajiyat door is closed. */
+  onBarmajiyat?: (() => void) | undefined;
 }
 
 export function EmailFirstSignIn({
@@ -62,6 +66,7 @@ export function EmailFirstSignIn({
   onPasswordMethod,
   onSubmitPassword,
   onOtherWay,
+  onBarmajiyat,
 }: EmailFirstSignInProps) {
   const t = useT();
   const ids = useId();
@@ -72,6 +77,17 @@ export function EmailFirstSignIn({
     <form className="hp-card hp-signin-card" noValidate onSubmit={onSubmitPassword}>
       <h1>{t('hosted.auth.title')}</h1>
       {notice}
+
+      {typingEmail && onBarmajiyat && (
+        <>
+          <button type="button" className="btn btn-primary btn-md hp-block" disabled={pending} onClick={onBarmajiyat}>
+            <span>{t('hosted.barmajiyat.button')}</span>
+          </button>
+          <div className="hp-divider" role="separator">
+            <span>{t('hosted.barmajiyat.or')}</span>
+          </div>
+        </>
+      )}
 
       <div className="hp-field">
         <label htmlFor={`${ids}-email`}>{t('hosted.auth.email')}</label>
@@ -108,7 +124,7 @@ export function EmailFirstSignIn({
 
       {typingEmail && validEmail && (
         <div className="hp-signin-methods" role="group" aria-label={t('hosted.auth.title')}>
-          <button type="button" className="btn btn-primary btn-md hp-block" disabled={pending} onClick={onCode}>
+          <button type="button" className={`btn ${onBarmajiyat ? 'btn-secondary' : 'btn-primary'} btn-md hp-block`} disabled={pending} onClick={onCode}>
             <span>{t('hosted.auth.method.code')}</span>
           </button>
           <button type="button" className="btn btn-secondary btn-md hp-block" disabled={pending} aria-busy={passkeyPending} onClick={onPasskey}>

@@ -319,6 +319,7 @@ function SignInForm({ next, reason }: SignInPageProps) {
   const pending = signIn.isPending || passkey.pending || barmajiyatBusy;
   /** BAR-38 (ADR-720): Barmajiyat is the main button; the MTB3A form stays below it, and passkey and Malafat become quiet links. */
   const barmajiyat = doors.barmajiyatSignIn === true;
+  const continueWithBarmajiyat = () => goToIdentityPage({ mode: 'signin', locale: language, next: next ? safeNext(next) : undefined });
   // BAR-77: the passkey service's kill switch (`GET /v1/config`, read by the API) hides the Passkey link; the other ways in stay.
   const passkeyLink = doors.barmajiyatPasskeyDoor !== false && (passkey.supported || inPlace);
   // MUT-460 (design 2A): an operator arriving from the digest signs in with the passkey first; it also opens their step-up.
@@ -410,6 +411,7 @@ function SignInForm({ next, reason }: SignInPageProps) {
         setBanner(null);
         setEfStep('choose');
       }}
+      onBarmajiyat={barmajiyat ? continueWithBarmajiyat : undefined}
     />
   ) : null;
 
@@ -423,7 +425,7 @@ function SignInForm({ next, reason }: SignInPageProps) {
 
         {barmajiyat && (
           <>
-            <button type="button" className="btn btn-primary btn-md hp-block" disabled={pending} onClick={() => goToIdentityPage({ mode: 'signin', locale: language, next: next ? safeNext(next) : undefined })}>
+            <button type="button" className="btn btn-primary btn-md hp-block" disabled={pending} onClick={continueWithBarmajiyat}>
               <span>{t('hosted.barmajiyat.button')}</span>
             </button>
             <div className="hp-divider" role="separator">

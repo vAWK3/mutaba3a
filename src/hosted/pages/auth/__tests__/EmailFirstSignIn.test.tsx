@@ -109,6 +109,42 @@ describe('the email-first card', () => {
   });
 });
 
+describe('with the Barmajiyat door open', () => {
+  const DOORS = { ...DOORS_OPEN, barmajiyatSignIn: true };
+
+  it('Continue with Barmajiyat is there before the email, and opens the Barmajiyat page', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, origin: 'https://app.mtb3a.com', assign });
+    const view = page(DOORS);
+    await screen.findByRole('button', { name: 'Continue with Barmajiyat' });
+    await vi.waitFor(() => expect(screen.queryByLabelText('Password')).toBeNull());
+    expect(screen.getByLabelText('Email')).toHaveValue('');
+    await view.user.click(screen.getByRole('button', { name: 'Continue with Barmajiyat' }));
+    const url = new URL(assign.mock.calls[0]![0] as string);
+    expect(url.origin).toBe('https://id.brmajiyat.com');
+    expect(url.searchParams.get('mode')).toBe('signin');
+    expect(url.searchParams.get('return')).toBe('https://app.mtb3a.com/identity/return');
+  });
+
+  it('is the one main button, the three MTB3A ways stay under it, and it leaves while the password is typed', async () => {
+    const view = page(DOORS);
+    await screen.findByRole('button', { name: 'Continue with Barmajiyat' });
+    await vi.waitFor(() => expect(screen.queryByLabelText('Password')).toBeNull());
+    await view.user.type(screen.getByLabelText('Email'), 'rana@studio.ps');
+    expect(screen.getByRole('button', { name: 'Continue with Barmajiyat' })).toHaveClass('btn-primary');
+    for (const name of ['Email code', 'Passkey', 'Password']) expect(screen.getByRole('button', { name })).toHaveClass('btn-secondary');
+    await view.user.click(screen.getByRole('button', { name: 'Password' }));
+    expect(screen.queryByRole('button', { name: 'Continue with Barmajiyat' })).toBeNull();
+  });
+
+  it('is not there with the door closed', async () => {
+    page();
+    await screen.findByLabelText('Email');
+    await vi.waitFor(() => expect(screen.queryByLabelText('Password')).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Continue with Barmajiyat' })).toBeNull();
+  });
+});
+
 describe('the door closed', () => {
   it("is today's screen: email and password together, no method buttons", async () => {
     page({ ...DOORS_OPEN, emailFirstSignIn: false, malafatSignIn: false });

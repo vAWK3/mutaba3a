@@ -177,6 +177,16 @@ describe('link or start', () => {
     expect(callsTo(api, SIGNUP)[0]!.body).toMatchObject({ idToken: TOKEN, client: 'web', locale: 'en', defaultCurrency: expect.stringMatching(/^[A-Z]{3}$/), timezone: expect.any(String) });
   });
 
+  it('MUT-2697: the account they have is the main button and comes first', async () => {
+    stubApi(routes({ ...doors(true), [SIGN_IN]: () => needsLink(facts) }));
+    renderPortal(arrive());
+    const have = await screen.findByRole('button', { name: 'I already have an MTB3A account' });
+    const start = screen.getByRole('button', { name: 'Start with MTB3A' });
+    expect(have).toHaveClass('btn-primary');
+    expect(start).toHaveClass('btn-secondary');
+    expect(have.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('"I already have an MTB3A account" goes to the password step, and back with "I have no MTB3A account"', async () => {
     stubApi(routes({ ...doors(true), [SIGN_IN]: () => needsLink(facts) }));
     const { user } = renderPortal(arrive());
