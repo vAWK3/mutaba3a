@@ -419,7 +419,9 @@ export function customerRoutes(store: LedgerStore, events?: ServerEvents): OpenA
       const sources = await store.receivables.statementSources(organization.id, customer.id, q.currency);
       const view = { asOf, timezone: organization.timezone, from: q.from ?? null, to: q.to ?? null, projectId: q.projectId ?? null };
       const page = buildStatement(sources, view, { limit: q.limit, cursor, order: q.order });
-      const tags = await tagsFor(store, organization, customer.id, q.currency, page.lines, c.get('invoicingForAll'), c.get('malafatFirmIssuing'));
+      // MAL-1816: an API key reads no feature grant and no issued document (the matrix's issuing row), so its statement carries
+      // no document tags, as before invoicing; asking for them refused the whole statement to Malafat.
+      const tags = c.get('auth').kind === 'apiKey' ? undefined : await tagsFor(store, organization, customer.id, q.currency, page.lines, c.get('invoicingForAll'), c.get('malafatFirmIssuing'));
       const cheques = await chequeRefsFor(store, organization.id, page.lines);
       return c.json(serializeStatement({ customerId: customer.id, currency: q.currency, view, page, tags, cheques }), 200);
     },

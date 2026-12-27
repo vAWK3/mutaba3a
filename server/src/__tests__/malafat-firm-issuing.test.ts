@@ -256,3 +256,68 @@ describe('what stays true on a Malafat firm (MUT-725 AC6, AC7)', () => {
     expect(client.approvals).toHaveLength(1);
   });
 });
+
+/**
+ * MAL-1816: Malafat reads a client's statement with the firm's key. With invoicing on, the route looked up the document
+ * tags, which only a person's session may read, and the whole statement was refused. The key gets the statement it had
+ * before invoicing: the lines and balances, no document tags, and no issuing read it could not make before.
+ */
+describe('the firm key reads a client statement while invoicing is on (MAL-1816)', () => {
+  type Line = { kind: string; debit: string; credit: string; documents: unknown[]; due: unknown };
+  const statementOf = (f: Firm, headers: Record<string, string>) => f.h.app.request(`/v1/customers/${f.customer.id}/statement?currency=ILS`, { headers });
+
+  async function payOn(f: Firm, owedId: string, amount: string) {
+    const allocations = [{ receivableId: owedId, amount }];
+    const preview = await read(await f.h.app.request('/v1/allocations/preview', json({ customerId: f.customer.id, currency: 'ILS', amount, allocations }, f.key)));
+    const res = await f.h.app.request('/v1/payments', json({ customerId: f.customer.id, currency: 'ILS', amount, receivedOn: f.today, method: 'BANK', allocations, previewToken: preview.previewToken }, { ...f.key, ...idem() }));
+    expect(res.status, await res.clone().text()).toBe(201);
+  }
+
+  it('answers 200 with the charge and the payment, and no document tags', async () => {
+    const f = await firmFor();
+    const owed = await owedOnMatter(f);
+    await payOn(f, owed.id, '400.00');
+    const res = await statementOf(f, f.key);
+    expect(res.status, await res.clone().text()).toBe(200);
+    const body = await read(res);
+    const lines = body.lines as Line[];
+    expect(lines.map((l) => l.kind).sort()).toEqual(['CHARGE', 'PAYMENT']);
+    expect(body.closingBalance).toBe('600.00');
+    expect(lines.every((l) => l.documents.length === 0 && l.due === null)).toBe(true);
+  });
+
+  it('a person session still gets the document on its line; the key gets the same line without it', async () => {
+    const f = await firmFor();
+    await setUp(f);
+    const owed = await owedOnMatter(f);
+    const as = on(f.partner, f.firm);
+    const issued = await issue(f.h, as, invoiceOn(f, owed.id));
+    expect(issued.status, await issued.clone().text()).toBe(201);
+    const bySession = (await read(await statementOf(f, as))).lines as Line[];
+    expect(bySession.find((l) => l.kind === 'CHARGE')!.documents).toHaveLength(1);
+    const byKey = await statementOf(f, f.key);
+    expect(byKey.status, await byKey.clone().text()).toBe(200);
+    expect(((await read(byKey)).lines as Line[]).find((l) => l.kind === 'CHARGE')!.documents).toEqual([]);
+  });
+
+  it('another firm’s key and a key without the payments scope are still refused', async () => {
+    const f = await firmFor();
+    const owed = await owedOnMatter(f);
+    await payOn(f, owed.id, '400.00');
+    const other = await malafatFirm(f.h);
+    expect((await statementOf(f, { authorization: `Bearer ${other.orgKey}` })).status).toBe(404);
+    const narrow = await read(await f.h.app.request(`/admin/v1/organizations/${f.firm.organizationId}/api-keys`, json({ name: 'No money', scopes: ['customers:read'] }, ADMIN)));
+    const refused = await statementOf(f, { authorization: `Bearer ${narrow.secret}` });
+    expect(refused.status).toBe(403);
+  });
+
+  it('the key still reads no issuing route', async () => {
+    const f = await firmFor();
+    await setUp(f);
+    for (const path of ['/v1/issued-documents', '/v1/issuing/setup', '/v1/issuer', '/v1/documents-due']) {
+      const res = await f.h.app.request(path, { headers: f.key });
+      expect(res.status, path).toBe(403);
+      expect((await read(res)).error.code, path).toBe('PRINCIPAL_NOT_ACCEPTED');
+    }
+  });
+});

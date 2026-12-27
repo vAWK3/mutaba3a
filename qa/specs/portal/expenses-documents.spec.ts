@@ -1,3 +1,4 @@
+import { expectNoHorizontalOverflow } from '../../support/brand';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, office } from '../../support/portal';
 import { FakeApi, category, expense, libraryReceipt, todayInJerusalem } from '../../support/portalApi';
@@ -171,4 +172,21 @@ test('Expenses shows Date and Due, and the bill lists all its dates', { tag: '@p
     await expect(page.getByTestId('expense-document-row').nth(0).locator('.hp-doc-narrow-date')).toHaveText(/^Due /);
     await expect(page.getByTestId('expense-document-row').nth(0).locator('.hp-xdoc-due')).toBeHidden();
   });
+  // MUT-1793: the list folds by its own width, so the widths between a phone and a wide desktop are read too
+  for (const width of [800, 1024, 1180, 1280]) {
+    await step(`Read it in a ${width} px window: nothing is cut`, async () => {
+      await page.setViewportSize({ width, height: 800 });
+      await api.open(page, EXPENSES, 'en');
+      const rows = page.getByTestId('expense-document-row');
+      await expect(rows.first()).toBeVisible();
+      const folded = await rows.first().locator('.hp-doc-narrow-date').isVisible();
+      expect(await rows.first().locator('.hp-xdoc-due').isVisible() && folded).toBe(false);
+      const cut = await rows.evaluateAll((all) =>
+        all.flatMap((row) => [...row.querySelectorAll<HTMLElement>('[class*="hp-xdoc-"], .hp-doc-narrow-date')]
+          .filter((cell) => cell.clientWidth > 0 && cell.scrollWidth > cell.clientWidth + 1)
+          .map((cell) => `${cell.className}: ${cell.textContent}`)));
+      expect(cut).toEqual([]);
+      await expectNoHorizontalOverflow(page, `portal.expenses-documents.dates at ${width}`);
+    });
+  }
 });
