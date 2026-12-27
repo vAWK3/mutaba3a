@@ -82,7 +82,7 @@ describe('the desk search results', () => {
     expect(client).toHaveTextContent('Haddad Studio');
     expect(overdue).toHaveTextContent('1042');
     expect(overdue).toHaveTextContent('Haddad Bakery · Haddad Studio');
-    expect(overdue).toHaveTextContent('Overdue');
+    expect(overdue).toHaveTextContent('Late');
     expect(cancelled).toHaveTextContent('Cancelled');
   });
 

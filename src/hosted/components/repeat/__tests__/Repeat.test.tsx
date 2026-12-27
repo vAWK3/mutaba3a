@@ -59,7 +59,7 @@ describe('repeat rows in To issue (MUT-2219)', () => {
     portal(`/p/${ORG_A}/documents/to-issue`, dueRoutes([repeatItem('2026-12-01')]));
     const row = await screen.findByTestId(`due-repeat-${SCHEDULE}-2026-12-01`);
     expect(row).toHaveTextContent('Repeating');
-    expect(within(row).getByText('Overdue')).toBeInTheDocument();
+    expect(within(row).getByText('Late')).toBeInTheDocument();
     expect(within(row).getByTestId('due-repeat-issue')).toBeInTheDocument();
     expect(within(row).getByTestId('due-repeat-skip')).toBeInTheDocument();
     expect(within(row).queryByRole('checkbox')).toBeNull();

@@ -125,7 +125,7 @@ describe('MUT-535: the monthly summary run', () => {
     expect(mail!.subject).toBe('Your November in MTB3A');
     expect(mail!.text).toContain('Received in November: ₪12,400 · $900');
     expect(mail!.text).toContain('Still owed: ₪3,200');
-    expect(mail!.text).toContain('Overdue: ₪3,200 (1 entry)');
+    expect(mail!.text).toContain('Late: ₪3,200 (1 entry)');
     // MUT-657: the profile's home, opened on In & out (this month's money), not Owed
     expect(mail!.text).toContain(`${PORTAL}/p/${p.personal}?view=in-out`);
     const token = /mail-off#([A-Za-z0-9_.-]+)/.exec(mail!.text)?.[1] ?? '';

@@ -1,3 +1,8 @@
+## 2026-12-27 - English says "Late", not "Overdue" (MUT-2581)
+- Why: Basel, 2026-12-25: the English word for an unpaid document past its due date is Late.
+- Changed: every English value in the portal dictionary and the monthly summary mail; the glossary row `overdue`. Arabic, Hebrew, keys, API values and analytics names are unchanged. A test refuses "overdue" in `en.json`.
+- Files: src/hosted/i18n/en.json, server/src/email/templates/copy.ts, docs/i18n/glossary.json, their tests, qa/{specs,features}.
+
 ## 2026-12-27 - A card purchase with "credit" in its name is money out (MUT-2565)
 - Why: on a card statement "CHATGPT CREDIT" was read as money back, so it came in as income or a refund.
 - Changed: one list of refund words for the reader and the suggestions (`bank-statements/refund-words.ts`); bare "credit" left it, "استرجاع" and "reversal" now count in both. A printed minus is still money in; bank statements are unchanged.

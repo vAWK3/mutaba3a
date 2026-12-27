@@ -83,11 +83,11 @@ features:
     tickets: [MUT-309]
     steps:
       - Open Bills with one bill 10 days late and one due in 3 days
-      - Filter to Overdue
+      - Filter to Late
     expect:
       - The late bill reads "10 days late", the other "Due in 3 days"
       - The aging row puts ₪1,170.00 in 1–30 days
-      - Overdue lists only the late bill
+      - Late lists only the late bill
   - id: we-owe
     title: Owed shows Owed to us and We owe side by side, per currency, never summed
     tier: secondary

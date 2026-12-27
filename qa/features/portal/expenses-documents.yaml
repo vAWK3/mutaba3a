@@ -28,7 +28,7 @@ features:
       - Read the To pay rows in Arabic, then in English
     expect:
       - The Documents segment lists the bills with the state word To pay
-      - The overdue bill shows the Overdue chip and no state word
+      - The overdue bill shows the Late chip and no state word
       - The To pay segment has no Needs receipt or Without receipt row
   - id: backing-paid
     title: Paid lists the expenses that carry their document, and All lists the To pay rows first

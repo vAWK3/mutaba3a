@@ -98,9 +98,9 @@ describe('the desk table (desk v2)', () => {
     expect(soon).toHaveTextContent("2 can't claim");
     expect(rowOf(table, 'Late Co')).not.toHaveTextContent("can't claim");
     // MUT-1197: the overdue bills count shows above zero only
-    expect(soon).toHaveTextContent('2 overdue bills');
-    expect(rowOf(table, 'Sent Co')).toHaveTextContent('1 overdue bill');
-    expect(rowOf(table, 'Late Co')).not.toHaveTextContent('overdue bill');
+    expect(soon).toHaveTextContent('2 late bills');
+    expect(rowOf(table, 'Sent Co')).toHaveTextContent('1 late bill');
+    expect(rowOf(table, 'Late Co')).not.toHaveTextContent('late bill');
     expect(rowOf(table, 'Filed Co')).toHaveTextContent('Jul – Aug 2026');
     expect(rowOf(table, 'Late Co')).toHaveTextContent('None yet');
   });
@@ -187,8 +187,8 @@ describe('the phone width', () => {
     expect(items[0]).toHaveTextContent('9 invoices · 23 receipts');
     expect(items[0]).toHaveTextContent('Late 5d');
     expect(items[1]).toHaveTextContent("2 can't claim");
-    expect(items[1]).toHaveTextContent('2 overdue bills');
-    expect(items[0]).not.toHaveTextContent('overdue bill');
+    expect(items[1]).toHaveTextContent('2 late bills');
+    expect(items[0]).not.toHaveTextContent('late bill');
     expect(items[1]).toHaveTextContent('Due in 3d');
     expect(items[4]).toHaveTextContent('Filed');
     expect(screen.queryByRole('table', { name: 'Client books' })).toBeNull();
