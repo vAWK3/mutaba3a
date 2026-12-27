@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MUT-1793 + MUT-2595 · Dates and marks on the lists</title>
+<style>
+:root{--bg:#FCF6ED;--sf:#FFFCF7;--ln:#E6E2ED;--fd:#F4F2FB;--ink:#392F4B;--ink2:#564E68;--pr:#5E439E;--lav:#E0D7FF;--lavi:#4D387E;--rose:#FFCED5;--rosei:#742B35;--but:#F6E8B3;--buti:#67450A}
+:root[data-theme=dark]{--bg:#221B2D;--sf:#2E273C;--ln:#4B435A;--fd:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--pr:#C8B7FF;--lav:#453A64;--lavi:#DBCEFF;--rose:#62313A;--rosei:#FFC2CB;--but:#57451E;--buti:#F0DE99}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Thmanyah Sans","IBM Plex Sans Hebrew",system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
+.bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 14px;padding:10px 16px;background:var(--sf);border-bottom:1px solid var(--ln)}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--fd)}
+.seg button{border:0;background:none;border-radius:999px;padding:6px 12px;min-height:32px}
+.seg button[aria-pressed=true]{background:var(--lav);color:var(--lavi);font-weight:600}
+main{max-width:1120px;margin:0 auto;padding:18px 16px 60px}
+.pick{margin:0 0 14px;color:var(--ink2)}.pick b{color:var(--ink)}
+.stage{background:var(--sf);border:1px solid var(--ln);border-radius:18px;padding:18px;container-type:inline-size;margin-inline:auto}
+.stage.nar{max-width:390px;padding:12px}
+h1{font-size:24px;margin:0 0 12px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.chipbtn{border:1px solid var(--ln);background:none;border-radius:999px;padding:6px 14px;min-height:36px}
+.chipbtn[aria-pressed=true]{background:var(--lav);color:var(--lavi);border-color:transparent;font-weight:600}
+.hd,.rw{display:grid;gap:12px;align-items:center;width:100%;text-align:start}
+.gA .hd,.gA .rw{grid-template-columns:1.1fr 1.5fr 6.6rem 6.6rem 9.5rem 8.5rem}
+.gB .hd,.gB .rw{grid-template-columns:1.1fr 1.6fr 8.5rem 9.5rem 8.5rem}
+.gC .hd,.gC .rw{grid-template-columns:1.1fr 1.6fr 7rem 11rem 8.5rem}
+.hd{padding:6px 10px;color:var(--ink2);font-size:13px;border-bottom:1px solid var(--ln)}
+.rw{border:0;border-bottom:1px solid var(--ln);background:none;padding:11px 10px;border-radius:0}
+.rw:hover{background:var(--fd)}
+.sub{display:block;color:var(--ink2);font-size:13px}
+.end{text-align:end;font-variant-numeric:tabular-nums}
+.ch{display:inline-block;border-radius:999px;padding:2px 9px;font-size:13px;font-weight:600;white-space:nowrap}
+.late{background:var(--rose);color:var(--rosei)}.warn{background:var(--but);color:var(--buti)}
+.marks{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.nil{padding:26px 10px;color:var(--ink2)}
+.narr{display:none}
+@container (max-width:720px){
+ .hd{display:none}
+ .stage .rw,.rw{grid-template-columns:1fr auto!important;gap:3px 10px}
+ .rw .c-doc{order:1;font-weight:600}.rw .c-amt{order:2}.rw .c-who{order:3}.rw .c-st{order:4;justify-self:end}
+ .rw .c-d1,.rw .c-d2{display:none}
+ .narr{display:block;order:5;grid-column:1/-1;color:var(--ink2);font-size:13px}
+}
+.scrim{position:fixed;inset:0;background:rgba(20,12,30,.35);z-index:9}
+.dr{position:fixed;inset-block:0;inset-inline-end:0;width:min(430px,100%);background:var(--sf);z-index:10;padding:20px;overflow:auto;border-inline-start:1px solid var(--ln)}
+.dr h2{margin:0;font-size:20px}.dr .amt{font-size:26px;font-weight:700;margin:8px 0 14px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:0}dt{color:var(--ink2)}dd{margin:0}
+.added{margin:12px 0 0;color:var(--ink2);font-size:13px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.btn{border:1px solid var(--ln);border-radius:12px;background:none;padding:9px 14px;min-height:40px}.btn.p{background:var(--pr);color:var(--sf);border-color:transparent}
+.dline{display:flex;flex-wrap:wrap;gap:4px 10px;margin:0 0 12px}
+.x{float:inline-end}
+</style>
+</head>
+<body>
+<div class="bar" id="ctl"></div>
+<main><p class="pick" id="cap"></p><section class="stage" id="stage"></section></main>
+<div id="over"></div>
+<script>
+(function(){
+'use strict';
+var st={alt:'A',lang:'en',theme:'light',page:'exp',width:'wide',seg:'all',late:false,open:null};
+try{var sv=JSON.parse(localStorage.getItem('mut1373')||'null');if(sv){Object.keys(st).forEach(function(k){if(k!=='open'&&k in sv)st[k]=sv[k];});}}catch(e){}
+var W={
+en:{exp:'Expenses',inc:'Income',doc:'Document',who:{exp:'Supplier',inc:'Customer'},date:'Date',due:'Due',state:'State',amt:'Amount',all:'All',open:{exp:'To pay',inc:'To collect'},done:{exp:'Paid',inc:'Collected'},late:'Late',added:'Added',unpaid:{exp:'Unpaid',inc:'To collect'},paid:{exp:'Paid',inc:'Collected'},noalloc:'No allocation number',mism:'Doesn’t match: Amount',nil:'Nothing late',issue:'Issue document',attach:'Attach invoice',close:'Close',dueIn:function(n){return n===1?'Due tomorrow':'Due in '+n+' days';},lateBy:function(n){return n+(n===1?' day late':' days late');},m:['January','February','March','April','May','June','July','August','September','October','November','December']},
+ar:{exp:'المصاريف',inc:'الدخل',doc:'المستند',who:{exp:'المورّد',inc:'الزبون'},date:'التاريخ',due:'موعد الدفع',state:'الحالة',amt:'المبلغ',all:'الكل',open:{exp:'للدفع',inc:'للتحصيل'},done:{exp:'مدفوع',inc:'محصَّل'},late:'متأخر',added:'أُضيف',unpaid:{exp:'للدفع',inc:'للتحصيل'},paid:{exp:'مدفوع',inc:'محصَّل'},noalloc:'بلا رقم تخصيص',mism:'لا يطابق: المبلغ',nil:'لا توجد متأخرات',issue:'إصدار مستند',attach:'إرفاق الفاتورة',close:'إغلاق',dueIn:function(n){return n===1?'تستحق غدًا':n===2?'تستحق بعد يومين':n<11?'تستحق بعد '+n+' أيام':'تستحق بعد '+n+' يومًا';},lateBy:function(n){return n===1?'متأخرة يومًا واحدًا':n===2?'متأخرة يومين':n<11?'متأخرة '+n+' أيام':'متأخرة '+n+' يومًا';},m:['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول']},
+he:{exp:'הוצאות',inc:'הכנסות',doc:'מסמך',who:{exp:'ספק',inc:'לקוח'},date:'תאריך',due:'לתשלום עד',state:'מצב',amt:'סכום',all:'הכל',open:{exp:'לתשלום',inc:'לגבייה'},done:{exp:'שולמה',inc:'נגבה'},late:'באיחור',added:'נוסף',unpaid:{exp:'לא שולמה',inc:'לגבייה'},paid:{exp:'שולמה',inc:'נגבה'},noalloc:'בלי מספר הקצאה',mism:'לא תואם: סכום',nil:'אין איחורים',issue:'הפקת מסמך',attach:'צירוף חשבונית',close:'סגירה',dueIn:function(n){return n===1?'לתשלום מחר':'לתשלום בעוד '+n+' ימים';},lateBy:function(n){return 'באיחור של '+n+(n===1?' יום':' ימים');},m:['בינואר','בפברואר','במרץ','באפריל','במאי','ביוני','ביולי','באוגוסט','בספטמבר','באוקטובר','בנובמבר','בדצמבר']}
+};
+var K={inv:{en:'Tax invoice',ar:'فاتورة ضريبية',he:'חשבונית מס'},bill:{en:'Bill',ar:'فاتورة',he:'חשבון'},rec:{en:'Receipt',ar:'إيصال',he:'קבלה'},none:{en:'No document',ar:'بلا مستند',he:'ללא מסמך'}};
+var N={paper:{en:'Al-Noor Paper',ar:'ورق النور',he:'נייר אל־נור'},elec:{en:'Electric Company',ar:'شركة الكهرباء',he:'חברת החשמל'},print:{en:'Haifa Print House',ar:'مطبعة حيفا',he:'בית דפוס חיפה'},rent:{en:'Carmel Offices',ar:'مكاتب الكرمل',he:'משרדי הכרמל'},fuel:{en:'Sonol',ar:'سونول',he:'סונול'},cedar:{en:'Cedar Studio',ar:'استوديو الأرز',he:'סטודיו ארז'},olive:{en:'Olive Tree School',ar:'مدرسة الزيتونة',he:'בית ספר הזית'},rami:{en:'Rami Khoury',ar:'رامي خوري',he:'ראמי חורי'},lina:{en:'Lina Design',ar:'لينا للتصميم',he:'לינה עיצוב'}};
+// late: days past due; soon: days until due. add null = same day as the document (hidden).
+var D={exp:[
+{k:'inv',no:'20418',w:'paper',d:[2026,11,17-10],due:[2026,11,17],late:10,add:[2026,11,9],amt:'₪4,720.00'},
+{k:'bill',no:'',w:'elec',d:[2026,11,14],due:[2027,0,1],soon:5,add:[2026,11,20],amt:'₪836.40'},
+{k:'inv',no:'1093',w:'print',d:[2026,11,12],due:[2027,0,11],soon:15,add:null,amt:'₪11,800.00',mark:'noalloc'},
+{k:'inv',no:'7755',w:'rent',d:[2026,11,1],due:[2026,11,10],paid:1,add:[2026,11,3],amt:'₪6,490.00',mark:'mism'},
+{k:'rec',no:'',w:'fuel',d:[2026,10,28],due:null,paid:1,add:[2026,11,2],amt:'₪312.00'}],
+inc:[
+{k:'none',no:'',w:'cedar',d:[2026,11,18],due:[2026,11,26],late:1,add:null,amt:'₪2,360.00',act:1},
+{k:'inv',no:'0148',w:'olive',d:[2026,10,25],due:[2026,11,25],late:2,add:null,amt:'₪9,440.00'},
+{k:'inv',no:'0151',w:'lina',d:[2026,11,20],due:[2027,0,19],soon:23,add:null,amt:'₪3,540.00'},
+{k:'inv',no:'0146',w:'rami',d:[2026,11,6],due:[2026,11,20],paid:1,add:null,amt:'₪1,180.00'}]};
+function t(){return W[st.lang];}
+function day(a){return '<bdi>'+a[2]+' '+t().m[a[1]]+(a[0]===2026?'':' '+a[0])+'</bdi>';}
+function title(r){return K[r.k][st.lang]+(r.no?' <bdi>'+r.no+'</bdi>':'');}
+function word(r){return r.paid?t().paid[st.page]:t().unpaid[st.page];}
+function lateChip(r){return '<span class="ch late">'+t().lateBy(r.late)+'</span>';}
+function mark(r){return r.mark?'<span class="ch warn">'+t()[r.mark]+'</span>':'';}
+function lead(r){return !r.paid&&r.due?t().due+' '+day(r.due):day(r.d);}
+function row(r,i){
+ var c='<span class="c-doc">'+title(r)+'</span><span class="c-who"><bdi>'+N[r.w][st.lang]+'</bdi></span>',s,n=lead(r);
+ if(st.alt==='A'){
+  c+='<span class="c-d1">'+day(r.d)+'</span><span class="c-d2">'+(r.due?day(r.due):'')+'</span>';
+  s=(r.late?lateChip(r):'<span>'+word(r)+'</span>')+mark(r);
+ }else if(st.alt==='B'){
+  c+='<span class="c-d1">'+lead(r)+(!r.paid&&r.due?'<span class="sub">'+day(r.d)+'</span>':r.due?'<span class="sub">'+t().due+' '+day(r.due)+'</span>':'')+'</span>';
+  s=(r.late?'<span class="ch late">'+t().late+'</span>':'<span>'+word(r)+'</span>')+mark(r);
+ }else{
+  c+='<span class="c-d1">'+day(r.d)+'</span>';
+  s=(r.late?lateChip(r):!r.paid&&r.soon?'<span>'+t().dueIn(r.soon)+'</span>':'<span>'+word(r)+'</span>')+mark(r);
+  n=day(r.d);
+ }
+ return '<button type="button" class="rw" data-i="'+i+'">'+c+'<span class="c-st marks">'+s+'</span><span class="c-amt end"><bdi>'+r.amt+'</bdi></span><span class="narr">'+n+'</span></button>';
+}
+function head(){
+ var h='<span>'+t().doc+'</span><span>'+t().who[st.page]+'</span><span>'+t().date+'</span>';
+ if(st.alt==='A')h+='<span>'+t().due+'</span>';
+ return '<div class="hd">'+h+'<span>'+t().state+'</span><span class="end">'+t().amt+'</span></div>';
+}
+function rows(){return D[st.page].map(function(r,i){return [r,i];}).filter(function(x){var r=x[0];return (st.seg==='all'||(st.seg==='open')===!r.paid)&&(!st.late||r.late);});}
+function seg(key,opts){return '<span class="seg">'+opts.map(function(o){return '<button type="button" data-k="'+key+'" data-v="'+o[0]+'" aria-pressed="'+(st[key]===o[0])+'">'+o[1]+'</button>';}).join('')+'</span>';}
+var CAP={A:'<b>A · Two date columns (recommended).</b> Date and Due side by side; the state says how late.',B:'<b>B · One date column, two lines.</b> The date that matters now on top, the other under it.',C:'<b>C · Due inside the state.</b> One Date column; the state counts the days.'};
+function detail(r){
+ var f='',a=r.add?'<p class="added">'+t().added+' '+day(r.add)+'</p>':'',mk='<p class="marks">'+(r.late?lateChip(r):'<span>'+word(r)+'</span>')+mark(r)+'</p>';
+ if(st.alt==='B')f='<p class="dline"><span>'+day(r.d)+'</span>'+(r.due?'<span>· '+t().due+' '+day(r.due)+'</span>':'')+'</p>'+a;
+ else f='<dl><dt>'+t().date+'</dt><dd>'+day(r.d)+'</dd>'+(r.due?'<dt>'+t().due+'</dt><dd>'+day(r.due)+(st.alt==='C'&&r.soon?'<span class="sub">'+t().dueIn(r.soon)+'</span>':'')+'</dd>':'')+'</dl>'+a;
+ return '<div class="scrim" data-x="1"></div><aside class="dr" role="dialog" aria-modal="true" aria-labelledby="dt"><button type="button" class="btn x" data-x="1">'+t().close+'</button><h2 id="dt">'+title(r)+'</h2><bdi>'+N[r.w][st.lang]+'</bdi><div class="amt"><bdi>'+r.amt+'</bdi></div>'+mk+f+(r.act?'<div class="acts"><button type="button" class="btn p">'+t().issue+'</button><button type="button" class="btn">'+t().attach+'</button></div>':'')+'</aside>';
+}
+function draw(){
+ var de=document.documentElement;de.lang=st.lang;de.dir=st.lang==='en'?'ltr':'rtl';de.setAttribute('data-theme',st.theme);
+ document.getElementById('ctl').innerHTML=seg('alt',[['A','A'],['B','B'],['C','C']])+seg('page',[['exp',t().exp],['inc',t().inc]])+seg('width',[['wide','Desktop'],['nar','Narrow']])+seg('lang',[['en','EN'],['ar','عربي'],['he','עברית']])+seg('theme',[['light','Light'],['dark','Dark']]);
+ document.getElementById('cap').innerHTML='<span dir="ltr">'+CAP[st.alt]+'</span>';
+ var rs=rows(),s=document.getElementById('stage');s.className='stage g'+st.alt+(st.width==='nar'?' nar':'');
+ s.innerHTML='<h1>'+t()[st.page]+'</h1><div class="tools">'+seg('seg',[['all',t().all],['open',t().open[st.page]],['done',t().done[st.page]]])+(st.seg==='done'?'':'<button type="button" class="chipbtn" data-late="1" aria-pressed="'+st.late+'">'+t().late+'</button>')+'</div>'+(rs.length?head()+rs.map(function(x){return row(x[0],x[1]);}).join(''):'<p class="nil">'+t().nil+'</p>');
+ document.getElementById('over').innerHTML=st.open===null?'':detail(D[st.page][st.open]);
+ try{localStorage.setItem('mut1373',JSON.stringify(st));}catch(e){}
+}
+document.addEventListener('click',function(ev){
+ var b=ev.target.closest('[data-k],[data-late],[data-i],[data-x]');if(!b)return;
+ var back=null;
+ if(b.dataset.k){st[b.dataset.k]=b.dataset.v;if(st.seg==='done')st.late=false;}
+ else if(b.dataset.late)st.late=!st.late;
+ else if(b.dataset.i)st.open=+b.dataset.i;
+ else {back=st.open;st.open=null;}
+ draw();
+ var f=st.open!==null?document.querySelector('.dr .x'):back!==null?document.querySelector('[data-i="'+back+'"]'):b.dataset.k?document.querySelector('[data-k="'+b.dataset.k+'"][data-v="'+b.dataset.v+'"]'):document.querySelector('[data-late]');
+ if(f)f.focus();
+});
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&st.open!==null){var o=st.open;st.open=null;draw();var f=document.querySelector('[data-i="'+o+'"]');if(f)f.focus();}});
+draw();
+})();
+</script>
+</body>
+</html>
