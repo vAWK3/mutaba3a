@@ -10316,6 +10316,8 @@
         "expense_returned": "ההוצאה הוחזרה לתיקון",
         "member_joined": "מישהו הצטרף אל {client}",
         "period_taken": "התקבל אצל רואה החשבון",
+        "document_request": "בקשת מסמכים מאת {accountant}",
+        "document_sent_back": "נדרש מסמך מחדש: {accountant}",
         "invoices_arrived": {
           "one": "התקבלה חשבונית",
           "two": "התקבלו {count} חשבוניות",
@@ -11087,6 +11089,7 @@
         "sent_back": "הוחזרו אליך",
         "cheque_intake": "שיקים לאישור",
         "accountant_request": "בקשות חיבור",
+        "document_request": "בקשות מסמכים",
         "vat_period": "תקופת מע״מ",
         "quote_changes_asked": "הצעות מחיר שהתבקשו בהן שינויים",
         "quote_accepted": "הצעות מחיר שאושרו",
@@ -11103,6 +11106,8 @@
       "next": "הבא",
       "offline": "אין חיבור. נכון ל-{time}.",
       "missing": "חסר: {count}",
+      "documentsFor": "בקשת מסמכים מאת {office}",
+      "toSign": "מסמך לחתימה מאת {office}",
       "edit": "עריכה",
       "deleted": "נמחק.",
       "undo": "ביטול"

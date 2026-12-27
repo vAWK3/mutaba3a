@@ -163,7 +163,7 @@ describe('GET /v1/profiles/{id}/home: the Accountant section', () => {
     await say(thread.id, new Date('2026-11-06T07:30:00Z'));
     await say(inquiry.id, new Date('2026-11-06T08:00:00Z'));
     const body = await read(await get(h, profileId, owner));
-    expect(body.accountant).toEqual({ status: 'ok', state: 'connected', unreadThreads: 1, openInquiries: 1, pendingRequests: 0, latest: { threadId: inquiry.id, kind: 'inquiry', fromName: 'Abeer', at: '2026-11-06T08:00:00.000Z' } });
+    expect(body.accountant).toEqual({ status: 'ok', state: 'connected', unreadThreads: 1, openInquiries: 1, pendingRequests: 0, openDocumentRequests: [], latest: { threadId: inquiry.id, kind: 'inquiry', fromName: 'Abeer', at: '2026-11-06T08:00:00.000Z' } });
     await h.store.support.markRead({ threadId: inquiry.id, userId: owner.userId, at: new Date('2026-11-06T08:30:00Z') });
     const after = await read(await get(h, profileId, owner));
     expect(after.accountant).toMatchObject({ unreadThreads: 1, openInquiries: 0, latest: { threadId: thread.id, kind: 'message' } });
@@ -175,7 +175,7 @@ describe('GET /v1/profiles/{id}/home: the Accountant section', () => {
       throw new Error('support store down');
     };
     const body = await read(await get(h, profileId, owner));
-    expect(body.accountant).toEqual({ status: 'error', state: null, unreadThreads: 0, openInquiries: 0, pendingRequests: 0, latest: null });
+    expect(body.accountant).toEqual({ status: 'error', state: null, unreadThreads: 0, openInquiries: 0, pendingRequests: 0, openDocumentRequests: [], latest: null });
     expect(body.needsYou.status).toBe('ok');
   });
 });

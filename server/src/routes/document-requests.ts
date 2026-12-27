@@ -9,7 +9,8 @@ import { cleanTypeName, copiedTypeName, makhzanOn, MAX_CUSTOM_TYPES } from '../b
 import { manageUrlFor, readOfficeTypes, savesNewTypes } from '../business-papers/office-types.js';
 import { paperKindSpec } from '../business-papers/papers.js';
 import { FILE_REQUESTED_DOCUMENT, requestDoor, requestFilingDoor, type RequestActor } from '../document-requests/access.js';
-import { isHeld, isOpen, type DocumentRequestRecord, type RequestFileRecord, type RequestItem } from '../document-requests/records.js';
+import { fileView, heldOf, makhzanAnswer, type Held } from '../document-requests/answers.js';
+import { isHeld, isOpen, type DocumentRequestRecord, type RequestItem } from '../document-requests/records.js';
 import { changeKeyFrom, paperKindOf, requestIdFrom, type DocumentRequests } from '../document-requests/service.js';
 import { ApiError } from '../errors.js';
 import { featureOn } from '../feature-grants.js';
@@ -17,7 +18,7 @@ import { identityIdempotent, requireKey } from '../idempotency.js';
 import { MakhzanRefused, MakhzanUnavailable } from '../makhzan/client.js';
 import { REQUEST_LANGUAGES, UPLOAD_DOCUMENT_TYPES, type MakhzanRequest, type NewRequestItem } from '../makhzan/contract.js';
 import { isBusinessProfile, profileOwnerOf } from '../personal-profile.js';
-import type { AttachmentRecord, BusinessPaperRecord, LedgerStore } from '../repositories/ports.js';
+import type { BusinessPaperRecord, LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, IsoDateSchema, ProfileIdParamSchema } from '../schemas.js';
 import { fromLibrary, signedFile } from './business-papers.js';
 
@@ -210,51 +211,11 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
   }
 
   /** Makhzan's refusal or silence as this API's answer; never its own text. */
-  async function fromMakhzan<T>(c: Context<AppEnv>, call: Promise<T>, row?: DocumentRequestRecord): Promise<T> {
-    try {
-      return await call;
-    } catch (err) {
-      const { logger } = deps();
-      if (err instanceof MakhzanUnavailable) {
-        logger.warn({ event: 'makhzan_unavailable', reason: err.reason, requestId: c.get('requestId') }, 'makhzan unavailable');
-        throw new ApiError('SERVICE_UNAVAILABLE', 'Makhzan can’t be reached right now', { reason: 'MAKHZAN_UNAVAILABLE' });
-      }
-      if (!(err instanceof MakhzanRefused)) throw err;
-      const conflict = (message: string) => new ApiError('CONFLICT', message, { reason: err.code, ...err.details });
-      switch (err.code) {
-        case 'NOT_FOUND':
-          throw notFound();
-        case 'IDEMPOTENCY_CONFLICT':
-          throw new ApiError('IDEMPOTENCY_KEY_REUSED', 'This Idempotency-Key was already used with a different request');
-        // 503, so that our own key is released and the same request can be sent again.
-        case 'IDEMPOTENCY_IN_FLIGHT':
-          throw new ApiError('SERVICE_UNAVAILABLE', 'The same request is still being worked on', { reason: 'MAKHZAN_BUSY' });
-        case 'RATE_LIMITED':
-          throw new ApiError('RATE_LIMITED', 'Too many requests; try again shortly', { retryAfterSeconds: err.details.retryAfterSeconds ?? 60 });
-        case 'NOT_ENTITLED':
-          throw new ApiError('CONFLICT', 'Makhzan is not on for your office', { reason: 'REQUESTS_OFF' });
-        case 'MONTHLY_LIMIT':
-          throw conflict('This month’s Makhzan requests are used up');
-        case 'TYPE_NOT_OFFERED':
-        case 'NO_EMAIL':
-        case 'NOT_SENT':
-        case 'REMINDED':
-          throw conflict('Makhzan did not take this');
-        case 'REQUEST_CLOSED':
-        case 'SIGNED':
-        case 'DOCUMENT_CHANGED':
-          // What the person saw is old: read it again, so the next look is right.
-          if (row) await requests().reread(row).catch(() => {});
-          throw conflict('The request changed since you read it');
-        default:
-          logger.warn({ event: 'makhzan_refused', code: err.code, status: err.status, requestId: c.get('requestId') }, 'makhzan refused a request');
-          throw validationError('REQUEST_REFUSED', 'Makhzan did not take this request');
-      }
-    }
-  }
+  const fromMakhzan = <T>(c: Context<AppEnv>, call: Promise<T>, row?: DocumentRequestRecord): Promise<T> => makhzanAnswer(requests(), c.get('requestId'), call, row);
 
   // ---- What a request looks like ----
 
+  const latestOf = (a: string | null, b: string | null) => (a && b ? (Date.parse(a) > Date.parse(b) ? a : b) : (a ?? b));
   const head = (row: DocumentRequestRecord, today: string) => ({
     id: row.id,
     status: row.status as Exclude<DocumentRequestRecord['status'], 'SENDING'>,
@@ -265,24 +226,11 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
     emailWaiting: isOpen(row.status) && row.snapshot.mailWaiting,
     createdAt: row.createdAt.toISOString(),
     sentAt: row.snapshot.sentAt,
-    remindedAt: row.snapshot.remindedAt,
+    remindedAt: latestOf(row.snapshot.remindedAt, row.snapshot.appRemindedAt),
     linkExpiresAt: row.snapshot.linkExpiresAt,
     declineReason: row.snapshot.declineReason,
     declineNote: row.snapshot.declineNote,
   });
-
-  interface Held {
-    file: RequestFileRecord;
-    attachment: AttachmentRecord | null;
-  }
-  const heldOf = (files: readonly Held[], item: RequestItem): Held | null => (isHeld(item) ? (files.find((f) => f.file.itemId === item.id && f.file.submission === item.submission) ?? null) : null);
-  function fileView(held: Held | null) {
-    if (!held) return null;
-    const { file, attachment } = held;
-    const scan = attachment?.scanStatus ?? 'PENDING';
-    const state = file.state === 'WANTED' ? 'WAITING' : file.state !== 'STORED' || !attachment || scan === 'INFECTED' || scan === 'FAILED' ? 'REFUSED' : scan === 'CLEAN' ? 'READY' : 'CHECKING';
-    return { state: state as 'WAITING' | 'CHECKING' | 'READY' | 'REFUSED', mimeType: attachment?.mimeType ?? null, sizeBytes: attachment?.sizeBytes ?? null };
-  }
 
   /** The client's current papers by kind; null where documents can't be added (a personal client, business papers off). */
   async function papersOf(c: Context<AppEnv>, actor: RequestActor): Promise<Map<string, BusinessPaperRecord> | null> {
@@ -584,14 +532,26 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
       method: 'post',
       path: `${ONE}/remind`,
       tags: TAGS,
-      summary: 'Email the client again',
-      description: `Requests sent by email only, once in 24 hours unless the last email did not arrive: 409 CONFLICT reason REMINDED (\`retryAfterSeconds\`), NO_EMAIL, NOT_SENT or REQUEST_CLOSED. ${KEY}${SINCE}`,
+      summary: 'Remind the client',
+      description: `By email; a client asked without one is reminded in MTB3A when an owner has it on a phone (since 1.640.0-mut2687), else NO_EMAIL. Once in 24 hours unless the last email did not arrive: 409 CONFLICT reason REMINDED (\`retryAfterSeconds\`), NO_EMAIL, NOT_SENT or REQUEST_CLOSED. ${KEY}${SINCE}`,
       security: SESSION_ONLY,
       middleware: [identityIdempotent(options.store, 'document_requests.remind')] as const,
       request: { params: RequestParams },
       responses: { 200: ok('Reminded', RequestSchema), 403: READ_ONLY, 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason REMINDED, NO_EMAIL, NOT_SENT or REQUEST_CLOSED'), 503: DOWN },
     }),
-    async (c) => c.json(await change(c, c.req.valid('param'), 'remind', 'reminded', (row, actor, key) => deps().client.remind(actor.officeId, row.makhzanId, actorOf(actor), key)), 200),
+    async (c) => {
+      const params = c.req.valid('param');
+      const actor = await door(c, params.profileId, 'write');
+      const row = await rowOf(actor, params.requestId);
+      // MUT-2687: a client asked without an email is reminded in MTB3A, where an owner has it.
+      const inApp = !row.byEmail && isOpen(row.status) ? await requests().remindInApp(row) : null;
+      if (inApp?.kind === 'again') throw new ApiError('CONFLICT', 'Reminded in the last 24 hours', { reason: 'REMINDED', retryAfterSeconds: inApp.retryAfterSeconds });
+      if (inApp) {
+        await audit(c, actor, 'reminded', row.id, { delivery: 'APP' });
+        return c.json(await view(c, actor, inApp.request), 200);
+      }
+      return c.json(await change(c, params, 'remind', 'reminded', (at, by, key) => deps().client.remind(by.officeId, at.makhzanId, actorOf(by), key)), 200);
+    },
   );
 
   app.openapi(

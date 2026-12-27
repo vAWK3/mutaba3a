@@ -99,7 +99,7 @@ export class FakeMakhzan {
     if (!item) return no(404, 'NOT_FOUND');
     if (itemAction === 'file') {
       const file = held.files.get(itemId!);
-      if (!file || item.status !== 'SUBMITTED') return no(404, 'NOT_FOUND');
+      if (!file || (item.status !== 'SUBMITTED' && item.status !== 'SIGNED')) return no(404, 'NOT_FOUND');
       return new Response(file.bytes.slice().buffer as ArrayBuffer, { headers: { 'content-type': file.type, 'makhzan-submission': String(file.submission) } });
     }
     if (item.status !== 'SUBMITTED' || item.submission !== body.submission) return no(409, 'DOCUMENT_CHANGED');
@@ -138,6 +138,21 @@ export class FakeMakhzan {
     Object.assign(item, { status: 'SUBMITTED', submission: item.submission + 1, receivedAt: '2026-11-06T09:30:00.000Z', pages: 1 });
     files.set(item.id, { bytes, type, submission: item.submission });
     return this.change(id, { status: view.items.every((i: Loose) => i.status === 'SUBMITTED') ? 'COMPLETED' : 'IN_PROGRESS' });
+  }
+
+  /** MUT-2687: document `index` is one to sign (MTB3A asks for them from MUT-2688). */
+  toSign(id: string, index = 0): void {
+    Object.assign(this.requests.get(id)!.view.items[index], { kind: 'SIGN', documentType: 'custom', name: 'Engagement letter' });
+    this.change(id, {});
+  }
+
+  /** The client signs it: sealed once, with no count. */
+  sign(id: string, index = 0, bytes: Uint8Array = PDF): Loose {
+    const { view, files } = this.requests.get(id)!;
+    const item = view.items[index];
+    Object.assign(item, { status: 'SIGNED', submission: 1, receivedAt: '2026-11-06T09:30:00.000Z' });
+    files.set(item.id, { bytes, type: 'application/pdf', submission: 1 });
+    return this.change(id, { status: 'COMPLETED' });
   }
 
   /** The event Makhzan would send for the request as it is now. */

@@ -581,6 +581,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-797 | Closing an MTB3A account deletes the person from the billing engine and keeps the bills; a payer hands over first (MUT-2653, 2026-12-26) | Accepted. One case is open: a billing account that also serves another app. | 2026-12-26 |
 | ADR-798 | On a Malafat firm, only the firm's creator changes what documents print from an MTB3A session (MUT-2647, 2026-12-26) | Accepted (applies Basel's MUT-2611 rule of 2026-12-25 and `PUT /v1/issuer`'s refusal to the tax details route). The accountant's door is not decided here. | 2026-12-26 |
 | ADR-799 | A business an app makes belongs to the person whose Barmajiyat token it sends (MUT-2554; ends the exception in ADR-792), 2026-12-26 | Accepted (Basel, 2026-12-26: setup flow approved; no MTB3A pilot for an owner who arrives through Mthool). | 2026-12-26 |
+| ADR-801 | A client's owners read, hear of and sign an office's document requests in MTB3A (MUT-2687, epic MUT-1840; amends ADR-774 d1), 2026-12-27 | Accepted (layout A, Basel, 2026-12-27). Server part built, off until the phone build. | 2026-12-27 |
 <!-- index:end -->
 
 ---
@@ -13958,3 +13959,19 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - `POST /v1/auth/identity/signup` records no marketing consent, site acquisition or wanted plan.
 - Phone builds without this change cannot make an account while the switch is on.
 
+## ADR-801: A client's owners read, hear of and sign an office's document requests in MTB3A (MUT-2687, epic MUT-1840; amends ADR-774 d1), 2026-12-27
+
+**Status:** Accepted (layout A, Basel, 2026-12-27). Server part built. Number re-checked at merge.
+
+**Decision.**
+1. **The owners have a door of their own** (`ownRequestDoor`): owners and co-owners of the selected profile, a business or their own, on `/v1/document-requests`. This ends ADR-774 d1's "the client's own owner get one 404" for these reads only; the office's routes still answer them 404. Staff and every accountant get 404 here.
+2. **Only while the office may ask.** A request shows while its office holds an ACTIVE grant on the profile. When the access ends, the request leaves the list, Home, Waiting for you and the bell.
+3. **The link to sign is made each time and kept nowhere.** It is a POST with no Idempotency-Key and `no-store`, and writes one audit row on the client's record with ids only. A code that came with it would be dropped and logged as a fault without its value. A read-only profile may still open it: nothing is written in its books.
+4. **The one file that opens to the client is the signed copy.** What the client itself uploaded stays with the office's door.
+5. **News is decided where a reading is kept**, under the row's lock: a request's first reading, a document newly sent back, a reminder. So two sweeps at once tell once. A document that opened again by itself (a scan) is not pushed. `told` and `appRemindedAt` are ours; a reading never clears them.
+6. **A push names the office and nothing else.** Never a document, a reason or the recipient. A locked business is not told, and does not count as reached.
+7. **Remind works without an email** when an owner has MTB3A on a phone: once in 24 hours. With an email, both go, and the phone counts its own 24 hours.
+8. **The signer's name is kept and shown to the owners**, only on a request with a document to sign, and never the email: Makhzan's code goes to that person alone, so a co-owner must see whose it is. This narrows ADR-774 d3. Basel's answer of 2026-12-27 (inbox `mut-2687-1227101228`, relayed by the epic board).
+9. **`CLIENT_ANSWERS` holds all of it** (the routes, push, bell, Home, Waiting for you), off until the phone build that opens a request is out.
+
+**Consequences.** Sending a file and declining from MTB3A need Makhzan's door for the client's app (MAKH-87).

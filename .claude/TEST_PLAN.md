@@ -1,3 +1,8 @@
+## MUT-2687 (2026-12-27): the client's side of document requests (ADR-801)
+- `routes-own-document-requests.test.ts`: who gets in (owner, co-owner, staff, the asking accountant, a stranger), two offices apart, an ended access, a personal profile, the link to sign never kept or logged, the signed copy; push once per change to every owner, nothing while the flag is off or for staff, the 24-hour reminder; bell, Home, Waiting for you.
+- A locked business is not told and not reached. Store contract, memory and Postgres: news once under two readings at once, the reminder's lock, the client's list.
+- Not covered: a real Makhzan; a real signature (MUT-2688 sends the first).
+
 ## MUT-2598/2599/2600 (2026-12-26): new accounts through Barmajiyat only (ADR-800)
 - `new-account-barmajiyat-only-mut2598.test.ts`: each invitation and setup link, both states, the refusals. `config.test.ts`: the boot refusal. `BarmajiyatOnlySignup.test.tsx`: the portal pages. `terraform/tests/signup_barmajiyat_only.tftest.hcl`.
 

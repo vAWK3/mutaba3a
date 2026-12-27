@@ -38,8 +38,53 @@ export interface RequestSnapshot {
   mailWaiting: boolean;
   declineReason: string | null;
   declineNote: string | null;
+  /** MUT-2687: who signs, by name; only on a request with a document to sign, null on every other. Never the email. */
+  signerName: string | null;
+  /** MUT-2687: what the client was last told of, and when. Ours: a reading carries null and never clears it. */
+  told: { what: ClientNews; at: string } | null;
+  /** MUT-2687: the last reminder in MTB3A, beside or instead of Makhzan's email. Ours, as `told`. */
+  appRemindedAt: string | null;
 }
-export const EMPTY_SNAPSHOT: RequestSnapshot = { items: [], sentAt: null, remindedAt: null, linkExpiresAt: null, mailWaiting: false, declineReason: null, declineNote: null };
+export const EMPTY_SNAPSHOT: RequestSnapshot = { items: [], sentAt: null, remindedAt: null, linkExpiresAt: null, mailWaiting: false, declineReason: null, declineNote: null, signerName: null, told: null, appRemindedAt: null };
+
+/** MUT-2687: what a client hears about in MTB3A. */
+export type ClientNews = 'ASKED' | 'SENT_BACK' | 'REMINDED';
+/** One reminder in this long, however it goes. */
+export const REMIND_EVERY_MS = 24 * 60 * 60_000;
+export const mayRemindInApp = (snapshot: Pick<RequestSnapshot, 'appRemindedAt'>, at: Date): boolean => snapshot.appRemindedAt === null || at.getTime() - Date.parse(snapshot.appRemindedAt) >= REMIND_EVERY_MS;
+
+/**
+ * MUT-2687: what is new for the client in a reading, against what was kept. The stores call it under the row's lock, so one
+ * change is news once however many readings bring it. A document that opened again by itself (`problem`) is not: the list says it.
+ */
+function newsIn(was: DocumentRequestRecord, reading: RequestReading, at: Date): ClientNews | null {
+  if (!isOpen(reading.status)) return null;
+  if (was.makhzanId === null) return 'ASKED';
+  const before = new Map(was.snapshot.items.map((i) => [i.id, i]));
+  const sentBack = reading.snapshot.items.some((i) => {
+    const old = before.get(i.id);
+    return i.status === 'REJECTED' && i.problem === null && !(old?.status === 'REJECTED' && old.submission === i.submission);
+  });
+  if (sentBack) return 'SENT_BACK';
+  const { remindedAt } = reading.snapshot;
+  return remindedAt !== null && remindedAt !== was.snapshot.remindedAt && mayRemindInApp(was.snapshot, at) ? 'REMINDED' : null;
+}
+
+/** The marks of a reminder in MTB3A. */
+export const remindedInApp = (at: Date): Pick<RequestSnapshot, 'told' | 'appRemindedAt'> => ({ told: { what: 'REMINDED', at: at.toISOString() }, appRemindedAt: at.toISOString() });
+
+/** The snapshot to keep: the reading's, with what is ours carried over. */
+export function snapshotAfter(was: DocumentRequestRecord, reading: RequestReading, at: Date): { snapshot: RequestSnapshot; news: ClientNews | null } {
+  const news = newsIn(was, reading, at);
+  return {
+    news,
+    snapshot: {
+      ...reading.snapshot,
+      told: news ? { what: news, at: at.toISOString() } : was.snapshot.told,
+      appRemindedAt: news === 'REMINDED' ? at.toISOString() : was.snapshot.appRemindedAt,
+    },
+  };
+}
 
 export interface DocumentRequestRecord {
   /** Ours; Makhzan gets it as `ref.entityId` and as the create's Idempotency-Key. */
@@ -69,6 +114,13 @@ export interface RequestReading {
   dueOn: string | null;
   mailFailed: boolean;
   snapshot: RequestSnapshot;
+}
+
+/** A reading that was kept: the row now, its status before, and what in it is news to the client. */
+export interface KeptReading {
+  request: DocumentRequestRecord;
+  was: RequestStatus;
+  news: ClientNews | null;
 }
 
 /** WANTED: to fetch. STORED: ours, an attachment under the row's own id. GONE: Makhzan no longer has it. FAILED: given up. */
@@ -121,6 +173,13 @@ export interface DocumentRequestRepository {
   get(organizationId: string, askingOrganizationId: string, id: string): Promise<DocumentRequestRecord | null>;
   /** The office's requests to one client, newest first, without those still SENDING. */
   listFor(organizationId: string, askingOrganizationId: string, limit: number): Promise<DocumentRequestRecord[]>;
+  /**
+   * MUT-2687: the client's side, across the offices that may still ask it: the open ones, and those last read as closed
+   * since `since`, newest first, without those still SENDING.
+   */
+  listForClient(organizationId: string, askingOrganizationIds: readonly string[], since: Date, limit: number): Promise<DocumentRequestRecord[]>;
+  /** MUT-2687: one of the client's, whichever office asked: the caller checks that the office still may. Never one still SENDING. */
+  getForClient(organizationId: string, id: string): Promise<DocumentRequestRecord | null>;
   /** Per client, over the office's requests. `today` is the office's day. */
   counts(askingOrganizationId: string, organizationIds: readonly string[], today: string): Promise<RequestCounts[]>;
   /** By the office and Makhzan's id: what a webhook names. */
@@ -129,7 +188,9 @@ export interface DocumentRequestRepository {
    * Keeps a reading, unless a newer version is already kept or the row is another request's (null). In the same step a row
    * is made for every held document with no file yet, and one still WANTED that is no longer held is GONE.
    */
-  applyReading(input: { id: string; askingOrganizationId: string; reading: RequestReading; at: Date }): Promise<DocumentRequestRecord | null>;
+  applyReading(input: { id: string; askingOrganizationId: string; reading: RequestReading; at: Date }): Promise<KeptReading | null>;
+  /** MUT-2687: a reminder in MTB3A, once in REMIND_EVERY_MS: the row with it marked, or null when it is closed or was reminded since. */
+  remindInApp(input: { organizationId: string; askingOrganizationId: string; id: string; at: Date }): Promise<DocumentRequestRecord | null>;
   filesOf(organizationId: string, requestId: string): Promise<Array<{ file: RequestFileRecord; attachment: AttachmentRecord | null }>>;
 
   /** Takes one due file for `leaseMs`; `tries` in the answer is this take's number. */

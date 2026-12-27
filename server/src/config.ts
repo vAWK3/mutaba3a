@@ -677,6 +677,11 @@ const envSchema = z.object({
    * and bell), GET /v1/firm/approvers answers and /v1/me names `approval_notices`. Off until the texts are approved.
    */
   APPROVAL_NOTICES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2687 (epic MUT-1840, ADR-801): a client's owners see an accountant's document requests in MTB3A and sign there: the
+   * routes, push, bell, Home and Waiting for you. Off until the phone build that opens them is out.
+   */
+  CLIENT_ANSWERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   SAVED_ITEMS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2006 (epic MUT-2005): customer reminders: a draft with the overdue items and the statement link, and a record of the send. Off (the default): `customer_reminders` is absent from /v1/me and its routes answer 404. */
   CUSTOMER_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),

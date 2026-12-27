@@ -10,7 +10,8 @@ import type { Logger } from '../logger.js';
 import { MakhzanRefused, MakhzanUnavailable, MAX_MAKHZAN_FILE_BYTES, type MakhzanClient } from '../makhzan/client.js';
 import { isRequestEvent, TYPES_CHANGED_EVENT, type MakhzanRequest, type NewRequest } from '../makhzan/contract.js';
 import type { AttachmentRecord, BusinessPaperRecord, LedgerStore } from '../repositories/ports.js';
-import { isOpen, type DocumentRequestRecord, type MakhzanEventRecord, type RequestFileRecord, type RequestItem, type RequestReading } from './records.js';
+import type { ClientTeller } from './client-news.js';
+import { isOpen, REMIND_EVERY_MS, type DocumentRequestRecord, type MakhzanEventRecord, type RequestFileRecord, type RequestItem, type RequestReading } from './records.js';
 
 /**
  * MUT-2398 (ADR-774): what MTB3A does with a request made through Makhzan, whoever asks: a route, the webhook's sweep or
@@ -26,6 +27,8 @@ export interface DocumentRequestDeps {
   now: () => Date;
   /** MUT-1850: `doc_request_sent` and `_completed`, which only the server sees. */
   events?: ServerEvents;
+  /** MUT-2687 (CLIENT_ANSWERS): tells the client's owners in MTB3A. Null: only Makhzan's email reaches them. */
+  tellClient?: ClientTeller | null;
 }
 
 /** What a request belongs to in MTB3A, as Makhzan keeps it. */
@@ -92,6 +95,9 @@ export function readingOf(r: MakhzanRequest): RequestReading {
       mailWaiting: r.mailWaiting ?? false,
       declineReason: r.declineReason ?? null,
       declineNote: r.declineNote ?? null,
+      signerName: r.items.some((i) => i.kind === 'SIGN') ? (r.recipient?.name ?? null) : null,
+      told: null,
+      appRemindedAt: null,
     },
   };
 }
@@ -132,17 +138,36 @@ export class DocumentRequests {
 
   /** Keeps what Makhzan answered; when something newer is already kept, that is the answer. */
   async keep(row: DocumentRequestRecord, read: MakhzanRequest): Promise<DocumentRequestRecord> {
-    const kept = await this.#apply(row.id, row.askingOrganizationId, read, row.status);
+    const kept = await this.#apply(row.id, row.askingOrganizationId, read);
     return kept ?? (await this.#rows.get(row.organizationId, row.askingOrganizationId, row.id)) ?? row;
   }
 
-  /** Every reading is kept here, so what changed is counted once. `before` is absent for a request we had no answer about. */
-  async #apply(id: string, askingOrganizationId: string, read: MakhzanRequest, before: DocumentRequestRecord['status'] = 'SENDING'): Promise<DocumentRequestRecord | null> {
+  /** Every reading is kept here, so what changed is counted, and told to the client, once. */
+  async #apply(id: string, askingOrganizationId: string, read: MakhzanRequest): Promise<DocumentRequestRecord | null> {
     const kept = await this.#rows.applyReading({ id, askingOrganizationId, reading: readingOf(read), at: this.deps.now() });
     if (!kept) return null;
-    if (before === 'SENDING') this.deps.events?.emit('doc_request_sent', { ...COUNTED });
-    if (kept.status === 'COMPLETED' && before !== 'COMPLETED') this.deps.events?.emit('doc_request_completed', { ...COUNTED });
-    return kept;
+    const { request, was, news } = kept;
+    if (was === 'SENDING') this.deps.events?.emit('doc_request_sent', { ...COUNTED });
+    if (request.status === 'COMPLETED' && was !== 'COMPLETED') this.deps.events?.emit('doc_request_completed', { ...COUNTED });
+    if (news) await this.deps.tellClient?.tell(request, news);
+    return request;
+  }
+
+  /**
+   * MUT-2687: a client asked without an email is reminded in MTB3A, where an owner has it on a phone. Null: nobody can be
+   * reached there. `again`: reminded in the last 24 hours.
+   */
+  async remindInApp(row: DocumentRequestRecord): Promise<{ kind: 'reminded'; request: DocumentRequestRecord } | { kind: 'again'; retryAfterSeconds: number } | null> {
+    const { tellClient, now } = this.deps;
+    if (!tellClient || !(await tellClient.reaches(row.organizationId))) return null;
+    const at = now();
+    const request = await this.#rows.remindInApp({ organizationId: row.organizationId, askingOrganizationId: row.askingOrganizationId, id: row.id, at });
+    if (request) {
+      await tellClient.tell(request, 'REMINDED');
+      return { kind: 'reminded', request };
+    }
+    const last = (await this.#rows.get(row.organizationId, row.askingOrganizationId, row.id))?.snapshot.appRemindedAt;
+    return { kind: 'again', retryAfterSeconds: last ? Math.max(1, Math.ceil((Date.parse(last) + REMIND_EVERY_MS - at.getTime()) / 1000)) : 60 };
   }
 
   async reread(row: DocumentRequestRecord): Promise<DocumentRequestRecord> {
@@ -264,7 +289,7 @@ export class DocumentRequests {
     }
     // A create whose answer we never got: Makhzan kept our id.
     const id = row?.id ?? (read.ref.entityType === REQUEST_REF_TYPE ? read.ref.entityId : undefined);
-    if (id && UUID.test(id)) await this.#apply(id, officeId, read, row?.status);
+    if (id && UUID.test(id)) await this.#apply(id, officeId, read);
   }
 
   async #fetch(file: RequestFileRecord, request: DocumentRequestRecord): Promise<'stored' | 'refused' | 'again'> {

@@ -1,3 +1,9 @@
+## 2026-12-27 - A client's owners read, hear of and sign what their accountant asks for (MUT-2687, server; ADR-801)
+- Why: a client could answer a document request only from Makhzan's email or a link someone passed on; MTB3A showed them nothing.
+- Changed: `GET /v1/document-requests` and `/{id}` for owners and co-owners of the profile, `POST …/sign-link` to Makhzan's page, `GET …/signed-copy` for the sealed PDF, with push, bell, Home (`accountant.openDocumentRequests`) and Waiting for you. All behind `CLIENT_ANSWERS` (off). Remind reaches a client asked without an email in MTB3A. API 1.640.0-mut2687, analytics 2.301.0, moments 1.23.0. No migration.
+- Files: server/src/document-requests/{client-side,client-news,answers}.ts, routes/own-document-requests.ts, notifications/sources/document-requests.ts, home, waiting, push; the portal's words for the new rows.
+- Not done: sending a file and declining from MTB3A wait for Makhzan's door (MAKH-87). The screens are MUT-2690 and the phone's tickets.
+
 ## 2026-12-26 - A new account can be made only through Barmajiyat, off until Basel turns it on (MUT-2598, 2599, 2600; ADR-800)
 - Why: Basel: retire MTB3A's own signup now; keep old sign-in until accounts and organizations are moved.
 - Changed: `SIGNUP_BARMAJIYAT_ONLY` (Terraform `signup_barmajiyat_only`, default off). On: `POST /v1/signups` 404s, no phone create codes, the three invitations and a first setup link are redeemed with a Barmajiyat ID token, Malafat creates nobody, and the portal and phone show "Continue with Barmajiyat". `GET /v1/self-service` says `barmajiyatSignupOnly`. API 1.639.0-mut2598.

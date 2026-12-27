@@ -1,4 +1,5 @@
 import type { IsoDate } from '../dates.js';
+import type { OpenRequestsReader } from '../document-requests/client-side.js';
 import { toIssueListOf } from '../issuing/issuer-pack.js';
 import { repeatDueOf } from '../routes/repeat-schedules.js';
 import type { DueItem } from '../issuing/documents-due.js';
@@ -44,6 +45,8 @@ export interface HomeContext {
   now: Date;
   flags: HomeFlags;
   shared: HomeShared;
+  /** MUT-2687: the profile's open document requests; null while CLIENT_ANSWERS is off. */
+  clientRequests?: OpenRequestsReader | null;
 }
 
 export interface HomeShared {

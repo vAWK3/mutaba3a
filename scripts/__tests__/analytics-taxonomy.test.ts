@@ -593,6 +593,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.299.0': '25e62afc07c2772e75b1e46c7a249e245900fa93e1c720dfd199f3181508b3cf',
   // BAR-46: serverEvents team_invite_accepted (no properties); no client sends it.
   '2.300.0': '6f11ad00e582677c4440d40f85cd91f2f11a7fad55208fa328677cb29d0c6887',
+  // MUT-2687: doc_request_opened, the waiting source document_request and two pushes (moments, notification_opened). The phone's fixture follows in its ticket.
+  '2.301.0': 'ff59e7b6538f67a551522980c9bacb69a0ff5deae197d84ec19c6028c3fd9e56',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -778,6 +780,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   it('lists the events the MUT-152 funnels are built on, with their emitters', () => {
     const emitters = Object.fromEntries(Object.entries(contract.events ?? {}).map(([event, d]) => [event, d.emitters]));
     expect(emitters).toEqual({
+      // MUT-2687: a client opened an accountant's document request.
+      doc_request_opened: ['portal', 'ios', 'android'],
       // MUT-2386: the "Show without document" switch.
       undocumented_shown_changed: ['portal', 'ios', 'android'],
       $pageview: ['landing'],

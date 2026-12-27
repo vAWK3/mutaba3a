@@ -10129,6 +10129,8 @@
         "expense_returned": "Expense sent back",
         "member_joined": "Someone joined {client}",
         "period_taken": "Taken by your accountant",
+        "document_request": "Document request from {accountant}",
+        "document_sent_back": "{accountant} needs a document again",
         "invoices_arrived": {
           "one": "{count} invoice arrived",
           "other": "{count} invoices arrived"
@@ -10885,6 +10887,7 @@
         "sent_back": "Sent back",
         "cheque_intake": "Cheques to confirm",
         "accountant_request": "Connection requests",
+        "document_request": "Document requests",
         "vat_period": "VAT period",
         "quote_changes_asked": "Quotes with changes asked",
         "quote_accepted": "Accepted quotes",
@@ -10901,6 +10904,8 @@
       "next": "Next one",
       "offline": "No connection. Shown as of {time}.",
       "missing": "Missing: {count}",
+      "documentsFor": "Document request from {office}",
+      "toSign": "Document to sign from {office}",
       "edit": "Edit",
       "deleted": "Deleted.",
       "undo": "Undo"
