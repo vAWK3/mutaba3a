@@ -147,8 +147,11 @@ export class DocumentRequests {
     const kept = await this.#rows.applyReading({ id, askingOrganizationId, reading: readingOf(read), at: this.deps.now() });
     if (!kept) return null;
     const { request, was, news } = kept;
-    if (was === 'SENDING') this.deps.events?.emit('doc_request_sent', { ...COUNTED });
-    if (request.status === 'COMPLETED' && was !== 'COMPLETED') this.deps.events?.emit('doc_request_completed', { ...COUNTED });
+    // MUT-2688: a request with a document to sign is counted as a signature, and only as one.
+    const signature = request.snapshot.items.some((i) => i.kind === 'SIGN');
+    if (was === 'SENDING') this.deps.events?.emit(signature ? 'signature_request_sent' : 'doc_request_sent', { ...COUNTED });
+    if (request.status === 'COMPLETED' && was !== 'COMPLETED') this.deps.events?.emit(signature ? 'signature_request_signed' : 'doc_request_completed', { ...COUNTED });
+    if (signature && request.status === 'DECLINED' && was !== 'DECLINED') this.deps.events?.emit('signature_request_declined', { ...COUNTED });
     if (news) await this.deps.tellClient?.tell(request, news);
     return request;
   }

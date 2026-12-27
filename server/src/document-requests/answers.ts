@@ -33,6 +33,10 @@ export async function makhzanAnswer<T>(requests: DocumentRequests, requestId: st
         throw new ApiError('CONFLICT', 'Makhzan is not on for your office', { reason: 'REQUESTS_OFF' });
       case 'MONTHLY_LIMIT':
         throw conflict('This month’s Makhzan requests are used up');
+      case 'DOCUMENT_REFUSED':
+        throw validationError('DOCUMENT_REFUSED', 'This file can’t be signed', { document: err.details.document ?? null });
+      case 'PAYLOAD_TOO_LARGE':
+        throw new ApiError('PAYLOAD_TOO_LARGE', 'A PDF is at most 10 MB');
       case 'TYPE_NOT_OFFERED':
       case 'NO_EMAIL':
       case 'NOT_SENT':

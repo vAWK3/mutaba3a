@@ -6,7 +6,7 @@ import { ownRequestDoor } from '../document-requests/access.js';
 import { nameFor } from '../document-requests/asking.js';
 import { heldOf, makhzanAnswer } from '../document-requests/answers.js';
 import { CLIENT_LIST_LIMIT, CLOSED_FOR_DAYS, requestOfClient, requestsOfClient, toSign, type ClientDocumentRequest } from '../document-requests/client-side.js';
-import { isOpen, type DocumentRequestRecord } from '../document-requests/records.js';
+import { isOpen, isTooLate, type DocumentRequestRecord } from '../document-requests/records.js';
 import type { DocumentRequests } from '../document-requests/service.js';
 import { ApiError } from '../errors.js';
 import type { Organization } from '../repositories/ports.js';
@@ -46,6 +46,7 @@ const OwnDocumentSchema = z
     status: z.enum(['PENDING', 'SUBMITTED', 'REJECTED', 'SIGNED']).openapi({ description: 'REJECTED: needed again.' }),
     rejectReason: z.string().nullable().openapi({ description: 'The office’s words.' }),
     problem: z.string().nullable().openapi({ description: 'Why it opened again by itself: `INFECTED` or `UNSCANNED`.' }),
+    tooLate: z.boolean().openapi({ description: 'To sign, and nobody did in time: it can’t be signed any more. MUT-2688.' }),
   })
   .openapi('OwnRequestedDocument');
 const OwnRequestSchema = z
@@ -74,7 +75,7 @@ const viewOf = ({ row, officeName }: ClientDocumentRequest, today: string): z.in
   createdAt: row.createdAt.toISOString(),
   toSign: isOpen(row.status) && toSign(row) !== null,
   signer: row.snapshot.signerName,
-  documents: row.snapshot.items.map(({ id, kind, documentType, name, status, rejectReason, problem }) => ({ id, kind, documentType, name, status, rejectReason, problem })),
+  documents: row.snapshot.items.map((item) => ({ id: item.id, kind: item.kind, documentType: item.documentType, name: item.name, status: item.status, rejectReason: item.rejectReason, problem: item.problem, tooLate: isTooLate(item) })),
 });
 
 /** `requests` null: Makhzan is not configured (or CLIENT_ANSWERS is off), and the dark-launch gate answers 404 first. */
@@ -143,11 +144,12 @@ export function ownDocumentRequestRoutes({ requests: configured }: { requests: D
       description: `Makhzan’s page, where the document is read and signed; Makhzan sends the code to the signer itself. Open it at once: MTB3A keeps and logs it nowhere. 409 CONFLICT reason NOTHING_TO_SIGN when no document waits for a signature.${SINCE}`,
       security: PERSON,
       request: { params: RequestParams },
-      responses: { 200: ok('The page', SignLinkSchema), 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason NOTHING_TO_SIGN or REQUEST_CLOSED'), 503: errorResponse('SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE') },
+      responses: { 200: ok('The page', SignLinkSchema), 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason NOTHING_TO_SIGN, TOO_LATE or REQUEST_CLOSED'), 503: errorResponse('SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE') },
     }),
     async (c) => {
       const { organization, user } = ownRequestDoor(c);
       const { row } = await requestOf(organization, c.req.valid('param').requestId);
+      if (isOpen(row.status) && row.snapshot.items.some(isTooLate)) throw new ApiError('CONFLICT', 'It can’t be signed any more', { reason: 'TOO_LATE' });
       if (!row.makhzanId || !isOpen(row.status) || !toSign(row)) throw new ApiError('CONFLICT', 'No document waits for a signature', { reason: 'NOTHING_TO_SIGN' });
       const by = { id: user.id, name: nameFor(user.displayName, 'MTB3A') };
       const link = await makhzanAnswer(requests(), c.get('requestId'), deps().client.link(row.askingOrganizationId, row.makhzanId, by, false), row);

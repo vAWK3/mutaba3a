@@ -1,3 +1,8 @@
+## MUT-2688 (2026-12-27): a signature on a PDF (ADR-803)
+- `routes-signature-requests.test.ts`: the exact bytes and hash, one request per key whatever the boundary, every refusal before Makhzan is asked, its six reasons and no other, `docs.requests` against `docs.signatures`, who may, the month, the sealed PDF fetched once over two sweeps, too late to sign, the three events.
+- `makhzan-dev-server.test.ts` (passed 2026-12-27 against Makhzan fc0518e): from sending to the sealed PDF, and too late, against Makhzan's own dev server. Skipped without `MAKHZAN_DEV_URL`; run it when either side's contract changes.
+- Not covered: a real mail and the production seal (MAKH-57).
+
 ## MUT-2689 (2026-12-27): saved document lists and batches (ADR-802)
 - `routes-document-request-batches.test.ts`: lists (one name, 30, a removed type, another office); the check (each way of being reached, no address in the answer, asked already, a read-only client and a stranger); a batch asked once whatever dies half way, the month used up by a colleague, Makhzan down, access ended meanwhile, `askAgain`, the code only through `/link`, the batches a colleague may see.
 - Store contract, memory and Postgres. A locked business: `client-news.ts`' own rule.

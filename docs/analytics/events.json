@@ -1,5 +1,5 @@
 {
-  "version": "2.302.0",
+  "version": "2.303.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -4154,6 +4154,27 @@
           ],
           "description": "Where the API runs (ADR-236)."
         }
+      }
+    },
+    "signature_request_sent": {
+      "description": "MUT-2688 (epic MUT-1840, contract 2.303.0): a client was asked to sign a document, once per request; `doc_request_sent` is not sent for it. MUT-2396 (quotes) sends the same. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never a name, an email, a document's name, a reason or an id.",
+      "properties": {
+        "source_app": { "type": "enum", "values": ["mtb3a"], "description": "The app that asked. Makhzan sends the same event for its own requests." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "signature_request_signed": {
+      "description": "MUT-2688 (contract 2.303.0): the document was signed and sealed; counted when the API first reads it. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never a name, an email, a document's name, a reason or an id.",
+      "properties": {
+        "source_app": { "type": "enum", "values": ["mtb3a"], "description": "The app that asked. Makhzan sends the same event for its own requests." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "signature_request_declined": {
+      "description": "MUT-2688 (contract 2.303.0): the client would not sign; counted when the API first reads it. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never a name, an email, a document's name, a reason or an id.",
+      "properties": {
+        "source_app": { "type": "enum", "values": ["mtb3a"], "description": "The app that asked. Makhzan sends the same event for its own requests." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
     "doc_request_batch_sent": {

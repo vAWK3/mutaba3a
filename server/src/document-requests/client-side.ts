@@ -1,5 +1,5 @@
 import type { LedgerStore } from '../repositories/ports.js';
-import { isOpen, type DocumentRequestRecord, type RequestItem } from './records.js';
+import { isOpen, isTooLate, type DocumentRequestRecord, type RequestItem } from './records.js';
 
 /**
  * MUT-2687 (epic MUT-1840): the client's side of a document request: what a business's own people may know of it. Only
@@ -41,8 +41,8 @@ export async function requestOfClient(store: Store, organizationId: string, id: 
   return office ? { row, officeName: office.name } : null;
 }
 
-/** Still the client's to do: not sent, or needed again; not signed. */
-export const isClientsToDo = (item: Pick<RequestItem, 'status'>): boolean => item.status === 'PENDING' || item.status === 'REJECTED';
+/** Still the client's to do: not sent, or needed again; not signed, and not too late to sign (MUT-2688). */
+export const isClientsToDo = (item: Pick<RequestItem, 'kind' | 'status' | 'problem'>): boolean => (item.status === 'PENDING' || item.status === 'REJECTED') && !isTooLate(item);
 /** A document to sign that is not signed yet: the request is answered on Makhzan's page. */
 export const toSign = (row: Pick<DocumentRequestRecord, 'snapshot'>): RequestItem | null => row.snapshot.items.find((i) => i.kind === 'SIGN' && isClientsToDo(i)) ?? null;
 /** When the client was last told of it. */
@@ -53,4 +53,4 @@ export const lastNewsAt = (row: DocumentRequestRecord): Date => (row.snapshot.to
  * else of the requests. Null while CLIENT_ANSWERS is off or Makhzan is not connected.
  */
 export type OpenRequestsReader = (organizationId: string, now: Date) => Promise<ClientDocumentRequest[]>;
-export const openRequestsReader = (store: Store): OpenRequestsReader => async (organizationId, now) => (await requestsOfClient(store, organizationId, now)).filter(({ row }) => isOpen(row.status));
+export const openRequestsReader = (store: Store): OpenRequestsReader => async (organizationId, now) => (await requestsOfClient(store, organizationId, now)).filter(({ row }) => isOpen(row.status) && !row.snapshot.items.some(isTooLate));

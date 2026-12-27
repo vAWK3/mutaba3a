@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.642.0-mut2689
+  version: 1.643.0-mut2688
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -56079,11 +56079,22 @@ components:
               id:
                 type: string
                 format: uuid
+              kind:
+                type: string
+                enum:
+                  - UPLOAD
+                  - SIGN
+                description: "SIGN: a PDF the client signs. It is never sent back, nor added to business papers. Since 1.643.0-mut2688."
+              tooLate:
+                type: boolean
+                description: "To sign, and nobody did in time: it can only be cancelled. Since 1.643.0-mut2688."
               documentType:
                 type: string
+                description: "`id_card`, `company_registration`, `bank_confirmation` or `custom`."
               name:
                 type: string
                 nullable: true
+                description: The office’s own name for a custom document, as it was asked.
               status:
                 type: string
                 enum:
@@ -56094,6 +56105,8 @@ components:
                 description: "REJECTED: sent back, and waiting for the client."
             required:
               - id
+              - kind
+              - tooLate
               - documentType
               - name
               - status
@@ -56118,6 +56131,9 @@ components:
         canSend:
           type: boolean
           description: This grant may write, and Makhzan is on for the office.
+        canAskSignature:
+          type: boolean
+          description: This grant may write, and signatures are on for the office. Since 1.643.0-mut2688.
         recipient:
           type: object
           properties:
@@ -56188,6 +56204,7 @@ components:
           description: Makhzan’s page where types are renamed and removed; only for who it lets in.
       required:
         - canSend
+        - canAskSignature
         - recipient
         - language
         - documents
@@ -56300,6 +56317,15 @@ components:
         id:
           type: string
           format: uuid
+        kind:
+          type: string
+          enum:
+            - UPLOAD
+            - SIGN
+          description: "SIGN: a PDF the client signs. It is never sent back, nor added to business papers. Since 1.643.0-mut2688."
+        tooLate:
+          type: boolean
+          description: "To sign, and nobody did in time: it can only be cancelled. Since 1.643.0-mut2688."
         documentType:
           type: string
           description: "`id_card`, `company_registration`, `bank_confirmation` or `custom`."
@@ -56354,6 +56380,8 @@ components:
           $ref: "#/components/schemas/RequestedDocumentPaper"
       required:
         - id
+        - kind
+        - tooLate
         - documentType
         - name
         - status
@@ -56444,6 +56472,19 @@ components:
         - recipient
         - language
       additionalProperties: false
+    SignatureRequestUpload:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+          description: The PDF, at most 10 MB. MTB3A keeps no copy.
+        details:
+          type: string
+          description: "JSON: `NewSignatureRequest`."
+      required:
+        - file
+        - details
     DocumentRequestLink:
       type: object
       properties:
@@ -56640,6 +56681,9 @@ components:
           type: string
           nullable: true
           description: "Why it opened again by itself: `INFECTED` or `UNSCANNED`."
+        tooLate:
+          type: boolean
+          description: "To sign, and nobody did in time: it can’t be signed any more. MUT-2688."
       required:
         - id
         - kind
@@ -56648,6 +56692,7 @@ components:
         - status
         - rejectReason
         - problem
+        - tooLate
     OwnDocumentRequestRead:
       allOf:
         - $ref: "#/components/schemas/OwnDocumentRequest"
@@ -116284,6 +116329,77 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/signature-requests:
+    post:
+      tags:
+        - Document requests
+      summary: Ask a client to sign a PDF
+      description: "One PDF, one signature. Makhzan emails the client, who reads and signs on its page; the sealed copy comes back on the request and opens through `…/document-requests/{requestId}/documents/{documentId}/file`. Follow, remind and cancel it as any document request. `details` is a JSON part, `NewSignatureRequest`. Needs a grant that writes and `docs.signatures` on for the office (409 CONFLICT reason SIGNATURES_OFF; `options.canAskSignature` says it before). 409 reason MONTHLY_LIMIT as for documents. 422 reason DOCUMENT_REFUSED with `document`: UNREADABLE, FORM, SIGNED_VISIBLY, LAYERS, ROTATED or PLACE; null when Makhzan gave another reason. Send an `Idempotency-Key`: the same key with the same PDF and details never asks twice. MUT-2688 (ADR-803). Since 1.643.0-mut2688."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/SignatureRequestUpload"
+      responses:
+        "201":
+          description: Asked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRequest"
+        "403":
+          description: "READ_ONLY_PROFILE, details.reason ACCOUNTANT_READ_ONLY: this grant only reads"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your office’s clients, or Makhzan is not connected on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason SIGNATURES_OFF or MONTHLY_LIMIT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: "PAYLOAD_TOO_LARGE: over 10 MB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details.reason FILE_REQUIRED, DETAILS_INVALID, EMAIL_REQUIRED, NAME_INVALID, PLACE_INVALID, DUE_DATE_PAST, DOCUMENT_REFUSED or REQUEST_REFUSED; or IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE: Makhzan did not answer; try again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/clients/{profileId}/document-requests/{requestId}/link:
     post:
       tags:
@@ -116348,7 +116464,7 @@ paths:
       tags:
         - Document requests
       summary: Remind the client
-      description: "By email; a client asked without one is reminded in MTB3A when an owner has it on a phone (since 1.641.0-mut2687), else NO_EMAIL. Once in 24 hours unless the last email did not arrive: 409 CONFLICT reason REMINDED (`retryAfterSeconds`), NO_EMAIL, NOT_SENT or REQUEST_CLOSED. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398."
+      description: "By email; a client asked without one is reminded in MTB3A when an owner has it on a phone (since 1.641.0-mut2687), else NO_EMAIL. Once in 24 hours unless the last email did not arrive: 409 CONFLICT reason REMINDED (`retryAfterSeconds`), NO_EMAIL, NOT_SENT, REQUEST_CLOSED or TOO_LATE (a document nobody signed in time). Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398."
       security:
         - session: []
         - deviceSession: []
@@ -116385,7 +116501,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT, details.reason REMINDED, NO_EMAIL, NOT_SENT or REQUEST_CLOSED
+          description: CONFLICT, details.reason REMINDED, NO_EMAIL, NOT_SENT, REQUEST_CLOSED or TOO_LATE
           content:
             application/json:
               schema:
@@ -116503,7 +116619,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT, details.reason DOCUMENT_CHANGED or REQUEST_CLOSED
+          description: CONFLICT, details.reason DOCUMENT_CHANGED, REQUEST_CLOSED or SIGNED_DOCUMENT
           content:
             application/json:
               schema:
@@ -116574,7 +116690,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT, details.reason PAPER_CHANGED, DOCUMENT_CHANGED, FILE_NOT_READY or TYPE_CAP
+          description: CONFLICT, details.reason PAPER_CHANGED, DOCUMENT_CHANGED, FILE_NOT_READY, TYPE_CAP or SIGNED_DOCUMENT
           content:
             application/json:
               schema:
@@ -116701,7 +116817,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT, details.reason NOTHING_TO_SIGN or REQUEST_CLOSED
+          description: CONFLICT, details.reason NOTHING_TO_SIGN, TOO_LATE or REQUEST_CLOSED
           content:
             application/json:
               schema:

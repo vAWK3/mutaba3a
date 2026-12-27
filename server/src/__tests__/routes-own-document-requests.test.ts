@@ -91,8 +91,8 @@ describe('what an office asks, on the client’s side (MUT-2687)', () => {
       {
         id, officeName: 'Hadi Office', status: 'PENDING', dueOn: '2026-11-20', overdue: false, createdAt: NOW.toISOString(), toSign: false, signer: null,
         documents: [
-          { id: expect.any(String), kind: 'UPLOAD', documentType: 'id_card', name: null, status: 'PENDING', rejectReason: null, problem: null },
-          { id: expect.any(String), kind: 'UPLOAD', documentType: 'custom', name: 'Lease', status: 'PENDING', rejectReason: null, problem: null },
+          { id: expect.any(String), kind: 'UPLOAD', documentType: 'id_card', name: null, status: 'PENDING', rejectReason: null, problem: null, tooLate: false },
+          { id: expect.any(String), kind: 'UPLOAD', documentType: 'custom', name: 'Lease', status: 'PENDING', rejectReason: null, problem: null, tooLate: false },
         ],
       },
     ]);

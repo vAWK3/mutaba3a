@@ -583,6 +583,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-799 | A business an app makes belongs to the person whose Barmajiyat token it sends (MUT-2554; ends the exception in ADR-792), 2026-12-26 | Accepted (Basel, 2026-12-26: setup flow approved; no MTB3A pilot for an owner who arrives through Mthool). | 2026-12-26 |
 | ADR-801 | A client's owners read, hear of and sign an office's document requests in MTB3A (MUT-2687, epic MUT-1840; amends ADR-774 d1), 2026-12-27 | Accepted (layout A, Basel, 2026-12-27). Server part built, off until the phone build. | 2026-12-27 |
 | ADR-802 | An office's saved document lists, and one ask sent to many clients by a background job (MUT-2689, epic MUT-1840; extends ADR-774, ADR-742), 2026-12-27 | Accepted. Server part built; no screen before MUT-2402. | 2026-12-27 |
+| ADR-803 | An accountant asks a client to sign one PDF through Makhzan (MUT-2688, epic MUT-1840; extends ADR-774, ADR-801), 2026-12-27 | Accepted. Server part built; `docs.signatures` off for every office. | 2026-12-27 |
 <!-- index:end -->
 
 ---
@@ -13996,3 +13997,20 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 9. **The office is the one the person works in.** Its lists are seen by all who work there; a batch shows a colleague only the clients on their own desk. Who sent it also sees who was left when a client's access ended, by id alone.
 
 **Consequences.** Up to 200 clients at a second or so each take a few minutes over the minute's runs. Makhzan's 300 emails a day per business still holds: what is over waits there (`emailWaiting`).
+
+## ADR-803: An accountant asks a client to sign one PDF through Makhzan (MUT-2688, epic MUT-1840; extends ADR-774, ADR-801), 2026-12-27
+
+**Status:** Accepted. Server part built; `docs.signatures` is off for every office until MAKH-9 (the lawyer's answer) and MAKH-57. Number re-checked at merge.
+
+**Decision.**
+1. **A signature is a document request with one SIGN document.** It has its own door to be asked through, and everything after that (follow, link, remind, cancel, the file) is the request's.
+2. **MTB3A keeps no copy of what is sent.** The PDF goes on in the same call, with the sha256 of its exact bytes. What comes back sealed is kept as any received document is.
+3. **The email is required**, and refused here before Makhzan is asked: its code goes to that person alone.
+4. **A key goes with what is in the upload**, the PDF's sha256 and the details, not with the multipart body, whose boundary changes on every try.
+5. **MTB3A checks the shape, Makhzan the document**: a PDF by its first bytes, 10 MB, and a place of at least 80 × 24 points here; whether it fits the page and can be sealed, there. Six reasons are passed on by name; any other answers `document: null`.
+6. **`docs.signatures` is its own switch**, apart from `docs.requests`: an office may have either.
+7. **A signed document is never sent back, and never filed as a business paper.**
+8. **Too late is Makhzan's word**: a document it reports as `DELETED` (30 days after the link ended, unsigned) answers `tooLate`. Remind is refused without asking Makhzan, the owners are no longer told it waits for them, and Cancel works.
+9. **It is counted as a signature only**: `signature_request_sent`, `_signed` and `_declined` take the place of `doc_request_*`. MUT-2396 sends the same three.
+
+**Consequences.** Until MAKH-87 lets an app ask, a PDF that can't be signed is found out at Send.

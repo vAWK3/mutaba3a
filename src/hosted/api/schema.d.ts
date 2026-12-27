@@ -84593,6 +84593,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/{profileId}/signature-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a client to sign a PDF
+         * @description One PDF, one signature. Makhzan emails the client, who reads and signs on its page; the sealed copy comes back on the request and opens through `…/document-requests/{requestId}/documents/{documentId}/file`. Follow, remind and cancel it as any document request. `details` is a JSON part, `NewSignatureRequest`. Needs a grant that writes and `docs.signatures` on for the office (409 CONFLICT reason SIGNATURES_OFF; `options.canAskSignature` says it before). 409 reason MONTHLY_LIMIT as for documents. 422 reason DOCUMENT_REFUSED with `document`: UNREADABLE, FORM, SIGNED_VISIBLY, LAYERS, ROTATED or PLACE; null when Makhzan gave another reason. Send an `Idempotency-Key`: the same key with the same PDF and details never asks twice. MUT-2688 (ADR-803). Since 1.643.0-mut2688.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": components["schemas"]["SignatureRequestUpload"];
+                };
+            };
+            responses: {
+                /** @description Asked */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentRequest"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason ACCOUNTANT_READ_ONLY: this grant only reads */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your office’s clients, or Makhzan is not connected on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason SIGNATURES_OFF or MONTHLY_LIMIT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PAYLOAD_TOO_LARGE: over 10 MB */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason FILE_REQUIRED, DETAILS_INVALID, EMAIL_REQUIRED, NAME_INVALID, PLACE_INVALID, DUE_DATE_PAST, DOCUMENT_REFUSED or REQUEST_REFUSED; or IDEMPOTENCY_KEY_REUSED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE: Makhzan did not answer; try again with the same Idempotency-Key */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/{profileId}/document-requests/{requestId}/link": {
         parameters: {
             query?: never;
@@ -84686,7 +84794,7 @@ export interface paths {
         put?: never;
         /**
          * Remind the client
-         * @description By email; a client asked without one is reminded in MTB3A when an owner has it on a phone (since 1.641.0-mut2687), else NO_EMAIL. Once in 24 hours unless the last email did not arrive: 409 CONFLICT reason REMINDED (`retryAfterSeconds`), NO_EMAIL, NOT_SENT or REQUEST_CLOSED. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398.
+         * @description By email; a client asked without one is reminded in MTB3A when an owner has it on a phone (since 1.641.0-mut2687), else NO_EMAIL. Once in 24 hours unless the last email did not arrive: 409 CONFLICT reason REMINDED (`retryAfterSeconds`), NO_EMAIL, NOT_SENT, REQUEST_CLOSED or TOO_LATE (a document nobody signed in time). Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398.
          */
         post: {
             parameters: {
@@ -84727,7 +84835,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason REMINDED, NO_EMAIL, NOT_SENT or REQUEST_CLOSED */
+                /** @description CONFLICT, details.reason REMINDED, NO_EMAIL, NOT_SENT, REQUEST_CLOSED or TOO_LATE */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -84888,7 +84996,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason DOCUMENT_CHANGED or REQUEST_CLOSED */
+                /** @description CONFLICT, details.reason DOCUMENT_CHANGED, REQUEST_CLOSED or SIGNED_DOCUMENT */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -84980,7 +85088,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason PAPER_CHANGED, DOCUMENT_CHANGED, FILE_NOT_READY or TYPE_CAP */
+                /** @description CONFLICT, details.reason PAPER_CHANGED, DOCUMENT_CHANGED, FILE_NOT_READY, TYPE_CAP or SIGNED_DOCUMENT */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -85197,7 +85305,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason NOTHING_TO_SIGN or REQUEST_CLOSED */
+                /** @description CONFLICT, details.reason NOTHING_TO_SIGN, TOO_LATE or REQUEST_CLOSED */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -115312,7 +115420,16 @@ export interface components {
             documents: {
                 /** Format: uuid */
                 id: string;
+                /**
+                 * @description SIGN: a PDF the client signs. It is never sent back, nor added to business papers. Since 1.643.0-mut2688.
+                 * @enum {string}
+                 */
+                kind: "UPLOAD" | "SIGN";
+                /** @description To sign, and nobody did in time: it can only be cancelled. Since 1.643.0-mut2688. */
+                tooLate: boolean;
+                /** @description `id_card`, `company_registration`, `bank_confirmation` or `custom`. */
                 documentType: string;
+                /** @description The office’s own name for a custom document, as it was asked. */
                 name: string | null;
                 /**
                  * @description REJECTED: sent back, and waiting for the client.
@@ -115324,6 +115441,8 @@ export interface components {
         DocumentRequestOptions: {
             /** @description This grant may write, and Makhzan is on for the office. */
             canSend: boolean;
+            /** @description This grant may write, and signatures are on for the office. Since 1.643.0-mut2688. */
+            canAskSignature: boolean;
             recipient: {
                 name: string | null;
                 email: string | null;
@@ -115389,6 +115508,13 @@ export interface components {
         RequestedDocument: {
             /** Format: uuid */
             id: string;
+            /**
+             * @description SIGN: a PDF the client signs. It is never sent back, nor added to business papers. Since 1.643.0-mut2688.
+             * @enum {string}
+             */
+            kind: "UPLOAD" | "SIGN";
+            /** @description To sign, and nobody did in time: it can only be cancelled. Since 1.643.0-mut2688. */
+            tooLate: boolean;
             /** @description `id_card`, `company_registration`, `bank_confirmation` or `custom`. */
             documentType: string;
             /** @description The office’s own name for a custom document, as it was asked. */
@@ -115446,6 +115572,15 @@ export interface components {
             language: "ar" | "he" | "en";
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             dueOn?: string | null;
+        };
+        SignatureRequestUpload: {
+            /**
+             * Format: binary
+             * @description The PDF, at most 10 MB. MTB3A keeps no copy.
+             */
+            file: string;
+            /** @description JSON: `NewSignatureRequest`. */
+            details: string;
         };
         DocumentRequestLink: {
             url: string;
@@ -115528,6 +115663,8 @@ export interface components {
             rejectReason: string | null;
             /** @description Why it opened again by itself: `INFECTED` or `UNSCANNED`. */
             problem: string | null;
+            /** @description To sign, and nobody did in time: it can’t be signed any more. MUT-2688. */
+            tooLate: boolean;
         };
         OwnDocumentRequestRead: components["schemas"]["OwnDocumentRequest"] & {
             /** @description False: Makhzan did not answer just now, and this is what was last known. */

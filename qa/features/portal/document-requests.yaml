@@ -11,6 +11,7 @@ paths:
   - server/src/document-requests/**
   - server/src/routes/own-document-requests.ts
   - server/src/routes/document-request-batches.ts
+  - server/src/routes/signature-requests.ts
 features:
   - id: ask-email
     title: Ask a client for documents by email, with a saved document and a new one

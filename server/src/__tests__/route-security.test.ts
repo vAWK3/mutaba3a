@@ -621,6 +621,8 @@ const ACCOUNTANT_OPERATIONS = [
   // MUT-2689: an office's saved document lists, and one ask sent to many clients (session-only, the person's own office).
   'GET /v1/clients/document-request-lists', 'POST /v1/clients/document-request-lists', 'PATCH /v1/clients/document-request-lists/{listId}', 'DELETE /v1/clients/document-request-lists/{listId}',
   'GET /v1/clients/document-request-batches', 'POST /v1/clients/document-request-batches', 'POST /v1/clients/document-request-batches/check', 'GET /v1/clients/document-request-batches/{batchId}', 'POST /v1/clients/document-request-batches/{batchId}/retry',
+  // MUT-2688: a PDF for a client to sign (session-only, the client named in the path).
+  'POST /v1/clients/{profileId}/signature-requests',
   // MUT-2687: the client's side of the same requests (session-only, on the selected profile).
   'GET /v1/document-requests', 'GET /v1/document-requests/{requestId}', 'POST /v1/document-requests/{requestId}/sign-link', 'GET /v1/document-requests/{requestId}/documents/{documentId}/signed-copy',
   // MUT-1410: the accountant's door to a client's tax identity (session-only, the client named in the path).

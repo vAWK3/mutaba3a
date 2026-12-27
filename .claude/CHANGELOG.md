@@ -1,3 +1,9 @@
+## 2026-12-27 - An accountant asks a client to sign a PDF (MUT-2688, server; ADR-803)
+- Why: MUT-1850 left signatures out; an office still sends an engagement letter for signing outside MTB3A.
+- Changed: `POST /v1/clients/{profileId}/signature-requests` (multipart: the PDF and `details`), sent to Makhzan and kept nowhere here; the sealed copy comes back on the request. Documents gain `kind` and `tooLate`, `options` gains `canAskSignature`. Refused for a document to sign: send back, add to papers, and Remind once it is too late. API 1.643.0-mut2688, analytics 2.303.0 (`signature_request_sent`, `_signed`, `_declined`). No migration.
+- Files: server/src/routes/{signature-requests,document-requests,own-document-requests}.ts, makhzan/{client,contract}.ts, document-requests/{records,service,answers,client-side}.ts.
+- Not done: the check when a PDF is picked (`signature-requests/check`, waits for MAKH-87). The screens are MUT-2691 and MUT-2693. `docs.signatures` stays off for every office until MAKH-9 and MAKH-57.
+
 ## 2026-12-27 - An office saves document lists and asks many clients at once (MUT-2689, server; ADR-802)
 - Why: an office asks the same documents of many clients at the same time of year, one client at a time today.
 - Changed: `/v1/clients/document-request-lists` (30 an office), `/v1/clients/document-request-batches` with `/check`, the list of batches, one batch and `/retry`. Sent by the background job `document_request_batch`, one client a step, each an ordinary request. API 1.642.0-mut2689, analytics 2.302.0 (`doc_request_batch_sent`). Migration `20261227100000_mut2689_document_request_batches`, additive.

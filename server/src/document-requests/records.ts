@@ -1,3 +1,4 @@
+import { DELETED_PROBLEM } from '../makhzan/contract.js';
 import type { AttachmentRecord, BusinessPaperRecord } from '../repositories/ports.js';
 
 /**
@@ -27,6 +28,9 @@ export interface RequestItem {
 }
 /** Makhzan has this document and it can be fetched. */
 export const isHeld = (item: Pick<RequestItem, 'status'>): boolean => item.status === 'SUBMITTED' || item.status === 'SIGNED';
+
+/** MUT-2688: nobody signed it in time and Makhzan deleted the PDF: it can't be signed or reminded of any more, only cancelled. */
+export const isTooLate = (item: Pick<RequestItem, 'kind' | 'status' | 'problem'>): boolean => item.kind === 'SIGN' && item.status !== 'SIGNED' && item.problem === DELETED_PROBLEM;
 
 /** What the last reading said, beside the columns that are searched. */
 export interface RequestSnapshot {

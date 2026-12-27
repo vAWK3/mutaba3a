@@ -11,17 +11,18 @@ import { paperKindSpec } from '../business-papers/papers.js';
 import { FILE_REQUESTED_DOCUMENT, requestDoor, requestFilingDoor, type RequestActor } from '../document-requests/access.js';
 import { fileView, heldOf, makhzanAnswer, type Held } from '../document-requests/answers.js';
 import { auditAsk, clientContact, nameFor, officeLook } from '../document-requests/asking.js';
-import { isHeld, isOpen, type DocumentRequestRecord, type RequestItem } from '../document-requests/records.js';
+import { isHeld, isOpen, isTooLate, type DocumentRequestRecord, type RequestItem } from '../document-requests/records.js';
 import { changeKeyFrom, paperKindOf, requestIdFrom, type DocumentRequests } from '../document-requests/service.js';
 import { ApiError } from '../errors.js';
 import { featureOn } from '../feature-grants.js';
-import { identityIdempotent, requireKey } from '../idempotency.js';
+import { identityIdempotent, requestFingerprint, requireKey, runIdempotent, type IdempotentOutcome } from '../idempotency.js';
 import { MakhzanRefused, MakhzanUnavailable } from '../makhzan/client.js';
 import { REQUEST_LANGUAGES, UPLOAD_DOCUMENT_TYPES, type MakhzanRequest, type NewRequestItem } from '../makhzan/contract.js';
 import { isBusinessProfile } from '../personal-profile.js';
 import type { BusinessPaperRecord, LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, IsoDateSchema, ProfileIdParamSchema } from '../schemas.js';
 import { fromLibrary, signedFile } from './business-papers.js';
+import { readSignatureUpload, SIGNATURE_OPERATION, SIGNATURE_REQUESTS, signatureBodyLimit, signatureRoute, type SignatureUpload } from './signature-requests.js';
 
 /**
  * MUT-2398 (epic MUT-1840, ADR-774): an accountant's office asks a client for documents through Makhzan, follows the
@@ -33,6 +34,7 @@ import { fromLibrary, signedFile } from './business-papers.js';
  *   GET  /v1/clients/{profileId}/document-requests/options                 what the drawer offers
  *   GET  /v1/clients/{profileId}/document-requests/usage                   MUT-2591: the office's requests this month
  *   POST /v1/clients/{profileId}/document-requests                         ask
+ *   POST /v1/clients/{profileId}/signature-requests                        MUT-2688: ask for a signature on a PDF
  *   GET  /v1/clients/{profileId}/document-requests/{requestId}             one, read again when it may be old
  *   POST …/{requestId}/link                                                the link, and the code: shown once, kept nowhere
  *   POST …/{requestId}/remind | /cancel
@@ -46,7 +48,7 @@ const ONE = `${BASE}/{requestId}`;
 const DOCUMENT = `${ONE}/documents/{documentId}`;
 const honoPath = (path: string) => path.replace(/\{(\w+)\}/g, ':$1');
 export const DOCUMENT_REQUEST_ENDPOINTS: ReadonlySet<string> = new Set(
-  ([['GET', '/v1/clients/document-requests'], ['GET', BASE], ['POST', BASE], ['GET', `${BASE}/options`], ['GET', `${BASE}/usage`], ['GET', ONE], ['POST', `${ONE}/link`], ['POST', `${ONE}/remind`], ['POST', `${ONE}/cancel`], ['POST', `${ONE}/add-to-papers`], ['POST', `${DOCUMENT}/send-back`], ['GET', `${DOCUMENT}/file`], ['POST', `${DOCUMENT}/add-to-papers`]] as const).map(
+  ([['GET', '/v1/clients/document-requests'], ['GET', BASE], ['POST', BASE], ['GET', `${BASE}/options`], ['GET', `${BASE}/usage`], ['GET', ONE], ['POST', `${ONE}/link`], ['POST', `${ONE}/remind`], ['POST', `${ONE}/cancel`], ['POST', `${ONE}/add-to-papers`], ['POST', `${DOCUMENT}/send-back`], ['GET', `${DOCUMENT}/file`], ['POST', `${DOCUMENT}/add-to-papers`], ['POST', SIGNATURE_REQUESTS]] as const).map(
     ([method, path]) => `${method} ${honoPath(path)}`,
   ),
 );
@@ -79,6 +81,8 @@ const PaperPlaceSchema = z
 const DocumentSchema = z
   .object({
     id: z.string().uuid(),
+    kind: z.enum(['UPLOAD', 'SIGN']).openapi({ description: 'SIGN: a PDF the client signs. It is never sent back, nor added to business papers. Since 1.643.0-mut2688.' }),
+    tooLate: z.boolean().openapi({ description: 'To sign, and nobody did in time: it can only be cancelled. Since 1.643.0-mut2688.' }),
     documentType: z.string().openapi({ description: '`id_card`, `company_registration`, `bank_confirmation` or `custom`.' }),
     name: z.string().nullable().openapi({ description: 'The office’s own name for a custom document, as it was asked.' }),
     status: z.enum(['PENDING', 'SUBMITTED', 'REJECTED', 'SIGNED']).openapi({ description: 'REJECTED: sent back, and waiting for the client.' }),
@@ -109,7 +113,7 @@ const requestShape = {
   declineNote: z.string().nullable(),
 };
 const RequestSummarySchema = z
-  .object({ ...requestShape, documents: z.array(z.object({ id: z.string().uuid(), documentType: z.string(), name: z.string().nullable(), status: DocumentSchema.shape.status })) })
+  .object({ ...requestShape, documents: z.array(DocumentSchema.pick({ id: true, kind: true, tooLate: true, documentType: true, name: true, status: true })) })
   .openapi('DocumentRequestSummary');
 const RequestSchema = z
   .object({ ...requestShape, documents: z.array(DocumentSchema), canWrite: z.boolean(), fresh: z.boolean().openapi({ description: 'False: Makhzan did not answer just now, and this is what was last known.' }) })
@@ -153,6 +157,7 @@ const SignedUrlSchema = z.object({ url: z.string(), expiresAt: z.string().dateti
 const OptionsSchema = z
   .object({
     canSend: z.boolean().openapi({ description: 'This grant may write, and Makhzan is on for the office.' }),
+    canAskSignature: z.boolean().openapi({ description: 'This grant may write, and signatures are on for the office. Since 1.643.0-mut2688.' }),
     recipient: z.object({ name: z.string().nullable(), email: z.string().nullable(), phone: z.string().nullable() }),
     language: z.enum(REQUEST_LANGUAGES),
     documents: z.array(z.object({ documentType: z.enum(UPLOAD_DOCUMENT_TYPES), labels: LabelsSchema })),
@@ -206,6 +211,8 @@ export interface DocumentRequestRouteOptions {
 export function documentRequestRoutes(options: DocumentRequestRouteOptions): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   const notFound = () => new ApiError('NOT_FOUND', 'Not found');
+  const signaturesOff = () => new ApiError('CONFLICT', 'Signatures are not on for your office', { reason: 'SIGNATURES_OFF' });
+  const toBeSigned = () => new ApiError('CONFLICT', 'This is a document to sign', { reason: 'SIGNED_DOCUMENT' });
   const requests = (): DocumentRequests => {
     if (!options.requests) throw notFound();
     return options.requests;
@@ -268,6 +275,8 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
       const current = kind ? (papers?.get(kind) ?? null) : null;
       return {
         id: item.id,
+        kind: item.kind,
+        tooLate: isTooLate(item),
         documentType: item.documentType,
         name: item.name,
         status: item.status,
@@ -326,7 +335,7 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
       const office = (await store.organizations.getById(actor.officeId)) ?? actor.organization;
       const today = todayFor(office, now());
       const rows = await store.documentRequests.listFor(actor.organization.id, actor.officeId, LIST_LIMIT);
-      return c.json({ requests: rows.map((row) => ({ ...head(row, today), documents: row.snapshot.items.map(({ id, documentType, name, status }) => ({ id, documentType, name, status })) })) }, 200);
+      return c.json({ requests: rows.map((row) => ({ ...head(row, today), documents: row.snapshot.items.map((item) => ({ id: item.id, kind: item.kind, tooLate: isTooLate(item), documentType: item.documentType, name: item.name, status: item.status })) })) }, 200);
     },
   );
 
@@ -345,10 +354,12 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
       const actor = await door(c, c.req.valid('param').profileId, 'read');
       const { store, now } = deps();
       const canSend = actor.canWrite && (await makhzanOn(store, actor.officeId, now()));
+      const canAskSignature = actor.canWrite && (await makhzanOn(store, actor.officeId, now(), 'docs.signatures'));
       const [{ locale, ...recipient }, list] = await Promise.all([clientContact(store, actor.organization), canSend ? fromLibrary(deps().logger, readOfficeTypes(typeDeps(c), actor.officeId)).catch(() => null) : null]);
       return c.json(
         {
           canSend,
+          canAskSignature,
           recipient,
           language: REQUEST_LANGUAGES.find((l) => l === locale) ?? 'ar',
           documents: UPLOAD_DOCUMENT_TYPES.map((documentType) => ({ documentType, labels: paperKindSpec(paperKindOf(actor.officeId, { kind: 'UPLOAD', documentType, typeId: null })!)!.labels })),
@@ -374,7 +385,8 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
     async (c) => {
       const actor = await door(c, c.req.valid('param').profileId, 'read');
       const { store, client, now, logger } = deps();
-      if (!actor.canWrite || !(await makhzanOn(store, actor.officeId, now()))) return c.body(null, 204);
+      const on = async () => (await makhzanOn(store, actor.officeId, now())) || (await makhzanOn(store, actor.officeId, now(), 'docs.signatures'));
+      if (!actor.canWrite || !(await on())) return c.body(null, 204);
       const usage = await client.usage(actor.officeId).catch((err: unknown) => {
         if (!(err instanceof MakhzanUnavailable || err instanceof MakhzanRefused)) throw err;
         logger.warn({ event: 'makhzan_usage_not_read', reason: err instanceof MakhzanUnavailable ? err.reason : err.code, requestId: c.get('requestId') }, 'makhzan usage not read');
@@ -477,6 +489,60 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
     },
   );
 
+  /** MUT-2688: one PDF, one signature. The PDF goes on to Makhzan and is kept nowhere here. */
+  async function askToSign(c: Context<AppEnv>, actor: RequestActor, key: string, { details, pdf, sha256 }: SignatureUpload) {
+    const { store, now } = deps();
+    if (!(await makhzanOn(store, actor.officeId, now(), 'docs.signatures'))) throw signaturesOff();
+    const office = (await store.organizations.getById(actor.officeId)) ?? actor.organization;
+    if (details.dueOn && details.dueOn < todayFor(office, now())) throw validationError('DUE_DATE_PAST', 'The date has passed', { field: 'dueOn' });
+    const business = await officeLook(store, actor.officeId, details.language);
+    if (!business) throw notFound();
+    const result = await fromMakhzan(
+      c,
+      requests()
+        .send({
+          id: requestIdFrom(actor.user.id, key),
+          organizationId: actor.organization.id,
+          officeId: actor.officeId,
+          userId: actor.user.id,
+          request: {
+            sentBy: actorOf(actor), business, language: details.language, recipient: details.recipient, ...(details.dueOn ? { dueOn: details.dueOn } : {}),
+            items: [{ kind: 'SIGN', documentType: 'custom', name: details.name, document: { pdf: Buffer.from(pdf).toString('base64'), sha256 }, place: details.place }],
+          },
+        })
+        .catch((err: unknown) => {
+          throw err instanceof MakhzanRefused && err.code === 'NOT_ENTITLED' ? signaturesOff() : err;
+        }),
+    );
+    if (result.kind === 'conflict') throw new ApiError('IDEMPOTENCY_KEY_REUSED', 'This Idempotency-Key was already used with a different request');
+    await audit(c, actor, 'sent', result.request.id, { documents: 1, delivery: 'EMAIL', signature: true });
+    return view(c, actor, result.request);
+  }
+
+  app.use(honoPath(SIGNATURE_REQUESTS), signatureBodyLimit());
+  app.openapi(signatureRoute(RequestSchema, TAGS, SESSION_ONLY), async (c) => {
+    const actor = await door(c, c.req.valid('param').profileId, 'write');
+    const key = requireKey(c, SIGNATURE_OPERATION);
+    const upload = await readSignatureUpload(await c.req.parseBody());
+    const { userIdempotency } = options.store;
+    const userId = actor.user.id;
+    // The multipart body differs each time it is built (its boundary), so the key goes with what is in it.
+    const outcome = await runIdempotent(
+      { claim: (args) => userIdempotency.claim({ userId, ...args }), complete: (args) => userIdempotency.complete({ userId, ...args }), fail: (args) => userIdempotency.fail({ userId, ...args }) },
+      { key, operation: SIGNATURE_OPERATION, fingerprints: [requestFingerprint('POST', c.req.path, JSON.stringify({ pdf: upload.sha256, details: upload.details }))], now: c.get('now')() },
+      async (): Promise<IdempotentOutcome> => {
+        try {
+          return { status: 201, body: await askToSign(c, actor, key, upload) };
+        } catch (err) {
+          if (!(err instanceof ApiError) || err.status >= 500) throw err;
+          return { status: err.status, body: err.toEnvelope(c.get('requestId')) };
+        }
+      },
+    );
+    if (outcome.replayed) c.header('Idempotent-Replayed', 'true');
+    return c.json(outcome.body as never, outcome.status as 201);
+  });
+
   app.openapi(
     createRoute({
       method: 'post',
@@ -518,16 +584,17 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
       path: `${ONE}/remind`,
       tags: TAGS,
       summary: 'Remind the client',
-      description: `By email; a client asked without one is reminded in MTB3A when an owner has it on a phone (since 1.641.0-mut2687), else NO_EMAIL. Once in 24 hours unless the last email did not arrive: 409 CONFLICT reason REMINDED (\`retryAfterSeconds\`), NO_EMAIL, NOT_SENT or REQUEST_CLOSED. ${KEY}${SINCE}`,
+      description: `By email; a client asked without one is reminded in MTB3A when an owner has it on a phone (since 1.641.0-mut2687), else NO_EMAIL. Once in 24 hours unless the last email did not arrive: 409 CONFLICT reason REMINDED (\`retryAfterSeconds\`), NO_EMAIL, NOT_SENT, REQUEST_CLOSED or TOO_LATE (a document nobody signed in time). ${KEY}${SINCE}`,
       security: SESSION_ONLY,
       middleware: [identityIdempotent(options.store, 'document_requests.remind')] as const,
       request: { params: RequestParams },
-      responses: { 200: ok('Reminded', RequestSchema), 403: READ_ONLY, 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason REMINDED, NO_EMAIL, NOT_SENT or REQUEST_CLOSED'), 503: DOWN },
+      responses: { 200: ok('Reminded', RequestSchema), 403: READ_ONLY, 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason REMINDED, NO_EMAIL, NOT_SENT, REQUEST_CLOSED or TOO_LATE'), 503: DOWN },
     }),
     async (c) => {
       const params = c.req.valid('param');
       const actor = await door(c, params.profileId, 'write');
       const row = await rowOf(actor, params.requestId);
+      if (isOpen(row.status) && row.snapshot.items.some(isTooLate)) throw new ApiError('CONFLICT', 'It can’t be signed any more', { reason: 'TOO_LATE' });
       // MUT-2687: a client asked without an email is reminded in MTB3A, where an owner has it.
       const inApp = !row.byEmail && isOpen(row.status) ? await requests().remindInApp(row) : null;
       if (inApp?.kind === 'again') throw new ApiError('CONFLICT', 'Reminded in the last 24 hours', { reason: 'REMINDED', retryAfterSeconds: inApp.retryAfterSeconds });
@@ -564,13 +631,14 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
       security: SESSION_ONLY,
       middleware: [identityIdempotent(options.store, 'document_requests.send_back')] as const,
       request: { params: DocumentParams, body: body(SendBackSchema) },
-      responses: { 200: ok('Sent back', RequestSchema), 403: READ_ONLY, 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason DOCUMENT_CHANGED or REQUEST_CLOSED'), 422: errorResponse('VALIDATION_FAILED'), 503: DOWN },
+      responses: { 200: ok('Sent back', RequestSchema), 403: READ_ONLY, 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason DOCUMENT_CHANGED, REQUEST_CLOSED or SIGNED_DOCUMENT'), 422: errorResponse('VALIDATION_FAILED'), 503: DOWN },
     }),
     async (c) => {
       const params = c.req.valid('param');
       const { submission, reason } = c.req.valid('json');
       const sent = await change(c, params, `send_back\n${params.documentId}`, 'document_sent_back', async (row, actor, key) => {
         const item = itemOf(row, params.documentId);
+        if (item.kind === 'SIGN') throw toBeSigned();
         return deps().client.sendBack(actor.officeId, row.makhzanId, item.id, { by: actorOf(actor), submission, reason }, key);
       });
       return c.json(sent, 200);
@@ -623,13 +691,14 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
       security: SESSION_ONLY,
       middleware: [identityIdempotent(options.store, 'document_requests.add_to_papers')] as const,
       request: { params: DocumentParams, body: body(AddSchema) },
-      responses: { 201: ok('Added', AddedSchema), 403: READ_ONLY, 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason PAPER_CHANGED, DOCUMENT_CHANGED, FILE_NOT_READY or TYPE_CAP') },
+      responses: { 201: ok('Added', AddedSchema), 403: READ_ONLY, 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason PAPER_CHANGED, DOCUMENT_CHANGED, FILE_NOT_READY, TYPE_CAP or SIGNED_DOCUMENT') },
     }),
     async (c) => {
       const { profileId, requestId, documentId } = c.req.valid('param');
       const { submission, replaces } = c.req.valid('json');
       const { actor, row, files } = await filing(c, profileId, requestId);
       const item = itemOf(row, documentId);
+      if (item.kind === 'SIGN') throw toBeSigned();
       if (item.submission !== submission) throw new ApiError('CONFLICT', 'The client sent it again since', { reason: 'DOCUMENT_CHANGED' });
       const result = await add(c, actor, row, item, replaces, files);
       if (result.kind === 'added') return c.json({ paperId: result.paperId, kind: result.paperKind, replaced: result.replaced }, 201);
