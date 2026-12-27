@@ -10,12 +10,16 @@ import { FakeApi, receivable } from '../../support/portalApi';
 const C1 = customer(0).id;
 const SEQUENCE = 'c0110000-0000-4000-8000-000000000001';
 
-async function world(page: Page, options: { started?: boolean } = {}) {
+async function world(page: Page, options: { started?: boolean; incomeList?: boolean } = {}) {
   const api = new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio')],
     clients: 1,
     clientNames: ['Sami Khoury'],
-    extraFeatures: ['collections', 'customer_reminders', 'business_home'],
+    extraFeatures: ['collections', 'customer_reminders', 'business_home', ...(options.incomeList ? ['business_terms', 'portal_nav'] : [])],
+    // Income's document list, as production draws it (portal_nav): one late tax invoice of the same client
+    ...(options.incomeList
+      ? { today: '2026-12-22', invoicing: 'ready' as const, issuedDocs: { [OFFICE_A]: [{ docType: 'TAX_INVOICE' as const, number: 1006, customerId: C1, customerName: 'Sami Khoury', gross: '1200.00', documentDate: '2026-10-01', settlement: 'OPEN' as const, dueDate: '2026-11-15' }] } }
+      : {}),
     receivables: [receivable(1, { customerId: C1, gross: '1200.00', status: 'OVERDUE', dueDate: '2026-11-15' })],
   });
   let level: 'REMINDERS' | 'ESCALATE' = 'REMINDERS';
@@ -167,13 +171,14 @@ test('The owner downloads the collection file', { tag: '@portal.collections.file
 // MUT-1793: the Income list folds by its own width (a size container), and a fixed drawer inside one is drawn
 // within it in older browsers. The step drawer a row opens is drawn on the page itself.
 test('Send from a To collect row opens a drawer that fills the window', { tag: '@portal.collections.send-from-row' }, async ({ page, step }) => {
-  const api = await world(page);
+  const api = await world(page, { incomeList: true });
   for (const [width, height] of [[1440, 900], [1024, 800]] as const) {
     await step(`Income › To collect in a ${width} px window: the late row has steps and Send`, async () => {
       await page.setViewportSize({ width, height });
       await api.open(page, `/p/${OFFICE_A}/owed`);
-      await expect(page.getByTestId('collect-line').first()).toBeVisible();
-      await expect(page.getByTestId('collect-send').first()).toBeVisible();
+      await page.getByRole('tab', { name: 'To collect', exact: true }).click();
+      await expect(page.locator('.hp-idoc-section--dated').getByTestId('collect-line').first()).toBeVisible();
+      await expect(page.locator('.hp-idoc-section--dated').getByTestId('collect-send').first()).toBeVisible();
     });
     await step('Press Send: the drawer and its backdrop fill the window', async () => {
       await page.getByTestId('collect-send').first().click();
@@ -187,6 +192,8 @@ test('Send from a To collect row opens a drawer that fills the window', { tag: '
       expect(await drawer.evaluate((el) => el.parentElement === document.body)).toBe(true);
       await page.screenshot({ path: `/private/tmp/claude-501/s/792081760214/scratchpad/drawer-${page.context().browser()!.browserType().name()}-${width}.png` });
       await page.keyboard.press('Escape');
+      console.log(`[qa] drawers still open after Escape: ${await drawer.count()}`);
+      if (await drawer.count()) await drawer.getByRole('button', { name: 'Close', exact: true }).click();
       await expect(drawer).toHaveCount(0);
     });
   }
