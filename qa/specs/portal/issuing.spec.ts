@@ -340,6 +340,8 @@ const NO_CLIENT = (amount: string) => {
       clients: 1,
       manualAllocation: true,
       payments: [paid],
+      // MUT-2594: the flag production has on. Only with it does the drawer focus the client field by itself.
+      extraFeatures: ['issue_first'],
       documentsDue: [{ kind: 'TAX_INVOICE_RECEIPT', entry: { kind: 'received', id: paid.id, number: paid.number }, customerId: null, amount, date: daysAgo(1), issuable: false, reason: 'NEEDS_CUSTOMER' }],
     }),
   };
@@ -431,6 +433,9 @@ test('Skip (private sale) under the threshold issues an invoice-receipt with no 
     await openNoClientRow(page, api, paid.id);
   });
   await step('Choose Skip (private sale)', async () => {
+    // MUT-2594: the client field has focus and its suggestions stay closed, so Skip is in reach
+    await expect(drawer.getByLabel('Client')).toBeFocused();
+    await expect(drawer.getByRole('listbox')).toHaveCount(0);
     await drawer.getByTestId('issue-skip-customer').click();
     await expect(drawer.getByTestId('issue-private-sale')).toHaveText('Private sale');
     await expect(drawer.getByText('No allocation number will be requested: no client was chosen.')).toHaveCount(0);
