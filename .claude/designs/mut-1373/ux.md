@@ -1,6 +1,6 @@
 # MUT-1373 · Dates and marks on Expenses and Income (MUT-1793, MUT-2595)
 
-Wireframes: `dates-and-marks-wireframes.html` (A, B, C; Expenses and Income; list and detail; ar/en/he; light/dark; desktop and narrow). **Pending Basel's pick. Recommended: A.**
+Wireframes: `dates-and-marks-wireframes.html` (A, B, C; Expenses and Income; list and detail; ar/en/he; light/dark; desktop and narrow). **Basel picked A on 2026-12-27.** B and C stay for the record.
 
 | | List, desktop | Late | Detail |
 | --- | --- | --- | --- |
@@ -32,10 +32,10 @@ Loading, error and offline stay as the lists have them today. New: Late filter w
 | Allocation | No allocation number | بلا رقم تخصيص | בלי מספר הקצאה | `hosted.expenses.allocation.badge` |
 | Empty filter | Nothing late | لا توجد متأخرات | אין איחורים | `hosted.remind.noLate` (English after MUT-2581) |
 
-"Added", not "Filed": on the portal "Filed" already means a receipt that was recorded, and the receipts table calls this same date "Added". The phone shipped "Filed {date}" in 0.15.0; its Arabic and Hebrew use other words and don't clash. **Pending Basel.**
+"Added", not "Filed": on the portal "Filed" already means a receipt that was recorded, and the receipts table calls this same date "Added". The phone shipped "Filed {date}" in 0.15.0; its Arabic and Hebrew use other words and don't clash. **Basel, 2026-12-27: "Added" on the portal, and on the phone in English too.**
 
-## MUT-2595: returns or dropped (pending Basel, recommendation)
-| Lost | Recommendation | Why |
+## MUT-2595: returns or dropped (Basel accepted this set, 2026-12-27)
+| Lost | Decision | Why |
 | --- | --- | --- |
 | Days late, Late filter on Expenses | Return | Income has the filter; the API already supports it |
 | Aging groups | Drop | Late filter and days cover it |
@@ -46,3 +46,6 @@ Loading, error and offline stay as the lists have them today. New: Late filter w
 | Income state counts, sort, month picker, previous/next | Drop | Filters, From/To and search cover finding a document |
 | "How to issue" on empty Income | Drop | Issue document is there; the guide is on setup and page help |
 | Receipts address on the empty state | Nothing to do | Fixed by MUT-2670 |
+
+## Moments
+None. These are words, columns and marks on existing lists: no asset, motion, haptics or sound.
