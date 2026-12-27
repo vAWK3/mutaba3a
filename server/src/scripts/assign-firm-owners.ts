@@ -17,8 +17,9 @@ import { firmOwnerAudit, rankFirmOwners, type FirmOwnerCandidate } from '../firm
  * listed on their own.
  *
  * BAR-46: the Team mirror (scripts/team-backfill/plan.ts) takes a firm's first OWNER by user id, and its reconciler
- * skips a mirrored business whose owner differs (OWNER_CHANGED). The report flags every pick that differs, and says
- * whether that business is already mirrored when TEAM_SERVICE_URL and TEAM_SERVICE_SECRET are set.
+ * changes the owner of a mirrored business to the one assigned here (Team 0.16.0; before it, OWNER_CHANGED). The report
+ * flags every pick that differs, and says whether that business is already mirrored when TEAM_SERVICE_URL and
+ * TEAM_SERVICE_SECRET are set.
  */
 
 const DAY_MS = 86_400_000;

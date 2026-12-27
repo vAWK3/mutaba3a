@@ -139,7 +139,7 @@ Shared helpers for the Malafat twin: `server/src/scripts/account-transfer/identi
 - **Passkey holders (11).** The biggest human cost: they must re-enrol; those whose only strong method is the passkey are the first to message.
 - **Email deliverability of the Identity reset mail** is the one dependency of the verified path; test with Basel's own two accounts on D0 before messaging anyone.
 - **Malafat overlap ordering.** If the Malafat import runs first, its uids win (`LINK_EXISTING`); if this one runs first, the Malafat script must look up by email first. Both plans use the same lookup-by-email rule; run the Malafat import after this one's `export-plan`, never concurrently.
-- **Team rows after a uid that is not the user id:** `team:backfill` skips a business whose owner changed id (`OWNER_CHANGED`); run the backfill after the links, not before. Affects only `LINK_EXISTING` owners (zero today unless the overlapping person owns a business; the plan counts it).
+- **Team rows after a uid that is not the user id:** the reconciler changes the owner's id in the team (Team 0.16.0, ADR-795 d7); on an older Team service it skips the business (`OWNER_CHANGED`), so run the backfill after the links, not before. Affects only `LINK_EXISTING` owners (zero today unless the overlapping person owns a business; the plan counts it).
 - **Production access:** the scripts need an Identity admin token and a database URL with the right to write link rows; the read steps never write.
 
 ## 11. For Basel to decide

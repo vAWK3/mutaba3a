@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTeamReconciler, knowledgeOf, TEAM_MIRROR_LAG_ALERT_SECONDS, type TeamSnapshot } from '../team-reconciler.js';
-import type { SeedMember, TeamSource } from '../team-client.js';
+import { TeamClient, TeamClientError, type SeedMember, type TeamSource } from '../team-client.js';
 import { planBackfill } from '../../scripts/team-backfill/plan.js';
 import { reconcileAll } from '../../scripts/team-backfill/reconcile.js';
 
@@ -39,9 +39,18 @@ function fakeTeam(initial: Record<string, Copy> = {}, failFor?: string) {
       copies.set(orgId, { ownerId, source: 'MIRROR', members });
       return { created, changed: true };
     },
+    changeOwner: async (orgId: string, ownerId: string, expectedOwnerId: string) => {
+      calls.push(`owner ${orgId} ${ownerId}`);
+      const copy = copies.get(orgId)!;
+      if (copy.ownerId === ownerId) return { ownerId, changed: false };
+      if (copy.ownerId !== expectedOwnerId) throw new TeamClientError(409, 'OWNER_MISMATCH');
+      copies.set(orgId, { ...copy, ownerId, members: [...copy.members.filter((m) => m.id !== ownerId), { id: ownerId, role: 'ADMIN', status: 'ACTIVE' }] });
+      return { ownerId, changed: true };
+    },
     mirrorMember: async (orgId: string, id: string, role: SeedMember['role'], status: SeedMember['status']) => {
       calls.push(`mirror ${orgId} ${id}`);
       const copy = copies.get(orgId)!;
+      if (copy.ownerId === id && (role !== 'ADMIN' || status !== 'ACTIVE')) throw new TeamClientError(409, 'OWNER_PROTECTED');
       copy.members = [...copy.members.filter((m) => m.id !== id), { id, role, status }];
       return { changed: true };
     },
@@ -107,16 +116,42 @@ describe('team reconciler job (BAR-78)', () => {
     expect(team.copies.has('b2')).toBe(true);
   });
 
-  it('an owner who links their Barmajiyat account after the first seed stops their business being copied: counted, nobody touched (the contract has no owner change)', async () => {
+  const before = snapshot({ uids: new Map() });
+  // u1 owns b1 and b2 and links their Barmajiyat account; u2 leaves b1 meanwhile.
+  const linked = snapshot({ census: { ...before.census, memberships: before.census.memberships.filter((m) => m.userId !== 'u2') } });
+
+  it('an owner who links their Barmajiyat account after the first seed: the team’s owner becomes the uid, and a removal goes through in the same run', async () => {
     const team = fakeTeam();
-    const before = snapshot({ uids: new Map() });
-    expect(await make(team, before).run(false)).toMatchObject({ seeded: 2, ownerChanged: 0, ownerLinked: 0 });
-    team.calls.length = 0;
-    // u1 owns b1 and b2 and links; u2 leaves b1 meanwhile.
-    const linked = snapshot({ census: { ...before.census, memberships: before.census.memberships.filter((m) => m.userId !== 'u2') } });
-    expect(await make(team, linked).run(false)).toMatchObject({ skipped: 2, ownerChanged: 2, ownerLinked: 2, drift: 0 });
-    expect(team.calls.filter((c) => !c.startsWith('state'))).toEqual([]);
-    expect(team.copies.get('b1')!.members.find((m) => m.id === 'u2')!.status).toBe('ACTIVE');
+    expect(await make(team, before).run(false)).toMatchObject({ seeded: 2, ownerMoved: 0, ownerChanged: 0, ownerLinked: 0 });
+    expect(team.copies.get('b1')!.ownerId).toBe('u1');
+    expect(await make(team, linked).run(true)).toMatchObject({ dryRun: true, ownerMoved: 2, ownerChanged: 0, drift: 5 });
+    expect(team.copies.get('b1')!.ownerId).toBe('u1');
+    // The owner's own membership is old; their new id is no late change.
+    expect(await make(team, { ...linked, memberSince: new Map([['b1:u1', at(9000)], ['b2:u1', at(9000)]]) }).run(false)).toMatchObject({ skipped: 0, changed: 2, ownerMoved: 2, ownerChanged: 0, ownerLinked: 0, drift: 5, undatedChanges: 5, oldestUnmirroredSeconds: null });
+    for (const id of ['b1', 'b2']) expect(team.copies.get(id)!.ownerId).toBe('uid-1');
+    expect(Object.fromEntries(team.copies.get('b1')!.members.map((m) => [m.id, m.status]))).toEqual({ 'uid-1': 'ACTIVE', u1: 'REMOVED', u2: 'REMOVED' });
+    expect(await make(team, linked).run(false)).toMatchObject({ inSync: 2, drift: 0, ownerMoved: 0 });
+  });
+
+  it('through the real client, a Team service still on 0.15.0: that business is stuck and untouched as before, the others are copied', async () => {
+    const team = fakeTeam();
+    await make(team, before).run(false);
+    team.copies.set('b2', { ownerId: 'uid-1', source: 'MIRROR', members: [{ id: 'uid-1', role: 'ADMIN', status: 'ACTIVE' }, { id: 'u2', role: 'MEMBER', status: 'ACTIVE' }] });
+    const untouched = structuredClone(team.copies.get('b1'));
+    const paths: string[] = [];
+    const fetch = (async (url: URL, init: RequestInit) => {
+      const [, , , orgId, what, id] = url.pathname.split('/') as string[];
+      paths.push(`${init.method} ${what}`);
+      if (what === 'state') return Response.json(team.copies.get(orgId!));
+      if (what === 'members') { const b = JSON.parse(String(init.body)) as SeedMember; return Response.json(await team.client.mirrorMember(orgId!, id!, b.role, b.status)); }
+      return Response.json({ error: { code: 'NOT_FOUND', message: 'No such route' } }, { status: 404 });
+    }) as unknown as typeof globalThis.fetch;
+    const client = new TeamClient({ baseUrl: 'https://team.example', app: 'mtb3a', secret: 's', fetch });
+    const summary = await createTeamReconciler({ load: async () => linked, client, teams: { record: async () => undefined }, now: () => NOW }).run(false);
+    expect(summary).toMatchObject({ skipped: 1, ownerChanged: 1, ownerLinked: 1, ownerMoved: 0, changed: 1, drift: 1 });
+    expect(paths).toEqual(['GET state', 'PUT owner', 'GET state', 'PUT members']);
+    expect(team.copies.get('b1')).toEqual(untouched);
+    expect(team.copies.get('b2')!.members.find((m) => m.id === 'u2')!.status).toBe('REMOVED');
   });
 
   it('another member linking is not stuck: their old row is REMOVED and the uid takes its place', async () => {
@@ -127,12 +162,14 @@ describe('team reconciler job (BAR-78)', () => {
     expect(Object.fromEntries(team.copies.get('b1')!.members.map((m) => [m.id, m.status]))).toEqual({ 'uid-1': 'ACTIVE', u2: 'REMOVED', 'uid-2': 'ACTIVE' });
   });
 
-  it('a business handed to another partner is counted, and is not a link', async () => {
-    const handed = (ownerUserId: string): TeamSnapshot => snapshot({ census: { orgs: [org('b1', 'BUSINESS', ownerUserId)], memberships: [{ userId: 'u1', organizationId: 'b1', role: 'OWNER' }, { userId: 'u2', organizationId: 'b1', role: 'OWNER' }], invitations: [] } });
+  it('a business handed to another partner: they own the team, and the former owner keeps the access MTB3A gives them', async () => {
+    const handed = (ownerUserId: string): TeamSnapshot => snapshot({ census: { orgs: [org('b1', 'BUSINESS', ownerUserId)], memberships: [{ userId: 'u1', organizationId: 'b1', role: 'OWNER' }, { userId: 'u2', organizationId: 'b1', role: 'BOOKKEEPER' }], invitations: [] } });
     const team = fakeTeam();
     await make(team, handed('u2')).run(false);
     expect(team.copies.get('b1')!.ownerId).toBe('u2');
-    expect(await make(team, handed('u1')).run(false)).toMatchObject({ skipped: 1, ownerChanged: 1, ownerLinked: 0 });
+    expect(await make(team, handed('u1')).run(false)).toMatchObject({ skipped: 0, ownerMoved: 1, ownerChanged: 0 });
+    expect(team.copies.get('b1')!.ownerId).toBe('uid-1');
+    expect(Object.fromEntries(team.copies.get('b1')!.members.map((m) => [m.id, `${m.role} ${m.status}`]))).toEqual({ 'uid-1': 'ADMIN ACTIVE', u2: 'MEMBER ACTIVE' });
   });
 
   it('MUT-2584: an owner whose connection a reset removed keeps the Team’s owner, reported OWNER_CHANGED until they connect again', async () => {
@@ -143,7 +180,7 @@ describe('team reconciler job (BAR-78)', () => {
     team.calls.length = 0;
     const unlinked = await make(team, { ...snap, uids: new Map() }).run(false);
     expect(unlinked).toMatchObject({ businesses: 2, skipped: 1, inSync: 1, drift: 0 });
-    const report = await reconcileAll(team.client, planBackfill(snap.census, new Map(), NOW).plans, { dryRun: true, known: knowledgeOf(snap), records: { teams: { record: async () => undefined }, now: () => NOW } });
+    const report = await reconcileAll(team.client, planBackfill(snap.census, new Map(), NOW).plans, { dryRun: true, known: knowledgeOf({ ...snap, uids: new Map() }), records: { teams: { record: async () => undefined }, now: () => NOW } });
     expect(report.skipped).toEqual([{ orgId: 'b1', reason: 'OWNER_CHANGED' }]);
     expect(team.copies.get('b1')).toEqual(before);
     expect(team.calls.filter((c) => !c.startsWith('state'))).toEqual([]);

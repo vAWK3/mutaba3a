@@ -111139,9 +111139,11 @@ export interface components {
             kept: number;
             /** @description Team rows left alone because MTB3A can’t tell whose they are. */
             unsure: number;
-            /** @description Of skipped: businesses no longer copied because the team has another owner id. */
+            /** @description Businesses whose owner was changed in the team (a handover, or an owner who linked their Barmajiyat account); in a dry run, would be. */
+            ownerMoved: number;
+            /** @description Of skipped: businesses not copied because the team has another owner id and it could not be changed. */
             ownerChanged: number;
-            /** @description Of ownerChanged: the same owner, who linked their Barmajiyat account after the first copy. */
+            /** @description Of ownerChanged: the same owner, who linked their Barmajiyat account after the last copy. */
             ownerLinked: number;
         };
         BillingEngineJob: {
