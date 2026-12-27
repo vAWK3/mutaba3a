@@ -117,7 +117,7 @@ describe('home, Receipts & to-dos (MUT-657)', () => {
     const rows = await within(group).findAllByRole('listitem');
     expect(rows.map((r) => r.textContent)).toEqual(['Nablus Trading12 days late', 'Al-Quds Bakery5 days late']);
     expect(within(group).getByRole('link', { name: /Nablus Trading/ })).toHaveAttribute('href', `/p/${ORG_A}/clients/${C2}`);
-    expect(within(group).getByRole('link', { name: 'Show all customers overdue' })).toHaveAttribute('href', `/p/${ORG_A}/owed`);
+    expect(within(group).getByRole('link', { name: 'Show all customers who are late' })).toHaveAttribute('href', `/p/${ORG_A}/owed`);
     expect(within(group).queryByRole('button', { name: /Remind/ })).toBeNull();
   });
 
@@ -126,7 +126,7 @@ describe('home, Receipts & to-dos (MUT-657)', () => {
     person.user.features = ['portal_nav'];
     portal(HOME, { summary: BUSY, account: person });
     const group = await screen.findByRole('region', { name: 'Customers overdue' });
-    expect(within(group).getByRole('link', { name: 'Show all customers overdue' })).toHaveAttribute('href', `/p/${ORG_A}/owed?view=owed&late=true`);
+    expect(within(group).getByRole('link', { name: 'Show all customers who are late' })).toHaveAttribute('href', `/p/${ORG_A}/owed?view=owed&late=true`);
   });
 
   it('lists each late client once: the weekly card names them, the overdue group does not repeat them (MUT-2405)', async () => {

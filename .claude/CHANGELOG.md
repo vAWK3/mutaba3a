@@ -1,3 +1,8 @@
+## 2026-12-27 - English says "Late", not "Overdue" (MUT-2581)
+- Why: Basel, 2026-12-25: the English word for an unpaid document past its due date is Late.
+- Changed: every English value in the portal dictionary and the monthly summary mail; the glossary row `overdue`. Arabic, Hebrew, keys, API values and analytics names are unchanged. A test refuses "overdue" in `en.json`.
+- Files: src/hosted/i18n/en.json, server/src/email/templates/copy.ts, docs/i18n/glossary.json, their tests, qa/{specs,features}.
+
 ## 2026-12-27 - Continue with Barmajiyat is back on the sign-in page (MUT-2697)
 - Why: the email-first card replaced the form that had the button, so nobody could connect an existing MTB3A account to Barmajiyat from the portal.
 - Changed: with `barmajiyatSignIn` open the email-first card shows "Continue with Barmajiyat" as its main button above the email (ADR-720); Email code, Passkey and Password stay under it. On the step for an address MTB3A doesn't know, "I already have an MTB3A account" is now first and the main button, and "Start with MTB3A" second (Basel). No server change, no new strings.

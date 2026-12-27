@@ -33,7 +33,7 @@ features:
       - Open Settings, choose العربية in Language, go back, then go to Currency exchange through the ✦ menu
     expect:
       - / lands on the first profile's home, with Home lit first in the pill
-      - Income opens at /owed with the ILS strip (Owed 4,500.00, Overdue 1,200.00, Proposed 800.00) and an As of line
+      - Income opens at /owed with the ILS strip (Owed 4,500.00, Late 1,200.00, Proposed 800.00) and an As of line
       - USD shows the USD block and puts currency=USD in the URL
       - The pill holds exactly Home, Income, Expenses and Customers; each page's heading is its tab's word and its link is aria-current
       - The page turns rtl with the Arabic destination names
@@ -163,7 +163,7 @@ features:
       - Open the Documents, Details and Matters tabs, open a matter, then All clients
     expect:
       - The ledger card lists only this client's movements, newest first, asks the statement with order=desc in ILS, and a balance below zero reads "Client in credit" without a minus (D15)
-      - Documents lists only this client's files; Details shows Last payment and the ILS strip; Matters lists each matter with what is left and what was received, and a late matter's entry reads Overdue
+      - Documents lists only this client's files; Details shows Last payment and the ILS strip; Matters lists each matter with what is left and what was received, and a late matter's entry reads Late
       - All clients returns to the list
   - id: client-balances
     title: The clients list shows each client's balance per currency, stacked and never summed; in credit and settled say so (MUT-774)

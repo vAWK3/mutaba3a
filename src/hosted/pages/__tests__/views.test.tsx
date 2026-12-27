@@ -48,7 +48,7 @@ describe('Overview', () => {
     portal(`/p/${ORG_A}/owed`, { 'GET /v1/summaries/organization': () => ok(organizationSummary()) });
     const strip = await screen.findByRole('group', { name: 'ILS' });
     expect(strip).toHaveTextContent('Owed₪12,000.00');
-    expect(strip).toHaveTextContent('Overdue₪2,000.00');
+    expect(strip).toHaveTextContent('Late₪2,000.00');
     expect(strip).toHaveTextContent('Proposed₪10,000.00');
     expect(screen.getByText('As of Oct 11, 2026')).toBeInTheDocument();
   });
@@ -224,7 +224,7 @@ describe('Receivables', () => {
     expect(first.getByText('Lease dispute')).toBeInTheDocument();
     expect(first.getByText('Oct 1, 2026')).toBeInTheDocument();
     expect(first.getAllByText('₪1,170.00')).toHaveLength(2);
-    expect(first.getByText('Overdue')).toBeInTheDocument();
+    expect(first.getByText('Late')).toBeInTheDocument();
     expect(within(rowsOf(table)[1]).getByText('Partly received')).toBeInTheDocument();
   });
 

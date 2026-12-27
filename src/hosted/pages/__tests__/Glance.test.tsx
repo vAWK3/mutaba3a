@@ -66,7 +66,7 @@ describe('the Glance', () => {
     const hero = screen.getByRole('region', { name: 'Kept' });
     expect(within(hero).getByText('₪2,690', { selector: '.sr-only' })).toBeInTheDocument();
     expect(screen.getByText('Owed to you')).toBeInTheDocument();
-    expect(screen.getByText('2 overdue')).toBeInTheDocument();
+    expect(screen.getByText('2 late')).toBeInTheDocument();
     // D4: this month is the server's pick, asked with no dates and no profile header
     const call = api.calls.find((c) => c.url.pathname === '/v1/summaries/verdict')!;
     expect(call.url.search).toBe('');
@@ -118,7 +118,7 @@ describe('the Glance', () => {
     portal('/reports', () => ok(verdict({ owed: { currencies: [], overdueCount: 0, converted: '0.00' } })));
     await list();
     expect(screen.getByText('Nothing owed to you')).toBeInTheDocument();
-    expect(screen.queryByText(/overdue/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\blate\b/)).not.toBeInTheDocument();
   });
 
   it('starts a new account at the first-run block, not a ledger of zeros (DD4)', async () => {

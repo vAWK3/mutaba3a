@@ -434,7 +434,7 @@
         "toastReminded": "{name} reminded",
         "toastCopied": "Message copied",
         "undo": "Undo",
-        "noLate": "Nothing overdue",
+        "noLate": "Nothing late",
         "linkErr": "Couldn't get the statement link.",
         "retry": "Try again",
         "offline": "You're offline",
@@ -639,7 +639,7 @@
         "endAsk": "End this repeat? {count} in To issue stay.",
         "endAskNone": "End this repeat?",
         "repeating": "Repeating",
-        "late": "Overdue",
+        "late": "Late",
         "skip": "Skip",
         "noRepeat": "Doesn’t repeat",
         "offer": "Issue this to {customer} every month?",
@@ -672,7 +672,7 @@
       "label": "Plan ending",
       "closing": "The plan covering this profile ends on {date}: the person who created it closed their account",
       "cancelling": "The plan covering this profile ends on {date}: the person who created it cancelled",
-      "lapsing": "The plan covering this profile ends on {date}: the person who created it has a payment overdue"
+      "lapsing": "The plan covering this profile ends on {date}: the person who created it has a late payment"
     },
     "personalVisibility": {
       "hide": "Hide personal expenses",
@@ -907,7 +907,7 @@
       "kindUnknown": "Document",
       "left": "{amount} left · of {gross}",
       "toPay": "To pay",
-      "overdue": "Overdue",
+      "overdue": "Late",
       "empty": {
         "toPay": "Nothing to pay",
         "all": "No expenses yet"
@@ -1304,7 +1304,7 @@
       "item": {
         "PENDING": "Not yet due",
         "DUE": "Due",
-        "OVERDUE": "Overdue",
+        "OVERDUE": "Late",
         "PARTIALLY_PAID": "Partly received",
         "PAID": "Settled",
         "VOID": "Void",
@@ -1313,7 +1313,7 @@
       },
       "customer": {
         "SETTLED": "Settled",
-        "OVERDUE": "Overdue",
+        "OVERDUE": "Late",
         "OUTSTANDING": "Outstanding",
         "UP_TO_DATE": "Up to date"
       },
@@ -1322,7 +1322,7 @@
         "PENDING": "Not yet due",
         "OUTSTANDING": "Outstanding",
         "PARTIALLY_PAID": "Partly received",
-        "OVERDUE": "Overdue",
+        "OVERDUE": "Late",
         "PAID_IN_FULL": "Settled",
         "UP_TO_DATE": "Up to date",
         "CANCELLED": "Cancelled",
@@ -1340,13 +1340,13 @@
     "overview": {
       "title": "Overview",
       "owed": "Owed",
-      "overdue": "Overdue",
+      "overdue": "Late",
       "proposed": "Proposed",
       "asOf": "As of {date}",
       "columns": {
         "client": "Client",
         "outstanding": "Outstanding",
-        "overdue": "Overdue",
+        "overdue": "Late",
         "lastPayment": "Last payment",
         "status": "Status"
       },
@@ -1361,7 +1361,7 @@
       "columns": {
         "name": "Client",
         "outstanding": "Outstanding",
-        "overdue": "Overdue",
+        "overdue": "Late",
         "lastPayment": "Last payment",
         "status": "Status",
         "balance": "Balance"
@@ -1408,7 +1408,7 @@
       "lastPayment": "Last payment: {date}",
       "noPayments": "No payments yet",
       "outstanding": "Outstanding",
-      "overdue": "Overdue",
+      "overdue": "Late",
       "dueToday": "Due today",
       "notYetDue": "Not yet due",
       "unallocated": "Not yet applied",
@@ -4093,8 +4093,8 @@
           "label": "Owed to you",
           "none": "Nothing owed to you",
           "overdue": {
-            "one": "1 overdue",
-            "other": "{count} overdue"
+            "one": "1 late",
+            "other": "{count} late"
           }
         },
         "footnote": {
@@ -6506,7 +6506,7 @@
           "quotes": "Quotes",
           "all": "All",
           "unpaid": "Unpaid",
-          "overdue": "Overdue",
+          "overdue": "Late",
           "paid": "Paid",
           "cancelled": "Cancelled",
           "notSent": "Not sent",
@@ -6908,10 +6908,10 @@
         "CANCELLED": "Cancelled",
         "CANCELLED_BY_CREDIT_NOTE": "Cancelled by credit note",
         "CREDIT_NOTE": "Credit note",
-        "overdueOne": "Overdue · {days} day",
-        "overdueMany": "Overdue · {days} days",
-        "overdueTwo": "Overdue · {days} days",
-        "overdueFew": "Overdue · {days} days"
+        "overdueOne": "{days} day late",
+        "overdueMany": "{days} days late",
+        "overdueTwo": "{days} days late",
+        "overdueFew": "{days} days late"
       },
       "line": {
         "owed": "Remaining {amount}",
@@ -7072,11 +7072,11 @@
         }
       },
       "overdue": {
-        "title": "Customers overdue",
-        "seeAll": "Show all customers overdue",
+        "title": "Customers who are late",
+        "seeAll": "Show all customers who are late",
         "count": {
-          "one": "{count} customer overdue",
-          "other": "{count} customers overdue"
+          "one": "{count} late customer",
+          "other": "{count} late customers"
         },
         "daysLate": {
           "one": "{count} day late",
@@ -7098,7 +7098,7 @@
         "received": "Received in {month}",
         "spent": "Spent in {month}",
         "owedNow": "Owed now",
-        "overdueNow": "Overdue now",
+        "overdueNow": "Late now",
         "uncategorized": "Uncategorized",
         "toOwed": "Open Owed",
         "toSpent": "Open Spent",
@@ -7748,9 +7748,9 @@
       },
       "cantClaim": "{count} can't claim",
       "overdueBills": {
-        "one": "{count} overdue bill",
-        "other": "{count} overdue bills",
-        "zero": "{count} overdue bills"
+        "one": "{count} late bill",
+        "other": "{count} late bills",
+        "zero": "{count} late bills"
       },
       "writtenOffInvoiced": "{count} written off with a tax invoice",
       "contact": {
@@ -8000,7 +8000,7 @@
       "add": "Add bill",
       "tableLabel": "Bills",
       "weOwe": "We owe",
-      "overdue": "Overdue",
+      "overdue": "Late",
       "notHere": "Bills aren't available on this profile",
       "saved": "Bill saved",
       "deleted": "Bill deleted",
@@ -8014,7 +8014,7 @@
       },
       "filter": {
         "open": "Open",
-        "overdue": "Overdue",
+        "overdue": "Late",
         "paid": "Paid"
       },
       "columns": {

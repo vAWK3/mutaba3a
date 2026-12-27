@@ -59,7 +59,7 @@ test('The monthly summary - last month per currency, the same Owed as the overvi
     expect(m.subject).toBe(`Your ${month.en} in MTB3A`);
     expect(m.text).toContain(`Received in ${month.en}: ₪12,400 · $900`);
     expect(m.text).toContain('Still owed: ₪3,200');
-    expect(m.text).toContain('Overdue: ₪3,200 (1 entry)');
+    expect(m.text).toContain('Late: ₪3,200 (1 entry)');
     return m;
   });
   await step('Open the mail’s Open link: home on In & out (MUT-657 E-5); Owed shows the same ₪3,200 owed', async () => {

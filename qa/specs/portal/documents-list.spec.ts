@@ -47,18 +47,18 @@ test('the state chips carry their counts and narrow the list; Not sent combines 
   await step('Read the chips and each row’s state and delivery', async () => {
     await expect(chip(page, 'all')).toHaveText('All 6');
     await expect(chip(page, 'unpaid')).toHaveText('Unpaid 3');
-    await expect(chip(page, 'overdue')).toHaveText('Overdue 1');
+    await expect(chip(page, 'overdue')).toHaveText('Late 1');
     await expect(chip(page, 'paid')).toHaveText('Paid 2');
     await expect(chip(page, 'cancelled')).toHaveText('Cancelled 1');
     await expect(chip(page, 'not-sent')).toHaveText('Not sent 3');
     await expect(page.getByTestId('issued-status')).toHaveCount(6);
     await expect(page.getByTestId('issued-delivery')).toHaveCount(6);
-    await expect(rows(page).filter({ hasText: '1006' }).getByTestId('issued-status')).toHaveText(/^Overdue · \d+ days?$/);
+    await expect(rows(page).filter({ hasText: '1006' }).getByTestId('issued-status')).toHaveText(/^\d+ days? late$/);
     await expect(rows(page).filter({ hasText: '1006' }).getByTestId('issued-delivery')).toHaveText('Sent');
     await expect(rows(page).filter({ hasText: '1003' }).getByTestId('issued-delivery')).toHaveText('Shared');
   });
 
-  await step('Choose Unpaid, then Overdue, then Paid, then Cancelled', async () => {
+  await step('Choose Unpaid, then Late, then Paid, then Cancelled', async () => {
     await chip(page, 'unpaid').click();
     await expect(chip(page, 'unpaid')).toHaveAttribute('aria-pressed', 'true');
     await expect(page).toHaveURL(/state=unpaid/);

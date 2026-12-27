@@ -582,7 +582,7 @@ describe('RedateDrawer — the owed item drawer footer (MUT-1662)', () => {
     const summary = await screen.findByTestId('owed-item-summary');
     expect(summary.textContent).toContain('Customer');
     expect(summary.textContent).toContain('300.00');
-    expect(summary.textContent).toContain('Overdue');
+    expect(summary.textContent).toContain('late');
     expect(summary.textContent).toMatch(/Paid .*200\.00.* of .*500\.00/);
     await user.click(screen.getByRole('button', { name: "Won't be paid" }));
     expect(onWriteOff).toHaveBeenCalledWith(R);

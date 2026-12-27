@@ -1814,14 +1814,14 @@
   },
   {
     "id": "overdue",
-    "en": "Overdue",
+    "en": "Late",
     "ar": "متأخر",
     "he": "באיחור",
     "register": "common",
     "official": "none: market word",
     "replaces": {
       "en": [
-        "Late"
+        "Overdue"
       ],
       "ar": [
         "تأخّر الدفع",
