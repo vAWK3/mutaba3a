@@ -10,7 +10,7 @@ software house. State on 2026-12-23. The readings of the clauses are ours; the l
 | Appendix 12 | Penetration test every 18 months | Applies above **10 customers issuing through SHAAM**. None today | Nothing |
 | Appendix 15 | The testing firm: 3 years in a row, 25 tests a year, at large bodies serving at least 500 customers each | No firm chosen yet; Basel is comparing offers | Not needed to sign; get it in writing before choosing |
 | Appendix 16 | High and Critical fixed within 30 business days **of being found**, and reported to the Authority | `pen-test/findings-and-retest.md` | Nothing |
-| Letter 7(4) | Testing before release to customers, by current standards | Hardening epic MUT-2232 done; planned test window opens 2027-01-11, no firm chosen | Lawyer: is our own testing enough to sign, with an outside test to follow? |
+| Letter 7(4) | Testing before release to customers, by current standards | Hardening epic MUT-2232 done; no firm chosen; the outside test waits for 10 active paying clients in a month (ADR-804) | Lawyer: is our own testing enough to sign, with an outside test to follow? |
 | Appendix 17–20 | Two-step sign-in, encrypted sign-in data, 12-month logs, alerts | Built and live (MUT-1151 to 1153) | Nothing |
 | Appendix 22 | No privacy or security proceedings against him or anyone acting for him | Basel confirmed on 2026-12-23: none known | Nothing |
 | Letter 5(2) | No sub-licence of the services | MUT-748 open | Lawyer: Barmajiyat's Google account owns the project; is that a problem? |
