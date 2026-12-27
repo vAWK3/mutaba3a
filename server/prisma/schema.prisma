@@ -8095,6 +8095,8 @@ model SuiteCharge {
   totalMinor  Int
   quantity    Int?
   unitMinor   Int?
+  /// The month's minimum, only when it was charged instead of quantity x unitMinor.
+  minimumMinor Int?
   fromDay     String? @db.VarChar(10)
   toDay       String? @db.VarChar(10)
   through     String? @db.VarChar(10)

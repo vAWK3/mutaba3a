@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { StripeGatewayError } from '../../stripe/errors.js';
 import { BillHeld } from '../collector.js';
+import { SUITE_CATALOG } from '../catalog.js';
+import { engineRoutes } from '../routes.js';
+import { lineName } from '../start.js';
+import type { MemoryEngineStore } from '../store.js';
 import { CARD, harness, OPERATOR, TOKEN } from './harness.js';
 
 const ACCOUNT = { name: 'Olive', currency: 'ILS', billTo: { legalName: 'Olive Studio', email: 'pay@olive.example.test', address: { country: 'IL' } } };
@@ -58,8 +62,76 @@ describe('when the money and the answer come apart', () => {
   });
 });
 
+describe('what an operator gives', () => {
+  const FEE = (orgId: string) => `/engine/v1/orgs/${orgId}/setup-fees/mthool`;
+  it('a setup fee is on the 4th’s one payment with the plan, and never charged twice', async () => {
+    const { h, buy, orgId } = await paying();
+    await buy('k1');
+    const given = await h.call('PUT', FEE(orgId), { operator: true, key: 'fee', body: { amountMinor: 50_000, currency: 'ILS', month: '2027-04' } });
+    expect(given).toMatchObject({ status: 200, body: { line: 'mthool.setup_fee', charged: false } });
+    await h.adapter.advanceTo('2027-05-05');
+    const fees = h.collector.bills.flatMap((b) => b.lines.filter((l) => l.line === 'mthool.setup_fee').map((l) => [b.id, l] as const));
+    expect(fees).toMatchObject([[expect.any(String), { orgId, month: '2027-04', amountMinor: 50_000, taxMinor: 9_000 }]]);
+    expect(h.collector.bills.find((b) => b.id === fees[0]![0])!.lines.map((l) => l.line).sort()).toEqual(['mtb3a.solo', 'mthool.setup_fee']);
+    expect((await h.call('DELETE', FEE(orgId), { operator: true })).body).toMatchObject({ error: { code: 'ALREADY_CHARGED' } });
+  });
+  it('one refused by the card is unpaid like any charge', async () => {
+    const { h, orgId, accountId } = await paying();
+    await h.call('PUT', FEE(orgId), { operator: true, body: { amountMinor: 50_000, currency: 'ILS', month: '2027-04' } });
+    h.collector.declining.add(`cus_${accountId}`);
+    await h.adapter.advanceTo('2027-04-05');
+    expect((await h.call('GET', `/engine/v1/orgs/${orgId}/subscription`)).body).toMatchObject({ status: 'past_due', unpaid: { totalMinor: 59_000 } });
+  });
+  it('an app that isn’t ours has no fee', async () => {
+    const { h, orgId } = await paying();
+    expect(await h.call('PUT', `/engine/v1/orgs/${orgId}/setup-fees/other`, { operator: true, body: { amountMinor: 1, currency: 'ILS', month: '2027-04' } })).toMatchObject({ status: 400, body: { error: { fields: ['/path/app'] } } });
+  });
+  it('the month’s minimum is said on the line the card pays', async () => {
+    const { h, orgId } = await paying();
+    await h.call('PUT', `/engine/v1/orgs/${orgId}/lines/mthool.employees`, { uid: [...h.people.keys()][0]!, body: {} });
+    await h.adapter.advanceTo('2027-04-04');
+    await h.call('PUT', `/engine/v1/orgs/${orgId}/lines/mthool.employees/quantity/2027-03`, { body: { quantity: 1, digest: 'd' } });
+    await h.engine.job();
+    expect(h.collector.bills.at(-1)!.lines).toMatchObject([{ line: 'mthool.employees', quantity: 1, minimumMinor: 2400, amountMinor: 2400 }]);
+  });
+  it('a grant isn’t moved when its owner was charged years ago on an account of theirs', async () => {
+    const { h, buy, orgId } = await paying();
+    await buy('k1');
+    const uid = [...h.people.keys()][0]!;
+    const other = await h.adapter.seedOrg(uid);
+    const facts = h.options.facts.of;
+    h.options.facts.of = async (ids) => new Map([...(await facts(ids, h.options.now()))].map(([id, f]) => [id, { ...f, ...(id === other ? { given: [{ grantRef: 'g', app: 'mtb3a' as const, plan: 'solo', uid }] } : {}) }]));
+    await h.call('DELETE', `/engine/v1/orgs/${orgId}/lines/mtb3a.solo`, { uid });
+    h.setNow(new Date('2029-01-10T10:00:00Z'));
+    expect(await h.call('POST', `/engine/v1/orgs/${other}/cover/move`, { operator: true, body: { grantRef: 'g', until: '2029-02-01' } })).toMatchObject({ status: 409, body: { error: { code: 'HAS_PAID_PLAN' } } });
+  });
+  it('a grant of the organization’s own, or of somebody with no Barmajiyat account, can’t be moved', async () => {
+    const h = harness('2027-03-10');
+    const orgId = await h.adapter.seedOrg('');
+    h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], given: [{ grantRef: 'g', app: 'mtb3a' as const, plan: 'solo' }] }]));
+    expect(await h.call('POST', `/engine/v1/orgs/${orgId}/cover/move`, { operator: true, body: { grantRef: 'g', until: '2027-04-01' } })).toMatchObject({ status: 404, body: { error: { code: 'GRANT_NOT_FOUND' } } });
+    expect((await h.call('GET', `/engine/v1/orgs/${orgId}/subscription`)).body).toMatchObject({ covered: [{ app: 'mtb3a', plan: 'solo', coveredBy: 'grant' }] });
+  });
+});
+
+describe('an answer the 0.7.0 engine gave', () => {
+  it('is the same answer now for a business under a grant: no new version, no event', async () => {
+    const h = harness('2027-03-10');
+    const orgId = await h.adapter.seedOrg('');
+    const grants = SUITE_CATALOG.apps.flatMap((a) => a.lines).find((l) => l.line === 'mtb3a.business')!.grants;
+    // As its facts told it: the grant's keys, and nothing of a plan.
+    h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: grants.map((g) => ({ key: g.key, ...(g.limits ? { limits: g.limits } : {}) })) }]));
+    const was = await h.engine.entitlements(orgId);
+    expect(was).toMatchObject({ version: 1 });
+    h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], given: [{ grantRef: 'g', app: 'mtb3a' as const, plan: 'business' }] }]));
+    await h.engine.job();
+    expect(await h.engine.entitlements(orgId)).toEqual(was);
+    expect((h.store as MemoryEngineStore).events).toHaveLength(1);
+  });
+});
+
 describe('who may ask', () => {
-  it('takes the billing service’s key alone, and the operator’s for the list alone', async () => {
+  it('takes the billing service’s key, and the operator’s for the operator’s own calls alone', async () => {
     const h = harness('2027-03-10');
     const ask = async (path: string, key?: string) => (await h.app.request(path, { headers: key ? { 'x-service-key': key } : {} })).status;
     const org = '/engine/v1/orgs/00000000-0000-4000-9000-000000000001/entitlements';
@@ -68,6 +140,12 @@ describe('who may ask', () => {
     expect(await ask(org, TOKEN)).toBe(200);
     expect(await ask('/engine/v1/orgs', TOKEN)).toBe(401);
     expect(await ask('/engine/v1/orgs', OPERATOR)).toBe(200);
+    const fees = '/engine/v1/orgs/00000000-0000-4000-9000-000000000001/setup-fees';
+    expect([await ask(fees, TOKEN), await ask(fees, OPERATOR)]).toEqual([401, 200]);
+    const plan = '/engine/v1/people/somebody/move-plan';
+    expect([await ask(plan), await ask(plan, 'another'), await ask(plan, TOKEN), await ask(plan, OPERATOR)]).toEqual([401, 401, 200, 200]);
+    const closed = engineRoutes({ engine: h.engine, token: TOKEN, verifier: { verify: async () => null } as never, logger: { error: () => undefined, warn: () => undefined } });
+    for (const path of [fees, '/engine/v1/orgs']) expect((await closed.request(path, { headers: { 'x-service-key': TOKEN } })).status).toBe(401);
   });
   it('a card page finished for another customer changes nobody’s card', async () => {
     const { h, accountId } = await paying();
@@ -75,4 +153,8 @@ describe('who may ask', () => {
     expect(await h.engine.cardPageDone('cs_1')).toBe(false);
     expect((await h.store.read({ accountIds: [accountId] })).accounts[accountId]!.paymentMethod?.last4).toBe('4242');
   });
+});
+
+describe('what a line is called on the invoice', () => {
+  it.each([['makhzan.plus', 'Makhzan Plus'], ['mthool.employees', 'Mthool Employees'], ['mthool.setup_fee', 'Mthool Setup fee']])('%s', (line, name) => { expect(lineName(line)).toBe(name); });
 });

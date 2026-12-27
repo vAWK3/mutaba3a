@@ -1,6 +1,6 @@
 # MUT-2571: MTB3A serves Barmajiyat's billing engine
 
-Status: built (2026-12-25), off until `BILLING_ENGINE`. Contract: barmajiyat-platform `services/billing/engine.openapi.yaml` 0.6.0, `src/engine/conformance.ts`,
+Status: built (2026-12-25), off until `BILLING_ENGINE`. Contract: barmajiyat-platform `services/billing/engine.openapi.yaml` 0.10.0 (since 2026-12-27; ADR-784 d6 and d12 to d14), `src/engine/conformance.ts`,
 `catalog/catalog.json`, `docs/bar-123/plan.md` §3 and §4.2.
 
 ## What it is

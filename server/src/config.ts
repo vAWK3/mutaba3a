@@ -1023,7 +1023,8 @@ const envSchema = z.object({
    * MUT-2571: this server is Barmajiyat's billing engine (`/engine/v1/**`, called by barmajiyat-platform `services/billing` alone).
    * Off (the default) every route and the job answer 404 and nobody's plan is read from it. On needs Stripe, the Identity project, and:
    * BILLING_ENGINE_TOKEN, the billing service's key here; BILLING_SERVICE_URL and BILLING_EVENTS_SECRET, where and how it is told of
-   * changes. BILLING_ENGINE_OPERATOR_TOKEN opens the list of who pays today (BAR-152) and nothing else.
+   * changes. BILLING_ENGINE_OPERATOR_TOKEN opens the operator's own calls and nothing else:
+   * the list of who pays, moving a person's plan or grant, and setup fees (BAR-152, BAR-238).
    */
   BILLING_ENGINE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   BILLING_ENGINE_TOKEN: z.string().min(32).optional(),

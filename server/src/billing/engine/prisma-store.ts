@@ -170,13 +170,13 @@ const orgOf = (o: Prisma.SuiteOrgGetPayload<object>): OrgState => ({ ...emptyOrg
 function chargeOf(c: Prisma.SuiteChargeGetPayload<object>): OwnCharge {
   return {
     orgId: c.orgId, line: c.line, month: c.month, accountId: c.accountId, currency: c.currency, amountMinor: c.amountMinor, taxMinor: c.taxMinor, totalMinor: c.totalMinor,
-    ...(c.quantity !== null ? { quantity: c.quantity } : {}), ...(c.unitMinor !== null ? { unitMinor: c.unitMinor } : {}), ...(c.fromDay !== null ? { from: c.fromDay } : {}), ...(c.toDay !== null ? { to: c.toDay } : {}), ...(c.through !== null ? { through: c.through } : {}),
+    ...(c.quantity !== null ? { quantity: c.quantity } : {}), ...(c.unitMinor !== null ? { unitMinor: c.unitMinor } : {}), ...(c.minimumMinor !== null ? { minimumMinor: c.minimumMinor } : {}), ...(c.fromDay !== null ? { from: c.fromDay } : {}), ...(c.toDay !== null ? { to: c.toDay } : {}), ...(c.through !== null ? { through: c.through } : {}),
     status: c.status as DueStatus, invoiceId: c.invoiceId,
   };
 }
 const chargeRow = (c: OwnCharge) => ({
   accountId: c.accountId, currency: c.currency, amountMinor: c.amountMinor, taxMinor: c.taxMinor, totalMinor: c.totalMinor,
-  quantity: c.quantity ?? null, unitMinor: c.unitMinor ?? null, fromDay: c.from ?? null, toDay: c.to ?? null, through: c.through ?? null, status: c.status, invoiceId: c.invoiceId,
+  quantity: c.quantity ?? null, unitMinor: c.unitMinor ?? null, minimumMinor: c.minimumMinor ?? null, fromDay: c.from ?? null, toDay: c.to ?? null, through: c.through ?? null, status: c.status, invoiceId: c.invoiceId,
 });
 function documentOf({ group, paymentId, tryOn, stripeInvoiceId, status, issuer, lines, ...d }: Prisma.SuiteDocumentGetPayload<object>): OwnDocument {
   return {

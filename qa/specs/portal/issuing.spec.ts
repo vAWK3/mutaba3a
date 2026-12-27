@@ -431,8 +431,6 @@ test('Skip (private sale) under the threshold issues an invoice-receipt with no 
     await openNoClientRow(page, api, paid.id);
   });
   await step('Choose Skip (private sale)', async () => {
-    // Filed separately (live in production): the client suggestions open over Skip, so close them first.
-    await page.keyboard.press('Escape');
     await drawer.getByTestId('issue-skip-customer').click();
     await expect(drawer.getByTestId('issue-private-sale')).toHaveText('Private sale');
     await expect(drawer.getByText('No allocation number will be requested: no client was chosen.')).toHaveCount(0);
@@ -455,8 +453,6 @@ test('Skip above the allocation threshold shows the approved no-client line and 
     await openNoClientRow(page, api, paid.id);
   });
   await step('Choose Skip (private sale)', async () => {
-    // Filed separately (live in production): the client suggestions open over Skip, so close them first.
-    await page.keyboard.press('Escape');
     await drawer.getByTestId('issue-skip-customer').click();
     await drawer.getByLabel('Description').fill('Sale');
     await expect(drawer.getByText('No allocation number will be requested: no client was chosen.')).toBeVisible();

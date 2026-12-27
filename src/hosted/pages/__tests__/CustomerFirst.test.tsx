@@ -132,6 +132,19 @@ describe('the issue drawer asks for the customer first (MUT-1956, option A)', ()
     expect(trackPortal).toHaveBeenCalledWith('document_issued', expect.objectContaining({ buyer_step: 'chosen' }));
   });
 
+  it('opens on the client field with its suggestions closed, so Skip can be pressed at once (MUT-2594)', async () => {
+    // The drawer focuses the field by itself only while issue first is on (MUT-2141).
+    const issueFirst = { ...ME, user: { ...ME.user, features: [...ME.user.features, 'issue_first'] } };
+    const { user } = portal(TO_ISSUE, { 'GET /v1/me': () => ok(issueFirst) });
+    const drawer = await openNoClientRow(user);
+    const field = drawer.getByLabelText('Client');
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(field).toHaveAttribute('aria-expanded', 'false');
+    expect(drawer.queryByRole('listbox')).toBeNull();
+    await user.click(drawer.getByTestId('issue-skip-customer'));
+    expect(drawer.getByTestId('issue-private-sale')).toHaveTextContent('Private sale');
+  });
+
   it('Skip folds the field to Private sale and the issue says skipCustomer, with no client', async () => {
     const { user, api } = portal(TO_ISSUE);
     const drawer = await openNoClientRow(user);

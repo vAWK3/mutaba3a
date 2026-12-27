@@ -1,10 +1,11 @@
 import { addDays, startOfDay } from '../contract/calendar.js';
+import type { App } from '../contract/catalog.schema.js';
 import type { EngineAdapter } from '../contract/__tests__/conformance.js';
 import { SUITE_CATALOG } from '../catalog.js';
 import type { Bill, Collected, Collector, SavedCard } from '../collector.js';
-import type { OrgState } from '../ledger.js';
+import { Ledger, type OrgState } from '../ledger.js';
 import { engineRoutes } from '../routes.js';
-import { BillingEngine } from '../service.js';
+import { BillingEngine, type FactsReader } from '../service.js';
 import { MemoryEngineStore, type EngineStore } from '../store.js';
 
 export const TOKEN = 'engine-door-key-for-tests';
@@ -43,16 +44,27 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
   let n = 0;
   const people = new Map<string, { uid: string; email: string }>();
   const covered = new Map<string, OrgState['covered']>();
+  /** People with a plan of their own, and what others were given. */
+  const paying = new Set<string>();
+  const given = new Map<string, { uid: string; app: App; plan: string; until?: string; orgIds: string[] }>();
   const store = o.store ?? new MemoryEngineStore();
   const collector = new FakeCollector();
   const errors: unknown[] = [];
   const logger = { info: () => undefined, warn: () => undefined, error: (...a: unknown[]) => { errors.push(a); } } as never;
+  const facts: FactsReader = {
+    of: async (ids: readonly string[]) => new Map(ids.map((id) => [id, {
+      covered: covered.get(id) ?? [], granted: [],
+      given: [...given].filter(([, g]) => g.orgIds.includes(id)).map(([grantRef, { orgIds: _, ...g }]) => ({ grantRef, ...g, ...(paying.has(g.uid) ? { paid: true } : {}) })),
+    }])),
+    person: async (uid: string) => {
+      const mine = [...given].filter(([, g]) => g.uid === uid);
+      return mine.length || paying.has(uid) ? { orgIds: mine.flatMap(([, g]) => g.orgIds), refs: mine.map(([ref]) => ref), paid: paying.has(uid) } : null;
+    },
+    idsAfter: async (cursor: string | undefined, limit: number) => [...new Set([...covered.keys(), ...[...given.values()].flatMap((g) => g.orgIds)])].filter((id) => cursor === undefined || id > cursor).sort().slice(0, limit),
+  };
   const options = {
     store, collector, catalog: SUITE_CATALOG, logger, now: () => now,
-    facts: {
-      of: async (ids: readonly string[]) => new Map(ids.map((id) => [id, { covered: covered.get(id) ?? [], granted: [] }])),
-      idsAfter: async (cursor: string | undefined, limit: number) => [...covered.keys()].filter((id) => cursor === undefined || id > cursor).sort().slice(0, limit),
-    },
+    facts,
   };
   const engine = new BillingEngine(options);
   const verifier = { verify: async (t: string) => { const p = people.get(t); return p ? { uid: p.uid, email: p.email, emailVerified: true, authTime: null } : null; } };
@@ -82,7 +94,16 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
     },
     async seedPerson() { const uid = `person-${Math.random().toString(36).slice(2)}-${++n}`; const p = { uid, email: `${uid}@example.test` }; people.set(uid, p); return p; },
     async seedOrg() { return newOrg(); },
-    async cover(orgId, app, plan) { covered.set(orgId, [{ app, plan, planRef: 'plan-1', interval: 'month', currency: 'ILS', renews: true }]); },
+    async cover(orgId, app, plan, uid) { if (uid !== undefined) paying.add(uid); covered.set(orgId, [{ app, plan, planRef: 'plan-1', interval: 'month', currency: 'ILS', renews: true }]); },
+    async grantPerson(uid, app, plan, orgIds) { const ref = `pg-${++n}`; given.set(ref, { uid, app: app as App, plan, orgIds }); return ref; },
+    async planLine(orgId, line) {
+      await store.write(async (tx) => {
+        const before = await tx.load({ orgIds: [orgId] });
+        const ledger = new Ledger({ state: structuredClone(before), now, catalog: SUITE_CATALOG, newId: (p) => `${p}-${++n}` });
+        ledger.planLine(orgId, line);
+        await tx.save(before, ledger.state, now);
+      });
+    },
     async setCard(id, card) {
       if (card === 'declines') collector.declining.add(`cus_${id}`);
       else collector.declining.delete(`cus_${id}`);
@@ -90,5 +111,5 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
     },
     async events() { return (await store.unsentEvents(new Date('2100-01-01'), 1000)).map(({ tries: _, ...e }) => e); },
   };
-  return { engine, options, store, collector, adapter, call, app, people, covered, errors, setNow: (d: Date) => { now = d; } };
+  return { engine, options, store, collector, adapter, call, app, people, covered, given, paying, errors, setNow: (d: Date) => { now = d; } };
 }
