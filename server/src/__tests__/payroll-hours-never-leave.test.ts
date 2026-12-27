@@ -73,8 +73,8 @@ describe('no figure leaves (ADR-780 d2)', () => {
 
   it('not in an answer to the app, a notice, an audit row, a log line, a Sentry report or an event', async () => {
     const lines: string[] = [];
-    // No redaction on this logger: nothing may rely on it.
-    const w = await hoursWorld(hoursHarness(null, { logger: pino({ level: 'trace' }, { write: (line: string) => void lines.push(line) }) }));
+    // No redaction on this logger: nothing may rely on it. No clock or pid either: their digits hold a mark by chance.
+    const w = await hoursWorld(hoursHarness(null, { logger: pino({ level: 'trace', timestamp: false, base: null }, { write: (line: string) => void lines.push(line) }) }));
     const answers = await everything(w);
     expect(answers.filter((a) => found(a).length > 0)).toEqual([]);
 
