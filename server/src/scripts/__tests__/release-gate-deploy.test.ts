@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -320,9 +320,67 @@ describe('scripts/lib/release-gate.sh', { timeout: 30_000 }, () => {
     it('deploy.sh runs the db phase before the proxy and `prisma migrate deploy`, with the guards again after it', () => {
       const text = readFileSync(DEPLOY, 'utf-8');
       const at = (s: string) => text.indexOf(s);
-      expect(at('gate_phase db ')).toBeGreaterThan(0);
-      expect(at('gate_phase db ')).toBeLessThan(at("guard_release # and again after the db phase's minutes"));
+      expect(at('gate_db_phase ')).toBeGreaterThan(0);
+      expect(at('gate_db_phase ')).toBeLessThan(at("guard_release # and again after the db phase's minutes"));
       expect(at("guard_release # and again after the db phase's minutes")).toBeLessThan(at('npx prisma migrate deploy'));
+    });
+
+    describe('REUSE_DB_RUN: a re-run after a passed db phase', () => {
+      const RUN = 'feed0beef1';
+      const item = (id: string, extra = {}) => ({ id, status: 'pass', ...extra });
+      const good = () => ({ run: RUN, phase: 'db', verdict: 'pass', production: true, sha: HEAD, at: new Date().toISOString(), results: [item('WM-1'), item('WM-3', { dryRun: { pending: ['m1'], ok: true, deleted: true } }), item('WM-4')] });
+      const record = (surface: string, change: object = {}) => {
+        mkdirSync(join(dir, 'records', surface), { recursive: true });
+        writeFileSync(join(dir, 'records', surface, 'c0ffee0-web-production-db-1.json'), JSON.stringify({ ...good(), ...change }));
+      };
+      const reuse = (env: Record<string, string> = {}, first = '') => {
+        fakeCloud();
+        mkdirSync(join(dir, 'scripts/lib'), { recursive: true });
+        copyFileSync(resolve(process.cwd(), 'scripts/lib/reuse-db-phase.mjs'), join(dir, 'scripts/lib/reuse-db-phase.mjs'));
+        return run(`unset RELEASE_GATE_RUN; ${first} gate_init; gate_db_phase "{}"; echo "GO $RELEASE_GATE_RUN"`, { env: { REUSE_DB_RUN: RUN, RELEASE_GATE_RECORDS: join(dir, 'records'), ...env } });
+      };
+
+      it('goes on under the same run without a second db phase', () => {
+        record('api');
+        record('portal');
+        const r = reuse();
+        expect(r.status, r.err).toBe(0);
+        expect(r.out).toMatch(/reused from run feed0beef1 .*rehearsal of m1\nGO feed0beef1$/);
+        expect(phases(r.calls)).toEqual([]);
+      });
+
+      it.each([
+        ['another commit', { sha: 'f'.repeat(40) }, /was checked for f+/],
+        ['a blocked run', { verdict: 'blocked' }, /api is blocked/],
+        ['a run in report mode', { verdict: 'would-block' }, /api is would-block/],
+        ['a preview run', { production: false }, /not a production run/],
+        ['an old run', { at: new Date(Date.now() - 7 * 36e5).toISOString() }, /7\.0 hours old/],
+        ['no backup', { results: good().results.slice(1) }, /WM-1 is missing/],
+        ['a clone left behind', { results: [item('WM-1'), item('WM-3', { dryRun: { pending: ['m1'], ok: true, deleted: false } }), item('WM-4')] }, /clone is not deleted/],
+      ])('refuses %s', (_, change, why) => {
+        record('api', change);
+        record('portal');
+        const r = reuse();
+        expect(r.status).not.toBe(0);
+        expect(r.out).not.toMatch(/GO/);
+        expect(r.err).toMatch(why);
+        expect(r.err).toMatch(/nothing was changed/);
+      });
+
+      it('refuses a run with no record, a second run id, a rollback and a dirty tree', () => {
+        expect(reuse().err).toMatch(/api has no db record/);
+        record('api');
+        expect(reuse().err).toMatch(/portal has no db record/);
+        record('portal');
+        expect(reuse({}, 'RELEASE_GATE_RUN=a1b2c3d4e5;').err).toMatch(/are two runs/);
+        expect(reuse({ ROLLBACK_TO: '0ld0ld0' }).err).toMatch(/a rollback has no db phase/);
+        expect(reuse({}, 'TREE_DIRTY=true;').err).toMatch(/needs a clean tree/);
+      });
+
+      it('without it the db phase runs as before', () => {
+        fakeCloud();
+        expect(phases(run('gate_init; gate_db_phase "{}"').calls)).toEqual(['db']);
+      });
     });
 
     it('gate_init keeps the run id the gate’s rollback passed in, makes one otherwise, and refuses a bad one', () => {
@@ -443,8 +501,8 @@ describe('deploy.sh runs the gate at its steps (MUT-542)', () => {
     expect(at('gate_init')).toBeLessThan(at('rollback_main'));
     expect(at('gate_phase preflight')).toBeLessThan(at('npm ci --no-audit'));
     expect(at('gate_phase preflight')).toBeLessThan(at('terraform init -reconfigure'));
-    expect(at('gate_phase db')).toBeLessThan(at('npx prisma migrate deploy'));
-    expect(at('gate_phase db')).toBeGreaterThan(at('docker push "${IMAGE}"'));
+    expect(at('gate_db_phase')).toBeLessThan(at('npx prisma migrate deploy'));
+    expect(at('gate_db_phase')).toBeGreaterThan(at('docker push "${IMAGE}"'));
     expect(at('gate_phase post_deploy')).toBeGreaterThan(at('npm run --silent post-roll'));
     expect(src).toContain('source "${SERVER_DIR}/scripts/lib/release-gate.sh"');
   });
