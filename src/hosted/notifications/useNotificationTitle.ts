@@ -1,4 +1,4 @@
-import { useLanguage, useT } from '../../lib/i18n/core';
+import { useLanguage } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { formatMonth } from '../format/ledger';
 import { isolate } from '../pages/sharing/sharingRules';
@@ -15,7 +15,6 @@ import { isReminderKind, moneyTitleKey, type NotificationItem } from './notifica
 export function useNotificationTitle(): (item: NotificationItem) => string {
   const { t, language } = useLanguage();
   const tp = useTp();
-  const { language } = useLanguage();
   return (item) => {
     const accountant = isolate(item.subject ?? '');
     if (item.kind === 'request') return t('hosted.invites.request.title', { name: accountant }).trim();
