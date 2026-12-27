@@ -60,6 +60,17 @@
   margin-top: var(--space-3);
 }
 
+.privacy-policy-section ul {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  color: var(--muted);
+  line-height: var(--leading-relaxed, 1.6);
+}
+
+.privacy-policy-section p + ul {
+  margin-top: var(--space-2);
+}
+
 /* Links inside a sentence carry an underline, not colour alone (axe link-in-text-block) */
 .privacy-policy-intro a {
   text-decoration: underline;

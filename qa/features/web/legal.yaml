@@ -48,98 +48,8 @@ features:
       - Without ?lang the site is still in Arabic
       - The Arabic policy shows, reading right to left, and the site stays in English
       - An unknown language shows the site's own language
-  - id: privacy-error-reports
-    title: The privacy policy says the website, our servers, the hosted portal and the phone apps send error reports, what a report holds, that Sentry keeps them in the EU, and that our own logs hold no IP address (MUT-148, MUT-149, MUT-150, MUT-151, MUT-382, ADR-091)
-    tier: secondary
-    legacy: [MUT-148, MUT-149, MUT-150, MUT-151]
-    paths:
-      - src/pages/landing/PrivacyPolicyPage.tsx
-      - src/lib/i18n/translations/en/landing.json
-      - src/lib/i18n/translations/ar/landing.json
-    steps:
-      - Open the privacy policy in English, then in Arabic
-    expect:
-      - An "Error reports" section follows "Anonymous usage counts" and says amounts, names, notes, contact details, request contents, the IP address and anything typed are removed before a report is sent
-      - It says the website (when a page crashes or hits an error, with no account), our servers, the hosted portal (when a page crashes), the iPhone and Android apps, and the iPhone app's share extension, widgets and Siri shortcuts send reports, and that the apps never attach screenshots
-      - '"What reaches the network" says the mobile apps connect to Sentry for error reports, and the hosted portal sends its error reports to Sentry'
-      - '"No ads, no tracking" no longer says the apps use no crash reporting, names no free apps, and says our own log lines never include the IP address'
-      - '"Who else handles your data" names Sentry, hosted in the EU'
-      - The Arabic page says the same, right to left
-  - id: privacy-ai-reading
-    title: The privacy policy says receipts are read by our own software by default, AI reading is off by default, and only if the person turns it on and agrees are receipts and invoices also read by Anthropic, in whatever region it uses (MUT-1008, ADR-371, MUT-1319, ADR-464)
-    tickets: [MUT-1319]
-    tier: secondary
-    paths:
-      - src/pages/landing/PrivacyPolicyPage.tsx
-      - src/lib/i18n/translations/en/landing.json
-      - src/lib/i18n/translations/ar/landing.json
-    steps:
-      - Open the privacy policy in English, then in Arabic
-    expect:
-      - '"What you enter" says the reading is done by our own software by default, AI reading is off by default and an option on paid plans, and before it turns on the person sees that Anthropic reads their receipts, in whatever region Anthropic uses, and agrees'
-      - '"Who else handles your data" says only a person who turned AI reading on and agreed has receipts or invoices with missing fields sent to Anthropic, that Anthropic processes them in whatever region it uses, that its terms say it does not train on them, that only the suggested fields are kept, and that turning it off stops it; it never names Vertex'
-      - The Arabic page says the same, right to left
-  - id: privacy-data-location
-    title: 'The privacy policy says the records and daily backups are in Google Cloud me-west1 (Tel Aviv, Israel), a weekly encrypted copy is at AWS il-central-1 (Tel Aviv, Israel), and receipt AI is off by default and runs on Anthropic, in whatever region it uses (MUT-1213, ADR-433, epic MUT-566, MUT-1319)'
-    tier: secondary
-    tickets: [MUT-1213]
-    paths:
-      - src/pages/landing/PrivacyPolicyPage.tsx
-      - src/content/legal/hostingPlace.ts
-      - src/lib/i18n/translations/en/landing.json
-      - src/lib/i18n/translations/ar/landing.json
-    steps:
-      - Open the privacy policy in English and read "Where your records live"
-      - Open it in Arabic
-    expect:
-      - 'The section names me-west1 (Tel Aviv, Israel) for the records and daily backups, the weekly encrypted copy at Amazon Web Services il-central-1 (Tel Aviv, Israel), and says AI reading is off by default and an AI-read receipt or invoice is processed by Anthropic, in whatever region Anthropic uses; it never names europe-west1 or Belgium'
-      - The Arabic page says the same, right to left
-      - 'Until the cutover release flips the switch, the live site still shows europe-west1 (the QA web server sets VITE_PRIVACY_HOSTING=israel to show the staged text)'
-  - id: privacy-receipts-by-email
-    title: 'The privacy policy has a "Receipts by email" section: the address on mtb3a.cloud, what is kept and for how long, mail from an unconfirmed address not kept, Cloudflare as the inbound provider (MUT-1079, MUT-1080, epic MUT-1067)'
-    tier: secondary
-    tickets: [MUT-1079, MUT-1080]
-    paths:
-      - src/pages/landing/PrivacyPolicyPage.tsx
-      - src/lib/i18n/translations/en/landing.json
-      - src/lib/i18n/translations/ar/landing.json
-    steps:
-      - Open the privacy policy in English, then in Arabic
-    expect:
-      - 'A "Receipts by email" section names receipts@mtb3a.cloud (never the apex), says an email that added no receipt is kept 30 days at most, that mail from an unconfirmed address is not kept, and that it passes through Cloudflare'
-      - The "Last updated" line shows 6 December 2026 (6 كانون الأول 2026 in Arabic)
-      - The Arabic page says the same, right to left
-  - id: privacy-usage-answers
-    title: The privacy policy says the usage-sharing answer is kept with the account (version, choice, where, when) and asked again only by the stated rules, that answers are counted without the account, and what a push token is (MUT-1116, epic MUT-1110)
-    tier: secondary
-    tickets: [MUT-1116]
-    paths:
-      - src/pages/landing/PrivacyPolicyPage.tsx
-      - src/lib/i18n/translations/en/landing.json
-      - src/lib/i18n/translations/ar/landing.json
-    steps:
-      - Open the privacy policy in English, then in Arabic
-    expect:
-      - '"Anonymous usage counts" says the answer, the version of the question, where it was given and when are kept with the account so other devices do not ask again, that a yes is never asked again, that a no to the question is asked once more only if its meaning changes, and that a no set in Settings or the account menu is final'
-      - '"Anonymous usage counts" says answers are counted per version of the question without the account or the time, and that the notes carry only the random ID and start only after a yes'
-      - '"iPhone and Android: your account and our servers" says a phone allowed to notify has its push token kept with the account while signed in there, used only for notifications that carry a count, and removed on sign-out, account closing or when the platform says it is invalid'
-      - The Arabic page says the same, right to left
-  - id: privacy-moments
-    title: The privacy policy says what times tips and notices, that it stays on our servers and is never sold or sent to analytics tools, the 13-month retention, the monthly product-news email and how to stop it (MUT-1234, epic MUT-1222)
-    tier: secondary
-    tickets: [MUT-1234]
-    paths:
-      - src/pages/landing/PrivacyPolicyPage.tsx
-      - src/lib/i18n/translations/en/landing.json
-      - src/lib/i18n/translations/ar/landing.json
-    steps:
-      - Open the privacy policy in English, then in Arabic
-    expect:
-      - '"How we time tips and notices" says the account keeps which tip, question or notice it was, when it was shown, sent or opened, how it was answered and where, holds no receipt, amount, name or note, is never sold or sent to PostHog or any analytics tool, is kept 13 months and deleted with the account, and that tips can be reduced or turned off'
-      - '"Emails we send" says a monthly product-news email goes to every registered user, with a one-click Unsubscribe link and a Product news setting in You › Notifications, and calls it, with the win-back offer, the only promotional emails'
-      - The Arabic page says the same, right to left
   - id: links
-    title: The terms are linked from the landing footer and under the /hosted request form, and the privacy policy explains hosted accounts (MUT-324)
+    title: The terms are linked from the landing footer and under the /hosted request form (MUT-324)
     tier: secondary
     legacy: [MUT-324]
     paths:
@@ -152,7 +62,6 @@ features:
     expect:
       - The footer links Terms to /terms
       - The request form's notice links the terms of service
-      - The privacy policy has a hosted-accounts section naming me-west1 (Tel Aviv, Israel) in the QA build (europe-west1 on the live site until the cutover release), 14-day backups with recovery to any moment in the last 7 days, Sentry and PostHog in the EU, and deletion after 30 days
   - id: terms-manifest
     title: The website publishes /legal/terms-versions.json, the list the server release checks before naming a new version (MUT-324 D11)
     tier: secondary
@@ -164,48 +73,6 @@ features:
       - Fetch /legal/terms-versions.json from the website
     expect:
       - It lists 2026-10-19 with a sha256 for the English and the Arabic text
-  - id: privacy-signup
-    title: The privacy policy says what self-service signup and account emails involve, naming Cloudflare Turnstile, the DNS and RDAP domain lookup and Resend, in English and Arabic (MUT-369, draft pending Basel's approval)
-    tier: secondary
-    tickets: [MUT-369]
-    paths:
-      - src/pages/landing/PrivacyPolicyPage.tsx
-    steps:
-      - Open /privacy in English and read "When you create an account" and "Emails we send"
-      - Open it in Arabic and read «عند إنشاء حساب» and «الرسائل التي نرسلها»
-    expect:
-      - Both sections follow "Where your records live"; they name Cloudflare Turnstile, public DNS records, RDAP and Resend, and say only the domain is sent and Resend's records sit in the United States
-      - The Arabic page reads right to left with the same sections, and the English page says MTB3A, never Mutaba3a
-  - id: privacy-accountant
-    title: The privacy policy says what sharing with an accountant and share links involve, dated November 7, 2026, in English and Arabic (MUT-382, epic MUT-558)
-    tier: secondary
-    tickets: [MUT-382, MUT-558]
-    paths:
-      - src/pages/landing/PrivacyPolicyPage.tsx
-    steps:
-      - Open /privacy in English and read "Sharing with your accountant" and "Share links"
-      - Open it in Arabic and read «المشاركة مع محاسبك» and «روابط المشاركة»
-    expect:
-      - The policy says "Last updated November 7, 2026" and both sections follow "Who else handles your data"
-      - The accountant section says the invite works for 14 days, the access is read-only and revocable, and downloaded files are the accountant's copy
-      - The share-links section names the PIN of 4 to 8 digits, at most 3 devices, the lock after 5 wrong PINs and the deletion of device records 30 days after a link ends
-      - The Arabic page reads right to left with the same sections, and the English page says MTB3A, never Mutaba3a
-  - id: privacy-reminders
-    title: The privacy policy says what reminders, the reporting rhythm, push tokens, the daily check-in and the new mails involve, in English and Arabic (MUT-616, epic MUT-601; wording pending Basel's approval)
-    tier: secondary
-    tickets: [MUT-616, MUT-601]
-    paths:
-      - src/pages/landing/PrivacyPolicyPage.tsx
-      - src/lib/i18n/translations/en/landing.json
-      - src/lib/i18n/translations/ar/landing.json
-    steps:
-      - Open /privacy in English and read "Reminders and the daily check-in" and "Emails we send"
-      - Open it in Arabic and read «التذكيرات وسؤال آخر اليوم» and «الرسائل التي نرسلها»
-    expect:
-      - The reminders section follows "Anonymous usage counts"; it says reminders are scheduled on the phone, name a period and a count and never a client or an amount, and that the rhythm is stored only to time them
-      - It names push notification tokens (deleted on sign-out and account close), the opt-in daily check-in email and push, and what reaches PostHog only with anonymous usage
-      - The email section lists the accountant, period, receipts and check-in mails and the renewal and failed-card notices, and says each has a one-click unsubscribe
-      - The Arabic page reads right to left with the same sections, no horizontal scroll, and the English page says MTB3A, never Mutaba3a
   - id: partner-terms-status
     title: /partner-terms shows the draft line until the operator makes the terms final, then "In force from <date>" with Levantine months in Arabic (MUT-1065)
     tier: secondary
@@ -223,3 +90,16 @@ features:
       - Every section shows with «مسودة بتاريخ 2 كانون الأول 2026 للمراجعة القانونية، غير سارية» under the title
       - The draft line is gone; «سارية اعتبارًا من 3 كانون الأول 2026» shows instead, no horizontal scroll
       - The English page says "In force from December 3, 2026"
+  - id: privacy-notice
+    title: The privacy policy says who is responsible, what is kept, who receives it, for how long and the rights, in English and Arabic
+    tier: secondary
+    paths:
+      - src/pages/landing/PrivacyPolicyPage.tsx
+      - src/pages/landing/LegalPage.tsx
+      - src/lib/i18n/translations/en/landing.json
+      - src/lib/i18n/translations/ar/landing.json
+    steps:
+      - Open the privacy policy in English, then in Arabic
+    expect:
+      - Eight short sections with the "Last updated" date, naming Barmajiyat Ltd, every provider, how long data is kept and where to complain
+      - The Arabic page says the same, right to left

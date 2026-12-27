@@ -60,7 +60,7 @@ A change in what an ask means (a ✓ or ✗ item, the title, what is collected) 
 next integer, add the old one to `history`, bump the catalog's `version`, pin it. People who said yes are not asked
 again; people who said no to the ask under the old version are asked once (with `declinedOlderVersion: once`). A
 wording fix that keeps the meaning keeps the version. Every usage item rests on the privacy policy
-(`landing.privacyPolicy.usageAnalytics`): re-read it when an item changes.
+(`landing.privacyPolicy.purposes`): re-read it when an item changes.
 
 ## Copy rule (Basel 2026-12-03)
 

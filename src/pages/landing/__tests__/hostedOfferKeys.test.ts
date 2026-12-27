@@ -27,20 +27,8 @@ describe('request-account copy', () => {
     expect(placeholders(arKeys[key] ?? '')).toEqual(placeholders(enKeys[key]));
   });
 
-  it('adds the request-form section to the privacy policy in both languages', () => {
-    for (const dict of [en, ar]) {
-      expect(dict.landing.privacyPolicy.hostedRequest.title.trim()).not.toBe('');
-      expect(dict.landing.privacyPolicy.hostedRequest.body).toContain('Netlify');
-    }
-  });
-
-  it('adds the signup and email sections to the privacy policy in both languages, with the same keys (MUT-369)', () => {
+  it('has the same privacy policy keys in both languages', () => {
     expect(Object.keys(leaves(ar.landing.privacyPolicy)).sort()).toEqual(Object.keys(leaves(en.landing.privacyPolicy)).sort());
-    for (const dict of [en, ar]) {
-      expect(dict.landing.privacyPolicy.createAccount.body).toContain('Cloudflare Turnstile');
-      expect(dict.landing.privacyPolicy.createAccount.body).toContain('RDAP');
-      expect(dict.landing.privacyPolicy.email.body).toContain('Resend');
-    }
   });
 
   it('keeps the request form while signup is open, and names it for those who want help (MUT-369, D6)', () => {
