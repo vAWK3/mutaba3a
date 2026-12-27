@@ -19,6 +19,8 @@ import { useSignOut } from '../../session/useSignOut';
 import { TERMS_CLIENT_RELEASE, termsHref, termsLanguageOf } from '../../terms';
 import { TermsEnglishNote } from '../../components/TermsEnglishNote';
 import { inviteDay } from '../../data/ownerInvites';
+import { BarmajiyatSignUp } from '../auth/identity/newAccount';
+import { dropNewAccountProof, newAccountProofHeld, proofRefusalOf, signInWithProof, useNewAccountDoor, type ProofRefusal } from '../auth/identity/newAccountProof';
 import { NEW_PASSWORD_POLICY, passwordProblem, tokenFromHash } from '../auth/setupLink';
 import {
   acceptRefusal,
@@ -69,7 +71,8 @@ function Invite({ token }: { token: string }) {
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
-  const [signingUp, setSigningUp] = useState(false);
+  // MUT-2599: back from Barmajiyat, the form that asked for the proof opens again.
+  const [signingUp, setSigningUp] = useState(() => newAccountProofHeld());
   const [outcome, setOutcome] = useState<OwnerInviteOutcome>(null);
   const signedIn = me.isPending ? null : Boolean(me.data);
   const view = ownerInviteView({
@@ -366,6 +369,8 @@ function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invit
   const [terms, setTerms] = useState<{ version: string; changed: boolean }>({ version: invite.termsVersion, changed: false });
   const waiting = useRef(false);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const door = useNewAccountDoor();
+  const [refused, setRefused] = useState<ProofRefusal | null>(null);
 
   const { containerRef, token: checkToken, status, reset, retry } = useTurnstile({
     action: 'signup',
@@ -380,7 +385,8 @@ function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invit
   async function signIn(email: string, profileId: string) {
     setPhase('signingIn');
     try {
-      const me = await api.signIn({ email, password });
+      const me = door.proof ? await signInWithProof(door.proof) : await api.signIn({ email, password });
+      dropNewAccountProof();
       queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'ownerInvite' });
       queryClient.setQueryData(ME_KEY, me);
       adoptAccountLocale(me.user.locale);
@@ -398,7 +404,7 @@ function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invit
       const displayName = name.trim();
       const created = await api.signupFromOwnerInvite({
         token,
-        password,
+        ...(door.proof ? { idToken: door.proof } : { password }),
         turnstileToken,
         termsLocale: termsLanguageOf(language),
         clientRelease: TERMS_CLIENT_RELEASE,
@@ -409,9 +415,14 @@ function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invit
       void trackPortal('co_owner_accepted', { via: 'signup' });
       await signIn(created.email, created.profileId);
     } catch (error) {
-      const failure = ownerSignupFailure(error);
       reset();
       setPhase('idle');
+      const refusal = door.proof ? proofRefusalOf(error) : null;
+      if (refusal) {
+        door.drop();
+        return setRefused(refusal);
+      }
+      const failure = ownerSignupFailure(error);
       if (failure.kind === 'outcome') return onOutcome(failure.outcome);
       if (failure.kind === 'termsStale') {
         setTerms((current) => ({ version: failure.current ?? current.version, changed: true }));
@@ -431,7 +442,7 @@ function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invit
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (phase !== 'idle') return;
-    if (passwordProblem(password)) {
+    if (!door.proof && passwordProblem(password)) {
       setProblem('password');
       passwordRef.current?.focus();
       return;
@@ -447,6 +458,24 @@ function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invit
 
   const busy = phase !== 'idle' && !(phase === 'waiting' && status === 'failed');
   const termsLink = termsHref(language, terms.version);
+  if (door.barmajiyatOnly && !door.proof) {
+    return (
+      <section className="hp-two-panel-form" data-state="signup">
+        <h1>{t('hosted.ownerInvite.create')}</h1>
+        <div className="hp-field">
+          <label htmlFor={`${ids}-email`}>{t('hosted.accountantInvite.signup.email')}</label>
+          <div className="hp-locked-field">
+            <LockIcon className="hp-banner-icon" />
+            <input id={`${ids}-email`} className="input hp-ltr-input" dir="ltr" readOnly value={invite.maskedEmail} />
+          </div>
+        </div>
+        <BarmajiyatSignUp next={INVITE_PATH} refusal={refused} />
+        <Button type="button" variant="ghost" onClick={onBack}>
+          {t('hosted.accountantInvite.signup.back')}
+        </Button>
+      </section>
+    );
+  }
   return (
     <form className="hp-two-panel-form" noValidate onSubmit={onSubmit} data-state="signup">
       <p className="hp-two-panel-eyebrow">{invitedLine(t, invite)}</p>
@@ -468,6 +497,7 @@ function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invit
         <label htmlFor={`${ids}-name`}>{t('hosted.ownerInvite.nameLabel')}</label>
         <input id={`${ids}-name`} className="input" dir="auto" autoComplete="name" maxLength={NAME_MAX_LENGTH} readOnly={busy} value={name} onChange={(e) => setName(e.target.value)} />
       </div>
+      {!door.proof && (
       <div className="hp-field">
         <label htmlFor={`${ids}-password`}>{t('hosted.ownerInvite.passwordLabel')}</label>
         <input
@@ -487,6 +517,7 @@ function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invit
           {t('hosted.setup.rule', POLICY_VARS)}
         </p>
       </div>
+      )}
       <div className="hp-field">
         <label className="hp-check-row">
           <input type="checkbox" checked={agreed} disabled={busy} aria-invalid={problem === 'terms'} onChange={(e) => setAgreed(e.target.checked)} />

@@ -38,6 +38,8 @@ import { linkForCode, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../
  * the ADR-088 /setup page and redeem; nothing here signs anyone in.
  */
 export interface SelfServiceOptions {
+  /** SIGNUP_BARMAJIYAT_ONLY (MUT-2598): MTB3A's own sign-up (web and phone) is closed. Absent = off. */
+  barmajiyatOnly?: boolean;
   /** SELF_SIGNUP_ENABLED. Off: POST /v1/signups answers 404 (recovery is never behind it). */
   signupEnabled: boolean;
   /** MUT-595: MALAFAT_SIGN_IN, published on the doors. */
@@ -116,8 +118,8 @@ const DAY_MS = 24 * HOUR_MS;
  * which config allows only with STARTER_PLAN) and a code can really be mailed. Config refuses DEVICE_SIGNUP without
  * them; this is the same rule for servers composed in code (tests, the portal's local mode).
  */
-export function deviceSignupOpen(options: Pick<SelfServiceOptions, 'deviceSignup' | 'signupEnabled' | 'openSignup' | 'mailsLinks'>): boolean {
-  return Boolean(options.deviceSignup && options.signupEnabled && options.openSignup && options.mailsLinks);
+export function deviceSignupOpen(options: Pick<SelfServiceOptions, 'deviceSignup' | 'signupEnabled' | 'openSignup' | 'mailsLinks' | 'barmajiyatOnly'>): boolean {
+  return Boolean(!options.barmajiyatOnly && options.deviceSignup && options.signupEnabled && options.openSignup && options.mailsLinks);
 }
 
 /** MUT-1044: the per-day limiters the phone's create path uses, built once per server. */
@@ -231,13 +233,17 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
     async (c) => {
       const mails = options.mailsLinks ?? false;
       c.header('Access-Control-Allow-Origin', '*');
-      return c.json({ signup: mails && options.signupEnabled, recovery: mails && (options.mailHealth ? await options.mailHealth.healthy() : true), malafatSignIn: options.malafatSignIn ?? false, barmajiyatSignIn: options.barmajiyatSignIn ?? false, ...(options.barmajiyatSignIn && options.barmajiyatPasskeyDoor ? { barmajiyatPasskeyDoor: await options.barmajiyatPasskeyDoor() } : {}), barmajiyatLinkCode: options.barmajiyatLinkCode ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha), emailReceipts: options.emailReceipts ?? false, booksCheck: options.booksCheck ?? false, support: options.support ?? false, emailFirstSignIn: options.emailFirstSignIn ?? false }, 200);
+      // MUT-2598: with sign-up only through Barmajiyat, the door is open when that sign-up is (no mail needed).
+      const barmajiyatOnly = options.barmajiyatOnly ?? false;
+      const signup = options.signupEnabled && (barmajiyatOnly ? (options.barmajiyatSignIn ?? false) : mails);
+      return c.json({ signup, ...(barmajiyatOnly ? { barmajiyatSignupOnly: true } : {}), recovery: mails && (options.mailHealth ? await options.mailHealth.healthy() : true), malafatSignIn: options.malafatSignIn ?? false, barmajiyatSignIn: options.barmajiyatSignIn ?? false, ...(options.barmajiyatSignIn && options.barmajiyatPasskeyDoor ? { barmajiyatPasskeyDoor: await options.barmajiyatPasskeyDoor() } : {}), barmajiyatLinkCode: options.barmajiyatLinkCode ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha), emailReceipts: options.emailReceipts ?? false, booksCheck: options.booksCheck ?? false, support: options.support ?? false, emailFirstSignIn: options.emailFirstSignIn ?? false }, 200);
     },
   );
 
   // The switch answers before the body is validated, so a closed signup is a 404 whatever is sent (D10).
   app.use(SIGNUPS_PATH, async (_c, next) => {
-    if (!options.signupEnabled) throw signupClosed();
+    // MUT-2598: and with sign-up only through Barmajiyat, this one is closed whatever the switch says.
+    if (!options.signupEnabled || options.barmajiyatOnly) throw signupClosed();
     await next();
   });
 

@@ -2693,6 +2693,9 @@ export const NewPasswordSchema = z
   .refine((password) => !isCommonPassword(password), { message: 'is a commonly used password', params: { reason: COMMON_PASSWORD_REASON } })
   .openapi('NewPassword', { description: `${NEW_PASSWORD_POLICY.minLength} to ${NEW_PASSWORD_POLICY.maxLength} characters; no composition rules; a commonly used password (the breach lists' first guesses) is refused.` });
 
+export const BarmajiyatIdTokenSchema = z.string().min(20).max(8192);
+export const onePasswordOrIdToken = (body: { password?: string | undefined; idToken?: string | undefined }) => (body.password === undefined) !== (body.idToken === undefined);
+
 const SetupTokenSchema = z.string().regex(SETUP_TOKEN_PATTERN, 'must be a setup-link token');
 
 const ValidHoursSchema = z.number().int().min(SETUP_LINK_POLICY.minHours).max(SETUP_LINK_POLICY.maxHours);
@@ -2791,6 +2794,8 @@ export const SetupLinkCheckResponseSchema = z
        * Additive since 1.509.0-mut2318.
        */
       termsAccepted: z.boolean().optional(),
+      /** MUT-2598/2600: true while this link is redeemed with a Barmajiyat ID token, not a password. Additive since 1.639.0-mut2598. */
+      barmajiyat: z.boolean().optional(),
     }),
     z.object({
       state: z.enum(['expired', 'used', 'superseded', 'invalid']),
@@ -2813,7 +2818,10 @@ export const SetupLinkCheckResponseSchema = z
 export const SetupLinkRedeemRequestSchema = z
   .object({
     token: SetupTokenSchema,
-    password: NewPasswordSchema,
+    /** Omitted when `idToken` is sent. Refused (409 BARMAJIYAT_REQUIRED) while SIGNUP_BARMAJIYAT_ONLY is on. */
+    password: NewPasswordSchema.optional(),
+    /** MUT-2599/2600: a Barmajiyat Identity ID token whose verified address is this link's, instead of a password. The account is connected to it and has no password of MTB3A's own. */
+    idToken: BarmajiyatIdTokenSchema.optional(),
     /**
      * MUT-324: the terms version the person ticked "I agree" to (the check's `termsVersion`). Optional in the schema
      * so a page opened before the terms existed gets 409 TERMS_VERSION_STALE, not a password-policy 422.
@@ -2847,6 +2855,7 @@ export const SetupLinkRedeemRequestSchema = z
      */
     marketingEmail: z.boolean().optional(),
   })
+  .refine(onePasswordOrIdToken, { message: 'Send password or idToken', path: ['password'] })
   .openapi('SetupLinkRedeemRequest');
 
 /** MUT-765: the claim code alone, checked before the password step. */
@@ -3149,7 +3158,10 @@ export const AccountantInviteCheckResponseSchema = z
 export const AccountantInviteSignupRequestSchema = z
   .object({
     token: SetupTokenSchema,
-    password: NewPasswordSchema,
+    /** Omitted when `idToken` is sent. Refused (409 BARMAJIYAT_REQUIRED) while SIGNUP_BARMAJIYAT_ONLY is on. */
+    password: NewPasswordSchema.optional(),
+    /** MUT-2599/2600: a Barmajiyat Identity ID token whose verified address is this link's, instead of a password. The account is connected to it and has no password of MTB3A's own. */
+    idToken: BarmajiyatIdTokenSchema.optional(),
     /** The address's local part when omitted. */
     displayName: z.string().trim().min(1).max(200).optional(),
     /** MUT-324: the terms version the person agreed to; 409 TERMS_VERSION_STALE otherwise. */
@@ -3162,6 +3174,7 @@ export const AccountantInviteSignupRequestSchema = z
     defaultCurrency: CurrencySchema.optional(),
     timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).optional(),
   })
+  .refine(onePasswordOrIdToken, { message: 'Send password or idToken', path: ['password'] })
   .openapi('AccountantInviteSignupRequest');
 
 /** No session: the portal then signs in through POST /v1/sessions with this email and password, as after /setup. */
@@ -3241,7 +3254,10 @@ export const OwnerInviteAcceptResponseSchema = z.object({ profileId: z.string().
 export const OwnerInviteSignupRequestSchema = z
   .object({
     token: SetupTokenSchema,
-    password: NewPasswordSchema,
+    /** Omitted when `idToken` is sent. Refused (409 BARMAJIYAT_REQUIRED) while SIGNUP_BARMAJIYAT_ONLY is on. */
+    password: NewPasswordSchema.optional(),
+    /** MUT-2599/2600: a Barmajiyat Identity ID token whose verified address is this link's, instead of a password. The account is connected to it and has no password of MTB3A's own. */
+    idToken: BarmajiyatIdTokenSchema.optional(),
     /** The address's local part when omitted. */
     displayName: z.string().trim().min(1).max(200).optional(),
     /** The terms version the person agreed to; 409 TERMS_VERSION_STALE otherwise. */
@@ -3254,6 +3270,7 @@ export const OwnerInviteSignupRequestSchema = z
     defaultCurrency: CurrencySchema.optional(),
     timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).optional(),
   })
+  .refine(onePasswordOrIdToken, { message: 'Send password or idToken', path: ['password'] })
   .openapi('OwnerInviteSignupRequest');
 
 /** No session: the portal then signs in through POST /v1/sessions with this email and password, as after /setup. */
@@ -3471,6 +3488,8 @@ export const SelfServiceDoorsSchema = z
     malafatSignIn: z.boolean(),
     /** BAR-38: Sign in with Barmajiyat is open (IDENTITY_PROJECT_ID is set), so the sign-in door shows it. Additive. */
     barmajiyatSignIn: z.boolean().optional(),
+    /** MUT-2598: a new account is made only through Barmajiyat (SIGNUP_BARMAJIYAT_ONLY). Additive since 1.639.0-mut2598. */
+    barmajiyatSignupOnly: z.boolean().optional(),
     /** BAR-77: the passkey service's kill switch. Present only with Sign in with Barmajiyat and a passkey service; false hides the Passkey link. Additive. */
     barmajiyatPasskeyDoor: z.boolean().optional(),
     /** BAR-38/BAR-45: the email-code service is configured, so a link can be proved by a mailed code. Additive. */

@@ -37,9 +37,9 @@ export function fakeMalafat() {
   return { state, config: { originTemplate: 'https://{slug}.malafat.app', clientId: 'mtb3a', fetch } };
 }
 
-export async function malafatSetup(options: { firm?: boolean; enabled?: boolean } = {}) {
+export async function malafatSetup(options: { firm?: boolean; enabled?: boolean; app?: NonNullable<Parameters<typeof delegatedHarness>[0]>['app'] } = {}) {
   const malafat = fakeMalafat();
-  const h = await delegatedHarness({ malafatSignIn: malafat.config });
+  const h = await delegatedHarness({ malafatSignIn: malafat.config, ...(options.app ? { app: options.app } : {}) });
   const firm = options.firm === false ? null : await malafatFirm(h, { enabled: options.enabled ?? true });
   const who = (overrides: Partial<MalafatPerson> = {}): MalafatPerson => ({
     sub: 'mal-user-1',

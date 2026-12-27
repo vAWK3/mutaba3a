@@ -6415,7 +6415,9 @@
           "codeWrong": "الرمز غير صحيح",
           "codeExpired": "انتهت صلاحية الرمز",
           "codeLocked": "محاولات خاطئة كثيرة. حاول لاحقًا.",
-          "codeCooldown": "أُرسل رمز للتو. انتظر قليلًا."
+          "codeCooldown": "أُرسل رمز للتو. انتظر قليلًا.",
+          "otherAddress": "استخدم حساب Barmajiyat الخاص بالبريد {masked}.",
+          "unverified": "وثّق بريدك في Barmajiyat أولًا."
         }
       },
     "malafatSignIn": {

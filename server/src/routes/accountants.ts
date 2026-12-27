@@ -32,6 +32,7 @@ import { onSameBusinessDomain } from '../email/domains/shared-domain.js';
 import { domainOf } from '../email/domains/screen.js';
 import type { Mailer } from '../email/ports.js';
 import { accountantPlanRequired, ApiError } from '../errors.js';
+import { newCredential, OWN_PASSWORDS, type NewAccountRules } from '../identity/new-account.js';
 import { hasFeature } from '../features.js';
 import type { CurrentTerms } from '../legal.js';
 import type { Logger } from '../logger.js';
@@ -101,6 +102,8 @@ export const ACCOUNTANT_ENDPOINTS: ReadonlySet<string> = new Set([...ACCOUNTANT_
 
 export interface AccountantRouteOptions {
   store: LedgerStore;
+  /** MUT-2598: whether a new password account may be made. Absent = yes. */
+  newAccounts?: NewAccountRules;
   /** MUT-1779 (CLIENT_FEES): posts due office fees before the desk reads what a client owes. Absent with the flag off. */
   clientFees?: ClientFees;
   /** MUT-617: the owner's phone hears the accept (absent: no push). */
@@ -153,6 +156,7 @@ export function mayAcceptInvite(signedInEmail: string, inviteEmail: string): boo
 }
 
 export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<AppEnv> {
+  const newAccounts = options.newAccounts ?? OWN_PASSWORDS;
   const { store, settings, passwordHasher, ipLimiter, inviteLimiter, maxPerProfile, terms, mailer, logger, turnstile } = options;
   const eventPush = options.eventPush ?? NO_EVENT_PUSH;
   const planConfig = options.accountantPlan ?? ACCOUNTANT_PLAN_OFF;
@@ -513,14 +517,14 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       const organization = await store.organizations.getById(grant.organizationId);
       if (!organization) throw inviteNotFound();
       assertNotYou(c.get('personalYou'), organization);
-      const passwordHash = await passwordHasher.hash(body.password);
+      const credential = await newCredential({ rules: newAccounts, store, passwordHasher }, { password: body.password, idToken: body.idToken, email: grant.inviteEmail, now: c.get('now')() });
       // A fresh instant after the slow hash, as the setup redeem takes.
       const at = c.get('now')();
       const requestId = c.get('requestId');
       const result = await store.accountantGrants.signupAndAccept({
         tokenDigest: sessionDigest(settings.pepper, body.token),
         at,
-        passwordHash,
+        ...credential,
         displayName: body.displayName ?? defaultDisplayName(grant.inviteEmail),
         personal: personalProfileFor(grant.locale, { defaultCurrency: body.defaultCurrency ?? organization.defaultCurrency, timezone: body.timezone ?? organization.timezone }),
         terms: termsAcceptanceOf(terms, body.termsLocale ?? grant.locale, 'cookie', body.clientRelease),

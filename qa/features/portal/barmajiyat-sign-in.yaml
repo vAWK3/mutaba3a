@@ -8,6 +8,8 @@ tier: secondary
 # src/hosted/pages/auth/identity/__tests__ and the server side by server/src/__tests__/routes-identity-sign-in.test.ts.
 paths:
   - src/hosted/pages/auth/identity/**
+  - src/hosted/pages/auth/SetupPage.tsx
+  - src/hosted/pages/auth/SignupPage.tsx
   - src/hosted/pages/auth/SignInPage.tsx
   - src/hosted/passkeys/barmajiyatPasskey.ts
   - src/hosted/passkeys/passkeyFlow.ts
@@ -102,4 +104,17 @@ features:
       - The Passkey link is gone while the email form, Continue with Barmajiyat and Malafat stay
       - The link is back a minute after the flag is on
     # The flag is the passkey service's config/flags.passkeyDoor; the portal reads it through GET /v1/self-service (60 s cache).
+  - id: new-accounts-only
+    title: With the switch on, a new account is made only through Barmajiyat
+    tier: secondary
+    tickets: [MUT-2598, MUT-2599, MUT-2600]
+    steps:
+      - Open Create your account
+      - Open a first-time setup link of an account made for someone, and press Continue with Barmajiyat
+      - Accept the terms and save
+    expect:
+      - Signup shows Continue with Barmajiyat and no email form
+      - The setup link asks for Barmajiyat, not a password
+      - Back from Barmajiyat the form has no password field, and saving signs the person in
+      - Sign in keeps the MTB3A email and password
 

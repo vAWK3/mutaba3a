@@ -216,6 +216,7 @@ const selfService = {
   addressMinuteLimiter: limiterFor('addressMinute', SELF_SERVICE_POLICY.addressPerMinute),
   addressDayLimiter: limiterFor('addressDay', SELF_SERVICE_POLICY.addressPerDay, 24 * 3_600_000),
   signupEnabled: config.SELF_SIGNUP_ENABLED,
+  barmajiyatOnly: config.SIGNUP_BARMAJIYAT_ONLY,
   // MUT-731: the doors tell the landing whether the free Starter plan is on.
   starterPlan: config.STARTER_PLAN,
   // MUT-737 (ADR-289): every verified sign-up opens at once; the review and its digest are retired.
@@ -787,6 +788,7 @@ else {
 }
 if (config.DEVICE_SIGNUP) logger.info('DEVICE_SIGNUP is on; the phone can create an account from an emailed code (MUT-1044)');
 if (config.DEVICE_SIGNUP_CAPTCHA) logger.info('DEVICE_SIGNUP_CAPTCHA is on; a create ask from the phone needs a passing Turnstile token (MUT-1045)');
+if (config.SIGNUP_BARMAJIYAT_ONLY) logger.info('SIGNUP_BARMAJIYAT_ONLY is on; a new account is made only through Barmajiyat');
 if (!config.SELF_SIGNUP_ENABLED) logger.info('SELF_SIGNUP_ENABLED is off; POST /v1/signups answers 404 (recovery still works)');
 if (!config.OPERATOR_ALERT_EMAIL) logger.warn('OPERATOR_ALERT_EMAIL is not set; no signup review digest is mailed');
 if (config.EMAIL_DOMAIN_CHECKER === 'fixture') logger.info('EMAIL_DOMAIN_CHECKER is fixture; signup domains are judged from the .example table, not DNS');

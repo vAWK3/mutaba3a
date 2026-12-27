@@ -1,3 +1,9 @@
+## 2026-12-26 - A new account can be made only through Barmajiyat, off until Basel turns it on (MUT-2598, 2599, 2600; ADR-800)
+- Why: Basel: retire MTB3A's own signup now; keep old sign-in until accounts and organizations are moved.
+- Changed: `SIGNUP_BARMAJIYAT_ONLY` (Terraform `signup_barmajiyat_only`, default off). On: `POST /v1/signups` 404s, no phone create codes, the three invitations and a first setup link are redeemed with a Barmajiyat ID token, Malafat creates nobody, and the portal and phone show "Continue with Barmajiyat". `GET /v1/self-service` says `barmajiyatSignupOnly`. API 1.639.0-mut2598.
+- Files: server/src/{identity/new-account.ts,routes,repositories,schemas,config}, src/hosted (invite, setup, signup, identity return), phone repo `feature/mut-2598-close-own-signup`, Terraform, docs/operations/before-release.md.
+- Not done: the accountant's setup mail and the recovery mail still say "set a password".
+
 ## 2026-12-26 - Firms with a named owner get a shared team (BAR-46)
 - Why: the team copy took only businesses a person created, so Sader Law Firm, F.M. Tour Guide and Delivery had none.
 - Changed: a firm nobody created is copied once its named owner has linked their Barmajiyat account; `team:copy-back` accepts it. Firms nobody has joined stay out.

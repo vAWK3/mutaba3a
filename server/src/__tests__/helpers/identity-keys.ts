@@ -8,9 +8,9 @@ export async function localIdentity(projectId: string) {
   return {
     verifier: createIdentityVerifier({ projectId, keys }),
     /** Signed in at Barmajiyat just now, its address not verified there. */
-    tokenFor: (uid: string): Promise<string> => {
+    tokenFor: (uid: string, claims: { email?: string; email_verified?: boolean } = {}): Promise<string> => {
       const now = Math.floor(Date.now() / 1000);
-      return new SignJWT({ auth_time: now, email_verified: false }).setProtectedHeader({ alg: 'RS256', kid: 'qa' }).setSubject(uid).setIssuer(`https://securetoken.google.com/${projectId}`).setAudience(projectId).setIssuedAt(now).setExpirationTime(now + 3600).sign(privateKey);
+      return new SignJWT({ auth_time: now, email_verified: false, ...claims }).setProtectedHeader({ alg: 'RS256', kid: 'qa' }).setSubject(uid).setIssuer(`https://securetoken.google.com/${projectId}`).setAudience(projectId).setIssuedAt(now).setExpirationTime(now + 3600).sign(privateKey);
     },
   };
 }

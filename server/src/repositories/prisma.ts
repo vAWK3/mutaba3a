@@ -12,7 +12,7 @@ import { allocationCheckColumns, clearsAllocationCheck } from './allocation-chec
 import { clearanceOf } from '../issuing/clearance.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import { prismaBusinessTeams } from './prisma-business-teams.js';
-import type { BarmajiyatIdentityRecord, BarmajiyatIdentityRepository, IdentityProof } from './ports.js';
+import type { BarmajiyatIdentityRecord, BarmajiyatIdentityRepository, IdentityProof, PendingIdentityLink } from './ports.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, watermarkAfterReopen } from '../close/period.js';
 import type { StatementScheduleReadRecord, ContactImportRepository } from './ports.js';
 import type { ContactImportRecord, ImportMapping, ImportResult } from '../contact-import/types.js';
@@ -1311,6 +1311,7 @@ export class PrismaLedgerStore implements LedgerStore {
               email: found.email,
               displayName: input.displayName,
               passwordHash: input.passwordHash,
+              ...(input.passwordChosen === undefined ? {} : { passwordChosen: input.passwordChosen }),
               locale: found.locale as UserLocale,
               personal: input.personal,
               at: input.at,
@@ -1320,6 +1321,7 @@ export class PrismaLedgerStore implements LedgerStore {
               trialStartedAt: null,
             });
             await insertTermsAcceptance(tx, user.id, input.terms, input.at);
+            await connectNewPersonTx(tx, input.identityLink, user.id, personalOrganization.id, input.at, null);
             const invitation = toFirmInvitation(found);
             await writeAudit(tx, input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id, invitation }), input.at);
             return { kind: 'created' as const, user, personalOrganization, invitation };
@@ -1496,6 +1498,7 @@ export class PrismaLedgerStore implements LedgerStore {
               email: found.inviteEmail,
               displayName: input.displayName,
               passwordHash: input.passwordHash,
+              ...(input.passwordChosen === undefined ? {} : { passwordChosen: input.passwordChosen }),
               locale: found.locale as UserLocale,
               personal: input.personal,
               at: input.at,
@@ -1505,6 +1508,7 @@ export class PrismaLedgerStore implements LedgerStore {
               trialStartedAt: null,
             });
             await insertTermsAcceptance(tx, user.id, input.terms, input.at);
+            await connectNewPersonTx(tx, input.identityLink, user.id, personalOrganization.id, input.at, null);
             const grant = toAccountantGrant(await tx.accountantGrant.update({ where: { id: found.id }, data: { accountantUserId: user.id } }));
             const audit = input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id, grant });
             if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, input.at) });
@@ -1680,6 +1684,7 @@ export class PrismaLedgerStore implements LedgerStore {
               email: invite.inviteEmail,
               displayName: input.displayName,
               passwordHash: input.passwordHash,
+              ...(input.passwordChosen === undefined ? {} : { passwordChosen: input.passwordChosen }),
               locale: invite.locale,
               personal: input.personal,
               at: input.at,
@@ -1689,6 +1694,7 @@ export class PrismaLedgerStore implements LedgerStore {
               trialStartedAt: input.trialStartsAt,
             });
             await insertTermsAcceptance(tx, user.id, input.terms, input.at);
+            await connectNewPersonTx(tx, input.identityLink, user.id, personalOrganization.id, input.at, input.requestId);
             await tx.auditEvent.createMany({
               data: auditRows(
                 [
@@ -4236,7 +4242,7 @@ export class PrismaLedgerStore implements LedgerStore {
             data: {
               passwordHash: input.passwordHash,
               passwordChangedAt: input.at,
-              passwordChosen: true,
+              passwordChosen: input.passwordChosen ?? true,
               failedSignIns: 0,
               lockedUntil: null,
               updatedAt: input.at,
@@ -4257,6 +4263,10 @@ export class PrismaLedgerStore implements LedgerStore {
           // that is writing one waits for (sessions.create), so none made with the old password is left.
           const { count: unlinked } = await tx.barmajiyatIdentity.deleteMany({ where: { userId, proof: 'PASSWORD' } });
           if (unlinked > 0) await writeAudit(tx, input.unlinkAudit ?? [], input.at);
+          if (input.identityLink) {
+            const link = await linkIdentityTx(tx, { ...input.identityLink, userId, at: input.at, audit: [] });
+            if (!link.linked) throw new StateConflict('barmajiyat_identity', link.reason);
+          }
           return { ...toUser(user), ...(consent?.changed ? { consentChanged: true as const } : {}), ...(unlinked > 0 ? { identityUnlinked: true as const } : {}) };
         }),
       ),
@@ -9749,6 +9759,14 @@ async function linkIdentityTx(
   const row = await tx.barmajiyatIdentity.create({ data: { uid, userId, proof, linkedAt: at } });
   await writeAudit(tx, audit, at);
   return { linked: true, identity: toBarmajiyatIdentity(row), created: true };
+}
+
+/** MUT-2599: the person an invitation makes from a Barmajiyat account is connected in the invitation's transaction, or nothing is written. */
+async function connectNewPersonTx(tx: Prisma.TransactionClient, pending: PendingIdentityLink | undefined, userId: string, organizationId: string, at: Date, requestId: string | null): Promise<void> {
+  if (!pending) return;
+  const audit: AuditEventInput[] = [{ organizationId, actorType: 'USER', actorId: userId, action: 'user.identity_linked', entityType: 'user', entityId: userId, metadata: { proof: pending.proof, created: true }, requestId }];
+  const link = await linkIdentityTx(tx, { ...pending, userId, at, audit });
+  if (!link.linked) throw new StateConflict('barmajiyat_identity', link.reason);
 }
 
 /** Two connections at once: the unique index stops the second, whose transaction rolled back; run again, it reads the winner's row and says so. */

@@ -3387,6 +3387,10 @@ export interface RedeemSetupLinkInput {
   consentChange?: Omit<ConsentEventRecord, 'userId'> | null;
   /** MUT-2584: written only when the redeem removed a Barmajiyat connection. */
   unlinkAudit?: AuditEventInput[];
+  /** MUT-2600: false = the password is a random one nobody holds (a first claim by a Barmajiyat account). Absent = true. */
+  passwordChosen?: boolean;
+  /** MUT-2600: the Barmajiyat account that claims it, connected in the same transaction. Connected elsewhere: StateConflict('barmajiyat_identity') and nothing written. */
+  identityLink?: PendingIdentityLink;
 }
 
 /** MUT-366: a SIGNUP link for an address. */
@@ -5330,6 +5334,10 @@ export type DecideFirmInvitationResult =
 
 export interface SignupFromFirmInvitationInput {
   tokenDigest: string;
+  /** MUT-2599: false = a random password nobody holds. Absent = true. */
+  passwordChosen?: boolean;
+  /** MUT-2599: the Barmajiyat account the invitation is accepted with, connected in the same transaction. */
+  identityLink?: PendingIdentityLink;
   at: Date;
   passwordHash: string;
   displayName: string;
@@ -5378,6 +5386,10 @@ export interface FirmInvitationRepository {
 
 export interface SignupAccountantInput {
   tokenDigest: string;
+  /** MUT-2599: false = a random password nobody holds. Absent = true. */
+  passwordChosen?: boolean;
+  /** MUT-2599: the Barmajiyat account the invitation is accepted with, connected in the same transaction. */
+  identityLink?: PendingIdentityLink;
   at: Date;
   passwordHash: string;
   displayName: string;
@@ -5892,6 +5904,10 @@ export type AcceptOwnerInviteResult =
 
 export interface SignupOwnerInviteInput {
   tokenDigest: string;
+  /** MUT-2599: false = a random password nobody holds. Absent = true. */
+  passwordChosen?: boolean;
+  /** MUT-2599: the Barmajiyat account the invitation is accepted with, connected in the same transaction. */
+  identityLink?: PendingIdentityLink;
   at: Date;
   passwordHash: string;
   displayName: string;

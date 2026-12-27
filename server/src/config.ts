@@ -997,6 +997,13 @@ const envSchema = z.object({
    * on; Malafat's side must list this server's callback in MTB3A_SIGN_IN_REDIRECT_URIS (MAL-1539).
    */
   MALAFAT_SIGN_IN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2598: a new account is made only through Barmajiyat. On: POST /v1/signups answers 404, the phone's code sign-up
+   * is closed, links and codes already mailed make nothing, and invitations, never-claimed accounts and Sign in with
+   * Malafat make no password account. POST /v1/auth/identity/signup still follows SELF_SIGNUP_ENABLED, and accounts
+   * that already sign in are not touched. Needs IDENTITY_PROJECT_ID.
+   */
+  SIGNUP_BARMAJIYAT_ONLY: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** BAR-38 (ADR-541): the Barmajiyat Identity project whose ID tokens are accepted (`barmajiyat-identity`). Unset = Sign in with Barmajiyat is off. */
   IDENTITY_PROJECT_ID: z.string().min(1).max(64).optional(),
   /**
@@ -1380,6 +1387,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (config.DEVICE_SIGNUP && !(config.SELF_SIGNUP_ENABLED && config.OPEN_SIGNUP)) {
     throw new ConfigError('Invalid configuration:\n  DEVICE_SIGNUP: needs SELF_SIGNUP_ENABLED and OPEN_SIGNUP, so every account the phone makes opens at once on Starter');
+  }
+  if (config.SIGNUP_BARMAJIYAT_ONLY && !config.IDENTITY_PROJECT_ID) {
+    throw new ConfigError('Invalid configuration:\n  SIGNUP_BARMAJIYAT_ONLY: needs IDENTITY_PROJECT_ID, or nobody new could get in');
   }
   if (config.DEVICE_SIGNUP_CAPTCHA && !config.DEVICE_SIGNUP) {
     throw new ConfigError('Invalid configuration:\n  DEVICE_SIGNUP_CAPTCHA: needs DEVICE_SIGNUP, whose create ask it checks');

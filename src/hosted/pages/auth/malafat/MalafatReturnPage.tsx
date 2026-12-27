@@ -17,6 +17,8 @@ import { ME_KEY } from '../../../session/me';
 import { termsHref } from '../../../terms';
 import { TermsEnglishNote } from '../../../components/TermsEnglishNote';
 import { AuthLayout } from '../AuthLayout';
+import { BarmajiyatSignUp } from '../identity/newAccount';
+import { useNewAccountDoor } from '../identity/newAccountProof';
 import { CheckingSession } from '../BootScreens';
 import { malafatReturnOf, type MalafatReturnError } from './malafatSignIn';
 import { TwoFactorStep } from '../../../twoFactor/TwoFactorStep';
@@ -261,6 +263,7 @@ function MalafatConsent({ state, onDone, onFailed }: StepProps & { onDone: (stat
   const [agreed, setAgreed] = useState(false);
   const [termsProblem, setTermsProblem] = useState<'required' | 'changed' | null>(null);
   const asksTerms = creates && termsVersion !== undefined;
+  const door = useNewAccountDoor();
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -286,6 +289,18 @@ function MalafatConsent({ state, onDone, onFailed }: StepProps & { onDone: (stat
       }
       onFailed(failureOf(error));
     }
+  }
+
+  // MUT-2598: Malafat makes no account while new accounts come through Barmajiyat; connecting an existing one stays.
+  if (creates && door.barmajiyatOnly) {
+    return (
+      <AuthLayout>
+        <section className="hp-card hp-signin-card">
+          <h1>{t('hosted.signup.title')}</h1>
+          <BarmajiyatSignUp />
+        </section>
+      </AuthLayout>
+    );
   }
 
   return (

@@ -13940,3 +13940,21 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 9. **`npm run partner:move`** moves a Mthool tenant's connection from an empty profile to the office's real one, for an office that had a profile before it came to Mthool. The connection row itself moves, so its ids and its registered address stay; waiting notices are closed, that tenant's sign-ins through the app end and delegation is left off. It moves no people and no payroll: a profile that holds any is refused, and so is a target that ever had an MTHOOL connection. The way back is the same command reversed, allowed only for the connection's last recorded move and only while no employee or payroll record was added since. Nothing is deleted. A firm nobody created here still gets no team from MTB3A (ADR-795 d8).
 
 **Consequences.** The apps send the token before this API ships (today's API ignores it); after that a call without a person can't make a business. A business made first in Mthool uses the free plan's one place.
+
+## ADR-800: With Barmajiyat-only signup on, a new person is made on a Barmajiyat proof; accounts that sign in are untouched (MUT-2598, MUT-2599, MUT-2600, 2026-12-26)
+
+**Status:** Accepted. The switch is off until Basel turns it on.
+
+**Context:** Basel: new accounts come only through Barmajiyat now; the old sign-in stays until current accounts and organizations are moved. `SELF_SIGNUP_ENABLED=false` would close Barmajiyat signup too.
+
+**Decision:**
+- A separate switch, `SIGNUP_BARMAJIYAT_ONLY`, refused at boot without `IDENTITY_PROJECT_ID`.
+- One rule (`identity/new-account.ts`): no `idToken` is `BARMAJIYAT_REQUIRED`; a token must be fresh, verified and for the invited address, and not already linked. The person is made with a random password nobody holds and linked in the same transaction.
+- "Made for someone" is `passwordHash === null && lastSignInAt === null`: only those links need the proof. A reset link of a person who has signed in takes a password as before.
+- The claim code (MUT-765) and Turnstile stay.
+
+**Consequences:**
+- A person made through Barmajiyat can still set an MTB3A password later by recovery: that is the old sign-in, retired separately.
+- `POST /v1/auth/identity/signup` records no marketing consent, site acquisition or wanted plan.
+- Phone builds without this change cannot make an account while the switch is on.
+

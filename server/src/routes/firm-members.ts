@@ -28,7 +28,8 @@ import type { Logger } from '../logger.js';
 import { personalProfileFor } from '../personal-profile.js';
 import type { RateLimiter } from '../rate-limit.js';
 import type { FirmInvitationDeadState, FirmInvitationRecord, FirmInvitationRefusal, LedgerStore, Organization, UserRecord } from '../repositories/ports.js';
-import { ClientReleaseSchema, CurrencySchema, ErrorEnvelopeSchema, NewPasswordSchema, TermsVersionSchema, UserLocaleSchema } from '../schemas.js';
+import { newCredential, OWN_PASSWORDS, type NewAccountRules } from '../identity/new-account.js';
+import { BarmajiyatIdTokenSchema, ClientReleaseSchema, CurrencySchema, ErrorEnvelopeSchema, NewPasswordSchema, onePasswordOrIdToken, TermsVersionSchema, UserLocaleSchema } from '../schemas.js';
 import { staleTerms, termsAcceptanceOf } from '../terms-acceptance.js';
 import { isValidTimezone } from '../dates.js';
 import { payerPlanOf } from '../usage/plan-of.js';
@@ -59,6 +60,8 @@ export const FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string
 
 export interface FirmMemberRouteOptions {
   store: LedgerStore;
+  /** MUT-2598: whether a new password account may be made. Absent = yes. */
+  newAccounts?: NewAccountRules;
   settings: SessionSettings;
   passwordHasher: PasswordHasher;
   /** The sign-in IP limiter, shared under its own key by the two public routes. */
@@ -118,7 +121,10 @@ const InvitationCheckSchema = z
 const InvitationRedeemRequestSchema = z
   .object({
     token: TokenSchema,
-    password: NewPasswordSchema,
+    /** Omitted when `idToken` is sent. Refused (409 BARMAJIYAT_REQUIRED) while SIGNUP_BARMAJIYAT_ONLY is on. */
+    password: NewPasswordSchema.optional(),
+    /** MUT-2599/2600: a Barmajiyat Identity ID token whose verified address is this link's, instead of a password. The account is connected to it and has no password of MTB3A's own. */
+    idToken: BarmajiyatIdTokenSchema.optional(),
     /** The address's local part when omitted. */
     displayName: z.string().trim().min(1).max(200).optional(),
     acceptedTermsVersion: TermsVersionSchema.optional(),
@@ -128,6 +134,7 @@ const InvitationRedeemRequestSchema = z
     defaultCurrency: CurrencySchema.optional(),
     timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).optional(),
   })
+  .refine(onePasswordOrIdToken, { message: 'Send password or idToken', path: ['password'] })
   .openapi('FirmInvitationRedeemRequest');
 
 const InvitationRedeemedSchema = z
@@ -162,6 +169,7 @@ function teamGateError(reason: TeamGateReason): ApiError {
 }
 
 export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<AppEnv> {
+  const newAccounts = options.newAccounts ?? OWN_PASSWORDS;
   const { store, settings, passwordHasher, ipLimiter, ownerLimiter, firmLimiter, terms, mailer, logger, eventPush = NO_EVENT_PUSH } = options;
   const app = new OpenAPIHono<AppEnv>();
 
@@ -499,14 +507,14 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
       if (await store.users.findByEmail(invitation.email)) throw accountExists();
       const organization = await store.organizations.getById(invitation.organizationId);
       if (!organization) throw unusable('invalid');
-      const passwordHash = await passwordHasher.hash(body.password);
+      const credential = await newCredential({ rules: newAccounts, store, passwordHasher }, { password: body.password, idToken: body.idToken, email: invitation.email, now: c.get('now')() });
       // A fresh instant after the slow hash, as the setup redeem takes.
       const at = c.get('now')();
       const requestId = c.get('requestId');
       const result = await store.firmInvitations.signup({
         tokenDigest: sessionDigest(settings.pepper, body.token),
         at,
-        passwordHash,
+        ...credential,
         displayName: body.displayName ?? defaultDisplayName(invitation.email),
         personal: personalProfileFor(invitation.locale, { defaultCurrency: body.defaultCurrency ?? organization.defaultCurrency, timezone: body.timezone ?? organization.timezone }),
         terms: termsAcceptanceOf(terms, body.termsLocale ?? invitation.locale, 'cookie', body.clientRelease),

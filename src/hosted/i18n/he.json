@@ -6129,7 +6129,9 @@
           "codeWrong": "קוד שגוי",
           "codeExpired": "תוקף הקוד פג",
           "codeLocked": "יותר מדי קודים שגויים. נסו שוב מאוחר יותר.",
-          "codeCooldown": "קוד נשלח זה עתה. המתינו רגע."
+          "codeCooldown": "קוד נשלח זה עתה. המתינו רגע.",
+          "otherAddress": "השתמשו בחשבון Barmajiyat של {masked}.",
+          "unverified": "אמתו קודם את הדוא״ל ב-Barmajiyat."
         }
       },
     "malafatSignIn": {

@@ -1743,6 +1743,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2598: MTB3A's own signup closed; unset = as before.
+        dynamic "env" {
+          for_each = var.signup_barmajiyat_only ? { SIGNUP_BARMAJIYAT_ONLY = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # BAR-77: the passkey service (the offer's passkey count, the door's kill switch); unset = the offer is hidden for linked accounts and the door stays on.
         dynamic "env" {
           for_each = local.passkey_service_enabled ? { PASSKEY_SERVICE_URL = var.passkey_service_url } : {}
@@ -2173,6 +2181,11 @@ resource "google_cloud_run_v2_service" "api" {
       # BAR-46: config.ts refuses these again at boot; here they fail the plan.
       condition     = !local.team_service_used || (var.team_service_url != "" && var.team_service_secret != "")
       error_message = "team_reconciler_enabled, team_confirm, team_profile_list and team_access need team_service_url and team_service_secret (BAR-46)."
+    }
+
+    precondition {
+      condition     = !var.signup_barmajiyat_only || var.identity_project_id != ""
+      error_message = "signup_barmajiyat_only needs identity_project_id, or nobody new could get in (MUT-2598)."
     }
 
     precondition {

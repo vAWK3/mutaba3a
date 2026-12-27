@@ -1142,7 +1142,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.638.0-mut2554';
+export const API_VERSION = '1.639.0-mut2598';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1530,7 +1530,9 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-333: Close my account / Keep my account, signed in only (the signed-out portal has no account to close).
   app.route('/', accountClosureRoutes({ store, passwordHasher, throttle: signInThrottle, settings: sessions, mailer, logger: deps.logger, stripe: deps.stripe?.accountGateway ?? null }));
   // MUT-235: the setup-link routes share the sign-in IP limiter, under their own key.
-  app.route('/', accountSetupRoutes({ store, passwordHasher, settings: sessions, ipLimiter: signInIpLimiter, throttle: signInThrottle, terms, mailer, logger: deps.logger, reviewDigest: signupReview.digest, twoFactor, openSignup, welcomeMail, checkout: deps.stripe?.checkoutGateway ?? null, partnerProgram, trialEvents, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
+  // MUT-2598: who may make a password account, for every route that would.
+  const newAccounts = { barmajiyatOnly: deps.selfService?.barmajiyatOnly ?? false, verifier: deps.identityVerifier ?? null };
+  app.route('/', accountSetupRoutes({ newAccounts, store, passwordHasher, settings: sessions, ipLimiter: signInIpLimiter, throttle: signInThrottle, terms, mailer, logger: deps.logger, reviewDigest: signupReview.digest, twoFactor, openSignup, welcomeMail, checkout: deps.stripe?.checkoutGateway ?? null, partnerProgram, trialEvents, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
   // MUT-366: the routes that mail those links. Public, like sign-in; the switch closes signup, never recovery.
   const selfService = { ...(deps.selfService ?? defaultSelfServiceOptions()), malafatSignIn: Boolean(deps.malafatSignIn), barmajiyatSignIn: Boolean(deps.identityVerifier), barmajiyatLinkCode: Boolean(deps.identityVerifier && deps.emailCode), ...(deps.passkeyService ? { barmajiyatPasskeyDoor: () => deps.passkeyService!.door() } : {}), support: deps.supportDesk ?? false, onCreateMailCap: deps.selfService?.onCreateMailCap ?? ((scope: 'global' | 'domain', domain?: string) => reporter.captureMessage('warning', 'device_signup_mail_cap', { scope, ...(domain ? { domain } : {}) })) };
   app.route('/', selfServiceRoutes({ store, settings: sessions, mailer, logger: deps.logger, options: selfService, now, partnerProgram, terms }));
@@ -1539,7 +1541,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-595: Sign in with Malafat, on the raw store like sign-in, sharing its throttle and IP limiter.
   app.route(
     '/',
-    malafatSignInRoutes({ store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, webauthn: deps.webauthn ?? null, config: deps.malafatSignIn ?? null, twoFactor, partnerProgram, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }),
+    malafatSignInRoutes({ newAccounts, store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, webauthn: deps.webauthn ?? null, config: deps.malafatSignIn ?? null, twoFactor, partnerProgram, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }),
   );
   // MUT-1753, MUT-2554: what an account started from a Barmajiyat account goes by, at the sign-in and at the partner door.
   const accountStart: AccountStartSettings = { enabled: selfService.signupEnabled, openSignup, domainScreen: domainScreenOf(selfService, { now, logger: deps.logger }), mailer, logger: deps.logger, reviewDigest: signupReview.digest, trialEvents };
@@ -1560,6 +1562,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   app.route(
     '/',
     accountantRoutes({
+      newAccounts,
       store,
       eventPush,
       settings: sessions,
@@ -1584,6 +1587,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   app.route(
     '/',
     firmMemberRoutes({
+      newAccounts,
       store,
       settings: sessions,
       passwordHasher,
@@ -1601,6 +1605,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   app.route(
     '/',
     ownerInviteRoutes({
+      newAccounts,
       store,
       settings: sessions,
       passwordHasher,

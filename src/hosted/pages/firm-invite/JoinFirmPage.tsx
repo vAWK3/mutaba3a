@@ -17,6 +17,8 @@ import { useAdoptAccountLocale } from '../../i18n/HostedLanguageProvider';
 import { ME_KEY, meQuery } from '../../session/me';
 import { useSignOut } from '../../session/useSignOut';
 import { TERMS_CLIENT_RELEASE, termsHref, termsLanguageOf } from '../../terms';
+import { BarmajiyatSignUp } from '../auth/identity/newAccount';
+import { dropNewAccountProof, proofRefusalOf, signInWithProof, useNewAccountDoor, type ProofRefusal } from '../auth/identity/newAccountProof';
 import { NEW_PASSWORD_POLICY, passwordProblem, tokenFromHash } from '../auth/setupLink';
 import {
   daysToAccept,
@@ -159,11 +161,13 @@ function NewAccount({ invite, token, shown, onExisting, onCreated, onOutcome }: 
   const [terms, setTerms] = useState<{ version: string; changed: boolean }>({ version: invite.termsVersion, changed: false });
   const [busy, setBusy] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const door = useNewAccountDoor();
+  const [refused, setRefused] = useState<ProofRefusal | null>(null);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (passwordProblem(password)) {
+    if (!door.proof && passwordProblem(password)) {
       setProblem('password');
       passwordRef.current?.focus();
       return;
@@ -176,7 +180,7 @@ function NewAccount({ invite, token, shown, onExisting, onCreated, onOutcome }: 
       const displayName = name.trim();
       const created = await api.redeemFirmInvitation({
         token,
-        password,
+        ...(door.proof ? { idToken: door.proof } : { password }),
         termsLocale: termsLanguageOf(language),
         clientRelease: TERMS_CLIENT_RELEASE,
         timezone: browserTimezone(),
@@ -185,7 +189,8 @@ function NewAccount({ invite, token, shown, onExisting, onCreated, onOutcome }: 
       });
       let me;
       try {
-        me = await api.signIn({ email: created.email, password });
+        me = door.proof ? await signInWithProof(door.proof) : await api.signIn({ email: created.email, password });
+        dropNewAccountProof();
       } catch {
         // MUT-2553: the link is used up once the account exists; sign in, and the invitation waits under /v1/me.
         return onCreated();
@@ -196,6 +201,11 @@ function NewAccount({ invite, token, shown, onExisting, onCreated, onOutcome }: 
       adoptAccountLocale(me.user.locale);
     } catch (error) {
       setBusy(false);
+      const refusal = door.proof ? proofRefusalOf(error) : null;
+      if (refusal) {
+        door.drop();
+        return setRefused(refusal);
+      }
       const failure = redeemFailure(error);
       if (failure.kind === 'outcome') return onOutcome(failure.outcome);
       if (failure.kind === 'accountExists') return onExisting();
@@ -213,6 +223,22 @@ function NewAccount({ invite, token, shown, onExisting, onCreated, onOutcome }: 
   }
 
   const termsLink = termsHref(language, terms.version);
+  if (door.pending) return <Checking />;
+  if (door.barmajiyatOnly && !door.proof) {
+    return (
+      <section className="hp-two-panel-form">
+        <Heading shown={shown} />
+        <div className="hp-field">
+          <label htmlFor={`${ids}-email`}>{t('hosted.members.email')}</label>
+          <div className="hp-locked-field">
+            <LockIcon className="hp-banner-icon" />
+            <input id={`${ids}-email`} className="input hp-ltr-input" dir="ltr" readOnly value={invite.maskedEmail} />
+          </div>
+        </div>
+        <BarmajiyatSignUp next={INVITE_PATH} refusal={refused} />
+      </section>
+    );
+  }
   return (
     <form className="hp-two-panel-form" noValidate onSubmit={(event) => void onSubmit(event)}>
       <Heading shown={shown} />
@@ -233,6 +259,7 @@ function NewAccount({ invite, token, shown, onExisting, onCreated, onOutcome }: 
         <label htmlFor={`${ids}-name`}>{t('hosted.firmInvite.name')}</label>
         <input id={`${ids}-name`} className="input" dir="auto" autoComplete="name" maxLength={NAME_MAX_LENGTH} readOnly={busy} value={name} onChange={(e) => setName(e.target.value)} />
       </div>
+      {!door.proof && (
       <div className="hp-field">
         <label htmlFor={`${ids}-password`}>{t('hosted.firmInvite.password')}</label>
         <input
@@ -252,6 +279,7 @@ function NewAccount({ invite, token, shown, onExisting, onCreated, onOutcome }: 
           {t('hosted.setup.rule', POLICY_VARS)}
         </p>
       </div>
+      )}
       <div className="hp-field">
         <label className="hp-check-row">
           <input type="checkbox" checked={agreed} disabled={busy} aria-invalid={problem === 'terms'} onChange={(e) => setAgreed(e.target.checked)} />

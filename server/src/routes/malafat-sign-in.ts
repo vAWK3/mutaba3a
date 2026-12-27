@@ -14,6 +14,7 @@ import type { ServerEvents } from '../analytics/server-events.js';
 import { emitMarketingEmailChanged, marketingEmailRow } from '../consent/marketing-email.js';
 import type { WebauthnConfig } from '../auth/webauthn.js';
 import { ApiError } from '../errors.js';
+import { barmajiyatRequired, type NewAccountRules } from '../identity/new-account.js';
 import type { CurrentTerms } from '../legal.js';
 import { malafatOrigin, MalafatSignInClient, type MalafatSignInConfig } from '../malafat/sign-in-client.js';
 import { s256Challenge, verifyS256 } from '../oauth/protocol.js';
@@ -69,6 +70,8 @@ type FailureCode = 'office_not_found' | 'access_denied' | 'malafat_unavailable' 
 
 export interface MalafatSignInRouteOptions {
   store: LedgerStore;
+  /** MUT-2598: whether a new password account may be made. Absent = yes. */
+  newAccounts?: NewAccountRules;
   passwordHasher: PasswordHasher;
   settings: SessionSettings;
   throttle: SignInLockout;
@@ -427,6 +430,8 @@ export function malafatSignInRoutes(options: MalafatSignInRouteOptions): OpenAPI
       if (!flow || !facts || (flow.outcome === 'needs_link' && !flow.linkProvenAt) || flow.outcome === 'signed_in') throw ticketInvalid();
       await guard(c, flow.client);
       const creates = flow.outcome === 'needs_consent';
+      // MUT-2598: Malafat makes no new MTB3A account while one is made only through Barmajiyat; linking an existing one stays.
+      if (creates && options.newAccounts?.barmajiyatOnly) throw barmajiyatRequired();
       if (creates && (!body.defaultCurrency || !body.timezone)) throw new ApiError('VALIDATION_FAILED', 'A new account needs a currency and a timezone', { field: body.defaultCurrency ? 'timezone' : 'defaultCurrency' });
       if (body.acceptedTermsVersion !== undefined && body.acceptedTermsVersion !== terms.version) throw new ApiError('TERMS_VERSION_STALE', 'The terms changed; read the current version and accept it', { current: terms.version });
       // Refused before anything is written: the Malafat person is already another account's.

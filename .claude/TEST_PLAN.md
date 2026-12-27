@@ -1,3 +1,6 @@
+## MUT-2598/2599/2600 (2026-12-26): new accounts through Barmajiyat only (ADR-800)
+- `new-account-barmajiyat-only-mut2598.test.ts`: each invitation and setup link, both states, the refusals. `config.test.ts`: the boot refusal. `BarmajiyatOnlySignup.test.tsx`: the portal pages. `terraform/tests/signup_barmajiyat_only.tftest.hcl`.
+
 ## MUT-2554 (2026-12-26): `partner:move` (ADR-799 d9)
 
 `server/src/scripts/__tests__/partner-move.test.ts` (Postgres): dry run, move, twice, two at once, back, back refused after a new employee, back only to where it came from, and each refusal. Not covered: a run on production data.
