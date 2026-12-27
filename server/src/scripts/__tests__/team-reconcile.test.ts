@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SeedMember } from '../../identity/team-client.js';
+import { TeamClientError, type SeedMember } from '../../identity/team-client.js';
 import type { TeamPlan } from '../team-backfill/plan.js';
 import { memoryBusinessTeams } from '../../repositories/memory-business-teams.js';
 import type { BusinessTeamRecord } from '../../repositories/ports.js';
@@ -67,6 +67,7 @@ describe('reconcileAll', () => {
         state: async (id: string) => { const s = states[id]; if (s instanceof Error) throw s; return s ?? null; },
         seed: async (id: string) => { calls.push(`seed ${id}`); return { created: true, changed: true }; },
         mirrorMember: async (id: string, who: string, _r: string, st: string) => { calls.push(`mirror ${id} ${who} ${st}`); return { changed: true }; },
+        changeOwner: async (id: string, ownerId: string) => { calls.push(`owner ${id} ${ownerId}`); return { ownerId, changed: true }; },
       },
     };
   };
@@ -120,6 +121,13 @@ describe('what MTB3A records of a team', () => {
       client: {
         state: async () => structuredClone(state),
         seed: async (_o: string, ownerId: string, members: SeedMember[]) => { state = { ownerId, source: 'MIRROR', members }; return { created: true, changed: true }; },
+        changeOwner: async (_o: string, ownerId: string, expectedOwnerId: string) => {
+          if (state!.source !== 'MIRROR') throw new TeamClientError(409, 'NOT_MIRRORED');
+          if (state!.ownerId === ownerId) return { ownerId, changed: false };
+          if (state!.ownerId !== expectedOwnerId) throw new TeamClientError(409, 'OWNER_MISMATCH');
+          state = { ...state!, ownerId, members: [...state!.members.filter((x) => x.id !== ownerId), { id: ownerId, role: 'ADMIN', status: 'ACTIVE' }] };
+          return { ownerId, changed: true };
+        },
         mirrorMember: async (_o: string, id: string, role: SeedMember['role'], status: SeedMember['status']) => { state!.members = [...state!.members.filter((x) => x.id !== id), { id, role, status }]; return { changed: true }; },
       },
     };
@@ -170,11 +178,89 @@ describe('what MTB3A records of a team', () => {
     expect(r.map.get('b1')).toMatchObject({ source: 'MIRROR' });
   });
 
-  it('a business stuck on its owner is named with both ids, and says when it is the same person under a new id', async () => {
-    const moved = await reconcileAll(team(actual([], 'MIRROR', 'someone')).client, [desired([m('a')])], records().options(false));
-    expect(moved).toMatchObject({ operations: 0, skipped: [{ orgId: 'b1', reason: 'OWNER_CHANGED' }], ownerStuck: [{ orgId: 'b1', teamOwnerId: 'someone', ownerId: 'o', linked: false }] });
-    const linked = await reconcileAll(team(actual([], 'MIRROR', 'user-o')).client, [desired([m('a')])], records().options(false));
-    expect(linked.ownerStuck).toEqual([{ orgId: 'b1', teamOwnerId: 'user-o', ownerId: 'o', linked: true }]);
+  /** The team as copied while the owner's id was still their MTB3A user id. */
+  const beforeLink = (extra: SeedMember[] = []): TeamState => ({ ownerId: 'user-o', source: 'MIRROR', members: [m('user-o', 'ADMIN'), ...extra] });
+  const recorded = (ids: string[], over: Partial<ReconcileKnowledge> = {}) => records([{ organizationId: 'b1', source: 'MIRROR', mirroredMemberIds: ids }], { userIds: new Set(['user-o', 'user-p']), linkedUids: new Set(['o']), ...over });
+  const statuses = (t: ReturnType<typeof team>) => Object.fromEntries(t.get()!.members.map((x) => [x.id, `${x.role} ${x.status}`]));
+
+  it('changes the owner, then copies the rest in the same run: the old id and a removed member go, another app’s staff stay', async () => {
+    const t = team(beforeLink([m('leaver'), m('malafat-staff')]));
+    const r = recorded(['leaver', 'user-o']);
+    const report = await reconcileAll(t.client, [desired([m('new')])], r.options(false));
+    expect(report).toMatchObject({ changed: 1, inSync: 0, skipped: [], ownerStuck: [], ownerMoved: [{ orgId: 'b1', teamOwnerId: 'user-o', ownerId: 'o', linked: true }], operations: 4 });
+    expect(t.get()!.ownerId).toBe('o');
+    expect(statuses(t)).toEqual({ o: 'ADMIN ACTIVE', new: 'MEMBER ACTIVE', leaver: 'MEMBER REMOVED', 'user-o': 'ADMIN REMOVED', 'malafat-staff': 'MEMBER ACTIVE' });
+    expect(r.map.get('b1')!.mirroredMemberIds).toEqual(['new', 'o']);
+    expect(await reconcileAll(t.client, [desired([m('new')])], r.options(false))).toMatchObject({ inSync: 1, operations: 0, ownerMoved: [] });
+  });
+
+  it('a handover: the former owner gets their real role, and is let go when they are no longer a member', async () => {
+    const handed = (): TeamState => ({ ownerId: 'uid-p', source: 'MIRROR', members: [m('uid-p', 'ADMIN'), m('o')] });
+    const over = { linkedUids: new Set(['o', 'uid-p']) };
+    const stays = team(handed());
+    expect(await reconcileAll(stays.client, [desired([m('uid-p')])], recorded(['o', 'uid-p'], over).options(false))).toMatchObject({ ownerMoved: [{ teamOwnerId: 'uid-p', ownerId: 'o', linked: false }], ownerStuck: [] });
+    expect(statuses(stays)).toEqual({ o: 'ADMIN ACTIVE', 'uid-p': 'MEMBER ACTIVE' });
+    // Even with no record of them: only MTB3A sets the owner of a MIRROR team, so the row is its own.
+    const leaves = team(handed());
+    expect(await reconcileAll(leaves.client, [desired([])], recorded([], over).options(false))).toMatchObject({ unsure: [] });
+    expect(statuses(leaves)).toEqual({ o: 'ADMIN ACTIVE', 'uid-p': 'ADMIN REMOVED' });
+  });
+
+  it('a dry run counts what an apply would do, and changes and records nothing', async () => {
+    const t = team(beforeLink([m('leaver')]));
+    const r = recorded(['leaver', 'user-o']);
+    const before = structuredClone(t.get());
+    const dry = await reconcileAll(t.client, [desired([m('new')])], r.options(true));
+    expect(t.get()).toEqual(before);
+    expect(r.writes()).toBe(0);
+    expect(dry).toMatchObject({ operations: 4, changed: 1, ownerStuck: [] });
+    expect(await reconcileAll(t.client, [desired([m('new')])], r.options(false))).toEqual(dry);
+  });
+
+  it.each([
+    ['the Team service has no such call yet (0.15.0)', 404, 'NOT_FOUND'],
+    ['the owner changed meanwhile', 409, 'OWNER_MISMATCH'],
+  ])('%s: the business is reported and left as it is, and the others are copied', async (_name, status, code) => {
+    const t = team(beforeLink([m('leaver')]));
+    const other = team({ ...actual([m('leaver')]) });
+    const pick = (id: string) => (id === 'b1' ? t.client : other.client);
+    const client = {
+      state: (id: string) => pick(id).state(),
+      seed: (id: string, ownerId: string, members: SeedMember[]) => pick(id).seed(id, ownerId, members),
+      mirrorMember: (id: string, who: string, role: SeedMember['role'], st: SeedMember['status']) => pick(id).mirrorMember(id, who, role, st),
+      changeOwner: async () => { throw new TeamClientError(status, code); },
+    };
+    const r = records([{ organizationId: 'b1', source: 'MIRROR', mirroredMemberIds: ['leaver', 'user-o'] }, { organizationId: 'b2', source: 'MIRROR', mirroredMemberIds: ['leaver', 'o'] }], { userIds: new Set(['user-o']) });
+    const before = structuredClone(t.get());
+    const report = await reconcileAll(client, [desired([]), { ...desired([]), orgId: 'b2' }], r.options(false));
+    expect(report).toMatchObject({ skipped: [{ orgId: 'b1', reason: 'OWNER_CHANGED' }], ownerMoved: [], ownerStuck: [{ orgId: 'b1', teamOwnerId: 'user-o', ownerId: 'o', linked: true, because: code }], changed: 1, operations: 1 });
+    expect(t.get()).toEqual(before);
+    expect(r.map.get('b1')).toMatchObject({ source: 'MIRROR', mirroredMemberIds: ['leaver', 'user-o'] });
+    expect(statuses(other)).toMatchObject({ leaver: 'MEMBER REMOVED' });
+  });
+
+  it('a run that stops after the owner changed finishes on the next one', async () => {
+    const t = team(beforeLink());
+    const r = recorded(['user-o']);
+    const down = { ...t.client, mirrorMember: async () => { throw new Error('down'); } };
+    expect(await reconcileAll(down, [desired([])], r.options(false))).toMatchObject({ skipped: [{ orgId: 'b1', reason: 'down' }], ownerStuck: [] });
+    expect(r.map.get('b1')!.mirroredMemberIds).toEqual(['o', 'user-o']);
+    // The person's account is gone meanwhile: the record alone still says the old id was MTB3A's.
+    await reconcileAll(t.client, [desired([])], { ...r.options(false), known: { ...r.options(false).known, userIds: new Set() } });
+    expect(statuses(t)).toEqual({ o: 'ADMIN ACTIVE', 'user-o': 'ADMIN REMOVED' });
+  });
+
+  it('any other failure of the change is reported as stuck too; a team moved to TEAM meanwhile is not', async () => {
+    const failing = (e: Error) => reconcileAll({ ...team(beforeLink()).client, changeOwner: async () => { throw e; } }, [desired([])], recorded(['user-o']).options(false));
+    expect(await failing(new Error('timeout'))).toMatchObject({ skipped: [{ orgId: 'b1', reason: 'timeout' }], ownerStuck: [{ because: 'timeout' }], ownerMoved: [] });
+    expect(await failing(new TeamClientError(409, 'NOT_MIRRORED'))).toMatchObject({ skipped: [{ orgId: 'b1' }], ownerStuck: [], ownerMoved: [] });
+  });
+
+  it('a team whose owner no MTB3A person has as an id is left alone: a reset must not take the owner’s uid out of the team', async () => {
+    const t = team(actual([], 'MIRROR', 'uid-reset'));
+    const report = await reconcileAll(t.client, [desired([m('a')])], recorded(['uid-reset']).options(false));
+    expect(report).toMatchObject({ operations: 0, skipped: [{ orgId: 'b1', reason: 'OWNER_CHANGED' }], ownerStuck: [{ orgId: 'b1', teamOwnerId: 'uid-reset', ownerId: 'o', linked: false, because: 'TEAM_OWNER_UNKNOWN' }] });
+    expect(t.get()!.ownerId).toBe('uid-reset');
   });
 
   it('a TEAM business whose team is missing is reported, never seeded', async () => {

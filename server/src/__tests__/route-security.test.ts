@@ -1188,7 +1188,7 @@ beforeAll(async () => {
     clientIdentity: { vault: profileIdVault('route-security-profile-key-32-characters!', 'route-security-pepper-32-characters-long') },
     accountantOffice: true,
     clientFees: true,
-    makhzan: { client: new FakeMakhzan().client, webhookSecret: HOOK_SECRET },
+    clientAnswers: true, makhzan: { client: new FakeMakhzan().client, webhookSecret: HOOK_SECRET },
     // MUT-1060: the books check, so its doors are tested like the rest.
     booksCheck: { fx: null },
     // MUT-1489: To review's two reads.

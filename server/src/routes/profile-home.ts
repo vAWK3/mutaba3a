@@ -119,7 +119,7 @@ const HomeAccountantSchema = z
       .nullable(),
     openDocumentRequests: z
       .array(z.object({ requestId: z.string().uuid(), officeName: z.string(), dueOn: isoDate.nullable(), overdue: z.boolean(), waiting: z.number().int().min(0).openapi({ description: 'Documents still to send or sign.' }), toSign: z.boolean() }))
-      .openapi({ description: 'MUT-2687: what accountants’ offices ask of the business, newest first; open one with GET /v1/document-requests/{requestId}. Never a document’s name. Empty while CLIENT_ANSWERS is off. Since 1.640.0-mut2687.' }),
+      .openapi({ description: 'MUT-2687: what accountants’ offices ask of the business, newest first; open one with GET /v1/document-requests/{requestId}. Never a document’s name. Empty while CLIENT_ANSWERS is off. Since 1.641.0-mut2687.' }),
   })
   .openapi('HomeAccountant');
 

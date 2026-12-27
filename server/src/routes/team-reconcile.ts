@@ -28,8 +28,9 @@ export const TeamReconcileSchema = z
     undatedChanges: z.number().int().openapi({ description: 'Changes MTB3A holds no timestamp for (first seed, role change, removal).' }),
     kept: z.number().int().openapi({ description: 'Team rows of people who are not MTB3A users, left alone.' }),
     unsure: z.number().int().openapi({ description: 'Team rows left alone because MTB3A can’t tell whose they are.' }),
-    ownerChanged: z.number().int().openapi({ description: 'Of skipped: businesses no longer copied because the team has another owner id.' }),
-    ownerLinked: z.number().int().openapi({ description: 'Of ownerChanged: the same owner, who linked their Barmajiyat account after the first copy.' }),
+    ownerMoved: z.number().int().openapi({ description: 'Businesses whose owner was changed in the team (a handover, or an owner who linked their Barmajiyat account); in a dry run, would be.' }),
+    ownerChanged: z.number().int().openapi({ description: 'Of skipped: businesses not copied because the team has another owner id and it could not be changed.' }),
+    ownerLinked: z.number().int().openapi({ description: 'Of ownerChanged: the same owner, who linked their Barmajiyat account after the last copy.' }),
   })
   .openapi('TeamReconcile');
 

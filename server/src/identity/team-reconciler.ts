@@ -34,15 +34,17 @@ export interface TeamReconcileSummary {
   skipped: number;
   /** Age of the oldest dated change the copy was missing; null when nothing dated was missing. */
   oldestUnmirroredSeconds: number | null;
-  /** Changes with no timestamp in MTB3A (a role change, a removal): counted in `drift`, not dated. */
+  /** Changes with no timestamp in MTB3A (a change of owner or role, a removal): counted in `drift`, not dated. */
   undatedChanges: number;
   /** Team rows of people who are not MTB3A users, left alone (another app's staff). */
   kept: number;
   /** Team rows left alone because MTB3A can't tell whose they are; `team:backfill --reconcile` lists them. */
   unsure: number;
-  /** Of `skipped`: no longer copied because the team has another owner id, which the Team contract can't change. */
+  /** Businesses whose owner was changed in the team (dry run: would be). */
+  ownerMoved: number;
+  /** Of `skipped`: not copied because the team has another owner id and it could not be changed. */
   ownerChanged: number;
-  /** Of `ownerChanged`: the same owner, who linked their Barmajiyat account after the first copy. */
+  /** Of `ownerChanged`: the same owner, who linked their Barmajiyat account after the last copy. */
   ownerLinked: number;
 }
 
@@ -61,7 +63,7 @@ export interface TeamReconciler {
 
 export function createTeamReconciler(deps: {
   load: () => Promise<TeamSnapshot>;
-  client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember'>;
+  client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember' | 'changeOwner'>;
   teams: Pick<BusinessTeamRepository, 'record'>;
   now: () => Date;
 }): TeamReconciler {
@@ -81,7 +83,7 @@ export function createTeamReconciler(deps: {
         const known = new Set(actual?.members.map((m) => m.id));
         for (const op of ops) {
           // Only a person MTB3A has and the copy lacks can be dated (their membership began at a known time). A first
-          // seed, a role change and a removal have no timestamp in MTB3A: they are counted, not dated.
+          // seed, a change of owner or role and a removal have no timestamp in MTB3A: they are counted, not dated.
           const at = op.op === 'mirror' && op.status === 'ACTIVE' && !known.has(op.id) ? startedAt.get(`${orgId}:${op.id}`) : undefined;
           if (!at) { seen.undated += 1; continue; }
           const age = Math.max(0, Math.round((now - at.getTime()) / 1000));
@@ -100,6 +102,7 @@ export function createTeamReconciler(deps: {
         undatedChanges: seen.undated,
         kept: rowsIn(report.kept),
         unsure: rowsIn(report.unsure),
+        ownerMoved: report.ownerMoved.length,
         ownerChanged: report.ownerStuck.length,
         ownerLinked: report.ownerStuck.filter((b) => b.linked).length,
       };

@@ -84098,7 +84098,7 @@ export interface paths {
         put?: never;
         /**
          * Remind the client
-         * @description By email; a client asked without one is reminded in MTB3A when an owner has it on a phone (since 1.640.0-mut2687), else NO_EMAIL. Once in 24 hours unless the last email did not arrive: 409 CONFLICT reason REMINDED (`retryAfterSeconds`), NO_EMAIL, NOT_SENT or REQUEST_CLOSED. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398.
+         * @description By email; a client asked without one is reminded in MTB3A when an owner has it on a phone (since 1.641.0-mut2687), else NO_EMAIL. Once in 24 hours unless the last email did not arrive: 409 CONFLICT reason REMINDED (`retryAfterSeconds`), NO_EMAIL, NOT_SENT or REQUEST_CLOSED. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398.
          */
         post: {
             parameters: {
@@ -84478,7 +84478,7 @@ export interface paths {
         };
         /**
          * What accountants’ offices ask of this profile
-         * @description Open requests and those closed in the last 30 days, newest first, at most 100. Owners and co-owners only. An office whose access ended is left out. From what MTB3A holds; Makhzan is not asked. MUT-2687 (ADR-801). Since 1.640.0-mut2687.
+         * @description Open requests and those closed in the last 30 days, newest first, at most 100. Owners and co-owners only. An office whose access ended is left out. From what MTB3A holds; Makhzan is not asked. MUT-2687 (ADR-801). Since 1.641.0-mut2687.
          */
         get: {
             parameters: {
@@ -84526,7 +84526,7 @@ export interface paths {
         };
         /**
          * One request to this profile
-         * @description An open request last read over a minute ago is read from Makhzan again; when Makhzan does not answer, what was last known comes with `fresh: false`. MUT-2687 (ADR-801). Since 1.640.0-mut2687.
+         * @description An open request last read over a minute ago is read from Makhzan again; when Makhzan does not answer, what was last known comes with `fresh: false`. MUT-2687 (ADR-801). Since 1.641.0-mut2687.
          */
         get: {
             parameters: {
@@ -84578,7 +84578,7 @@ export interface paths {
         put?: never;
         /**
          * Open the document to sign
-         * @description Makhzan’s page, where the document is read and signed; Makhzan sends the code to the signer itself. Open it at once: MTB3A keeps and logs it nowhere. 409 CONFLICT reason NOTHING_TO_SIGN when no document waits for a signature. MUT-2687 (ADR-801). Since 1.640.0-mut2687.
+         * @description Makhzan’s page, where the document is read and signed; Makhzan sends the code to the signer itself. Open it at once: MTB3A keeps and logs it nowhere. 409 CONFLICT reason NOTHING_TO_SIGN when no document waits for a signature. MUT-2687 (ADR-801). Since 1.641.0-mut2687.
          */
         post: {
             parameters: {
@@ -84644,7 +84644,7 @@ export interface paths {
         };
         /**
          * Your copy of a signed document
-         * @description A short-lived signed link to the sealed PDF MTB3A keeps. Signed documents only. 409 CONFLICT reason FILE_NOT_READY until it has arrived and is scanned. MUT-2687 (ADR-801). Since 1.640.0-mut2687.
+         * @description A short-lived signed link to the sealed PDF MTB3A keeps. Signed documents only. 409 CONFLICT reason FILE_NOT_READY until it has arrived and is scanned. MUT-2687 (ADR-801). Since 1.641.0-mut2687.
          */
         get: {
             parameters: {
@@ -95147,7 +95147,7 @@ export interface components {
                 /** Format: date-time */
                 at: string;
             } | null;
-            /** @description MUT-2687: what accountants’ offices ask of the business, newest first; open one with GET /v1/document-requests/{requestId}. Never a document’s name. Empty while CLIENT_ANSWERS is off. Since 1.640.0-mut2687. */
+            /** @description MUT-2687: what accountants’ offices ask of the business, newest first; open one with GET /v1/document-requests/{requestId}. Never a document’s name. Empty while CLIENT_ANSWERS is off. Since 1.641.0-mut2687. */
             openDocumentRequests: {
                 /** Format: uuid */
                 requestId: string;
@@ -95225,7 +95225,7 @@ export interface components {
             /** @enum {string} */
             kind: "message" | "inquiry" | "request" | "reminder";
             /**
-             * @description MUT-2687: `document_request` and `document_sent_back` (id `document_request:<requestId>`; subject: the asking office’s name) since 1.640.0-mut2687, left out for a phone that does not send `X-Mutaba3a-Notices: requests`. MUT-2619: `money_received` (id `money:<paymentId>`; `money`; target `payment`) since 1.625.0-mut2619, left out for a phone that does not send `X-Mutaba3a-Notices: money`. MUT-2523: `invoices_arrived` (subject null; `count`; target `receipts`) since 1.614.0-mut2523, left out for a phone that does not send `X-Mutaba3a-Notices: invoices`. MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
+             * @description MUT-2687: `document_request` and `document_sent_back` (id `document_request:<requestId>`; subject: the asking office’s name) since 1.641.0-mut2687, left out for a phone that does not send `X-Mutaba3a-Notices: requests`. MUT-2619: `money_received` (id `money:<paymentId>`; `money`; target `payment`) since 1.625.0-mut2619, left out for a phone that does not send `X-Mutaba3a-Notices: money`. MUT-2523: `invoices_arrived` (subject null; `count`; target `receipts`) since 1.614.0-mut2523, left out for a phone that does not send `X-Mutaba3a-Notices: invoices`. MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
              * @enum {string|null}
              */
             reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | "member_joined" | "period_taken" | "invoices_arrived" | "money_received" | "document_request" | "document_sent_back" | null;
@@ -95262,7 +95262,7 @@ export interface components {
         };
         NotificationTarget: {
             /**
-             * @description MUT-2687: `document_request` (with `profileId` and `requestId`: GET /v1/document-requests/{requestId}) for `document_request` and `document_sent_back`, since 1.640.0-mut2687. MUT-2619: `payment` (with `profileId` and `paymentId`) for `money_received`, since 1.625.0-mut2619. MUT-2528: `people` (with `profileId`) for `member_joined`, since 1.606.0-mut2528: the business’s people. MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525.
+             * @description MUT-2687: `document_request` (with `profileId` and `requestId`: GET /v1/document-requests/{requestId}) for `document_request` and `document_sent_back`, since 1.641.0-mut2687. MUT-2619: `payment` (with `profileId` and `paymentId`) for `money_received`, since 1.625.0-mut2619. MUT-2528: `people` (with `profileId`) for `member_joined`, since 1.606.0-mut2528: the business’s people. MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525.
              * @enum {string}
              */
             type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers" | "budget" | "quote" | "expense" | "expense_queue" | "people" | "payment" | "document_request";
@@ -111377,9 +111377,11 @@ export interface components {
             kept: number;
             /** @description Team rows left alone because MTB3A can’t tell whose they are. */
             unsure: number;
-            /** @description Of skipped: businesses no longer copied because the team has another owner id. */
+            /** @description Businesses whose owner was changed in the team (a handover, or an owner who linked their Barmajiyat account); in a dry run, would be. */
+            ownerMoved: number;
+            /** @description Of skipped: businesses not copied because the team has another owner id and it could not be changed. */
             ownerChanged: number;
-            /** @description Of ownerChanged: the same owner, who linked their Barmajiyat account after the first copy. */
+            /** @description Of ownerChanged: the same owner, who linked their Barmajiyat account after the last copy. */
             ownerLinked: number;
         };
         BillingEngineJob: {

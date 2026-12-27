@@ -11,7 +11,7 @@ import { teamRoleOf } from '../../identity/team-roles.js';
  * The owner is the person who created the business, else a firm's named owner (MUT-2651), else its first partner by id.
  * A firm nobody created has no stored profile type (`organizations_owner_type_check`). It is planned once it has a named
  * owner (Basel, 2026-12-26; ADR-795 d8), and only when that person has linked their Barmajiyat account: linking changes
- * their team id, and the Team service can't change an owner (d7), so a firm copied earlier would stop being copied.
+ * their team id, so a firm is copied only under the id it keeps (d7 moves the owner of a business copied earlier).
  *
  * A member's team id is the person's Identity uid once linked, else their MTB3A user id (`memberRef`, "until claimed").
  * A live invitation seeds an INVITED row under an opaque id (`invite:` + a hash), so no email leaves MTB3A.

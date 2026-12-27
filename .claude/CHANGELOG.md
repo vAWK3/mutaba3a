@@ -1,8 +1,13 @@
 ## 2026-12-27 - A client's owners read, hear of and sign what their accountant asks for (MUT-2687, server; ADR-801)
 - Why: a client could answer a document request only from Makhzan's email or a link someone passed on; MTB3A showed them nothing.
-- Changed: `GET /v1/document-requests` and `/{id}` for owners and co-owners of the profile, `POST …/sign-link` to Makhzan's page, `GET …/signed-copy` for the sealed PDF, with push, bell, Home (`accountant.openDocumentRequests`) and Waiting for you. All behind `CLIENT_ANSWERS` (off). Remind reaches a client asked without an email in MTB3A. API 1.640.0-mut2687, analytics 2.301.0, moments 1.23.0. No migration.
+- Changed: `GET /v1/document-requests` and `/{id}` for owners and co-owners of the profile, `POST …/sign-link` to Makhzan's page, `GET …/signed-copy` for the sealed PDF, with push, bell, Home (`accountant.openDocumentRequests`) and Waiting for you. All behind `CLIENT_ANSWERS` (off). Remind reaches a client asked without an email in MTB3A. API 1.641.0-mut2687, analytics 2.301.0, moments 1.23.0. No migration.
 - Files: server/src/document-requests/{client-side,client-news,answers}.ts, routes/own-document-requests.ts, notifications/sources/document-requests.ts, home, waiting, push; the portal's words for the new rows.
 - Not done: sending a file and declining from MTB3A wait for Makhzan's door (MAKH-87). The screens are MUT-2690 and the phone's tickets.
+
+## 2026-12-27 - The team copy follows a change of owner (BAR-46, BAR-241; ADR-795 d7)
+- Why: the Team service could not change an owner, so a business stopped being copied, removals included, once it was handed over or its owner linked their Barmajiyat account.
+- Changed: Team 0.16.0 vendored. The reconciler changes the owner in the team, reads it again and copies the rest in the same run. New count `ownerMoved`; `ownerChanged`, `ownerLinked` and the Sentry alert now count only businesses it could not change, and `ownerStuck` says why. On a Team service still at 0.15.0 those businesses stay stuck as before and the others are copied. After a password reset the owner's team is left alone until they connect again (ADR-782). No migration, no flag. API 1.640.0-bar46.
+- Files: server/src/{identity/{team-client,team-reconciler}.ts,identity/team-openapi.yaml,scripts/team-backfill/reconcile.ts,routes/team-reconcile.ts,app.ts}, their tests, the contract, ADR-795, docs/operations/before-release.md.
 
 ## 2026-12-26 - A new account can be made only through Barmajiyat, off until Basel turns it on (MUT-2598, 2599, 2600; ADR-800)
 - Why: Basel: retire MTB3A's own signup now; keep old sign-in until accounts and organizations are moved.

@@ -533,7 +533,7 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
       path: `${ONE}/remind`,
       tags: TAGS,
       summary: 'Remind the client',
-      description: `By email; a client asked without one is reminded in MTB3A when an owner has it on a phone (since 1.640.0-mut2687), else NO_EMAIL. Once in 24 hours unless the last email did not arrive: 409 CONFLICT reason REMINDED (\`retryAfterSeconds\`), NO_EMAIL, NOT_SENT or REQUEST_CLOSED. ${KEY}${SINCE}`,
+      description: `By email; a client asked without one is reminded in MTB3A when an owner has it on a phone (since 1.641.0-mut2687), else NO_EMAIL. Once in 24 hours unless the last email did not arrive: 409 CONFLICT reason REMINDED (\`retryAfterSeconds\`), NO_EMAIL, NOT_SENT or REQUEST_CLOSED. ${KEY}${SINCE}`,
       security: SESSION_ONLY,
       middleware: [identityIdempotent(options.store, 'document_requests.remind')] as const,
       request: { params: RequestParams },

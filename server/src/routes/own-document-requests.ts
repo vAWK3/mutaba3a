@@ -28,7 +28,7 @@ const ONE = `${BASE}/{requestId}`;
 export const OWN_DOCUMENT_REQUEST_ENDPOINTS: ReadonlySet<string> = new Set([`GET ${BASE}`, `GET ${BASE}/:requestId`, `POST ${BASE}/:requestId/sign-link`, `GET ${BASE}/:requestId/documents/:documentId/signed-copy`]);
 
 const TAGS = ['Document requests'];
-const SINCE = ' MUT-2687 (ADR-801). Since 1.640.0-mut2687.';
+const SINCE = ' MUT-2687 (ADR-801). Since 1.641.0-mut2687.';
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const ok = <T extends z.ZodType>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
 const NOT_FOUND = errorResponse('Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server');
