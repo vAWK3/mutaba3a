@@ -39,6 +39,33 @@ features:
       - The MTB3A form stays under the button
       - A linked account signs in; a first return links by code or password, or starts an account and opens the profile
       - The passkey offer shows once, and Not now goes on
+  - id: email-first-link
+    title: The email-first card has Continue with Barmajiyat above the email, and an account with an unverified address connects with its MTB3A password
+    tier: secondary
+    tickets: [MUT-2697]
+    paths:
+      - src/hosted/pages/auth/EmailFirstSignIn.tsx
+    steps:
+      - Open Sign in with the email-first door open
+      - Press Continue with Barmajiyat and sign in there with the same address
+      - Press Use my MTB3A password instead, type the password and press Link
+    expect:
+      - Continue with Barmajiyat is the main button, and Email code, Passkey and Password stay under it
+      - The account is connected and its Home opens
+  - id: email-first-routes
+    title: From the email-first card every person connects the account they have, in Arabic, English and Hebrew, at desktop and phone widths
+    tier: secondary
+    tickets: [MUT-2697]
+    paths:
+      - src/hosted/pages/auth/EmailFirstSignIn.tsx
+    steps:
+      - Press Continue with Barmajiyat with an address MTB3A never verified, and connect with the MTB3A password
+      - Press it with a verified address, and connect with the mailed code
+      - Press it with an address MTB3A does not know, choose I already have an MTB3A account, and connect
+    expect:
+      - Each ends on Home, connected
+      - With the unknown address MTB3A asks first and makes no second account
+      - Nothing is wider than the screen
   - id: connected-notice
     title: Connecting a Barmajiyat account is told to the person, and a password reset ends a connection made with the password
     tier: secondary

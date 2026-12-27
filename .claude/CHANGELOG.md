@@ -1,3 +1,8 @@
+## 2026-12-27 - Continue with Barmajiyat is back on the sign-in page (MUT-2697)
+- Why: the email-first card replaced the form that had the button, so nobody could connect an existing MTB3A account to Barmajiyat from the portal.
+- Changed: with `barmajiyatSignIn` open the email-first card shows "Continue with Barmajiyat" as its main button above the email (ADR-720); Email code, Passkey and Password stay under it. On the step for an address MTB3A doesn't know, "I already have an MTB3A account" is now first and the main button, and "Start with MTB3A" second (Basel). No server change, no new strings.
+- Files: src/hosted/pages/auth/{EmailFirstSignIn,SignInPage,identity/IdentityReturnPage}.tsx, their tests, qa/{specs,features}/portal/barmajiyat-sign-in.*, qa/support/identityWorld.ts.
+
 ## 2026-12-27 - The team copy follows a change of owner (BAR-46, BAR-241; ADR-795 d7)
 - Why: the Team service could not change an owner, so a business stopped being copied, removals included, once it was handed over or its owner linked their Barmajiyat account.
 - Changed: Team 0.16.0 vendored. The reconciler changes the owner in the team, reads it again and copies the rest in the same run. New count `ownerMoved`; `ownerChanged`, `ownerLinked` and the Sentry alert now count only businesses it could not change, and `ownerStuck` says why. On a Team service still at 0.15.0 those businesses stay stuck as before and the others are copied. After a password reset the owner's team is left alone until they connect again (ADR-782). No migration, no flag. API 1.640.0-bar46.
