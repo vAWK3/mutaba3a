@@ -3,6 +3,7 @@ import type { Currency } from '../money.js';
 import { foldForMatch } from '../receipts/extract/normalize.js';
 import { columnOf, columnsOf, isHeader, type Column, type ColumnRole } from './columns.js';
 import { statementLines, type Cell, type StatementLine } from './layout.js';
+import { REFUND_WORDS } from './refund-words.js';
 import { currenciesNamed, dateOrderOf, datesIn, moneyIn, resolveDate, toMinor, type DateOrder, type MoneyToken } from './tokens.js';
 import type { SectionCheck, StatementKind, StatementReading, StatementTransaction, StatementWindow, UndecidedRow, UnreadableReason, UnreadableRow } from './types.js';
 
@@ -33,7 +34,7 @@ const CLOSING = word('יתרת סגירה', 'יתרה לסוף', 'closing balanc
 /** A line about a row's fee or rate, under the row (an Israeli card's foreign purchase prints one). */
 const INFO = word('עמלה', 'פ.עמלה', 'fee', 'commission', 'عمولة', 'رسوم');
 /** A card row that gives money back. */
-const REFUND = word('זיכוי', 'החזר', 'refund', 'credit', 'reversal', 'استرداد', 'إرجاع', 'ارجاع');
+const REFUND = word(...REFUND_WORDS);
 const CARD = word('כרטיס', 'ישראכרט', 'מאסטרקארד', 'מאסטרקרד', 'ויזה', 'אמריקן אקספרס', 'דיינרס', 'card', 'visa', 'mastercard', 'بطاقة', 'البطاقة');
 const STATEMENT_DATE = word('לתאריך', 'תאריך החיוב', 'מועד החיוב', 'תאריך הדוח', 'תאריך הפקה', 'statement date', 'billing date', 'as of', 'تاريخ الكشف', 'بتاريخ');
 const BALANCE_HEADER = word('יתרה', 'היתרה', 'balance', 'الرصيد', 'رصيد');

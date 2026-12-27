@@ -1,3 +1,8 @@
+## 2026-12-27 - A card purchase with "credit" in its name is money out (MUT-2565)
+- Why: on a card statement "CHATGPT CREDIT" was read as money back, so it came in as income or a refund.
+- Changed: one list of refund words for the reader and the suggestions (`bank-statements/refund-words.ts`); bare "credit" left it, "استرجاع" and "reversal" now count in both. A printed minus is still money in; bank statements are unchanged.
+- Files: server/src/bank-statements/{refund-words,read,suggest}.ts and their tests.
+
 ## 2026-12-27 - An accountant asks a client to sign a PDF (MUT-2688, server; ADR-803)
 - Why: MUT-1850 left signatures out; an office still sends an engagement letter for signing outside MTB3A.
 - Changed: `POST /v1/clients/{profileId}/signature-requests` (multipart: the PDF and `details`), sent to Makhzan and kept nowhere here; the sealed copy comes back on the request. Documents gain `kind` and `tooLate`, `options` gains `canAskSignature`. Refused for a document to sign: send back, add to papers, and Remind once it is too late. API 1.643.0-mut2688, analytics 2.303.0 (`signature_request_sent`, `_signed`, `_declined`). No migration.
