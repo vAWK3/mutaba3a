@@ -353,6 +353,10 @@ model Organization {
   businessPaperTypes BusinessPaperType[]
   /// MUT-2398: documents its accountants' offices asked it for through Makhzan.
   documentRequests           DocumentRequest[]
+  /// MUT-2689: an office's saved document lists and batches, and the batches a client is in.
+  documentRequestLists        DocumentRequestList[]
+  documentRequestBatches      DocumentRequestBatch[]       @relation("BatchOffice")
+  documentRequestBatchClients DocumentRequestBatchClient[] @relation("BatchClient")
   businessPapers             BusinessPaper[]
   businessPaperLinks         BusinessPaperLink[]
   /// MUT-2008: documents repeated on a schedule.
@@ -3713,6 +3717,67 @@ model DocumentRequest {
   @@index([askingOrganizationId, organizationId, createdAt])
   @@index([organizationId])
   @@map("document_requests")
+}
+
+/// MUT-2689 (ADR-802): an office's saved list of documents to ask for. `organizationId` is the office.
+model DocumentRequestList {
+  id              String       @id @db.Uuid
+  organizationId  String       @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name            String       @db.VarChar(60)
+  /// The name without case and doubled spaces: unique in the office.
+  nameKey         String       @db.VarChar(120)
+  /// document-requests/batches.ts AskedDocument[].
+  documents       Json
+  /// A plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId String?      @db.Uuid
+  createdAt       DateTime
+  updatedAt       DateTime
+
+  @@unique([organizationId, nameKey])
+  @@map("document_request_lists")
+}
+
+/// MUT-2689: one ask sent to many clients. `organizationId` is the office.
+model DocumentRequestBatch {
+  id              String                       @id @db.Uuid
+  organizationId  String                       @db.Uuid
+  organization    Organization                 @relation("BatchOffice", fields: [organizationId], references: [id], onDelete: Cascade)
+  /// The saved list's name when it was sent from one.
+  name            String?                      @db.VarChar(60)
+  documents       Json
+  dueOn           String?                      @db.VarChar(10)
+  /// MONTHLY_LIMIT | MAKHZAN_UNAVAILABLE | REQUESTS_OFF (CHECK): the rest waits for a retry.
+  heldReason      String?                      @db.VarChar(24)
+  /// A plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId String?                      @db.Uuid
+  createdAt       DateTime
+  clients         DocumentRequestBatchClient[]
+
+  @@index([organizationId, createdAt])
+  @@map("document_request_batches")
+}
+
+/// MUT-2689: one client of a batch. `organizationId` is the client: it leaves the batch when it is deleted.
+model DocumentRequestBatchClient {
+  batchId        String               @db.Uuid
+  batch          DocumentRequestBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  organizationId String               @db.Uuid
+  organization   Organization         @relation("BatchClient", fields: [organizationId], references: [id], onDelete: Cascade)
+  position       Int
+  language       String               @db.VarChar(2)
+  /// WAITING | ASKED | NOT_SENT (CHECK).
+  state          String               @db.VarChar(8)
+  /// Why not, when NOT_SENT.
+  reason         String?              @db.VarChar(24)
+  /// The request's id, made from the batch and the client; its row exists once it was sent.
+  requestId      String               @unique @db.Uuid
+  /// Who asks; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  userId         String?              @db.Uuid
+
+  @@id([batchId, organizationId])
+  @@index([organizationId])
+  @@map("document_request_batch_clients")
 }
 
 /// MUT-2398: one row per document and sending. STORED: its attachment (kind REQUESTED_DOCUMENT) has this row's id.

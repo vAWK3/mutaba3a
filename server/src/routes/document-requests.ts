@@ -10,6 +10,7 @@ import { manageUrlFor, readOfficeTypes, savesNewTypes } from '../business-papers
 import { paperKindSpec } from '../business-papers/papers.js';
 import { FILE_REQUESTED_DOCUMENT, requestDoor, requestFilingDoor, type RequestActor } from '../document-requests/access.js';
 import { fileView, heldOf, makhzanAnswer, type Held } from '../document-requests/answers.js';
+import { auditAsk, clientContact, nameFor, officeLook } from '../document-requests/asking.js';
 import { isHeld, isOpen, type DocumentRequestRecord, type RequestItem } from '../document-requests/records.js';
 import { changeKeyFrom, paperKindOf, requestIdFrom, type DocumentRequests } from '../document-requests/service.js';
 import { ApiError } from '../errors.js';
@@ -17,7 +18,7 @@ import { featureOn } from '../feature-grants.js';
 import { identityIdempotent, requireKey } from '../idempotency.js';
 import { MakhzanRefused, MakhzanUnavailable } from '../makhzan/client.js';
 import { REQUEST_LANGUAGES, UPLOAD_DOCUMENT_TYPES, type MakhzanRequest, type NewRequestItem } from '../makhzan/contract.js';
-import { isBusinessProfile, profileOwnerOf } from '../personal-profile.js';
+import { isBusinessProfile } from '../personal-profile.js';
 import type { BusinessPaperRecord, LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, IsoDateSchema, ProfileIdParamSchema } from '../schemas.js';
 import { fromLibrary, signedFile } from './business-papers.js';
@@ -114,7 +115,7 @@ const RequestSchema = z
   .object({ ...requestShape, documents: z.array(DocumentSchema), canWrite: z.boolean(), fresh: z.boolean().openapi({ description: 'False: Makhzan did not answer just now, and this is what was last known.' }) })
   .openapi('DocumentRequest');
 
-const NewDocumentSchema = z
+export const NewDocumentSchema = z
   .object({
     documentType: z.enum(UPLOAD_DOCUMENT_TYPES).optional(),
     typeId: z.string().uuid().optional().openapi({ description: 'One of the office’s saved types.' }),
@@ -122,9 +123,10 @@ const NewDocumentSchema = z
   })
   .strict()
   .openapi('NewRequestedDocument', { description: 'Exactly one of the three.' });
+export const NewDocumentsSchema = z.array(NewDocumentSchema).min(1).max(MAX_ITEMS);
 const NewRequestSchema = z
   .object({
-    documents: z.array(NewDocumentSchema).min(1).max(MAX_ITEMS),
+    documents: NewDocumentsSchema,
     recipient: z.object({ name: z.string().trim().min(1).max(120), email: z.string().trim().email().max(254).nullable().optional().openapi({ description: 'Leave it out to copy a link and a code instead.' }) }).strict(),
     language: z.enum(REQUEST_LANGUAGES),
     dueOn: IsoDateSchema.nullable().optional(),
@@ -171,6 +173,28 @@ const DeskSchema = z
   .object({ clients: z.array(z.object({ profileId: z.string().uuid(), open: z.number().int(), overdue: z.number().int(), completed: z.number().int(), declined: z.number().int(), notDelivered: z.number().int() })) })
   .openapi('ClientDocumentRequestCounts');
 
+/** The documents as Makhzan takes them. A typed name is saved in the office's list first (business-papers/office-types.ts `savesNewTypes`). */
+export async function askedItems({ library, logger }: Pick<DocumentRequests['deps'], 'library' | 'logger'>, officeId: string, documents: ReadonlyArray<z.infer<typeof NewDocumentSchema>>): Promise<NewRequestItem[]> {
+  const invalid = (field: string) => validationError('TYPE_NAME_INVALID', 'A name is 1 to 60 characters', { field });
+  // Checked whole before the first name is saved.
+  const asked = documents.map((d, i) => {
+    if ([d.documentType, d.typeId, d.name].filter((v) => v !== undefined).length !== 1) throw validationError('DOCUMENT_INVALID', 'Name one document type, one saved type or one new name', { field: `documents.${i}` });
+    const name = d.name === undefined ? null : cleanTypeName(d.name);
+    if (d.name !== undefined && !name) throw invalid(`documents.${i}.name`);
+    return { ...d, name };
+  });
+  const items: NewRequestItem[] = [];
+  for (const d of asked) {
+    if (d.documentType) items.push({ kind: 'UPLOAD', documentType: d.documentType });
+    else if (d.typeId) items.push({ kind: 'UPLOAD', documentType: 'custom', typeId: d.typeId });
+    else if (await fromLibrary(logger, savesNewTypes(async () => (await library.list(officeId)).manageUrl))) items.push({ kind: 'UPLOAD', documentType: 'custom', typeId: (await fromLibrary(logger, library.add(officeId, d.name!))).id });
+    else items.push({ kind: 'UPLOAD', documentType: 'custom', name: d.name! });
+  }
+  const keys = items.map((i) => ('typeId' in i ? i.typeId : 'name' in i ? i.name : i.documentType));
+  if (new Set(keys).size !== keys.length) throw validationError('DOCUMENT_TWICE', 'A document is asked for twice', { field: 'documents' });
+  return items;
+}
+
 export interface DocumentRequestRouteOptions {
   /** Null: Makhzan is not configured, and the dark-launch gate answers 404 first. */
   requests: DocumentRequests | null;
@@ -189,7 +213,7 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
   const deps = () => requests().deps;
   const door = (c: Context<AppEnv>, profileId: string, access: 'read' | 'write') => requestDoor(c, { store: deps().store, plan: options.accountantPlan }, profileId, access);
   const typeDeps = (c: Context<AppEnv>) => ({ store: deps().store, library: deps().library, now: c.get('now') });
-  const actorOf = (actor: RequestActor) => ({ id: actor.user.id, name: ([...actor.user.displayName.trim()].slice(0, 120).join('') || 'MTB3A') });
+  const actorOf = (actor: RequestActor) => ({ id: actor.user.id, name: nameFor(actor.user.displayName, 'MTB3A') });
 
   async function rowOf(actor: RequestActor, requestId: string): Promise<DocumentRequestRecord & { makhzanId: string }> {
     const row = await deps().store.documentRequests.get(actor.organization.id, actor.officeId, requestId);
@@ -202,13 +226,8 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
     return item;
   }
 
-  /** Written twice: the client's record names the office (as its other views, with offices on), the office's own names the person. Ids and codes only. */
-  async function audit(c: Context<AppEnv>, actor: RequestActor, action: string, requestId: string, metadata: Record<string, string | number | boolean> = {}) {
-    const common = { actorType: 'USER' as const, action: `document_request.${action}`, entityType: 'document_request', entityId: requestId, requestId: c.get('requestId') ?? null };
-    const { audit: log } = deps().store;
-    await log.append({ ...common, organizationId: actor.organization.id, actorId: c.get('accountantOffice') === true ? null : actor.user.id, metadata: { ...metadata, officeOrganizationId: actor.officeId } });
-    await log.append({ ...common, organizationId: actor.officeId, actorId: actor.user.id, metadata: { ...metadata, clientId: actor.organization.id } });
-  }
+  const audit = (c: Context<AppEnv>, actor: RequestActor, action: string, documentRequestId: string, metadata: Record<string, string | number | boolean> = {}) =>
+    auditAsk(deps().store.audit, { organizationId: actor.organization.id, officeId: actor.officeId, userId: actor.user.id, officeOn: c.get('accountantOffice') === true, action, documentRequestId, metadata, requestId: c.get('requestId') ?? null });
 
   /** Makhzan's refusal or silence as this API's answer; never its own text. */
   const fromMakhzan = <T>(c: Context<AppEnv>, call: Promise<T>, row?: DocumentRequestRecord): Promise<T> => makhzanAnswer(requests(), c.get('requestId'), call, row);
@@ -326,13 +345,12 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
       const actor = await door(c, c.req.valid('param').profileId, 'read');
       const { store, now } = deps();
       const canSend = actor.canWrite && (await makhzanOn(store, actor.officeId, now()));
-      const ownerId = profileOwnerOf(actor.organization);
-      const [owner, list] = await Promise.all([ownerId ? store.users.getById(ownerId) : null, canSend ? fromLibrary(deps().logger, readOfficeTypes(typeDeps(c), actor.officeId)).catch(() => null) : null]);
+      const [{ locale, ...recipient }, list] = await Promise.all([clientContact(store, actor.organization), canSend ? fromLibrary(deps().logger, readOfficeTypes(typeDeps(c), actor.officeId)).catch(() => null) : null]);
       return c.json(
         {
           canSend,
-          recipient: { name: owner?.displayName ?? null, email: owner?.email ?? null, phone: owner?.phone ?? null },
-          language: REQUEST_LANGUAGES.find((l) => l === owner?.locale) ?? 'ar',
+          recipient,
+          language: REQUEST_LANGUAGES.find((l) => l === locale) ?? 'ar',
           documents: UPLOAD_DOCUMENT_TYPES.map((documentType) => ({ documentType, labels: paperKindSpec(paperKindOf(actor.officeId, { kind: 'UPLOAD', documentType, typeId: null })!)!.labels })),
           types: list ? list.types.filter((t) => !t.removed).map(({ id, name }) => ({ id, name })) : null,
           manageUrl: await manageUrlFor(typeDeps(c), actor.officeId, actor.user.id, list?.manageUrl ?? null),
@@ -415,40 +433,6 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
 
   // ---- Asking ----
 
-  /** The documents as Makhzan takes them. A typed name is saved in the office's list first (business-papers/office-types.ts `savesNewTypes`). */
-  async function itemsOf(actor: RequestActor, documents: ReadonlyArray<z.infer<typeof NewDocumentSchema>>): Promise<NewRequestItem[]> {
-    const { library, logger } = deps();
-    const invalid = (field: string) => validationError('TYPE_NAME_INVALID', 'A name is 1 to 60 characters', { field });
-    // Checked whole before the first name is saved.
-    const asked = documents.map((d, i) => {
-      if ([d.documentType, d.typeId, d.name].filter((v) => v !== undefined).length !== 1) throw validationError('DOCUMENT_INVALID', 'Name one document type, one saved type or one new name', { field: `documents.${i}` });
-      const name = d.name === undefined ? null : cleanTypeName(d.name);
-      if (d.name !== undefined && !name) throw invalid(`documents.${i}.name`);
-      return { ...d, name };
-    });
-    const items: NewRequestItem[] = [];
-    for (const d of asked) {
-      if (d.documentType) items.push({ kind: 'UPLOAD', documentType: d.documentType });
-      else if (d.typeId) items.push({ kind: 'UPLOAD', documentType: 'custom', typeId: d.typeId });
-      else if (await fromLibrary(logger, savesNewTypes(async () => (await library.list(actor.officeId)).manageUrl))) items.push({ kind: 'UPLOAD', documentType: 'custom', typeId: (await fromLibrary(logger, library.add(actor.officeId, d.name!))).id });
-      else items.push({ kind: 'UPLOAD', documentType: 'custom', name: d.name! });
-    }
-    const keys = items.map((i) => ('typeId' in i ? i.typeId : 'name' in i ? i.name : i.documentType));
-    if (new Set(keys).size !== keys.length) throw validationError('DOCUMENT_TWICE', 'A document is asked for twice', { field: 'documents' });
-    return items;
-  }
-
-  /** How the office looks to the client. */
-  async function lookOf(officeId: string, language: 'ar' | 'he' | 'en') {
-    const { store } = deps();
-    const [office, brand] = await Promise.all([store.organizations.getById(officeId), store.businessBrand.get(officeId)]);
-    if (!office) throw notFound();
-    const local = brand?.locales.find((l) => l.locale === language);
-    const line = local?.tagline?.trim();
-    const cut = (s: string) => [...s].slice(0, 120).join('');
-    return { name: cut(local?.firmName?.trim() || office.name), ...(line ? { line: cut(line) } : {}), ...(brand?.brandColor && /^#[0-9a-f]{6}$/i.test(brand.brandColor) ? { colour: brand.brandColor } : {}) };
-  }
-
   app.openapi(
     createRoute({
       method: 'post',
@@ -468,8 +452,9 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
       const input = c.req.valid('json');
       const office = (await store.organizations.getById(actor.officeId)) ?? actor.organization;
       if (input.dueOn && input.dueOn < todayFor(office, now())) throw validationError('DUE_DATE_PAST', 'The date has passed', { field: 'dueOn' });
-      const business = await lookOf(actor.officeId, input.language);
-      const items = await itemsOf(actor, input.documents);
+      const business = await officeLook(store, actor.officeId, input.language);
+      if (!business) throw notFound();
+      const items = await askedItems(deps(), actor.officeId, input.documents);
       const result = await fromMakhzan(
         c,
         requests()

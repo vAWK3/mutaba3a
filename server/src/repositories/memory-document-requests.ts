@@ -34,6 +34,11 @@ export class MemoryDocumentRequests implements DocumentRequestRepository {
     for (const [fileId, f] of this.#files) if (f.requestId === id) this.#files.delete(fileId);
   }
 
+  /** MUT-2689: the office's requests, for its batches. */
+  askedBy(askingOrganizationId: string, wanted: (r: DocumentRequestRecord) => boolean): DocumentRequestRecord[] {
+    return structuredClone([...this.#requests.values()].filter((r) => r.askingOrganizationId === askingOrganizationId && wanted(r)));
+  }
+
   start: DocumentRequestRepository['start'] = async (input) => {
     if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('document_requests.organizationId');
     const known = this.#requests.get(input.id);

@@ -1,3 +1,9 @@
+## 2026-12-27 - An office saves document lists and asks many clients at once (MUT-2689, server; ADR-802)
+- Why: an office asks the same documents of many clients at the same time of year, one client at a time today.
+- Changed: `/v1/clients/document-request-lists` (30 an office), `/v1/clients/document-request-batches` with `/check`, the list of batches, one batch and `/retry`. Sent by the background job `document_request_batch`, one client a step, each an ordinary request. API 1.642.0-mut2689, analytics 2.302.0 (`doc_request_batch_sent`). Migration `20261227100000_mut2689_document_request_batches`, additive.
+- Files: server/src/document-requests/{batches,batch-job,asking}.ts, routes/document-request-batches.ts, repositories/{memory,prisma}-document-request-batches.ts.
+- Not done: the screens (MUT-2402); signatures in a batch; scheduled reminders (MAKH-15).
+
 ## 2026-12-27 - A client's owners read, hear of and sign what their accountant asks for (MUT-2687, server; ADR-801)
 - Why: a client could answer a document request only from Makhzan's email or a link someone passed on; MTB3A showed them nothing.
 - Changed: `GET /v1/document-requests` and `/{id}` for owners and co-owners of the profile, `POST …/sign-link` to Makhzan's page, `GET …/signed-copy` for the sealed PDF, with push, bell, Home (`accountant.openDocumentRequests`) and Waiting for you. All behind `CLIENT_ANSWERS` (off). Remind reaches a client asked without an email in MTB3A. API 1.641.0-mut2687, analytics 2.301.0, moments 1.23.0. No migration.

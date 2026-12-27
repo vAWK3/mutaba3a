@@ -582,6 +582,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-798 | On a Malafat firm, only the firm's creator changes what documents print from an MTB3A session (MUT-2647, 2026-12-26) | Accepted (applies Basel's MUT-2611 rule of 2026-12-25 and `PUT /v1/issuer`'s refusal to the tax details route). The accountant's door is not decided here. | 2026-12-26 |
 | ADR-799 | A business an app makes belongs to the person whose Barmajiyat token it sends (MUT-2554; ends the exception in ADR-792), 2026-12-26 | Accepted (Basel, 2026-12-26: setup flow approved; no MTB3A pilot for an owner who arrives through Mthool). | 2026-12-26 |
 | ADR-801 | A client's owners read, hear of and sign an office's document requests in MTB3A (MUT-2687, epic MUT-1840; amends ADR-774 d1), 2026-12-27 | Accepted (layout A, Basel, 2026-12-27). Server part built, off until the phone build. | 2026-12-27 |
+| ADR-802 | An office's saved document lists, and one ask sent to many clients by a background job (MUT-2689, epic MUT-1840; extends ADR-774, ADR-742), 2026-12-27 | Accepted. Server part built; no screen before MUT-2402. | 2026-12-27 |
 <!-- index:end -->
 
 ---
@@ -13978,3 +13979,20 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 9. **`CLIENT_ANSWERS` holds all of it** (the routes, push, bell, Home, Waiting for you), off until the phone build that opens a request is out.
 
 **Consequences.** Sending a file and declining from MTB3A need Makhzan's door for the client's app (MAKH-87).
+
+## ADR-802: An office's saved document lists, and one ask sent to many clients (MUT-2689, epic MUT-1840; extends ADR-774, ADR-742), 2026-12-27
+
+**Status:** Accepted. Server part built; no screen calls it until MUT-2402. Number re-checked at merge.
+
+**Decision.**
+1. **A batch is a row with its clients, not a job's progress.** `document_request_batches` and `document_request_batch_clients` say what was asked and what became of each client. The job (ADR-742) carries only the batch's id, and is forgotten after 30 days; the batch stays. The client row names its request, so `document_requests` needs no column of its own for it.
+2. **A request's id is made from the batch and the client, before it is sent.** `DocumentRequests.send` answers the row that is there, and Makhzan gets the id as the key, so a step that runs twice, or a retry, never asks a client twice.
+3. **Addresses are read when a client is asked and kept nowhere**: not in the job, the batch or its clients. The check says how a client is reached, never where.
+4. **A batch never shows a link or a code.** A client without an email is asked too; the office takes the link and the code from that request's own `/link`, one client at a time.
+5. **All or nothing at the start, one by one after.** A client the person can't write to, or more clients than requests left this month, refuses the whole batch. After that one client's refusal is kept as a code and the others go on.
+6. **What concerns every client holds the rest back** until someone retries: the month used up, Makhzan off for the office, or Makhzan silent four times in a row. These never use up the job's own tries.
+7. **The server leaves out who is asked already** for one of the same documents, unless `askAgain` names them.
+8. **Each client is asked in the name of whoever sent the batch, or retried that client**, and only while that person still works the client and may write there.
+9. **The office is the one the person works in.** Its lists are seen by all who work there; a batch shows a colleague only the clients on their own desk. Who sent it also sees who was left when a client's access ended, by id alone.
+
+**Consequences.** Up to 200 clients at a second or so each take a few minutes over the minute's runs. Makhzan's 300 emails a day per business still holds: what is over waits there (`emailWaiting`).

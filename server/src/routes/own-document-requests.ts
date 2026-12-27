@@ -3,6 +3,7 @@ import type { Context } from 'hono';
 import { todayFor } from '../agreements/compose.js';
 import type { AppEnv } from '../auth/middleware.js';
 import { ownRequestDoor } from '../document-requests/access.js';
+import { nameFor } from '../document-requests/asking.js';
 import { heldOf, makhzanAnswer } from '../document-requests/answers.js';
 import { CLIENT_LIST_LIMIT, CLOSED_FOR_DAYS, requestOfClient, requestsOfClient, toSign, type ClientDocumentRequest } from '../document-requests/client-side.js';
 import { isOpen, type DocumentRequestRecord } from '../document-requests/records.js';
@@ -148,7 +149,7 @@ export function ownDocumentRequestRoutes({ requests: configured }: { requests: D
       const { organization, user } = ownRequestDoor(c);
       const { row } = await requestOf(organization, c.req.valid('param').requestId);
       if (!row.makhzanId || !isOpen(row.status) || !toSign(row)) throw new ApiError('CONFLICT', 'No document waits for a signature', { reason: 'NOTHING_TO_SIGN' });
-      const by = { id: user.id, name: [...user.displayName.trim()].slice(0, 120).join('') || 'MTB3A' };
+      const by = { id: user.id, name: nameFor(user.displayName, 'MTB3A') };
       const link = await makhzanAnswer(requests(), c.get('requestId'), deps().client.link(row.askingOrganizationId, row.makhzanId, by, false), row);
       // A code is only for a request without an email, which a signature never is. It must not reach the client's app.
       if (link.code !== undefined) deps().logger.error({ event: 'makhzan_code_with_sign_link', documentRequestId: row.id }, 'makhzan returned a code with a link to sign; it was dropped');

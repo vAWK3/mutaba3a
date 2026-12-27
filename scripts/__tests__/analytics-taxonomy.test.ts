@@ -595,6 +595,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.300.0': '6f11ad00e582677c4440d40f85cd91f2f11a7fad55208fa328677cb29d0c6887',
   // MUT-2687: doc_request_opened, the waiting source document_request and two pushes (moments, notification_opened). The phone's fixture follows in its ticket.
   '2.301.0': 'ff59e7b6538f67a551522980c9bacb69a0ff5deae197d84ec19c6028c3fd9e56',
+  // MUT-2689 (epic MUT-1840): serverEvents doc_request_batch_sent (clients, documents); no client sends it.
+  '2.302.0': '8f1f329c7f4f06f730bfe0542f1d34048a7d48207415a93781da2bec893e9f3e',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

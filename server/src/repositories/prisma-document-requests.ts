@@ -8,7 +8,7 @@ const FILE_KIND = 'REQUESTED_DOCUMENT' as const;
 const LIVE = { replacedAt: null, deletedAt: null } as const;
 const isUnique = (err: unknown) => err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
 
-const toRequest = (row: DocumentRequest): DocumentRequestRecord => ({ ...row, status: row.status as RequestStatus, snapshot: { ...EMPTY_SNAPSHOT, ...(row.snapshot as unknown as Partial<RequestSnapshot>) } });
+export const toRequest = (row: DocumentRequest): DocumentRequestRecord => ({ ...row, status: row.status as RequestStatus, snapshot: { ...EMPTY_SNAPSHOT, ...(row.snapshot as unknown as Partial<RequestSnapshot>) } });
 const toFile = (row: DocumentRequestFile): RequestFileRecord => ({ ...row, state: row.state as RequestFileState });
 const toEvent = (row: MakhzanEvent): MakhzanEventRecord => ({ ...row });
 const toAttachment = (row: Attachment): AttachmentRecord => row as unknown as AttachmentRecord;

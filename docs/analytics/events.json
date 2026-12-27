@@ -1,5 +1,5 @@
 {
-  "version": "2.301.0",
+  "version": "2.302.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -4154,6 +4154,14 @@
           ],
           "description": "Where the API runs (ADR-236)."
         }
+      }
+    },
+    "doc_request_batch_sent": {
+      "description": "MUT-2689 (epic MUT-1840, contract 2.302.0): an accountant's office sent one ask to many clients; `doc_request_sent` follows for each request made. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never a name, an email, a list's or a document's name, or an id.",
+      "properties": {
+        "clients": { "type": "integer", "description": "How many clients are in the batch, 1 to 200." },
+        "documents": { "type": "integer", "description": "How many documents each is asked for, 1 to 20." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
     "doc_request_completed": {

@@ -73,7 +73,11 @@ async function seedDocumentRequest(store: LedgerStore, org: string, user: string
   await store.documentRequests.storeFile({ id: file.id, tries: file.tries, filename: 'document.pdf', mimeType: 'application/pdf', sizeBytes: 9, storageKey: `org/${org}/document-requests/${file.id}`, generation: '1', at: at(3) });
   const pendingId = randomUUID();
   await store.documentRequests.start({ id: pendingId, organizationId: org, askingOrganizationId: org, byEmail: false, dueOn: null, createdByUserId: user, createdAt: at(1) });
-  return { id, makhzanId, items: [sent, waiting] as [string, string], fileId: file.id, pendingId };
+  // MUT-2689: its own list, and a batch it is the only client of.
+  const [listId, batchId] = [randomUUID(), randomUUID()];
+  await store.documentRequestBatches.createList({ id: listId, organizationId: org, name: MARK, documents: [], createdByUserId: user, createdAt: at(1), updatedAt: at(1) });
+  await store.documentRequestBatches.create({ id: batchId, organizationId: org, name: MARK, documents: [], dueOn: null, heldReason: null, createdByUserId: user, createdAt: at(1) }, [{ batchId, organizationId: org, position: 0, language: 'ar', state: 'NOT_SENT', reason: 'REFUSED', requestId: randomUUID(), userId: user }]);
+  return { id, makhzanId, items: [sent, waiting] as [string, string], fileId: file.id, pendingId, listId, batchId };
 }
 
 export async function seedPapers(store: LedgerStore, a: { org: string; user: string; customer: string; project: string; invoice: string; quote: string; receiptDoc: string; run: string; finding: string }) {

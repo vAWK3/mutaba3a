@@ -241,7 +241,7 @@ export const OPERATOR_ONLY: readonly Listed[] = [
   },
   {
     reason: 'The job runner: a job names its own organization.',
-    methods: ['backgroundJobs.enqueue', 'backgroundJobs.latest', 'backgroundJobs.find', 'backgroundJobs.claim', 'backgroundJobs.save', 'backgroundJobs.prune'],
+    methods: ['backgroundJobs.enqueue', 'backgroundJobs.latest', 'backgroundJobs.find', 'backgroundJobs.claim', 'backgroundJobs.save', 'backgroundJobs.prune', 'documentRequestBatches.nextWaiting', 'documentRequestBatches.settle', 'documentRequestBatches.hold'],
   },
   {
     reason: 'The retention worker: it erases a closed profile’s documents after their seven years.',

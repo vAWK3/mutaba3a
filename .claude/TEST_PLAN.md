@@ -1,3 +1,8 @@
+## MUT-2689 (2026-12-27): saved document lists and batches (ADR-802)
+- `routes-document-request-batches.test.ts`: lists (one name, 30, a removed type, another office); the check (each way of being reached, no address in the answer, asked already, a read-only client and a stranger); a batch asked once whatever dies half way, the month used up by a colleague, Makhzan down, access ended meanwhile, `askAgain`, the code only through `/link`, the batches a colleague may see.
+- Store contract, memory and Postgres. A locked business: `client-news.ts`' own rule.
+- Not covered: a real Makhzan; 200 clients against its email cap of 300 a day.
+
 ## MUT-2687 (2026-12-27): the client's side of document requests (ADR-801)
 - `routes-own-document-requests.test.ts`: who gets in (owner, co-owner, staff, the asking accountant, a stranger), two offices apart, an ended access, a personal profile, the link to sign never kept or logged, the signed copy; push once per change to every owner, nothing while the flag is off or for staff, the 24-hour reminder; bell, Home, Waiting for you.
 - A locked business is not told and not reached. Store contract, memory and Postgres: news once under two readings at once, the reminder's lock, the client's list.
