@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readStatement, rowKeyOf } from '../read.js';
 import { dateOrderOf, datesIn, moneyIn, resolveDate } from '../tokens.js';
-import { arabicBankStatement, cardStatement, cardWithBadRows, englishBankText, yearlessCardText } from './fixtures.js';
+import { Sheet, arabicBankStatement, cardStatement, cardWithBadRows, englishBankText, windowOf, yearlessCardText } from './fixtures.js';
 
 /** MUT-791: a statement read into its transactions (AC1), the rows it can't read returned with a reason (AC2). */
 describe('reading a card statement (MUT-791 AC1)', () => {
@@ -57,6 +57,39 @@ describe('reading a card statement (MUT-791 AC1)', () => {
     const fuel = window.lines.filter((l) => l.page === 2 && l.box[1] === 52);
     const missing = readStatement([{ ...window, lines: window.lines.filter((l) => !fuel.includes(l)) }]);
     expect(missing.checks.at(-1)).toMatchObject({ printedMinor: '47420', readMinor: '22420', matches: false });
+  });
+});
+
+describe('which card rows give money back (MUT-2565)', () => {
+  const card = (rows: [name: string, amount: string][]) => {
+    const sheet = new Sheet(1)
+      .row(['לתאריך 02/11/26 כרטיס המסתיים בספרות 1234', 300, 560])
+      .row(['תאריך', 520, 560], ['שם בית העסק', 330, 480], ['סכום החיוב', 100, 160])
+      .row(['ב₪', 100, 160]);
+    for (const [name, amount] of rows) sheet.row(['08/10/26', 520, 560], [name, 330, 480], [amount, 100, 160]);
+    return readStatement([windowOf(1, sheet)]).transactions.map((r) => [r.description, r.amountMinor]);
+  };
+
+  it('a purchase with "credit" in its name is money out', () => {
+    expect(card([['CHATGPT CREDIT', '20.00']])).toEqual([['CHATGPT CREDIT', '-2000']]);
+  });
+
+  it('a row named a refund, or printed negative, is money in', () => {
+    const names = ['זיכוי חנות', 'החזר חנות', 'REFUND SHOP', 'REVERSAL SHOP', 'استرداد متجر', 'استرجاع متجر', 'إرجاع متجر'];
+    expect(card(names.map((n) => [n, '20.00']))).toEqual(names.map((n) => [n, '2000']));
+    expect(card([['CHATGPT CREDIT', '-20.00']])).toEqual([['CHATGPT CREDIT', '2000']]);
+  });
+
+  it('a bank statement keeps the sign of its column, whatever the row is named', () => {
+    const sheet = new Sheet(1)
+      .row(['كشف حساب بتاريخ 30/11/2026', 300, 560])
+      .row(['رقم الحساب ****5678 العملة: دينار', 300, 560])
+      .row(['التاريخ', 500, 560], ['البيان', 300, 480], ['مدين', 220, 280], ['دائن', 140, 200], ['الرصيد', 40, 120])
+      .row(['الرصيد السابق', 300, 480], ['1,000.000', 40, 120])
+      .row(['03/11/2026', 500, 560], ['CHATGPT CREDIT', 300, 480], ['10.000', 220, 280], ['990.000', 40, 120])
+      .row(['04/11/2026', 500, 560], ['REFUND SHOP', 300, 480], ['10.000', 220, 280], ['980.000', 40, 120])
+      .row(['05/11/2026', 500, 560], ['CHATGPT CREDIT', 300, 480], ['10.000', 140, 200], ['990.000', 40, 120]);
+    expect(readStatement([windowOf(1, sheet)]).transactions.map((r) => r.amountMinor)).toEqual(['-10000', '-10000', '10000']);
   });
 });
 

@@ -1,3 +1,8 @@
+## 2026-12-27 - A card purchase with "credit" in its name is money out (MUT-2565)
+- Why: on a card statement "CHATGPT CREDIT" was read as money back, so it came in as income or a refund.
+- Changed: one list of refund words for the reader and the suggestions (`bank-statements/refund-words.ts`); bare "credit" left it, "استرجاع" and "reversal" now count in both. A printed minus is still money in; bank statements are unchanged.
+- Files: server/src/bank-statements/{refund-words,read,suggest}.ts and their tests.
+
 ## 2026-12-27 - Continue with Barmajiyat is back on the sign-in page (MUT-2697)
 - Why: the email-first card replaced the form that had the button, so nobody could connect an existing MTB3A account to Barmajiyat from the portal.
 - Changed: with `barmajiyatSignIn` open the email-first card shows "Continue with Barmajiyat" as its main button above the email (ADR-720); Email code, Passkey and Password stay under it. On the step for an address MTB3A doesn't know, "I already have an MTB3A account" is now first and the main button, and "Start with MTB3A" second (Basel). No server change, no new strings.

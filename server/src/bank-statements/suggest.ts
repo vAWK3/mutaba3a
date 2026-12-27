@@ -5,6 +5,7 @@ import { foldForMatch } from '../receipts/extract/normalize.js';
 import { MATCH_DATE_WINDOW_DAYS, MIN_VENDOR_KEY_FOR_PARTIAL, matchScore, rankMatches, type MatchReason, type MatchResult, type VendorMatch } from '../expenses/similarity.js';
 import type { ChequeState } from '../repositories/ports.js';
 import { FUZZY_SUGGESTION_FLOOR, scoreVendorName, vendorNameKey } from '../vendors/keys.js';
+import { REFUND_WORDS } from './refund-words.js';
 import type { StatementKind, StatementReading } from './types.js';
 
 /**
@@ -168,7 +169,7 @@ const OWN_TRANSFER = [
 ].map((w) => foldForMatch(w));
 
 /** MUT-2558: how a statement whose kind was not read says money back. Never read on a bank's: there a credit is any deposit. */
-const REFUND_WORDS = ['זיכוי', 'החזר', 'refund', 'credit', 'استرجاع', 'استرداد', 'ارجاع'].map((w) => foldForMatch(w));
+const MONEY_BACK = REFUND_WORDS.map((w) => foldForMatch(w));
 
 /** MUT-2558: a payment is looked for this many days either side of the row; a cheque in its own window. */
 export const PAYMENT_WINDOW_DAYS = 7;
@@ -398,7 +399,7 @@ function suggestRow(row: RowInput, kind: StatementKind, accountTail: string | nu
   }
 
   const fits = context.malafat ? [] : paymentFits(row, context);
-  const isCard = kind === 'card' || (kind === 'unknown' && wordsIn(row.description, REFUND_WORDS));
+  const isCard = kind === 'card' || (kind === 'unknown' && wordsIn(row.description, MONEY_BACK));
   const refund = refundedExpenses(row, isCard, context, taken);
   if (isCard || refund.one) {
     const payments = paymentMatches(fits);

@@ -146,11 +146,13 @@ describe('money in on a card statement is money back', () => {
     expect(first(card, { recorded: [paid('p1')] })).toMatchObject({ suggestion: { choice: 'EXPENSE', reason: 'refund' }, matches: [{ kind: 'payment', id: 'p1' }] });
   });
   it('a statement of unknown kind: only the words for a refund make it one; a bank’s credit is a deposit', () => {
-    for (const text of ['זיכוי חנות ספורט', 'CREDIT sport shop', 'استرجاع متجر']) {
+    for (const text of ['זיכוי חנות ספורט', 'REFUND sport shop', 'REVERSAL sport shop', 'استرجاع متجر', 'إرجاع متجر']) {
       expect(first(reading([tx(text, '50000')], { kind: 'unknown' }), {}).suggestion.reason).toBe('refund');
       expect(first(reading([tx(text, '50000')]), {}).suggestion.choice).toBe('INCOME');
     }
-    expect(first(reading([back], { kind: 'unknown' }), {}).suggestion.choice).toBe('INCOME');
+    for (const text of [back.description, 'CREDIT sport shop']) {
+      expect(first(reading([tx(text, '50000')], { kind: 'unknown' }), {}).suggestion.choice).toBe('INCOME');
+    }
   });
   it('on a bank statement a refund stays one, unless the row also names the client of a payment that fits', () => {
     const candidates = [expense('e1', { vendor: 'Cedar Studio' })];
