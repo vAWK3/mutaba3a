@@ -98,8 +98,8 @@ function Actions({ profile, customerId, customerName, currency, late, children }
   };
 
   return (
-    // The row itself opens something else: these buttons keep their taps.
-    <span className="hp-coll-actions" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+    // The row itself opens something else: these buttons keep their taps and keys. Escape goes on, to close the drawer below.
+    <span className="hp-coll-actions" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
       {line()}
       {action === 'send' && chase && (
         <Button type="button" size="sm" onClick={() => setSending(true)} data-testid="collect-send">

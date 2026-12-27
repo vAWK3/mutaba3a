@@ -187,7 +187,6 @@ test('Expenses shows Date and Due, and the bill lists all its dates', { tag: '@p
           .map((cell) => `${cell.className}: ${cell.textContent}`)));
       expect(cut).toEqual([]);
       await expectNoHorizontalOverflow(page, `portal.expenses-documents.dates at ${width}`);
-      await page.screenshot({ path: `/private/tmp/claude-501/s/792081760214/scratchpad/hp-xdoc-${width}.png` });
     });
   }
 });

@@ -190,10 +190,7 @@ test('Send from a To collect row opens a drawer that fills the window', { tag: '
       }).toEqual([0, height, width]);
       expect(await page.locator('.drawer-overlay').boundingBox()).toEqual({ x: 0, y: 0, width, height });
       expect(await drawer.evaluate((el) => el.parentElement === document.body)).toBe(true);
-      await page.screenshot({ path: `/private/tmp/claude-501/s/792081760214/scratchpad/drawer-${page.context().browser()!.browserType().name()}-${width}.png` });
       await page.keyboard.press('Escape');
-      console.log(`[qa] drawers still open after Escape: ${await drawer.count()}`);
-      if (await drawer.count()) await drawer.getByRole('button', { name: 'Close', exact: true }).click();
       await expect(drawer).toHaveCount(0);
     });
   }

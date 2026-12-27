@@ -94,6 +94,15 @@ describe('To collect with collections', () => {
     expect(drawer.closest('.hp-coll-actions')).toBeNull();
   });
 
+  it('Escape closes the step, with the focus inside it', async () => {
+    const { user } = portal();
+    await user.click((await screen.findAllByTestId('collect-send'))[0]!);
+    const drawer = await screen.findByRole('dialog');
+    await user.click(await within(drawer).findByRole('textbox'));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('opens the card, and puts the level back with a toast when the server refuses it', async () => {
     const { user, router } = portal({ level: () => fail(409, 'CONFLICT') });
     await router.navigate({ to: '.', search: { chase: `${C1}:ILS` } as never });

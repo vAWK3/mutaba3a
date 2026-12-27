@@ -171,7 +171,6 @@ test('Income shows Date and Due, and the document lists all its dates', { tag: '
           .map((cell) => `${cell.className}: ${cell.textContent}`)));
       expect(cut).toEqual([]);
       await expectNoHorizontalOverflow(page, `portal.income-documents.dates at ${width}`);
-      await page.screenshot({ path: `/private/tmp/claude-501/s/792081760214/scratchpad/hp-idoc-${width}.png` });
     });
   }
 });
