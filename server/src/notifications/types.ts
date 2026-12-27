@@ -22,6 +22,8 @@ export interface NotificationTarget {
   deleted?: boolean;
   /** MUT-2619: the payment a `money_received` row opens. */
   paymentId?: string;
+  /** MUT-2575: the month (YYYY-MM) of the client's Payroll a `payroll_hours_filed` row opens. */
+  month?: string;
 }
 
 /** MUT-2619: what a row's title says about money. The server picks the headline; a client only words and formats it. */
@@ -32,8 +34,6 @@ export interface NotificationMoney {
   currency: string | null;
   /** The supplier or who paid. */
   party: string | null;
-  /** MUT-2575: the month (YYYY-MM) of the client's Payroll a `payroll_hours_filed` row opens. */
-  month?: string;
 }
 
 export interface NotificationItem {

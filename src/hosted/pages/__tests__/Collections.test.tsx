@@ -86,6 +86,14 @@ describe('To collect with collections', () => {
     expect(api.calls.find((c) => c.method === 'POST' && c.url.pathname === `/v1/customers/${C1}/reminders`)!.body).toMatchObject({ stage: 'friendly', sequenceId: SEQUENCE });
   });
 
+  it('opens the step on the page itself: a fixed drawer inside the list would be sized by the list in older browsers', async () => {
+    const { user } = portal();
+    await user.click((await screen.findAllByTestId('collect-send'))[0]!);
+    const drawer = await screen.findByRole('dialog');
+    expect(screen.getAllByTestId('collect-send')[0]!.closest('.hp-coll-actions')).not.toBeNull();
+    expect(drawer.closest('.hp-coll-actions')).toBeNull();
+  });
+
   it('opens the card, and puts the level back with a toast when the server refuses it', async () => {
     const { user, router } = portal({ level: () => fail(409, 'CONFLICT') });
     await router.navigate({ to: '.', search: { chase: `${C1}:ILS` } as never });

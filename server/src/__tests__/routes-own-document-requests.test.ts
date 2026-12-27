@@ -104,6 +104,23 @@ describe('what an office asks, on the client’s side (MUT-2687)', () => {
     expect((await read(await mine(w))).requests[0].overdue).toBe(true);
   });
 
+  it('refuses the client’s accountant on every route, like the rest of the route matrix (MUT-559)', async () => {
+    const w = await world();
+    const id = randomUUID();
+    const headers = w.office.who.on(w.profileId);
+    const at = (path: string) => `/v1/document-requests${path}`;
+    const answers = [
+      await w.h.app.request(at(''), { headers }),
+      await w.h.app.request(at(`/${id}`), { headers }),
+      await w.h.app.request(at(`/${id}/documents/${randomUUID()}/signed-copy`), { headers }),
+      await w.h.app.request(at(`/${id}/sign-link`), json({}, headers)),
+    ];
+    for (const res of answers) {
+      expect(res.status).toBe(403);
+      expect((await read(res)).error.details.reason).toBe('ACCOUNTANT_READ_ONLY');
+    }
+  });
+
   it('is for owners and co-owners; staff, the asking accountant and strangers find nothing', async () => {
     const w = await world();
     const id = await ask(w);
