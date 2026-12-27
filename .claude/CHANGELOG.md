@@ -1,3 +1,8 @@
+## 2026-12-27 - Issue document: Skip (private sale) is not covered when the drawer opens (MUT-2594)
+- Why: the drawer focuses the client field by itself, and focus opened the suggestions over Skip.
+- Changed: `EntityTypeahead` takes `openOnFocus` (default true); the Issue drawer passes false while it focuses the field itself. A press, typing and Arrow Down still open the list; every other picker is unchanged.
+- Files: src/components/ui/EntityTypeahead.tsx, src/hosted/components/{ClientPicker,IssueDocumentDrawer}.tsx, their tests, qa/specs/portal/issuing.spec.ts.
+
 ## 2026-12-27 - Continue with Barmajiyat is back on the sign-in page (MUT-2697)
 - Why: the email-first card replaced the form that had the button, so nobody could connect an existing MTB3A account to Barmajiyat from the portal.
 - Changed: with `barmajiyatSignIn` open the email-first card shows "Continue with Barmajiyat" as its main button above the email (ADR-720); Email code, Passkey and Password stay under it. On the step for an address MTB3A doesn't know, "I already have an MTB3A account" is now first and the main button, and "Start with MTB3A" second (Basel). No server change, no new strings.

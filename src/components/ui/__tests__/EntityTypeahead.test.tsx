@@ -45,6 +45,24 @@ function ControlledInForm({ onSelect }: { onSelect: (option: TypeaheadOption) =>
 
 describe('EntityTypeahead', () => {
   describe('rendering', () => {
+    it('with openOnFocus false, focus alone keeps the list closed; a press, typing and Arrow Down open it (MUT-2594)', async () => {
+      const user = userEvent.setup();
+      renderTypeahead({ openOnFocus: false });
+      const input = screen.getByRole('combobox');
+      fireEvent.focus(input);
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
+      fireEvent.keyDown(input, { key: 'Escape' });
+      await user.click(input);
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
+      fireEvent.keyDown(input, { key: 'Escape' });
+      fireEvent.change(input, { target: { value: 'Ac' } });
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
+    });
+
     it('keeps focus on the input after a mouse pick, and a click opens the list again (MUT-874)', async () => {
       const user = userEvent.setup();
       renderTypeahead();

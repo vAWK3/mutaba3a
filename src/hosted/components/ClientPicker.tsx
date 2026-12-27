@@ -42,6 +42,8 @@ export interface ClientPickerProps {
   initialText?: string;
   /** MUT-1956: told when the person types, so a caller can say whether the search had input (analytics only, never the text). */
   onTyped?: (hasText: boolean) => void;
+  /** MUT-2594: see EntityTypeahead. */
+  openOnFocus?: boolean;
 }
 
 const NEW_OPTION_ID = 'new';
@@ -50,7 +52,7 @@ function stopBubble(event: { stopPropagation: () => void }) {
   event.stopPropagation();
 }
 
-export function ClientPicker({ profileId, value, onChange, placeholder, disabled, id, canCreate: canCreateProp = false, flashSignal, onCreatingChange, onCreateDeferred, initialText = '', onTyped }: ClientPickerProps) {
+export function ClientPicker({ profileId, value, onChange, placeholder, disabled, id, canCreate: canCreateProp = false, flashSignal, onCreatingChange, onCreateDeferred, initialText = '', onTyped, openOnFocus }: ClientPickerProps) {
   const canCreate = canCreateProp || onCreateDeferred !== undefined;
   const t = useT();
   const { data: customers } = useCustomerDirectory(profileId);
@@ -139,6 +141,7 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
       id={id}
       flashSignal={flashSignal}
       maxLength={NAME_MAX_LENGTH}
+      openOnFocus={openOnFocus}
     />
     {adding !== null && (
       // The drawer renders on the body: inside the host's <form> it would be a nested form, and its save navigated the page
