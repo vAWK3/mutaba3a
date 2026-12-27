@@ -78,16 +78,15 @@ features:
       - The drawer says "From bill · vendor" and that it changes only by reversing the payment; no Save, no Delete
       - Open bill opens that bill's drawer
   - id: overdue-marked
-    title: An overdue bill is marked and sits in its aging bucket
+    title: A late bill is marked Late among the bills to pay
     tier: secondary
     tickets: [MUT-309]
     steps:
-      - Open Bills with one bill 10 days late and one due in 3 days
-      - Filter to Late
+      - Open the old Bills address with one bill 10 days late and one due in 3 days
+      - Read the two rows
     expect:
-      - The late bill reads "10 days late", the other "Due in 3 days"
-      - The aging row puts ₪1,170.00 in 1–30 days
-      - Late lists only the late bill
+      - Expenses opens on To pay with both bills and ₪2,340.00 to pay
+      - The late bill reads Late, the other To pay, each with its due date
   - id: we-owe
     title: Owed shows Owed to us and We owe side by side, per currency, never summed
     tier: secondary

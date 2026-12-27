@@ -170,20 +170,21 @@ test('An overdue bill is marked and sits in its aging bucket', { tag: '@portal.b
   const soon = stubBill(2, TODAY, { dueIn: 3 });
   const api = new FakeApi({ profiles: [FIRM], bills: [late, soon] });
 
+  // MUT-2539: bills and expenses are one list, so the old Bills address opens Expenses on To pay (no aging row, no Late filter)
   await step('Open Bills with one bill 10 days late and one due in 3 days', async () => {
     await api.open(page, BILLS);
-    const table = page.getByRole('table', { name: 'Bills' });
-    await expect(table.getByRole('row').filter({ hasText: 'Jerusalem Power Co.' })).toContainText('10 days late');
-    await expect(table.getByRole('row').filter({ hasText: 'Al-Quds Office Supplies' })).toContainText('Due in 3 days');
-    await expect(page.getByRole('group', { name: 'Aging · ILS' })).toContainText('₪1,170.00');
-    await expect(page.getByRole('group', { name: 'We owe · ILS' })).toContainText('₪2,340.00');
+    await expect(toPayTab(page)).toHaveAttribute('aria-selected', 'true');
+    await expect(rowsOf(page, 'bill')).toHaveCount(2);
+    await expect(page.getByTestId('expenses-totals')).toContainText(/₪2,340\.00\s*to pay/);
   });
 
-  await step('Filter to Late', async () => {
-    await page.getByRole('tab', { name: 'Late' }).click();
-    const rows = page.getByRole('table', { name: 'Bills' }).getByRole('row');
-    await expect(rows.filter({ hasText: 'Jerusalem Power Co.' })).toHaveCount(1);
-    await expect(rows.filter({ hasText: 'Al-Quds Office Supplies' })).toHaveCount(0);
+  await step('The late bill reads Late, the other To pay, each with its due date', async () => {
+    const lateRow = rowsOf(page, 'bill').filter({ hasText: 'Jerusalem Power Co.' });
+    const soonRow = rowsOf(page, 'bill').filter({ hasText: 'Al-Quds Office Supplies' });
+    await expect(lateRow.locator('.hp-xdoc-statecell')).toHaveText('Late');
+    await expect(soonRow.locator('.hp-xdoc-statecell')).toHaveText('To pay');
+    await expect(lateRow.locator('.hp-xdoc-due')).not.toBeEmpty();
+    await expect(soonRow.locator('.hp-xdoc-due')).not.toBeEmpty();
   });
 });
 
