@@ -134,7 +134,7 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
       path: '/v1/clients/waiting',
       tags: ['Waiting for you'],
       summary: 'Everything waiting for you across your client books (MUT-2542)',
-      description: `For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its \`client\`. Empty for a person with neither. 404 while accountant access is off. \`Cache-Control: private, no-store\`. ${SINCE}`,
+      description: `For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its \`client\`. Empty for a person with neither. MUT-2575 (since 1.644.0-mut2576): \`payroll_hours\`, one row per client and month of hours an HR app filed, while an employee in it has no payslip or one older than the hours; \`opens\` is \`PAYROLL_MONTH\` with the month (YYYY-MM) as \`id\`, \`count\` the employees. Left out for anyone who may not read those hours. 404 while accountant access is off. \`Cache-Control: private, no-store\`. ${SINCE}`,
       security: [{ session: [] }, { deviceSession: [] }],
       responses: { 200: { description: 'What waits', content: { 'application/json': { schema: WaitingSchema } } }, 404: errorResponse('Accountant access is off on this server') },
     }),
@@ -167,6 +167,7 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
           }),
           conversationBooks,
           payrollClients,
+          hoursDesk: c.get('payrollHoursDesk'),
           vatViews: () => (views ??= store.vatPeriods.viewsOf(ids)),
           on: {
             conversations,

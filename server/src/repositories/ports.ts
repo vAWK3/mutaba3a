@@ -13718,7 +13718,7 @@ export interface CustomerReminderLogRecord {
 // ---- MUT-2083 (epic MUT-2041, ADR-631): the bell's own rows --------------------------------------------------------
 
 /** The server pushes the bell lists as reminders (ADR-531); an accountant's request is its own source. */
-export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided', 'member_joined', 'period_taken', 'invoices_arrived'] as const;
+export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided', 'member_joined', 'period_taken', 'invoices_arrived', 'payroll_hours_filed'] as const;
 export type NotificationReminderKind = (typeof NOTIFICATION_REMINDER_KINDS)[number];
 
 export interface NotificationEventRecord {
@@ -13742,9 +13742,9 @@ export interface NotificationEventRecord {
 export interface NotificationRepository {
   /**
    * Stores the event unless the person already has its key (a re-run lands once). MUT-2525: with `replace`, the stored row
-   * takes this `subjectRef` and reads unread again, keeping its `createdAt`.
+   * takes this `subjectRef` and reads unread again, keeping its `createdAt`. True when it was not stored before.
    */
-  record(input: { userId: string; profileId: string | null; kind: NotificationReminderKind; eventKey: string; subjectRef: string | null; at: Date; replace?: boolean }): Promise<void>;
+  record(input: { userId: string; profileId: string | null; kind: NotificationReminderKind; eventKey: string; subjectRef: string | null; at: Date; replace?: boolean }): Promise<boolean>;
   /** The person's reminder events with `createdAt` after `since`, newest first, at most `limit`. */
   recentOf(userId: string, since: Date, limit: number): Promise<NotificationEventRecord[]>;
   /** Whether the person has a reminder event after `since` that is not read. */

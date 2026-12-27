@@ -599,6 +599,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.302.0': '8f1f329c7f4f06f730bfe0542f1d34048a7d48207415a93781da2bec893e9f3e',
   // MUT-2688 (epic MUT-1840): serverEvents signature_request_sent, _signed and _declined (source_app); no client sends them.
   '2.303.0': '5989e430de44314faacc2d8b836621519afe1111edf89f696d86ba3fc6d01f7f',
+  // MUT-2575 (epic MUT-1747): serverEvents payroll_hours_notice_sent {channel}; moment_shown and moment_answered gain push_payroll_hours_filed, notification_opened payroll_hours_filed. MUT-2576: payroll_hours_viewed {employees band} and payroll_hours_employee_opened (portal), payroll_payslip_uploaded gains after_hours. The phone's fixture follows in its ticket.
+  '2.304.0': '18f6d20ac15724d289065200bc62e29e1783356c7f6ee2cc4de79f67b4550c87',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1274,6 +1276,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       payroll_payslip_read: ['portal', 'ios', 'android'],
       payroll_salary_expense_confirmed: ['portal', 'ios', 'android'],
       payroll_payslip_ask_opened: ['portal', 'ios', 'android'],
+      // MUT-2576: the accountant's month of hours in Payroll.
+      payroll_hours_viewed: ['portal'],
+      payroll_hours_employee_opened: ['portal'],
       payroll_bulk_confirmed: ['portal'],
       payroll_payslip_shared: ['ios', 'android'],
       statement_confirm_undone: ['portal', 'ios', 'android'],

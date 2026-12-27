@@ -37,10 +37,13 @@ import type { PushChannel } from './presentation.js';
  * MUT-1563: `document_inquiry` = the accountant asks about one record, or replies there (`vars.reply`), to the owner: the
  * office's name as the title and the record's kind with its date or number (`names`), `vars.count` questions as one; never an
  * amount, the supplier or the text. `data`: `threadId`, `profileId`, `subjectType`, `subjectId`, `count`.
+ * MUT-2575: `payroll_hours_filed` = a client's month of hours arrived from their HR app, to the accountant: the client's name
+ * (`names.client`, ADR-548) and the month (`vars.year`, `vars.month`); never an employee, a figure or that something changed.
+ * `data`: `profileId`, `month` (YYYY-MM).
  * MUT-1391: `claude_review` = what the person's own agent sent waits for them, unopened for 15 minutes: how many lines
  * (`vars.count`), never a vendor or an amount. `data`: `reviewId`, `profileId`, `route` (To review with the item open).
  */
-export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'document_inquiry' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'tax_details_reminder' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'collections_due' | 'claude_review' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken' | 'invoices_arrived' | 'document_request' | 'document_sent_back' | 'test';
+export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'document_inquiry' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'tax_details_reminder' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'collections_due' | 'claude_review' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken' | 'invoices_arrived' | 'document_request' | 'document_sent_back' | 'payroll_hours_filed' | 'test';
 
 
 /**

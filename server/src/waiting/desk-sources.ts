@@ -4,6 +4,7 @@ import { OPEN_ALLOCATION_HOLD_STATUSES, type LedgerStore, type VatClientView, ty
 import { customerView } from '../routes/accountant-customers.js';
 import { ACCOUNTANT_REVIEWS_FORM_101 } from '../payroll/form101/review.js';
 import { vatPackFor } from '../vat-periods/pack.js';
+import type { HoursDesk } from '../payroll/hours/desk.js';
 import type { ConversationKind } from '../support/records.js';
 import { form101Items } from './form-101.js';
 import { found, item, WAITING_ITEMS, WAITING_READ, type WaitingItem, type WaitingSource } from './types.js';
@@ -27,6 +28,8 @@ export interface DeskWaitingContext {
   /** MUT-2574: of `clients`, the ones whose payroll they open (payroll/access.ts). */
   payrollClients: readonly string[];
   vatViews(): Promise<Map<string, VatClientView>>;
+  /** MUT-2575 (PAYROLL_HOURS): the filed months that wait for payslips, by the readers' rule; null while it is off. */
+  hoursDesk: Pick<HoursDesk, 'waiting'> | null;
   on: {
     conversations: boolean;
     conversationKinds: readonly ConversationKind[];
@@ -168,4 +171,15 @@ const clientInvite: WaitingSource<Ctx> = {
   },
 };
 
-export const DESK_WAITING_SOURCES: readonly WaitingSource<Ctx>[] = [form101, holds, conversations, vatReady, vatMissing, clientInvite];
+/** A month of hours an HR app filed, until every employee in it has a payslip newer than their hours. Employees are counted, never named. */
+const payrollHours: WaitingSource<Ctx> = {
+  id: 'payroll_hours',
+  filter: 'DOCUMENTS',
+  open: (ctx) => ctx.hoursDesk !== null && businessIds(ctx).length > 0,
+  async find(ctx) {
+    const months = await ctx.hoursDesk!.waiting(ctx.userId, businessIds(ctx));
+    return found(months.map((m) => item({ id: `payroll_hours:${m.profileId}:${m.month}`, action: 'OPEN', opens: { kind: 'PAYROLL_MONTH', id: m.month }, at: m.since.toISOString(), count: m.employees, client: clientOf(ctx, m.profileId) })));
+  },
+};
+
+export const DESK_WAITING_SOURCES: readonly WaitingSource<Ctx>[] = [form101, holds, payrollHours, conversations, vatReady, vatMissing, clientInvite];

@@ -513,10 +513,13 @@ describe('STORE_ACCESS', () => {
       'payroll.purgeEmployee',
       // MUT-2431: filed hours are read and written beneath the guard only, by payroll/hours/.
       'payrollHours.file',
+      'payrollHours.filedTo',
       'payrollHours.list',
+      'payrollHours.recordView',
       'payrollHours.sealedFor',
       'payrollHours.tell',
       'payrollHours.untold',
+      'payrollHours.waiting',
       // MUT-950: the operator's plan-limit change (PUT /admin/v1/plan-limits).
       'planLimits.apply',
       // MUT-763: the operator's approval of an accountant, the origin of a provisioned account and its setup link (create and approvalOf are class `provision`).

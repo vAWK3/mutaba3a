@@ -1,3 +1,4 @@
+import { pluralKey } from '../../../lib/i18n/plural';
 import type { Language } from '../../../lib/i18n/types';
 import type { Currency } from '../../api/client';
 import type { WaitingItem, WaitingSource } from '../../data/waitingQueries';
@@ -32,6 +33,7 @@ export const SOURCE_TITLE: Record<WaitingSource, string> = {
   quote_changes_asked: 'hosted.waiting.source.quote_changes_asked',
   quote_accepted: 'hosted.waiting.source.quote_accepted',
   allocation_hold: 'hosted.clientBooks.holds.title',
+  payroll_hours: 'hosted.waiting.source.payroll_hours',
   needs_receipt: 'hosted.statements.needs.title',
   month_not_closed: 'hosted.close.tab',
   bill: 'hosted.bills.home.title',
@@ -78,6 +80,11 @@ export function titleOf(source: WaitingSource, item: WaitingItem, t: T, language
 export function factsOf(source: WaitingSource, item: WaitingItem, t: T, language: Language): string[] {
   const facts: Array<string | null> = [];
   if (item.client && source !== 'conversation' && item.party) facts.push(isolate(item.party));
+  // MUT-2576: a month of hours says which month and for how many, in place of the day it arrived
+  if (source === 'payroll_hours') {
+    const count = item.count ?? 1;
+    return [t(`hosted.waiting.hoursLine.${pluralKey(language, count)}`, { month: formatMonth(item.opens.id, language), count })];
+  }
   if (source === 'form_101') facts.push(item.opens.params?.taxYear ?? null);
   if (item.client && item.period) facts.push(vatPeriodWords(item.period, language));
   if (item.number) facts.push(t('hosted.deliveryNote.numberMeta', { n: isolate(item.number) }));

@@ -1,5 +1,6 @@
 import { FakeMakhzan, HOOK_SECRET } from './helpers/makhzan.js';
 import { IdNumberVault } from '../payroll/id-number.js';
+import { HoursSealer } from '../payroll/hours/figures.js';
 import { profileIdVault } from '../pii/sealed-id.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import pino from 'pino';
@@ -563,6 +564,7 @@ const ACCOUNTANT_OPERATIONS = [
   'DELETE /v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/invitations',
   // MUT-1903: the review, the archive and the queue.
   'GET /v1/clients/{profileId}/payroll/form-101/queue',
+  'GET /v1/clients/{profileId}/payroll/hours',
   'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/form-101',
   'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}',
   'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/attachments/{attachmentId}/download',
@@ -1189,6 +1191,7 @@ beforeAll(async () => {
     accountantRequests: true,
     // MUT-992: and payroll (PAYROLL), whose routes otherwise answer 404 first.
     payroll: { vault: new IdNumberVault('route-security-payroll-key-32-characters!', 'route-security-pepper-32-characters-long'), form101: true },
+    payrollHours: { sealer: new HoursSealer('route-security-payroll-key-32-characters!') },
     // MUT-1406: and the tax identity (CLIENT_IDENTITY), whose routes otherwise answer 404 first.
     clientIdentity: { vault: profileIdVault('route-security-profile-key-32-characters!', 'route-security-pepper-32-characters-long') },
     accountantOffice: true,

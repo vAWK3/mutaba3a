@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { IsoDate } from '../dates.js';
-import { decideHours, type FiledHours, type PayrollHoursRepository } from '../payroll/hours/records.js';
+import { decideHours, type FiledHours, type HoursWaitingRecord, type PayrollHoursRepository } from '../payroll/hours/records.js';
 import { eventOf, standingOf, stateOf, type HoursEventType, type HoursStanding, type PayslipScan } from '../payroll/hours/state.js';
 import type { AuditEventInput, EmployeeRecord, IntegrationProvider } from './ports.js';
 
@@ -26,6 +26,7 @@ export interface PayrollHoursSources {
   grantActive(grantId: string, organizationId: string): boolean;
   connected(organizationId: string, provider: IntegrationProvider): boolean;
   audit(rows: readonly AuditEventInput[], at: Date): void;
+  auditRows(organizationId: string): ReadonlyArray<AuditEventInput & { createdAt: Date }>;
   record(event: { organizationId: string; type: HoursEventType; version: number; entityId: string; provider: IntegrationProvider; at: Date }): void;
 }
 
@@ -38,6 +39,10 @@ export function memoryPayrollHours(sources: PayrollHoursSources): { repository: 
   const live = (r: FilingRow) => sources.employee(r.employeeId)?.deletedAt === null;
   const byEmployee = (a: { employeeId: string }, b: { employeeId: string }) => (a.employeeId < b.employeeId ? -1 : 1);
   const nowOf = (r: FilingRow, scanning: boolean) => standingOf(sources.livePayslip(r.organizationId, r.employeeId, r.month, scanning), r.payslipId);
+  const payslipAt = (r: FilingRow, scanning: boolean) => {
+    const slip = sources.livePayslip(r.organizationId, r.employeeId, r.month, scanning);
+    return slip && slip.scan !== 'failed' ? sources.payslipFiledAt(slip.id) : null;
+  };
   const eventFor = (r: FilingRow, scanning: boolean) => (live(r) && sources.connected(r.organizationId, r.provider) ? eventOf(r, nowOf(r, scanning)) : null);
 
   const repository: PayrollHoursRepository = {
@@ -86,11 +91,31 @@ export function memoryPayrollHours(sources: PayrollHoursSources): { repository: 
       return true;
     },
 
-    sealedFor: async (organizationId, month, grantId) =>
+    sealedFor: async (organizationId, month, grantId, scanning) =>
       [...rows.values()]
         .filter((r) => r.organizationId === organizationId && r.month === month && r.grantId === grantId && live(r))
         .sort(byEmployee)
-        .map(({ id, employeeId, version, figuresAt, figuresSealed }) => ({ id, employeeId, version, figuresAt, figuresSealed })),
+        .map((r) => ({ id: r.id, employeeId: r.employeeId, version: r.version, figuresAt: r.figuresAt, figuresSealed: r.figuresSealed, payslipAt: payslipAt(r, scanning) })),
+
+    filedTo: async (organizationId, month) => [...new Set([...rows.values()].filter((r) => r.organizationId === organizationId && r.month === month && live(r)).map((r) => r.grantId))].sort(),
+
+    waiting: async ({ organizationIds, scanning }) => {
+      const groups = new Map<string, HoursWaitingRecord>();
+      for (const r of rows.values()) {
+        const slip = organizationIds.includes(r.organizationId) && live(r) ? payslipAt(r, scanning) : r.figuresAt;
+        if (slip !== null && slip >= r.figuresAt) continue;
+        const key = `${r.organizationId}:${r.month}:${r.grantId}`;
+        const known = groups.get(key);
+        groups.set(key, { organizationId: r.organizationId, month: r.month, grantId: r.grantId, employees: (known?.employees ?? 0) + 1, since: known && known.since < r.figuresAt ? known.since : r.figuresAt });
+      }
+      return [...groups.values()].sort((a, b) => a.since.getTime() - b.since.getTime() || a.month.localeCompare(b.month) || a.grantId.localeCompare(b.grantId));
+    },
+
+    recordView: async ({ organizationId, month, userId, dayStart, at, audit }) => {
+      const seen = sources.auditRows(organizationId).some((e) => e.entityType === audit.entityType && e.action === audit.action && e.actorId === userId && (e.metadata as { month?: string } | null | undefined)?.month === month && e.createdAt >= dayStart);
+      if (!seen) sources.audit([audit], at);
+      return !seen;
+    },
   };
 
   const drop = (gone: (r: FilingRow) => boolean) => {

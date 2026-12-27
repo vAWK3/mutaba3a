@@ -29,6 +29,9 @@ const targetOf = (kind: Exclude<NonNullable<NotificationItem['reminderKind']>, '
     // MUT-1515: the Budget page (the subject is who prepared it).
     case 'budget_ready':
       return { type: 'budget', ...profile };
+    // MUT-2575: that month of the client's Payroll. A type of its own, so a phone that doesn't know it leaves the row out.
+    case 'payroll_hours_filed':
+      return { type: 'payroll', ...profile, ...(periodKey ? { month: periodKey } : {}) };
     // MUT-2528: the business's people.
     case 'member_joined':
       return { type: 'people', ...profile };
@@ -80,6 +83,15 @@ async function waitingBudget(ctx: NotificationContext, profileId: string, eventK
   return { preparedBy: member ? ((await ctx.store.users.getById(budget.preparedByUserId))?.displayName ?? null) : await officeNameFor(ctx.store, profileId, budget.preparedByUserId) };
 }
 
+/**
+ * MUT-2575: the client's name, only while the person may still open that month: not after their access ended, nor once they
+ * joined the business. An office's staff hold no access of their own, so the rule is asked here and not `profileNameFor`.
+ */
+async function hoursClientName(ctx: NotificationContext, r: NotificationEventRecord): Promise<string | null> {
+  if (!r.profileId || !r.subjectRef || !(await ctx.hoursDesk?.opens(ctx.userId, r.profileId, r.subjectRef))) return null;
+  return (await ctx.store.organizations.getById(r.profileId))?.name ?? null;
+}
+
 type ApprovalRow = Pick<NotificationItem, 'count' | 'decision' | 'target' | 'money'>;
 
 /** MUT-2525: what still waits for this person's approval here: a queue row with nothing behind it is left out. */
@@ -113,7 +125,7 @@ const RECEIPT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 /** The person's stored events this client can word. */
 async function ownRows(ctx: NotificationContext): Promise<NotificationEventRecord[]> {
   const all = await ctx.store.notifications.recentOf(ctx.userId, windowStart(ctx.now), NOTIFICATION_LIMIT);
-  return all.filter((r) => (ctx.approvalNotices || (r.kind !== 'approvals_waiting' && r.kind !== 'expense_decided')) && (ctx.joinNotices || r.kind !== 'member_joined') && (ctx.takenNotices || r.kind !== 'period_taken') && (ctx.invoiceNotices || r.kind !== 'invoices_arrived'));
+  return all.filter((r) => (ctx.approvalNotices || (r.kind !== 'approvals_waiting' && r.kind !== 'expense_decided')) && (ctx.joinNotices || r.kind !== 'member_joined') && (ctx.takenNotices || r.kind !== 'period_taken') && (ctx.invoiceNotices || r.kind !== 'invoices_arrived') && (ctx.hoursNotices || r.kind !== 'payroll_hours_filed'));
 }
 
 const receiptsOf = async (ctx: NotificationContext, rows: readonly NotificationEventRecord[]): Promise<Map<string, BellReceipt>> =>
@@ -160,7 +172,7 @@ export async function reminderItems(ctx: NotificationContext, options: { money: 
       // A receipt id with no receipt behind it is one that is gone.
       const gone = row.kind === 'receipts_ready' && !receipt && RECEIPT_ID.test(row.eventKey);
       const r = found ? { ...row, profileId: found.profileId } : row;
-      const profileName = r.profileId ? await nameOf(r.profileId) : null;
+      const profileName = r.kind === 'payroll_hours_filed' ? await hoursClientName(ctx, r) : r.profileId ? await nameOf(r.profileId) : null;
       if (r.profileId && profileName === null) return null;
       const base = { id: `reminder:${r.id}`, kind: 'reminder' as const, reminderKind: r.kind, profileId: r.profileId, profileName, at: r.createdAt.toISOString(), read: group.every((g) => g.readAt !== null) };
       if (r.kind === 'approvals_waiting' || r.kind === 'expense_decided') {

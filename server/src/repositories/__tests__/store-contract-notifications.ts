@@ -20,8 +20,8 @@ export function describeNotificationsStoreContract(name: string, makeStore: () =
     it('record is once per (person, key); recentOf is newest first, windowed and capped; no request receipts in it', async () => {
       const store = await makeStore();
       const user = await person(store);
-      await store.notifications.record({ userId: user.id, profileId: profile, kind: 'period_ready', eventKey: 'a', subjectRef: '2026-10', at: at(1) });
-      await store.notifications.record({ userId: user.id, profileId: profile, kind: 'period_ready', eventKey: 'a', subjectRef: '2026-11', at: at(9) });
+      expect(await store.notifications.record({ userId: user.id, profileId: profile, kind: 'period_ready', eventKey: 'a', subjectRef: '2026-10', at: at(1) })).toBe(true);
+      expect(await store.notifications.record({ userId: user.id, profileId: profile, kind: 'period_ready', eventKey: 'a', subjectRef: '2026-11', at: at(9) })).toBe(false);
       await store.notifications.record({ userId: user.id, profileId: null, kind: 'receipts_ready', eventKey: 'b', subjectRef: null, at: at(3) });
       await store.notifications.record({ userId: user.id, profileId: null, kind: 'receipts_asked', eventKey: 'old', subjectRef: null, at: at(-30) });
       await store.notifications.markRequestRead({ userId: user.id, requestKey: 'request:r1:1', at: at(4) });

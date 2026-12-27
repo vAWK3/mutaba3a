@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { DateInput } from '../../../components/ui/DateInput';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
@@ -8,13 +8,16 @@ import { trackPortal } from '../../analytics/portalAnalytics';
 import { Drawer, ReadOnlyFields } from '../../components/Drawer';
 import { Skeleton, Unreachable } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
-import { useCreateEmployee, useEmployee, useUpdateEmployee } from '../../data/payrollQueries';
+import { useCreateEmployee, useEmployee, usePayslips, useUpdateEmployee } from '../../data/payrollQueries';
 import { useMe } from '../../session/me';
 import { EmployeeDocuments } from './EmployeeDocuments';
 import { Form101Part } from './Form101Part';
 import { FORM_101_FEATURE } from './form101Rules';
 import { EmployeePayslips } from './EmployeePayslips';
-import { EMPTY_DRAFT, createBodyOf, draftOf, draftProblems, employeeErrorOf, fullName, updateBodyOf, type EmployeeDraft, type EmployeeFormError } from './employeeRules';
+import { EmployeeHours } from './EmployeeHours';
+import type { AfterHours, HoursItem } from './hoursRules';
+import { isolate } from '../sharing/sharingRules';
+import { EMPTY_DRAFT, createBodyOf, draftOf, draftProblems, employeeErrorOf, fullName, monthLabel, updateBodyOf, type EmployeeDraft, type EmployeeFormError } from './employeeRules';
 
 /**
  * MUT-995 (epic MUT-989, Basel's pick A, 2026-12-03): one employee in a drawer over the list, in three parts:
@@ -23,7 +26,16 @@ import { EMPTY_DRAFT, createBodyOf, draftOf, draftProblems, employeeErrorOf, ful
  * payslip filing (`canFile`). Nothing here reaches a log, a toast or an analytics event with a name or an ID number.
  */
 
-export type EmployeePart = 'documents' | 'payslips' | 'details' | 'form101';
+export type EmployeePart = 'hours' | 'documents' | 'payslips' | 'details' | 'form101';
+
+/** MUT-2576: the Payroll month the accountant opened the drawer from, and its hours where they are filed. */
+export interface DrawerPeriod {
+  month: string;
+  item: HoursItem | undefined;
+  pending: boolean;
+  /** What a payslip for `month` answers; absent where the hours aren't read. */
+  afterHours: AfterHours | undefined;
+}
 
 export interface EmployeeDrawerProps {
   door: PayrollDoor;
@@ -38,6 +50,7 @@ export interface EmployeeDrawerProps {
   authorOf?: (userId: string | null) => string | null;
   /** MUT-1905: a version of the employee's Form 101 opened for review (the page holds the review drawer). */
   onReview?: (employeeId: string, versionId: string) => void;
+  period?: DrawerPeriod;
   onClose: () => void;
   onOpen: (employeeId: string) => void;
 }
@@ -98,19 +111,32 @@ function NewEmployee({ door, writable = true, onClose, onOpen }: EmployeeDrawerP
   );
 }
 
-function ExistingEmployee({ door, employeeId, actor, writable = true, canFile = false, authorOf, onReview, onClose }: EmployeeDrawerProps & { title: string }) {
-  const { t } = useLanguage();
+function ExistingEmployee({ door, employeeId, actor, writable = true, canFile = false, authorOf, onReview, period, onClose }: EmployeeDrawerProps & { title: string }) {
+  const { t, language } = useLanguage();
   const query = useEmployee(door, employeeId);
-  const [part, setPart] = useState<EmployeePart>('documents');
+  // Until a part is picked: the month's hours where there are some, else Documents
+  const [chosen, setPart] = useState<EmployeePart | null>(null);
+  const hours = period?.item;
+  const part: EmployeePart = chosen === 'hours' && !hours ? 'documents' : (chosen ?? (hours ? 'hours' : 'documents'));
   const form101On = Boolean(useMe().user.features?.includes(FORM_101_FEATURE));
   const employee = query.data;
-  const title = employee ? fullName(employee) : t('hosted.employees.title');
+  const payslips = usePayslips(door, employeeId, Boolean(hours));
+  const name = employee ? fullName(employee) : t('hosted.employees.title');
+  // The month is part of what the drawer shows: beside the name in its header
+  const title = period ? `${isolate(name)} · ${monthLabel(period.month, language)}` : name;
+  const opened = useRef(false);
+  const showsHours = part === 'hours' && Boolean(employee);
+  useEffect(() => {
+    if (!showsHours || opened.current) return;
+    opened.current = true;
+    void trackPortal('payroll_hours_employee_opened', {});
+  }, [showsHours]);
 
   return (
     <Drawer title={title} onClose={onClose} closeLabel={t('hosted.employees.close')} readOnly={!writable && part === 'details'}>
       {query.isError ? (
         <Unreachable onRetry={() => void query.refetch()} />
-      ) : !employee ? (
+      ) : !employee || period?.pending ? (
         <Skeleton />
       ) : (
         <>
@@ -120,6 +146,7 @@ function ExistingEmployee({ door, employeeId, actor, writable = true, canFile = 
               value={part}
               onChange={setPart}
               options={[
+                ...(hours ? [{ value: 'hours' as const, label: t('hosted.employees.hours.part') }] : []),
                 { value: 'documents', label: t('hosted.employees.parts.documents') },
                 { value: 'payslips', label: t('hosted.employees.parts.payslips') },
                 ...(form101On ? [{ value: 'form101' as const, label: t('hosted.employees.form101.partTab') }] : []),
@@ -127,8 +154,9 @@ function ExistingEmployee({ door, employeeId, actor, writable = true, canFile = 
               ]}
             />
           </div>
+          {part === 'hours' && hours && period && <EmployeeHours door={door} employee={employee} month={period.month} item={hours} hasPayslip={payslips.data?.items.some((p) => p.month === period.month) ?? true} />}
           {part === 'documents' && <EmployeeDocuments door={door} employee={employee} actor={actor} writable={writable} authorOf={authorOf} />}
-          {part === 'payslips' && <EmployeePayslips door={door} employee={employee} canFile={canFile} />}
+          {part === 'payslips' && <EmployeePayslips door={door} employee={employee} canFile={canFile} period={period} />}
           {part === 'form101' && <Form101Part door={door} employee={employee} writable={writable} onReview={(versionId) => onReview?.(employee.id, versionId)} />}
           {part === 'details' && <EmployeeDetails door={door} employee={employee} writable={writable} />}
         </>

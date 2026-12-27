@@ -78,6 +78,15 @@ describe('the accountant took a period (MUT-2519)', () => {
   });
 });
 
+describe('a client’s month of hours arrived (MUT-2575)', () => {
+  it('has a sentence, is no news of a business, and opens the client', () => {
+    const arrived = item({ reminderKind: 'payroll_hours_filed', subject: '2026-11', target: { type: 'payroll', profileId: P, month: '2026-11' } });
+    expect(isReminderKind('payroll_hours_filed')).toBe(true);
+    expect(isNews(arrived, P)).toBe(false);
+    for (const waiting of [false, true]) expect(destinationOf(arrived, waiting)).toEqual({ kind: 'page', to: `/client-books/${P}`, search: { view: 'payroll', month: '2026-11' } });
+  });
+});
+
 describe('someone joined (MUT-2528)', () => {
   it('is news, and opens the business’s settings', () => {
     const joined = item({ reminderKind: 'member_joined', target: { type: 'people', profileId: P } });

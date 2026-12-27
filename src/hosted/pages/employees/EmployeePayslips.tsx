@@ -8,6 +8,7 @@ import { Skeleton, Unreachable } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { openPayrollDownload, usePayslips, useUploadPayslip, useWithdrawPayslip } from '../../data/payrollQueries';
 import { SalaryStep } from './SalaryStep';
+import type { AfterHours } from './hoursRules';
 import { todayInZone } from '../../format/dates';
 import { PAYSLIP_FILE_MAX_BYTES, fileProblem, isPayrollMonth, monthLabel, payrollMonthOf } from './employeeRules';
 
@@ -15,7 +16,18 @@ import { PAYSLIP_FILE_MAX_BYTES, fileProblem, isPayrollMonth, monthLabel, payrol
  * MUT-995 / MUT-996: the Payslips part, newest month first. The owner and the accountant file alike (MUT-1575, `canFile`): a month and a PDF (at most 5 MB), a second file for the same month replaces the first (the earlier one
  * stays in the audit trail), and Withdraw takes one back. A file still being scanned (MUT-56) says "Checking file".
  */
-export function EmployeePayslips({ door, employee, canFile }: { door: PayrollDoor; employee: Employee; canFile: boolean }) {
+export function EmployeePayslips({
+  door,
+  employee,
+  canFile,
+  period,
+}: {
+  door: PayrollDoor;
+  employee: Employee;
+  canFile: boolean;
+  /** MUT-2576: the Payroll month the drawer was opened from: the file is for it unless another is chosen. */
+  period?: { month: string; afterHours: AfterHours | undefined };
+}) {
   const { t, language } = useLanguage();
   const showToast = useToast();
   const query = usePayslips(door, employee.id);
@@ -44,7 +56,7 @@ export function EmployeePayslips({ door, employee, canFile }: { door: PayrollDoo
 
   return (
     <>
-      {canFile && !stepFor && <FilePayslip door={door} employee={employee} onFiled={setStepFor} />}
+      {canFile && !stepFor && <FilePayslip door={door} employee={employee} period={period} onFiled={setStepFor} />}
       {canFile && stepFor && <SalaryStep key={stepFor.id} door={door} employee={employee} payslip={stepFor} onDone={() => setStepFor(null)} />}
       {rows.length === 0 ? (
         <p className="hp-emp-empty">{t('hosted.employees.payslips.empty')}</p>
@@ -84,12 +96,12 @@ export function EmployeePayslips({ door, employee, canFile }: { door: PayrollDoo
 }
 
 /** One month and one PDF for this employee (the accountant's single upload; MUT-997 adds the bulk one). */
-function FilePayslip({ door, employee, onFiled }: { door: PayrollDoor; employee: Employee; onFiled: (payslip: Payslip) => void }) {
+function FilePayslip({ door, employee, period, onFiled }: { door: PayrollDoor; employee: Employee; period?: { month: string; afterHours: AfterHours | undefined }; onFiled: (payslip: Payslip) => void }) {
   const { t } = useLanguage();
   const ids = useId();
   const input = useRef<HTMLInputElement>(null);
   const upload = useUploadPayslip(door, employee.id);
-  const [month, setMonth] = useState(() => payrollMonthOf(todayInZone('Asia/Jerusalem')));
+  const [month, setMonth] = useState(() => period?.month ?? payrollMonthOf(todayInZone('Asia/Jerusalem')));
   const [problem, setProblem] = useState<'type' | 'size' | 'month' | 'unreachable' | null>(null);
 
   async function pick(file: File | undefined) {
@@ -106,7 +118,9 @@ function FilePayslip({ door, employee, onFiled }: { door: PayrollDoor; employee:
     setProblem(null);
     try {
       const filed = await upload.mutateAsync({ month, file });
-      void trackPortal('payroll_payslip_uploaded', { mode: 'single' });
+      // What it answers is known for the month the hours were read for, not another one picked here
+      const afterHours = period && month === period.month ? period.afterHours : undefined;
+      void trackPortal('payroll_payslip_uploaded', { mode: 'single', ...(afterHours ? { after_hours: afterHours } : {}) });
       onFiled(filed);
     } catch (failure) {
       setProblem(failure instanceof ApiError && failure.status >= 400 && failure.status < 500 ? 'month' : 'unreachable');

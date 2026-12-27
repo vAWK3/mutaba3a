@@ -1,3 +1,4 @@
+import type { HoursDesk } from '../payroll/hours/desk.js';
 import type { ServerEvents } from '../analytics/server-events.js';
 import type { ApprovalNotices } from '../expenses/approval-notices.js';
 import { ledgerPrincipalRefusal } from '../general-ledger/access.js';
@@ -158,6 +159,8 @@ export type AppEnv = {
     ownerInvites: boolean;
     /** MUT-992 (app-shell.ts, from PAYROLL): whether /v1/me names `payroll` in features for an owner or an accountant. */
     payroll: boolean;
+    /** MUT-2575 (app-shell.ts, from PAYROLL_HOURS): which filed months a person may open; null while it is off. */
+    payrollHoursDesk: HoursDesk | null;
     /** MUT-1901 (app-shell.ts, from FORM_101): whether /v1/me names `form_101` beside `payroll`. */
     form101: boolean;
     /** MUT-1903 (app-shell.ts, from FORM_101_SIGNER=inApp): /v1/me names `form_101_sign_in_app`. */

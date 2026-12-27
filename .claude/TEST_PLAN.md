@@ -37,6 +37,7 @@
 ## MUT-2431 (2026-12-25): months of hours from an HR app (server, ADR-780)
 - `payroll/hours/__tests__/hours-rules.test.ts`: the pure rules: the same figures, the seal, where a month stands, which event a change makes, how a call is decided.
 - `__tests__/helpers/payroll-hours-contract.ts`, run by `routes-payroll-hours.test.ts` (memory) and `routes-payroll-hours-prisma.test.ts` (Postgres, test:db): outcomes, refusals, two calls at once, who reads, each way back (edit, delete, move, withdraw, infected), a check that never ran, disconnect and reconnect, the switch off, isolation, purge. Postgres alone: an event refused inside the transaction, and no figure in any column.
+- MUT-2576 (portal): `hoursRules.test.ts`, `ClientPayroll.test.tsx` ("the month of hours"), release-qa `portal.payroll.accountant-hours-{month,changed,hidden,arabic-phone}`.
 - `payroll-hours-never-leave.test.ts`: marker values searched for in every answer, notice, audit row, log line, Sentry report, event, stored row, every published GET (owner, co-owner, bookkeeper, owner and accountant, operator, admin, jobs, accountant) and every MCP tool; and which files may touch the table, the seal and the service. A new importer fails here: MUT-2575 adds its route on purpose.
 
 ## MUT-2544, MUT-2548: the portal needs an account (2026-12-24)

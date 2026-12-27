@@ -9705,6 +9705,33 @@
         "confirm": "אישור",
         "later": "אחר כך"
       },
+      "hours": {
+        "part": "שעות עבודה",
+        "figure": {
+          "days": "ימי עבודה",
+          "hours": "שעות",
+          "overtime": "נוספות {rate}",
+          "restDay": "יום מנוחה",
+          "vacation": "חופשה",
+          "sick": "מחלה",
+          "unpaid": "חופשה ללא תשלום",
+          "other": "היעדרות אחרת",
+          "holidays": "ימי חג בתשלום"
+        },
+        "left": "יתרה {n}",
+        "balanceNotKnown": "יתרה לא ידועה",
+        "sickDates": "תאריכי מחלה",
+        "continues": "נמשכת",
+        "byDay": "לפי יום",
+        "notKnown": "לא ידוע",
+        "changed": "השעות עודכנו",
+        "was": "קודם {value}",
+        "replace": "החלפת תלוש שכר",
+        "none": "טרם התקבלו שעות",
+        "hidden": "לא מוצג לך",
+        "autoClosed": "נסגרה אוטומטית",
+        "sickDay": "מחלה"
+      },
       "payroll": {
         "tab": "שכר",
         "month": "חודש",
@@ -10318,6 +10345,7 @@
         "period_taken": "התקבל אצל רואה החשבון",
         "document_request": "בקשת מסמכים מאת {accountant}",
         "document_sent_back": "נדרש מסמך מחדש: {accountant}",
+        "payroll_hours_filed": "{client}: התקבלו שעות העבודה לחודש {month}",
         "invoices_arrived": {
           "one": "התקבלה חשבונית",
           "two": "התקבלו {count} חשבוניות",
@@ -11098,7 +11126,14 @@
         "inquiry": "שאלות",
         "vat_ready": "הכול התקבל",
         "vat_missing": "קבלות חסרות",
-        "client_invite": "טרם התחבר"
+        "client_invite": "טרם התחבר",
+        "payroll_hours": "שעות הממתינות לתלושי שכר"
+      },
+      "hoursLine": {
+        "one": "שעות {month} · עובד אחד",
+        "two": "שעות {month} · 2 עובדים",
+        "many": "שעות {month} · {count} עובדים",
+        "other": "שעות {month} · {count} עובדים"
       },
       "nothing": "אין דבר לטיפולך.",
       "allDone": "אין כאן כלום. הכול בוצע.",

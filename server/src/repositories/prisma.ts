@@ -5163,6 +5163,7 @@ export class PrismaLedgerStore implements LedgerStore {
     record: async ({ userId, profileId, kind, eventKey, subjectRef, at, replace }) => {
       const { count } = await this.prisma.notificationEvent.createMany({ data: [{ userId, profileId, kind, eventKey, subjectRef, createdAt: at }], skipDuplicates: true });
       if (count === 0 && replace) await this.prisma.notificationEvent.updateMany({ where: { userId, eventKey }, data: { subjectRef, readAt: null } });
+      return count > 0;
     },
     recentOf: async (userId, since, limit) => {
       const rows = await this.prisma.notificationEvent.findMany({ where: { userId, kind: { not: 'request' }, createdAt: { gt: since } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit });

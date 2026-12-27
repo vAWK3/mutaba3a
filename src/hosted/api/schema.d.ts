@@ -81161,6 +81161,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/{profileId}/payroll/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The month of hours an HR app filed to you for this client
+         * @description Read only by somebody who works through the access the month was filed to, may open the client’s payroll, and has no role in the business. Checked on every request. `access` is `hidden`, with nothing else, for an owner, co-owner, bookkeeper or submitter of the business who is also its accountant. An empty `items` means nothing is filed to you for the month: an accountant who is new gets none until the app files it again. Employees who were not filed are not listed.
+         *
+         *     The figures are employees’ health data: show them, never store them. `Cache-Control: private, no-store`. Audited payroll.hours.viewed, once per person, client, month and UTC day. The business has no such route. MUT-2575 (ADR-780). Since 1.644.0-mut2576.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description YYYY-MM */
+                    month: string;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The month, or `hidden` */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayrollHoursAnswer"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, not a client whose payroll you open, or off on this server (PAYROLL_HOURS) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `month` is not YYYY-MM */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/payroll/month-status": {
         parameters: {
             query?: never;
@@ -82451,7 +82524,7 @@ export interface paths {
         };
         /**
          * Everything waiting for you across your client books (MUT-2542)
-         * @description For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its `client`. Empty for a person with neither. 404 while accountant access is off. `Cache-Control: private, no-store`. Since 1.591.0-mut2542.
+         * @description For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its `client`. Empty for a person with neither. MUT-2575 (since 1.644.0-mut2576): `payroll_hours`, one row per client and month of hours an HR app filed, while an employee in it has no payslip or one older than the hours; `opens` is `PAYROLL_MONTH` with the month (YYYY-MM) as `id`, `count` the employees. Left out for anyone who may not read those hours. 404 while accountant access is off. `Cache-Control: private, no-store`. Since 1.591.0-mut2542.
          */
         get: {
             parameters: {
@@ -95921,10 +95994,10 @@ export interface components {
             /** @enum {string} */
             kind: "message" | "inquiry" | "request" | "reminder";
             /**
-             * @description MUT-2687: `document_request` and `document_sent_back` (id `document_request:<requestId>`; subject: the asking office’s name) since 1.641.0-mut2687, left out for a phone that does not send `X-Mutaba3a-Notices: requests`. MUT-2619: `money_received` (id `money:<paymentId>`; `money`; target `payment`) since 1.625.0-mut2619, left out for a phone that does not send `X-Mutaba3a-Notices: money`. MUT-2523: `invoices_arrived` (subject null; `count`; target `receipts`) since 1.614.0-mut2523, left out for a phone that does not send `X-Mutaba3a-Notices: invoices`. MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
+             * @description MUT-2575: `payroll_hours_filed` (subject: the month, YYYY-MM; `profileName` is the client; target `payroll`) since 1.644.0-mut2576, to an accountant who may read that month’s hours; left out for a phone that does not send `X-Mutaba3a-Notices: hours`. MUT-2687: `document_request` and `document_sent_back` (id `document_request:<requestId>`; subject: the asking office’s name) since 1.641.0-mut2687, left out for a phone that does not send `X-Mutaba3a-Notices: requests`. MUT-2619: `money_received` (id `money:<paymentId>`; `money`; target `payment`) since 1.625.0-mut2619, left out for a phone that does not send `X-Mutaba3a-Notices: money`. MUT-2523: `invoices_arrived` (subject null; `count`; target `receipts`) since 1.614.0-mut2523, left out for a phone that does not send `X-Mutaba3a-Notices: invoices`. MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
              * @enum {string|null}
              */
-            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | "member_joined" | "period_taken" | "invoices_arrived" | "money_received" | "document_request" | "document_sent_back" | null;
+            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | "member_joined" | "period_taken" | "invoices_arrived" | "money_received" | "document_request" | "document_sent_back" | "payroll_hours_filed" | null;
             /** Format: uuid */
             profileId: string | null;
             profileName: string | null;
@@ -95958,10 +96031,10 @@ export interface components {
         };
         NotificationTarget: {
             /**
-             * @description MUT-2687: `document_request` (with `profileId` and `requestId`: GET /v1/document-requests/{requestId}) for `document_request` and `document_sent_back`, since 1.641.0-mut2687. MUT-2619: `payment` (with `profileId` and `paymentId`) for `money_received`, since 1.625.0-mut2619. MUT-2528: `people` (with `profileId`) for `member_joined`, since 1.606.0-mut2528: the business’s people. MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525.
+             * @description MUT-2575: `payroll` (with `profileId` and `month`) for `payroll_hours_filed`, since 1.644.0-mut2576: that month of the client’s Payroll. MUT-2687: `document_request` (with `profileId` and `requestId`: GET /v1/document-requests/{requestId}) for `document_request` and `document_sent_back`, since 1.641.0-mut2687. MUT-2619: `payment` (with `profileId` and `paymentId`) for `money_received`, since 1.625.0-mut2619. MUT-2528: `people` (with `profileId`) for `member_joined`, since 1.606.0-mut2528: the business’s people. MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525.
              * @enum {string}
              */
-            type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers" | "budget" | "quote" | "expense" | "expense_queue" | "people" | "payment" | "document_request";
+            type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers" | "budget" | "quote" | "expense" | "expense_queue" | "people" | "payment" | "document_request" | "payroll";
             /** Format: uuid */
             threadId?: string;
             /** Format: uuid */
@@ -95985,6 +96058,8 @@ export interface components {
              * @description MUT-2619: the payment of a `money_received` row. Since 1.625.0-mut2619.
              */
             paymentId?: string;
+            /** @example 2026-11 */
+            month?: string;
         };
         PeriodStatusResponse: {
             /** Format: uuid */
@@ -114536,6 +114611,126 @@ export interface components {
         MatchIdsRequest: {
             candidates: string[];
         };
+        PayrollHoursAnswer: components["schemas"]["PayrollHoursRead"] | components["schemas"]["PayrollHoursHidden"];
+        PayrollHoursRead: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            access: "full";
+            month: string;
+            items: components["schemas"]["PayrollHoursReadItem"][];
+        };
+        PayrollHoursReadItem: {
+            /**
+             * Format: uuid
+             * @description As in GET …/payroll/employees, which has the name
+             */
+            employeeId: string;
+            /** Format: uuid */
+            filingId: string;
+            version: number;
+            /**
+             * Format: date-time
+             * @description When this version arrived
+             */
+            figuresAt: string;
+            /** @description The month’s payslip is older than these hours: replace it */
+            payslipOutdated: boolean;
+            figures: components["schemas"]["PayrollHoursFigures"];
+            /** @description The totals this version changed, each with the value it had; a null value was not known. Null: nothing changed since the first version this accountant had. */
+            changed: {
+                days?: number | null;
+                minutes?: number | null;
+                vacationDays?: number | null;
+                vacationLeft?: number | null;
+                sickDays?: number | null;
+                sickLeft?: number | null;
+                unpaidLeaveDays?: number | null;
+                otherLeaveDays?: number | null;
+                paidHolidayDays?: number | null;
+                /** @description Null = not known */
+                overtimeMinutes?: {
+                    band1: number;
+                    band2: number;
+                    rest: number;
+                } | null;
+            } | null;
+        };
+        PayrollHoursFigures: {
+            amended: boolean;
+            /** @description 0 to 31, at most two decimals */
+            days: number;
+            /** @description The figure that counts; `perDay` adds up to it */
+            minutes: number;
+            perDay: {
+                /**
+                 * @description YYYY-MM-DD
+                 * @example 2026-11-01
+                 */
+                date: string;
+                /** @description Up to 2880; more is 422 DAY_TOO_LONG */
+                minutes: number;
+                /** @description The shifts behind the day, in order; null = not known. Never checked against `minutes`. */
+                sessions: {
+                    /**
+                     * Format: date-time
+                     * @example 2026-11-01T08:02:00+02:00
+                     */
+                    start: string;
+                    /**
+                     * Format: date-time
+                     * @description After `start`; may be on the next day
+                     * @example 2026-11-01T16:02:00+02:00
+                     */
+                    end: string;
+                    /** @description Nobody checked out: the end is not a real check-out */
+                    autoClosed: boolean;
+                }[] | null;
+            }[];
+            /** @description Null = not known */
+            overtimeMinutes: {
+                band1: number;
+                band2: number;
+                rest: number;
+            } | null;
+            /** @description 0 to 31, at most two decimals */
+            vacationDays: number;
+            /** @description −999 to 999, at most two decimals; null = not known */
+            vacationLeft: number | null;
+            /** @description 0 to 31, at most two decimals */
+            sickDays: number;
+            /** @description −999 to 999, at most two decimals; null = not known */
+            sickLeft: number | null;
+            sickPeriods: {
+                /**
+                 * @description YYYY-MM-DD
+                 * @example 2026-11-01
+                 */
+                from: string;
+                /**
+                 * @description Null = goes on after the month
+                 * @example 2026-11-01
+                 */
+                to: string | null;
+                /** @description This month’s */
+                days: number;
+            }[];
+            /** @description 0 to 31, at most two decimals */
+            unpaidLeaveDays: number;
+            /** @description 0 to 31, at most two decimals */
+            otherLeaveDays: number;
+            /** @description Null = not known */
+            paidHolidayDays: number | null;
+        };
+        PayrollHoursHidden: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            access: "hidden";
+            month: string;
+        };
         PayrollMonthStatus: {
             /**
              * @description A payroll month, YYYY-MM.
@@ -114863,7 +115058,7 @@ export interface components {
             /** @description The sources that could not be read this time: say so, never "nothing waits". */
             failed: {
                 /** @enum {string} */
-                source: "review" | "invoice_copy" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "document_request" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+                source: "review" | "invoice_copy" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "document_request" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "payroll_hours" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
                 /** @enum {string} */
                 filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
             }[];
@@ -114875,7 +115070,7 @@ export interface components {
         };
         WaitingGroup: {
             /** @enum {string} */
-            source: "review" | "invoice_copy" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "document_request" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+            source: "review" | "invoice_copy" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "document_request" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "payroll_hours" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
             /** @enum {string} */
             filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
             count: number;
@@ -114892,7 +115087,7 @@ export interface components {
             /** @description The record to open, with the screen the client already has for it. */
             opens: {
                 /** @enum {string} */
-                kind: "REVIEW_ITEM" | "EXPENSE" | "CHEQUE_INTAKE" | "FORM_101" | "BOOKS_CHECK" | "HANDOVER" | "ACCOUNTANT_REQUEST" | "BUDGET" | "VAT_PERIOD" | "DUE_ENTRY" | "DOCUMENT" | "ALLOCATION_HOLD" | "INCOME" | "MONTH" | "BILL" | "CHEQUE" | "THREAD" | "CUSTOMER" | "DOCUMENT_REQUEST";
+                kind: "REVIEW_ITEM" | "EXPENSE" | "CHEQUE_INTAKE" | "FORM_101" | "BOOKS_CHECK" | "HANDOVER" | "ACCOUNTANT_REQUEST" | "BUDGET" | "VAT_PERIOD" | "DUE_ENTRY" | "DOCUMENT" | "ALLOCATION_HOLD" | "INCOME" | "MONTH" | "BILL" | "CHEQUE" | "THREAD" | "CUSTOMER" | "DOCUMENT_REQUEST" | "PAYROLL_MONTH";
                 id: string;
                 params?: {
                     [key: string]: string;

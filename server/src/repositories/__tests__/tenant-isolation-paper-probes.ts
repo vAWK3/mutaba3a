@@ -27,7 +27,14 @@ write('payrollHours.file', async ({ s, org, user, w }) => {
   return s.payrollHours.file(hoursCall(org, invited.grant.id, w.papers.staff.id, '2026-11', 3));
 }, 'A’s employee', (w) => [w.papers.staff.id]);
 read('payrollHours.list', async ({ s, org, w }) => [...(await s.payrollHours.list(org, 'MTHOOL', { filingId: w.papers.hoursFilingId })), ...(await s.payrollHours.list(org, 'MTHOOL', { month: '2026-11' }))]);
-read('payrollHours.sealedFor', ({ s, org, w }) => s.payrollHours.sealedFor(org, '2026-11', w.papers.grant.id));
+read('payrollHours.sealedFor', ({ s, org, w }) => s.payrollHours.sealedFor(org, '2026-11', w.papers.grant.id, true));
+read('payrollHours.filedTo', ({ s, org }) => s.payrollHours.filedTo(org, '2026-11'));
+// Nothing waits until a month without a payslip is filed: to A's accountant, for A's employee, which B is refused.
+write('payrollHours.waiting', async ({ s, org, w }) => {
+  await s.payrollHours.file(hoursCall(org, w.papers.grant.id, w.papers.staff.id, '2026-12'));
+  return s.payrollHours.waiting({ organizationIds: [org], scanning: true });
+});
+write('payrollHours.recordView', ({ s, org, user }) => s.payrollHours.recordView({ organizationId: org, month: '2026-11', userId: user, dayStart: DAY_START, at: at(20), audit: { ...auditRow(org, user), entityType: 'payroll_hours', entityId: null, action: 'payroll.hours.viewed', metadata: { month: '2026-11' } } }));
 
 // The queue needs a sent form, so the probe sends one first: on A's employee, which B is refused, and B's queue stays empty.
 write('form101.listQueueAcross', async (c) => {

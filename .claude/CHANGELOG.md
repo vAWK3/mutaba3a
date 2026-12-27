@@ -26,6 +26,23 @@
 - Changed: every printed link in the mail layout may break anywhere. No new strings, no API change.
 - Files: server/src/email/{templates/layout.ts,__tests__/link-wrap.test.ts}.
 
+## 2026-12-25 - The month of hours on the accountant's Payroll (MUT-2576 portal, epic MUT-1747, ADR-780, Basel's pick A), off
+- Why: a month Mthool filed reached the accountant's door and no screen showed it.
+- Added: in a client's Payroll, one column per figure (unused ones left out, "Not known" never 0), "No hours yet" for an employee with no filing, and "Not shown to you" for an accountant with a role in the business. A row opens the drawer on Hours: balances, sick dates and the month by day; a day's shifts show on hover, focus and tap. The drawer's header has the month.
+- Added: a payslip older than the hours reads "Hours changed", is not counted as filed and offers Replace payslip; changed figures show what they were.
+- Changed: Waiting's row says the month and how many employees; it and the bell open the client's Payroll on that month. The desk's own count (`month-status`) still counts a payslip older than the hours.
+- Privacy: the hours query is held only while the page shows it (`gcTime` 0); a 404 replaces it and the book is read again.
+- Analytics 2.295.0: `payroll_hours_viewed {employees}`, `payroll_hours_employee_opened`, `payroll_payslip_uploaded.after_hours`. No ids or figures.
+- Files: src/hosted/pages/employees/{ClientPayroll,EmployeeDrawer,EmployeePayslips,EmployeeHours,HoursFigure,PayslipUpload}.tsx, hoursRules.ts, useFigureLabel.ts, src/hosted/data/payrollQueries.ts, pages/waiting/**, notifications/notificationRules.ts, i18n, qa/**.
+
+## 2026-12-25 - The accountant reads a filed month of hours, hears it arrived, finds it in Waiting (MUT-2575 server part, epic MUT-1747, ADR-780), off
+- Why: a month Mthool files was stored and nobody could open it.
+- Added: `GET /v1/clients/{profileId}/payroll/hours?month=`: every employee filed, with the days and their sessions, sick periods, what changed and whether the payslip is older. `hidden` for an accountant with any role in the business; the owner's door has no such route.
+- Added: push and bell kind `payroll_hours_filed` (the client's name and the month), once per person, client and month in 24 hours; a phone gets the bell row with `X-Mutaba3a-Notices: hours`. Waiting source `payroll_hours` on the desk. `payroll_hours` in `/v1/me` for who opens clients' payroll.
+- Audited `payroll.hours.viewed` once per person, client, month and day.
+- API 1.644.0-mut2576. No migration. Analytics 2.304.0 (`payroll_hours_notice_sent {channel}`), moments 1.24.0. Behind `PAYROLL_HOURS`. The portal has the group's name and the bell's sentence only; the screen is MUT-2576.
+- Files: server/src/payroll/hours/{desk,notice,readers,records,schemas,service}.ts, server/src/routes/{payroll,partner-payroll,waiting,notifications,me}.ts, server/src/push/**, server/src/notifications/**, server/src/waiting/**, server/src/repositories/**, src/hosted/{notifications,pages/waiting,i18n}/**.
+
 ## 2026-12-27 - The billing engine serves contract 0.10.0 (MUT-2571, BAR-238)
 - Why: Mthool can't be sold without its ILS 24 minimum and setup fee, and the pilots' grants must move to their businesses before 2027-02-01.
 - Changed: an operator's grant shows on the bill and blocks buying MTB3A twice; the operator can move a grant to one business and undo it (`/engine/v1/people/{uid}/move-plan`, `/engine/v1/orgs/{id}/cover/move`); a planned next line can be cancelled; monthly minimum; setup fees. MTB3A's gates follow a moved grant. The event job waits 15 s for the billing service (was 5) and begins none after a minute. API 1.641.0-mut2571, migration `20261227100000_mut2571_monthly_minimum` (one nullable column).

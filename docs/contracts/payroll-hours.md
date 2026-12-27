@@ -154,6 +154,14 @@ On the existing feed and signed webhook (MUT-1783): `entityId` is the filing, `v
 
 Only someone who (1) works through the access it was filed to, (2) may see that client's payroll, and (3) has no role in the business itself. Not only the sick fields: hours per day beside the other leave show the days nobody accounts for, and those are the sick days. `otherLeaveDays` gets the same care for the same reason, and because it can hold unpaid leave only HR may name.
 
+They read them at `GET /v1/clients/{profileId}/payroll/hours?month=YYYY-MM`, signed in to MTB3A (MUT-2575):
+
+- `{ "access": "full", "month", "items": [ { "employeeId", "filingId", "version", "figuresAt", "payslipOutdated", "figures", "changed" } ] }`. `figures` is what was filed, `perDay[].sessions` included; `changed` holds the earlier value of the totals the current version changed, or null. An empty `items`: nothing is filed to them for the month.
+- `{ "access": "hidden", "month" }` for an accountant who also has a role in the business.
+- 404 for everybody else, and from the next request once access ends. Each read is audited once per person, client, month and UTC day.
+
+They are told the month arrived (push and bell: the client's name and the month) at most once in 24 hours per client and month, and it stays in Waiting for you until every filed employee has a payslip newer than their hours. An `unchanged` call tells nobody.
+
 There is no route that shows them to the business: the owner's door says nothing about hours, not even that they were withheld.
 
 ## What differs from Mthool's ADR 0006
