@@ -25,7 +25,7 @@ describe('vendored Team contract (BAR-66)', () => {
 
   it('refuses to vendor an older contract', () => {
     const older = 'openapi: 3.1.0\ninfo:\n  version: 0.3.0\n';
-    expect(() => vendorText(older, vectors, 'abc', 'main', vendored)).toThrow(/0.15.0 is already vendored/);
+    expect(() => vendorText(older, vectors, 'abc', 'main', vendored)).toThrow(/0.16.0 is already vendored/);
     expect(vendorText(readVendored(vendored).body, vectors, 'abc', 'main', vendored)).toBe(stamp(readVendored(vendored).body, vectors, 'abc', 'main'));
     expect(compareVersions('0.10.0', '0.4.0')).toBeGreaterThan(0);
   });
@@ -36,6 +36,29 @@ describe('vendored Team contract (BAR-66)', () => {
     expect(spec.components.schemas.OrgRow?.required).toEqual(expect.arrayContaining(['orgId', 'name', 'role', 'status', 'source', 'isOwner']));
     expect(spec.components.schemas.OrgList?.required).toEqual(['orgs']);
     expect(spec.components.schemas.Membership?.required).toEqual(expect.arrayContaining(['id', 'role', 'status', 'isOwner', 'source', 'cacheTtlSeconds', 'outageGraceSeconds']));
+  });
+});
+
+describe('TeamClient.changeOwner (BAR-241, BAR-46)', () => {
+  const answering = (status: number, body: unknown) => {
+    const sent: Array<{ method: string; url: string; body: unknown }> = [];
+    const fetch = (async (url: URL, init: RequestInit) => {
+      sent.push({ method: init.method!, url: url.toString(), body: JSON.parse(String(init.body)) });
+      return new Response(JSON.stringify(body), { status });
+    }) as unknown as typeof globalThis.fetch;
+    return { sent, client: new TeamClient({ baseUrl: 'https://team.example', app: 'mtb3a', secret: 's', fetch }) };
+  };
+
+  it('sends the new owner and the one it expects, on a route the contract has', async () => {
+    const f = answering(200, { ownerId: 'uid-1', changed: true });
+    expect(await f.client.changeOwner('o/1', 'uid-1', 'user-1')).toEqual({ ownerId: 'uid-1', changed: true });
+    expect(f.sent).toEqual([{ method: 'PUT', url: 'https://team.example/v1/orgs/o%2F1/owner', body: { ownerId: 'uid-1', expectedOwnerId: 'user-1' } }]);
+    expect(spec.paths['/v1/orgs/{orgId}/owner']?.put).toBeDefined();
+  });
+
+  it('throws the service’s code, so a refusal and a service without the call can be told apart', async () => {
+    await expect(answering(409, { error: { code: 'OWNER_MISMATCH' } }).client.changeOwner('o1', 'a', 'b')).rejects.toMatchObject({ status: 409, code: 'OWNER_MISMATCH' });
+    await expect(answering(404, { error: { code: 'NOT_FOUND' } }).client.changeOwner('o1', 'a', 'b')).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
   });
 });
 
