@@ -31,6 +31,7 @@ import { BillStatePill } from './BillStatePill';
 import { LinkedPapers } from '../linked/LinkedPapers';
 import { paperRowOf, waitingPayments, type LinkedRowModel } from '../../data/linkedPapers';
 import { useLinkedPapersOn } from '../../data/linkedPapersQueries';
+import { AddedLine } from '../AddedLine';
 
 /**
  * One bill (MUT-309, S3), `?bill=<id>`. Its panes swap inside this one drawer (DESIGN.md: no drawer on a drawer):
@@ -316,6 +317,7 @@ function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, byCred
           </div>
         )}
       </dl>
+      <AddedLine at={bill.createdAt} date={bill.issueDate} timeZone={profile.timezone} />
       {bill.payments.length > 0 && (
         <section className="hp-bill-section">
           <h3 id={`bill-payments-${bill.id}`}>{t('hosted.bills.detail.payments')}</h3>

@@ -26,6 +26,32 @@
 .hp-idoc-head span:last-child { text-align: end; }
 .hp-idoc-section { margin-block-start: var(--space-4); }
 
+/* MUT-1793: Income's rows carry Due as well (Quotes, which shares these classes, does not). The list folds by its own width. */
+.hp-doc-narrow-date { display: none; }
+.hp-idoc-section--dated { container-type: inline-size; }
+.hp-idoc-section--dated .hp-idoc-head,
+.hp-idoc-section--dated .hp-idoc-row { grid-template-columns: minmax(7rem, 1.6fr) minmax(6.5rem, 1.3fr) 6.5rem 6.5rem 8rem 8rem; }
+.hp-idoc-section--dated .hp-idoc-list--no-client .hp-idoc-head,
+.hp-idoc-section--dated .hp-idoc-list--no-client .hp-idoc-row { grid-template-columns: minmax(7rem, 1.6fr) 6.5rem 6.5rem 8rem 8rem; }
+
+@container (max-width: 52rem) {
+  .hp-idoc-section--dated .hp-idoc-head { display: none; }
+  .hp-idoc-section--dated .hp-idoc-row,
+  .hp-idoc-section--dated .hp-idoc-list--no-client .hp-idoc-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: 'doc amount' 'client state' 'date date';
+    row-gap: var(--space-1);
+  }
+  .hp-idoc-section--dated .hp-idoc-doc { grid-area: doc; font-weight: 600; }
+  .hp-idoc-section--dated .hp-idoc-amount { grid-area: amount; }
+  .hp-idoc-section--dated .hp-idoc-client { grid-area: client; }
+  .hp-idoc-section--dated .hp-idoc-statecell { grid-area: state; text-align: end; }
+  .hp-idoc-section--dated .hp-idoc-row .hp-doc-narrow-date { display: block; grid-area: date; color: var(--muted); font-size: var(--text-label); }
+  .hp-idoc-section--dated .hp-idoc-date, .hp-idoc-section--dated .hp-idoc-due { display: none; }
+  .hp-idoc-section--dated .hp-income-total .hp-idoc-amount { grid-column: auto; grid-area: amount; }
+  .hp-idoc-section--dated .hp-income-under .hp-idoc-amount { grid-area: auto; }
+}
+
 @media (max-width: 720px) {
   .hp-idoc-head { display: none; }
   .hp-idoc-row,

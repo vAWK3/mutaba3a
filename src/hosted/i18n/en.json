@@ -29,6 +29,10 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "dates": {
+      "added": "Added {date}",
+      "due": "Due {date}"
+    },
     "moneyIn": {
       "title": "Money in",
       "add": "Add",

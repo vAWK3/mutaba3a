@@ -29,6 +29,10 @@
     "loadingSlow": "ما زلنا نحمّل…"
   },
   "hosted": {
+    "dates": {
+      "added": "أُضيف {date}",
+      "due": "موعد الدفع {date}"
+    },
     "moneyIn": {
       "title": "الوارد",
       "add": "إضافة",

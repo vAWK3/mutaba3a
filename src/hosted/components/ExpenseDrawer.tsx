@@ -67,6 +67,7 @@ import { useWaysToLog, waysBeyondTyping } from './waysRules';
 import { useReceiptsAvailability } from '../data/receiptQueries';
 import { SaveFailedBanner } from '../support/SaveFailedBanner';
 import { useSaveFailure } from '../support/saveFailure';
+import { AddedLine } from './AddedLine';
 
 export type { HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 
@@ -611,6 +612,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           <HostedExpenseFields expenseForm={expenseForm} eventLine={mode === 'edit' && existingExpense ? <InGroupsLine profileId={profileId} expense={existingExpense} readOnly={readOnly} /> : undefined} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={locked} firm={firm} prefillDefaults={mode === 'create'} vendorSuggestions={mode === 'create'} keptCheck={mode === 'edit' ? (existingExpense?.allocationCheck ?? null) : null} paidHow={asked && postedBy === null ? { unpaidOffered: canUnpaid, ...(mode === 'create' && chequesOn ? { cheque: true } : {}) } : undefined} />
         </ReadOnlyFields>
       </form>
+      {mode === 'edit' && existingExpense && <AddedLine at={existingExpense.createdAt} date={existingExpense.occurredOn} timeZone={timezone ?? ''} />}
       {/* MUT-1564: a writing office asks from the expense it is editing; the owner's side of it is at the top. */}
       {mode === 'edit' && existingExpense && officeReopen && <RecordQuestionSection side="accountant" profileId={profileId} subject={{ type: 'expense', id: existingExpense.id }} facts={{ expense: true, hasFile: existingExpense.receipts.length > 0 }} place="record" />}
       {mode === 'create' && onCreated && !readOnly && <QueuedReceipts files={queued} onChange={setQueued} />}

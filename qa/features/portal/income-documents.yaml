@@ -213,3 +213,16 @@ features:
     expect:
       - Only documents not sent yet show
       - The bar offers Send and Download, and one send goes out for all of them
+  - id: dates
+    title: Income shows Date and Due, and the document lists all its dates
+    tier: secondary
+    tickets: [MUT-1793]
+    steps:
+      - Open Income and read Date and Due
+      - Open the document and read its dates
+      - Read the same list in Arabic
+      - Read it on a narrow window
+    expect:
+      - Each document with terms shows both dates
+      - The document lists Date and Due
+      - A narrow row shows one date, Due while unpaid

@@ -29,6 +29,10 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+    "dates": {
+      "added": "נוסף {date}",
+      "due": "לתשלום עד {date}"
+    },
     "moneyIn": {
       "title": "כסף שנכנס",
       "add": "הוספה",

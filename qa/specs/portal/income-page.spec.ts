@@ -132,3 +132,27 @@ test('Documents not sent are picked and sent together', { tag: '@portal.income-d
     await expect.poll(() => api.bulkSends.filter((s) => !s.dryRun).length).toBe(1);
   });
 });
+
+test('Income shows Date and Due, and the document lists all its dates', { tag: '@portal.income-documents.dates' }, async ({ page, step }) => {
+  const api = world();
+  await step('Open Income and read Date and Due', async () => {
+    await api.open(page, INCOME, 'en');
+    const row = page.getByTestId('income-row').filter({ hasText: '1006' });
+    await expect(row.locator('.hp-idoc-date')).toHaveText('Dec 2, 2026');
+    await expect(row.locator('.hp-idoc-due')).toHaveText('Dec 1, 2026');
+  });
+  await step('Open the document and read its dates', async () => {
+    await page.getByTestId('income-row').filter({ hasText: '1006' }).locator('.hp-idoc-row').click();
+    await expect(page.getByTestId('issued-panel').getByTestId('issued-due')).toContainText('Dec 1, 2026');
+    await page.keyboard.press('Escape');
+  });
+  await step('Read the same list in Arabic', async () => {
+    await api.open(page, INCOME, 'ar');
+    await expect(page.locator('.hp-idoc-head')).toContainText('موعد الدفع');
+  });
+  await step('Read it on a narrow window: one date per row', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await api.open(page, INCOME, 'en');
+    await expect(page.getByTestId('income-row').filter({ hasText: '1006' }).locator('.hp-doc-narrow-date')).toHaveText('Due Dec 1, 2026');
+  });
+});

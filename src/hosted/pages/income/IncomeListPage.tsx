@@ -198,7 +198,7 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
       >
         {(r) => (
           <>
-            <section className="hp-idoc-section" aria-label={t('hosted.destinations.income')}>
+            <section className="hp-idoc-section hp-idoc-section--dated" aria-label={t('hosted.destinations.income')}>
               <div className="hp-income-head">
                 <span className="hp-income-pick">
                   {loadedIds.length > 0 && (
@@ -209,6 +209,7 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
                   <span>{t('hosted.issue.colDocument')}</span>
                   <span>{t('hosted.moneyPages.customer')}</span>
                   <span>{t('hosted.issue.colDate')}</span>
+                  <span>{t('hosted.expenseDocuments.columns.due')}</span>
                   <span>{t('hosted.incomeDocuments.columns.state')}</span>
                   <span>{t('hosted.issue.colAmount')}</span>
                 </div>
