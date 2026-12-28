@@ -1319,10 +1319,9 @@ own provider names its quota project, `budget.tf`).
    starts on an empty database (its migrations run at C2 with the copy), so `/ready` fails until then; that's
    expected. Check every secret the service mounts has an enabled version:
    `gcloud secrets list --project=$NEW --format='value(name)' | xargs -n1 -I{} gcloud secrets versions list {} --project=$NEW --filter=state=ENABLED --limit=1 --format='value(name)'`.
-9. **The registry cleanup, read first (MUT-511).** After a day, read what the dry run would delete:
-   `gcloud logging read 'protoPayload.methodName="google.devtools.artifactregistry.v1.ArtifactRegistry.BatchDeleteVersions"' --project=$NEW --freshness=2d`.
-   The three newest images must not be in it. Then set `registry_cleanup_dry_run = false` in `production.tfvars`; the
-   next release turns it on.
+9. **The registry cleanup (MUT-511).** `registry_cleanup_dry_run = false` in `production.tfvars` turns it on: each
+   image keeps its 30 newest versions (10 releases), and older ones go after 14 days. `make rollback-server` can't reach
+   a deleted release.
 
 #### C2. Rehearse (measures the downtime)
 

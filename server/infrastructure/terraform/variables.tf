@@ -295,7 +295,7 @@ variable "api_ingress" {
 }
 
 variable "deletion_protection" {
-  description = "Refuse `terraform destroy` on the Cloud SQL instance. Keep true in production."
+  description = "Refuse to delete the Cloud SQL instance, from `terraform destroy` and from Google Cloud itself. Keep true in production."
   type        = bool
   default     = true
 }
@@ -579,7 +579,7 @@ variable "forward_to" {
 }
 
 variable "registry_cleanup_dry_run" {
-  description = "MUT-511: Artifact Registry runs the cleanup policy (keep the 3 newest of each image, delete untagged images older than 7 days) as a dry run, logging what it would delete. Set false only after reading the dry run (DEPLOYMENT.md §6d)."
+  description = "MUT-511: Artifact Registry runs the cleanup policy (keep the 30 newest versions of each image, delete older ones after 14 days) as a dry run, logging what it would delete. False in production.tfvars."
   type        = bool
   default     = true
 }

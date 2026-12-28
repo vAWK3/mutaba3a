@@ -23,8 +23,8 @@ log_level           = "info"
 billing_account_id  = "01E433-999491-75ECBD"
 budget_amount       = 25
 budget_currency     = "GBP"
-# MUT-511: the registry cleanup runs as a dry run until you have read what it would delete (DEPLOYMENT.md §6d).
-# registry_cleanup_dry_run = false
+# MUT-511: delete releases older than 14 days, keep the 30 newest versions of each image.
+registry_cleanup_dry_run = false
 # MUT-487 (R2, R3, AM7): while the new project is rehearsed, before the cutover's open step. project-move.sh open
 # applies the opposite; then set all three to their defaults here (delete the lines).
 scheduler_paused    = true
