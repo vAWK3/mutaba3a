@@ -4,6 +4,7 @@ import type { IdentityClaims } from '../identity/token.js';
 import { IdNumberVault } from '../payroll/id-number.js';
 import type { MembershipCheck } from '../identity/team-membership.js';
 import type { IntegrationProvider } from '../repositories/ports.js';
+import { accountantHarness, businessOf, json, person } from './helpers/accountants.js';
 import { identityApp, read, type Loose } from './helpers/identity-app.js';
 
 /** MUT-2505 (ADR-806): the business setup routes, per person and per app. */
@@ -456,5 +457,22 @@ describe('MTB3A’s own rules on the setup routes (MUT-2506)', () => {
     expect((await send(`/money/accountants/${grant.id}`, 'DELETE', undefined, money.versions.accountants)).status).toBe(200);
     expect((await get('/money')).accountants).toEqual([]);
     expect((await h.store.accountantGrants.listByOrganization(id)).length).toBe(0);
+  });
+});
+
+describe('a change made on MTB3A’s own screens (MUT-2506)', () => {
+  it('reaches a connected app’s feed, and nothing is sent while BUSINESS_SETUP is off', async () => {
+    const none = { verify: async () => null };
+    const team = { check: async () => ({ verdict: 'UNKNOWN' as const, stale: false, source: null, role: null }) };
+    for (const on of [true, false]) {
+      const h = accountantHarness(on ? { businessSetup: { pageToken: PAGE, verifier: none, team } } : {});
+      const owner = await person(h, { displayName: 'Samer Haddad' });
+      const profileId = await businessOf(h, owner, 'Haddad Studio');
+      await h.store.integrations.connect({ organizationId: profileId, provider: 'MALAFAT', externalTenantId: `mal-${profileId}`, displayName: 'Haddad', connectedByApiKeyId: null, at: h.now() });
+      const invited = await h.app.request(`/v1/profiles/${profileId}/accountants`, json({ email: 'books@cpa.example' }, owner.auth));
+      expect(invited.status, await invited.clone().text()).toBe(201);
+      const types = (await h.store.partnerEvents.feed('MALAFAT', { afterSeq: 0, limit: 50, at: h.now() })).map((e) => e.type);
+      expect(types.includes('money_setup.changed')).toBe(on);
+    }
   });
 });
