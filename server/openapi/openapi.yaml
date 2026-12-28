@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.646.0-mut2723
+  version: 1.647.0-mut2723
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -102434,7 +102434,7 @@ paths:
       tags:
         - Partner apps
       summary: The businesses the person already has, to pick one from (MUT-2554)
-      description: 'The businesses the person is the owner of, oldest first: the Business profiles they created and, since 1.646.0-mut2723, a firm run through Malafat (or made by an operator or an app) that names them as its owner while they are a partner in it, for the app’s "a business you already have" step; connect one with `profileId` on POST /partner/v1/{provider}/profiles. The person is proved by their Barmajiyat ID token (`Authorization: Bearer`). A business they only share, a firm with another owner and their Personal profile are left out. Makes nothing. Since 1.638.0-mut2554 (ADR-799).'
+      description: 'The businesses the person is the owner of, oldest first: the Business profiles they created and, since 1.647.0-mut2723, a firm run through Malafat (or made by an operator or an app) that names them as its owner while they are a partner in it, for the app’s "a business you already have" step; connect one with `profileId` on POST /partner/v1/{provider}/profiles. The person is proved by their Barmajiyat ID token (`Authorization: Bearer`). A business they only share, a firm with another owner and their Personal profile are left out. Makes nothing. Since 1.638.0-mut2554 (ADR-799).'
       security:
         - serviceToken: []
           identityToken: []
@@ -116051,7 +116051,7 @@ paths:
         - session: []
         - deviceSession: []
       summary: Your office’s saved document lists
-      description: By name; everyone who works in the office sees them all. MUT-2689 (ADR-802). Additive since 1.642.0-mut2689.
+      description: By name; everyone who works in the office sees them all. Changing them takes an owner of the office, or a member who may write to at least one client on their desk (403 otherwise). 409 REQUESTS_OFF while document requests are not on for the office. Both since 1.646.0-mut2700. MUT-2689 (ADR-802). Additive since 1.642.0-mut2689.
       responses:
         "200":
           description: The lists
@@ -116061,6 +116061,12 @@ paths:
                 $ref: "#/components/schemas/DocumentRequestLists"
         "404":
           description: No office of yours, not one of its lists or batches, or Makhzan is not connected on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason REQUESTS_OFF
           content:
             application/json:
               schema:
@@ -116105,7 +116111,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT, details.reason LIST_NAME_TAKEN, LISTS_FULL (`max`), TYPE_NOT_OFFERED or TYPE_LIST_FULL
+          description: CONFLICT, details.reason REQUESTS_OFF, LIST_NAME_TAKEN, LISTS_FULL (`max`), TYPE_NOT_OFFERED or TYPE_LIST_FULL
           content:
             application/json:
               schema:
@@ -116164,7 +116170,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT, details.reason LIST_NAME_TAKEN, TYPE_NOT_OFFERED or TYPE_LIST_FULL
+          description: CONFLICT, details.reason REQUESTS_OFF, LIST_NAME_TAKEN, TYPE_NOT_OFFERED or TYPE_LIST_FULL
           content:
             application/json:
               schema:
@@ -116211,6 +116217,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason REQUESTS_OFF
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/clients/document-request-batches/check:
     post:
       tags:
@@ -116235,6 +116247,12 @@ paths:
                 $ref: "#/components/schemas/DocumentRequestBatchCheck"
         "404":
           description: No office of yours, not one of its lists or batches, or Makhzan is not connected on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason REQUESTS_OFF
           content:
             application/json:
               schema:

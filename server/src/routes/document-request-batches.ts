@@ -201,6 +201,22 @@ export function documentRequestBatchRoutes({ requests: configured, store, accoun
     }
   }
 
+  /**
+   * MUT-2700: the office's lists. For who keeps them: an owner of the office, or a member who may write to at least one
+   * client on their desk. Read or write is set per client; a member has none of their own in the office.
+   */
+  async function listDoor(c: Context<AppEnv>, access: 'read' | 'write'): Promise<OfficeActor> {
+    const actor = await officeDoor(c, access);
+    if (access === 'write' && !(await keepsLists(c, actor))) throw accountantReadOnly();
+    await assertOn(c, actor.office.id);
+    return actor;
+  }
+  async function keepsLists(c: Context<AppEnv>, actor: OfficeActor): Promise<boolean> {
+    if (actor.office.ownerUserId === actor.user.id || (await store.memberships.find(actor.user.id, actor.office.id))?.role === 'OWNER') return true;
+    for (const grant of (await deskOf(c, actor)).values()) if (await mayWrite(c, actor.user, grant)) return true;
+    return false;
+  }
+
   /** This month at Makhzan; null when it limits nobody or is too old to say. */
   async function monthOf(c: Context<AppEnv>, officeId: string) {
     const usage: MakhzanUsage | null = await makhzanAnswer(
@@ -261,11 +277,11 @@ export function documentRequestBatchRoutes({ requests: configured, store, accoun
     createRoute({
       method: 'get', path: LISTS, tags: TAGS, security: SESSION_ONLY,
       summary: 'Your office’s saved document lists',
-      description: `By name; everyone who works in the office sees them all.${SINCE}`,
-      responses: { 200: ok('The lists', z.object({ lists: z.array(ListSchema) }).openapi('DocumentRequestLists')), 404: NOT_FOUND, 503: DOWN },
+      description: `By name; everyone who works in the office sees them all. Changing them takes an owner of the office, or a member who may write to at least one client on their desk (403 otherwise). 409 REQUESTS_OFF while document requests are not on for the office. Both since 1.646.0-mut2700.${SINCE}`,
+      responses: { 200: ok('The lists', z.object({ lists: z.array(ListSchema) }).openapi('DocumentRequestLists')), 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason REQUESTS_OFF'), 503: DOWN },
     }),
     async (c) => {
-      const { office } = await officeDoor(c, 'read');
+      const { office } = await listDoor(c, 'read');
       return c.json({ lists: await listViews(c, office.id, await batches.listsOf(office.id)) }, 200);
     },
   );
@@ -277,10 +293,10 @@ export function documentRequestBatchRoutes({ requests: configured, store, accoun
       description: `At most ${MAX_LISTS} an office. ${KEY}${SINCE}`,
       middleware: [identityIdempotent(store, 'document_request_lists.create')] as const,
       request: { body: body(NewListSchema) },
-      responses: { 201: ok('Saved', ListSchema), 403: READ_ONLY, 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason LIST_NAME_TAKEN, LISTS_FULL (`max`), TYPE_NOT_OFFERED or TYPE_LIST_FULL'), 422: errorResponse('VALIDATION_FAILED, details.reason LIST_NAME_INVALID, DOCUMENT_INVALID, DOCUMENT_TWICE or TYPE_NAME_INVALID'), 503: DOWN },
+      responses: { 201: ok('Saved', ListSchema), 403: READ_ONLY, 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason REQUESTS_OFF, LIST_NAME_TAKEN, LISTS_FULL (`max`), TYPE_NOT_OFFERED or TYPE_LIST_FULL'), 422: errorResponse('VALIDATION_FAILED, details.reason LIST_NAME_INVALID, DOCUMENT_INVALID, DOCUMENT_TWICE or TYPE_NAME_INVALID'), 503: DOWN },
     }),
     async (c) => {
-      const actor = await officeDoor(c, 'write');
+      const actor = await listDoor(c, 'write');
       const input = c.req.valid('json');
       const name = listName(input.name);
       const id = requestIdFrom(actor.user.id, `list\n${requireKey(c, 'document_request_lists.create')}`);
@@ -301,10 +317,10 @@ export function documentRequestBatchRoutes({ requests: configured, store, accoun
       description: `\`documents\` replaces them all. Batches already sent keep what they asked for. ${KEY}${SINCE}`,
       middleware: [identityIdempotent(store, 'document_request_lists.update')] as const,
       request: { params: ListParams, body: body(ListPatchSchema) },
-      responses: { 200: ok('Changed', ListSchema), 403: READ_ONLY, 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason LIST_NAME_TAKEN, TYPE_NOT_OFFERED or TYPE_LIST_FULL'), 422: errorResponse('VALIDATION_FAILED, details.reason LIST_NAME_INVALID, DOCUMENT_INVALID, DOCUMENT_TWICE or TYPE_NAME_INVALID'), 503: DOWN },
+      responses: { 200: ok('Changed', ListSchema), 403: READ_ONLY, 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason REQUESTS_OFF, LIST_NAME_TAKEN, TYPE_NOT_OFFERED or TYPE_LIST_FULL'), 422: errorResponse('VALIDATION_FAILED, details.reason LIST_NAME_INVALID, DOCUMENT_INVALID, DOCUMENT_TWICE or TYPE_NAME_INVALID'), 503: DOWN },
     }),
     async (c) => {
-      const actor = await officeDoor(c, 'write');
+      const actor = await listDoor(c, 'write');
       const { listId } = c.req.valid('param');
       const input = c.req.valid('json');
       if (!(await batches.getList(actor.office.id, listId))) throw notFound();
@@ -324,10 +340,10 @@ export function documentRequestBatchRoutes({ requests: configured, store, accoun
       summary: 'Delete a document list',
       description: `Batches sent from it stay.${SINCE}`,
       request: { params: ListParams },
-      responses: { 204: { description: 'Deleted' }, 403: READ_ONLY, 404: NOT_FOUND },
+      responses: { 204: { description: 'Deleted' }, 403: READ_ONLY, 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason REQUESTS_OFF') },
     }),
     async (c) => {
-      const actor = await officeDoor(c, 'write');
+      const actor = await listDoor(c, 'write');
       const { listId } = c.req.valid('param');
       if (!(await batches.deleteList(actor.office.id, listId))) throw notFound();
       await auditOffice(c, actor, 'document_request_list.deleted', 'document_request_list', listId);
@@ -352,10 +368,11 @@ export function documentRequestBatchRoutes({ requests: configured, store, accoun
       summary: 'Look at a batch before sending it',
       description: `Sends and saves nothing. How each client is reached, never the address itself. A client that is not on your desk answers as one you can’t write to.${SINCE}`,
       request: { body: body(CheckSchema) },
-      responses: { 200: ok('The clients', CheckedSchema), 404: NOT_FOUND, 503: DOWN },
+      responses: { 200: ok('The clients', CheckedSchema), 404: NOT_FOUND, 409: errorResponse('CONFLICT, details.reason REQUESTS_OFF'), 503: DOWN },
     }),
     async (c) => {
       const actor = await officeDoor(c, 'read');
+      await assertOn(c, actor.office.id);
       const { documents, clients } = c.req.valid('json');
       const desk = await deskOf(c, actor);
       const ids = [...new Set(clients)];

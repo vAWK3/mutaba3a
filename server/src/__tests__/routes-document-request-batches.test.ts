@@ -102,6 +102,52 @@ describe('saved document lists (MUT-2689)', () => {
   });
 });
 
+describe('who may change the lists, and when (MUT-2700)', () => {
+  /** A bookkeeper of the office who works all its clients. */
+  async function staffOf(w: World) {
+    await w.store.features.grant({ userId: w.office.who.userId, feature: 'team_access', grantedBy: 'test', at: w.h.now(), audit: [] });
+    const staff = await person(w.h, { displayName: 'Omar Staff' });
+    expect((await w.store.memberships.grant(staff.userId, w.office.officeId, w.h.now())).membership.role).toBe('BOOKKEEPER');
+    expect((await w.h.app.request(`/v1/accountant-office/members/${staff.userId}/scope`, json({ allClients: true }, w.office.who.auth, 'PUT'))).status).toBe(200);
+    return staff;
+  }
+  const change = (w: World, id: string, name: string, who: Person) => w.h.app.request(`${LISTS}/${id}`, json({ name }, { ...who.auth, ...idem() }, 'PATCH'));
+  const remove = (w: World, id: string, who: Person) => w.h.app.request(`${LISTS}/${id}`, { method: 'DELETE', headers: who.auth });
+
+  it('refuses a member who writes to no client, who still reads them', async () => {
+    const w = await world({ accountantOffice: true });
+    const c = await client(w, 'Read only', { canWrite: false });
+    const staff = await staffOf(w);
+    // An owner of the office keeps its lists, whatever its clients allow.
+    const { id } = await read(await post(w, LISTS, { name: 'Yearly', documents: ID_CARD }));
+    expect(await error(await post(w, LISTS, { name: 'Mine', documents: [{ name: 'Lease' }] }, staff))).toEqual([403, 'ACCOUNTANT_READ_ONLY']);
+    expect(await error(await change(w, id, 'Mine', staff))).toEqual([403, 'ACCOUNTANT_READ_ONLY']);
+    expect(await error(await remove(w, id, staff))).toEqual([403, 'ACCOUNTANT_READ_ONLY']);
+    expect((await read(await get(w, LISTS, staff))).lists).toMatchObject([{ id, name: 'Yearly' }]);
+    expect(w.makhzan.types.get(w.office.officeId) ?? []).toEqual([]);
+    // One client that lets the office write is enough.
+    await w.h.app.request(`/v1/profiles/${c.profileId}/accountants/${c.grantId}/write`, json({ canWrite: true }, c.owner.auth, 'PUT'));
+    expect((await post(w, LISTS, { name: 'Mine', documents: ID_CARD }, staff)).status).toBe(201);
+    expect((await change(w, id, 'Every year', staff)).status).toBe(200);
+    expect((await remove(w, id, staff)).status).toBe(204);
+  });
+
+  it('refuses the lists and the check for an office without document requests', async () => {
+    const w = await world();
+    const c = await client(w, 'Client');
+    const { id } = await read(await post(w, LISTS, { name: 'Yearly', documents: ID_CARD }));
+    vi.spyOn(w.store.entitlements, 'liveRows').mockResolvedValue([]);
+    const asked = w.makhzan.calls.length;
+    const off = [409, 'REQUESTS_OFF'];
+    expect(await error(await get(w, LISTS))).toEqual(off);
+    expect(await error(await post(w, LISTS, { name: 'Mine', documents: [{ name: 'Lease' }] }))).toEqual(off);
+    expect(await error(await change(w, id, 'Mine', w.office.who))).toEqual(off);
+    expect(await error(await remove(w, id, w.office.who))).toEqual(off);
+    expect(await error(await post(w, `${BATCHES}/check`, { documents: ID_CARD, clients: [c.profileId] }))).toEqual(off);
+    expect(w.makhzan.calls).toHaveLength(asked);
+  });
+});
+
 describe('looking before sending (MUT-2689)', () => {
   it('says who is reached how, without an address, and who was asked already', async () => {
     const w = await world();
@@ -248,6 +294,37 @@ describe('sending to many clients (MUT-2689)', () => {
     await run(w);
     expect((await batch(w, id)).clients.map((c: Loose) => c.state)).toEqual(['ASKED', 'ASKED', 'ASKED']);
     expect(w.makhzan.requests.size).toBe(3);
+  });
+
+  it('writes each audit row once when a run dies after sending (MUT-2700)', async () => {
+    const w = await world();
+    const [c] = (await clients(w, 1)) as [Client];
+    const { id } = await read(await post(w, BATCHES, bodyFor([c])));
+    // Dies between the client's row and the office's, then after both.
+    const real = w.store.audit.append.bind(w.store.audit);
+    let died = false;
+    const append = vi.spyOn(w.store.audit, 'append').mockImplementation(async (event) => {
+      if (!died && event.action === 'document_request.sent' && event.organizationId === w.office.officeId) {
+        died = true;
+        throw new Error('the run died');
+      }
+      return real(event);
+    });
+    await run(w);
+    later(w, 2 * MINUTE);
+    const settle = vi.spyOn(w.store.documentRequestBatches, 'settle').mockRejectedValueOnce(new Error('the run died'));
+    await run(w);
+    later(w, 5 * MINUTE);
+    await run(w);
+    append.mockRestore();
+    settle.mockRestore();
+    expect(died).toBe(true);
+    expect((await batch(w, id)).clients).toMatchObject([{ state: 'ASKED' }]);
+    for (const organizationId of [c.profileId, w.office.officeId]) {
+      const rows = (await w.store.audit.listByOrganization(organizationId, 100)).filter((e) => e.action === 'document_request.sent');
+      expect(rows).toHaveLength(1);
+    }
+    expect(w.makhzan.requests.size).toBe(1);
   });
 
   it('holds the rest when a colleague uses up the month, and a retry asks only them', async () => {

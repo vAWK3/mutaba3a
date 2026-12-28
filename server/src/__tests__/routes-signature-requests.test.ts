@@ -64,6 +64,29 @@ const refuse = (w: World, status: number, error: Loose) => {
   return vi.spyOn(w.makhzan, 'fetch').mockImplementation(async (url, init) => (init?.method === 'POST' && url.endsWith('/requests') ? new Response(JSON.stringify({ error }), { status, headers: { 'content-type': 'application/json' } }) : real(url, init)));
 };
 
+describe('one key for both kinds of request (MUT-2700)', () => {
+  const forDocuments = { documents: [{ documentType: 'id_card' }], recipient: { name: 'Quentin Recipient', email: EMAIL }, language: 'ar' };
+  const askDocuments = (w: World, key: Record<string, string>) => w.h.app.request(w.base, json(forDocuments, { ...w.a.who.auth, ...key }));
+
+  it.each(['documents first', 'signature first'])('never answers one with the other: %s', async (order) => {
+    const w = await world({ keys: ['docs.requests', 'docs.signatures'] });
+    const key = idem();
+    const calls = [() => askDocuments(w, key), () => ask(w, form(), w.a.who, key)] as const;
+    const [first, second] = order === 'signature first' ? [calls[1], calls[0]] : calls;
+    // The first is made at Makhzan and dies before it is answered, which frees the key.
+    vi.spyOn(w.h.store.audit, 'append').mockRejectedValueOnce(new Error('the call died'));
+    expect((await first()).status).toBe(500);
+    const res = await second();
+    expect(res.status).toBe(201);
+    expect((await read(res)).documents[0].kind).toBe(order === 'signature first' ? 'UPLOAD' : 'SIGN');
+    expect(creates(w).map((c) => c.body.items[0].kind).sort()).toEqual(['SIGN', 'UPLOAD']);
+    expect(w.makhzan.requests.size).toBe(2);
+    // The key is the second's now.
+    const again = await first();
+    expect([again.status, (await read(again)).error.code]).toEqual([422, 'IDEMPOTENCY_KEY_REUSED']);
+  });
+});
+
 describe('asking for a signature (MUT-2688)', () => {
   it('sends the exact PDF with its hash and place, and keeps neither it nor the address', async () => {
     const w = await world();

@@ -14014,6 +14014,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 7. **The server leaves out who is asked already** for one of the same documents, unless `askAgain` names them.
 8. **Each client is asked in the name of whoever sent the batch, or retried that client**, and only while that person still works the client and may write there.
 9. **The office is the one the person works in.** Its lists are seen by all who work there; a batch shows a colleague only the clients on their own desk. Who sent it also sees who was left when a client's access ended, by id alone.
+10. **Who keeps the lists** (MUT-2700, 2026-12-28): an owner of the office, or a member who may write to at least one client on their desk. Read or write is set per client, so a member has no write access of their own in the office. The lists and the check need `docs.requests`; batches already sent stay readable without it.
 
 **Consequences.** Up to 200 clients at a second or so each take a few minutes over the minute's runs. Makhzan's 300 emails a day per business still holds: what is over waits there (`emailWaiting`).
 
