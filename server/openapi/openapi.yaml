@@ -43888,6 +43888,15 @@ components:
           pattern: ^\d{4}-\d{2}-\d{2}$
           description: A day ends the employment; null reopens it.
       additionalProperties: false
+    SetupPeopleEditors:
+      type: object
+      properties:
+        uids:
+          type: array
+          items:
+            type: string
+      required:
+        - uids
     SetupEmployeeIdNumber:
       type: object
       properties:
@@ -44453,15 +44462,6 @@ components:
       required:
         - canWrite
       additionalProperties: false
-    SetupPeopleEditors:
-      type: object
-      properties:
-        uids:
-          type: array
-          items:
-            type: string
-      required:
-        - uids
     LedgerEventReceived:
       type: object
       properties:
@@ -104798,6 +104798,177 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/people-editors:
+    get:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+      summary: Who this app named as managing employees (MUT-2505)
+      description: "A connected app that writes the people directory (`people:write`: Mthool) names who manages employees there (its HR managers), by Barmajiyat Identity uid. On the setup page that person may then read and change the employees, and nothing else. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: Their uids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupPeopleEditors"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/people-editors/{uid}:
+    put:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+      summary: Name a person as managing employees (MUT-2505)
+      description: "A connected app that writes the people directory (`people:write`: Mthool) names who manages employees there (its HR managers), by Barmajiyat Identity uid. On the setup page that person may then read and change the employees, and nothing else. Safe to repeat. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The person’s Barmajiyat Identity uid (`sub`).
+          required: true
+          description: The person’s Barmajiyat Identity uid (`sub`).
+          name: uid
+          in: path
+      responses:
+        "204":
+          description: Named
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+      summary: Take that away (MUT-2505)
+      description: "A connected app that writes the people directory (`people:write`: Mthool) names who manages employees there (its HR managers), by Barmajiyat Identity uid. On the setup page that person may then read and change the employees, and nothing else. Safe to repeat. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The person’s Barmajiyat Identity uid (`sub`).
+          required: true
+          description: The person’s Barmajiyat Identity uid (`sub`).
+          name: uid
+          in: path
+      responses:
+        "204":
+          description: Removed
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /partner/v1/{provider}/profiles/{profileId}/setup/employees/{employeeId}/id-number:
     get:
       tags:
@@ -106104,177 +106275,6 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: RATE_LIMITED
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "503":
-          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-  /partner/v1/{provider}/profiles/{profileId}/setup/people-editors:
-    get:
-      tags:
-        - Business setup
-      security:
-        - serviceToken: []
-      summary: Who this app named as managing employees (MUT-2505)
-      description: "A connected app that writes the people directory (`people:write`: Mthool) names who manages employees there (its HR managers), by Barmajiyat Identity uid. On the setup page that person may then read and change the employees, and nothing else. 404 while BUSINESS_SETUP is off."
-      parameters:
-        - schema:
-            $ref: "#/components/schemas/SetupProvider"
-          required: true
-          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
-          name: provider
-          in: path
-        - schema:
-            type: string
-            format: uuid
-            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
-          required: true
-          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
-          name: profileId
-          in: path
-      responses:
-        "200":
-          description: Their uids
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SetupPeopleEditors"
-        "401":
-          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "503":
-          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-  /partner/v1/{provider}/profiles/{profileId}/setup/people-editors/{uid}:
-    put:
-      tags:
-        - Business setup
-      security:
-        - serviceToken: []
-      summary: Name a person as managing employees (MUT-2505)
-      description: "A connected app that writes the people directory (`people:write`: Mthool) names who manages employees there (its HR managers), by Barmajiyat Identity uid. On the setup page that person may then read and change the employees, and nothing else. Safe to repeat. 404 while BUSINESS_SETUP is off."
-      parameters:
-        - schema:
-            $ref: "#/components/schemas/SetupProvider"
-          required: true
-          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
-          name: provider
-          in: path
-        - schema:
-            type: string
-            format: uuid
-            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
-          required: true
-          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
-          name: profileId
-          in: path
-        - schema:
-            type: string
-            minLength: 1
-            maxLength: 128
-            description: The person’s Barmajiyat Identity uid (`sub`).
-          required: true
-          description: The person’s Barmajiyat Identity uid (`sub`).
-          name: uid
-          in: path
-      responses:
-        "204":
-          description: Named
-        "401":
-          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "503":
-          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-    delete:
-      tags:
-        - Business setup
-      security:
-        - serviceToken: []
-      summary: Take that away (MUT-2505)
-      description: "A connected app that writes the people directory (`people:write`: Mthool) names who manages employees there (its HR managers), by Barmajiyat Identity uid. On the setup page that person may then read and change the employees, and nothing else. Safe to repeat. 404 while BUSINESS_SETUP is off."
-      parameters:
-        - schema:
-            $ref: "#/components/schemas/SetupProvider"
-          required: true
-          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
-          name: provider
-          in: path
-        - schema:
-            type: string
-            format: uuid
-            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
-          required: true
-          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
-          name: profileId
-          in: path
-        - schema:
-            type: string
-            minLength: 1
-            maxLength: 128
-            description: The person’s Barmajiyat Identity uid (`sub`).
-          required: true
-          description: The person’s Barmajiyat Identity uid (`sub`).
-          name: uid
-          in: path
-      responses:
-        "204":
-          description: Removed
-        "401":
-          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
           content:
             application/json:
               schema:

@@ -1,0 +1,231 @@
+import { randomUUID } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import type { IdentityClaims } from '../identity/token.js';
+import type { MembershipCheck } from '../identity/team-membership.js';
+import type { IntegrationProvider } from '../repositories/ports.js';
+import { identityApp, read, type Loose } from './helpers/identity-app.js';
+
+/** MUT-2505 (ADR-806): the business setup routes, per person and per app. */
+const PAGE = 'setup-page-service-token-with-32-characters';
+const MTHOOL = 'mthool-service-token-with-at-least-32-chars';
+const MALAFAT = 'malafat-service-token-with-at-least-32-chars';
+const SERVICE = { SETUP: PAGE, MTHOOL, MALAFAT, SONDOK: '', DOCS: '' } as const;
+
+function setup(options: { on?: boolean } = {}) {
+  /** `uid|method|minutesAgo|email` is that person's checked token. */
+  const verifier = {
+    verify: async (token: string): Promise<IdentityClaims | null> => {
+      const [uid, method, age, email] = token.split('|');
+      if (!uid || !method) return null;
+      return { uid, email: email ?? null, emailVerified: Boolean(email), authTime: new Date(h.now().getTime() - Number(age) * 60_000), ...(method === 'email' ? { secondFactor: 'email' as const } : { authMethod: method as 'passkey' | 'other' }) };
+    },
+  };
+  const teamRows = new Map<string, MembershipCheck>();
+  const team = { check: async (orgId: string, uid: string): Promise<MembershipCheck> => teamRows.get(`${orgId}:${uid}`) ?? { verdict: 'UNKNOWN', stale: false, source: null, role: null } };
+  const h = identityApp({
+    app: {
+      partnerServiceTokens: { MTHOOL, MALAFAT },
+      ...(options.on === false ? {} : { businessSetup: { pageToken: PAGE, verifier, team } }),
+    },
+  });
+  let seq = 0;
+
+  async function account() {
+    const uid = `uid-${randomUUID()}`;
+    const email = `p${++seq}@studio.example`;
+    const { user } = await h.store.users.create({ email, displayName: 'Samer', passwordHash: 'x', locale: 'en', personal: { name: 'Personal', slug: `personal-${uid}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: h.now() });
+    return { uid, email, userId: user.id };
+  }
+  async function person() {
+    const p = await account();
+    await h.store.barmajiyatIdentities.link({ uid: p.uid, userId: p.userId, proof: 'PASSWORD', at: h.now(), audit: [] });
+    return p;
+  }
+  async function business(ownerUserId: string) {
+    const made = await h.store.organizations.createOwned(ownerUserId, { name: 'Atelier', slug: `atelier-${++seq}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: h.now() }, 10, { actorId: ownerUserId, requestId: null });
+    if (made.kind !== 'created') throw new Error('not created');
+    return made.organization.id;
+  }
+  const connect = (organizationId: string, provider: IntegrationProvider) =>
+    h.store.integrations.connect({ organizationId, provider, externalTenantId: `${provider}-${organizationId}`, displayName: provider, connectedByApiKeyId: null, at: h.now() });
+
+  function call(provider: keyof typeof SERVICE, profileId: string, path: string, options: { uid?: string; method?: string; age?: number; email?: string; verb?: string; body?: unknown; headers?: Record<string, string> } = {}) {
+    const { uid, method = 'other', age = 1, email, verb = 'GET', body, headers = {} } = options;
+    return h.app.request(`/partner/v1/${provider}/profiles/${profileId}/setup${path}`, {
+      method: verb,
+      headers: {
+        'x-service-token': SERVICE[provider],
+        ...(uid ? { authorization: `Bearer ${uid}|${method}|${age}${email ? `|${email}` : ''}` } : {}),
+        ...(body ? { 'content-type': 'application/json' } : {}),
+        ...headers,
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  }
+  return { ...h, teamRows, account, person, business, connect, call };
+}
+
+const code = async (res: Response) => {
+  const { error } = await read(res);
+  return [res.status, error.code, error.details?.reason ?? null];
+};
+const key = () => ({ 'idempotency-key': randomUUID() });
+const noor = { firstName: 'Noor', lastName: 'Haddad', startOn: '2026-12-01' };
+
+describe('the door', () => {
+  it('is 404 for everyone while BUSINESS_SETUP is off', async () => {
+    const h = setup({ on: false });
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    expect((await h.call('SETUP', id, '', { uid: owner.uid })).status).toBe(404);
+    expect((await h.call('SETUP', id, '/employees', { uid: owner.uid })).status).toBe(404);
+  });
+
+  it('wants the caller’s own service token and the person’s token', async () => {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    expect(await code(await h.call('SETUP', id, '', { uid: owner.uid, headers: { 'x-service-token': MTHOOL } }))).toEqual([401, 'SERVICE_UNAUTHORIZED', null]);
+    expect(await code(await h.call('SETUP', id, ''))).toEqual([401, 'UNAUTHENTICATED', 'TOKEN_INVALID']);
+    expect((await h.call('SETUP', id, '', { uid: owner.uid, age: 600 })).status).toBe(200);
+  });
+
+  it('keeps no record, not yours and not connected apart', async () => {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const stranger = await h.person();
+    expect(await code(await h.call('SETUP', randomUUID(), '', { uid: owner.uid }))).toEqual([404, 'NOT_FOUND', 'NO_RECORD']);
+    expect(await code(await h.call('SETUP', id, '', { uid: stranger.uid }))).toEqual([404, 'NOT_FOUND', 'NOT_A_MEMBER']);
+    // The owner's address, on a Barmajiyat account that isn't connected to their MTB3A account.
+    const unconnected = await h.account();
+    const theirs = await h.business(unconnected.userId);
+    expect(await code(await h.call('SETUP', theirs, '', { uid: unconnected.uid, email: unconnected.email }))).toEqual([409, 'CONFLICT', 'ACCOUNT_NOT_CONNECTED']);
+    expect(await code(await h.call('SETUP', id, '', { uid: unconnected.uid, email: unconnected.email }))).toEqual([404, 'NOT_FOUND', 'NOT_A_MEMBER']);
+  });
+
+  it('answers an app only on a business connected to it', async () => {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    expect(await code(await h.call('MTHOOL', id, '', { uid: owner.uid }))).toEqual([404, 'NOT_FOUND', null]);
+    await h.connect(id, 'MTHOOL');
+    const through = await read(await h.call('MTHOOL', id, '', { uid: owner.uid }));
+    expect(through.business).toMatchObject({ read: true, edit: true, papers: false, ownerId: false });
+    expect(through.people).toEqual({ read: true, edit: true, revealIdNumber: false });
+    expect(through.money).toMatchObject({ read: true, edit: false, bankDetails: 'last4' });
+  });
+});
+
+describe('rights per person', () => {
+  it('the owner has everything, a team Admin the employees, a team Member nothing', async () => {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const full = await read(await h.call('SETUP', id, '', { uid: owner.uid }));
+    expect(full.money).toEqual({ read: true, edit: true, bankDetails: 'full', signatureAndStamp: true });
+    expect(full.business.ownerId).toBe(true);
+    expect(full.confirm).toMatchObject({ windowSeconds: 600, methods: ['passkey', 'email'] });
+
+    h.teamRows.set(`${id}:admin`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'ADMIN' });
+    h.teamRows.set(`${id}:member`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'MEMBER' });
+    const admin = await read(await h.call('SETUP', id, '', { uid: 'admin' }));
+    expect([admin.business.edit, admin.people.edit, admin.money.read]).toEqual([false, true, false]);
+    expect(await code(await h.call('SETUP', id, '', { uid: 'member' }))).toEqual([404, 'NOT_FOUND', 'NOT_A_MEMBER']);
+    expect((await h.call('SETUP', id, '/employees', { uid: 'admin', verb: 'POST', body: noor, headers: key() })).status).toBe(201);
+  });
+
+  it('a team that doesn’t answer is not a "no"', async () => {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    h.teamRows.set(`${id}:someone`, { verdict: 'UNAVAILABLE', stale: false, source: null });
+    expect((await h.call('SETUP', id, '', { uid: 'someone' })).status).toBe(503);
+  });
+});
+
+describe('employees', () => {
+  async function shop() {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const add = (headers = key(), body: Loose = noor) => h.call('SETUP', id, '/employees', { uid: owner.uid, verb: 'POST', body, headers });
+    const list = async () => read(await h.call('SETUP', id, '/employees', { uid: owner.uid }));
+    const change = (employeeId: string, version: string, body: Loose, headers: Record<string, string> = key()) =>
+      h.call('SETUP', id, `/employees/${employeeId}`, { uid: owner.uid, verb: 'PATCH', body, headers: { ...headers, 'if-match': version } });
+    return { ...h, owner, id, add, list, change };
+  }
+
+  it('adds once per key, and lists without any full number', async () => {
+    const s = await shop();
+    const headers = key();
+    const first = await read(await s.add(headers));
+    const again = await s.add(headers);
+    expect(again.headers.get('idempotent-replayed')).toBe('true');
+    expect((await read(again)).id).toBe(first.id);
+    const page = await s.list();
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0]).toMatchObject({ ...noor, idNumberLast4: null, status: 'ACTIVE', version: first.version });
+    expect(page.mayRevealIdNumber).toBe(true);
+    expect((await read(await s.add(headers, { ...noor, firstName: 'Other' }))).error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+  });
+
+  it('changes and ends with the version it read, and refuses a stale one with what is there now', async () => {
+    const s = await shop();
+    const made = await read(await s.add());
+    const saved = await read(await s.change(made.id, made.version, { endOn: '2026-12-20' }));
+    expect(saved.changed).toEqual(['endOn']);
+    const stale = await s.change(made.id, made.version, { firstName: 'Nur' });
+    expect(stale.status).toBe(409);
+    expect((await read(stale)).error.details).toEqual({ reason: 'VERSION_MISMATCH', current: { version: saved.version, values: { ...noor, endOn: '2026-12-20', idNumberLast4: null } } });
+  });
+
+  it('two writers with one version: one wins', async () => {
+    const s = await shop();
+    const made = await read(await s.add());
+    const both = await Promise.all([s.change(made.id, made.version, { firstName: 'A' }), s.change(made.id, made.version, { firstName: 'B' })]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+  });
+
+  it('records who, which app, the section and field names, and no value', async () => {
+    const s = await shop();
+    const made = await read(await s.add());
+    await s.change(made.id, made.version, { lastName: 'Saleh' });
+    const rows = (await s.store.audit.listByOrganization(s.id, 50)).filter((e) => e.entityType === 'employee');
+    expect(rows.map((r) => r.action).sort()).toEqual(['people.employee.created', 'people.employee.updated']);
+    for (const row of rows) expect(row).toMatchObject({ actorType: 'USER', actorId: s.owner.userId, metadata: { via: 'SETUP', section: 'people', uid: s.owner.uid } });
+    expect(JSON.stringify(rows)).not.toMatch(/Noor|Haddad|Saleh/);
+  });
+});
+
+describe('an app’s HR managers (Basel 2026-12-28)', () => {
+  it('read and edit employees once the app names them, nothing else, and only while it is connected', async () => {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const connection = await h.connect(id, 'MTHOOL');
+    const asHr = () => h.call('SETUP', id, '', { uid: 'hr-uid' });
+    expect((await asHr()).status).toBe(404);
+
+    expect((await h.call('MTHOOL', id, '/people-editors/hr-uid', { verb: 'PUT' })).status).toBe(204);
+    expect((await h.call('MTHOOL', id, '/people-editors/hr-uid', { verb: 'PUT' })).status).toBe(204);
+    expect(await read(await h.call('MTHOOL', id, '/people-editors'))).toEqual({ uids: ['hr-uid'] });
+    const rights = await read(await asHr());
+    expect(rights.people).toEqual({ read: true, edit: true, revealIdNumber: false });
+    expect(rights.business.read).toBe(false);
+    expect(rights.money).toMatchObject({ read: false, edit: false, bankDetails: 'none' });
+    expect((await h.call('SETUP', id, '/employees', { uid: 'hr-uid', verb: 'POST', body: noor, headers: key() })).status).toBe(201);
+
+    await h.store.integrations.disconnect(connection.id, h.now());
+    expect((await asHr()).status).toBe(404);
+  });
+
+  it('only an app that writes people names them', async () => {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    await h.connect(id, 'MALAFAT');
+    expect(await code(await h.call('MALAFAT', id, '/people-editors/x', { verb: 'PUT' }))).toEqual([403, 'INSUFFICIENT_SCOPE', null]);
+    expect((await h.call('SETUP', id, '/people-editors/x', { verb: 'PUT' })).status).toBe(403);
+  });
+});

@@ -12,6 +12,7 @@ import { allocationCheckColumns, clearsAllocationCheck } from './allocation-chec
 import { clearanceOf } from '../issuing/clearance.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import { prismaBusinessTeams } from './prisma-business-teams.js';
+import { prismaBusinessSetup } from './prisma-business-setup.js';
 import type { BarmajiyatIdentityRecord, BarmajiyatIdentityRepository, IdentityProof, PendingIdentityLink } from './ports.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, watermarkAfterReopen } from '../close/period.js';
 import type { StatementScheduleReadRecord, ContactImportRepository } from './ports.js';
@@ -4677,6 +4678,7 @@ export class PrismaLedgerStore implements LedgerStore {
   };
 
   readonly businessTeams = prismaBusinessTeams(() => this.prisma);
+  readonly businessSetup = prismaBusinessSetup(() => this.prisma);
   readonly barmajiyatIdentities: BarmajiyatIdentityRepository = {
     findByUid: async (uid) => mapNullable(await this.prisma.barmajiyatIdentity.findUnique({ where: { uid } }), toBarmajiyatIdentity),
     findByUser: async (userId) => mapNullable(await this.prisma.barmajiyatIdentity.findUnique({ where: { userId } }), toBarmajiyatIdentity),

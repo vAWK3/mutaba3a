@@ -4353,6 +4353,8 @@ export interface LedgerStore {
   /** BAR-38: the link between a person and their Barmajiyat Identity uid. */
   barmajiyatIdentities: BarmajiyatIdentityRepository;
   businessTeams: BusinessTeamRepository;
+  /** MUT-2505: the shared business setup's own records. */
+  businessSetup: BusinessSetupRepository;
   audit: AuditRepository;
   idempotency: IdempotencyRepository;
   customers: CustomerRepository;
@@ -14133,4 +14135,17 @@ export interface OwnWithdrawalRepository {
   update(side: WithdrawalSide, id: string, expectedVersion: number, patch: OwnWithdrawalPatch, at: Date): Promise<UpdateResult<OwnWithdrawalRecord>>;
   /** The Undo: for good, from both sides. */
   remove(side: WithdrawalSide, id: string, expectedVersion: number): Promise<{ kind: 'removed' } | { kind: 'not_found' } | { kind: 'stale'; record: OwnWithdrawalRecord }>;
+}
+
+/** MUT-2505 (ADR-806): who a connected app named as managing employees, and the one-setup-write-at-a-time lease. */
+export interface BusinessSetupRepository {
+  /** Takes the business's write lease until `until`; false while another write holds it. A lease past its time is free. */
+  takeWriteLease(input: { organizationId: string; holder: string; at: Date; until: Date }): Promise<boolean>;
+  /** Only `holder`'s own lease: one that outlived its time and was taken again stays the new holder's. */
+  releaseWriteLease(input: { organizationId: string; holder: string }): Promise<void>;
+  listPeopleEditors(organizationId: string, provider: IntegrationProvider): Promise<string[]>;
+  /** The apps that named this person as managing the business's employees. */
+  peopleEditorApps(organizationId: string, uid: string): Promise<IntegrationProvider[]>;
+  addPeopleEditor(input: { organizationId: string; provider: IntegrationProvider; uid: string; at: Date }): Promise<void>;
+  removePeopleEditor(input: { organizationId: string; provider: IntegrationProvider; uid: string }): Promise<void>;
 }

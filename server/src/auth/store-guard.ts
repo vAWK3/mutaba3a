@@ -401,6 +401,8 @@ export const STORE_ACCESS: StoreAccess = {
   barmajiyatIdentities: { findByUid: 'operator', findByUser: 'sessionOnly', link: 'operator', unlink: 'operator' },
   // BAR-46: written by the reconciler job, read by the access gate (never through a request's own store).
   businessTeams: { get: 'operator', listTeamSourced: 'operator', record: 'operator' },
+  // MUT-2505: the setup routes check the person themselves, beneath the guard.
+  businessSetup: { takeWriteLease: 'operator', releaseWriteLease: 'operator', listPeopleEditors: 'operator', peopleEditorApps: 'operator', addPeopleEditor: 'operator', removePeopleEditor: 'operator' },
   malafatSignIns: { create: 'operator', claimCallback: 'operator', recordResult: 'operator', claimResult: 'operator', issueTicket: 'operator', findByTicket: 'operator', proveLink: 'operator', claimCompletion: 'operator' },
   integrations: {
     findByOrganizationAndProvider: 'read',

@@ -28,6 +28,7 @@ import type { BudgetLineChangeRecord, BudgetLineRecord, BudgetRecord, BudgetRepo
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import { memoryBusinessTeams } from './memory-business-teams.js';
+import { emptyBusinessSetupRows, memoryBusinessSetup } from './memory-business-setup.js';
 import type { BusinessTeamRecord, BarmajiyatIdentityRecord, IdentityProof, BarmajiyatIdentityRepository, PendingIdentityLink } from './ports.js';
 import type { StatementScheduleReadRecord, ContactImportRepository } from './ports.js';
 import type { ContactImportRecord } from '../contact-import/types.js';
@@ -5529,6 +5530,8 @@ export class MemoryLedgerStore implements LedgerStore {
 
   private readonly businessTeamRows = new Map<string, BusinessTeamRecord>();
   readonly businessTeams = memoryBusinessTeams(this.businessTeamRows);
+  private readonly businessSetupRows = emptyBusinessSetupRows();
+  readonly businessSetup = memoryBusinessSetup(this.businessSetupRows);
   private readonly identityLinks = new Map<string, BarmajiyatIdentityRecord>();
   readonly barmajiyatIdentities: BarmajiyatIdentityRepository = {
     findByUid: async (uid) => [...this.identityLinks.values()].find((r) => r.uid === uid) ?? null,
@@ -10885,6 +10888,8 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, mark] of this.noteMarks) if (deleted.has(mark.organizationId)) this.noteMarks.delete(key);
     this.quoteDrafts.dropOrganizations(deleted);
     for (const id of deleted) this.businessTeamRows.delete(id);
+    for (const id of deleted) this.businessSetupRows.leases.delete(id);
+    this.businessSetupRows.editors.splice(0, Infinity, ...this.businessSetupRows.editors.filter((e) => !deleted.has(e.organizationId)));
     this.repeatSchedules.dropOrganizations(deleted);
     // SET NULL, as in Postgres: a subscription is the payer's, and the payer's own are deleted with their account.
     for (const sub of this.billingSubs.values()) if (sub.organizationId !== null && deleted.has(sub.organizationId)) sub.organizationId = null;

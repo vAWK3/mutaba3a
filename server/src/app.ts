@@ -2207,7 +2207,9 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1970 (ADR-557): a connected profile's business identity, read and written by partner apps, and their change feed.
   app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, bearer: partnerBearerOptions, beforeFeed: payrollHoursOn ? (provider, at) => payrollHours.tell({ provider }, at) : undefined }));
   // MUT-2505 / MUT-2506: the business setup, per section, for the setup page and connected apps (BUSINESS_SETUP, 404 while off).
-  app.route('/', partnerSetupRoutes({ on: deps.businessSetup != null }));
+  app.route('/', partnerSetupRoutes(deps.businessSetup
+    ? { ...deps.businessSetup, store: deps.store, tokens: deps.partnerServiceTokens ?? {}, now, pepper: sessions.pepper, vault: deps.payroll?.vault ?? new IdNumberVault(`pepper:${sessions.pepper}`, sessions.pepper) }
+    : null));
   // MUT-1290 (ADR-565): partner apps post business events into a connected profile's books (GENERAL_LEDGER, 404 while off).
   app.route('/', partnerLedgerRoutes({ store: deps.store, tokens: deps.partnerServiceTokens ?? {}, bearer: partnerBearerOptions, announce: webhooksOn ? (organizationId) => webhooks.soon(organizationId) : null }));
   // MUT-2431 (ADR-780): an HR app files months of hours to the accountant's office (PAYROLL_HOURS, 404 while off).

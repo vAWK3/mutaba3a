@@ -17,10 +17,12 @@ import { directoryStatusOf } from './status.js';
 /** Who acts: a partner app's key (its id is the audit actor), or the app itself through its service token (no per-key id). */
 export interface PeopleActor {
   organization: Organization;
-  actorType: 'API_KEY' | 'SYSTEM';
+  actorType: 'API_KEY' | 'SYSTEM' | 'USER';
   actorId: string | null;
   /** `key`, or the partner app's provider code when it comes through its own door; in the audit row as a code. */
   via: string;
+  /** MUT-2505: codes the setup page adds to the row (its section, the person's Identity uid). */
+  context?: Record<string, string>;
 }
 
 export interface PeopleRequest {
@@ -72,7 +74,7 @@ export class PeopleService {
   }
 
   private audit(req: PeopleRequest, action: string, entityId: string | null, metadata: Record<string, string | number | boolean | null> = {}): AuditEventInput {
-    return { organizationId: req.actor.organization.id, actorType: req.actor.actorType, actorId: req.actor.actorId, action, entityType: 'employee', entityId, metadata: { ...metadata, via: req.actor.via }, requestId: req.requestId };
+    return { organizationId: req.actor.organization.id, actorType: req.actor.actorType, actorId: req.actor.actorId, action, entityType: 'employee', entityId, metadata: { ...metadata, ...req.actor.context, via: req.actor.via }, requestId: req.requestId };
   }
 
   private today(req: PeopleRequest): IsoDate {
