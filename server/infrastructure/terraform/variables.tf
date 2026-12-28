@@ -1557,6 +1557,18 @@ variable "team_access" {
   default     = false
 }
 
+variable "business_setup" {
+  description = "MUT-2505 (ADR-806): sets BUSINESS_SETUP=true: the shared business setup page (business.brmajiyat.com) and connected apps' Money reads. false (default) = every setup route answers 404. Needs setup_service_token_secret and identity_project_id."
+  type        = bool
+  default     = false
+}
+
+variable "setup_service_token_secret" {
+  description = "MUT-2505: the id of the EXISTING Secret Manager secret holding the setup page's token (32+ characters; the page's server holds the same value). Created by hand, only referenced here. Mounted as SETUP_SERVICE_TOKEN while business_setup is on."
+  type        = string
+  default     = ""
+}
+
 variable "passkey_service_secret" {
   description = "BAR-77: the id of the EXISTING Secret Manager secret holding this server's key for the passkey service (the raw secret; the service holds its SHA-256 under the app name mtb3a). Created by hand, only referenced here. Empty (default) = no passkey service."
   type        = string

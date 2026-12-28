@@ -1830,6 +1830,26 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2505 (ADR-806): the shared business setup page; off (default) = its routes answer 404 (business_setup.tf).
+        dynamic "env" {
+          for_each = var.business_setup ? { BUSINESS_SETUP = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = var.business_setup ? [var.setup_service_token_secret] : []
+          content {
+            name = "SETUP_SERVICE_TOKEN"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
         dynamic "env" {
           for_each = local.passkey_service_enabled ? [var.passkey_service_secret] : []
           content {
@@ -2209,6 +2229,11 @@ resource "google_cloud_run_v2_service" "api" {
     }
 
     precondition {
+      condition     = !var.business_setup || (var.setup_service_token_secret != "" && var.identity_project_id != "")
+      error_message = "business_setup needs setup_service_token_secret and identity_project_id, or the page's calls are refused (MUT-2505)."
+    }
+
+    precondition {
       condition     = !var.team_access || var.team_reconciler_enabled
       error_message = "team_access needs team_reconciler_enabled: its job records which businesses the Team service owns (MUT-1893)."
     }
@@ -2318,6 +2343,7 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_passkey_service_secret,
     google_secret_manager_secret_iam_member.api_reads_email_code_service_secret,
     google_secret_manager_secret_iam_member.api_reads_team_service_secret,
+    google_secret_manager_secret_iam_member.api_reads_setup_service_token,
     google_secret_manager_secret_iam_member.api_reads_billing_engine,
     google_secret_manager_secret_iam_member.api_reads_job_token,
     google_secret_manager_secret_iam_member.api_reads_stripe_secret_key,
