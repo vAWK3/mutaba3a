@@ -1,0 +1,145 @@
+import { createRoute, z } from '@hono/zod-openapi';
+import * as S from './schemas.js';
+
+/** MUT-2505 / MUT-2506: every setup route, declared in one place; the handlers are one file per section. */
+export const SETUP_BASE = '/partner/v1/{provider}/profiles/{profileId}/setup';
+/** The paths whose credentials these routes check themselves (app.ts keeps the plain service-token door off them). */
+export const PARTNER_SETUP_PATTERN = /^\/partner\/v1\/[^/]+\/profiles\/[^/]+\/setup(\/.*)?$/;
+
+const tags = ['Business setup'];
+/** The person, proved by their Barmajiyat token, beside the caller's service token. */
+const PERSON = [{ serviceToken: [], identityToken: [] }];
+const json = <T>(schema: T, description: string) => ({ description, content: { 'application/json': { schema } } });
+const body = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
+const SINCE = ' 404 while BUSINESS_SETUP is off.';
+
+export const rightsRoute = createRoute({
+  method: 'get', path: SETUP_BASE, tags, security: PERSON,
+  summary: 'What this person may see and change on the business’s setup, per section (MUT-2505)',
+  description: `The person’s rights (owners and co-owners everything; team Admins the employees; bookkeepers read; submitters read Business; people a connected app names as managing employees, the employees) narrowed by the caller’s permissions. The server refuses whatever this does not allow, whatever a screen shows.${SINCE}`,
+  request: { params: S.SetupParamsSchema },
+  responses: { 200: json(S.SetupRightsAnswerSchema, 'The rights'), ...S.readRefusals },
+});
+
+export const employeesRoute = createRoute({
+  method: 'get', path: `${SETUP_BASE}/employees`, tags, security: PERSON,
+  summary: 'The business’s employees, as this person may see them (MUT-2505)',
+  description: `Only the last 4 of an ID number.${SINCE}`,
+  request: { params: S.SetupParamsSchema, query: S.SetupEmployeeListQuerySchema },
+  responses: { 200: json(S.SetupEmployeeListSchema, 'A page'), ...S.readRefusals },
+});
+export const addEmployeeRoute = createRoute({
+  method: 'post', path: `${SETUP_BASE}/employees`, tags, security: PERSON,
+  summary: 'Add an employee (MUT-2505)', description: `No If-Match.${SINCE}`,
+  request: { params: S.SetupParamsSchema, headers: S.SetupKeyHeaderSchema, body: body(S.SetupAddEmployeeSchema) },
+  responses: { 201: json(S.SetupCreatedSchema, 'Added'), ...S.changeRefusals() },
+});
+export const changeEmployeeRoute = createRoute({
+  method: 'patch', path: `${SETUP_BASE}/employees/{employeeId}`, tags, security: PERSON,
+  summary: 'Change, end or reopen an employee (MUT-2505)', description: `If-Match: the employee’s \`version\`.${SINCE}`,
+  request: { params: S.SetupEmployeeParamsSchema, headers: S.SetupChangeHeaderSchema, body: body(S.SetupChangeEmployeeSchema) },
+  responses: { 200: json(S.SetupChangedSchema, 'Saved'), ...S.changeRefusals() },
+});
+export const employeeIdNumberRoute = createRoute({
+  method: 'get', path: `${SETUP_BASE}/employees/{employeeId}/id-number`, tags, security: PERSON,
+  summary: 'One employee’s full ID number (MUT-2506)',
+  description: `Owners and co-owners, confirmed with a passkey or an emailed code. One person per call, at most 10 per 10 minutes per reader; every read is audited without the number; \`no-store\`.${SINCE}`,
+  request: { params: S.SetupEmployeeParamsSchema },
+  responses: { 200: json(S.SetupIdNumberSchema, 'The number, or null when none is kept'), ...S.readRefusals, 401: S.changeRefusals({ confirm: true })[401] },
+});
+
+export const businessRoute = createRoute({
+  method: 'get', path: `${SETUP_BASE}/business`, tags, security: PERSON,
+  summary: 'The business’s details (MUT-2506)', description: `What this person may see; the owner’s own ID number never, its last 4 for the main owner.${SINCE}`,
+  request: { params: S.SetupParamsSchema },
+  responses: { 200: json(S.SetupBusinessSchema, 'The details'), ...S.readRefusals },
+});
+export const imageRoute = createRoute({
+  method: 'get', path: `${SETUP_BASE}/images/{slot}`, tags, security: PERSON,
+  summary: 'The logo, signature or stamp (MUT-2506)', description: `Signature and stamp: owners only. 404 when the slot is empty. View only.${SINCE}`,
+  request: { params: S.SetupImageParamsSchema },
+  responses: {
+    200: { description: 'The image', content: { 'image/png': { schema: z.string().openapi({ format: 'binary' }) }, 'image/jpeg': { schema: z.string().openapi({ format: 'binary' }) } } },
+    ...S.readRefusals,
+  },
+});
+
+const businessChange = <P extends string>(path: P, summary: string, description: string, schema: z.ZodType, options: { confirm?: boolean; conflicts?: string } = {}) =>
+  createRoute({
+    method: 'patch', path, tags, security: PERSON, summary, description: `${description} If-Match: the group’s \`version\`.${SINCE}`,
+    request: { params: S.SetupParamsSchema, headers: S.SetupChangeHeaderSchema, body: body(schema) },
+    responses: { 200: json(S.SetupChangedSchema, 'Saved'), ...S.changeRefusals(options) },
+  });
+export const changeNameRoute = businessChange(`${SETUP_BASE}/business/name`, 'Change the name, names per language, colour or social links (MUT-2506)', 'Owners and co-owners.', S.SetupChangeNameSchema, { conflicts: 'BRAND_IMPORT_PENDING' });
+export const changeLegalRoute = businessChange(`${SETUP_BASE}/business/legal`, 'Change the legal name, trade name, type or tax numbers (MUT-2506)', 'Owners and co-owners, confirmed with a passkey or an emailed code.', S.SetupChangeLegalSchema, { confirm: true, conflicts: 'MANAGED_IN_MALAFAT' });
+export const changeAddressRoute = businessChange(`${SETUP_BASE}/business/address`, 'Change the address (MUT-2506)', 'Owners and co-owners.', S.SetupChangeAddressSchema, { conflicts: 'MANAGED_IN_MALAFAT' });
+export const changeContactRoute = businessChange(`${SETUP_BASE}/business/contact`, 'Change the phone, email or website (MUT-2506)', 'Owners and co-owners.', S.SetupChangeContactSchema, { conflicts: 'ISSUER_DETAILS_REQUIRED, MANAGED_IN_MALAFAT' });
+export const changeOwnerIdRoute = createRoute({
+  method: 'put', path: `${SETUP_BASE}/business/owner-id`, tags, security: PERSON,
+  summary: 'Change the owner’s own ID number (MUT-2506)',
+  description: `The main owner alone, confirmed with a passkey or an emailed code. Answers the last 4 only. If-Match: \`versions.ownerId\`.${SINCE}`,
+  request: { params: S.SetupParamsSchema, headers: S.SetupChangeHeaderSchema, body: body(S.SetupChangeOwnerIdSchema) },
+  responses: { 200: json(S.SetupOwnerIdChangedSchema, 'Saved'), ...S.changeRefusals({ confirm: true, conflicts: 'MANAGED_IN_MALAFAT' }) },
+});
+
+export const moneyRoute = createRoute({
+  method: 'get', path: `${SETUP_BASE}/money`, tags, security: [...PERSON, { serviceToken: [] }],
+  summary: 'The business’s Money setup (MUT-2506)',
+  description: `With the person’s token: what that person may see. A connected app may read with its service token alone (\`money:read\`): the bank account’s last 4 only, unless it holds \`money:bank_details\`, and nothing is changed. An app not connected to the business is 404. \`SETUP\` without a person is 401. Re-read on \`money_setup.changed\`.${SINCE}`,
+  request: { params: S.SetupParamsSchema },
+  responses: { 200: json(S.SetupMoneySchema, 'Money setup'), ...S.readRefusals },
+});
+export const changeBankRoute = createRoute({
+  method: 'put', path: `${SETUP_BASE}/money/bank-account`, tags, security: PERSON,
+  summary: 'Set the bank account printed on invoices (MUT-2506)',
+  description: `Owners and co-owners, confirmed with a passkey or an emailed code. Removing it stays in MTB3A. If-Match: \`versions.bank\`.${SINCE}`,
+  request: { params: S.SetupParamsSchema, headers: S.SetupChangeHeaderSchema, body: body(S.SetupChangeBankSchema) },
+  responses: { 200: json(S.SetupChangedSchema, 'Saved'), ...S.changeRefusals({ confirm: true, conflicts: 'DUPLICATE_ACCOUNT, MANAGED_IN_MALAFAT' }) },
+});
+export const changeTermsRoute = businessChange(`${SETUP_BASE}/money/terms`, 'Change payment terms, prices with VAT or the footer (MUT-2506)', 'Owners and co-owners.', S.SetupChangeTermsSchema, { conflicts: 'ISSUER_DETAILS_REQUIRED, MANAGED_IN_MALAFAT' });
+export const addAccountantRoute = createRoute({
+  method: 'post', path: `${SETUP_BASE}/money/accountants`, tags, security: PERSON,
+  summary: 'Invite an accountant (MUT-2506)', description: `Owners and co-owners, confirmed with a passkey or an emailed code. No If-Match.${SINCE}`,
+  request: { params: S.SetupParamsSchema, headers: S.SetupKeyHeaderSchema, body: body(S.SetupAddAccountantSchema) },
+  responses: { 201: json(S.SetupCreatedSchema, 'Invited'), ...S.changeRefusals({ confirm: true, conflicts: 'ACCOUNTANT_LIMIT, ALREADY_INVITED' }) },
+});
+export const removeAccountantRoute = createRoute({
+  method: 'delete', path: `${SETUP_BASE}/money/accountants/{grantId}`, tags, security: PERSON,
+  summary: 'Remove an accountant (MUT-2506)', description: `Owners and co-owners, confirmed. If-Match: \`versions.accountants\`.${SINCE}`,
+  request: { params: S.SetupGrantParamsSchema, headers: S.SetupChangeHeaderSchema },
+  responses: { 200: json(S.SetupChangedSchema, 'Removed'), ...S.changeRefusals({ confirm: true }) },
+});
+export const accountantAccessRoute = createRoute({
+  method: 'put', path: `${SETUP_BASE}/money/accountants/{grantId}/access`, tags, security: PERSON,
+  summary: 'Change what an accountant may do (MUT-2506)', description: `Owners and co-owners, confirmed. If-Match: \`versions.accountants\`.${SINCE}`,
+  request: { params: S.SetupGrantParamsSchema, headers: S.SetupChangeHeaderSchema, body: body(S.SetupAccountantAccessSchema) },
+  responses: { 200: json(S.SetupChangedSchema, 'Saved'), ...S.changeRefusals({ confirm: true }) },
+});
+
+// ---- A connected app names who manages employees (Basel, 2026-12-28: Mthool's HR managers) --------------------------
+const APP = [{ serviceToken: [] }];
+const APP_REFUSALS = {
+  401: S.readRefusals[401],
+  403: S.readRefusals[403],
+  404: S.readRefusals[404],
+  503: S.readRefusals[503],
+};
+const EDITORS = 'A connected app that writes the people directory (`people:write`: Mthool) names who manages employees there (its HR managers), by Barmajiyat Identity uid. On the setup page that person may then read and change the employees, and nothing else.';
+export const peopleEditorsRoute = createRoute({
+  method: 'get', path: `${SETUP_BASE}/people-editors`, tags, security: APP,
+  summary: 'Who this app named as managing employees (MUT-2505)', description: `${EDITORS}${SINCE}`,
+  request: { params: S.SetupParamsSchema },
+  responses: { 200: json(S.SetupEditorListSchema, 'Their uids'), ...APP_REFUSALS },
+});
+export const addPeopleEditorRoute = createRoute({
+  method: 'put', path: `${SETUP_BASE}/people-editors/{uid}`, tags, security: APP,
+  summary: 'Name a person as managing employees (MUT-2505)', description: `${EDITORS} Safe to repeat.${SINCE}`,
+  request: { params: S.SetupEditorParamsSchema },
+  responses: { 204: { description: 'Named' }, ...APP_REFUSALS },
+});
+export const removePeopleEditorRoute = createRoute({
+  method: 'delete', path: `${SETUP_BASE}/people-editors/{uid}`, tags, security: APP,
+  summary: 'Take that away (MUT-2505)', description: `${EDITORS} Safe to repeat.${SINCE}`,
+  request: { params: S.SetupEditorParamsSchema },
+  responses: { 204: { description: 'Removed' }, ...APP_REFUSALS },
+});

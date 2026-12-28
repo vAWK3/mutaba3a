@@ -37,6 +37,13 @@ const AREA_OF: Readonly<Record<PartnerScope, readonly [BusinessAppArea, 'read' |
   'ledger:post': ['books', 'write'],
   'payroll:file': ['hours', 'write'],
   'issuing:device': null,
+  // MUT-2505: the setup's Money and papers are parts of the business's details; no area of their own.
+  'money:read': ['business', 'read'],
+  'money:write': ['business', 'write'],
+  'money:bank_details': ['business', 'read'],
+  'papers:read': ['business', 'read'],
+  'people:id_number': ['employees', 'read'],
+  'business:owner_id': ['business', 'write'],
 };
 
 export function accessOf(scopes: Iterable<PartnerScope>): { area: BusinessAppArea; write: boolean }[] {
