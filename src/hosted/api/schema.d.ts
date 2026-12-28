@@ -64830,7 +64830,7 @@ export interface paths {
         };
         trace?: never;
     };
-    "/partner/v1/{provider}/profiles/{profileId}/setup/employees/{employeeId}/id-number": {
+    "/partner/v1/{provider}/profiles/{profileId}/setup/people-editors": {
         parameters: {
             query?: never;
             header?: never;
@@ -64838,8 +64838,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One employee’s full ID number (MUT-2506)
-         * @description Owners and co-owners, confirmed with a passkey or an emailed code. One person per call, at most 10 per 10 minutes per reader; every read is audited without the number; `no-store`. 404 while BUSINESS_SETUP is off.
+         * Who this app named as managing employees (MUT-2505)
+         * @description A connected app that writes the people directory (`people:write`: Mthool) names who manages employees there (its HR managers), by Barmajiyat Identity uid. On the setup page that person may then read and change the employees, and nothing else. 404 while BUSINESS_SETUP is off.
          */
         get: {
             parameters: {
@@ -64850,22 +64850,21 @@ export interface paths {
                     provider: components["schemas"]["SetupProvider"];
                     /** @description The MTB3A business. It is the Team service’s `orgId` for the same business. */
                     profileId: string;
-                    employeeId: string;
                 };
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description The number, or null when none is kept */
+                /** @description Their uids */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["SetupEmployeeIdNumber"];
+                        "application/json": components["schemas"]["SetupPeopleEditors"];
                     };
                 };
-                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID; or UNAUTHENTICATED, details { reason: CONFIRM_REQUIRED, windowSeconds, methods }: confirm with a passkey or an emailed code and send again with the same Idempotency-Key */
+                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in. */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -64892,8 +64891,8 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason ACCOUNT_NOT_CONNECTED (their MTB3A account has this address but is not connected to Barmajiyat: they sign in to MTB3A with Barmajiyat first) or ACCOUNT_UNAVAILABLE */
-                409: {
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -64901,8 +64900,71 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description RATE_LIMITED */
-                429: {
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/{provider}/profiles/{profileId}/setup/people-editors/{uid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Name a person as managing employees (MUT-2505)
+         * @description A connected app that writes the people directory (`people:write`: Mthool) names who manages employees there (its HR managers), by Barmajiyat Identity uid. On the setup page that person may then read and change the employees, and nothing else. Safe to repeat. 404 while BUSINESS_SETUP is off.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app. */
+                    provider: components["schemas"]["SetupProvider"];
+                    /** @description The MTB3A business. It is the Team service’s `orgId` for the same business. */
+                    profileId: string;
+                    /** @description The person’s Barmajiyat Identity uid (`sub`). */
+                    uid: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Named */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -64921,9 +64983,72 @@ export interface paths {
                 };
             };
         };
-        put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Take that away (MUT-2505)
+         * @description A connected app that writes the people directory (`people:write`: Mthool) names who manages employees there (its HR managers), by Barmajiyat Identity uid. On the setup page that person may then read and change the employees, and nothing else. Safe to repeat. 404 while BUSINESS_SETUP is off.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app. */
+                    provider: components["schemas"]["SetupProvider"];
+                    /** @description The MTB3A business. It is the Team service’s `orgId` for the same business. */
+                    profileId: string;
+                    /** @description The person’s Barmajiyat Identity uid (`sub`). */
+                    uid: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -66471,7 +66596,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/partner/v1/{provider}/profiles/{profileId}/setup/people-editors": {
+    "/partner/v1/{provider}/profiles/{profileId}/setup/employees/{employeeId}/id-number": {
         parameters: {
             query?: never;
             header?: never;
@@ -66479,8 +66604,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Who this app named as managing employees (MUT-2505)
-         * @description A connected app that writes the people directory (`people:write`: Mthool) names who manages employees there (its HR managers), by Barmajiyat Identity uid. On the setup page that person may then read and change the employees, and nothing else. 404 while BUSINESS_SETUP is off.
+         * One employee’s full ID number (MUT-2506)
+         * @description Owners and co-owners, confirmed with a passkey or an emailed code. One person per call, at most 10 per 10 minutes per reader; every read is audited without the number; `no-store`. 404 while BUSINESS_SETUP is off.
          */
         get: {
             parameters: {
@@ -66491,21 +66616,22 @@ export interface paths {
                     provider: components["schemas"]["SetupProvider"];
                     /** @description The MTB3A business. It is the Team service’s `orgId` for the same business. */
                     profileId: string;
+                    employeeId: string;
                 };
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Their uids */
+                /** @description The number, or null when none is kept */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["SetupPeopleEditors"];
+                        "application/json": components["schemas"]["SetupEmployeeIdNumber"];
                     };
                 };
-                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in. */
+                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID; or UNAUTHENTICATED, details { reason: CONFIRM_REQUIRED, windowSeconds, methods }: confirm with a passkey or an emailed code and send again with the same Idempotency-Key */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -66525,6 +66651,24 @@ export interface paths {
                 };
                 /** @description NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason ACCOUNT_NOT_CONNECTED (their MTB3A account has this address but is not connected to Barmajiyat: they sign in to MTB3A with Barmajiyat first) or ACCOUNT_UNAVAILABLE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -66546,150 +66690,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/partner/v1/{provider}/profiles/{profileId}/setup/people-editors/{uid}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Name a person as managing employees (MUT-2505)
-         * @description A connected app that writes the people directory (`people:write`: Mthool) names who manages employees there (its HR managers), by Barmajiyat Identity uid. On the setup page that person may then read and change the employees, and nothing else. Safe to repeat. 404 while BUSINESS_SETUP is off.
-         */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app. */
-                    provider: components["schemas"]["SetupProvider"];
-                    /** @description The MTB3A business. It is the Team service’s `orgId` for the same business. */
-                    profileId: string;
-                    /** @description The person’s Barmajiyat Identity uid (`sub`). */
-                    uid: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Named */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        /**
-         * Take that away (MUT-2505)
-         * @description A connected app that writes the people directory (`people:write`: Mthool) names who manages employees there (its HR managers), by Barmajiyat Identity uid. On the setup page that person may then read and change the employees, and nothing else. Safe to repeat. 404 while BUSINESS_SETUP is off.
-         */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app. */
-                    provider: components["schemas"]["SetupProvider"];
-                    /** @description The MTB3A business. It is the Team service’s `orgId` for the same business. */
-                    profileId: string;
-                    /** @description The person’s Barmajiyat Identity uid (`sub`). */
-                    uid: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Removed */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-            };
-        };
         options?: never;
         head?: never;
         patch?: never;
@@ -113055,10 +113055,10 @@ export interface components {
             /** @description Orders the feed. Pass the last one you handled as `after`. */
             seq: number;
             /**
-             * @description MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. MUT-1822: `employee.*` (re-read GET /partner/v1/{provider}/people/employees/{entityId}) goes to apps that may read the people directory; `version` is the change’s `seq` in GET /partner/v1/{provider}/people/events. Since 1.602.0-mut1822. MUT-2431: `payroll.*` (re-read GET /partner/v1/{provider}/profiles/{profileId}/payroll/filings/{entityId}; `version` is that answer’s `stateVersion`) goes to apps that may file months of hours. Since 1.612.0-mut2431. Ignore a type you do not know.
+             * @description MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. MUT-1822: `employee.*` (re-read GET /partner/v1/{provider}/people/employees/{entityId}) goes to apps that may read the people directory; `version` is the change’s `seq` in GET /partner/v1/{provider}/people/events. Since 1.602.0-mut1822. MUT-2431: `payroll.*` (re-read GET /partner/v1/{provider}/profiles/{profileId}/payroll/filings/{entityId}; `version` is that answer’s `stateVersion`) goes to apps that may file months of hours. Since 1.612.0-mut2431. MUT-2506: `money_setup.changed` (re-read GET /partner/v1/{provider}/profiles/{profileId}/setup/money; `version` is the change’s time in seconds) goes to apps that may read the Money setup, while BUSINESS_SETUP is on. Ignore a type you do not know.
              * @enum {string}
              */
-            type: "business_identity.changed" | "customer.changed" | "matter.created" | "entitlements.changed" | "ledger_event.posted" | "ledger_event.held" | "ledger_event.reversed" | "employee.created" | "employee.updated" | "employee.ended" | "payroll.payslip_filed" | "payroll.paid" | "payroll.reverted";
+            type: "business_identity.changed" | "customer.changed" | "matter.created" | "entitlements.changed" | "ledger_event.posted" | "ledger_event.held" | "ledger_event.reversed" | "employee.created" | "employee.updated" | "employee.ended" | "payroll.payslip_filed" | "payroll.paid" | "payroll.reverted" | "money_setup.changed";
             /** Format: uuid */
             profileId: string;
             /**
@@ -113156,8 +113156,8 @@ export interface components {
             /** @description A day ends the employment; null reopens it. */
             endOn?: string | null;
         };
-        SetupEmployeeIdNumber: {
-            idNumber: string | null;
+        SetupPeopleEditors: {
+            uids: string[];
         };
         SetupBusiness: {
             name: string;
@@ -113355,8 +113355,8 @@ export interface components {
         SetupAccountantAccess: {
             canWrite: boolean;
         };
-        SetupPeopleEditors: {
-            uids: string[];
+        SetupEmployeeIdNumber: {
+            idNumber: string | null;
         };
         LedgerEventReceived: {
             /**

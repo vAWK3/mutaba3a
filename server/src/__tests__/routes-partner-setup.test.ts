@@ -1,0 +1,460 @@
+import { randomUUID } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import type { IdentityClaims } from '../identity/token.js';
+import { IdNumberVault } from '../payroll/id-number.js';
+import type { MembershipCheck } from '../identity/team-membership.js';
+import type { IntegrationProvider } from '../repositories/ports.js';
+import { identityApp, read, type Loose } from './helpers/identity-app.js';
+
+/** MUT-2505 (ADR-806): the business setup routes, per person and per app. */
+const PAGE = 'setup-page-service-token-with-32-characters';
+const MTHOOL = 'mthool-service-token-with-at-least-32-chars';
+const MALAFAT = 'malafat-service-token-with-at-least-32-chars';
+const SERVICE = { SETUP: PAGE, MTHOOL, MALAFAT, SONDOK: '', DOCS: '' } as const;
+
+function setup(options: { on?: boolean; app?: Record<string, unknown> } = {}) {
+  /** `uid|method|minutesAgo|email` is that person's checked token. */
+  const verifier = {
+    verify: async (token: string): Promise<IdentityClaims | null> => {
+      const [uid, method, age, email] = token.split('|');
+      if (!uid || !method) return null;
+      return { uid, email: email ?? null, emailVerified: Boolean(email), authTime: new Date(h.now().getTime() - Number(age) * 60_000), ...(method === 'email' ? { secondFactor: 'email' as const } : { authMethod: method as 'passkey' | 'other' }) };
+    },
+  };
+  const teamRows = new Map<string, MembershipCheck>();
+  const team = { check: async (orgId: string, uid: string): Promise<MembershipCheck> => teamRows.get(`${orgId}:${uid}`) ?? { verdict: 'UNKNOWN', stale: false, source: null, role: null } };
+  const h = identityApp({
+    app: {
+      partnerServiceTokens: { MTHOOL, MALAFAT },
+      businessDetails: true,
+      ...options.app,
+      ...(options.on === false ? {} : { businessSetup: { pageToken: PAGE, verifier, team } }),
+    },
+  });
+  let seq = 0;
+
+  async function account() {
+    const uid = `uid-${randomUUID()}`;
+    const email = `p${++seq}@studio.example`;
+    const { user } = await h.store.users.create({ email, displayName: 'Samer', passwordHash: 'x', locale: 'en', personal: { name: 'Personal', slug: `personal-${uid}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: h.now() });
+    return { uid, email, userId: user.id };
+  }
+  async function person() {
+    const p = await account();
+    await h.store.barmajiyatIdentities.link({ uid: p.uid, userId: p.userId, proof: 'PASSWORD', at: h.now(), audit: [] });
+    return p;
+  }
+  async function business(ownerUserId: string) {
+    const made = await h.store.organizations.createOwned(ownerUserId, { name: 'Atelier', slug: `atelier-${++seq}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: h.now() }, 10, { actorId: ownerUserId, requestId: null });
+    if (made.kind !== 'created') throw new Error('not created');
+    return made.organization.id;
+  }
+  const connect = (organizationId: string, provider: IntegrationProvider) =>
+    h.store.integrations.connect({ organizationId, provider, externalTenantId: `${provider}-${organizationId}`, displayName: provider, connectedByApiKeyId: null, at: h.now() });
+
+  function call(provider: keyof typeof SERVICE, profileId: string, path: string, options: { uid?: string; method?: string; age?: number; email?: string; verb?: string; body?: unknown; headers?: Record<string, string> } = {}) {
+    const { uid, method = 'other', age = 1, email, verb = 'GET', body, headers = {} } = options;
+    return h.app.request(`/partner/v1/${provider}/profiles/${profileId}/setup${path}`, {
+      method: verb,
+      headers: {
+        'x-service-token': SERVICE[provider],
+        ...(uid ? { authorization: `Bearer ${uid}|${method}|${age}${email ? `|${email}` : ''}` } : {}),
+        ...(body ? { 'content-type': 'application/json' } : {}),
+        ...headers,
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  }
+  return { ...h, teamRows, account, person, business, connect, call };
+}
+
+const code = async (res: Response) => {
+  const { error } = await read(res);
+  return [res.status, error.code, error.details?.reason ?? null];
+};
+const key = () => ({ 'idempotency-key': randomUUID() });
+const noor = { firstName: 'Noor', lastName: 'Haddad', startOn: '2026-12-01' };
+
+describe('the door', () => {
+  it('is 404 for everyone while BUSINESS_SETUP is off', async () => {
+    const h = setup({ on: false });
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    expect((await h.call('SETUP', id, '', { uid: owner.uid })).status).toBe(404);
+    expect((await h.call('SETUP', id, '/employees', { uid: owner.uid })).status).toBe(404);
+  });
+
+  it('wants the caller’s own service token and the person’s token', async () => {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    expect(await code(await h.call('SETUP', id, '', { uid: owner.uid, headers: { 'x-service-token': MTHOOL } }))).toEqual([401, 'SERVICE_UNAUTHORIZED', null]);
+    expect(await code(await h.call('SETUP', id, ''))).toEqual([401, 'UNAUTHENTICATED', 'TOKEN_INVALID']);
+    expect((await h.call('SETUP', id, '', { uid: owner.uid, age: 600 })).status).toBe(200);
+  });
+
+  it('keeps no record, not yours and not connected apart', async () => {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const stranger = await h.person();
+    expect(await code(await h.call('SETUP', randomUUID(), '', { uid: owner.uid }))).toEqual([404, 'NOT_FOUND', 'NO_RECORD']);
+    expect(await code(await h.call('SETUP', id, '', { uid: stranger.uid }))).toEqual([404, 'NOT_FOUND', 'NOT_A_MEMBER']);
+    // The owner's address, on a Barmajiyat account that isn't connected to their MTB3A account.
+    const unconnected = await h.account();
+    const theirs = await h.business(unconnected.userId);
+    expect(await code(await h.call('SETUP', theirs, '', { uid: unconnected.uid, email: unconnected.email }))).toEqual([409, 'CONFLICT', 'ACCOUNT_NOT_CONNECTED']);
+    expect(await code(await h.call('SETUP', id, '', { uid: unconnected.uid, email: unconnected.email }))).toEqual([404, 'NOT_FOUND', 'NOT_A_MEMBER']);
+  });
+
+  it('answers an app only on a business connected to it', async () => {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    expect(await code(await h.call('MTHOOL', id, '', { uid: owner.uid }))).toEqual([404, 'NOT_FOUND', null]);
+    await h.connect(id, 'MTHOOL');
+    const through = await read(await h.call('MTHOOL', id, '', { uid: owner.uid }));
+    expect(through.business).toMatchObject({ read: true, edit: true, papers: false, ownerId: false });
+    expect(through.people).toEqual({ read: true, edit: true, revealIdNumber: false });
+    expect(through.money).toMatchObject({ read: true, edit: false, bankDetails: 'last4' });
+  });
+});
+
+describe('rights per person', () => {
+  it('the owner has everything, a team Admin the employees, a team Member nothing', async () => {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const full = await read(await h.call('SETUP', id, '', { uid: owner.uid }));
+    expect(full.money).toEqual({ read: true, edit: true, bankDetails: 'full', signatureAndStamp: true });
+    expect(full.business.ownerId).toBe(true);
+    expect(full.confirm).toMatchObject({ windowSeconds: 600, methods: ['passkey', 'email'] });
+
+    h.teamRows.set(`${id}:admin`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'ADMIN' });
+    h.teamRows.set(`${id}:member`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'MEMBER' });
+    const admin = await read(await h.call('SETUP', id, '', { uid: 'admin' }));
+    expect([admin.business.edit, admin.people.edit, admin.money.read]).toEqual([false, true, false]);
+    expect(await code(await h.call('SETUP', id, '', { uid: 'member' }))).toEqual([404, 'NOT_FOUND', 'NOT_A_MEMBER']);
+    expect((await h.call('SETUP', id, '/employees', { uid: 'admin', verb: 'POST', body: noor, headers: key() })).status).toBe(201);
+  });
+
+  it('a team that doesn’t answer is not a "no"', async () => {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    h.teamRows.set(`${id}:someone`, { verdict: 'UNAVAILABLE', stale: false, source: null });
+    expect((await h.call('SETUP', id, '', { uid: 'someone' })).status).toBe(503);
+  });
+});
+
+describe('employees', () => {
+  async function shop() {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const add = (headers = key(), body: Loose = noor) => h.call('SETUP', id, '/employees', { uid: owner.uid, verb: 'POST', body, headers });
+    const list = async () => read(await h.call('SETUP', id, '/employees', { uid: owner.uid }));
+    const change = (employeeId: string, version: string, body: Loose, headers: Record<string, string> = key()) =>
+      h.call('SETUP', id, `/employees/${employeeId}`, { uid: owner.uid, verb: 'PATCH', body, headers: { ...headers, 'if-match': version } });
+    return { ...h, owner, id, add, list, change };
+  }
+
+  it('adds once per key, and lists without any full number', async () => {
+    const s = await shop();
+    const headers = key();
+    const first = await read(await s.add(headers));
+    const again = await s.add(headers);
+    expect(again.headers.get('idempotent-replayed')).toBe('true');
+    expect((await read(again)).id).toBe(first.id);
+    const page = await s.list();
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0]).toMatchObject({ ...noor, idNumberLast4: null, status: 'ACTIVE', version: first.version });
+    expect(page.mayRevealIdNumber).toBe(true);
+    expect((await read(await s.add(headers, { ...noor, firstName: 'Other' }))).error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+  });
+
+  it('changes and ends with the version it read, and refuses a stale one with what is there now', async () => {
+    const s = await shop();
+    const made = await read(await s.add());
+    const saved = await read(await s.change(made.id, made.version, { endOn: '2026-12-20' }));
+    expect(saved.changed).toEqual(['endOn']);
+    const stale = await s.change(made.id, made.version, { firstName: 'Nur' });
+    expect(stale.status).toBe(409);
+    expect((await read(stale)).error.details).toEqual({ reason: 'VERSION_MISMATCH', current: { version: saved.version, values: { ...noor, endOn: '2026-12-20', idNumberLast4: null } } });
+  });
+
+  it('two writers with one version: one wins', async () => {
+    const s = await shop();
+    const made = await read(await s.add());
+    const both = await Promise.all([s.change(made.id, made.version, { firstName: 'A' }), s.change(made.id, made.version, { firstName: 'B' })]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+  });
+
+  it('records who, which app, the section and field names, and no value', async () => {
+    const s = await shop();
+    const made = await read(await s.add());
+    await s.change(made.id, made.version, { lastName: 'Saleh' });
+    const rows = (await s.store.audit.listByOrganization(s.id, 50)).filter((e) => e.entityType === 'employee');
+    expect(rows.map((r) => r.action).sort()).toEqual(['people.employee.created', 'people.employee.updated']);
+    for (const row of rows) expect(row).toMatchObject({ actorType: 'USER', actorId: s.owner.userId, metadata: { via: 'SETUP', section: 'people', uid: s.owner.uid } });
+    expect(JSON.stringify(rows)).not.toMatch(/Noor|Haddad|Saleh/);
+  });
+});
+
+describe('an app’s HR managers (Basel 2026-12-28)', () => {
+  it('read and edit employees once the app names them, nothing else, and only while it is connected', async () => {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const connection = await h.connect(id, 'MTHOOL');
+    const asHr = () => h.call('SETUP', id, '', { uid: 'hr-uid' });
+    expect((await asHr()).status).toBe(404);
+
+    expect((await h.call('MTHOOL', id, '/people-editors/hr-uid', { verb: 'PUT' })).status).toBe(204);
+    expect((await h.call('MTHOOL', id, '/people-editors/hr-uid', { verb: 'PUT' })).status).toBe(204);
+    expect(await read(await h.call('MTHOOL', id, '/people-editors'))).toEqual({ uids: ['hr-uid'] });
+    const rights = await read(await asHr());
+    expect(rights.people).toEqual({ read: true, edit: true, revealIdNumber: false });
+    expect(rights.business.read).toBe(false);
+    expect(rights.money).toMatchObject({ read: false, edit: false, bankDetails: 'none' });
+    expect((await h.call('SETUP', id, '/employees', { uid: 'hr-uid', verb: 'POST', body: noor, headers: key() })).status).toBe(201);
+
+    await h.store.integrations.disconnect(connection.id, h.now());
+    expect((await asHr()).status).toBe(404);
+  });
+
+  it('only an app that writes people names them', async () => {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    await h.connect(id, 'MALAFAT');
+    expect(await code(await h.call('MALAFAT', id, '/people-editors/x', { verb: 'PUT' }))).toEqual([403, 'INSUFFICIENT_SCOPE', null]);
+    expect((await h.call('SETUP', id, '/people-editors/x', { verb: 'PUT' })).status).toBe(403);
+  });
+});
+
+describe('business details (MUT-2506)', () => {
+  async function owned() {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const get = async (uid = owner.uid) => read(await h.call('SETUP', id, '/business', { uid }));
+    const patch = (path: string, body: unknown, version: string, options: { uid?: string; method?: string; age?: number; verb?: string } = {}) =>
+      h.call('SETUP', id, `/business${path}`, { uid: owner.uid, verb: 'PATCH', body, headers: { ...key(), 'if-match': version }, ...options });
+    return { h, owner, id, get, patch };
+  }
+
+  it('changes the name, colour and links, once per version', async () => {
+    const { h, id, get, patch } = await owned();
+    const before = await get();
+    const res = await patch('/name', { name: 'Atelier Noor', names: { ar: 'مشغل نور' }, colour: '#112233', social: { instagram: 'https://instagram.com/noor' } }, before.versions.name);
+    expect(res.status).toBe(200);
+    expect((await read(res)).changed).toEqual(['colour', 'name', 'names', 'social']);
+    const after = await get();
+    expect([after.name, after.names.ar, after.colour, after.social.instagram]).toEqual(['Atelier Noor', 'مشغل نور', '#112233', 'https://instagram.com/noor']);
+    expect(await code(await patch('/name', { colour: '#000000' }, before.versions.name))).toEqual([409, 'CONFLICT', 'VERSION_MISMATCH']);
+    const audit = JSON.stringify(await h.store.audit.listByOrganization(id, 50));
+    expect(audit).toContain('setup.business.changed');
+    expect(audit).not.toContain('"fields":["colour","name","names","social"],"values"');
+  });
+
+  it('asks a passkey or emailed code for the legal name and the tax numbers', async () => {
+    const { get, patch } = await owned();
+    const { versions } = await get();
+    const body = { legalName: 'Atelier Noor Ltd', businessType: 'COMPANY', companyNumber: '516147444' };
+    expect(await code(await patch('/legal', body, versions.legal))).toEqual([401, 'UNAUTHENTICATED', 'CONFIRM_REQUIRED']);
+    expect(await code(await patch('/legal', body, versions.legal, { method: 'passkey', age: 11 }))).toEqual([401, 'UNAUTHENTICATED', 'CONFIRM_REQUIRED']);
+    expect((await patch('/legal', body, versions.legal, { method: 'passkey' })).status).toBe(200);
+    expect(await get()).toMatchObject({ legalName: 'Atelier Noor Ltd', companyNumber: '516147444' });
+  });
+
+  it('keeps the owner’s ID number to its last 4', async () => {
+    const { h, id, get, patch } = await owned();
+    const { versions } = await get();
+    const res = await patch('/owner-id', { idNumber: '123456782' }, versions.ownerId, { verb: 'PUT', method: 'email' });
+    expect(res.status).toBe(200);
+    expect(await read(res)).toMatchObject({ last4: '6782', changed: ['idNumber'] });
+    expect(JSON.stringify([await get(), await h.store.audit.listByOrganization(id, 50)])).not.toContain('123456782');
+  });
+
+  it('writes the address, and wants invoicing details before a contact', async () => {
+    const { get, patch } = await owned();
+    const before = await get();
+    expect((await patch('/address', { line1: 'Main 1', city: 'Haifa' }, before.versions.address)).status).toBe(200);
+    expect((await get()).address).toMatchObject({ line1: 'Main 1', city: 'Haifa' });
+    expect(await code(await patch('/contact', { phone: '04-1234567' }, before.versions.contact))).toEqual([409, 'CONFLICT', 'ISSUER_DETAILS_REQUIRED']);
+  });
+
+  it('refuses an app without the right, and anyone who is not an owner', async () => {
+    const { h, id, owner, get } = await owned();
+    await h.connect(id, 'MALAFAT');
+    const { versions } = await get();
+    const through = (path: string, body: unknown, verb: string, version: string) => h.call('MALAFAT', id, `/business${path}`, { uid: owner.uid, method: 'passkey', verb, body, headers: { ...key(), 'if-match': version } });
+    // Malafat writes the business's details for its owner, never the owner's own ID number.
+    expect((await through('/name', { name: 'Noor Studio' }, 'PATCH', versions.name)).status).toBe(200);
+    expect(await code(await through('/owner-id', { idNumber: '123456782' }, 'PUT', 'any'))).toEqual([403, 'INSUFFICIENT_SCOPE', null]);
+    h.teamRows.set(`${id}:admin`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'ADMIN' });
+    // A team Admin reads the details without the tax numbers and changes none of them.
+    const seen = await read(await h.call('SETUP', id, '/business', { uid: 'admin' }));
+    expect([seen.rights.edit, seen.companyNumber, seen.ownerId, seen.papers]).toEqual([false, undefined, undefined, undefined]);
+    expect((await h.call('SETUP', id, '/business/name', { uid: 'admin', verb: 'PATCH', body: { name: 'Y' }, headers: { ...key(), 'if-match': seen.versions.name } })).status).toBe(403);
+  });
+});
+
+describe('money (MUT-2506)', () => {
+  const account = { bankCode: '12', branch: '600', accountNumber: '123456789', holder: 'Samer' };
+  async function owned() {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const get = async () => read(await h.call('SETUP', id, '/money', { uid: owner.uid }));
+    const send = (path: string, verb: string, body: unknown, version: string | null, method = 'passkey') =>
+      h.call('SETUP', id, `/money${path}`, { uid: owner.uid, method, verb, body, headers: { ...key(), ...(version ? { 'if-match': version } : {}) } });
+    return { h, owner, id, get, send };
+  }
+
+  it('sets the printed bank account after a confirmation, and changes back to an earlier one', async () => {
+    const { h, id, get, send } = await owned();
+    const empty = await get();
+    expect(empty.bankAccount).toBeNull();
+    expect(await code(await send('/bank-account', 'PUT', account, empty.versions.bank, 'other'))).toEqual([401, 'UNAUTHENTICATED', 'CONFIRM_REQUIRED']);
+    expect((await send('/bank-account', 'PUT', account, empty.versions.bank)).status).toBe(200);
+    const first = await get();
+    expect(first.bankAccount).toMatchObject({ accountLast4: '6789', accountNumber: '123456789', branch: '600', holder: 'Samer' });
+    expect((await send('/bank-account', 'PUT', { ...account, accountNumber: '987654321' }, first.versions.bank)).status).toBe(200);
+    const second = await get();
+    expect(second.bankAccount.accountLast4).toBe('4321');
+    expect(second.otherBankAccounts).toHaveLength(1);
+    expect(second.otherBankAccounts[0]).not.toHaveProperty('accountNumber');
+    expect((await send('/bank-account', 'PUT', account, second.versions.bank)).status).toBe(200);
+    expect((await get()).bankAccount.accountLast4).toBe('6789');
+    const audit = JSON.stringify(await h.store.audit.listByOrganization(id, 100));
+    for (const value of ['123456789', '987654321', 'Samer"']) expect(audit).not.toContain(value === 'Samer"' ? '"holder":"Samer"' : value);
+  });
+
+  it('shows a connected app the last 4 and nothing to change', async () => {
+    const { h, id, get, send } = await owned();
+    await send('/bank-account', 'PUT', account, (await get()).versions.bank);
+    for (const provider of ['MALAFAT', 'MTHOOL'] as const) {
+      expect((await h.call(provider, id, '/money')).status).toBe(404);
+      await h.connect(id, provider);
+      const res = await h.call(provider, id, '/money');
+      expect(res.status).toBe(200);
+      const body = await read(res);
+      expect(body.bankAccount.accountLast4).toBe('6789');
+      expect(JSON.stringify(body)).not.toContain('123456789');
+      expect(body.signature).toBeUndefined();
+      expect(body.rights.edit).toBe(false);
+    }
+    expect((await h.call('SETUP', id, '/money')).status).toBe(401);
+  });
+
+  it('tells each connected app the setup changed, with no values', async () => {
+    const { h, id, get, send } = await owned();
+    await h.connect(id, 'MALAFAT');
+    await send('/bank-account', 'PUT', account, (await get()).versions.bank);
+    const feed = await h.store.partnerEvents.feed('MALAFAT', { afterSeq: 0, limit: 50, at: h.now() });
+    expect(feed.map((e) => e.type)).toContain('money_setup.changed');
+    expect(JSON.stringify(feed)).not.toContain('123456789');
+    expect((await h.store.partnerEvents.feed('SONDOK', { afterSeq: 0, limit: 50, at: h.now() }))).toEqual([]);
+  });
+
+  it('wants invoicing details before terms', async () => {
+    const { get, send } = await owned();
+    expect(await code(await send('/terms', 'PATCH', { paymentTermsDays: 30 }, (await get()).versions.terms))).toEqual([409, 'CONFLICT', 'ISSUER_DETAILS_REQUIRED']);
+  });
+
+  it('refuses a team Admin', async () => {
+    const { h, id } = await owned();
+    h.teamRows.set(`${id}:admin`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'ADMIN' });
+    expect((await h.call('SETUP', id, '/money', { uid: 'admin' })).status).toBe(403);
+  });
+});
+
+describe('an employee’s full ID number (MUT-2506)', () => {
+  it('is the owners’ alone, confirmed, recorded without the number, 10 in 10 minutes', async () => {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const added = await read(await h.call('SETUP', id, '/employees', { uid: owner.uid, verb: 'POST', body: noor, headers: key() }));
+    // The number is kept by MTB3A's own People screens; the setup page only reads it.
+    const pepper = 'session-pepper-with-at-least-32-chars!!';
+    const sealed = new IdNumberVault(`pepper:${pepper}`, pepper).columns({ type: 'IL_ID', value: '123456782' });
+    const stored = (await h.store.directory.get(id, added.id))!;
+    await h.store.directory.update({ organizationId: id, employeeId: stored.id, patch: sealed, at: h.now(), audit: [] });
+    const reveal = (uid: string, method = 'passkey') => h.call('SETUP', id, `/employees/${added.id}/id-number`, { uid, method });
+    expect(await code(await reveal(owner.uid, 'other'))).toEqual([401, 'UNAUTHENTICATED', 'CONFIRM_REQUIRED']);
+    h.teamRows.set(`${id}:admin`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'ADMIN' });
+    expect((await reveal('admin')).status).toBe(403);
+    const res = await reveal(owner.uid);
+    expect([res.status, res.headers.get('cache-control'), (await read(res)).idNumber]).toEqual([200, 'no-store', '123456782']);
+    for (let i = 0; i < 9; i += 1) expect((await reveal(owner.uid)).status).toBe(200);
+    expect((await reveal(owner.uid)).status).toBe(429);
+    const audit = await h.store.audit.listByOrganization(id, 100);
+    expect(audit.filter((e) => e.action === 'setup.employee.id_revealed')).toHaveLength(10);
+    expect(JSON.stringify(audit)).not.toContain('123456782');
+  });
+});
+
+describe('MTB3A’s own rules on the setup routes (MUT-2506)', () => {
+  const account = { bankCode: '12', branch: '600', accountNumber: '123456789', holder: 'Samer' };
+  const issuer = { legalName: 'Atelier', vatId: '123456782', vatIdScheme: 'IL_VAT', country: 'IL', dealerType: 'COMPANY', address: null, city: null, phone: null, email: null, website: null, pricesIncludeVat: false, documentStyle: 'classic', ink: 'black', defaultLanguage: 'ar', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, offerSendAfterIssue: true, defaultDocumentsPreference: null, accent: null, signLine: false, signerName: null };
+
+  async function owned(app: Record<string, unknown> = {}) {
+    const h = setup({ app });
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const get = async (path: string) => read(await h.call('SETUP', id, path, { uid: owner.uid }));
+    const send = (path: string, verb: string, body: unknown, version: string | null) =>
+      h.call('SETUP', id, path, { uid: owner.uid, method: 'passkey', verb, body, headers: { ...key(), ...(version ? { 'if-match': version } : {}) } });
+    return { h, owner, id, get, send };
+  }
+
+  it('saves the contacts and the terms once the invoicing details exist', async () => {
+    const { h, id, get, send } = await owned();
+    await h.store.issuing.putIssuer(id, issuer as never, null, h.now());
+    expect((await send('/business/contact', 'PATCH', { phone: '04-1234567', email: 'office@atelier.example' }, (await get('/business')).versions.contact)).status).toBe(200);
+    expect(await get('/business')).toMatchObject({ phone: '04-1234567', email: 'office@atelier.example' });
+    expect((await send('/money/terms', 'PATCH', { paymentTermsDays: 30, footer: 'Thank you' }, (await get('/money')).versions.terms)).status).toBe(200);
+    expect(await get('/money')).toMatchObject({ paymentTermsDays: 30, footer: 'Thank you' });
+  });
+
+  it('keeps Malafat’s lock on what it manages', async () => {
+    const { h, id, get, send } = await owned({ malafatFirmIssuing: true });
+    await h.store.issuing.putIssuer(id, issuer as never, null, h.now());
+    (h.store as unknown as { orgs: Map<string, { memberSyncAt: Date | null }> }).orgs.get(id)!.memberSyncAt = h.now();
+    const { versions } = await get('/money');
+    expect(await code(await send('/money/bank-account', 'PUT', account, versions.bank))).toEqual([409, 'CONFLICT', 'MANAGED_IN_MALAFAT']);
+    expect(await code(await send('/money/terms', 'PATCH', { paymentTermsDays: 30 }, versions.terms))).toEqual([409, 'CONFLICT', 'MANAGED_IN_MALAFAT']);
+    h.store.seedBrandPack({ organizationId: id, version: h.now(), firmName: 'Atelier', address: null, phone: null, email: null, website: null, footerNote: null, footerTooLong: false, documentStyle: null, signatoryName: null, links: {} as never, locales: [], updatedAt: h.now() });
+    expect(await code(await send('/business/name', 'PATCH', { colour: '#112233' }, (await get('/business')).versions.name))).toEqual([409, 'CONFLICT', 'BRAND_IMPORT_PENDING']);
+  });
+
+  it('refuses a change on a lapsed plan with 402, and still reads', async () => {
+    const { h, owner, id, get, send } = await owned({ billingGate: true });
+    await h.store.billing.setTrialStart(owner.userId, new Date(h.now().getTime() - 50 * 86_400_000));
+    const business = await get('/business');
+    expect((await send('/business/name', 'PATCH', { name: 'Later' }, business.versions.name)).status).toBe(402);
+    expect((await send('/money/bank-account', 'PUT', account, (await get('/money')).versions.bank)).status).toBe(402);
+    expect((await send('/employees', 'POST', noor, null)).status).toBe(402);
+    expect((await h.call('SETUP', id, '/employees', { uid: owner.uid })).status).toBe(200);
+  });
+
+  it('invites, limits and removes accountants by MTB3A’s rules', async () => {
+    const { h, owner, id, get, send } = await owned({ accountantAccess: true, accountantWrite: true, accountantsPerProfileMax: 1 });
+    await h.store.features.grant({ userId: owner.userId, feature: 'accountant_access', at: h.now(), audit: [] } as never);
+    const invite = (email: string) => send('/money/accountants', 'POST', { email }, null);
+    expect((await invite('books@cpa.example')).status).toBe(201);
+    expect(await code(await invite('books@cpa.example'))).toEqual([409, 'CONFLICT', 'ALREADY_INVITED']);
+    expect(await code(await invite('other@cpa.example'))).toEqual([409, 'CONFLICT', 'ACCOUNTANT_LIMIT']);
+    let money = await get('/money');
+    const [grant] = money.accountants;
+    expect(grant).toMatchObject({ email: 'books@cpa.example', status: 'pending', canWrite: true });
+    expect((await send(`/money/accountants/${grant.id}/access`, 'PUT', { canWrite: false }, money.versions.accountants)).status).toBe(200);
+    expect(await code(await send(`/money/accountants/${grant.id}`, 'DELETE', undefined, money.versions.accountants))).toEqual([409, 'CONFLICT', 'VERSION_MISMATCH']);
+    money = await get('/money');
+    expect((await send(`/money/accountants/${grant.id}`, 'DELETE', undefined, money.versions.accountants)).status).toBe(200);
+    expect((await get('/money')).accountants).toEqual([]);
+    expect((await h.store.accountantGrants.listByOrganization(id)).length).toBe(0);
+  });
+});

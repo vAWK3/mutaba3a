@@ -250,6 +250,15 @@ write('integrations.setMatterLink', async ({ s, org, w }) => s.integrations.setM
 read('integrations.findByOrganizationAndProvider', ({ s, org }) => s.integrations.findByOrganizationAndProvider(org, 'MALAFAT'));
 read('integrations.listByOrganizationsAndProvider', ({ s, org }) => s.integrations.listByOrganizationsAndProvider([org], 'MALAFAT'));
 read('integrations.listByOrganization', ({ s, org }) => s.integrations.listByOrganization(org));
+// The setup page's records (MUT-2505, MUT-2506)
+write('businessSetup.takeWriteLease', ({ s, org }) => s.businessSetup.takeWriteLease({ organizationId: org, holder: 'probe', at: at(20), until: at(21) }));
+write('businessSetup.releaseWriteLease', ({ s, org }) => s.businessSetup.releaseWriteLease({ organizationId: org, holder: 'seeded-holder' }));
+read('businessSetup.listPeopleEditors', ({ s, org }) => s.businessSetup.listPeopleEditors(org, 'MALAFAT'));
+read('businessSetup.peopleEditorApps', ({ s, org }) => s.businessSetup.peopleEditorApps(org, 'hr-seeded'));
+write('businessSetup.addPeopleEditor', ({ s, org }) => s.businessSetup.addPeopleEditor({ organizationId: org, provider: 'MALAFAT', uid: 'hr-new', at: at(20) }));
+write('businessSetup.removePeopleEditor', ({ s, org }) => s.businessSetup.removePeopleEditor({ organizationId: org, provider: 'MALAFAT', uid: 'hr-seeded' }));
+write('partnerEvents.moneySetupChanged', ({ s, org }) => s.partnerEvents.moneySetupChanged(org, at(20)));
+
 write('integrations.connect', ({ s, org, w }) => s.integrations.connect({ organizationId: org, provider: 'MALAFAT', externalTenantId: `tenant-${w.A}`, displayName: 'Changed', connectedByApiKeyId: null, at: at(20) }), 'A’s tenant');
 read('idempotency.get', ({ s, org }) => s.idempotency.get(org, 'shared'));
 write('idempotency.claim', ({ s, org }) => s.idempotency.claim({ organizationId: org, key: 'other', operation: 'op', fingerprint: 'f', at: new Date() }));
