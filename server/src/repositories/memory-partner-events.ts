@@ -11,7 +11,8 @@ interface Webhook {
 /** MUT-1970 (ADR-557), MUT-1783: the business identity's version and the partner outbox in memory, one definition with Postgres'. */
 export class MemoryPartnerEvents implements PartnerEventRepository {
   readonly #versions = new Map<string, number>();
-  readonly #rows: PushedEventRecord[] = [];
+  /** Keyed by `seq`, in its order; a Map so the tenant-isolation walk sees the rows (MUT-2161). */
+  readonly #rows = new Map<number, PushedEventRecord>();
   readonly #webhooks = new Map<string, Webhook>();
   #seq = 0;
 
@@ -35,7 +36,8 @@ export class MemoryPartnerEvents implements PartnerEventRepository {
     for (const i of this.integrations()) {
       if (i.organizationId !== event.organizationId || i.status !== 'CONNECTED' || !eventAudience(event.type).includes(i.provider) || (event.provider && i.provider !== event.provider)) continue;
       const queued = this.#webhooks.has(i.id) ? event.at : null;
-      this.#rows.push({ seq: ++this.#seq, provider: i.provider, integrationId: i.id, organizationId: event.organizationId, type: event.type, version: event.version, entityId: event.entityId ?? null, createdAt: event.at, deliveredAt: null, attempts: 0, queuedAt: queued, nextAttemptAt: queued, deadAt: null, lastStatus: null, lastError: null });
+      const seq = ++this.#seq;
+      this.#rows.set(seq, { seq, provider: i.provider, integrationId: i.id, organizationId: event.organizationId, type: event.type, version: event.version, entityId: event.entityId ?? null, createdAt: event.at, deliveredAt: null, attempts: 0, queuedAt: queued, nextAttemptAt: queued, deadAt: null, lastStatus: null, lastError: null });
     }
   }
 
@@ -54,8 +56,8 @@ export class MemoryPartnerEvents implements PartnerEventRepository {
   businessIdentityVersion: PartnerEventRepository['businessIdentityVersion'] = async (organizationId) => this.#versions.get(organizationId) ?? 0;
 
   feed: PartnerEventRepository['feed'] = async (provider, { afterSeq, limit, at }) => {
-    for (const r of this.#rows) if (r.provider === provider && r.seq <= afterSeq && r.deliveredAt === null) r.deliveredAt = at;
-    return this.#rows
+    for (const r of this.#rows.values()) if (r.provider === provider && r.seq <= afterSeq && r.deliveredAt === null) r.deliveredAt = at;
+    return [...this.#rows.values()]
       .filter((r) => r.provider === provider && r.seq > afterSeq && this.#connected(r.integrationId))
       .slice(0, limit)
       .map(({ seq, integrationId, organizationId, type, version, entityId, createdAt, deliveredAt }): PartnerEventRecord => ({ seq, provider, integrationId, organizationId, type, version, entityId, createdAt, deliveredAt }));
@@ -63,7 +65,7 @@ export class MemoryPartnerEvents implements PartnerEventRepository {
 
   laggingConnections: PartnerEventRepository['laggingConnections'] = async (before) => {
     const lagging = new Map(EVENT_PROVIDERS.map((p) => [p, new Set<string>()]));
-    for (const r of this.#rows) if (r.deliveredAt === null && r.createdAt < before && !r.type.startsWith('employee.') && this.#connected(r.integrationId)) lagging.get(r.provider)!.add(r.integrationId);
+    for (const r of this.#rows.values()) if (r.deliveredAt === null && r.createdAt < before && !r.type.startsWith('employee.') && this.#connected(r.integrationId)) lagging.get(r.provider)!.add(r.integrationId);
     return Object.fromEntries([...lagging].map(([p, ids]) => [p, ids.size])) as Record<IntegrationProvider, number>;
   };
 
@@ -83,14 +85,14 @@ export class MemoryPartnerEvents implements PartnerEventRepository {
     const integration = this.#integration(integrationId);
     if (!integration) return false;
     if (!this.#webhooks.delete(integrationId)) return true;
-    for (const r of this.#rows) if (r.integrationId === integrationId) r.nextAttemptAt = null;
+    for (const r of this.#rows.values()) if (r.integrationId === integrationId) r.nextAttemptAt = null;
     this.audit(audit.map((e) => ({ ...e, organizationId: integration.organizationId })), at);
     return true;
   };
 
   claimDue: PartnerEventRepository['claimDue'] = async ({ at, leaseUntil, limit, organizationId }) => {
-    for (const r of this.#rows) if (r.nextAttemptAt && !this.#connected(r.integrationId)) Object.assign(r, { deadAt: at, nextAttemptAt: null, lastError: 'disconnected' });
-    const due = this.#rows.filter((r) => r.nextAttemptAt && r.nextAttemptAt <= at && r.deliveredAt === null && this.#webhooks.has(r.integrationId) && (!organizationId || r.organizationId === organizationId)).slice(0, limit);
+    for (const r of this.#rows.values()) if (r.nextAttemptAt && !this.#connected(r.integrationId)) Object.assign(r, { deadAt: at, nextAttemptAt: null, lastError: 'disconnected' });
+    const due = [...this.#rows.values()].filter((r) => r.nextAttemptAt && r.nextAttemptAt <= at && r.deliveredAt === null && this.#webhooks.has(r.integrationId) && (!organizationId || r.organizationId === organizationId)).slice(0, limit);
     return due.map((r) => {
       Object.assign(r, { attempts: r.attempts + 1, nextAttemptAt: leaseUntil });
       const hook = this.#webhooks.get(r.integrationId)!;
@@ -99,24 +101,24 @@ export class MemoryPartnerEvents implements PartnerEventRepository {
   };
 
   pushed: PartnerEventRepository['pushed'] = async ({ seq, at, status }) => {
-    const row = this.#rows.find((r) => r.seq === seq);
+    const row = this.#rows.get(seq);
     if (row) Object.assign(row, { deliveredAt: row.deliveredAt ?? at, nextAttemptAt: null, lastStatus: status, lastError: null });
   };
 
   pushFailed: PartnerEventRepository['pushFailed'] = async ({ seq, at, status, error, nextAttemptAt }) => {
-    const row = this.#rows.find((r) => r.seq === seq);
+    const row = this.#rows.get(seq);
     if (row && row.deliveredAt === null && row.nextAttemptAt) Object.assign(row, { lastStatus: status, lastError: error.slice(0, 200), nextAttemptAt, deadAt: nextAttemptAt ? null : at });
   };
 
   pushList: PartnerEventRepository['pushList'] = async (integrationId, state, limit) =>
-    this.#rows
+    [...this.#rows.values()]
       .filter((r) => r.integrationId === integrationId && r.deliveredAt === null && (state === 'dead' ? r.deadAt !== null : r.nextAttemptAt !== null))
       .sort((a, b) => b.seq - a.seq)
       .slice(0, limit)
       .map((r) => ({ ...r }));
 
   pushAgain: PartnerEventRepository['pushAgain'] = async ({ integrationId, seq, at }) => {
-    const row = this.#rows.find((r) => r.seq === seq && r.integrationId === integrationId);
+    const row = [...this.#rows.values()].find((r) => r.seq === seq && r.integrationId === integrationId);
     if (!row) return 'not_found';
     if (row.deliveredAt) return 'delivered';
     if (!this.#webhooks.has(integrationId)) return 'no_webhook';
@@ -127,6 +129,6 @@ export class MemoryPartnerEvents implements PartnerEventRepository {
   /** The purge: the deleted profiles' version and events. */
   dropProfiles(organizationIds: ReadonlySet<string>): void {
     for (const id of organizationIds) this.#versions.delete(id);
-    for (let i = this.#rows.length - 1; i >= 0; i--) if (organizationIds.has(this.#rows[i]!.organizationId)) this.#rows.splice(i, 1);
+    for (const [seq, row] of this.#rows) if (organizationIds.has(row.organizationId)) this.#rows.delete(seq);
   }
 }

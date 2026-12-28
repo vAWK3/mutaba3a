@@ -10890,7 +10890,7 @@ export class MemoryLedgerStore implements LedgerStore {
     this.quoteDrafts.dropOrganizations(deleted);
     for (const id of deleted) this.businessTeamRows.delete(id);
     for (const id of deleted) this.businessSetupRows.leases.delete(id);
-    this.businessSetupRows.editors.splice(0, Infinity, ...this.businessSetupRows.editors.filter((e) => !deleted.has(e.organizationId)));
+    for (const [key, editor] of this.businessSetupRows.editors) if (deleted.has(editor.organizationId)) this.businessSetupRows.editors.delete(key);
     this.repeatSchedules.dropOrganizations(deleted);
     // SET NULL, as in Postgres: a subscription is the payer's, and the payer's own are deleted with their account.
     for (const sub of this.billingSubs.values()) if (sub.organizationId !== null && deleted.has(sub.organizationId)) sub.organizationId = null;

@@ -151,6 +151,9 @@ export async function seedPapers(store: LedgerStore, a: { org: string; user: str
   const hours = await store.payrollHours.file(hoursCall(org, invited.grant.id, staff.id, '2026-11'));
   if (hours.kind !== 'ok') throw new Error(`seed: hours ${hours.kind}`);
   const malafat = await store.integrations.connect({ organizationId: org, provider: 'MALAFAT', externalTenantId: `tenant-${org}`, displayName: MARK, connectedByApiKeyId: null, at: at(1) });
+  // MUT-2505: who Malafat named for the people, and a setup write's lease, already over by the probes' time.
+  await store.businessSetup.addPeopleEditor({ organizationId: org, provider: 'MALAFAT', uid: 'hr-seeded', at: at(1) });
+  await store.businessSetup.takeWriteLease({ organizationId: org, holder: 'seeded-holder', at: at(1), until: at(5) });
   await store.integrations.setMatterLink({ organizationId: org, id: malafat.id, template: `https://office.test/${MARK}/{id}`, at: at(1) });
   await store.idempotency.claim({ organizationId: org, key: 'shared', operation: 'op', fingerprint: 'a-fingerprint', at: new Date() });
   await store.vatPeriods.setOwnerRhythm({ organizationId: org, kind: 'MONTHLY', setBy: 'OWNER', recordsDueDay: null, userId: user, at: at(1) });

@@ -12,7 +12,7 @@ const MTHOOL = 'mthool-service-token-with-at-least-32-chars';
 const MALAFAT = 'malafat-service-token-with-at-least-32-chars';
 const SERVICE = { SETUP: PAGE, MTHOOL, MALAFAT, SONDOK: '', DOCS: '' } as const;
 
-function setup(options: { on?: boolean } = {}) {
+function setup(options: { on?: boolean; app?: Record<string, unknown> } = {}) {
   /** `uid|method|minutesAgo|email` is that person's checked token. */
   const verifier = {
     verify: async (token: string): Promise<IdentityClaims | null> => {
@@ -27,6 +27,7 @@ function setup(options: { on?: boolean } = {}) {
     app: {
       partnerServiceTokens: { MTHOOL, MALAFAT },
       businessDetails: true,
+      ...options.app,
       ...(options.on === false ? {} : { businessSetup: { pageToken: PAGE, verifier, team } }),
     },
   });
@@ -392,5 +393,68 @@ describe('an employee’s full ID number (MUT-2506)', () => {
     const audit = await h.store.audit.listByOrganization(id, 100);
     expect(audit.filter((e) => e.action === 'setup.employee.id_revealed')).toHaveLength(10);
     expect(JSON.stringify(audit)).not.toContain('123456782');
+  });
+});
+
+describe('MTB3A’s own rules on the setup routes (MUT-2506)', () => {
+  const account = { bankCode: '12', branch: '600', accountNumber: '123456789', holder: 'Samer' };
+  const issuer = { legalName: 'Atelier', vatId: '123456782', vatIdScheme: 'IL_VAT', country: 'IL', dealerType: 'COMPANY', address: null, city: null, phone: null, email: null, website: null, pricesIncludeVat: false, documentStyle: 'classic', ink: 'black', defaultLanguage: 'ar', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, offerSendAfterIssue: true, defaultDocumentsPreference: null, accent: null, signLine: false, signerName: null };
+
+  async function owned(app: Record<string, unknown> = {}) {
+    const h = setup({ app });
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const get = async (path: string) => read(await h.call('SETUP', id, path, { uid: owner.uid }));
+    const send = (path: string, verb: string, body: unknown, version: string | null) =>
+      h.call('SETUP', id, path, { uid: owner.uid, method: 'passkey', verb, body, headers: { ...key(), ...(version ? { 'if-match': version } : {}) } });
+    return { h, owner, id, get, send };
+  }
+
+  it('saves the contacts and the terms once the invoicing details exist', async () => {
+    const { h, id, get, send } = await owned();
+    await h.store.issuing.putIssuer(id, issuer as never, null, h.now());
+    expect((await send('/business/contact', 'PATCH', { phone: '04-1234567', email: 'office@atelier.example' }, (await get('/business')).versions.contact)).status).toBe(200);
+    expect(await get('/business')).toMatchObject({ phone: '04-1234567', email: 'office@atelier.example' });
+    expect((await send('/money/terms', 'PATCH', { paymentTermsDays: 30, footer: 'Thank you' }, (await get('/money')).versions.terms)).status).toBe(200);
+    expect(await get('/money')).toMatchObject({ paymentTermsDays: 30, footer: 'Thank you' });
+  });
+
+  it('keeps Malafat’s lock on what it manages', async () => {
+    const { h, id, get, send } = await owned({ malafatFirmIssuing: true });
+    await h.store.issuing.putIssuer(id, issuer as never, null, h.now());
+    (h.store as unknown as { orgs: Map<string, { memberSyncAt: Date | null }> }).orgs.get(id)!.memberSyncAt = h.now();
+    const { versions } = await get('/money');
+    expect(await code(await send('/money/bank-account', 'PUT', account, versions.bank))).toEqual([409, 'CONFLICT', 'MANAGED_IN_MALAFAT']);
+    expect(await code(await send('/money/terms', 'PATCH', { paymentTermsDays: 30 }, versions.terms))).toEqual([409, 'CONFLICT', 'MANAGED_IN_MALAFAT']);
+    h.store.seedBrandPack({ organizationId: id, version: h.now(), firmName: 'Atelier', address: null, phone: null, email: null, website: null, footerNote: null, footerTooLong: false, documentStyle: null, signatoryName: null, links: {} as never, locales: [], updatedAt: h.now() });
+    expect(await code(await send('/business/name', 'PATCH', { colour: '#112233' }, (await get('/business')).versions.name))).toEqual([409, 'CONFLICT', 'BRAND_IMPORT_PENDING']);
+  });
+
+  it('refuses a change on a lapsed plan with 402, and still reads', async () => {
+    const { h, owner, id, get, send } = await owned({ billingGate: true });
+    await h.store.billing.setTrialStart(owner.userId, new Date(h.now().getTime() - 50 * 86_400_000));
+    const business = await get('/business');
+    expect((await send('/business/name', 'PATCH', { name: 'Later' }, business.versions.name)).status).toBe(402);
+    expect((await send('/money/bank-account', 'PUT', account, (await get('/money')).versions.bank)).status).toBe(402);
+    expect((await send('/employees', 'POST', noor, null)).status).toBe(402);
+    expect((await h.call('SETUP', id, '/employees', { uid: owner.uid })).status).toBe(200);
+  });
+
+  it('invites, limits and removes accountants by MTB3A’s rules', async () => {
+    const { h, owner, id, get, send } = await owned({ accountantAccess: true, accountantWrite: true, accountantsPerProfileMax: 1 });
+    await h.store.features.grant({ userId: owner.userId, feature: 'accountant_access', at: h.now(), audit: [] } as never);
+    const invite = (email: string) => send('/money/accountants', 'POST', { email }, null);
+    expect((await invite('books@cpa.example')).status).toBe(201);
+    expect(await code(await invite('books@cpa.example'))).toEqual([409, 'CONFLICT', 'ALREADY_INVITED']);
+    expect(await code(await invite('other@cpa.example'))).toEqual([409, 'CONFLICT', 'ACCOUNTANT_LIMIT']);
+    let money = await get('/money');
+    const [grant] = money.accountants;
+    expect(grant).toMatchObject({ email: 'books@cpa.example', status: 'pending', canWrite: true });
+    expect((await send(`/money/accountants/${grant.id}/access`, 'PUT', { canWrite: false }, money.versions.accountants)).status).toBe(200);
+    expect(await code(await send(`/money/accountants/${grant.id}`, 'DELETE', undefined, money.versions.accountants))).toEqual([409, 'CONFLICT', 'VERSION_MISMATCH']);
+    money = await get('/money');
+    expect((await send(`/money/accountants/${grant.id}`, 'DELETE', undefined, money.versions.accountants)).status).toBe(200);
+    expect((await get('/money')).accountants).toEqual([]);
+    expect((await h.store.accountantGrants.listByOrganization(id)).length).toBe(0);
   });
 });
