@@ -25,6 +25,7 @@ function setup(options: { on?: boolean } = {}) {
   const h = identityApp({
     app: {
       partnerServiceTokens: { MTHOOL, MALAFAT },
+      businessDetails: true,
       ...(options.on === false ? {} : { businessSetup: { pageToken: PAGE, verifier, team } }),
     },
   });
@@ -295,5 +296,75 @@ describe('business details (MUT-2506)', () => {
     const seen = await read(await h.call('SETUP', id, '/business', { uid: 'admin' }));
     expect([seen.rights.edit, seen.companyNumber, seen.ownerId, seen.papers]).toEqual([false, undefined, undefined, undefined]);
     expect((await h.call('SETUP', id, '/business/name', { uid: 'admin', verb: 'PATCH', body: { name: 'Y' }, headers: { ...key(), 'if-match': seen.versions.name } })).status).toBe(403);
+  });
+});
+
+describe('money (MUT-2506)', () => {
+  const account = { bankCode: '12', branch: '600', accountNumber: '123456789', holder: 'Samer' };
+  async function owned() {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const get = async () => read(await h.call('SETUP', id, '/money', { uid: owner.uid }));
+    const send = (path: string, verb: string, body: unknown, version: string | null, method = 'passkey') =>
+      h.call('SETUP', id, `/money${path}`, { uid: owner.uid, method, verb, body, headers: { ...key(), ...(version ? { 'if-match': version } : {}) } });
+    return { h, owner, id, get, send };
+  }
+
+  it('sets the printed bank account after a confirmation, and changes back to an earlier one', async () => {
+    const { h, id, get, send } = await owned();
+    const empty = await get();
+    expect(empty.bankAccount).toBeNull();
+    expect(await code(await send('/bank-account', 'PUT', account, empty.versions.bank, 'other'))).toEqual([401, 'UNAUTHENTICATED', 'CONFIRM_REQUIRED']);
+    expect((await send('/bank-account', 'PUT', account, empty.versions.bank)).status).toBe(200);
+    const first = await get();
+    expect(first.bankAccount).toMatchObject({ accountLast4: '6789', accountNumber: '123456789', branch: '600', holder: 'Samer' });
+    expect((await send('/bank-account', 'PUT', { ...account, accountNumber: '987654321' }, first.versions.bank)).status).toBe(200);
+    const second = await get();
+    expect(second.bankAccount.accountLast4).toBe('4321');
+    expect(second.otherBankAccounts).toHaveLength(1);
+    expect(second.otherBankAccounts[0]).not.toHaveProperty('accountNumber');
+    expect((await send('/bank-account', 'PUT', account, second.versions.bank)).status).toBe(200);
+    expect((await get()).bankAccount.accountLast4).toBe('6789');
+    const audit = JSON.stringify(await h.store.audit.listByOrganization(id, 100));
+    for (const value of ['123456789', '987654321', 'Samer"']) expect(audit).not.toContain(value === 'Samer"' ? '"holder":"Samer"' : value);
+  });
+
+  it('shows a connected app the last 4 and nothing to change', async () => {
+    const { h, id, get, send } = await owned();
+    await send('/bank-account', 'PUT', account, (await get()).versions.bank);
+    for (const provider of ['MALAFAT', 'MTHOOL'] as const) {
+      expect((await h.call(provider, id, '/money')).status).toBe(404);
+      await h.connect(id, provider);
+      const res = await h.call(provider, id, '/money');
+      expect(res.status).toBe(200);
+      const body = await read(res);
+      expect(body.bankAccount.accountLast4).toBe('6789');
+      expect(JSON.stringify(body)).not.toContain('123456789');
+      expect(body.signature).toBeUndefined();
+      expect(body.rights.edit).toBe(false);
+    }
+    expect((await h.call('SETUP', id, '/money')).status).toBe(401);
+  });
+
+  it('tells each connected app the setup changed, with no values', async () => {
+    const { h, id, get, send } = await owned();
+    await h.connect(id, 'MALAFAT');
+    await send('/bank-account', 'PUT', account, (await get()).versions.bank);
+    const feed = await h.store.partnerEvents.feed('MALAFAT', { afterSeq: 0, limit: 50, at: h.now() });
+    expect(feed.map((e) => e.type)).toContain('money_setup.changed');
+    expect(JSON.stringify(feed)).not.toContain('123456789');
+    expect((await h.store.partnerEvents.feed('SONDOK', { afterSeq: 0, limit: 50, at: h.now() }))).toEqual([]);
+  });
+
+  it('wants invoicing details before terms', async () => {
+    const { get, send } = await owned();
+    expect(await code(await send('/terms', 'PATCH', { paymentTermsDays: 30 }, (await get()).versions.terms))).toEqual([409, 'CONFLICT', 'ISSUER_DETAILS_REQUIRED']);
+  });
+
+  it('refuses a team Admin', async () => {
+    const { h, id } = await owned();
+    h.teamRows.set(`${id}:admin`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'ADMIN' });
+    expect((await h.call('SETUP', id, '/money', { uid: 'admin' })).status).toBe(403);
   });
 });

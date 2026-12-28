@@ -179,6 +179,7 @@ import { LEDGER_EVENT_TYPE_CONTRACT } from './general-ledger/partner-events/sche
 import type { BusinessSetupDeps } from './platform/setup/deps.js';
 import { PARTNER_SETUP_PATTERN } from './platform/setup/declare.js';
 import { partnerSetupRoutes } from './platform/setup/routes.js';
+import { withMoneySetupEvents } from './platform/setup/money-events.js';
 import { PARTNER_BUSINESS_IDENTITY_PATTERN, partnerBusinessIdentityRoutes } from './routes/partner-business-identity.js';
 import { adminAuth, adminRoutes, BAD_ADMIN_TOKENS_PER_MINUTE, jobAuth, MALAFAT_DELEGATION_ADMIN_ENDPOINTS, tokenFailureGuard } from './routes/admin.js';
 import { adminOAuthClientRoutes } from './routes/admin-oauth-clients.js';
@@ -1167,8 +1168,10 @@ const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
  */
 export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1893 (TEAM_ACCESS): every read of who belongs to a business asks its team first, when the Team service owns it.
-  const deps = input.teamAccess ? { ...input, store: withTeamAccess(input.store, input.teamAccess) } : input;
-  const now = deps.now ?? (() => new Date());
+  const teamed = input.teamAccess ? { ...input, store: withTeamAccess(input.store, input.teamAccess) } : input;
+  const now = teamed.now ?? (() => new Date());
+  // MUT-2506: with the setup on, every write of a business's Money setup is told to its connected apps.
+  const deps = teamed.businessSetup ? { ...teamed, store: withMoneySetupEvents(teamed.store, now) } : teamed;
 
   const reporter = deps.reporter ?? NOOP_REPORTER;
   const accountantAccess = deps.accountantAccess ?? false;
@@ -2208,7 +2211,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, bearer: partnerBearerOptions, beforeFeed: payrollHoursOn ? (provider, at) => payrollHours.tell({ provider }, at) : undefined }));
   // MUT-2505 / MUT-2506: the business setup, per section, for the setup page and connected apps (BUSINESS_SETUP, 404 while off).
   app.route('/', partnerSetupRoutes(deps.businessSetup
-    ? { ...deps.businessSetup, store: deps.store, tokens: deps.partnerServiceTokens ?? {}, now, pepper: sessions.pepper, vault: deps.payroll?.vault ?? new IdNumberVault(`pepper:${sessions.pepper}`, sessions.pepper), identityVault: clientIdentityVault }
+    ? { ...deps.businessSetup, store: deps.store, tokens: deps.partnerServiceTokens ?? {}, now, pepper: sessions.pepper, vault: deps.payroll?.vault ?? new IdNumberVault(`pepper:${sessions.pepper}`, sessions.pepper), identityVault: clientIdentityVault, accountants: accountantAccess ? { settings: sessions, inviteLimiter: deps.accountantInviteLimiter ?? limiterFor('accountantInvite', ACCOUNTANT_INVITE_POLICY.perUserPerHour, 3_600_000), maxPerProfile: deps.accountantsPerProfileMax ?? ACCOUNTANTS_PER_PROFILE_DEFAULT, mailer, logger: deps.logger } : null }
     : null));
   // MUT-1290 (ADR-565): partner apps post business events into a connected profile's books (GENERAL_LEDGER, 404 while off).
   app.route('/', partnerLedgerRoutes({ store: deps.store, tokens: deps.partnerServiceTokens ?? {}, bearer: partnerBearerOptions, announce: webhooksOn ? (organizationId) => webhooks.soon(organizationId) : null }));

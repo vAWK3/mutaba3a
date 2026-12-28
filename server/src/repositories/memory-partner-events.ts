@@ -49,6 +49,8 @@ export class MemoryPartnerEvents implements PartnerEventRepository {
 
   entityChanged: PartnerEventRepository['entityChanged'] = async (organizationId, type, entityId, version, at) => this.record({ organizationId, type, version, entityId, provider: 'MALAFAT', at });
 
+  moneySetupChanged: PartnerEventRepository['moneySetupChanged'] = async (organizationId, at) => this.record({ organizationId, type: 'money_setup.changed', version: Math.floor(at.getTime() / 1000), at });
+
   businessIdentityVersion: PartnerEventRepository['businessIdentityVersion'] = async (organizationId) => this.#versions.get(organizationId) ?? 0;
 
   feed: PartnerEventRepository['feed'] = async (provider, { afterSeq, limit, at }) => {

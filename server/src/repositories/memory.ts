@@ -9814,6 +9814,7 @@ export class MemoryLedgerStore implements LedgerStore {
     feed: (provider, page) => this.partnerEventRows.feed(provider, page),
     laggingConnections: (before) => this.partnerEventRows.laggingConnections(before),
     entityChanged: (organizationId, type, entityId, version, at) => this.partnerEventRows.entityChanged(organizationId, type, entityId, version, at),
+    moneySetupChanged: (organizationId, at) => this.partnerEventRows.moneySetupChanged(organizationId, at),
     connectedProfiles: () => this.partnerEventRows.connectedProfiles(),
     registerWebhook: (input) => this.partnerEventRows.registerWebhook(input),
     removeWebhook: (input) => this.partnerEventRows.removeWebhook(input),

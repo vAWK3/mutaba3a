@@ -5,9 +5,10 @@ import * as R from './declare.js';
 import { CONFIRM_GROUPS, CONFIRM_METHODS, CONFIRM_WINDOW_SECONDS } from './confirm.js';
 import { setupCaller } from './door.js';
 import { setupBusinessRoutes, type SetupBusinessOptions } from './business.js';
+import { setupMoneyRoutes, type SetupMoneyOptions } from './money.js';
 import { setupPeopleRoutes, type SetupPeopleOptions } from './people.js';
 
-export type SetupRoutesOptions = SetupPeopleOptions & SetupBusinessOptions;
+export type SetupRoutesOptions = SetupPeopleOptions & SetupBusinessOptions & SetupMoneyOptions;
 
 /** MUT-2505 / MUT-2506: the business setup routes. Null (BUSINESS_SETUP off): every one is 404 before a credential is read. */
 export function partnerSetupRoutes(options: SetupRoutesOptions | null): OpenAPIHono<AppEnv> {
@@ -30,11 +31,10 @@ export function partnerSetupRoutes(options: SetupRoutesOptions | null): OpenAPIH
     }
   };
   const business = [R.businessRoute, R.imageRoute, R.changeNameRoute, R.changeLegalRoute, R.changeAddressRoute, R.changeContactRoute, R.changeOwnerIdRoute];
-  const unbuilt = [
-    R.employeeIdNumberRoute, R.moneyRoute, R.changeBankRoute, R.changeTermsRoute, R.addAccountantRoute, R.removeAccountantRoute, R.accountantAccessRoute,
-  ];
+  const money = [R.moneyRoute, R.changeBankRoute, R.changeTermsRoute, R.addAccountantRoute, R.removeAccountantRoute, R.accountantAccessRoute];
+  const unbuilt = [R.employeeIdNumberRoute];
   if (!options) {
-    unanswered([R.rightsRoute, R.employeesRoute, R.addEmployeeRoute, R.changeEmployeeRoute, R.peopleEditorsRoute, R.addPeopleEditorRoute, R.removePeopleEditorRoute, ...business, ...unbuilt], 'Not found');
+    unanswered([R.rightsRoute, R.employeesRoute, R.addEmployeeRoute, R.changeEmployeeRoute, R.peopleEditorsRoute, R.addPeopleEditorRoute, R.removePeopleEditorRoute, ...business, ...money, ...unbuilt], 'Not found');
     return app;
   }
 
@@ -46,6 +46,7 @@ export function partnerSetupRoutes(options: SetupRoutesOptions | null): OpenAPIH
   });
   setupPeopleRoutes(app, options);
   setupBusinessRoutes(app, options);
+  setupMoneyRoutes(app, options);
   unanswered(unbuilt, 'Not built yet');
   return app;
 }

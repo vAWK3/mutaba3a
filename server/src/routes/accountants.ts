@@ -4,8 +4,6 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { randomUUID } from 'node:crypto';
 import {
-  ACCOUNTANT_INVITE_TTL_MS,
-  accountantInviteUrl,
   assertNotYou,
   clientBooksOf,
   clientOf,
@@ -18,7 +16,6 @@ import {
 } from '../accountants/grants.js';
 import { notifyOwnersAccepted } from '../accountants/accepted-mail.js';
 import { NO_EVENT_PUSH, pushOwnersOf, type EventPush } from '../push/event-push.js';
-import { generateSetupToken } from '../auth/account-setup.js';
 import { agentWriteGate } from '../auth/billing-gate.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
 import { defaultDisplayName } from '../auth/self-service.js';
@@ -27,9 +24,7 @@ import type { TurnstileVerifier } from '../auth/turnstile.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
 import { setupLinkOrigin } from '../auth/account-setup.js';
 import { ACCOUNTANT_PLAN_OFF, clientCapOf, planCovers, resolveAccountantPlan, type AccountantPlan, type AccountantPlanConfig } from '../billing/accountant-plan.js';
-import { isListedDomain, loadDomainList } from '../email/domains/lists.js';
 import { onSameBusinessDomain } from '../email/domains/shared-domain.js';
-import { domainOf } from '../email/domains/screen.js';
 import type { Mailer } from '../email/ports.js';
 import { accountantPlanRequired, ApiError } from '../errors.js';
 import { newCredential, OWN_PASSWORDS, type NewAccountRules } from '../identity/new-account.js';
@@ -60,9 +55,10 @@ import {
 } from '../schemas.js';
 import { staleTerms, termsAcceptanceOf } from '../terms-acceptance.js';
 import { PERSON_OR_MALAFAT } from './security.js';
-import { calendarDayOf, publicInviteGuard } from './invite-shared.js';
+import { publicInviteGuard } from './invite-shared.js';
 import { PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
 import { partnerLinkRefereesOf } from '../partners/view.js';
+import { inviteAccountant, isRefusedInviteDomain } from '../accountants/invite.js';
 
 /**
  * MUT-559 (ADR-245): accountant access to one profile.
@@ -136,12 +132,7 @@ const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 
-/** Decision A: an invite never goes to a disposable or relay address (the same lists signup refuses or reviews). */
-let refusedInviteLists: ReadonlySet<string>[] | null = null;
-export function isRefusedInviteDomain(domain: string): boolean {
-  refusedInviteLists ??= (['disposable', 'relay'] as const).map((name) => loadDomainList(name));
-  return refusedInviteLists.some((list) => isListedDomain(domain, list));
-}
+export { isRefusedInviteDomain };
 
 /**
  * MUT-559 (D4): who may accept an invite. The invited address itself; or a colleague on exactly the same domain (no
@@ -226,27 +217,6 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
     return grant;
   }
 
-  /** Never throws and never changes the answer, like the passkey notice: a failed send leaves the grant PENDING. */
-  async function sendInvite(c: Context<AppEnv>, grant: AccountantGrantRecord, token: string, owner: UserRecord, organization: Organization): Promise<void> {
-    try {
-      const result = await mailer.send({
-        to: grant.inviteEmail,
-        template: 'accountant-invite',
-        locale: grant.locale,
-        vars: {
-          ownerName: owner.displayName,
-          profileName: organization.name,
-          link: accountantInviteUrl(setupLinkOrigin(settings.portalOrigin, c.req.url), token),
-          expiresOn: calendarDayOf(grant.inviteExpiresAt, organization.timezone),
-        },
-        idempotencyKey: `accountant-invite:${grant.id}`,
-      });
-      if (result.status !== 'sent') logger.info({ template: 'accountant-invite', outcome: result.status }, 'accountant invite not sent');
-    } catch (err) {
-      logger.error({ err, template: 'accountant-invite' }, 'accountant invite failed');
-    }
-  }
-
   // ---- The owner -------------------------------------------------------------
 
   app.openapi(
@@ -276,34 +246,8 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       const organization = await ownedBy(user, profileId);
       assertNotYou(c.get('personalYou'), organization);
       const now = c.get('now')();
-      const budget = await inviteLimiter.check(`accountant-invite:${user.id}`, now);
-      if (!budget.allowed) {
-        c.header('Retry-After', String(budget.retryAfterSeconds));
-        throw new ApiError('RATE_LIMITED', 'Too many invites; try again later', { retryAfterSeconds: budget.retryAfterSeconds });
-      }
-      const email = normalizeEmail(body.email);
-      if (email === normalizeEmail(user.email)) throw new ApiError('VALIDATION_FAILED', 'You already have this profile; invite your accountant’s address', { reason: 'SELF_INVITE' });
-      // Decision A: no invite to a throwaway or forwarding address (webmail is fine: only its exact address can accept).
-      if (isRefusedInviteDomain(domainOf(email))) throw new ApiError('VALIDATION_FAILED', 'Invite your accountant’s own address, not a throwaway or forwarding one', { reason: 'INVITE_ADDRESS_REFUSED' });
-      const token = generateSetupToken();
-      const requestId = c.get('requestId');
-      const result = await store.accountantGrants.invite({
-        organizationId: organization.id,
-        inviteEmail: email,
-        locale: body.locale ?? user.locale,
-        invitedByUserId: user.id,
-        tokenDigest: sessionDigest(settings.pepper, token),
-        at: now,
-        expiresAt: new Date(now.getTime() + ACCOUNTANT_INVITE_TTL_MS),
-        max: maxPerProfile,
-        // MUT-1725 (ADR-512 d5): the owner's write switch on the invite, on unless they turn it off.
-        canWrite: body.canWrite ?? true,
-        auditFor: (grant) => [grantAudit(grant, 'accountant.invited', user.id, requestId)],
-      });
-      if (result.kind === 'already_invited') throw new ApiError('CONFLICT', 'This address is already invited to this profile', { reason: 'ALREADY_INVITED' });
-      if (result.kind === 'limit') throw new ApiError('CONFLICT', `This profile already has ${result.count} accountants or invites, the most it can`, { reason: 'ACCOUNTANT_LIMIT', limit: maxPerProfile });
-      await sendInvite(c, result.grant, token, user, organization);
-      return c.json(await grantView(result.grant, now, false, c.get('accountantWrite')), 201);
+      const grant = await inviteAccountant(c, { store, settings, inviteLimiter, maxPerProfile, mailer, logger }, { owner: user, organization, email: body.email, locale: body.locale, canWrite: body.canWrite, now });
+      return c.json(await grantView(grant, now, false, c.get('accountantWrite')), 201);
     },
   );
 

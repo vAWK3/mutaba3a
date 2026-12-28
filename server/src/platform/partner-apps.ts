@@ -106,6 +106,7 @@ export function readsPeopleDirectory(provider: IntegrationProvider): boolean {
 /** MUT-1822: who is told of an event. A directory change goes to the apps that may read the directory, a filed month's (MUT-2431) to those that may file one, and to nobody else. */
 export function eventAudience(type: PartnerEventType): readonly IntegrationProvider[] {
   if (type.startsWith('payroll.')) return EVENT_PROVIDERS.filter((p) => partnerMayHold(p, 'service', 'payroll:file'));
+  if (type === 'money_setup.changed') return EVENT_PROVIDERS.filter((p) => partnerMayHold(p, 'service', 'money:read'));
   return type.startsWith('employee.') ? EVENT_PROVIDERS.filter(readsPeopleDirectory) : EVENT_PROVIDERS;
 }
 

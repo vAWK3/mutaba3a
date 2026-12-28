@@ -12668,7 +12668,7 @@ export interface PayrollFileRecord extends ScanState {
 /** MUT-1899 (ADR-662 d5): `customer.changed` and `matter.created` go to Malafat only, for a profile whose money MTB3A owns. */
 /** MUT-1783: `entitlements.changed` carries the version of the profile's entitlements (GET /v1/entitlements). */
 /** MUT-1290 (ADR-565 d9): `ledger_event.*` names an event the app itself posted (`entityId`) and carries its version. */
-export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created' | 'entitlements.changed' | 'ledger_event.posted' | 'ledger_event.held' | 'ledger_event.reversed' | 'employee.created' | 'employee.updated' | 'employee.ended' | 'payroll.payslip_filed' | 'payroll.paid' | 'payroll.reverted';
+export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created' | 'entitlements.changed' | 'ledger_event.posted' | 'ledger_event.held' | 'ledger_event.reversed' | 'employee.created' | 'employee.updated' | 'employee.ended' | 'payroll.payslip_filed' | 'payroll.paid' | 'payroll.reverted' | 'money_setup.changed';
 
 export interface PartnerEventRecord {
   /** Orders the feed, per server; an app keeps the last one it handled. */
@@ -12777,6 +12777,8 @@ export interface PartnerEventRepository {
    * the app's periodic re-read of GET /v1/customers.
    */
   entityChanged(organizationId: string, type: 'customer.changed' | 'matter.created', entityId: string, version: number, at: Date): Promise<void>;
+  /** MUT-2506: the Money setup changed: `money_setup.changed` for each CONNECTED app that may read it. `version` is the change's time in seconds. */
+  moneySetupChanged(organizationId: string, at: Date): Promise<void>;
   /** MUT-1783: every profile with a CONNECTED app, once each. */
   connectedProfiles(): Promise<string[]>;
   /** Registers where a CONNECTED app hears of changes; the secret it replaces is kept until `previousUntil`. Secrets come sealed. */
