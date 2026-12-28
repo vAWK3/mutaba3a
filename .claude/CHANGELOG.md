@@ -1,3 +1,8 @@
+## 2026-12-28 - Business details and Money on the setup page (MUT-2506)
+- Why: the rest of the page's routes, so it can be switched on when Barmajiyat's side is ready.
+- Changed: with `BUSINESS_SETUP` on, business details, images, the bank account, terms, accountants and one employee's full ID number answer; connected apps read Money (last 4 only) and hear `money_setup.changed`. The accountant invite moved to `accountants/invite.ts`, same behaviour. Still off. No new migration.
+- Files: server/src/platform/setup/{business,money,money-events,people}.ts, accountants/invite.ts, routes/accountants.ts.
+
 ## 2026-12-28 - The setup page's rights, employees and HR managers (MUT-2505, step 2)
 - Why: the first routes behind the contract: who may do what, and the employee list.
 - Changed: with `BUSINESS_SETUP` on, the rights read, employees (list, add, change) and an app's HR-manager names answer. A change takes an Idempotency-Key, a lease per business and the version read. Migration `20261228150000_mut2505_business_setup` (two new tables). Still off.

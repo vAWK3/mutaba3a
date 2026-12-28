@@ -1007,4 +1007,8 @@ One budget per profile per financial year (`organizations.fiscalYearStartMonth`)
 `OWN_WITHDRAWALS`: Pay yourself, `/v1/own-withdrawals`, for sole traders. One record the business reads as money taken out and You reads as income; the actual of the budgets' planned transfer. With books open it posts to owner's drawings (MUT-2531); a closed month refuses it. On the phone (MUT-2453); no portal screen yet (MUT-2454).
 
 ## MUT-2505 — The shared business setup (2026-12-28, ADR-806, dark behind `BUSINESS_SETUP`)
-Barmajiyat's business page reads and writes a business's setup in MTB3A: `server/src/platform/setup/`. `declare.ts` and `schemas.ts` are the contract, `rights.ts` the table of who may do what, `confirm.ts` what counts as a fresh confirmation. `routes.ts` answers 404 until the handlers land. Malafat and Mthool hold `money:read`.
+Barmajiyat's business page reads and writes a business's setup in MTB3A: `server/src/platform/setup/`. `declare.ts` and `schemas.ts` are the contract, `rights.ts` the table of who may do what, `confirm.ts` what counts as a fresh confirmation. `routes.ts` answers 404 while the flag is off. Malafat and Mthool hold `money:read`.
+- `door.ts`: service token, the person's Barmajiyat token, the app's connection, the person's part in the business; `assertMay`, `assertConfirmed`, `assertWritable` (402 on a lapsed plan).
+- `writes.ts`: a change takes an Idempotency-Key, a lease per business and the group's version (an HMAC of its values).
+- `people.ts`, `business.ts`, `money.ts`: each section through MTB3A's own services, with the Malafat lock, the pending brand import, the plan and the accountant rules re-applied. An accountant is invited by `accountants/invite.ts`, shared with MTB3A's own screen.
+- `money-events.ts`: with the flag on, every write of a Money setup records `money_setup.changed` for the connected apps that read it, with no values.
