@@ -190,9 +190,9 @@ resource "google_project_service" "apis" {
 # ============================================================================
 
 # MUT-347: tags are never pushed over (deploy.sh), because a rollback (make rollback-server) deploys a commit's
-# existing image. MUT-511: the cleanup policy deletes only untagged images older than 7 days and always keeps the
-# 3 newest of each image, so every release tag survives. It starts as a dry run (registry_cleanup_dry_run):
-# Basel reads what it would delete (DEPLOYMENT.md §6d) before turning it on.
+# existing image. The cleanup policy deletes whole releases older than 14 days and always keeps the 30 newest
+# versions of each image: a release is 3 versions (an index and its 2 parts), so the last 10 can be rolled back to.
+# Never delete by UNTAGGED: the parts of every tagged release are untagged. registry_cleanup_dry_run turns it on.
 resource "google_artifact_registry_repository" "images" {
   project       = var.project_id
   location      = var.region
@@ -204,19 +204,19 @@ resource "google_artifact_registry_repository" "images" {
   cleanup_policy_dry_run = var.registry_cleanup_dry_run
 
   cleanup_policies {
-    id     = "keep-3-newest"
+    id     = "keep-30-newest"
     action = "KEEP"
     most_recent_versions {
-      keep_count = 3
+      keep_count = 30
     }
   }
 
   cleanup_policies {
-    id     = "delete-untagged-after-7-days"
+    id     = "delete-after-14-days"
     action = "DELETE"
     condition {
-      tag_state  = "UNTAGGED"
-      older_than = "604800s"
+      tag_state  = "ANY"
+      older_than = "1209600s"
     }
   }
 
@@ -244,6 +244,9 @@ resource "google_sql_database_instance" "postgres" {
     disk_autoresize   = true
     disk_size         = 10
     user_labels       = local.labels
+
+    # Google refuses the delete too (console, gcloud), not only `terraform destroy`.
+    deletion_protection_enabled = var.deletion_protection
 
     backup_configuration {
       enabled                        = var.db_backup_enabled
