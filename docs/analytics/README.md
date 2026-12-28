@@ -319,6 +319,9 @@ approval. Changing what an ask means is a new catalog version: re-read this sect
 expense", add: ", and when it shows the free trial's reminder to add a card and whether you chose to add one or not";
 in the AR sentence, after «أو مصروفًا أو دفعة»: «، وعند ظهور تذكير التجربة المجانية بإضافة بطاقة وإن اخترت إضافتها أم لا».
 
+**2026-12-27: the policy text these notes amend is gone.** Basel approved a short policy; it covers usage events in
+`landing.privacyPolicy.data`, `purposes` and `recipients`. What follows is history.
+
 **MUT-369: now in the policy, as a draft (D9; pending Basel's approval before any release).** The live
 `landing.privacyPolicy.usageAnalytics` text carries this addition, plus "a payment received" in English (the portal
 sends `payment_recorded`; the English sentence above had omitted it) and, for the trial reminder, "whether it showed

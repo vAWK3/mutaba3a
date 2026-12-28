@@ -10,6 +10,8 @@ import { useSitePath } from './useSitePath';
 export interface LegalSection {
   title: string;
   paragraphs: readonly string[];
+  /** A list after the paragraphs. */
+  items?: readonly string[];
 }
 
 interface LegalPageProps {
@@ -58,6 +60,13 @@ export function LegalPage({ title, updated, loading = false, intro, sections, af
                   {section.paragraphs.map((paragraph) => (
                     <p key={paragraph}>{paragraph}</p>
                   ))}
+                  {section.items && section.items.length > 0 && (
+                    <ul>
+                      {section.items.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  )}
                 </section>
               ))}
             </InLanguage>
