@@ -501,7 +501,8 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
       c,
       requests()
         .send({
-          id: requestIdFrom(actor.user.id, key),
+          // Apart from a document request's under the same key (MUT-2700).
+          id: requestIdFrom(actor.user.id, `signature\n${key}`),
           organizationId: actor.organization.id,
           officeId: actor.officeId,
           userId: actor.user.id,

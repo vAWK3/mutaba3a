@@ -1,3 +1,8 @@
+## 2026-12-28 - Four gaps in document requests closed before Makhzan is switched on (MUT-2700)
+- Why: a review of the release found that a member who may only read could change the office's saved lists, and three smaller gaps. Nobody met them: production has no Makhzan setting.
+- Changed: saving, changing or deleting a list takes an owner of the office or a member who may write to at least one client on their desk (403 ACCOUNTANT_READ_ONLY). The lists and the batch check answer 409 REQUESTS_OFF without `docs.requests`. A signature request's id is made apart from a document request's, so a key freed by a call that died never answers one with the other. A batch step that runs again writes each audit row once. API 1.646.0-mut2700. No migration.
+- Files: server/src/routes/{document-request-batches,document-requests}.ts, document-requests/{asking,batch-job}.ts, their tests.
+
 ## 2026-12-28 - MTB3A sends each business's name to the Team service (MUT-2722)
 - Why: MTB3A's businesses have no name there, so Makhzan and Mthool can't list them for their owner (MAKH-91, MTHOOL-220).
 - Changed: with `TEAM_NAMES`, off by default, the 5-minute job and the first registration of a business send its name, and the job sends it again after a rename, for a MIRROR and a TEAM business. Never a personal profile's; never a team that is missing or has another owner id. The job's answer gains `renamed` and `nameStuck`. The Team contract is vendored at 0.24.0. API 1.645.0-mut2722. No migration.

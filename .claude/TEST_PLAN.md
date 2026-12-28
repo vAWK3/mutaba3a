@@ -1,3 +1,8 @@
+## MUT-2700 (2026-12-28): gaps in document requests
+- `routes-document-request-batches.test.ts`: a bookkeeper who writes to no client is refused on save, change and delete, still reads the lists, and is let in by one client that lets the office write; the office's owner always; every list route and the check without `docs.requests`; one audit row each when a run dies between the two rows or after both.
+- `routes-signature-requests.test.ts`: a call that dies after Makhzan answered frees its key, and the other kind of request under that key is sent as its own, both ways round.
+- Not covered: a real Makhzan.
+
 ## MUT-2688 (2026-12-27): a signature on a PDF (ADR-803)
 - `routes-signature-requests.test.ts`: the exact bytes and hash, one request per key whatever the boundary, every refusal before Makhzan is asked, its six reasons and no other, `docs.requests` against `docs.signatures`, who may, the month, the sealed PDF fetched once over two sweeps, too late to sign, the three events.
 - `makhzan-dev-server.test.ts` (passed 2026-12-27 against Makhzan fc0518e): from sending to the sealed PDF, and too late, against Makhzan's own dev server. Skipped without `MAKHZAN_DEV_URL`; run it when either side's contract changes.

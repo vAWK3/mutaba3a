@@ -1,5 +1,5 @@
 import { profileOwnerOf } from '../personal-profile.js';
-import type { LedgerStore, Organization } from '../repositories/ports.js';
+import type { AuditEventInput, LedgerStore, Organization } from '../repositories/ports.js';
 import type { NewRequest } from '../makhzan/contract.js';
 
 /** What asking one client and asking many (MUT-2689) have in common. */
@@ -24,13 +24,21 @@ export async function clientContact(store: Pick<LedgerStore, 'users'>, organizat
 /** A name as Makhzan takes it. */
 export const nameFor = (name: string | null | undefined, otherwise: string): string => [...(name ?? '').trim()].slice(0, 120).join('') || otherwise;
 
-/** Written twice: the client's record names the office (as its other views, with offices on), the office's own names the person. Ids and codes only. */
+/**
+ * Written twice: the client's record names the office (as its other views, with offices on), the office's own names the person. Ids and codes only.
+ * `once` (MUT-2700): a step that runs again leaves out each row that is there already.
+ */
 export async function auditAsk(
   log: LedgerStore['audit'],
-  input: { organizationId: string; officeId: string; userId: string; officeOn: boolean; action: string; documentRequestId: string; metadata?: Record<string, string | number | boolean>; requestId: string | null },
+  input: { organizationId: string; officeId: string; userId: string; officeOn: boolean; action: string; documentRequestId: string; metadata?: Record<string, string | number | boolean>; requestId: string | null; once?: boolean },
 ): Promise<void> {
   const { organizationId, officeId, userId, metadata = {} } = input;
   const common = { actorType: 'USER' as const, action: `document_request.${input.action}`, entityType: 'document_request', entityId: input.documentRequestId, requestId: input.requestId };
-  await log.append({ ...common, organizationId, actorId: input.officeOn ? null : userId, metadata: { ...metadata, officeOrganizationId: officeId } });
-  await log.append({ ...common, organizationId: officeId, actorId: userId, metadata: { ...metadata, clientId: organizationId } });
+  const write = async (event: AuditEventInput) => {
+    const { action, entityType, entityId } = common;
+    if (input.once && (await log.list(event.organizationId, { action, entityType, entityId }, { limit: 1, cursor: null })).items.length > 0) return;
+    await log.append(event);
+  };
+  await write({ ...common, organizationId, actorId: input.officeOn ? null : userId, metadata: { ...metadata, officeOrganizationId: officeId } });
+  await write({ ...common, organizationId: officeId, actorId: userId, metadata: { ...metadata, clientId: organizationId } });
 }

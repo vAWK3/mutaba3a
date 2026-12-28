@@ -65,7 +65,7 @@ export function batchHandler({ store, requests, accountantOffice, accountantWrit
         },
       });
       if (result.kind === 'conflict') return { notSent: 'NOT_CONFIRMED' };
-      await auditAsk(store.audit, { organizationId: organization.id, officeId, userId: user.id, officeOn: accountantOffice, action: 'sent', documentRequestId: result.request.id, metadata: { documents: batch.documents.length, delivery: result.request.byEmail ? 'EMAIL' : 'LINK', batchId: batch.id }, requestId: null });
+      await auditAsk(store.audit, { organizationId: organization.id, officeId, userId: user.id, officeOn: accountantOffice, action: 'sent', documentRequestId: result.request.id, metadata: { documents: batch.documents.length, delivery: result.request.byEmail ? 'EMAIL' : 'LINK', batchId: batch.id }, requestId: null, once: true });
       return { asked: true };
     } catch (err) {
       const code = err instanceof MakhzanRefused ? err.code : null;
