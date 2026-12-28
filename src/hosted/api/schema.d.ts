@@ -83687,7 +83687,7 @@ export interface paths {
         };
         /**
          * Your office’s saved document lists
-         * @description By name; everyone who works in the office sees them all. MUT-2689 (ADR-802). Additive since 1.642.0-mut2689.
+         * @description By name; everyone who works in the office sees them all. Changing them takes an owner of the office, or a member who may write to at least one client on their desk (403 otherwise). 409 REQUESTS_OFF while document requests are not on for the office. Both since 1.646.0-mut2700. MUT-2689 (ADR-802). Additive since 1.642.0-mut2689.
          */
         get: {
             parameters: {
@@ -83709,6 +83709,15 @@ export interface paths {
                 };
                 /** @description No office of yours, not one of its lists or batches, or Makhzan is not connected on this server */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason REQUESTS_OFF */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -83772,7 +83781,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason LIST_NAME_TAKEN, LISTS_FULL (`max`), TYPE_NOT_OFFERED or TYPE_LIST_FULL */
+                /** @description CONFLICT, details.reason REQUESTS_OFF, LIST_NAME_TAKEN, LISTS_FULL (`max`), TYPE_NOT_OFFERED or TYPE_LIST_FULL */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -83857,6 +83866,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
+                /** @description CONFLICT, details.reason REQUESTS_OFF */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
             };
         };
         options?: never;
@@ -83907,7 +83925,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason LIST_NAME_TAKEN, TYPE_NOT_OFFERED or TYPE_LIST_FULL */
+                /** @description CONFLICT, details.reason REQUESTS_OFF, LIST_NAME_TAKEN, TYPE_NOT_OFFERED or TYPE_LIST_FULL */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -83975,6 +83993,15 @@ export interface paths {
                 };
                 /** @description No office of yours, not one of its lists or batches, or Makhzan is not connected on this server */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason REQUESTS_OFF */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
