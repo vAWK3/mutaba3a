@@ -26,9 +26,9 @@ function setup(answers: Array<TeamMembership | null | Error>) {
 describe('team membership cache (BAR-66)', () => {
   it('serves a fresh answer for 60 s without asking again', async () => {
     const s = setup([row('ACTIVE')]);
-    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'ACTIVE', stale: false, source: 'TEAM' });
+    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'MEMBER' });
     s.advance(59);
-    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'ACTIVE', stale: false, source: 'TEAM' });
+    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'MEMBER' });
     expect(s.memberOf).toHaveBeenCalledTimes(1);
   });
 
@@ -36,7 +36,7 @@ describe('team membership cache (BAR-66)', () => {
     const s = setup([row('ACTIVE'), row('REMOVED')]);
     await s.checker.check('org', 'u1');
     s.advance(60);
-    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'REMOVED', stale: false, source: 'TEAM' });
+    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'REMOVED', stale: false, source: 'TEAM', role: 'MEMBER' });
     expect(s.memberOf).toHaveBeenCalledTimes(2);
   });
 
@@ -44,7 +44,7 @@ describe('team membership cache (BAR-66)', () => {
     const s = setup([row('ACTIVE'), new Error('503')]);
     await s.checker.check('org', 'u1');
     s.advance(599);
-    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'ACTIVE', stale: true, source: 'TEAM' });
+    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'ACTIVE', stale: true, source: 'TEAM', role: 'MEMBER' });
   });
 
   it('refuses once the grace is over', async () => {
@@ -97,7 +97,7 @@ describe('team membership cache (BAR-66)', () => {
     expect(await s.checker.forAccess('MIRROR', 'org', 'u1')).toBeNull();
     expect(await s.checker.forAccess('LEGACY', 'org', 'u1')).toBeNull();
     expect(s.memberOf).not.toHaveBeenCalled();
-    expect(await s.checker.forAccess('TEAM', 'org', 'u1')).toEqual({ verdict: 'ACTIVE', stale: false, source: 'TEAM' });
+    expect(await s.checker.forAccess('TEAM', 'org', 'u1')).toEqual({ verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'MEMBER' });
     expect(s.memberOf).toHaveBeenCalledTimes(1);
   });
 

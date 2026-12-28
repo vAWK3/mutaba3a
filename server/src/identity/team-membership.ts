@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import type { Redis } from '@upstash/redis';
-import type { TeamClient, TeamMemberStatus, TeamSource } from './team-client.js';
+import type { TeamClient, TeamMemberStatus, TeamRole, TeamSource } from './team-client.js';
 
 /**
  * BAR-66 (ADR-711 d10): is this person a member of this business, by uid, within the one-minute budget and the outage
@@ -25,7 +25,7 @@ export const GRACE_SECONDS = 600;
 export const ENTRY_TTL_SECONDS = 86_400;
 
 /** BAR-69: `source` is the business's Team source when the Team knows the row (null for no team or no row). */
-export interface CachedMembership { answer: MembershipAnswer; fetchedAt: number; source?: TeamSource | null }
+export interface CachedMembership { answer: MembershipAnswer; fetchedAt: number; source?: TeamSource | null; role?: TeamRole | null }
 
 export interface MembershipCacheStore {
   get(key: string): Promise<CachedMembership | null>;
@@ -38,6 +38,8 @@ export interface MembershipCheck {
   stale: boolean;
   /** BAR-69: the business's Team source as last known; null when unknown (no team, no row, or nothing cached). */
   source: TeamSource | null;
+  /** MUT-2505: the person's team role as last known; null or absent when there is no row or it isn't cached. */
+  role?: TeamRole | null;
 }
 
 /** In-process store: the fallback, and the whole cache where Upstash isn't configured (dev, tests). */
@@ -136,20 +138,20 @@ export function createTeamMembershipChecker(options: {
   const check = async (orgId: string, uid: string): Promise<MembershipCheck> => {
     const key = membershipCacheKey(pepper, orgId, uid);
     const cached = await store.get(key);
-    if (cached && ageSeconds(cached) < FRESH_SECONDS) return { verdict: cached.answer, stale: false, source: cached.source ?? null };
+    if (cached && ageSeconds(cached) < FRESH_SECONDS) return { verdict: cached.answer, stale: false, source: cached.source ?? null, role: cached.role ?? null };
     try {
       // Aged from when it was asked, so a slow answer never stretches the minute. No row (404 ORG_NOT_FOUND or NOT_A_MEMBER,
       // Team 0.6.0) ends access at once: it replaces a cached ACTIVE and is never served from grace.
       const askedAt = clock();
       const row = await client.memberOf(orgId, uid);
-      const entry: CachedMembership = { answer: row ? row.status : 'UNKNOWN', fetchedAt: askedAt, source: row?.source ?? null };
+      const entry: CachedMembership = { answer: row ? row.status : 'UNKNOWN', fetchedAt: askedAt, source: row?.source ?? null, role: row?.role ?? null };
       await store.set(key, entry, ENTRY_TTL_SECONDS);
-      return { verdict: entry.answer, stale: false, source: entry.source ?? null };
+      return { verdict: entry.answer, stale: false, source: entry.source ?? null, role: entry.role ?? null };
     } catch (error) {
       const graced = cached?.answer === 'ACTIVE' && ageSeconds(cached) < GRACE_SECONDS;
       logger?.warn({ graced, error: error instanceof Error ? error.message : String(error) }, 'team service did not answer a membership check');
       const source = cached?.source ?? null;
-      return graced ? { verdict: 'ACTIVE', stale: true, source } : { verdict: 'UNAVAILABLE', stale: false, source };
+      return graced ? { verdict: 'ACTIVE', stale: true, source, role: cached.role ?? null } : { verdict: 'UNAVAILABLE', stale: false, source };
     }
   };
 

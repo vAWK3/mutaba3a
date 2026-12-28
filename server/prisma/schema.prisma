@@ -312,6 +312,8 @@ model Organization {
   regularMonths  RegularMonth[]
   regularDismissals     RegularDismissal[]
   businessTeam          BusinessTeam?
+  setupPeopleEditors    SetupPeopleEditor[]
+  setupWriteLease       SetupWriteLease?
   ownWithdrawals        OwnWithdrawal[]
   expenseReceipts       ExpenseReceipt[]
   conversions           Conversion[]
@@ -8249,4 +8251,27 @@ model SuiteEvent {
 
   @@index([sentAt, nextAt])
   @@map("suite_events")
+}
+
+/// MUT-2505 (ADR-806): a person a connected app named as managing the business's employees (Mthool's HR manager),
+/// by Barmajiyat Identity uid. Counts only while that app is connected.
+model SetupPeopleEditor {
+  organizationId String              @db.Uuid
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  provider       IntegrationProvider
+  uid            String              @db.VarChar(128)
+  createdAt      DateTime
+
+  @@id([organizationId, provider, uid])
+  @@map("setup_people_editors")
+}
+
+/// MUT-2505: one setup write at a time per business, held across the version check and the write.
+model SetupWriteLease {
+  organizationId String       @id @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  holder         String       @db.VarChar(64)
+  until          DateTime
+
+  @@map("setup_write_leases")
 }

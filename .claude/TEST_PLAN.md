@@ -1,3 +1,9 @@
+## MUT-2505 (2026-12-28): setup rights (ADR-806)
+- `platform/setup/__tests__/rights.test.ts`: every person in the table, through every app; an app without a section's permission is refused it even for the owner; only Malafat and Mthool read Money and neither gets the full number; which sign-ins confirm, and for how long.
+- `routes-partner-setup.test.ts` (MUT-2505, MUT-2506): the door's answers; rights per person through each route; employees, business details, money, accountants and the full ID number; no full number in an audit row or an event; the Malafat lock, the pending brand import, a lapsed plan and the accountant limit.
+- `routes-partner-setup-prisma.test.ts` (test:db): the migration's tables, two writers of one version at once, the bank account changed and back, HR managers, the event.
+- Not covered: a real Barmajiyat token and Team service; a flow video (the routes have no screen in MTB3A).
+
 ## MUT-2700 (2026-12-28): gaps in document requests
 - `routes-document-request-batches.test.ts`: a bookkeeper who writes to no client is refused on save, change and delete, still reads the lists, and is let in by one client that lets the office write; the office's owner always; every list route and the check without `docs.requests`; one audit row each when a run dies between the two rows or after both.
 - `routes-signature-requests.test.ts`: a call that dies after Makhzan answered frees its key, and the other kind of request under that key is sent as its own, both ways round.

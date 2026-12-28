@@ -83,6 +83,7 @@ export function prismaPartnerEvents(db: () => PrismaClient): PartnerEventReposit
     },
 
     entityChanged: (organizationId, type, entityId, version, at) => recordPartnerEvents(db(), { organizationId, type, version, entityId, provider: 'MALAFAT', at }),
+    moneySetupChanged: (organizationId, at) => recordPartnerEvents(db(), { organizationId, type: 'money_setup.changed', version: Math.floor(at.getTime() / 1000), at }),
 
     connectedProfiles: async () => (await db().integration.findMany({ where: { status: 'CONNECTED' }, distinct: ['organizationId'], select: { organizationId: true }, orderBy: { organizationId: 'asc' } })).map((r) => r.organizationId),
 

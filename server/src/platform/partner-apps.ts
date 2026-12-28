@@ -51,7 +51,8 @@ export const PARTNER_APPS: Readonly<Record<IntegrationProvider, PartnerApp>> = {
     capabilities: new Set<PartnerCapability>(['member_sync', 'step_up', 'brand_pack']),
     catalogNamespace: 'legal',
     scopes: { required: MALAFAT_REQUIRED_SCOPES, optional: MALAFAT_OPTIONAL_SCOPES },
-    grants: { apiKey: MALAFAT_KEY, service: MALAFAT_KEY, delegated: PERSON, device: [] },
+    // MUT-2506: the service token alone also reads a connected business's Money setup, the bank account's last 4 only.
+    grants: { apiKey: MALAFAT_KEY, service: [...MALAFAT_KEY, 'money:read'], delegated: PERSON, device: [] },
     behindFlag: false,
   },
   MTHOOL: {
@@ -61,7 +62,7 @@ export const PARTNER_APPS: Readonly<Record<IntegrationProvider, PartnerApp>> = {
     catalogNamespace: 'hr',
     scopes: { required: MTHOOL_REQUIRED_SCOPES, optional: MTHOOL_OPTIONAL_SCOPES },
     // MUT-2431: only its service token files months of hours.
-    grants: { apiKey: MTHOOL_KEY, service: [...MTHOOL_KEY, 'payroll:file'], delegated: PERSON, device: [] },
+    grants: { apiKey: MTHOOL_KEY, service: [...MTHOOL_KEY, 'payroll:file', 'money:read'], delegated: PERSON, device: [] },
     behindFlag: false,
   },
   SONDOK: {
@@ -105,6 +106,7 @@ export function readsPeopleDirectory(provider: IntegrationProvider): boolean {
 /** MUT-1822: who is told of an event. A directory change goes to the apps that may read the directory, a filed month's (MUT-2431) to those that may file one, and to nobody else. */
 export function eventAudience(type: PartnerEventType): readonly IntegrationProvider[] {
   if (type.startsWith('payroll.')) return EVENT_PROVIDERS.filter((p) => partnerMayHold(p, 'service', 'payroll:file'));
+  if (type === 'money_setup.changed') return EVENT_PROVIDERS.filter((p) => partnerMayHold(p, 'service', 'money:read'));
   return type.startsWith('employee.') ? EVENT_PROVIDERS.filter(readsPeopleDirectory) : EVENT_PROVIDERS;
 }
 

@@ -293,7 +293,7 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
       tags: ['Partner apps'],
       summary: 'The businesses the person already has, to pick one from (MUT-2554)',
       description:
-        'The businesses the person is the owner of, oldest first: the Business profiles they created and, since 1.647.0-mut2723, a firm run through Malafat (or made by an operator or an app) that names them as its owner while they are a partner in it, for the app’s "a business you already have" step; connect one with `profileId` on POST /partner/v1/{provider}/profiles. The person is proved by their Barmajiyat ID token (`Authorization: Bearer`). A business they only share, a firm with another owner and their Personal profile are left out. Makes nothing. Since 1.638.0-mut2554 (ADR-799).',
+        'The businesses the person is the owner of, oldest first: the Business profiles they created and, since 1.648.0-mut2723, a firm run through Malafat (or made by an operator or an app) that names them as its owner while they are a partner in it, for the app’s "a business you already have" step; connect one with `profileId` on POST /partner/v1/{provider}/profiles. The person is proved by their Barmajiyat ID token (`Authorization: Bearer`). A business they only share, a firm with another owner and their Personal profile are left out. Makes nothing. Since 1.638.0-mut2554 (ADR-799).',
       security: [{ serviceToken: [], identityToken: [] }],
       request: { params: ProviderParam },
       responses: {

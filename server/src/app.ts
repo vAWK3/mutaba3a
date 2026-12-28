@@ -176,6 +176,11 @@ import { partnerAppGate, partnerReadOnlyDoor, partnerProvisioningRoutes, partner
 import { PARTNER_LEDGER_ENDPOINTS, PARTNER_LEDGER_PATTERN, partnerLedgerRoutes } from './routes/partner-ledger.js';
 import { PARTNER_PAYROLL_ENDPOINTS, PARTNER_PAYROLL_PATTERN, partnerPayrollRoutes } from './routes/partner-payroll.js';
 import { LEDGER_EVENT_TYPE_CONTRACT } from './general-ledger/partner-events/schemas.js';
+import type { BusinessSetupDeps } from './platform/setup/deps.js';
+import { PARTNER_SETUP_PATTERN } from './platform/setup/declare.js';
+import { partnerSetupRoutes } from './platform/setup/routes.js';
+import { ID_REVEAL_POLICY } from './platform/setup/people.js';
+import { withMoneySetupEvents } from './platform/setup/money-events.js';
 import { PARTNER_BUSINESS_IDENTITY_PATTERN, partnerBusinessIdentityRoutes } from './routes/partner-business-identity.js';
 import { adminAuth, adminRoutes, BAD_ADMIN_TOKENS_PER_MINUTE, jobAuth, MALAFAT_DELEGATION_ADMIN_ENDPOINTS, tokenFailureGuard } from './routes/admin.js';
 import { adminOAuthClientRoutes } from './routes/admin-oauth-clients.js';
@@ -824,6 +829,8 @@ export interface AppDependencies {
    * the issuer details hold the server's copy. Absent = off. Inert without `clientIdentity`.
    */
   oneBusinessIdentity?: boolean;
+  /** MUT-2505 / MUT-2506 (BUSINESS_SETUP): the setup routes. Null or absent = off. */
+  businessSetup?: BusinessSetupDeps | null;
   /**
    * MUT-1443 (CHEQUES, ADR-493): cheques received and paid with. Absent = off: `/v1/cheques*` and `/v1/cheque-bundles`
    * answer 404 before authentication, the `cheque` field is refused (422 FEATURE_OFF), /v1/me never names `cheques`.
@@ -1151,7 +1158,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.647.0-mut2723';
+export const API_VERSION = '1.648.0-mut2723';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1162,8 +1169,10 @@ const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
  */
 export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1893 (TEAM_ACCESS): every read of who belongs to a business asks its team first, when the Team service owns it.
-  const deps = input.teamAccess ? { ...input, store: withTeamAccess(input.store, input.teamAccess) } : input;
-  const now = deps.now ?? (() => new Date());
+  const teamed = input.teamAccess ? { ...input, store: withTeamAccess(input.store, input.teamAccess) } : input;
+  const now = teamed.now ?? (() => new Date());
+  // MUT-2506: with the setup on, every write of a business's Money setup is told to its connected apps.
+  const deps = teamed.businessSetup ? { ...teamed, store: withMoneySetupEvents(teamed.store, now) } : teamed;
 
   const reporter = deps.reporter ?? NOOP_REPORTER;
   const accountantAccess = deps.accountantAccess ?? false;
@@ -1467,7 +1476,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1750: an app behind PARTNER_APPS is unknown here (404) while it is off, before any credential is read.
   app.use('/partner/v1/:provider/*', partnerAppGate(deps.partnerApps ?? false));
   const partnerServiceDoor = partnerServiceAuth(deps.partnerServiceTokens ?? {});
-  app.use('/partner/v1/:provider/*', (c, next) => (PARTNER_BUSINESS_IDENTITY_PATTERN.test(c.req.path) || PARTNER_LEDGER_PATTERN.test(c.req.path) || PARTNER_PAYROLL_PATTERN.test(c.req.path) ? next() : partnerServiceDoor(c, next)));
+  app.use('/partner/v1/:provider/*', (c, next) => (PARTNER_BUSINESS_IDENTITY_PATTERN.test(c.req.path) || PARTNER_LEDGER_PATTERN.test(c.req.path) || PARTNER_PAYROLL_PATTERN.test(c.req.path) || PARTNER_SETUP_PATTERN.test(c.req.path) ? next() : partnerServiceDoor(c, next)));
   // MUT-1843 (ADR-755): Makhzan's one door is the entitlements read, whatever a route itself checks.
   app.use('/partner/v1/:provider/*', partnerReadOnlyDoor);
   // MUT-1782: a dark feature's partner routes are dark too, once the app's token has been checked.
@@ -2201,6 +2210,10 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   const partnerBearerOptions = { store: deps.store, environment: deps.keyEnvironment, rateLimiter: deps.rateLimiter, sessions, devices: partnerDevices, delegation: { service: oauthService, on: malafatDelegation } };
   // MUT-1970 (ADR-557): a connected profile's business identity, read and written by partner apps, and their change feed.
   app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, bearer: partnerBearerOptions, beforeFeed: payrollHoursOn ? (provider, at) => payrollHours.tell({ provider }, at) : undefined }));
+  // MUT-2505 / MUT-2506: the business setup, per section, for the setup page and connected apps (BUSINESS_SETUP, 404 while off).
+  app.route('/', partnerSetupRoutes(deps.businessSetup
+    ? { ...deps.businessSetup, store: deps.store, tokens: deps.partnerServiceTokens ?? {}, now, pepper: sessions.pepper, vault: deps.payroll?.vault ?? new IdNumberVault(`pepper:${sessions.pepper}`, sessions.pepper), identityVault: clientIdentityVault, revealLimiter: limiterFor('setupIdReveal', ID_REVEAL_POLICY.max, ID_REVEAL_POLICY.windowMs), accountants: accountantAccess ? { settings: sessions, inviteLimiter: deps.accountantInviteLimiter ?? limiterFor('accountantInvite', ACCOUNTANT_INVITE_POLICY.perUserPerHour, 3_600_000), maxPerProfile: deps.accountantsPerProfileMax ?? ACCOUNTANTS_PER_PROFILE_DEFAULT, mailer, logger: deps.logger } : null }
+    : null));
   // MUT-1290 (ADR-565): partner apps post business events into a connected profile's books (GENERAL_LEDGER, 404 while off).
   app.route('/', partnerLedgerRoutes({ store: deps.store, tokens: deps.partnerServiceTokens ?? {}, bearer: partnerBearerOptions, announce: webhooksOn ? (organizationId) => webhooks.soon(organizationId) : null }));
   // MUT-2431 (ADR-780): an HR app files months of hours to the accountant's office (PAYROLL_HOURS, 404 while off).
@@ -2788,7 +2801,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   app.openAPIRegistry.registerComponent('securitySchemes', 'identityToken', {
     type: 'http',
     scheme: 'bearer',
-    description: 'MUT-2554: the person’s Barmajiyat Identity ID token, from a sign-in at most 10 minutes old. Sent by a partner app’s backend beside its service token; MTB3A checks it and keeps nothing of it.',
+    description: 'MUT-2554: the person’s Barmajiyat Identity ID token, sent by a partner app’s backend beside its service token; MTB3A checks it and keeps nothing of it. Each route says how recent the sign-in must be: the partner business routes take one at most 10 minutes old; the setup routes (MUT-2505) take any current token to read, and ask for a confirmation at most 10 minutes old only for the sensitive changes.',
   });
   app.openAPIRegistry.registerComponent('securitySchemes', 'serviceToken', {
     type: 'apiKey',

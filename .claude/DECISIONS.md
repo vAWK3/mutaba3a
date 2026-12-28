@@ -14034,3 +14034,21 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 9. **It is counted as a signature only**: `signature_request_sent`, `_signed` and `_declined` take the place of `doc_request_*`. MUT-2396 sends the same three.
 
 **Consequences.** Until MAKH-87 lets an app ask, a PDF that can't be signed is found out at Send.
+
+## ADR-806: One business setup, edited on Barmajiyat's page through MTB3A (MUT-2505, MUT-2506, epic MUT-2503; extends ADR-518, ADR-557), 2026-12-28
+
+**Status:** Accepted. Contract declared; dark behind `BUSINESS_SETUP`. Number re-checked at merge.
+
+**Decision.**
+1. **`SETUP` is the page's own provider**, on these routes only, with its own `SETUP_SERVICE_TOKEN`. It is not an `IntegrationProvider`: no enum value, nothing connects as it, and every other partner route refuses it as before.
+2. **Rights are the person's, narrowed by the app's scopes** (`platform/setup/rights.ts`, one table). Several facts about a person add up; an app only takes away.
+3. **A sensitive change takes a passkey or an emailed code at most 10 minutes old**: bank account, legal name, tax numbers, accountant, an employee's full ID number, the owner's ID number.
+4. **Mthool names its HR managers** by Barmajiyat uid (`setup/people-editors`), honoured only while Mthool is connected. MTB3A and Team don't know who they are. They read and edit employees, nothing else (Basel, 2026-12-28).
+5. **A group's version is computed from its values**, so no table tracks it.
+6. **Contract before code**: the routes are published and answer 404 until the flag is on, so consumers generate their clients first.
+
+7. **Two setup writes are kept apart by a lease per business** (`setup_write_leases`, 30 s), taken around the version check and the write, not by one database transaction: each group writes through MTB3A's own services, which open their own transactions. The lease does not cover a change made on MTB3A's own screens in the same instant; those keep their own version checks.
+8. **`money_setup.changed` is recorded after the write** by a wrapper of the store's writers, as `customer.changed` is (MUT-1899). A lost event is repaired by the app's next read. Its `version` is the change's time in seconds.
+9. **The page's confirmation replaces MTB3A's second sign-in step** for what documents print.
+
+**Consequences.** Mthool has to send its HR managers before they can use the page. The flag stays off until Barmajiyat's side of the page is live. A member of an operator-made firm who does not own it reads it as a bookkeeper does.

@@ -45,6 +45,7 @@ x-partner-scopes:
       - entitlements:grant
       - ledger:read
       - ledger:post
+      - money:read
     delegated:
       - business:read
       - business:write
@@ -74,6 +75,7 @@ x-partner-scopes:
       - ledger:read
       - ledger:post
       - payroll:file
+      - money:read
     delegated:
       - business:read
       - business:write
@@ -184,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.647.0-mut2723
+  version: 1.648.0-mut2723
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -319,7 +321,7 @@ components:
     identityToken:
       type: http
       scheme: bearer
-      description: "MUT-2554: the person’s Barmajiyat Identity ID token, from a sign-in at most 10 minutes old. Sent by a partner app’s backend beside its service token; MTB3A checks it and keeps nothing of it."
+      description: "MUT-2554: the person’s Barmajiyat Identity ID token, sent by a partner app’s backend beside its service token; MTB3A checks it and keeps nothing of it. Each route says how recent the sign-in must be: the partner business routes take one at most 10 minutes old; the setup routes (MUT-2505) take any current token to read, and ask for a confirmation at most 10 minutes old only for the sensitive changes."
     serviceToken:
       type: apiKey
       in: header
@@ -43620,7 +43622,8 @@ components:
             - payroll.payslip_filed
             - payroll.paid
             - payroll.reverted
-          description: "MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. MUT-1822: `employee.*` (re-read GET /partner/v1/{provider}/people/employees/{entityId}) goes to apps that may read the people directory; `version` is the change’s `seq` in GET /partner/v1/{provider}/people/events. Since 1.602.0-mut1822. MUT-2431: `payroll.*` (re-read GET /partner/v1/{provider}/profiles/{profileId}/payroll/filings/{entityId}; `version` is that answer’s `stateVersion`) goes to apps that may file months of hours. Since 1.612.0-mut2431. Ignore a type you do not know."
+            - money_setup.changed
+          description: "MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. MUT-1822: `employee.*` (re-read GET /partner/v1/{provider}/people/employees/{entityId}) goes to apps that may read the people directory; `version` is the change’s `seq` in GET /partner/v1/{provider}/people/events. Since 1.602.0-mut1822. MUT-2431: `payroll.*` (re-read GET /partner/v1/{provider}/profiles/{profileId}/payroll/filings/{entityId}; `version` is that answer’s `stateVersion`) goes to apps that may file months of hours. Since 1.612.0-mut2431. MUT-2506: `money_setup.changed` (re-read GET /partner/v1/{provider}/profiles/{profileId}/setup/money; `version` is the change’s time in seconds) goes to apps that may read the Money setup, while BUSINESS_SETUP is on. Ignore a type you do not know."
         profileId:
           type: string
           format: uuid
@@ -43643,6 +43646,823 @@ components:
         - version
         - occurredAt
       description: "Ids and a version, never a value: re-read the business identity. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970."
+    SetupRightsAnswer:
+      allOf:
+        - $ref: "#/components/schemas/SetupRights"
+        - type: object
+          properties:
+            profileId:
+              type: string
+              format: uuid
+            confirm:
+              type: object
+              properties:
+                windowSeconds:
+                  type: integer
+                  example: 600
+                methods:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - passkey
+                      - email
+                  description: "What confirms: a Barmajiyat passkey or an emailed code. A password, Google, Apple or an authenticator app does not."
+                groups:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - legal
+                      - bank
+                      - accountant
+                      - idNumber
+                      - ownerId
+              required:
+                - windowSeconds
+                - methods
+                - groups
+              description: The changes (and the full employee ID read) that need a confirmation this recent.
+          required:
+            - profileId
+            - confirm
+    SetupRights:
+      type: object
+      properties:
+        business:
+          type: object
+          properties:
+            read:
+              type: boolean
+            edit:
+              type: boolean
+            taxNumbers:
+              type: boolean
+              description: Company, VAT file and withholding file numbers.
+            papers:
+              type: boolean
+            ownerId:
+              type: boolean
+              description: "The owner’s own ID number: the main owner alone."
+          required:
+            - read
+            - edit
+            - taxNumbers
+            - papers
+            - ownerId
+        people:
+          type: object
+          properties:
+            read:
+              type: boolean
+            edit:
+              type: boolean
+            revealIdNumber:
+              type: boolean
+          required:
+            - read
+            - edit
+            - revealIdNumber
+        money:
+          type: object
+          properties:
+            read:
+              type: boolean
+            edit:
+              type: boolean
+            bankDetails:
+              type: string
+              enum:
+                - full
+                - last4
+                - none
+            signatureAndStamp:
+              type: boolean
+          required:
+            - read
+            - edit
+            - bankDetails
+            - signatureAndStamp
+      required:
+        - business
+        - people
+        - money
+    SetupProvider:
+      type: string
+      enum:
+        - SETUP
+        - MALAFAT
+        - MTHOOL
+        - SONDOK
+        - DOCS
+      description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+    SetupEmployeeList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SetupEmployee"
+        nextCursor:
+          type: string
+          nullable: true
+        rights:
+          type: object
+          properties:
+            read:
+              type: boolean
+            edit:
+              type: boolean
+            revealIdNumber:
+              type: boolean
+          required:
+            - read
+            - edit
+            - revealIdNumber
+        mayRevealIdNumber:
+          type: boolean
+      required:
+        - items
+        - nextCursor
+        - rights
+        - mayRevealIdNumber
+    SetupEmployee:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        lastName:
+          type: string
+        idNumberLast4:
+          type: string
+          nullable: true
+        startOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        endOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - ENDED
+        version:
+          type: string
+          description: Opaque. It changes when the group’s values change.
+      required:
+        - id
+        - firstName
+        - lastName
+        - idNumberLast4
+        - startOn
+        - endOn
+        - status
+        - version
+    SetupCreated:
+      allOf:
+        - $ref: "#/components/schemas/SetupChanged"
+        - type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+          required:
+            - id
+    SetupChanged:
+      type: object
+      properties:
+        version:
+          type: string
+          description: Opaque. It changes when the group’s values change.
+        changed:
+          type: array
+          items:
+            type: string
+      required:
+        - version
+        - changed
+    SetupAddEmployee:
+      type: object
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        startOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        endOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+      required:
+        - firstName
+        - lastName
+        - startOn
+      additionalProperties: false
+    SetupChangeEmployee:
+      type: object
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        startOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        endOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: A day ends the employment; null reopens it.
+      additionalProperties: false
+    SetupPeopleEditors:
+      type: object
+      properties:
+        uids:
+          type: array
+          items:
+            type: string
+      required:
+        - uids
+    SetupBusiness:
+      type: object
+      properties:
+        name:
+          type: string
+        names:
+          $ref: "#/components/schemas/SetupNames"
+        colour:
+          type: string
+          nullable: true
+          description: "`#rrggbb`"
+        social:
+          $ref: "#/components/schemas/SetupSocialLinks"
+        legalName:
+          type: string
+          nullable: true
+        tradeName:
+          type: string
+          nullable: true
+        businessType:
+          $ref: "#/components/schemas/BusinessType"
+        companyNumber:
+          type: string
+          nullable: true
+        vatFileNumber:
+          type: string
+          nullable: true
+        withholdingFileNumber:
+          type: string
+          nullable: true
+        address:
+          type: object
+          nullable: true
+          properties:
+            line1:
+              type: string
+            city:
+              type: string
+            postalCode:
+              type: string
+              nullable: true
+            country:
+              type: string
+              nullable: true
+          required:
+            - line1
+            - city
+            - postalCode
+            - country
+        phone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        website:
+          type: string
+          nullable: true
+        logo:
+          $ref: "#/components/schemas/SetupImage"
+        ownerId:
+          type: object
+          properties:
+            last4:
+              type: string
+              nullable: true
+          required:
+            - last4
+          description: Only for the main owner. Never the number.
+        papers:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              validUntil:
+                type: string
+                nullable: true
+                pattern: ^\d{4}-\d{2}-\d{2}$
+            required:
+              - id
+              - name
+              - validUntil
+          description: View only.
+        rights:
+          type: object
+          properties:
+            read:
+              type: boolean
+            edit:
+              type: boolean
+            taxNumbers:
+              type: boolean
+              description: Company, VAT file and withholding file numbers.
+            papers:
+              type: boolean
+            ownerId:
+              type: boolean
+              description: "The owner’s own ID number: the main owner alone."
+          required:
+            - read
+            - edit
+            - taxNumbers
+            - papers
+            - ownerId
+        versions:
+          type: object
+          properties:
+            name:
+              type: string
+              description: Opaque. It changes when the group’s values change.
+            legal:
+              type: string
+              description: Opaque. It changes when the group’s values change.
+            address:
+              type: string
+              description: Opaque. It changes when the group’s values change.
+            contact:
+              type: string
+              description: Opaque. It changes when the group’s values change.
+            ownerId:
+              type: string
+              description: Opaque. It changes when the group’s values change.
+          required:
+            - name
+            - legal
+            - address
+            - contact
+      required:
+        - name
+        - names
+        - colour
+        - social
+        - legalName
+        - tradeName
+        - businessType
+        - address
+        - phone
+        - email
+        - website
+        - logo
+        - rights
+        - versions
+    SetupNames:
+      type: object
+      properties:
+        ar:
+          type: string
+          nullable: true
+        en:
+          type: string
+          nullable: true
+        he:
+          type: string
+          nullable: true
+      required:
+        - ar
+        - en
+        - he
+      description: The name per language, where the business has one.
+    SetupSocialLinks:
+      type: object
+      properties:
+        linkedin:
+          type: string
+          nullable: true
+        instagram:
+          type: string
+          nullable: true
+        facebook:
+          type: string
+          nullable: true
+        x:
+          type: string
+          nullable: true
+      required:
+        - linkedin
+        - instagram
+        - facebook
+        - x
+    SetupImage:
+      type: object
+      nullable: true
+      properties:
+        sha256:
+          type: string
+        contentType:
+          type: string
+          enum:
+            - image/png
+            - image/jpeg
+      required:
+        - sha256
+        - contentType
+      description: Fetch the bytes from `…/setup/images/{slot}`; compare `sha256` first.
+    SetupChangeName:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        names:
+          type: object
+          properties:
+            ar:
+              type: string
+              nullable: true
+              maxLength: 200
+            en:
+              type: string
+              nullable: true
+              maxLength: 200
+            he:
+              type: string
+              nullable: true
+              maxLength: 200
+          additionalProperties: false
+        colour:
+          type: string
+          nullable: true
+          pattern: ^#[0-9a-fA-F]{6}$
+        social:
+          type: object
+          properties:
+            linkedin:
+              type: string
+              nullable: true
+              maxLength: 500
+            instagram:
+              type: string
+              nullable: true
+              maxLength: 500
+            facebook:
+              type: string
+              nullable: true
+              maxLength: 500
+            x:
+              type: string
+              nullable: true
+              maxLength: 500
+          additionalProperties: false
+          description: https links; null or empty clears one.
+      additionalProperties: false
+    SetupChangeLegal:
+      type: object
+      properties:
+        legalName:
+          type: string
+          nullable: true
+          maxLength: 200
+        tradeName:
+          type: string
+          nullable: true
+          maxLength: 200
+        businessType:
+          $ref: "#/components/schemas/BusinessType"
+        companyNumber:
+          type: string
+          nullable: true
+          maxLength: 40
+        vatFileNumber:
+          type: string
+          nullable: true
+          maxLength: 40
+        withholdingFileNumber:
+          type: string
+          nullable: true
+          maxLength: 40
+      additionalProperties: false
+    SetupChangeAddress:
+      type: object
+      properties:
+        line1:
+          type: string
+          minLength: 1
+          maxLength: 200
+        city:
+          type: string
+          minLength: 1
+          maxLength: 100
+        postalCode:
+          type: string
+          nullable: true
+          maxLength: 20
+      required:
+        - line1
+        - city
+      additionalProperties: false
+    SetupChangeContact:
+      type: object
+      properties:
+        phone:
+          type: string
+          nullable: true
+          maxLength: 40
+        email:
+          type: string
+          nullable: true
+          maxLength: 254
+        website:
+          type: string
+          nullable: true
+          maxLength: 300
+      additionalProperties: false
+    SetupOwnerIdChanged:
+      allOf:
+        - $ref: "#/components/schemas/SetupChanged"
+        - type: object
+          properties:
+            last4:
+              type: string
+              nullable: true
+          required:
+            - last4
+    SetupChangeOwnerId:
+      type: object
+      properties:
+        idNumber:
+          type: string
+          nullable: true
+          maxLength: 20
+      required:
+        - idNumber
+      additionalProperties: false
+    SetupMoney:
+      type: object
+      properties:
+        bankAccount:
+          $ref: "#/components/schemas/SetupBankAccount"
+        otherBankAccounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/SetupBankAccount"
+        paymentTermsDays:
+          type: integer
+          nullable: true
+        pricesIncludeVat:
+          type: boolean
+          nullable: true
+        footer:
+          type: string
+          nullable: true
+        invoicingReady:
+          type: boolean
+        taxAuthorityConnected:
+          type: boolean
+        signature:
+          type: object
+          nullable: true
+          properties:
+            sha256:
+              type: string
+            contentType:
+              type: string
+              enum:
+                - image/png
+                - image/jpeg
+          required:
+            - sha256
+            - contentType
+          description: The owners’ alone; view only.
+        stamp:
+          type: object
+          nullable: true
+          properties:
+            sha256:
+              type: string
+            contentType:
+              type: string
+              enum:
+                - image/png
+                - image/jpeg
+          required:
+            - sha256
+            - contentType
+          description: The owners’ alone; view only.
+        accountants:
+          type: array
+          items:
+            $ref: "#/components/schemas/SetupAccountant"
+          description: For people who may change Money, and connected apps.
+        rights:
+          type: object
+          properties:
+            read:
+              type: boolean
+            edit:
+              type: boolean
+            bankDetails:
+              type: string
+              enum:
+                - full
+                - last4
+                - none
+            signatureAndStamp:
+              type: boolean
+          required:
+            - read
+            - edit
+            - bankDetails
+            - signatureAndStamp
+        versions:
+          type: object
+          properties:
+            bank:
+              type: string
+              description: Opaque. It changes when the group’s values change.
+            terms:
+              type: string
+              description: Opaque. It changes when the group’s values change.
+            accountants:
+              type: string
+              description: Opaque. It changes when the group’s values change.
+          required:
+            - bank
+            - terms
+            - accountants
+      required:
+        - bankAccount
+        - otherBankAccounts
+        - paymentTermsDays
+        - pricesIncludeVat
+        - footer
+        - invoicingReady
+        - rights
+        - versions
+    SetupBankAccount:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+          format: uuid
+        bankCode:
+          type: string
+          nullable: true
+        bankName:
+          type: string
+          nullable: true
+        accountLast4:
+          type: string
+        accountNumber:
+          type: string
+          nullable: true
+          description: "Only with `bankDetails: full`, and only for the printed account."
+        branch:
+          type: string
+          nullable: true
+          description: "Only with `bankDetails: full`."
+        holder:
+          type: string
+          nullable: true
+          description: "Only with `bankDetails: full`."
+      required:
+        - id
+        - bankCode
+        - bankName
+        - accountLast4
+      description: "The account printed on invoices. Left null with `bankDetails: none`."
+    SetupAccountant:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+        email:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending
+            - expired
+            - active
+            - left
+            - declined
+        canWrite:
+          type: boolean
+      required:
+        - id
+        - name
+        - email
+        - status
+    SetupChangeBank:
+      type: object
+      properties:
+        holder:
+          type: string
+          nullable: true
+          maxLength: 200
+        bankCode:
+          type: string
+          nullable: true
+          maxLength: 8
+        bankName:
+          type: string
+          nullable: true
+          maxLength: 200
+        branch:
+          type: string
+          nullable: true
+          maxLength: 16
+        accountNumber:
+          type: string
+          minLength: 1
+          maxLength: 64
+      required:
+        - accountNumber
+      additionalProperties: false
+      description: "The account to print on invoices. Another number is another account: the earlier one stays, no longer printed."
+    SetupChangeTerms:
+      type: object
+      properties:
+        paymentTermsDays:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 365
+        pricesIncludeVat:
+          type: boolean
+        footer:
+          type: string
+          nullable: true
+          maxLength: 300
+      additionalProperties: false
+    SetupAddAccountant:
+      type: object
+      properties:
+        email:
+          type: string
+          maxLength: 254
+          format: email
+        canWrite:
+          type: boolean
+        locale:
+          type: string
+          enum:
+            - ar
+            - he
+            - en
+      required:
+        - email
+      additionalProperties: false
+    SetupAccountantAccess:
+      type: object
+      properties:
+        canWrite:
+          type: boolean
+      required:
+        - canWrite
+      additionalProperties: false
+    SetupEmployeeIdNumber:
+      type: object
+      properties:
+        idNumber:
+          type: string
+          nullable: true
+      required:
+        - idNumber
     LedgerEventReceived:
       type: object
       properties:
@@ -102434,7 +103254,7 @@ paths:
       tags:
         - Partner apps
       summary: The businesses the person already has, to pick one from (MUT-2554)
-      description: 'The businesses the person is the owner of, oldest first: the Business profiles they created and, since 1.647.0-mut2723, a firm run through Malafat (or made by an operator or an app) that names them as its owner while they are a partner in it, for the app’s "a business you already have" step; connect one with `profileId` on POST /partner/v1/{provider}/profiles. The person is proved by their Barmajiyat ID token (`Authorization: Bearer`). A business they only share, a firm with another owner and their Personal profile are left out. Makes nothing. Since 1.638.0-mut2554 (ADR-799).'
+      description: 'The businesses the person is the owner of, oldest first: the Business profiles they created and, since 1.648.0-mut2723, a firm run through Malafat (or made by an operator or an app) that names them as its owner while they are a partner in it, for the app’s "a business you already have" step; connect one with `profileId` on POST /partner/v1/{provider}/profiles. The person is proved by their Barmajiyat ID token (`Authorization: Bearer`). A business they only share, a firm with another owner and their Personal profile are left out. Makes nothing. Since 1.638.0-mut2554 (ADR-799).'
       security:
         - serviceToken: []
           identityToken: []
@@ -103625,6 +104445,1843 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: PARTNER_SERVICE_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup:
+    get:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: What this person may see and change on the business’s setup, per section (MUT-2505)
+      description: The person’s rights (owners and co-owners everything; team Admins the employees; bookkeepers read; submitters read Business; people a connected app names as managing employees, the employees) narrowed by the caller’s permissions. The server refuses whatever this does not allow, whatever a screen shows. 404 while BUSINESS_SETUP is off.
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The rights
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupRightsAnswer"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT, details.reason ACCOUNT_NOT_CONNECTED (their MTB3A account has this address but is not connected to Barmajiyat: they sign in to MTB3A with Barmajiyat first) or ACCOUNT_UNAVAILABLE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/employees:
+    get:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: The business’s employees, as this person may see them (MUT-2505)
+      description: Only the last 4 of an ID number. 404 while BUSINESS_SETUP is off.
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: cursor
+          in: query
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupEmployeeList"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT, details.reason ACCOUNT_NOT_CONNECTED (their MTB3A account has this address but is not connected to Barmajiyat: they sign in to MTB3A with Barmajiyat first) or ACCOUNT_UNAVAILABLE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Add an employee (MUT-2505)
+      description: No If-Match. 404 while BUSINESS_SETUP is off.
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupAddEmployee"
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupCreated"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/employees/{employeeId}:
+    patch:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Change, end or reopen an employee (MUT-2505)
+      description: "If-Match: the employee’s `version`. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupChangeEmployee"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupChanged"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/people-editors:
+    get:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+      summary: Who this app named as managing employees (MUT-2505)
+      description: "A connected app that writes the people directory (`people:write`: Mthool) names who manages employees there (its HR managers), by Barmajiyat Identity uid. On the setup page that person may then read and change the employees, and nothing else. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: Their uids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupPeopleEditors"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/people-editors/{uid}:
+    put:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+      summary: Name a person as managing employees (MUT-2505)
+      description: "A connected app that writes the people directory (`people:write`: Mthool) names who manages employees there (its HR managers), by Barmajiyat Identity uid. On the setup page that person may then read and change the employees, and nothing else. Safe to repeat. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The person’s Barmajiyat Identity uid (`sub`).
+          required: true
+          description: The person’s Barmajiyat Identity uid (`sub`).
+          name: uid
+          in: path
+      responses:
+        "204":
+          description: Named
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+      summary: Take that away (MUT-2505)
+      description: "A connected app that writes the people directory (`people:write`: Mthool) names who manages employees there (its HR managers), by Barmajiyat Identity uid. On the setup page that person may then read and change the employees, and nothing else. Safe to repeat. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The person’s Barmajiyat Identity uid (`sub`).
+          required: true
+          description: The person’s Barmajiyat Identity uid (`sub`).
+          name: uid
+          in: path
+      responses:
+        "204":
+          description: Removed
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/business:
+    get:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: The business’s details (MUT-2506)
+      description: What this person may see; the owner’s own ID number never, its last 4 for the main owner. 404 while BUSINESS_SETUP is off.
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupBusiness"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT, details.reason ACCOUNT_NOT_CONNECTED (their MTB3A account has this address but is not connected to Barmajiyat: they sign in to MTB3A with Barmajiyat first) or ACCOUNT_UNAVAILABLE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/images/{slot}:
+    get:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: The logo, signature or stamp (MUT-2506)
+      description: "Signature and stamp: owners only. 404 when the slot is empty. View only. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - logo
+              - signature
+              - stamp
+          required: true
+          name: slot
+          in: path
+      responses:
+        "200":
+          description: The image
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT, details.reason ACCOUNT_NOT_CONNECTED (their MTB3A account has this address but is not connected to Barmajiyat: they sign in to MTB3A with Barmajiyat first) or ACCOUNT_UNAVAILABLE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/business/name:
+    patch:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Change the name, names per language, colour or social links (MUT-2506)
+      description: "Owners and co-owners. If-Match: the group’s `version`. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupChangeName"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupChanged"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; BRAND_IMPORT_PENDING; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/business/legal:
+    patch:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Change the legal name, trade name, type or tax numbers (MUT-2506)
+      description: "Owners and co-owners, confirmed with a passkey or an emailed code. If-Match: the group’s `version`. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupChangeLegal"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupChanged"
+        "401":
+          description: "SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID; or UNAUTHENTICATED, details { reason: CONFIRM_REQUIRED, windowSeconds, methods }: confirm with a passkey or an emailed code and send again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/business/address:
+    patch:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Change the address (MUT-2506)
+      description: "Owners and co-owners. If-Match: the group’s `version`. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupChangeAddress"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupChanged"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/business/contact:
+    patch:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Change the phone, email or website (MUT-2506)
+      description: "Owners and co-owners. If-Match: the group’s `version`. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupChangeContact"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupChanged"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; ISSUER_DETAILS_REQUIRED, MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/business/owner-id:
+    put:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Change the owner’s own ID number (MUT-2506)
+      description: "The main owner alone, confirmed with a passkey or an emailed code. Answers the last 4 only. If-Match: `versions.ownerId`. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupChangeOwnerId"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupOwnerIdChanged"
+        "401":
+          description: "SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID; or UNAUTHENTICATED, details { reason: CONFIRM_REQUIRED, windowSeconds, methods }: confirm with a passkey or an emailed code and send again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/money:
+    get:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+        - serviceToken: []
+      summary: The business’s Money setup (MUT-2506)
+      description: "With the person’s token: what that person may see. A connected app may read with its service token alone (`money:read`): the bank account’s last 4 only, unless it holds `money:bank_details`, and nothing is changed. An app not connected to the business is 404. `SETUP` without a person is 401. Re-read on `money_setup.changed`. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: Money setup
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupMoney"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT, details.reason ACCOUNT_NOT_CONNECTED (their MTB3A account has this address but is not connected to Barmajiyat: they sign in to MTB3A with Barmajiyat first) or ACCOUNT_UNAVAILABLE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/money/bank-account:
+    put:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Set the bank account printed on invoices (MUT-2506)
+      description: "Owners and co-owners, confirmed with a passkey or an emailed code. Removing it stays in MTB3A. If-Match: `versions.bank`. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupChangeBank"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupChanged"
+        "401":
+          description: "SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID; or UNAUTHENTICATED, details { reason: CONFIRM_REQUIRED, windowSeconds, methods }: confirm with a passkey or an emailed code and send again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; DUPLICATE_ACCOUNT, MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/money/terms:
+    patch:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Change payment terms, prices with VAT or the footer (MUT-2506)
+      description: "Owners and co-owners. If-Match: the group’s `version`. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupChangeTerms"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupChanged"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; ISSUER_DETAILS_REQUIRED, MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/money/accountants:
+    post:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Invite an accountant (MUT-2506)
+      description: Owners and co-owners, confirmed with a passkey or an emailed code. No If-Match. 404 while BUSINESS_SETUP is off.
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupAddAccountant"
+      responses:
+        "201":
+          description: Invited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupCreated"
+        "401":
+          description: "SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID; or UNAUTHENTICATED, details { reason: CONFIRM_REQUIRED, windowSeconds, methods }: confirm with a passkey or an emailed code and send again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; ACCOUNTANT_LIMIT, ALREADY_INVITED; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/money/accountants/{grantId}:
+    delete:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Remove an accountant (MUT-2506)
+      description: "Owners and co-owners, confirmed. If-Match: `versions.accountants`. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: grantId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupChanged"
+        "401":
+          description: "SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID; or UNAUTHENTICATED, details { reason: CONFIRM_REQUIRED, windowSeconds, methods }: confirm with a passkey or an emailed code and send again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/money/accountants/{grantId}/access:
+    put:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Change what an accountant may do (MUT-2506)
+      description: "Owners and co-owners, confirmed. If-Match: `versions.accountants`. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: grantId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupAccountantAccess"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupChanged"
+        "401":
+          description: "SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID; or UNAUTHENTICATED, details { reason: CONFIRM_REQUIRED, windowSeconds, methods }: confirm with a passkey or an emailed code and send again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/employees/{employeeId}/id-number:
+    get:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: One employee’s full ID number (MUT-2506)
+      description: Owners and co-owners, confirmed with a passkey or an emailed code. One person per call, at most 10 per 10 minutes per reader; every read is audited without the number; `no-store`. 404 while BUSINESS_SETUP is off.
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      responses:
+        "200":
+          description: The number, or null when none is kept
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupEmployeeIdNumber"
+        "401":
+          description: "SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID; or UNAUTHENTICATED, details { reason: CONFIRM_REQUIRED, windowSeconds, methods }: confirm with a passkey or an emailed code and send again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT, details.reason ACCOUNT_NOT_CONNECTED (their MTB3A account has this address but is not connected to Barmajiyat: they sign in to MTB3A with Barmajiyat first) or ACCOUNT_UNAVAILABLE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
           content:
             application/json:
               schema:

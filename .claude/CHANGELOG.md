@@ -1,7 +1,22 @@
 ## 2026-12-28 - The main owner of a firm run through Malafat can connect it to another app (MUT-2723)
 - Why: Mthool will list every business a person owns, and MTB3A refused the ones Malafat runs, such as a law firm.
-- Changed: `GET /partner/v1/{provider}/businesses` and a `profileId` on `POST /partner/v1/{provider}/profiles` also accept a firm that names the person as its owner while they are a partner in it. Everybody else still gets a plain 404; Malafat's own connection stays the operator's. ADR-799 d6 amended. API 1.647.0-mut2723. No migration, no flag.
+- Changed: `GET /partner/v1/{provider}/businesses` and a `profileId` on `POST /partner/v1/{provider}/profiles` also accept a firm that names the person as its owner while they are a partner in it. Everybody else still gets a plain 404; Malafat's own connection stays the operator's. ADR-799 d6 amended. API 1.648.0-mut2723. No migration, no flag.
 - Files: server/src/{partner-profiles,routes/partner-provisioning}.ts, repositories/{prisma,memory}-partner-profiles.ts, their tests, the contract.
+
+## 2026-12-28 - Business details and Money on the setup page (MUT-2506)
+- Why: the rest of the page's routes, so it can be switched on when Barmajiyat's side is ready.
+- Changed: with `BUSINESS_SETUP` on, business details, images, the bank account, terms, accountants and one employee's full ID number answer; connected apps read Money (last 4 only) and hear `money_setup.changed`. The accountant invite moved to `accountants/invite.ts`, same behaviour. Still off. No new migration.
+- Files: server/src/platform/setup/{business,money,money-events,people}.ts, accountants/invite.ts, routes/accountants.ts.
+
+## 2026-12-28 - The setup page's rights, employees and HR managers (MUT-2505, step 2)
+- Why: the first routes behind the contract: who may do what, and the employee list.
+- Changed: with `BUSINESS_SETUP` on, the rights read, employees (list, add, change) and an app's HR-manager names answer. A change takes an Idempotency-Key, a lease per business and the version read. Migration `20261228150000_mut2505_business_setup` (two new tables). Still off.
+- Files: server/src/platform/setup/{door,writes,people,routes}.ts, repositories/{memory,prisma}-business-setup.ts, identity/team-membership.ts, platform/people/service.ts.
+
+## 2026-12-28 - The contract of the shared business setup page (MUT-2505, step 1 of 2)
+- Why: Barmajiyat's business page (BAR-136) and Malafat (MAL-1766) build against these routes before MTB3A answers them.
+- Changed: 19 paths under `/partner/v1/{provider}/profiles/{profileId}/setup`, the rights table, the confirmation rule and `money:read` for Malafat and Mthool. Every route answers 404: `BUSINESS_SETUP` is off and nothing is read or written yet. API 1.647.0-mut2505. No migration.
+- Files: server/src/platform/setup/, app.ts, auth/scopes.ts, platform/partner-apps.ts, config.ts, index.ts.
 
 ## 2026-12-28 - Four gaps in document requests closed before Makhzan is switched on (MUT-2700)
 - Why: a review of the release found that a member who may only read could change the office's saved lists, and three smaller gaps. Nobody met them: production has no Makhzan setting.
