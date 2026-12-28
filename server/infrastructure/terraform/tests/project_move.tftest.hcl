@@ -245,6 +245,7 @@ run "the_new_project_sizing_fits_the_connection_budget" {
       google_sql_database_instance.postgres.settings[0].backup_configuration[0].enabled
       && google_sql_database_instance.postgres.settings[0].backup_configuration[0].point_in_time_recovery_enabled
       && google_sql_database_instance.postgres.deletion_protection
+      && google_sql_database_instance.postgres.settings[0].deletion_protection_enabled
     )
     error_message = "Backups, PITR and deletion protection stay on with the smaller instance (MUT-511 AC1)."
   }
@@ -269,22 +270,22 @@ run "a_pool_of_8_on_db_f1_micro_is_refused" {
 
 # --- MUT-511: the registry cleanup and the budget ----------------------------------------------------------
 
-run "registry_cleanup_keeps_the_3_newest_and_deletes_untagged_after_7_days_as_a_dry_run" {
+run "registry_cleanup_keeps_the_30_newest_and_deletes_the_rest_after_14_days" {
   command = plan
 
   assert {
     condition     = google_artifact_registry_repository.images.cleanup_policy_dry_run
-    error_message = "The cleanup starts as a dry run; Basel turns it on after reading it."
+    error_message = "The cleanup is a dry run unless the tfvars turn it on."
   }
 
   assert {
     condition = (
-      one([for p in google_artifact_registry_repository.images.cleanup_policies : p.most_recent_versions[0].keep_count if p.id == "keep-3-newest"]) == 3
-      && one([for p in google_artifact_registry_repository.images.cleanup_policies : p.action if p.id == "keep-3-newest"]) == "KEEP"
-      && one([for p in google_artifact_registry_repository.images.cleanup_policies : p.condition[0].tag_state if p.id == "delete-untagged-after-7-days"]) == "UNTAGGED"
-      && one([for p in google_artifact_registry_repository.images.cleanup_policies : p.condition[0].older_than if p.id == "delete-untagged-after-7-days"]) == "604800s"
+      one([for p in google_artifact_registry_repository.images.cleanup_policies : p.most_recent_versions[0].keep_count if p.id == "keep-30-newest"]) == 30
+      && one([for p in google_artifact_registry_repository.images.cleanup_policies : p.action if p.id == "keep-30-newest"]) == "KEEP"
+      && one([for p in google_artifact_registry_repository.images.cleanup_policies : p.condition[0].tag_state if p.id == "delete-after-14-days"]) == "ANY"
+      && one([for p in google_artifact_registry_repository.images.cleanup_policies : p.condition[0].older_than if p.id == "delete-after-14-days"]) == "1209600s"
     )
-    error_message = "Keep the 3 newest (rollback.sh needs them); delete only untagged images older than 7 days."
+    error_message = "Keep the 30 newest versions, 10 releases (rollback.sh needs them). Never delete by UNTAGGED: a tagged release's parts are untagged."
   }
 }
 
