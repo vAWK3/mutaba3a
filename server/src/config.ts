@@ -1025,6 +1025,12 @@ const envSchema = z.object({
    */
   TEAM_RECONCILER_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2722: that job, and the first registration of a business, also send each business's name to the Team service, and send it
+   * again after a rename. Never a personal profile's. Off (the default) = no name leaves. On needs TEAM_RECONCILER_ENABLED, and a
+   * Team service of 0.21.0 or later to fill the businesses it already has. Names already sent stay when it is turned off.
+   */
+  TEAM_NAMES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-2571: this server is Barmajiyat's billing engine (`/engine/v1/**`, called by barmajiyat-platform `services/billing` alone).
    * Off (the default) every route and the job answer 404 and nobody's plan is read from it. On needs Stripe, the Identity project, and:
    * BILLING_ENGINE_TOKEN, the billing service's key here; BILLING_SERVICE_URL and BILLING_EVENTS_SECRET, where and how it is told of
@@ -1516,6 +1522,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
     if (config.BILLING_ENGINE_OPERATOR_TOKEN !== undefined && config.BILLING_ENGINE_OPERATOR_TOKEN === config.BILLING_ENGINE_TOKEN) refuse('BILLING_ENGINE_OPERATOR_TOKEN', 'the operator has a key of their own');
   }
   if (config.TEAM_RECONCILER_ENABLED && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_RECONCILER_ENABLED', 'the reconciler needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
+  if (config.TEAM_NAMES && !config.TEAM_RECONCILER_ENABLED) refuse('TEAM_NAMES', 'sending names needs TEAM_RECONCILER_ENABLED, whose job sends them');
   if (config.TEAM_PROFILE_LIST && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_PROFILE_LIST', 'the Team profile list needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
   if (config.TEAM_ACCESS && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET && config.TEAM_RECONCILER_ENABLED)) refuse('TEAM_ACCESS', 'the Team access check needs TEAM_SERVICE_URL, TEAM_SERVICE_SECRET and TEAM_RECONCILER_ENABLED (its job records which businesses are TEAM)');
   if (config.TEAM_CONFIRM && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET && config.IDENTITY_PROJECT_ID && config.IDENTITY_RETURN_URL)) refuse('TEAM_CONFIRM', 'team changes need TEAM_SERVICE_URL, TEAM_SERVICE_SECRET, IDENTITY_PROJECT_ID and IDENTITY_RETURN_URL');

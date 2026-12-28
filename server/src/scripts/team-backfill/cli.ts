@@ -18,6 +18,8 @@ import { reconcileAll } from './reconcile.js';
  *   ... run team:backfill -- --reconcile            diff against the Team service (dry run: counts, and the opaque ids of rows left alone)
  *   ... run team:backfill -- --reconcile --apply    bring the copy to MTB3A (the MIRROR; also the drift check before a flip)
  *
+ * TEAM_NAMES=true sends the businesses' names too (MUT-2722), as the job does with that setting. No name is ever printed.
+ *
  * Starts every seeded business in MIRROR (ADR-711 d3): MTB3A stays authoritative and the access path is unchanged.
  */
 async function main(): Promise<void> {
@@ -28,9 +30,9 @@ async function main(): Promise<void> {
   try {
     const snapshot = await db.$transaction(async (tx) => {
       await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY');
-      return readTeamSnapshot({ rows: (sql) => tx.$queryRawUnsafe<Array<Record<string, unknown>>>(sql) });
+      return readTeamSnapshot({ rows: (sql) => tx.$queryRawUnsafe<Array<Record<string, unknown>>>(sql) }, { names: process.env.TEAM_NAMES === 'true' });
     });
-    const plan = planBackfill(snapshot.census, snapshot.uids, new Date());
+    const plan = planBackfill(snapshot.census, snapshot.uids, new Date(), snapshot.names);
     const reconcile = (client: TeamClient, dryRun: boolean) =>
       reconcileAll(client, selected, { dryRun, known: knowledgeOf(snapshot), records: { teams: prismaBusinessTeams(() => db), now: () => new Date() } });
     const selected = values.only ? plan.plans.filter((p) => p.orgId === values.only) : plan.plans;
@@ -55,7 +57,7 @@ async function main(): Promise<void> {
       // What MTB3A puts in the team is recorded first (its own rows are what a later reconcile may mark REMOVED).
       const before = snapshot.teams.get(p.orgId);
       if (before?.source !== 'TEAM') await teams.record({ organizationId: p.orgId, source: 'MIRROR', mirroredMemberIds: [...new Set([...(before?.mirroredMemberIds ?? []), ...p.members.map((m) => m.id)])].sort(), at: new Date() });
-      const r = await client.seed(p.orgId, p.ownerId, p.members);
+      const r = await client.seed(p.orgId, p.ownerId, p.members, ...(p.name ? [p.name] : []));
       if (r.created) created += 1;
       else if (r.changed) changed += 1;
     }

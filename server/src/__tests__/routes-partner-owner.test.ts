@@ -111,7 +111,7 @@ describe('POST /partner/v1/{provider}/profiles with the person’s Barmajiyat to
     expect((await h.store.memberships.find(p.id, org.id))?.role).toBe('OWNER');
     expect((await h.store.users.getById(p.id))?.businessAt).toEqual(h.now());
     expect(await auditOf(h, org.id)).toEqual(expect.arrayContaining(['organization.provisioned_for_partner', 'organization.created', 'membership.granted']));
-    expect(h.register).toHaveBeenCalledExactlyOnceWith({ organizationId: org.id, uid: 'uid-1' });
+    expect(h.register).toHaveBeenCalledExactlyOnceWith({ organizationId: org.id, uid: 'uid-1', name: 'Atelier' });
   });
 
   it('someone new gets an MTB3A account on the free plan: no trial, no pilot, connected to their Barmajiyat account', async () => {

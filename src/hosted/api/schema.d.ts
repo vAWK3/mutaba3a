@@ -112154,6 +112154,10 @@ export interface components {
             ownerChanged: number;
             /** @description Of ownerChanged: the same owner, who linked their Barmajiyat account after the last copy. */
             ownerLinked: number;
+            /** @description Businesses whose name was sent to the team; in a dry run, would be. Not part of drift. 0 while TEAM_NAMES is off. Since 1.645.0-mut2722. */
+            renamed: number;
+            /** @description Businesses whose name could not be sent: the team has another owner id, or the Team service failed for them. Since 1.645.0-mut2722. */
+            nameStuck: number;
         };
         BillingEngineJob: {
             /** @description Payments a crash had left without an answer, now finished. */

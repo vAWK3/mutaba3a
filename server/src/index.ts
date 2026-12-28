@@ -640,11 +640,11 @@ const app = createApp({
       })
     : null,
   teamReconciler: config.TEAM_RECONCILER_ENABLED && teamClient
-    ? createTeamReconciler({ load: prismaTeamSnapshotLoader(config.DATABASE_URL), client: teamClient, teams: store.businessTeams, now: () => new Date() })
+    ? createTeamReconciler({ load: prismaTeamSnapshotLoader(config.DATABASE_URL, { names: config.TEAM_NAMES }), client: teamClient, teams: store.businessTeams, now: () => new Date() })
     : null,
   // MUT-2554: a business an app makes is in the Team service before the app has its answer; a slow service is given up on.
   registerBusinessTeam: config.TEAM_RECONCILER_ENABLED && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET
-    ? createTeamRegister({ client: new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET, timeoutMs: TEAM_REGISTER_BUDGET_MS }), teams: store.businessTeams, now: () => new Date(), logger })
+    ? createTeamRegister({ client: new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET, timeoutMs: TEAM_REGISTER_BUDGET_MS }), teams: store.businessTeams, now: () => new Date(), logger, names: config.TEAM_NAMES })
     : null,
   billingEngine: store.billingEngine
     ? startBillingEngine({

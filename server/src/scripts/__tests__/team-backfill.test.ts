@@ -146,6 +146,7 @@ describe('personal profiles never reach the Team service (BAR-75)', () => {
       state: async (orgId: string) => { touched.push(orgId); return null; },
       seed: async (orgId: string) => { touched.push(orgId); return { created: true, changed: true }; },
       mirrorMember: async (orgId: string) => { touched.push(orgId); return { changed: true }; },
+      rename: async (orgId: string) => { touched.push(orgId); return { created: false }; },
       changeOwner: async (orgId: string, ownerId: string) => { touched.push(orgId); return { ownerId, changed: true }; },
     };
     const plan = planBackfill(census, new Map(), NOW);

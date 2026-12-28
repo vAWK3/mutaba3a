@@ -31,6 +31,8 @@ export const TeamReconcileSchema = z
     ownerMoved: z.number().int().openapi({ description: 'Businesses whose owner was changed in the team (a handover, or an owner who linked their Barmajiyat account); in a dry run, would be.' }),
     ownerChanged: z.number().int().openapi({ description: 'Of skipped: businesses not copied because the team has another owner id and it could not be changed.' }),
     ownerLinked: z.number().int().openapi({ description: 'Of ownerChanged: the same owner, who linked their Barmajiyat account after the last copy.' }),
+    renamed: z.number().int().openapi({ description: 'Businesses whose name was sent to the team; in a dry run, would be. Not part of drift. 0 while TEAM_NAMES is off. Since 1.645.0-mut2722.' }),
+    nameStuck: z.number().int().openapi({ description: 'Businesses whose name could not be sent: the team has another owner id, or the Team service failed for them. Since 1.645.0-mut2722.' }),
   })
   .openapi('TeamReconcile');
 

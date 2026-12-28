@@ -109,6 +109,7 @@ export const NOT_API_FLAGS: Record<string, string> = {
   monthly_summary_mail_enabled: 'scheduler job only (main.tf monthly_summary_mail)',
   tax_authority_reminders_enabled: 'scheduler job only (main.tf tax_authority_reminders)',
   team_reconciler_enabled: 'scheduler job only (team_reconciler.tf); sets TEAM_RECONCILER_ENABLED beside TEAM_SERVICE_URL and a secret that have no local stand-in, so a local run keeps it off (404)',
+  team_names: 'part of the Team reconciler job, which stays off locally; TEAM_NAMES stays off with it (no name is sent)',
   team_confirm: 'needs the Team service and its secret, which have no local stand-in; TEAM_CONFIRM stays off locally (/v1/team/* answers 404)',
   team_profile_list: 'needs the Team service and its secret, which have no local stand-in; TEAM_PROFILE_LIST stays off locally (the list is MTB3A’s own)',
   team_access: 'needs the Team service and its secret, which have no local stand-in; TEAM_ACCESS stays off locally (MTB3A’s own memberships decide)',

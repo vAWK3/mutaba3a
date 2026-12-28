@@ -1,3 +1,9 @@
+## 2026-12-28 - MTB3A sends each business's name to the Team service (MUT-2722)
+- Why: MTB3A's businesses have no name there, so Makhzan and Mthool can't list them for their owner (MAKH-91, MTHOOL-220).
+- Changed: with `TEAM_NAMES`, off by default, the 5-minute job and the first registration of a business send its name, and the job sends it again after a rename, for a MIRROR and a TEAM business. Never a personal profile's; never a team that is missing or has another owner id. The job's answer gains `renamed` and `nameStuck`. The Team contract is vendored at 0.24.0. API 1.645.0-mut2722. No migration.
+- Files: server/src/identity/{team-client,team-reconciler,team-register,team-snapshot-db}.ts, scripts/team-backfill/{plan,reconcile,cli}.ts, routes/{team-reconcile,partner-provisioning}.ts, config.ts; terraform `team_names`.
+- Not done: turning it on (needs Team 0.21.0 live and the privacy check in docs/operations/before-release.md).
+
 ## 2026-12-27 - A release that stops after its rehearsal can go on from it; the smoke knows a firm needs an owner
 - Why: releasing 0.44.2, a slow connection failed the smoke and each re-run repeated a 25-minute backup and rehearsal; then the admin step failed because a firm needs an owner since MUT-2651.
 - Changed: `REUSE_DB_RUN=<run> ./scripts/deploy.sh` goes on from that run's db phase, only when the gate's records say it passed for this commit in the last 6 hours. The smoke asks a GET that got no answer again, at most three times. With the admin token it checks that a firm with no owner is refused; the round trip needs `SMOKE_OWNER_EMAIL`.
