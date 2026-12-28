@@ -30,7 +30,7 @@ export function partnerSetupRoutes(options: SetupRoutesOptions | null): OpenAPIH
       });
     }
   };
-  const business = [R.businessRoute, R.imageRoute, R.changeNameRoute, R.changeLegalRoute, R.changeAddressRoute, R.changeContactRoute, R.changeOwnerIdRoute];
+  const business = [R.businessRoute, R.imageRoute, R.changeLogoRoute, R.changeNameRoute, R.changeLegalRoute, R.changeAddressRoute, R.changeContactRoute, R.changeOwnerIdRoute];
   const money = [R.moneyRoute, R.changeBankRoute, R.changeTermsRoute, R.addAccountantRoute, R.removeAccountantRoute, R.accountantAccessRoute];
   if (!options) {
     unanswered([R.rightsRoute, R.employeesRoute, R.addEmployeeRoute, R.changeEmployeeRoute, R.peopleEditorsRoute, R.addPeopleEditorRoute, R.removePeopleEditorRoute, ...business, ...money, R.employeeIdNumberRoute], 'Not found');

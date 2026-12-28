@@ -11,6 +11,7 @@ const tags = ['Business setup'];
 const PERSON = [{ serviceToken: [], identityToken: [] }];
 const json = <T>(schema: T, description: string) => ({ description, content: { 'application/json': { schema } } });
 const body = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
+const imageContent = { 'image/png': { schema: z.string().openapi({ format: 'binary' }) }, 'image/jpeg': { schema: z.string().openapi({ format: 'binary' }) } };
 const SINCE = ' 404 while BUSINESS_SETUP is off.';
 
 export const rightsRoute = createRoute({
@@ -56,11 +57,24 @@ export const businessRoute = createRoute({
 });
 export const imageRoute = createRoute({
   method: 'get', path: `${SETUP_BASE}/images/{slot}`, tags, security: PERSON,
-  summary: 'The logo, signature or stamp (MUT-2506)', description: `Signature and stamp: owners only. 404 when the slot is empty. View only.${SINCE}`,
+  summary: 'The logo, signature or stamp (MUT-2506)', description: `Signature and stamp: owners only. 404 when the slot is empty. Only the logo can be changed (PUT \`…/images/logo\`).${SINCE}`,
   request: { params: S.SetupImageParamsSchema },
   responses: {
-    200: { description: 'The image', content: { 'image/png': { schema: z.string().openapi({ format: 'binary' }) }, 'image/jpeg': { schema: z.string().openapi({ format: 'binary' }) } } },
+    200: { description: 'The image', content: imageContent },
     ...S.readRefusals,
+  },
+});
+
+export const changeLogoRoute = createRoute({
+  method: 'put', path: `${SETUP_BASE}/images/logo`, tags, security: PERSON,
+  summary: 'Set the logo (MUT-2731)',
+  description: `The raw PNG or JPEG file, at most 256 KB (413 beyond): the cap, checks and storage of PUT /v1/issuer/logo. The type is read from the file itself. Owners and co-owners; no passkey or emailed code. Each upload is kept unchanged, so documents already issued go on printing the logo they were issued with. If-Match: \`versions.logo\` of the business read. \`changed\` is \`["logo"]\`; read the business again for its new \`sha256\`. Every connected app gets \`business_identity.changed\`. Since 1.649.0-mut2731.${SINCE}`,
+  request: { params: S.SetupParamsSchema, headers: S.SetupChangeHeaderSchema, body: { required: true as const, content: imageContent } },
+  responses: {
+    200: json(S.SetupChangedSchema, 'Saved'),
+    ...S.changeRefusals({ conflicts: 'BRAND_IMPORT_PENDING' }),
+    413: S.refusal('PAYLOAD_TOO_LARGE: over 256 KB'),
+    422: S.refusal('VALIDATION_FAILED, details { fields, reasons }, or { field: body, reason: LOGO_NOT_AN_IMAGE } for a file that is not a PNG or a JPEG; IDEMPOTENCY_KEY_REUSED'),
   },
 });
 
