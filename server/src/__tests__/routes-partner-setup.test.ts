@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { IdentityClaims } from '../identity/token.js';
+import { IdNumberVault } from '../payroll/id-number.js';
 import type { MembershipCheck } from '../identity/team-membership.js';
 import type { IntegrationProvider } from '../repositories/ports.js';
 import { identityApp, read, type Loose } from './helpers/identity-app.js';
@@ -366,5 +367,30 @@ describe('money (MUT-2506)', () => {
     const { h, id } = await owned();
     h.teamRows.set(`${id}:admin`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'ADMIN' });
     expect((await h.call('SETUP', id, '/money', { uid: 'admin' })).status).toBe(403);
+  });
+});
+
+describe('an employee’s full ID number (MUT-2506)', () => {
+  it('is the owners’ alone, confirmed, recorded without the number, 10 in 10 minutes', async () => {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const added = await read(await h.call('SETUP', id, '/employees', { uid: owner.uid, verb: 'POST', body: noor, headers: key() }));
+    // The number is kept by MTB3A's own People screens; the setup page only reads it.
+    const pepper = 'session-pepper-with-at-least-32-chars!!';
+    const sealed = new IdNumberVault(`pepper:${pepper}`, pepper).columns({ type: 'IL_ID', value: '123456782' });
+    const stored = (await h.store.directory.get(id, added.id))!;
+    await h.store.directory.update({ organizationId: id, employeeId: stored.id, patch: sealed, at: h.now(), audit: [] });
+    const reveal = (uid: string, method = 'passkey') => h.call('SETUP', id, `/employees/${added.id}/id-number`, { uid, method });
+    expect(await code(await reveal(owner.uid, 'other'))).toEqual([401, 'UNAUTHENTICATED', 'CONFIRM_REQUIRED']);
+    h.teamRows.set(`${id}:admin`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'ADMIN' });
+    expect((await reveal('admin')).status).toBe(403);
+    const res = await reveal(owner.uid);
+    expect([res.status, res.headers.get('cache-control'), (await read(res)).idNumber]).toEqual([200, 'no-store', '123456782']);
+    for (let i = 0; i < 9; i += 1) expect((await reveal(owner.uid)).status).toBe(200);
+    expect((await reveal(owner.uid)).status).toBe(429);
+    const audit = await h.store.audit.listByOrganization(id, 100);
+    expect(audit.filter((e) => e.action === 'setup.employee.id_revealed')).toHaveLength(10);
+    expect(JSON.stringify(audit)).not.toContain('123456782');
   });
 });

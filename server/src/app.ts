@@ -179,6 +179,7 @@ import { LEDGER_EVENT_TYPE_CONTRACT } from './general-ledger/partner-events/sche
 import type { BusinessSetupDeps } from './platform/setup/deps.js';
 import { PARTNER_SETUP_PATTERN } from './platform/setup/declare.js';
 import { partnerSetupRoutes } from './platform/setup/routes.js';
+import { ID_REVEAL_POLICY } from './platform/setup/people.js';
 import { withMoneySetupEvents } from './platform/setup/money-events.js';
 import { PARTNER_BUSINESS_IDENTITY_PATTERN, partnerBusinessIdentityRoutes } from './routes/partner-business-identity.js';
 import { adminAuth, adminRoutes, BAD_ADMIN_TOKENS_PER_MINUTE, jobAuth, MALAFAT_DELEGATION_ADMIN_ENDPOINTS, tokenFailureGuard } from './routes/admin.js';
@@ -2211,7 +2212,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, bearer: partnerBearerOptions, beforeFeed: payrollHoursOn ? (provider, at) => payrollHours.tell({ provider }, at) : undefined }));
   // MUT-2505 / MUT-2506: the business setup, per section, for the setup page and connected apps (BUSINESS_SETUP, 404 while off).
   app.route('/', partnerSetupRoutes(deps.businessSetup
-    ? { ...deps.businessSetup, store: deps.store, tokens: deps.partnerServiceTokens ?? {}, now, pepper: sessions.pepper, vault: deps.payroll?.vault ?? new IdNumberVault(`pepper:${sessions.pepper}`, sessions.pepper), identityVault: clientIdentityVault, accountants: accountantAccess ? { settings: sessions, inviteLimiter: deps.accountantInviteLimiter ?? limiterFor('accountantInvite', ACCOUNTANT_INVITE_POLICY.perUserPerHour, 3_600_000), maxPerProfile: deps.accountantsPerProfileMax ?? ACCOUNTANTS_PER_PROFILE_DEFAULT, mailer, logger: deps.logger } : null }
+    ? { ...deps.businessSetup, store: deps.store, tokens: deps.partnerServiceTokens ?? {}, now, pepper: sessions.pepper, vault: deps.payroll?.vault ?? new IdNumberVault(`pepper:${sessions.pepper}`, sessions.pepper), identityVault: clientIdentityVault, revealLimiter: limiterFor('setupIdReveal', ID_REVEAL_POLICY.max, ID_REVEAL_POLICY.windowMs), accountants: accountantAccess ? { settings: sessions, inviteLimiter: deps.accountantInviteLimiter ?? limiterFor('accountantInvite', ACCOUNTANT_INVITE_POLICY.perUserPerHour, 3_600_000), maxPerProfile: deps.accountantsPerProfileMax ?? ACCOUNTANTS_PER_PROFILE_DEFAULT, mailer, logger: deps.logger } : null }
     : null));
   // MUT-1290 (ADR-565): partner apps post business events into a connected profile's books (GENERAL_LEDGER, 404 while off).
   app.route('/', partnerLedgerRoutes({ store: deps.store, tokens: deps.partnerServiceTokens ?? {}, bearer: partnerBearerOptions, announce: webhooksOn ? (organizationId) => webhooks.soon(organizationId) : null }));

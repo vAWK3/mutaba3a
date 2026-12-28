@@ -32,9 +32,8 @@ export function partnerSetupRoutes(options: SetupRoutesOptions | null): OpenAPIH
   };
   const business = [R.businessRoute, R.imageRoute, R.changeNameRoute, R.changeLegalRoute, R.changeAddressRoute, R.changeContactRoute, R.changeOwnerIdRoute];
   const money = [R.moneyRoute, R.changeBankRoute, R.changeTermsRoute, R.addAccountantRoute, R.removeAccountantRoute, R.accountantAccessRoute];
-  const unbuilt = [R.employeeIdNumberRoute];
   if (!options) {
-    unanswered([R.rightsRoute, R.employeesRoute, R.addEmployeeRoute, R.changeEmployeeRoute, R.peopleEditorsRoute, R.addPeopleEditorRoute, R.removePeopleEditorRoute, ...business, ...money, ...unbuilt], 'Not found');
+    unanswered([R.rightsRoute, R.employeesRoute, R.addEmployeeRoute, R.changeEmployeeRoute, R.peopleEditorsRoute, R.addPeopleEditorRoute, R.removePeopleEditorRoute, ...business, ...money, R.employeeIdNumberRoute], 'Not found');
     return app;
   }
 
@@ -47,6 +46,5 @@ export function partnerSetupRoutes(options: SetupRoutesOptions | null): OpenAPIH
   setupPeopleRoutes(app, options);
   setupBusinessRoutes(app, options);
   setupMoneyRoutes(app, options);
-  unanswered(unbuilt, 'Not built yet');
   return app;
 }

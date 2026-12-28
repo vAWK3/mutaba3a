@@ -5,14 +5,20 @@ import type { DirectoryEmployeeRecord } from '../../repositories/ports.js';
 import { directoryEmployeeView, PeopleService, type PeopleRequest } from '../people/service.js';
 import type { IdNumberVault } from '../../payroll/id-number.js';
 import { todayIn } from '../../dates.js';
+import type { RateLimiter } from '../../rate-limit.js';
 import * as R from './declare.js';
-import { assertMay, assertWritable, setupCaller, setupEditorsApp, type SetupCaller, type SetupDoorOptions } from './door.js';
+import { assertConfirmed, assertMay, assertWritable, setupCaller, setupEditorsApp, type SetupCaller, type SetupDoorOptions } from './door.js';
 import { assertVersion, setupActor, setupVersion, setupWrite } from './writes.js';
 
 export interface SetupPeopleOptions extends SetupDoorOptions {
   pepper: string;
   vault: IdNumberVault;
+  /** Full ID reads per reader (ID_REVEAL_POLICY). */
+  revealLimiter: RateLimiter;
 }
+
+/** MUT-2506 (Basel, 2026-12-27): at most 10 full ID numbers per reader per 10 minutes, one person per call. */
+export const ID_REVEAL_POLICY = { max: 10, windowMs: 10 * 60_000 } as const;
 
 const DEFAULT_JURISDICTION = 'IL';
 
@@ -110,5 +116,24 @@ export function setupPeopleRoutes(app: OpenAPIHono<AppEnv>, options: SetupPeople
       await editorAudit(profileId, partner, 'setup.people_editor.removed', uid, c.get('requestId') ?? null);
     }
     return c.body(null, 204);
+  });
+
+  app.openapi(R.employeeIdNumberRoute, async (c) => {
+    const { provider, profileId, employeeId } = c.req.valid('param');
+    const caller = await setupCaller(c, options, provider, profileId);
+    assertMay(caller, 'people', 'revealIdNumber');
+    const now = options.now();
+    assertConfirmed(caller, now);
+    const budget = await options.revealLimiter.check(`setup-id-reveal:${caller.person.claims.uid}`, now);
+    if (!budget.allowed) {
+      c.header('Retry-After', String(budget.retryAfterSeconds));
+      throw new ApiError('RATE_LIMITED', 'Too many ID numbers; try again in a few minutes', { retryAfterSeconds: budget.retryAfterSeconds });
+    }
+    const employee = await current(caller.organization, employeeId);
+    const idNumber = options.vault.open(employee.idNumberSealed)?.value ?? null;
+    // Every read is recorded, never the number.
+    await store.audit.append({ organizationId: profileId, actorType: 'USER', actorId: caller.person.userId, action: 'setup.employee.id_revealed', entityType: 'employee', entityId: employeeId, metadata: { section: 'people', via: caller.provider, uid: caller.person.claims.uid }, requestId: c.get('requestId') ?? null });
+    c.header('Cache-Control', 'no-store');
+    return c.json({ idNumber }, 200);
   });
 }
