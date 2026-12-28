@@ -64,7 +64,7 @@ export const imageRoute = createRoute({
   },
 });
 
-const businessChange = <P extends string>(path: P, summary: string, description: string, schema: z.ZodType, options: { confirm?: boolean; conflicts?: string } = {}) =>
+const businessChange = <P extends string, Z extends z.ZodType>(path: P, summary: string, description: string, schema: Z, options: { confirm?: boolean; conflicts?: string } = {}) =>
   createRoute({
     method: 'patch', path, tags, security: PERSON, summary, description: `${description} If-Match: the group’s \`version\`.${SINCE}`,
     request: { params: S.SetupParamsSchema, headers: S.SetupChangeHeaderSchema, body: body(schema) },

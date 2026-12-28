@@ -6,7 +6,7 @@ import { directoryEmployeeView, PeopleService, type PeopleRequest } from '../peo
 import type { IdNumberVault } from '../../payroll/id-number.js';
 import { todayIn } from '../../dates.js';
 import * as R from './declare.js';
-import { assertMay, setupCaller, setupEditorsApp, type SetupCaller, type SetupDoorOptions } from './door.js';
+import { assertMay, assertWritable, setupCaller, setupEditorsApp, type SetupCaller, type SetupDoorOptions } from './door.js';
 import { assertVersion, setupActor, setupVersion, setupWrite } from './writes.js';
 
 export interface SetupPeopleOptions extends SetupDoorOptions {
@@ -43,6 +43,7 @@ export function setupPeopleRoutes(app: OpenAPIHono<AppEnv>, options: SetupPeople
     const { provider, profileId } = c.req.valid('param');
     const caller = await setupCaller(c, options, provider, profileId);
     assertMay(caller, 'people', 'edit');
+    await assertWritable(c, store, caller.organization, options.now());
     const body = c.req.valid('json');
     const request = requestOf(caller, c.get('requestId') ?? null);
     const { status, body: answer } = await setupWrite(
@@ -60,6 +61,7 @@ export function setupPeopleRoutes(app: OpenAPIHono<AppEnv>, options: SetupPeople
     const { provider, profileId, employeeId } = c.req.valid('param');
     const caller = await setupCaller(c, options, provider, profileId);
     assertMay(caller, 'people', 'edit');
+    await assertWritable(c, store, caller.organization, options.now());
     const body = c.req.valid('json');
     const headers = c.req.valid('header');
     const request = requestOf(caller, c.get('requestId') ?? null);

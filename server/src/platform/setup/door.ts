@@ -9,6 +9,8 @@ import { isBusinessProfile, ownsProfile } from '../../personal-profile.js';
 import type { IntegrationProvider, LedgerStore, Organization } from '../../repositories/ports.js';
 import type { PartnerServiceTokens } from '../../routes/partner-provisioning.js';
 import { normalizeEmail } from '../../auth/users.js';
+import { entitlementsFor } from '../../billing/coverage.js';
+import { lapsedError, standingOf, standingRefuses } from '../../billing/gate.js';
 import { connectedProfile } from '../entitlements/read.js';
 import { appServiceToken } from '../partner-door.js';
 import { partnerMayHold } from '../partner-apps.js';
@@ -180,4 +182,12 @@ export function assertMay(caller: SetupCaller, section: Section, need: string): 
 export function assertConfirmed(caller: SetupCaller, now: Date): void {
   if (confirmedStrongly(caller.person.claims, now)) return;
   throw new ApiError('UNAUTHENTICATED', 'Confirm with a passkey or an emailed code', { reason: 'CONFIRM_REQUIRED', windowSeconds: CONFIRM_WINDOW_SECONDS, methods: [...CONFIRM_METHODS] });
+}
+
+/** A change on a business whose plan lapsed (or is past its plan's count) is 402, as MTB3A's own screens refuse it. */
+export async function assertWritable(c: Context<AppEnv>, store: LedgerStore, organization: Organization, now: Date): Promise<void> {
+  if (!c.get('billingGate')) return;
+  const malafatConnected = (await connectedProfile(store, 'MALAFAT', organization.id)) !== null;
+  const entitlement = (await entitlementsFor(store, [{ organization, malafatConnected }], now)).get(organization.id)!;
+  if (standingRefuses(standingOf(entitlement.state), 'PATCH')) throw lapsedError(organization.id, entitlement);
 }

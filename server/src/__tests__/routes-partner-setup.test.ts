@@ -229,3 +229,71 @@ describe('an app’s HR managers (Basel 2026-12-28)', () => {
     expect((await h.call('SETUP', id, '/people-editors/x', { verb: 'PUT' })).status).toBe(403);
   });
 });
+
+describe('business details (MUT-2506)', () => {
+  async function owned() {
+    const h = setup();
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const get = async (uid = owner.uid) => read(await h.call('SETUP', id, '/business', { uid }));
+    const patch = (path: string, body: unknown, version: string, options: { uid?: string; method?: string; age?: number; verb?: string } = {}) =>
+      h.call('SETUP', id, `/business${path}`, { uid: owner.uid, verb: 'PATCH', body, headers: { ...key(), 'if-match': version }, ...options });
+    return { h, owner, id, get, patch };
+  }
+
+  it('changes the name, colour and links, once per version', async () => {
+    const { h, id, get, patch } = await owned();
+    const before = await get();
+    const res = await patch('/name', { name: 'Atelier Noor', names: { ar: 'مشغل نور' }, colour: '#112233', social: { instagram: 'https://instagram.com/noor' } }, before.versions.name);
+    expect(res.status).toBe(200);
+    expect((await read(res)).changed).toEqual(['colour', 'name', 'names', 'social']);
+    const after = await get();
+    expect([after.name, after.names.ar, after.colour, after.social.instagram]).toEqual(['Atelier Noor', 'مشغل نور', '#112233', 'https://instagram.com/noor']);
+    expect(await code(await patch('/name', { colour: '#000000' }, before.versions.name))).toEqual([409, 'CONFLICT', 'VERSION_MISMATCH']);
+    const audit = JSON.stringify(await h.store.audit.listByOrganization(id, 50));
+    expect(audit).toContain('setup.business.changed');
+    expect(audit).not.toContain('"fields":["colour","name","names","social"],"values"');
+  });
+
+  it('asks a passkey or emailed code for the legal name and the tax numbers', async () => {
+    const { get, patch } = await owned();
+    const { versions } = await get();
+    const body = { legalName: 'Atelier Noor Ltd', businessType: 'COMPANY', companyNumber: '516147444' };
+    expect(await code(await patch('/legal', body, versions.legal))).toEqual([401, 'UNAUTHENTICATED', 'CONFIRM_REQUIRED']);
+    expect(await code(await patch('/legal', body, versions.legal, { method: 'passkey', age: 11 }))).toEqual([401, 'UNAUTHENTICATED', 'CONFIRM_REQUIRED']);
+    expect((await patch('/legal', body, versions.legal, { method: 'passkey' })).status).toBe(200);
+    expect(await get()).toMatchObject({ legalName: 'Atelier Noor Ltd', companyNumber: '516147444' });
+  });
+
+  it('keeps the owner’s ID number to its last 4', async () => {
+    const { h, id, get, patch } = await owned();
+    const { versions } = await get();
+    const res = await patch('/owner-id', { idNumber: '123456782' }, versions.ownerId, { verb: 'PUT', method: 'email' });
+    expect(res.status).toBe(200);
+    expect(await read(res)).toMatchObject({ last4: '6782', changed: ['idNumber'] });
+    expect(JSON.stringify([await get(), await h.store.audit.listByOrganization(id, 50)])).not.toContain('123456782');
+  });
+
+  it('writes the address, and wants invoicing details before a contact', async () => {
+    const { get, patch } = await owned();
+    const before = await get();
+    expect((await patch('/address', { line1: 'Main 1', city: 'Haifa' }, before.versions.address)).status).toBe(200);
+    expect((await get()).address).toMatchObject({ line1: 'Main 1', city: 'Haifa' });
+    expect(await code(await patch('/contact', { phone: '04-1234567' }, before.versions.contact))).toEqual([409, 'CONFLICT', 'ISSUER_DETAILS_REQUIRED']);
+  });
+
+  it('refuses an app without the right, and anyone who is not an owner', async () => {
+    const { h, id, owner, get } = await owned();
+    await h.connect(id, 'MALAFAT');
+    const { versions } = await get();
+    const through = (path: string, body: unknown, verb: string, version: string) => h.call('MALAFAT', id, `/business${path}`, { uid: owner.uid, method: 'passkey', verb, body, headers: { ...key(), 'if-match': version } });
+    // Malafat writes the business's details for its owner, never the owner's own ID number.
+    expect((await through('/name', { name: 'Noor Studio' }, 'PATCH', versions.name)).status).toBe(200);
+    expect(await code(await through('/owner-id', { idNumber: '123456782' }, 'PUT', 'any'))).toEqual([403, 'INSUFFICIENT_SCOPE', null]);
+    h.teamRows.set(`${id}:admin`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'ADMIN' });
+    // A team Admin reads the details without the tax numbers and changes none of them.
+    const seen = await read(await h.call('SETUP', id, '/business', { uid: 'admin' }));
+    expect([seen.rights.edit, seen.companyNumber, seen.ownerId, seen.papers]).toEqual([false, undefined, undefined, undefined]);
+    expect((await h.call('SETUP', id, '/business/name', { uid: 'admin', verb: 'PATCH', body: { name: 'Y' }, headers: { ...key(), 'if-match': seen.versions.name } })).status).toBe(403);
+  });
+});
