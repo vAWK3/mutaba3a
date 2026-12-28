@@ -25,7 +25,7 @@ describe('vendored Team contract (BAR-66)', () => {
 
   it('refuses to vendor an older contract', () => {
     const older = 'openapi: 3.1.0\ninfo:\n  version: 0.3.0\n';
-    expect(() => vendorText(older, vectors, 'abc', 'main', vendored)).toThrow(/0.16.0 is already vendored/);
+    expect(() => vendorText(older, vectors, 'abc', 'main', vendored)).toThrow(/0.24.0 is already vendored/);
     expect(vendorText(readVendored(vendored).body, vectors, 'abc', 'main', vendored)).toBe(stamp(readVendored(vendored).body, vectors, 'abc', 'main'));
     expect(compareVersions('0.10.0', '0.4.0')).toBeGreaterThan(0);
   });
@@ -59,6 +59,25 @@ describe('TeamClient.changeOwner (BAR-241, BAR-46)', () => {
   it('throws the service’s code, so a refusal and a service without the call can be told apart', async () => {
     await expect(answering(409, { error: { code: 'OWNER_MISMATCH' } }).client.changeOwner('o1', 'a', 'b')).rejects.toMatchObject({ status: 409, code: 'OWNER_MISMATCH' });
     await expect(answering(404, { error: { code: 'NOT_FOUND' } }).client.changeOwner('o1', 'a', 'b')).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+  });
+});
+
+describe('TeamClient names (MUT-2722)', () => {
+  const sending = () => {
+    const sent: unknown[] = [];
+    const fetch = (async (url: URL, init: RequestInit) => { sent.push([init.method, url.pathname, JSON.parse(String(init.body))]); return new Response('{"created":false}', { status: 200 }); }) as unknown as typeof globalThis.fetch;
+    return { sent, client: new TeamClient({ baseUrl: 'https://team.example', app: 'mtb3a', secret: 's', fetch }) };
+  };
+  it('a seed carries the name only when there is one, and a rename names the owner', async () => {
+    const f = sending();
+    await f.client.seed('o1', 'uid-1', []);
+    await f.client.seed('o1', 'uid-1', [], 'Studio');
+    await f.client.rename('o/1', 'uid-1', 'Studio');
+    expect(f.sent).toEqual([['PUT', '/v1/orgs/o1/seed', { ownerId: 'uid-1', members: [] }], ['PUT', '/v1/orgs/o1/seed', { ownerId: 'uid-1', members: [], name: 'Studio' }], ['PUT', '/v1/orgs/o%2F1', { ownerId: 'uid-1', name: 'Studio' }]]);
+  });
+  it('is in the contract, with the length the client keeps to', () => {
+    expect(spec.paths['/v1/orgs/{orgId}']?.put).toBeDefined();
+    for (const body of ['OrgBody', 'SeedBody']) expect(spec.components.schemas[body]?.properties?.name).toMatchObject({ minLength: 1, maxLength: 200 });
   });
 });
 

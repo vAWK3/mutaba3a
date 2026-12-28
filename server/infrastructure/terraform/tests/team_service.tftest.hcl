@@ -51,7 +51,7 @@ run "reconciler_alone_is_unchanged" {
     error_message = "The reconciler carries its switch, the address and the key, once each."
   }
   assert {
-    condition     = length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if e.name == "TEAM_CONFIRM"]) + length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if e.name == "TEAM_PROFILE_LIST"]) + length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if e.name == "TEAM_ACCESS"]) + length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if e.name == "IDENTITY_RETURN_URL"]) == 0
+    condition     = length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if e.name == "TEAM_CONFIRM"]) + length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if e.name == "TEAM_PROFILE_LIST"]) + length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if e.name == "TEAM_ACCESS" || e.name == "TEAM_NAMES"]) + length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if e.name == "IDENTITY_RETURN_URL"]) == 0
     error_message = "The reconciler turns nothing else on."
   }
 }
@@ -96,6 +96,32 @@ run "access_with_the_reconciler" {
     condition     = length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if e.name == "TEAM_ACCESS" && e.value == "true"]) == 1 && length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if e.name == "TEAM_SERVICE_URL"]) == 1
     error_message = "team_access sets TEAM_ACCESS; the address is there once."
   }
+}
+
+run "names_with_the_reconciler" {
+  command = apply
+
+  variables {
+    team_names              = true
+    team_reconciler_enabled = true
+    team_service_url        = "https://team.example"
+    team_service_secret     = "team-service-secret"
+  }
+
+  assert {
+    condition     = length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if e.name == "TEAM_NAMES" && e.value == "true"]) == 1
+    error_message = "team_names sets TEAM_NAMES, once."
+  }
+}
+
+run "names_without_the_reconciler_are_refused" {
+  command = plan
+
+  variables {
+    team_names = true
+  }
+
+  expect_failures = [google_cloud_run_v2_service.api]
 }
 
 run "access_without_the_reconciler_is_refused" {

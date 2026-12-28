@@ -27,16 +27,24 @@ function snapshot(extra: Partial<TeamSnapshot> = {}): TeamSnapshot {
   };
 }
 
-interface Copy { ownerId: string; source: TeamSource; members: SeedMember[] }
+interface Copy { ownerId: string; source: TeamSource; name?: string | null; members: SeedMember[] }
 function fakeTeam(initial: Record<string, Copy> = {}, failFor?: string) {
   const copies = new Map(Object.entries(initial));
   const calls: string[] = [];
   const client = {
     state: async (orgId: string) => { calls.push(`state ${orgId}`); if (orgId === failFor) throw new Error('boom'); return copies.get(orgId) ?? null; },
-    seed: async (orgId: string, ownerId: string, members: SeedMember[]) => {
+    rename: async (orgId: string, ownerId: string, name: string) => {
+      calls.push(`rename ${orgId} ${name}`);
+      const copy = copies.get(orgId);
+      if (copy && copy.ownerId !== ownerId) throw new TeamClientError(409, 'OWNER_MISMATCH');
+      // As the service does it: a missing one is made, as TEAM with only its owner.
+      copies.set(orgId, copy ? { ...copy, name } : { ownerId, source: 'TEAM', name, members: [{ id: ownerId, role: 'ADMIN', status: 'ACTIVE' }] });
+      return { created: !copy };
+    },
+    seed: async (orgId: string, ownerId: string, members: SeedMember[], name?: string) => {
       calls.push(`seed ${orgId}`);
       const created = !copies.has(orgId);
-      copies.set(orgId, { ownerId, source: 'MIRROR', members });
+      copies.set(orgId, { ownerId, source: 'MIRROR', name: name ?? null, members });
       return { created, changed: true };
     },
     changeOwner: async (orgId: string, ownerId: string, expectedOwnerId: string) => {
@@ -58,6 +66,62 @@ function fakeTeam(initial: Record<string, Copy> = {}, failFor?: string) {
   return { client, calls, copies };
 }
 const make = (team: ReturnType<typeof fakeTeam>, snap: TeamSnapshot = snapshot()) => createTeamReconciler({ load: async () => snap, client: team.client, teams: { record: async () => undefined }, now: () => NOW });
+
+describe('names (MUT-2722)', () => {
+  const owner: SeedMember = { id: 'uid-1', role: 'ADMIN', status: 'ACTIVE' }, u2: SeedMember = { id: 'u2', role: 'MEMBER', status: 'ACTIVE' };
+  const named = (b1: string, b2 = 'Two') => snapshot({ names: new Map([['b1', b1], ['b2', b2], ['p1', 'Salma']]) });
+  const sent = (team: ReturnType<typeof fakeTeam>) => team.calls.filter((c) => !c.startsWith('state'));
+
+  it('a new business is seeded with its name, never made by a rename; a personal profile’s name is never sent', async () => {
+    const team = fakeTeam();
+    expect(await make(team, named('One')).run(false)).toMatchObject({ seeded: 2, renamed: 0, nameStuck: 0 });
+    expect(sent(team)).toEqual(['seed b1', 'seed b2']);
+    expect([...team.copies].map(([id, c]) => [id, c.source, c.name])).toEqual([['b1', 'MIRROR', 'One'], ['b2', 'MIRROR', 'Two']]);
+  });
+  it('fills one with no name and one that was renamed, TEAM ones too, and then sends nothing', async () => {
+    const team = fakeTeam({ b1: { ownerId: 'uid-1', source: 'TEAM', name: null, members: [owner] }, b2: { ownerId: 'uid-1', source: 'MIRROR', name: 'Old', members: [owner] } });
+    expect(await make(team, named('One')).run(false)).toMatchObject({ renamed: 2, nameStuck: 0, drift: 0, changed: 0, inSync: 1, skipped: 1 });
+    expect(sent(team)).toEqual(['rename b1 One', 'rename b2 Two']);
+    // Its people are the team's own.
+    expect(team.copies.get('b1')).toMatchObject({ source: 'TEAM', members: [owner] });
+    expect(await make(team, named('One')).run(false)).toMatchObject({ renamed: 0, drift: 0 });
+    expect(sent(team)).toHaveLength(2);
+  });
+  it('a dry run counts and sends nothing; without names nothing is compared', async () => {
+    const copies = () => ({ b1: { ownerId: 'uid-1', source: 'MIRROR' as const, name: null, members: [owner, u2] }, b2: { ownerId: 'uid-1', source: 'MIRROR' as const, name: 'Two', members: [owner] } });
+    const dry = fakeTeam(copies()), off = fakeTeam(copies());
+    expect(await make(dry, named('One')).run(true)).toMatchObject({ renamed: 1, drift: 0 });
+    expect(await make(off).run(false)).toMatchObject({ renamed: 0, nameStuck: 0, inSync: 2 });
+    expect([...sent(dry), ...sent(off)]).toEqual([]);
+  });
+  it('a Team service that does not say the name is not sent it on every run', async () => {
+    const team = fakeTeam({ b1: { ownerId: 'uid-1', source: 'MIRROR', members: [owner, u2] }, b2: { ownerId: 'uid-1', source: 'TEAM', members: [owner] } });
+    expect(await make(team, named('One')).run(false)).toMatchObject({ renamed: 0, nameStuck: 0 });
+    expect(sent(team)).toEqual([]);
+  });
+  it('another owner is reported, never forced', async () => {
+    const team = fakeTeam({ b1: { ownerId: 'uid-9', source: 'TEAM', name: null, members: [] }, b2: { ownerId: 'uid-1', source: 'MIRROR', name: 'Two', members: [owner] } });
+    expect(await make(team, named('One')).run(false)).toMatchObject({ renamed: 0, nameStuck: 1 });
+    expect(sent(team)).toEqual([]);
+  });
+  it('the owner is brought first, then the name', async () => {
+    const team = fakeTeam({ b1: { ownerId: 'u1', source: 'MIRROR', name: null, members: [{ ...owner, id: 'u1' }] }, b2: { ownerId: 'uid-1', source: 'MIRROR', name: 'Two', members: [owner] } });
+    expect(await make(team, { ...named('One'), userIds: new Set(['u1', 'u2']) }).run(false)).toMatchObject({ ownerMoved: 1, renamed: 1, nameStuck: 0 });
+    expect(sent(team).slice(0, 2)).toEqual(['owner b1 uid-1', 'rename b1 One']);
+  });
+  it('a name that fails holds back nobody’s removal', async () => {
+    const team = fakeTeam({ b1: { ownerId: 'uid-1', source: 'MIRROR', name: null, members: [owner, u2, { id: 'ghost', role: 'MEMBER', status: 'ACTIVE' }] }, b2: { ownerId: 'uid-1', source: 'MIRROR', name: 'Two', members: [owner] } });
+    team.client.rename = async () => { throw new Error('One is slow'); };
+    expect(await make(team, named('One')).run(false)).toMatchObject({ nameStuck: 1, renamed: 0, changed: 1, skipped: 0 });
+    expect(team.copies.get('b1')!.members.find((x) => x.id === 'ghost')!.status).toBe('REMOVED');
+  });
+  it('a name is made one the service takes: trimmed, at most 200 characters, and nothing when it is empty', async () => {
+    const team = fakeTeam();
+    await make(team, named(`  ${'x'.repeat(250)} `, '   ')).run(false);
+    expect([team.copies.get('b1')!.name, team.copies.get('b2')!.name]).toEqual(['x'.repeat(200), null]);
+    expect(await make(team, named(`  ${'x'.repeat(250)} `, '   ')).run(false)).toMatchObject({ renamed: 0 });
+  });
+});
 
 describe('team reconciler job (BAR-78)', () => {
   it('a dry run counts the drift and writes nothing', async () => {

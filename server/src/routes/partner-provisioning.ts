@@ -182,7 +182,7 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
     if (organization.ownerUserId === null) return { owner: organization.firmOwnerUserId ? 'KEPT' : 'NONE' };
     const user = claims ? await linkedUser(claims) : null;
     if (!claims || user?.id !== organization.ownerUserId) return { owner: 'KEPT' };
-    return { owner: 'SET', teamRegistered: (await registerTeam?.({ organizationId: organization.id, uid: claims.uid })) ?? false };
+    return { owner: 'SET', teamRegistered: (await registerTeam?.({ organizationId: organization.id, uid: claims.uid, name: organization.name })) ?? false };
   }
 
   app.openapi(

@@ -22,6 +22,9 @@ RELEASE_GATE="${RELEASE_GATE:-node ${HOME}/Work/tools/release-gate/bin/release-g
 GATE_APP="mini-crm"
 GATE_SURFACES="api,portal" # one Cloud Run service serves both (release/gate.config.mjs)
 GATE_FACTS_DIR=""
+# REUSE_DB_RUN=<run>: go on from that run's passed db phase instead of a second backup and rehearsal (gate_db_phase).
+REUSE_DB_RUN="${REUSE_DB_RUN:-}"
+RELEASE_GATE_RECORDS="${RELEASE_GATE_RECORDS:-${HOME}/Work/tools/release-gate/records/barmajiyat/mini-crm}"
 
 # gate_new_run: a fresh run id (10 hex characters, as the gate's own).
 gate_new_run() { od -An -N5 -tx1 /dev/urandom | tr -d ' \n'; }
@@ -33,7 +36,11 @@ gate_owns_target() {
 
 # gate_init: sets RELEASE_GATE_RUN (kept when the gate's rollback passed one). Call once, before any phase.
 gate_init() {
-  RELEASE_GATE_RUN="${RELEASE_GATE_RUN:-$(gate_new_run)}"
+  RELEASE_GATE_RUN="${RELEASE_GATE_RUN:-${REUSE_DB_RUN:-$(gate_new_run)}}"
+  if [[ -n "${REUSE_DB_RUN}" ]]; then
+    [[ -z "${ROLLBACK_TO:-}" ]] || die "REUSE_DB_RUN is for a release; a rollback has no db phase"
+    [[ "${RELEASE_GATE_RUN}" == "${REUSE_DB_RUN}" ]] || die "REUSE_DB_RUN=${REUSE_DB_RUN} and RELEASE_GATE_RUN=${RELEASE_GATE_RUN} are two runs; pass one"
+  fi
   [[ "${RELEASE_GATE_RUN}" =~ ^[a-z0-9][a-z0-9-]{3,39}$ ]] || die "RELEASE_GATE_RUN=${RELEASE_GATE_RUN} is not a release-gate run id"
   export RELEASE_GATE_RUN
   if gate_owns_target; then
@@ -80,6 +87,16 @@ gate_phase() {
   esac
 }
 
+# gate_db_phase <facts json>: the db phase, or with REUSE_DB_RUN the proof that it already passed for this commit
+# (reuse-db-phase.mjs reads the gate's records). For a release that stopped after its db phase: the clone takes half an hour.
+gate_db_phase() {
+  if [[ -z "${REUSE_DB_RUN}" ]] || ! gate_owns_target; then gate_phase db "$1"; return; fi
+  info "release gate: phase db, reusing run ${REUSE_DB_RUN}"
+  [[ "${TREE_DIRTY:-false}" != "true" ]] || die "REUSE_DB_RUN needs a clean tree: the rehearsal was of a commit"
+  node "${SERVER_DIR}/scripts/lib/reuse-db-phase.mjs" "${RELEASE_GATE_RECORDS}" "${REUSE_DB_RUN}" "${HEAD_SHA}" \
+    || die "REUSE_DB_RUN refused (above); nothing was changed. Re-run without it for a new backup and rehearsal"
+}
+
 # gate_half_rolled: what to do when a release stops between its two applies (MUT-542 review S2). Terraform's template
 # then holds the new, unsmoked image at 0% under the tag candidate while SERVING_REVISION keeps 100%. A plain apply (no
 # serving_revision) would send 100% to that image, so none may run until a re-run or the reconcile.
@@ -89,7 +106,7 @@ gate_half_rolled() {
   if [[ -n "${ROLLBACK_TO:-}" ]]; then
     next="Next: fix it and re-run the rollback: make rollback-server SHA=${ROLLBACK_TO} (it starts again from what serves). For traffic first: make rollback-server-fast REVISION=<revision>."
   else
-    next="Next: fix it and re-run ./scripts/deploy.sh (it starts again from what serves), or put Terraform back on what serves with make rollback-server SHA=${SERVING_VERSION:-<its version>}."
+    next="Next: fix it and re-run ./scripts/deploy.sh (it starts again from what serves; REUSE_DB_RUN=${RELEASE_GATE_RUN:-<run>} skips a second backup and rehearsal), or put Terraform back on what serves with make rollback-server SHA=${SERVING_VERSION:-<its version>}."
   fi
   printf '%s is half-rolled: %s still serves 100%%, and the new revision%s sits at 0%% under the tag candidate (the template holds %s). %s Until then run no plain terraform apply in server/infrastructure/terraform: without serving_revision it sends 100%% to the unsmoked revision.' \
     "${SERVICE_NAME}" "${SERVING_REVISION}" "${RC_REVISION:+ ${RC_REVISION}}" "${SHORT_SHA}" "${next}"

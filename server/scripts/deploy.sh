@@ -40,6 +40,7 @@
 # MUT-542: the release gate runs at each step (lib/release-gate.sh): preflight
 # before anything builds, db before step 3's migration (MUT-543: a backup, and
 # the pending migrations on a throwaway clone), rc and switch in step 4, post_deploy at the end.
+# REUSE_DB_RUN=<run> goes on from a db phase that already passed for this commit (at most 6 hours old).
 # Each revision carries the label release-gate=<run>. LEGACY_STACK and
 # PREVIOUS_STACK (the old projects) run no phase and roll in one step, as before.
 #   6. Post-roll data repairs (src/scripts/post-roll.ts) through the proxy
@@ -348,7 +349,7 @@ guard_release # the build took minutes: a cutover may have started since step 0
 # MUT-542, MUT-543: the gate's db phase, before anything touches the database: WM-1 (an on-demand backup), WM-3 (the
 # pending migrations on a throwaway clone, deleted after) and WM-4 (contract-after). The clone alone took
 # 30-37 minutes in the restore drills (docs/operations/pilot-runbook.md §10).
-gate_phase db "{\"database\":{\"connection\":$(gate_json_string "${SQL_CONNECTION}")},\"migrations\":{\"dir\":\"server/prisma/migrations\"}}"
+gate_db_phase "{\"database\":{\"connection\":$(gate_json_string "${SQL_CONNECTION}")},\"migrations\":{\"dir\":\"server/prisma/migrations\"}}"
 guard_release # and again after the db phase's minutes
 start_proxy
 info "running prisma migrate deploy"

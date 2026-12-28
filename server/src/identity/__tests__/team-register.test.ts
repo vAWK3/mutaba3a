@@ -18,6 +18,18 @@ describe('createTeamRegister', () => {
     expect(c.seed).toHaveBeenCalledExactlyOnceWith('org-1', 'uid-1', [{ id: 'uid-1', role: 'ADMIN', status: 'ACTIVE' }]);
   });
 
+  it('sends the business’s name with TEAM_NAMES, and never without (MUT-2722)', async () => {
+    const seedOf = async (names: boolean, name?: string) => {
+      const c = client();
+      await createTeamRegister({ client: c, teams: new MemoryLedgerStore().businessTeams, now: () => NOW, logger, names })({ organizationId: 'org-1', uid: 'uid-1', ...(name === undefined ? {} : { name }) });
+      return (c.seed.mock.calls[0] as unknown[]).slice(3);
+    };
+    expect(await seedOf(true, ' Studio ')).toEqual(['Studio']);
+    expect(await seedOf(false, 'Studio')).toEqual([]);
+    expect(await seedOf(true, '  ')).toEqual([]);
+    expect(await seedOf(true)).toEqual([]);
+  });
+
   it('never seeds over a team that exists, and says whether this person owns it', async () => {
     const mine = client({ state: async () => ({ ownerId: 'uid-1', source: 'TEAM', members: [] }) });
     const theirs = client({ state: async () => ({ ownerId: 'uid-2', source: 'MIRROR', members: [] }) });

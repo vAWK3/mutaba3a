@@ -284,6 +284,8 @@ function CodeLink({ facts, sent, onSent, onUsePassword, send, link, onFailed }: 
       onSent();
     } catch (e) {
       if (tokenRefused(e)) return onFailed(e);
+      // No code can prove this account (its address was never verified here, say): the password is the way left, not the connection.
+      if (e instanceof ApiError && e.status === 401) return onUsePassword();
       setError(e instanceof ApiError && e.status === 429 ? 'cooldown' : 'unreachable');
     } finally {
       setPending(false);

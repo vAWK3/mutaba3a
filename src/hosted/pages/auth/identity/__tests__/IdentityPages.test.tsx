@@ -119,6 +119,15 @@ describe('same verified address on both sides: the code', () => {
     expect(await screen.findByText('Code expired')).toBeInTheDocument();
   });
 
+  it('an account no code can prove goes on to its password, and is never told to check the connection', async () => {
+    stubApi(routes({ ...doors, [SIGN_IN]: () => needsLink(facts), [CODE]: () => fail(401, 'INVALID_CREDENTIALS') }));
+    const { user } = renderPortal(arrive());
+    await user.click(await screen.findByRole('button', { name: 'Send a code' }));
+    expect(await screen.findByLabelText('MTB3A password')).toBeInTheDocument();
+    expect(screen.getByLabelText('MTB3A email')).toHaveValue('amal@studio.ps');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('"Use my MTB3A password instead" links by the password, the address fixed', async () => {
     const api = stubApi(routes({ ...doors, [SIGN_IN]: () => needsLink(facts), [LINK]: () => ok({ state: 'signed_in', me: me() }), 'GET /v1/me': () => ok(me()) }));
     const { user } = renderPortal(arrive());
