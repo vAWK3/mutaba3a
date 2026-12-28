@@ -340,6 +340,28 @@ describe('GET /partner/v1/{provider}/businesses', () => {
     });
   });
 
+  it('MUT-2723: a firm run through Malafat is listed for its main owner alone, who connects it; its other partner gets a plain 404', async () => {
+    const h = setup();
+    const main = await linked(h, 'uid-1');
+    const partner = await linked(h, 'uid-2');
+    const firm = await h.store.organizations.create({ name: 'Sader Law', slug: 'sader', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    await h.store.integrations.connect({ organizationId: firm.id, provider: 'MALAFAT', externalTenantId: 'secret-tenant', displayName: 'M', connectedByApiKeyId: null, at: h.now() });
+    await h.store.memberships.grant(main.id, firm.id, h.now());
+    await h.store.memberships.grant(partner.id, firm.id, h.now());
+    expect(await read(await h.list(h.token('uid-1')))).toEqual({ account: 'CONNECTED', items: [{ profileId: firm.id, name: 'Sader Law', connection: 'NONE', externalTenantId: null }] });
+    expect(await read(await h.list(h.token('uid-2')))).toEqual({ account: 'CONNECTED', items: [] });
+    expect((await refusal(await h.make(h.token('uid-2'), { profileId: firm.id }), 404)).code).toBe('NOT_FOUND');
+
+    const picked = await h.make(h.token('uid-1'), { profileId: firm.id });
+    expect(picked.status, await picked.clone().text()).toBe(200);
+    expect(await read(picked)).toMatchObject({ created: false, profileId: firm.id, owner: 'KEPT', integration: { externalTenantId: 't-1', status: 'CONNECTED' } });
+    expect(await read(await h.make(h.token('uid-1'), { profileId: firm.id }))).toMatchObject({ created: false, profileId: firm.id });
+    expect((await auditOf(h, firm.id)).filter((a) => a === 'organization.partner_connected')).toHaveLength(1);
+    // Malafat's own connection is still the operator's.
+    const malafat = await h.app.request('/partner/v1/MALAFAT/profiles', json({ externalTenantId: 'm-9', displayName: 'X', profileId: firm.id }, { 'x-service-token': `malafat-${SERVICE}`, authorization: `Bearer ${h.token('uid-1')}` }));
+    expect((await refusal(malafat, 409)).reason).toBe('OPERATOR_ONLY');
+  });
+
   it('says when there is no account, and when one must be connected first', async () => {
     const h = setup();
     const p = await provisionPerson(h);

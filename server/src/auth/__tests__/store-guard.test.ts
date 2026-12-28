@@ -490,6 +490,7 @@ describe('STORE_ACCESS', () => {
       // MUT-2554: an app's business with its owner: the partner door and partner:owners, on the raw store.
       'partnerProfiles.assignOwner',
       'partnerProfiles.connectOwned',
+      'partnerProfiles.listConnectable',
       'partnerProfiles.listOwnerless',
       'partnerProfiles.provision',
       // MUT-580: the partner program (referrals, links, report facts); reached from sessions-checked routes and jobs.

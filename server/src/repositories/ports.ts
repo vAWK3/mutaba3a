@@ -12724,7 +12724,7 @@ export interface ConnectOwnedProfileInput {
   requestId: string | null;
   at: Date;
 }
-/** `not_found`: not a business this person created. `taken`: it has (or had) a connection of this app; the row says which. */
+/** `not_found`: not a business this person may connect (`mayConnect`). `taken`: it has (or had) a connection of this app; the row says which. */
 export type ConnectOwnedProfileResult = { kind: 'connected'; integration: IntegrationRecord } | { kind: 'not_found' } | { kind: 'taken'; integration: IntegrationRecord };
 
 /** A business connected to an app that nobody owns (operator list, `partner:owners`). */
@@ -12752,7 +12752,9 @@ export interface PartnerProfileRepository {
    * the audit, all or none, under the person's row lock. UniqueViolation when the tenant was connected meanwhile.
    */
   provision(input: ProvisionPartnerProfileInput): Promise<ProvisionPartnerProfileResult>;
-  /** Connects a business the person created to the app's tenant, audited. UniqueViolation when the tenant has another. */
+  /** MUT-2723: the businesses the person may connect to an app (`mayConnect`), oldest first. */
+  listConnectable(userId: string): Promise<Organization[]>;
+  /** Connects one of those to the app's tenant, audited. UniqueViolation when the tenant has another. */
   connectOwned(input: ConnectOwnedProfileInput): Promise<ConnectOwnedProfileResult>;
   /** Every business CONNECTED to an app that nobody created and Malafat does not run, oldest first. */
   listOwnerless(): Promise<OwnerlessPartnerProfile[]>;

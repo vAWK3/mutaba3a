@@ -120,6 +120,70 @@ export function describeLedgerStorePartnerProfilesContract(name: string, makeSto
       expect(await actions(store, organization.id)).toContain('organization.partner_connected');
     });
 
+    /** A firm run through Malafat: each person is seated with their role, in this order. `sync` runs it again with other roles or fewer people. */
+    async function firm(store: LedgerStore, seats: Array<[string, 'PARTNER' | 'ASSOCIATE']>) {
+      const org = await store.organizations.create({ name: 'Firm', slug: `firm-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+      const tenantId = `m-${unique()}`;
+      await store.integrations.connect({ organizationId: org.id, provider: 'MALAFAT', externalTenantId: tenantId, displayName: 'Firm', connectedByApiKeyId: null, at });
+      const sync = (now: Array<[string, 'PARTNER' | 'ASSOCIATE']>) =>
+        store.externalIdentities.syncMembers({ organizationId: org.id, tenantId, members: now.map(([userId, role]) => ({ subject: `s-${userId}`, email: `${userId}@firm.ps`, role })), at: later, audit: [] });
+      await sync(seats);
+      for (const [userId] of seats) await store.externalIdentities.claim({ provider: 'MALAFAT', tenantId, subject: `s-${userId}`, userId, at: later, audit: [] });
+      return { id: org.id, sync };
+    }
+    const connectable = async (store: LedgerStore, userId: string) => (await store.partnerProfiles.listConnectable(userId)).map((o) => o.id);
+    const pickOf = (ownerUserId: string, organizationId: string): ConnectOwnedProfileInput => ({ ownerUserId, organizationId, provider: 'MTHOOL', externalTenantId: `t-${unique()}`, displayName: 'F', requestId: null, at: later });
+
+    it('MUT-2723: a firm’s named owner who is a partner lists and connects it, once; a co-owner does not', async () => {
+      const store = await makeStore();
+      const [main, partner] = [await person(store), await person(store)];
+      const { id } = await firm(store, [[main, 'PARTNER'], [partner, 'PARTNER']]);
+      expect((await store.organizations.getById(id))?.firmOwnerUserId).toBe(main);
+      expect(await connectable(store, main)).toEqual([id]);
+      expect(await connectable(store, partner)).toEqual([]);
+      expect(await store.partnerProfiles.connectOwned(pickOf(partner, id))).toEqual({ kind: 'not_found' });
+      const results = await Promise.all([1, 2].map(() => store.partnerProfiles.connectOwned(pickOf(main, id))));
+      expect(results.map((r) => r.kind).sort()).toEqual(['connected', 'taken']);
+      expect((await actions(store, id)).filter((a) => a === 'organization.partner_connected')).toHaveLength(1);
+      // It stays a firm nobody created: no plan, cap or billing rule of a person's own business applies to it.
+      expect(await store.organizations.getById(id)).toMatchObject({ ownerUserId: null, firmOwnerUserId: main });
+    });
+
+    it('MUT-2723: a named owner who is not a partner, and a firm with nobody in it, stay not found', async () => {
+      const store = await makeStore();
+      const userId = await person(store);
+      const { id } = await firm(store, [[userId, 'ASSOCIATE']]);
+      expect((await store.organizations.getById(id))?.firmOwnerUserId).toBe(userId);
+      const empty = await ownerless(store, false);
+      expect(await connectable(store, userId)).toEqual([]);
+      for (const org of [id, empty]) expect(await store.partnerProfiles.connectOwned(pickOf(userId, org))).toEqual({ kind: 'not_found' });
+    });
+
+    it('MUT-2723: when the named owner changes, the former one loses it and the next partner gets it', async () => {
+      const store = await makeStore();
+      const [former, next] = [await person(store), await person(store)];
+      const { id, sync } = await firm(store, [[former, 'PARTNER'], [next, 'PARTNER']]);
+      await sync([[former, 'ASSOCIATE'], [next, 'PARTNER']]);
+      expect((await store.organizations.getById(id))?.firmOwnerUserId).toBe(next);
+      expect(await connectable(store, former)).toEqual([]);
+      expect(await store.partnerProfiles.connectOwned(pickOf(former, id))).toEqual({ kind: 'not_found' });
+      expect(await connectable(store, next)).toEqual([id]);
+      expect(await store.partnerProfiles.connectOwned(pickOf(next, id))).toMatchObject({ kind: 'connected' });
+    });
+
+    it('MUT-2723: lists the businesses a person made beside the firm, oldest first, and never a shared or personal one', async () => {
+      const store = await makeStore();
+      const [userId, other] = [await person(store), await person(store)];
+      const own = (await made(store, input(userId))).organization.id;
+      const { id } = await firm(store, [[userId, 'PARTNER']]);
+      const theirs = (await made(store, input(other))).organization.id;
+      await store.memberships.grantOwner(userId, theirs, at, 5, { organizationId: theirs, actorType: 'ADMIN', actorId: null, action: 'membership.granted', entityType: 'user', entityId: userId, requestId: null });
+      const listed = await store.partnerProfiles.listConnectable(userId);
+      expect(listed.map((o) => o.id).sort()).toEqual([own, id].sort());
+      expect(listed.map((o) => o.createdAt.getTime())).toEqual(listed.map((o) => o.createdAt.getTime()).sort((a, b) => a - b));
+      expect(await store.partnerProfiles.connectOwned(pickOf(userId, theirs))).toEqual({ kind: 'not_found' });
+    });
+
     it('lists the app businesses nobody owns, and assignOwner gives one its owner', async () => {
       const store = await makeStore();
       const userId = await person(store);

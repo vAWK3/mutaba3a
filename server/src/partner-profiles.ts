@@ -1,4 +1,4 @@
-import type { AssignProfileOwnerRefusal, AuditEventInput, IntegrationProvider, Organization, UserStatus } from './repositories/ports.js';
+import type { AssignProfileOwnerRefusal, AuditEventInput, IntegrationProvider, MembershipRole, Organization, UserStatus } from './repositories/ports.js';
 import { ownedProfileCreatedAudit } from './personal-profile.js';
 
 /**
@@ -33,6 +33,17 @@ export function ownerAssignedAudit(organizationId: string, ownerUserId: string):
   return [
     { organizationId, actorType: 'ADMIN', actorId: null, action: 'organization.owner_assigned', entityType: 'organization', entityId: organizationId, metadata: { toUserId: ownerUserId, reason: 'partner_owners_script' }, requestId: null },
   ];
+}
+
+/**
+ * MUT-2723 (ADR-799 d6): whether a person may connect this business to an app: the Business profile they created, or a
+ * firm nobody created (Malafat, an operator, an app) that names them as its owner (ADR-792) while they are a partner in
+ * it. Both stores read this rule; Postgres spells it in `connectableBy`.
+ */
+export function mayConnect(organization: Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType'> & { firmOwnerUserId?: string | null }, userId: string, role: MembershipRole | null): boolean {
+  if (organization.personalOwnerUserId !== null) return false;
+  if (organization.ownerUserId !== null) return organization.ownerUserId === userId && organization.profileType === 'BUSINESS';
+  return organization.firmOwnerUserId === userId && role === 'OWNER';
 }
 
 /** Why the operator's script may not give this business to this person; null = it may. */

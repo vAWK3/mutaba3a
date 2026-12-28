@@ -1,3 +1,8 @@
+## 2026-12-28 - The main owner of a firm run through Malafat can connect it to another app (MUT-2723)
+- Why: Mthool will list every business a person owns, and MTB3A refused the ones Malafat runs, such as a law firm.
+- Changed: `GET /partner/v1/{provider}/businesses` and a `profileId` on `POST /partner/v1/{provider}/profiles` also accept a firm that names the person as its owner while they are a partner in it. Everybody else still gets a plain 404; Malafat's own connection stays the operator's. ADR-799 d6 amended. API 1.648.0-mut2723. No migration, no flag.
+- Files: server/src/{partner-profiles,routes/partner-provisioning}.ts, repositories/{prisma,memory}-partner-profiles.ts, their tests, the contract.
+
 ## 2026-12-28 - Business details and Money on the setup page (MUT-2506)
 - Why: the rest of the page's routes, so it can be switched on when Barmajiyat's side is ready.
 - Changed: with `BUSINESS_SETUP` on, business details, images, the bank account, terms, accountants and one employee's full ID number answer; connected apps read Money (last 4 only) and hear `money_setup.changed`. The accountant invite moved to `accountants/invite.ts`, same behaviour. Still off. No new migration.
