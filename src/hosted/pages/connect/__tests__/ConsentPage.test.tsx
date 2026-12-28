@@ -13,7 +13,7 @@ const CODE_REDIRECT = 'https://claude.ai/api/mcp/auth_callback?code=mac_x&state=
 const DENY_REDIRECT = 'https://claude.ai/api/mcp/auth_callback?error=access_denied&state=st&iss=https%3A%2F%2Fapp.example.test';
 
 function request(overrides: Record<string, unknown> = {}) {
-  return { id: REQUEST_ID, client: { name: 'Claude', kind: 'DCR', trust: 'VERIFIED', redirectHost: 'claude.ai' }, scopes: ['read', 'write'], expiresAt: '2026-10-25T10:30:00.000Z', agentAccess: true, ...overrides };
+  return { id: REQUEST_ID, client: { name: 'Claude', kind: 'DCR', partner: null, trust: 'VERIFIED', redirectHost: 'claude.ai' }, scopes: ['read', 'write'], expiresAt: '2026-10-25T10:30:00.000Z', agentAccess: true, ...overrides };
 }
 
 function portal(path: string, routes: Record<string, Handler> = {}) {
@@ -71,7 +71,7 @@ describe('consent page (MUT-434)', () => {
 
   it('MUT-2237: an app on this computer has no extra step, starts on Can read and add, and never sends acknowledgeUnverified', async () => {
     vi.spyOn(consentNavigation, 'assign').mockImplementation(() => undefined);
-    const { user, api } = portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: () => ok(request({ client: { name: 'Claude Code', kind: 'DCR', trust: 'LOOPBACK', redirectHost: '127.0.0.1' } })) });
+    const { user, api } = portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: () => ok(request({ client: { name: 'Claude Code', kind: 'DCR', partner: null, trust: 'LOOPBACK', redirectHost: '127.0.0.1' } })) });
     expect(await screen.findByText('This is an app on your own computer, such as Claude Code.')).toBeInTheDocument();
     expect(screen.queryByText('Did you start this connection?')).toBeNull();
     expect(screen.getByRole('radio', { name: /Can read and add/ })).toBeChecked();
@@ -87,7 +87,7 @@ describe('consent page (MUT-434)', () => {
   });
 
   describe('an unverified app (MUT-2237, wireframe B)', () => {
-    const unverified = () => ok(request({ client: { name: 'Expense Helper', kind: 'DCR', trust: 'UNVERIFIED', redirectHost: 'evil.example' } }));
+    const unverified = () => ok(request({ client: { name: 'Expense Helper', kind: 'DCR', partner: null, trust: 'UNVERIFIED', redirectHost: 'evil.example' } }));
 
     it('opens on its own step: the warning, where it sends you, and one question; no Allow yet', async () => {
       portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: unverified });
@@ -139,10 +139,21 @@ describe('consent page (MUT-434)', () => {
     });
 
     it('an app MTB3A registered itself (Malafat) skips the step even on an unverified address', async () => {
-      portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: () => ok(request({ client: { name: 'Malafat', kind: 'CONFIDENTIAL', trust: 'UNVERIFIED', redirectHost: 'malafat.example' } })) });
+      portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: () => ok(request({ client: { name: 'Malafat', kind: 'CONFIDENTIAL', partner: 'MALAFAT', trust: 'UNVERIFIED', redirectHost: 'malafat.example' } })) });
       expect(await screen.findByRole('heading', { name: 'Connect an app' })).toBeInTheDocument();
       expect(screen.queryByText('Did you start this connection?')).toBeNull();
     });
+  });
+
+  it('shows Malafat’s logo only for the app MTB3A registered, never for one that only uses the name', async () => {
+    const client = { name: 'Malafat', kind: 'CONFIDENTIAL', partner: 'MALAFAT', trust: 'UNVERIFIED', redirectHost: 'malafat.example' };
+    const real = portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: () => ok(request({ client })) });
+    await screen.findByRole('heading', { name: 'Connect an app' });
+    expect(real.container.querySelector('.hp-grant-who .hp-malafat-mark-light')).toHaveAttribute('src', '/brand/malafat-mark.svg');
+    real.unmount();
+    const fake = portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: () => ok(request({ client: { ...client, kind: 'DCR', partner: null, trust: 'LOOPBACK' } })) });
+    await screen.findByRole('heading', { name: 'Connect an app' });
+    expect(fake.container.querySelector('.hp-grant-who img')).toBeNull();
   });
 
   it('with Claude off for the account refuses plainly, and Back to Claude denies (AC2)', async () => {

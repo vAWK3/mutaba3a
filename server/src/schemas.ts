@@ -8109,6 +8109,9 @@ export const OAuthAuthorizationRequestSchema = z
     client: z.object({
       name: z.string().openapi({ description: 'The client’s self-declared name; show it with dir="auto" and never as proof of who it is' }),
       kind: z.enum(['DCR', 'CIMD', 'CONFIDENTIAL']).openapi({ description: 'CONFIDENTIAL = an app MTB3A registered itself (Malafat, MUT-593), acting in one firm' }),
+      partner: z.enum(['MALAFAT', 'MTHOOL', 'SONDOK', 'DOCS']).nullable().openapi({
+        description: 'Which partner app this is, from MTB3A’s own registration; null for any app that registered itself, whatever its name. The only field a logo may be chosen from. Since 1.650.0-connect-app.',
+      }),
       trust: OAuthClientTrustSchema,
       redirectHost: z.string().openapi({ description: 'Where the code will be sent, e.g. claude.ai or 127.0.0.1' }),
     }),

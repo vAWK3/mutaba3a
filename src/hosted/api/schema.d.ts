@@ -116433,6 +116433,11 @@ export interface components {
                  */
                 kind: "DCR" | "CIMD" | "CONFIDENTIAL";
                 /**
+                 * @description Which partner app this is, from MTB3A’s own registration; null for any app that registered itself, whatever its name. The only field a logo may be chosen from. Since 1.650.0-connect-app.
+                 * @enum {string|null}
+                 */
+                partner: "MALAFAT" | "MTHOOL" | "SONDOK" | "DOCS" | null;
+                /**
                  * @description From the redirect the code goes to, never the client’s own name: VERIFIED = Claude (claude.ai/claude.com), LOOPBACK = an app on this computer (e.g. Claude Code), UNVERIFIED = anyone else
                  * @enum {string}
                  */

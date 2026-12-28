@@ -1,3 +1,9 @@
+## 2026-12-29 - The connect page shows Malafat's logo
+- Why: `/connect/approve` drew an empty dashed box for every app; the logo was never wired in.
+- Changed: the pending request carries `client.partner` (MALAFAT, MTHOOL, SONDOK, DOCS, or null), from MTB3A's own registration, so an app that only calls itself Malafat gets no logo. Malafat shows its mark; an app without one shows its name alone. API 1.650.0-connect-app. No migration, no flag.
+- Fixed: the mark's files were only in the website's `public/`, so every `MalafatMark` in the portal was a broken image. They now ship in `src/hosted/public/brand/`, and a test checks it.
+- Files: src/hosted/public/brand/, MalafatMark.tsx, server/src/{schemas,app,routes/oauth-consent}.ts, src/hosted/pages/connect/ConsentPage.tsx, hosted.css, their tests, the contract.
+
 ## 2026-12-28 - Terraform can switch on the business setup page (MUT-2505)
 - Why: `BUSINESS_SETUP` and its token had no Terraform variable, so production had no proper way to turn them on.
 - Changed: `business_setup` (default false) sets `BUSINESS_SETUP` and mounts `SETUP_SERVICE_TOKEN` from an existing secret (`setup_service_token_secret`). A plan refuses it without the secret or `identity_project_id`. Nothing applied.

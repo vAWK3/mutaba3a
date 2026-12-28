@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.648.0-mut2723
+  version: 1.650.0-connect-app
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -52618,6 +52618,16 @@ components:
                 - CIMD
                 - CONFIDENTIAL
               description: CONFIDENTIAL = an app MTB3A registered itself (Malafat, MUT-593), acting in one firm
+            partner:
+              type: string
+              nullable: true
+              enum:
+                - MALAFAT
+                - MTHOOL
+                - SONDOK
+                - DOCS
+                - null
+              description: Which partner app this is, from MTB3A’s own registration; null for any app that registered itself, whatever its name. The only field a logo may be chosen from. Since 1.650.0-connect-app.
             trust:
               type: string
               enum:
@@ -52631,6 +52641,7 @@ components:
           required:
             - name
             - kind
+            - partner
             - trust
             - redirectHost
         scopes:
