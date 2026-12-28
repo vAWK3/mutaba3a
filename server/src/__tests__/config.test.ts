@@ -1217,7 +1217,12 @@ describe('loadConfig — the Team service switches (BAR-46, BAR-85, MUT-1893)', 
   const service = { TEAM_SERVICE_URL: 'https://team.example.com', TEAM_SERVICE_SECRET: 'team-service-test-secret' };
 
   it('are all off by default', () => {
-    expect(loadConfig(base)).toMatchObject({ TEAM_RECONCILER_ENABLED: false, TEAM_CONFIRM: false, TEAM_PROFILE_LIST: false, TEAM_ACCESS: false });
+    expect(loadConfig(base)).toMatchObject({ TEAM_RECONCILER_ENABLED: false, TEAM_CONFIRM: false, TEAM_PROFILE_LIST: false, TEAM_ACCESS: false, TEAM_NAMES: false });
+  });
+
+  it('TEAM_NAMES needs the job that sends them (MUT-2722)', () => {
+    expect(() => loadConfig({ ...base, ...service, TEAM_NAMES: 'true' })).toThrow('TEAM_NAMES');
+    expect(loadConfig({ ...base, ...service, TEAM_RECONCILER_ENABLED: 'true', TEAM_NAMES: 'true' }).TEAM_NAMES).toBe(true);
   });
 
   it('TEAM_ACCESS needs the service, its key and the job that records which businesses are TEAM', () => {

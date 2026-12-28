@@ -1521,6 +1521,12 @@ variable "team_reconciler_enabled" {
   default     = false
 }
 
+variable "team_names" {
+  description = "MUT-2722: sets TEAM_NAMES=true: the 5-minute job and the first registration also send each business's name to the Team service, and again after a rename. Never a personal profile's. false (default) = no name is sent. Needs team_reconciler_enabled, and a live Team service of 0.21.0 or later."
+  type        = bool
+  default     = false
+}
+
 variable "team_service_url" {
   description = "BAR-78: the Team service's base URL (barmajiyat-platform/services/team on Cloud Run). Reaches the API only while one of team_reconciler_enabled, team_confirm, team_profile_list and team_access is on."
   type        = string

@@ -23,5 +23,17 @@ describe('readTeamSnapshot', () => {
     expect([...snap.userIds]).toEqual(['u1', 'u2']);
     expect(snap.uids.get('u1')).toBe('uid-1');
     expect(snap.memberSince.get('b1:u1')).toEqual(new Date('2026-12-01T00:00:00Z'));
+    // MUT-2722: with TEAM_NAMES off, no name is even read.
+    expect(snap.names).toBeUndefined();
+    expect(sent.some((s) => /"name"/.test(s))).toBe(false);
+  });
+
+  it('reads the names of businesses only when asked, and never a personal profile’s (MUT-2722)', async () => {
+    const sent: string[] = [];
+    const snap = await readTeamSnapshot({ rows: async (sql) => { sent.push(sql); return sql.includes('"name"') ? [{ id: 'b1', name: 'Studio' }] : []; } }, { names: true });
+    expect(snap.names).toEqual(new Map([['b1', 'Studio']]));
+    const [names, ...more] = sent.filter((s) => s.includes('"name"'));
+    expect(more).toEqual([]);
+    expect(names).toBe(`SELECT "id", "name" FROM "organizations" WHERE "profileType"::text = 'BUSINESS' OR ("profileType" IS NULL AND "personalOwnerUserId" IS NULL)`);
   });
 });

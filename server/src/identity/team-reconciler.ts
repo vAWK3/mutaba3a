@@ -18,6 +18,8 @@ export interface TeamSnapshot {
   teams: ReconcileKnowledge['teams'];
   /** Every MTB3A user id. */
   userIds: ReadonlySet<string>;
+  /** MUT-2722: the names of the businesses, only with TEAM_NAMES. Never a personal profile's. */
+  names?: ReadonlyMap<string, string>;
   /** When each membership began, keyed `${organizationId}:${userId}`. */
   memberSince: ReadonlyMap<string, Date>;
 }
@@ -46,6 +48,10 @@ export interface TeamReconcileSummary {
   ownerChanged: number;
   /** Of `ownerChanged`: the same owner, who linked their Barmajiyat account after the last copy. */
   ownerLinked: number;
+  /** Businesses whose name was sent to the team (dry run: would be). Not part of `drift`. */
+  renamed: number;
+  /** Businesses whose name could not be sent. */
+  nameStuck: number;
 }
 
 export const knowledgeOf = (s: Pick<TeamSnapshot, 'teams' | 'userIds' | 'uids'>): ReconcileKnowledge => ({ teams: s.teams, userIds: s.userIds, linkedUids: new Set(s.uids.values()) });
@@ -63,14 +69,14 @@ export interface TeamReconciler {
 
 export function createTeamReconciler(deps: {
   load: () => Promise<TeamSnapshot>;
-  client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember' | 'changeOwner'>;
+  client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember' | 'changeOwner' | 'rename'>;
   teams: Pick<BusinessTeamRepository, 'record'>;
   now: () => Date;
 }): TeamReconciler {
   return {
     async run(dryRun) {
       const snapshot = await deps.load();
-      const plan = planBackfill(snapshot.census, snapshot.uids, deps.now());
+      const plan = planBackfill(snapshot.census, snapshot.uids, deps.now(), snapshot.names);
       // The plan's member ids are the uid once claimed, else the MTB3A user id: date each by the same key.
       const startedAt = new Map<string, Date>();
       for (const m of snapshot.census.memberships) {
@@ -105,6 +111,8 @@ export function createTeamReconciler(deps: {
         ownerMoved: report.ownerMoved.length,
         ownerChanged: report.ownerStuck.length,
         ownerLinked: report.ownerStuck.filter((b) => b.linked).length,
+        renamed: report.renamed.length,
+        nameStuck: report.nameStuck.length,
       };
     },
   };

@@ -184,7 +184,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.644.0-mut2576
+  version: 1.645.0-mut2722
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -47359,6 +47359,12 @@ components:
         ownerLinked:
           type: integer
           description: "Of ownerChanged: the same owner, who linked their Barmajiyat account after the last copy."
+        renamed:
+          type: integer
+          description: Businesses whose name was sent to the team; in a dry run, would be. Not part of drift. 0 while TEAM_NAMES is off. Since 1.645.0-mut2722.
+        nameStuck:
+          type: integer
+          description: "Businesses whose name could not be sent: the team has another owner id, or the Team service failed for them. Since 1.645.0-mut2722."
       required:
         - dryRun
         - businesses
@@ -47374,6 +47380,8 @@ components:
         - ownerMoved
         - ownerChanged
         - ownerLinked
+        - renamed
+        - nameStuck
     BillingEngineJob:
       type: object
       properties:

@@ -5,7 +5,7 @@
  * The types below are written by hand and checked against the vendored YAML by `__tests__/team-contract.test.ts`.
  */
 /** The vendored contract this client is written against (`npm run team:check`). */
-export const TEAM_CONTRACT_VERSION = '0.16.0';
+export const TEAM_CONTRACT_VERSION = '0.24.0';
 
 export type TeamRole = 'ADMIN' | 'MEMBER';
 export type TeamMemberStatus = 'INVITED' | 'ACTIVE' | 'REMOVED';
@@ -76,9 +76,17 @@ export class TeamClient {
     return json as T;
   }
 
-  /** Idempotent: creates the MIRROR team or refreshes it; never deletes a person the list omits. */
-  seed(orgId: string, ownerId: string, members: SeedMember[]): Promise<{ created: boolean; changed: boolean }> {
-    return this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}/seed`, { ownerId, members });
+  /** Idempotent: creates the MIRROR team or refreshes it; never deletes a person the list omits. `name`: MUT-2722. */
+  seed(orgId: string, ownerId: string, members: SeedMember[], name?: string): Promise<{ created: boolean; changed: boolean }> {
+    return this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}/seed`, { ownerId, members, ...(name === undefined ? {} : { name }) });
+  }
+
+  /**
+   * MUT-2722: gives a team its business's name. Only for a team that is there: the same call MAKES a missing one, as TEAM with
+   * nobody but its owner, and its members would then never be copied. 409 OWNER_MISMATCH when the owner is another id.
+   */
+  rename(orgId: string, ownerId: string, name: string): Promise<{ created: boolean }> {
+    return this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}`, { ownerId, name });
   }
 
   mirrorMember(orgId: string, id: string, role: TeamRole, status: TeamMemberStatus): Promise<{ changed: boolean }> {
@@ -97,8 +105,11 @@ export class TeamClient {
     return this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}/source`, { source });
   }
 
-  /** The whole team, REMOVED rows included. null when the business has no team yet (404 ORG_NOT_FOUND only: a null is seeded). */
-  async state(orgId: string): Promise<{ ownerId: string; source: TeamSource; members: SeedMember[] } | null> {
+  /**
+   * The whole team, REMOVED rows included. null when the business has no team yet (404 ORG_NOT_FOUND only: a null is seeded).
+   * `name` is null when the team has none, and absent from a service before 0.21.0.
+   */
+  async state(orgId: string): Promise<{ ownerId: string; source: TeamSource; name?: string | null; members: SeedMember[] } | null> {
     try {
       return await this.call('GET', `/v1/orgs/${encodeURIComponent(orgId)}/state`);
     } catch (e) {
