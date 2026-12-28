@@ -202,7 +202,7 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
         201: { description: 'A profile was created', content: { 'application/json': { schema: ProvisionPartnerProfileResponseSchema } } },
         400: errorResponse('EMAIL_NOT_ACCEPTED: a disposable address can’t start an account'),
         401: errorResponse('SERVICE_UNAUTHORIZED; or UNAUTHENTICATED about the person’s token, details.reason TOKEN_INVALID, TOKEN_STALE (signed in to Barmajiyat over 10 minutes ago) or EMAIL_NOT_VERIFIED (someone new whose address Barmajiyat has not verified)'),
-        404: errorResponse('NOT_FOUND: `profileId` is not a business this person created; or the person is new and signup is closed'),
+        404: errorResponse('NOT_FOUND: `profileId` is not a business this person owns (see GET /partner/v1/{provider}/businesses); or the person is new and signup is closed'),
         409: errorResponse('ORGANIZATION_MISMATCH: details.reason DISCONNECTED (the operator reconnects it), TENANT_CONNECTED or PROFILE_CONNECTED (a pick that is connected elsewhere). CONFLICT: details.reason ACCOUNT_EXISTS (their address has an MTB3A account that is not connected yet), ACCOUNT_UNAVAILABLE (disabled or closing), OPERATOR_ONLY (this app’s picks are the operator’s)'),
         422: errorResponse('Validation failed; OWNER_REQUIRED (a new business with no person); FEATURE_OFF (businessIdentity while ONE_BUSINESS_IDENTITY is off); Business details’ refusals, details.field'),
         503: errorResponse('PARTNER_SERVICE_NOT_CONFIGURED; or SERVICE_UNAVAILABLE: the person’s token could not be checked, try again'),
@@ -293,7 +293,7 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
       tags: ['Partner apps'],
       summary: 'The businesses the person already has, to pick one from (MUT-2554)',
       description:
-        'The Business profiles the person created, oldest first, for the app’s "a business you already have" step; connect one with `profileId` on POST /partner/v1/{provider}/profiles. The person is proved by their Barmajiyat ID token (`Authorization: Bearer`). A business they only share, a firm they belong to and their Personal profile are left out. Makes nothing. Since 1.638.0-mut2554 (ADR-799).',
+        'The businesses the person is the owner of, oldest first: the Business profiles they created and, since 1.646.0-mut2723, a firm run through Malafat (or made by an operator or an app) that names them as its owner while they are a partner in it, for the app’s "a business you already have" step; connect one with `profileId` on POST /partner/v1/{provider}/profiles. The person is proved by their Barmajiyat ID token (`Authorization: Bearer`). A business they only share, a firm with another owner and their Personal profile are left out. Makes nothing. Since 1.638.0-mut2554 (ADR-799).',
       security: [{ serviceToken: [], identityToken: [] }],
       request: { params: ProviderParam },
       responses: {
@@ -313,7 +313,7 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
         const held = claims.emailVerified && claims.email !== null && (await store.users.findByEmail(normalizeEmail(claims.email))) !== null;
         return c.json({ account: held ? ('CONNECT_FIRST' as const) : ('NONE' as const), items: [] }, 200);
       }
-      const businesses = (await store.organizations.listOwnedBy(usable(user, now).id)).filter((o) => o.personalOwnerUserId === null && o.profileType === 'BUSINESS');
+      const businesses = await store.partnerProfiles.listConnectable(usable(user, now).id);
       const connections = new Map((await store.integrations.listByOrganizationsAndProvider(businesses.map((o) => o.id), provider)).map((i) => [i.organizationId, i]));
       const items = businesses.map((o) => {
         const connection = connections.get(o.id);

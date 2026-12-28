@@ -30,6 +30,12 @@ async function keepOpen(tx: Tx, userId: string, person: LockedPerson, exceptId: 
 
 const giveBusinessRole = (tx: Tx, userId: string, at: Date) => tx.user.updateMany({ where: { id: userId, businessAt: null }, data: { businessAt: at, updatedAt: at } });
 
+/** `mayConnect` in SQL: the Business they created, or a firm nobody created that names them as its owner while they are a partner. */
+const connectableBy = (userId: string) => ({
+  personalOwnerUserId: null,
+  OR: [{ ownerUserId: userId, profileType: 'BUSINESS' as const }, { ownerUserId: null, firmOwnerUserId: userId, memberships: { some: { userId, role: 'OWNER' as const } } }],
+});
+
 /** MUT-2554 (ADR-799): an app's business with its owner, on Postgres. */
 export function prismaPartnerProfiles(db: () => PrismaClient): PartnerProfileRepository {
   return {
@@ -51,11 +57,12 @@ export function prismaPartnerProfiles(db: () => PrismaClient): PartnerProfileRep
           return { kind: 'created' as const, organization, integration };
         }),
       ),
+    listConnectable: (userId) => db().organization.findMany({ where: connectableBy(userId), orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     connectOwned: (input) =>
       translate(() =>
         db().$transaction(async (tx) => {
           await lockOrganization(tx, input.organizationId);
-          const organization = await tx.organization.findFirst({ where: { id: input.organizationId, ownerUserId: input.ownerUserId, personalOwnerUserId: null, profileType: 'BUSINESS' }, select: { id: true } });
+          const organization = await tx.organization.findFirst({ where: { id: input.organizationId, ...connectableBy(input.ownerUserId) }, select: { id: true } });
           if (!organization) return { kind: 'not_found' as const };
           const existing = await tx.integration.findUnique({ where: { organizationId_provider: { organizationId: organization.id, provider: input.provider } } });
           if (existing) return { kind: 'taken' as const, integration: existing };

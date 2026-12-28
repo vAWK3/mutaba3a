@@ -1,3 +1,8 @@
+## 2026-12-28 - The main owner of a firm run through Malafat can connect it to another app (MUT-2723)
+- Why: Mthool will list every business a person owns, and MTB3A refused the ones Malafat runs, such as a law firm.
+- Changed: `GET /partner/v1/{provider}/businesses` and a `profileId` on `POST /partner/v1/{provider}/profiles` also accept a firm that names the person as its owner while they are a partner in it. Everybody else still gets a plain 404; Malafat's own connection stays the operator's. ADR-799 d6 amended. API 1.646.0-mut2723. No migration, no flag.
+- Files: server/src/{partner-profiles,routes/partner-provisioning}.ts, repositories/{prisma,memory}-partner-profiles.ts, their tests, the contract.
+
 ## 2026-12-28 - MTB3A sends each business's name to the Team service (MUT-2722)
 - Why: MTB3A's businesses have no name there, so Makhzan and Mthool can't list them for their owner (MAKH-91, MTHOOL-220).
 - Changed: with `TEAM_NAMES`, off by default, the 5-minute job and the first registration of a business send its name, and the job sends it again after a rename, for a MIRROR and a TEAM business. Never a personal profile's; never a team that is missing or has another owner id. The job's answer gains `renamed` and `nameStuck`. The Team contract is vendored at 0.24.0. API 1.645.0-mut2722. No migration.

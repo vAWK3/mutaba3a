@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { keepOpenChoice } from '../billing/business-cap.js';
 import { addressColumnsFor } from '../organization-address.js';
-import { assignRefusal, connectedAudit, keptOpenAudit, mayOwn, ownerAssignedAudit, provisionedAudit } from '../partner-profiles.js';
+import { assignRefusal, connectedAudit, keptOpenAudit, mayConnect, mayOwn, ownerAssignedAudit, provisionedAudit } from '../partner-profiles.js';
 import { UniqueViolation } from './memory.js';
 import type { AuditEventInput, IntegrationProvider, IntegrationRecord, MembershipRecord, Organization, PartnerProfileRepository, UserRecord } from './ports.js';
 
@@ -46,6 +46,7 @@ export function memoryPartnerProfiles(rows: PartnerProfileRows): PartnerProfileR
     const key = `${userId}:${organizationId}`;
     rows.memberships.set(key, { userId, organizationId, role: 'OWNER', createdAt: rows.memberships.get(key)?.createdAt ?? at });
   };
+  const connectable = (o: Organization, userId: string) => mayConnect(o, userId, rows.memberships.get(`${userId}:${o.id}`)?.role ?? null);
 
   return {
     provision: async (input) => {
@@ -64,9 +65,14 @@ export function memoryPartnerProfiles(rows: PartnerProfileRows): PartnerProfileR
       rows.audit(provisionedAudit(organization, integration.id, input), input.at);
       return { kind: 'created', organization: { ...organization }, integration: { ...integration } };
     },
+    listConnectable: async (userId) =>
+      [...rows.orgs.values()]
+        .filter((o) => connectable(o, userId))
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
+        .map((o) => ({ ...o })),
     connectOwned: async (input) => {
       const organization = rows.orgs.get(input.organizationId);
-      if (!organization || organization.ownerUserId !== input.ownerUserId || organization.personalOwnerUserId !== null || organization.profileType !== 'BUSINESS') return { kind: 'not_found' };
+      if (!organization || !connectable(organization, input.ownerUserId)) return { kind: 'not_found' };
       const existing = connectionOf(organization.id, input.provider);
       if (existing) return { kind: 'taken', integration: { ...existing } };
       assertTenantFree(input.provider, input.externalTenantId);

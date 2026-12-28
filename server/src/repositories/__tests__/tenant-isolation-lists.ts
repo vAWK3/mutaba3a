@@ -56,8 +56,8 @@ export const OPERATOR_ONLY: readonly Listed[] = [
     methods: ['barmajiyatIdentities.findByUid', 'barmajiyatIdentities.link', 'barmajiyatIdentities.unlink'],
   },
   {
-    reason: 'A partner app’s door and the operator’s script: `provision` makes the organization it writes, `connectOwned` and `assignOwner` name it in their input and check who owns it, `listOwnerless` is the operator’s list.',
-    methods: ['partnerProfiles.provision', 'partnerProfiles.connectOwned', 'partnerProfiles.assignOwner', 'partnerProfiles.listOwnerless'],
+    reason: 'A partner app’s door and the operator’s script: `provision` makes the organization it writes, `connectOwned` and `assignOwner` name it in their input and check who owns it, `listConnectable` is one person’s own businesses, `listOwnerless` is the operator’s list.',
+    methods: ['partnerProfiles.provision', 'partnerProfiles.connectOwned', 'partnerProfiles.listConnectable', 'partnerProfiles.assignOwner', 'partnerProfiles.listOwnerless'],
   },
   {
     reason: 'The malware scan worker: a queue across organizations, by file id.',
