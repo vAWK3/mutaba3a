@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.650.0-connect-app
+  version: 1.650.0-mut2237
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -52627,7 +52627,7 @@ components:
                 - SONDOK
                 - DOCS
                 - null
-              description: Which partner app this is, from MTB3A’s own registration; null for any app that registered itself, whatever its name. The only field a logo may be chosen from. Since 1.650.0-connect-app.
+              description: Which partner app this is, from MTB3A’s own registration; null for any app that registered itself, whatever its name. The only field a logo may be chosen from. Since 1.650.0-mut2237.
             trust:
               type: string
               enum:

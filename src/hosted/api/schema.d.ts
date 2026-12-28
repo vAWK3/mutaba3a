@@ -116433,7 +116433,7 @@ export interface components {
                  */
                 kind: "DCR" | "CIMD" | "CONFIDENTIAL";
                 /**
-                 * @description Which partner app this is, from MTB3A’s own registration; null for any app that registered itself, whatever its name. The only field a logo may be chosen from. Since 1.650.0-connect-app.
+                 * @description Which partner app this is, from MTB3A’s own registration; null for any app that registered itself, whatever its name. The only field a logo may be chosen from. Since 1.650.0-mut2237.
                  * @enum {string|null}
                  */
                 partner: "MALAFAT" | "MTHOOL" | "SONDOK" | "DOCS" | null;
