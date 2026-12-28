@@ -1,4 +1,8 @@
 {
+  "0.26.1": {
+    "en": ["Improvements and fixes."],
+    "ar": ["تحسينات وإصلاحات."]
+  },
   "0.26.0": {
     "en": [
       "Law offices on Malafat: matters have their own page, apart from Projects.",
