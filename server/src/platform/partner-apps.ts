@@ -51,7 +51,8 @@ export const PARTNER_APPS: Readonly<Record<IntegrationProvider, PartnerApp>> = {
     capabilities: new Set<PartnerCapability>(['member_sync', 'step_up', 'brand_pack']),
     catalogNamespace: 'legal',
     scopes: { required: MALAFAT_REQUIRED_SCOPES, optional: MALAFAT_OPTIONAL_SCOPES },
-    grants: { apiKey: MALAFAT_KEY, service: MALAFAT_KEY, delegated: PERSON, device: [] },
+    // MUT-2506: the service token alone also reads a connected business's Money setup, the bank account's last 4 only.
+    grants: { apiKey: MALAFAT_KEY, service: [...MALAFAT_KEY, 'money:read'], delegated: PERSON, device: [] },
     behindFlag: false,
   },
   MTHOOL: {
@@ -61,7 +62,7 @@ export const PARTNER_APPS: Readonly<Record<IntegrationProvider, PartnerApp>> = {
     catalogNamespace: 'hr',
     scopes: { required: MTHOOL_REQUIRED_SCOPES, optional: MTHOOL_OPTIONAL_SCOPES },
     // MUT-2431: only its service token files months of hours.
-    grants: { apiKey: MTHOOL_KEY, service: [...MTHOOL_KEY, 'payroll:file'], delegated: PERSON, device: [] },
+    grants: { apiKey: MTHOOL_KEY, service: [...MTHOOL_KEY, 'payroll:file', 'money:read'], delegated: PERSON, device: [] },
     behindFlag: false,
   },
   SONDOK: {

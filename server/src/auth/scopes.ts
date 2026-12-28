@@ -67,8 +67,14 @@ export type DeviceOnlyScope = (typeof DEVICE_ONLY_SCOPES)[number];
  */
 export const SERVICE_ONLY_SCOPES = ['payroll:file'] as const;
 export type ServiceOnlyScope = (typeof SERVICE_ONLY_SCOPES)[number];
+/**
+ * MUT-2505 / MUT-2506: the business setup's own permissions (platform/setup). Not in SCOPES, so no key is ever issued
+ * one. A connected app holds only what `grants` gives its service token.
+ */
+export const SETUP_ONLY_SCOPES = ['money:read', 'money:write', 'money:bank_details', 'papers:read', 'people:id_number', 'business:owner_id'] as const;
+export type SetupOnlyScope = (typeof SETUP_ONLY_SCOPES)[number];
 /** Anything a partner app's credential may hold. */
-export type PartnerScope = KeyScope | DeviceOnlyScope | ServiceOnlyScope;
+export type PartnerScope = KeyScope | DeviceOnlyScope | ServiceOnlyScope | SetupOnlyScope;
 
 /** Anything requireScope can demand. */
 export type Scope = KeyScope | SessionOnlyScope;

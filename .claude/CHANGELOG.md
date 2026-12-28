@@ -1,3 +1,8 @@
+## 2026-12-28 - The contract of the shared business setup page (MUT-2505, step 1 of 2)
+- Why: Barmajiyat's business page (BAR-136) and Malafat (MAL-1766) build against these routes before MTB3A answers them.
+- Changed: 19 paths under `/partner/v1/{provider}/profiles/{profileId}/setup`, the rights table, the confirmation rule and `money:read` for Malafat and Mthool. Every route answers 404: `BUSINESS_SETUP` is off and nothing is read or written yet. API 1.647.0-mut2505. No migration.
+- Files: server/src/platform/setup/, app.ts, auth/scopes.ts, platform/partner-apps.ts, config.ts, index.ts.
+
 ## 2026-12-28 - Four gaps in document requests closed before Makhzan is switched on (MUT-2700)
 - Why: a review of the release found that a member who may only read could change the office's saved lists, and three smaller gaps. Nobody met them: production has no Makhzan setting.
 - Changed: saving, changing or deleting a list takes an owner of the office or a member who may write to at least one client on their desk (403 ACCOUNTANT_READ_ONLY). The lists and the batch check answer 409 REQUESTS_OFF without `docs.requests`. A signature request's id is made apart from a document request's, so a key freed by a call that died never answers one with the other. A batch step that runs again writes each audit row once. API 1.646.0-mut2700. No migration.

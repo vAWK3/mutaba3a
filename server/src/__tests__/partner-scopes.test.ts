@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEVICE_ONLY_SCOPES, isKeyScope, MALAFAT_OPTIONAL_SCOPES, MALAFAT_REQUIRED_SCOPES, SCOPES, SERVICE_ONLY_SCOPES, SESSION_ONLY_SCOPES } from '../auth/scopes.js';
+import { DEVICE_ONLY_SCOPES, isKeyScope, MALAFAT_OPTIONAL_SCOPES, MALAFAT_REQUIRED_SCOPES, SCOPES, SERVICE_ONLY_SCOPES, SETUP_ONLY_SCOPES, SESSION_ONLY_SCOPES } from '../auth/scopes.js';
 import { allowedScopes, CREDENTIAL_KINDS, hasCapability, INTEGRATION_PROVIDERS, PARTNER_APPS, partnerScopeTable } from '../platform/partner-apps.js';
 import { authorizeDelegated, connectDelegated, delegatedHarness, lawyer, malafatFirm, refreshDelegated } from './helpers/delegated.js';
 import { ADMIN, harness, json, read, type Harness } from './helpers/operator-harness.js';
@@ -12,8 +12,8 @@ describe('the scope table', () => {
     const malafat = [...MALAFAT_REQUIRED_SCOPES, ...MALAFAT_OPTIONAL_SCOPES, 'entitlements:read', 'entitlements:grant', 'ledger:read', 'ledger:post'];
     const person = ['business:read', 'business:write', 'entitlements:read'];
     expect(partnerScopeTable()).toEqual({
-      MALAFAT: { apiKey: malafat, service: malafat, delegated: person, device: [] },
-      MTHOOL: { apiKey: keyOf('MTHOOL'), service: [...keyOf('MTHOOL'), 'payroll:file'], delegated: person, device: [] },
+      MALAFAT: { apiKey: malafat, service: [...malafat, 'money:read'], delegated: person, device: [] },
+      MTHOOL: { apiKey: keyOf('MTHOOL'), service: [...keyOf('MTHOOL'), 'payroll:file', 'money:read'], delegated: person, device: [] },
       SONDOK: { apiKey: keyOf('SONDOK'), service: keyOf('SONDOK'), delegated: person, device: ['issuing:device', 'entitlements:read', 'ledger:post'] },
       // MUT-1843 (ADR-755): Makhzan asks what a business has, and nothing else.
       DOCS: { apiKey: [], service: ['entitlements:read'], delegated: [], device: [] },
@@ -27,8 +27,10 @@ describe('the scope table', () => {
         if (kind !== 'device') for (const s of DEVICE_ONLY_SCOPES) expect(held).not.toContain(s);
         // MUT-2431: nor a service token's off the token.
         if (kind !== 'service') for (const s of SERVICE_ONLY_SCOPES) expect(held).not.toContain(s);
+        // MUT-2505: the setup's own permissions are a service token's too.
+        if (kind !== 'service') for (const s of SETUP_ONLY_SCOPES) expect(held).not.toContain(s);
         for (const s of SESSION_ONLY_SCOPES) expect(held).not.toContain(s);
-        for (const s of held) expect(isKeyScope(s) || ([...DEVICE_ONLY_SCOPES, ...SERVICE_ONLY_SCOPES] as readonly string[]).includes(s)).toBe(true);
+        for (const s of held) expect(isKeyScope(s) || ([...DEVICE_ONLY_SCOPES, ...SERVICE_ONLY_SCOPES, ...SETUP_ONLY_SCOPES] as readonly string[]).includes(s)).toBe(true);
       }
       expect(PARTNER_APPS[app].grants.device.length > 0).toBe(hasCapability(app, 'devices'));
       expect(PARTNER_APPS[app].grants.delegated).not.toContain('ledger:read');

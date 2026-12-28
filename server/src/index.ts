@@ -656,6 +656,8 @@ const app = createApp({
       })
     : null,
   identityVerifier: config.IDENTITY_PROJECT_ID ? createIdentityVerifier({ projectId: config.IDENTITY_PROJECT_ID }) : null,
+  // MUT-2505 / MUT-2506: the business setup, for the setup page and connected apps.
+  businessSetup: config.BUSINESS_SETUP ? { pageToken: config.SETUP_SERVICE_TOKEN ?? null, verifier: config.IDENTITY_PROJECT_ID ? createIdentityVerifier({ projectId: config.IDENTITY_PROJECT_ID }) : null, team: teamChecker } : null,
   malafatSignIn: config.MALAFAT_SIGN_IN ? { originTemplate: config.MALAFAT_ORIGIN_TEMPLATE, clientId: config.MALAFAT_SIGN_IN_CLIENT_ID } : null,
   accountantsPerProfileMax: config.ACCOUNTANTS_PER_PROFILE_MAX,
   shareLinks: config.SHARE_LINKS,

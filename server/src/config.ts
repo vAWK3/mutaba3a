@@ -601,6 +601,8 @@ const envSchema = z.object({
   ACCOUNTING_EXPORT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-1750 (ADR-518): apps that joined after Malafat and Mthool (Sondok) may be connected. Off: 404 wherever one is named. */
   PARTNER_APPS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2505 / MUT-2506: the business setup routes (/partner/v1/{provider}/profiles/{profileId}/setup…). Off: 404. */
+  BUSINESS_SETUP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-1783 (ADR-519 d7): the partner outbox is sent to the apps' registered addresses, every minute. Off: nothing is registered or sent; the feed keeps every event. */
   PARTNER_WEBHOOKS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-1751 (ADR-519): GET /v1/entitlements, and the partner read's version and items. Off: 404, and the partner read answers as before it. */
@@ -1162,6 +1164,8 @@ const envSchema = z.object({
   SONDOK_SERVICE_TOKEN: secret('SONDOK_SERVICE_TOKEN').optional(),
   /** MUT-1843 (ADR-755): Makhzan's backend reads /partner/v1/DOCS/entitlements with this as X-Service-Token. Secret Manager. Unset = 503 (404 while PARTNER_APPS is off). */
   DOCS_SERVICE_TOKEN: secret('DOCS_SERVICE_TOKEN').optional(),
+  /** MUT-2505: the business setup page's backend calls the setup routes with this as X-Service-Token, beside the person's token. Secret Manager. Unset = those calls answer 503. */
+  SETUP_SERVICE_TOKEN: secret('SETUP_SERVICE_TOKEN').optional(),
   /**
    * MUT-434 (D19): the secret an agent's renewed tokens are derived under, so a retried refresh gets the same pair.
    * Secret Manager. Needs PORTAL_ORIGIN (the issuer). Unset = the OAuth endpoints and /mcp answer 503. Rotating it
