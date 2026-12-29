@@ -75,9 +75,10 @@ test('Subscribe to Solo in shekels from Israel on Starter, pay with a test card,
     await expect(form.getByRole('radio', { name: /^Solo/ })).toBeChecked();
     return form;
   });
-  await step('Give an Israeli address: Solo reads ₪39.00 + VAT a month', async () => {
+  // MUT-2740: this server has BILLING_TAX_JURISDICTIONS unset, as production does.
+  await step('Give an Israeli address: Solo reads ₪39.00 a month', async () => {
     await fillAddress(plans, 'Israel', 'Az-Zahra St. 18', 'Jerusalem', '9100000');
-    await expect(plans.getByRole('radio', { name: /^Solo · ₪39\.00 \+ VAT a month/ })).toBeChecked();
+    await expect(plans.getByRole('radio', { name: /^Solo · ₪39\.00 a month/ })).toBeChecked();
     await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeEnabled();
   });
   await step('Continue to Stripe’s payment page', async () => {
@@ -86,10 +87,10 @@ test('Subscribe to Solo in shekels from Israel on Starter, pay with a test card,
     await expect(page.getByText(/39\.00/).first()).toBeVisible();
   });
   // Payment goes through Stripe's API below (its page blocks automated payment, TD-201), so the page is read, not typed in
-  await step('Stripe’s page sells MTB3A Solo at ₪39.00 a month, VAT added for Israel', async () => {
+  await step('Stripe’s page sells MTB3A Solo at ₪39.00 a month, with no 18% VAT', async () => {
     await expect(page.getByText(/MTB3A Solo/).first()).toBeVisible();
     await expect(page.getByText('₪39.00').first()).toBeVisible();
-    await expect(page.getByText(/VAT/).first()).toBeVisible();
+    await expect(page.getByText(/18%|46\.02/)).toHaveCount(0);
   });
   await step('Pay (through Stripe’s API: its page blocks automated payment, TD-201)', async () => {
     await payCheckoutByApi(page, person, 'solo_list_monthly_ils');

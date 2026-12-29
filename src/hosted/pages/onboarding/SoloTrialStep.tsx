@@ -7,7 +7,7 @@ import { api } from '../../api/client';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { LanguageControl, Wordmark } from '../../components/Brand';
 import { BillingAddressFields } from '../../components/BillingPlanPicker';
-import { addressOf, draftOf, EMPTY_ADDRESS, monthlyPriceOf, savedAddressOf, type AddressDraft } from '../../data/billingPlans';
+import { addressOf, draftOf, EMPTY_ADDRESS, monthlyPriceOf, savedAddressOf, vatRateOf, type AddressDraft } from '../../data/billingPlans';
 import { billingQuery, useStartCheckout } from '../../data/billingQueries';
 import { formatDay } from '../../format/dates';
 import { ME_KEY } from '../../session/me';
@@ -57,7 +57,8 @@ export function SoloTrialStep() {
     ['hosted.onboarding.trial.scans', '12', '100'],
     ['hosted.onboarding.trial.taxAuthority', '—', '✓'],
   ];
-  const price = solo ? monthlyPriceOf(solo, asking ? address.country : null, language, t) : null;
+  const country = asking ? address.country : null;
+  const price = solo ? monthlyPriceOf(solo, country, vatRateOf(billing.data, country), language, t) : null;
   const terms = (
     <p className="hp-starter-fine">
       {t('hosted.onboarding.trial.card', { date: formatDay(firstCharge, language) })}

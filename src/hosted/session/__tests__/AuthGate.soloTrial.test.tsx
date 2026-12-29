@@ -83,6 +83,7 @@ describe('the Solo trial step at sign-in (MUT-731)', () => {
           currentPlan: 'starter',
           plans: [{ plan: 'solo', catalog: { ILS: { month: 3900, year: 39000 }, USD: { month: 1200, year: 12000 } }, limits: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100 } }],
           billingAddress: null,
+          vatRates: [{ country: 'IL', percent: 18 }],
         }),
       'POST /v1/billing/checkout-session': () => ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_trial' }),
     });

@@ -1306,7 +1306,7 @@ function SubscribeBody({ billing, title, form, onBack }: { billing: BillingOverv
       {form.plan ? (
         <>
           {/* MUT-702 Part B (wireframes v3): the plan, then the billing address; its country sets the currency and VAT. */}
-          <PlanRow idPrefix={ids} plans={form.plans} value={form.plan.plan} country={form.address.country} onChange={form.setPlan} offerNote={(p) => offerLine(billing, p, interval, form.address.country)} />
+          <PlanRow idPrefix={ids} plans={form.plans} value={form.plan.plan} country={form.address.country} vatRate={vatRateOf(billing, form.address.country)} onChange={form.setPlan} offerNote={(p) => offerLine(billing, p, interval, form.address.country)} />
           <BillingAddressFields idPrefix={ids} draft={form.address} onChange={form.setAddress} />
         </>
       ) : (
@@ -1359,7 +1359,7 @@ function SubscribeBody({ billing, title, form, onBack }: { billing: BillingOverv
         </div>
       ) : form.plan && pair && currency && !applied ? (
         // MUT-750 slice A (wireframe mut-750a A): the price, VAT and total under the address that decides them.
-        <PriceLinesCard lines={priceLinesOf(pair[interval], form.address.country, vatRateOf(billing))} currency={currency} interval={interval} />
+        <PriceLinesCard lines={priceLinesOf(pair[interval], form.address.country, vatRateOf(billing, form.address.country))} currency={currency} interval={interval} />
       ) : (
         pair &&
         currency && (
@@ -1376,7 +1376,7 @@ function SubscribeBody({ billing, title, form, onBack }: { billing: BillingOverv
                 <>
                   <Amount minor={pair[interval]} currency={currency} language={language} />{' '}
                   {form.plan
-                    ? `${t(interval === 'month' ? 'hosted.billing.plans.aMonth' : 'hosted.billing.plans.aYear')}${country === 'IL' ? ` ${t('hosted.billing.plans.plusVat')}` : ''}`
+                    ? `${t(interval === 'month' ? 'hosted.billing.plans.aMonth' : 'hosted.billing.plans.aYear')}${vatRateOf(billing, country || null) ? ` ${t('hosted.billing.plans.plusVat')}` : ''}`
                     : t(interval === 'month' ? 'hosted.billing.subscribe.perMonth' : 'hosted.billing.subscribe.perYear')}
                 </>
               )}
