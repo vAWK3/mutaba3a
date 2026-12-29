@@ -23,7 +23,11 @@ async function world(options: { on?: boolean; confirm?: boolean; issuer?: Record
   const owner = await person(h);
   await h.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN });
   const id = await businessOf(h, owner, 'Olive');
-  if (options.confirm !== false) expect((await h.app.request(`/v1/profiles/${id}/billing-details`, json(BILLING, owner.auth, 'PUT'))).status).toBe(200);
+  // With the switch off the door refuses this country, so the address is one confirmed while it was on.
+  if (options.confirm !== false && options.on === false) {
+    const { line1, ...details } = BILLING;
+    await h.store.billingDetails.save({ organizationId: id, details: { ...details, addressLine1: line1 }, expectedVersion: 0, userId: owner.userId, at: h.now() });
+  } else if (options.confirm !== false) expect((await h.app.request(`/v1/profiles/${id}/billing-details`, json(BILLING, owner.auth, 'PUT'))).status).toBe(200);
   // The portal: no x-app-platform.
   const on = Object.fromEntries(Object.entries(owner.on(id)).filter(([name]) => !name.startsWith('x-app-')));
   const saved = await h.app.request('/v1/issuer', json({ ...ISSUER, country: 'GB', ...options.issuer }, on, 'PUT'));
