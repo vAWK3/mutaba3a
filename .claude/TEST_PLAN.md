@@ -1,3 +1,11 @@
+## MUT-2740 (2026-12-29): the tax on our own prices, per country (ADR-809)
+- `billing/jurisdictions/__tests__/index.test.ts`, `__tests__/config.test.ts`: which countries are live; a bad code or a country with no layer refuses the boot. `jurisdictions/__tests__/boundary.test.ts`: core files import only the door.
+- `billing/__tests__/checkout.test.ts`, `__tests__/billing-plan-checkout.test.ts`: off (shekels, no rate, missing prices still refuse), on (18%), and a made-up country `ZZ` at 7.5% that exists only in tests.
+- `billing/stripe/__tests__/retax.test.ts`: moves with the tax on and off; a switch re-taxes nobody whose address stays. `billing/engine/__tests__/{service,stripe-collector}.test.ts`: the engine's tax off, on, `ZZ`, and a charge written before a switch.
+- `scripts/__tests__/billing-tax-check.test.ts`: what is missing, on a fake Stripe that asserts only GETs.
+- Portal: `data/__tests__/billingPlans.vat.test.ts`, `BillingDrawer.plans.test.tsx`. Recorded flow `portal.plans.no-vat-while-off` written, not recorded.
+- Not covered: Stripe's own answer for Israel with no registration (sandbox check, `docs/operations/billing-tax.md`).
+
 ## MUT-2420 (2026-12-29): the portal outside Israel, and the billing address (ADR-785)
 - `data/__tests__/{ownTax,countryGates}.test.ts`: a typed rate, the totals per rate; payroll, Collections, the bank list, the Tax Authority step and the allocation check for Israel, the United Kingdom, an unconfirmed business and a server that says nothing.
 - `components/__tests__/{BillingAddress,IssueOwnTax}.test.tsx`, `pages/invoicing/__tests__/CoreDetailsStep.test.tsx`: confirming, the locked country, a refused save, adding a business in and outside Israel, the setup's tax, a line at 0%, no Israeli wording.

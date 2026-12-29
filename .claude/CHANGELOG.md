@@ -1,3 +1,13 @@
+## 2026-12-29 - The tax on our own prices is a setting per country, and it is off (MUT-2740)
+- Why: Barmajiyat Ltd is not registered for Israeli VAT, so billing must not add 18%, and must be able to again with a setting (ADR-809).
+- Changed: `BILLING_TAX_JURISDICTIONS` (empty by default) names the countries whose tax checkout, address changes and the billing engine add. With it empty, an Israeli address is sold in shekels at the price alone and no longer needs the Stripe rate. Israel's 18% is the first layer, `server/src/billing/jurisdictions/il/`.
+- An unknown code or a country without a layer stops the server from starting. Checkout subscriptions keep the tax they were sold with.
+- The portal writes "+ VAT" and the VAT line only for a country in `vatRates` (new on `GET /v1/billing`; `vatRate` stays).
+- New: `npm run billing:tax-check -- IL` (read only), `docs/operations/billing-tax.md`.
+- The VAT on customers' own invoices is unchanged.
+- API 1.658.0-mut2740, no migration.
+- Files: server/src/{billing,routes,scripts}/, server/src/{app,config,index,schemas}.ts, server/infrastructure/terraform/, src/hosted/{components,data,pages}/.
+
 ## 2026-12-29 - The portal's screens for a business outside Israel, switched off (MUT-2420)
 - Why: core issuing (MUT-2419) had no screens, and the portal showed Israel's screens to every business (ADR-785).
 - Changed, with `CORE_INVOICING` on: adding a business asks for its billing address first (New profile and signup), with no country chosen beforehand. Invoicing setup asks for no country or business type, and takes the business's own tax name and rate. A line may change the rate; the totals show one row per rate.

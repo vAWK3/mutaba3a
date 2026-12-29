@@ -7896,7 +7896,7 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 ## ADR-286: Barmajiyat Ltd Owns the IP and Sells the Subscription; Narabnd Studio Ltd Is the Registered Software House and Signer (MUT-700; amends ADR-265 and the billing ADR-160's VAT wording)
 
-**Status:** Partly superseded — d1 Narabnd roles (software house, API organization, signer), d4 signer and d5 licence by ADR-605 (Basel personally registers as the software house and signs issued PDFs; Barmajiyat Ltd stays the owner and seller; Narabnd has no role; Basel 2026-12-08, ruling 2026-12-15). Barmajiyat owns the IP and sells on Stripe, d2 VAT and d3 tax documents stand (built on by ADR-288 and ADR-290). (Cleanup 2026-12-15.) Original: Proposed (Basel's decisions, 2026-11-26; accept after the accountant and the lawyer confirm the open points). Supersedes the 2026-11-22 wording of MUT-700, which had Narabnd as owner and seller and proposed a new payment provider. Draft: `.claude/designs/entity-structure-adr.md`.
+**Status:** Partly superseded — d2 (18% for every Israeli address) by ADR-809: only while the country's tax is switched on (MUT-2740, 2026-12-29); d1 Narabnd roles (software house, API organization, signer), d4 signer and d5 licence by ADR-605 (Basel personally registers as the software house and signs issued PDFs; Barmajiyat Ltd stays the owner and seller; Narabnd has no role; Basel 2026-12-08, ruling 2026-12-15). Barmajiyat owns the IP and sells on Stripe, d2 VAT and d3 tax documents stand (built on by ADR-288 and ADR-290). (Cleanup 2026-12-15.) Original: Proposed (Basel's decisions, 2026-11-26; accept after the accountant and the lawyer confirm the open points). Supersedes the 2026-11-22 wording of MUT-700, which had Narabnd as owner and seller and proposed a new payment provider. Draft: `.claude/designs/entity-structure-adr.md`.
 
 **Context:**
 - Two companies, each 100% Basel's: **Barmajiyat Ltd** (UK) and **Narabnd Studio Ltd** (Israel, ח.פ. 517108775).
@@ -7973,7 +7973,7 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 ## ADR-288: Plans Are Bought Through a Provider-Neutral Port (Stripe, Sold by Barmajiyat); the Billing Address Is Asked Only When Paying and Its Country Sets the Currency and VAT (MUT-702 Part B)
 
-**Status:** Partly superseded — d1 (one port, one adapter) and d4 (the person's billing address sets currency and tax) by ADR-786 for the billing engine (2026-12-25: three roles and a jurisdiction table; Stripe is the default). The person-level checkout here stays as built until per-business bills replace it. Accepted (2026-11-26; Basel's decisions on MUT-702 comment 13558, wireframes v3 approved with Q1, Q5, Q6 yes). Builds on ADR-275 (the plans), ADR-284/285 (Starter, the Solo trial) and ADR-286 (Barmajiyat sells; Israeli VAT added for Israeli addresses, as one configuration value, not through Stripe Tax).
+**Status:** Partly superseded — d4 (the VAT percent lives in `billing-countries.json`, always added) by ADR-809 (MUT-2740, 2026-12-29); d1 (one port, one adapter) and d4 (the person's billing address sets currency and tax) by ADR-786 for the billing engine (2026-12-25: three roles and a jurisdiction table; Stripe is the default). The person-level checkout here stays as built until per-business bills replace it. Accepted (2026-11-26; Basel's decisions on MUT-702 comment 13558, wireframes v3 approved with Q1, Q5, Q6 yes). Builds on ADR-275 (the plans), ADR-284/285 (Starter, the Solo trial) and ADR-286 (Barmajiyat sells; Israeli VAT added for Israeli addresses, as one configuration value, not through Stripe Tax).
 
 **Context:** Only the legacy Freelancer price could be bought. Starter (MUT-731) can't go on until Solo, Business and Firm can, and the Solo trial needs a Checkout with a trial. Basel: Barmajiyat on Stripe bills every subscription, Israel included; Israeli residents pay 18% VAT on top; no separate country step: the country is the billing address's, asked only when paying. Stripe Tax refuses an Israel registration (`country_options[il]` is unknown to its API, checked in the sandbox).
 
@@ -8008,7 +8008,7 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 ## ADR-290: The Israeli VAT Follows the Item Through Every Change and the Address Through Every Move (MUT-750 slice A; amends ADR-288 decision 4)
 
-**Status:** Accepted (2026-11-27; Basel approved the MUT-750 plan with every default answer).
+**Status:** Partly superseded — d1 and d3 by ADR-809 (one rule for any country with a live layer; MUT-2740, 2026-12-29). Accepted (2026-11-27; Basel approved the MUT-750 plan with every default answer).
 
 **Context:** ADR-288 puts a fixed Stripe tax rate on an Israeli plan's item at Checkout and says the tax follows a new address. With a fixed rate that is only true if something moves it, and an item update that changes the price must not lose it.
 
@@ -13746,7 +13746,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 ## ADR-786: Billing has three roles (sold-to, bill-to, payer), and a jurisdiction table names the payment provider, the seller and the invoice issuer, with Stripe as the default (BAR-216, MUT-2640, epics MUT-2183 and MUT-1748; overrides ADR-288 d1 and d4 and ADR-604 d1 in part; amends ADR-784; records the 2026-12-18 Israeli billing decision), 2026-12-25
 
-**Status:** Accepted (Basel, 2026-12-25; the same answers as ADR-785). Not built.
+**Status:** Accepted (Basel, 2026-12-25; the same answers as ADR-785). Not built. Amended by ADR-809 (2026-12-29): d4's 18% for `IL` is added only while the server's setting switches it on.
 
 **Context.** Every payment goes to Stripe, Israel included. `BillingProvider` (ADR-288 d1) has one adapter and covers checkout only; the country of the person's billing address sets ILS or USD and our fixed Israeli VAT (ADR-288 d4, ADR-290). On 2026-12-18 Basel decided that Israeli subscribers get a tax invoice issued by MTB3A and are collected by an Israeli gateway (epic MUT-2183); that was never recorded here. Barmajiyat now bills each organization from a billing account its owner chooses (BAR-123, platform D-6). The engine is built and off (ADR-784, MUT-2571): it keeps one bill-to address on the billing account (`billTo`), names Stripe in its records (`stripeCustomerId`, `stripeInvoiceId`) and has one seller. Basel's rule of 2026-12-25: a payment provider is enabled per jurisdiction; with none, Stripe; a local one where a jurisdiction obliges us.
 
@@ -14061,3 +14061,26 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 10. **The logo is set here too** (MUT-2731, Basel, 2026-12-29): the raw file, through the one logo upload, with no confirmation, as MTB3A's own screen asks none. Its version is the stored upload's id. The signature and the stamp stay view only.
 
 **Consequences.** Mthool has to send its HR managers before they can use the page. The flag stays off until Barmajiyat's side of the page is live. A member of an operator-made firm who does not own it reads it as a bookkeeper does.
+
+## ADR-809: The tax on our own price is a layer per country, off until a setting switches it on (MUT-2740; amends ADR-286 d2, ADR-288 d4, ADR-290 d1 and d3, ADR-786 d4), 2026-12-29
+
+**Status:** Accepted (Basel, 2026-12-29). Built, off. Number re-checked at merge.
+
+**Context.** Israel's 18% was written into checkout, address changes and the billing engine, and always added. Barmajiyat Ltd is not registered for Israeli VAT, so it must stop, be ready to come back with a setting, and leave room for other countries.
+
+**Override log.**
+- **ADR-286 d2, ADR-288 d4, ADR-786 d4 (platform D-31):** 18% is added for an Israeli address only while `IL` is switched on. The percent moves from `billing-countries.json` to the layer.
+- **ADR-290 d1:** "Israel with no rate is not sold" holds only while Israel is on. Off, Israel is sold in ILS with Stripe Tax, like any other country without a layer.
+- **ADR-290 d3:** a move is re-taxed when the old country has a layer or the new one's tax is on, not only across Israel's border.
+- **Terms 2026-12-24** still say 18% is added for Israel. Published terms are not edited; new wording is Basel's.
+
+**Decision.**
+1. `billing/jurisdictions/<cc>/` holds a country's tax as data: country, percent, name, how the provider's rate is found. It can become the tax part of a jurisdiction-table row (BAR-219). It has no provider or seller field.
+2. `billingTaxes(codes)` is the one answer to "which countries' taxes are live". `index.ts` calls it with `BILLING_TAX_JURISDICTIONS` and passes the result on; nothing else reads the setting. An operator page (MUT-2741) or the table replaces that one call.
+3. Empty is the default. An unknown code, or a country without a layer, refuses the boot.
+4. A subscription sold through Checkout keeps the tax on its item when the setting changes. Only a move of country changes it, and leaving a country takes its rate off even when its tax is switched off.
+5. The billing engine keeps a charge's tax once written. It holds no tax per subscription, so later charges follow the setting.
+6. `GET /v1/billing` lists `vatRates`. `vatRate` stays for portals already open: Israel's rate, or null.
+7. `billing:tax-check` reads what is missing before a country is switched on, and changes nothing.
+
+**Consequences.** Decision 5 means an engine account in Israel gains the tax on its next charge after switch-on; `docs/operations/billing-tax.md` says to tell them first. Keeping the old tax there would need a tax field on the engine's subscriptions. That Stripe Tax adds nothing for Israel is assumed and is checked in the sandbox before the release.
