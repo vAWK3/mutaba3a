@@ -22,14 +22,14 @@ describe('createTaxFollowsAddress', () => {
     const plan = withPlan();
     const retax = createTaxFollowsAddress({ plan, taxes: IL_ON, taxRateId: async () => 'txr_il' });
     expect(await retax.retax({ subscriptionId: 'sub_1', country: 'IL' })).toBe('changed');
-    expect(plan.retaxes).toEqual([{ subscriptionId: 'sub_1', itemId: plan.plans.get('sub_1')!.itemId, country: 'IL', taxRates: ['txr_il'], automaticTax: false }]);
+    expect(plan.retaxes).toEqual([{ subscriptionId: 'sub_1', itemId: plan.plans.get('sub_1')!.itemId, country: 'IL', taxRates: ['txr_il'] }]);
   });
 
-  it('out of Israel: no rate, Stripe Tax on', async () => {
+  it('out of Israel: no rate, and no Stripe Tax', async () => {
     const plan = withPlan({ taxRateIds: ['txr_il'], automaticTax: false });
     const retax = createTaxFollowsAddress({ plan, taxes: IL_ON, taxRateId: async () => 'txr_il' });
     expect(await retax.retax({ subscriptionId: 'sub_1', country: 'JO' })).toBe('changed');
-    expect(plan.retaxes[0]).toMatchObject({ country: 'JO', taxRates: [], automaticTax: true });
+    expect(plan.retaxes[0]).toMatchObject({ country: 'JO', taxRates: [] });
   });
 
   it('an item that already matches is left alone', async () => {
@@ -46,10 +46,13 @@ describe('createTaxFollowsAddress', () => {
     expect(plan.retaxes).toEqual([]);
   });
 
-  it('MUT-2740: with Israel off, a move there keeps Stripe Tax and asks for no rate', async () => {
-    const plan = withPlan();
-    const retax = createTaxFollowsAddress({ plan, taxes: NO_BILLING_TAXES, taxRateId: async () => { throw new Error('asked'); } });
-    expect(await retax.retax({ subscriptionId: 'sub_1', country: 'IL' })).toBe('unchanged');
+  it('MUT-2740: with Israel off, a move there asks for no rate, and turns Stripe Tax off where it was on', async () => {
+    for (const [automaticTax, outcome] of [[false, 'unchanged'], [true, 'changed']] as const) {
+      const plan = withPlan({ automaticTax });
+      const retax = createTaxFollowsAddress({ plan, taxes: NO_BILLING_TAXES, taxRateId: async () => { throw new Error('asked'); } });
+      expect(await retax.retax({ subscriptionId: 'sub_1', country: 'IL' })).toBe(outcome);
+      expect(plan.plans.get('sub_1')).toMatchObject({ taxRateIds: [], automaticTax: false });
+    }
   });
 
   it('MUT-2740: with Israel off, leaving it still takes off a rate sold earlier', async () => {
@@ -57,14 +60,14 @@ describe('createTaxFollowsAddress', () => {
     const retax = createTaxFollowsAddress({ plan, taxes: NO_BILLING_TAXES, taxRateId: async () => null });
     expect(retax.concerns('IL', 'JO')).toBe(true);
     expect(await retax.retax({ subscriptionId: 'sub_1', country: 'JO' })).toBe('changed');
-    expect(plan.retaxes[0]).toMatchObject({ taxRates: [], automaticTax: true });
+    expect(plan.retaxes[0]).toMatchObject({ taxRates: [] });
   });
 
   it('MUT-2740: a move between two countries with layers swaps one rate for the other', async () => {
     const plan = withPlan({ taxRateIds: ['txr_IL'], automaticTax: false });
     const retax = createTaxFollowsAddress({ plan, taxes: BOTH_ON, taxRateId: async (layer) => `txr_${layer.country}` });
     expect(await retax.retax({ subscriptionId: 'sub_1', country: 'ZZ' })).toBe('changed');
-    expect(plan.retaxes[0]).toMatchObject({ country: 'ZZ', taxRates: ['txr_ZZ'], automaticTax: false });
+    expect(plan.retaxes[0]).toMatchObject({ country: 'ZZ', taxRates: ['txr_ZZ'] });
   });
 
   it.each([
@@ -150,7 +153,7 @@ describe('customer.updated re-taxes plan subscriptions when the address crosses 
     expect((await h.store.billing.getAccount('cus_1'))?.country).toBe('JO');
   });
 
-  it('the legacy Freelancer plan keeps Stripe Tax (plan Q2): never re-taxed', async () => {
+  it('the legacy Freelancer plan is never re-taxed by a move (plan Q2)', async () => {
     const r = recorder();
     const h = harness(r.retax);
     const userId = await subscribed(h, 'prod_F', 'IL');

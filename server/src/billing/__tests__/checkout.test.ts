@@ -159,7 +159,7 @@ describe('planCheckout parameters (MUT-362 §2.3)', () => {
       client_reference_id: USER,
       subscription_data: { metadata: { mutaba3a_user_id: USER } },
       customer_update: { address: 'auto', name: 'auto' },
-      automatic_tax: { enabled: true },
+      automatic_tax: { enabled: false },
       billing_address_collection: 'required',
       locale: 'auto',
       tax_id_collection: { enabled: true, required: 'never' },
@@ -432,9 +432,9 @@ describe('plan Checkout (MUT-702 Part B)', () => {
     expect(plan({ plan: 'solo', address: ADDRESS, tax: { layer: IL_ON.live('IL')!, rateId: null } }, {}, SOLO)).toEqual({ ok: false, code: 'PRICES_NOT_SET' });
   });
 
-  it('MUT-2740: with its tax off, Israel is sold in shekels with no rate of ours and Stripe Tax on, whatever Stripe has', () => {
+  it('MUT-2740: with its tax off, Israel is sold in shekels with no rate of ours and Stripe Tax off, whatever Stripe has', () => {
     const result = plan({ plan: 'solo', address: ADDRESS }, {}, SOLO);
-    expect(result).toMatchObject({ ok: true, currency: 'ILS', params: { automatic_tax: { enabled: true } } });
+    expect(result).toMatchObject({ ok: true, currency: 'ILS', params: { automatic_tax: { enabled: false } } });
     if (!result.ok) throw new Error('expected a plan');
     expect(result.params.line_items).toEqual([{ price: 'price_solo_ils_m', quantity: 1 }]);
   });
@@ -449,9 +449,17 @@ describe('plan Checkout (MUT-702 Part B)', () => {
     expect(plan({ ...zed, tax: { layer: ZZ_ON.live('ZZ')!, rateId: null } }, {}, SOLO)).toEqual({ ok: false, code: 'PRICES_NOT_SET' });
   });
 
+  it.each(['GB', 'DE', 'US', 'JO', 'QQ'])('MUT-2740: %s has no live tax, so nothing adds any; a business still gives its address and tax number', (country) => {
+    const result = plan({ plan: 'solo', buyer: 'business', country, address: { ...ADDRESS, country, postalCode: '10001' } }, {}, SOLO);
+    if (!result.ok) throw new Error('expected a plan');
+    expect(result.params.line_items).toEqual([{ price: 'price_solo_usd_m', quantity: 1 }]);
+    expect(result.params).toMatchObject({ automatic_tax: { enabled: false }, tax_id_collection: { enabled: true }, billing_address_collection: 'auto', customer_update: { address: 'never', name: 'auto' } });
+    expect(result.params.tax_id_collection!.required === 'if_supported' || result.params.custom_fields!.length === 1).toBe(true);
+  });
+
   it('the address country sets the currency: USD outside Israel', () => {
     const result = plan({ plan: 'solo', country: 'GB', address: { ...ADDRESS, country: 'GB', city: 'London', postalCode: 'N1 9GU' } }, {}, SOLO);
-    expect(result).toMatchObject({ ok: true, currency: 'USD', params: { line_items: [{ price: 'price_solo_usd_m', quantity: 1 }], automatic_tax: { enabled: true } } });
+    expect(result).toMatchObject({ ok: true, currency: 'USD', params: { line_items: [{ price: 'price_solo_usd_m', quantity: 1 }], automatic_tax: { enabled: false } } });
   });
 
   it('the Solo trial: 14 days, a card always, cancelled without one; it replaces any carried trial', () => {
@@ -503,12 +511,12 @@ describe('plan Checkout (MUT-702 Part B)', () => {
 });
 
 describe('taxRatesFor (MUT-750, ADR-290)', () => {
-  it('an Israeli address carries the VAT rate with Stripe Tax off', () => {
-    expect(taxRatesFor({ layer: IL_ON.live('IL')!, rateId: 'txr_il' })).toEqual({ taxRates: ['txr_il'], automaticTax: false });
+  it('an Israeli address carries the VAT rate', () => {
+    expect(taxRatesFor({ layer: IL_ON.live('IL')!, rateId: 'txr_il' })).toEqual({ taxRates: ['txr_il'] });
   });
 
-  it('anywhere else, or no country, goes through Stripe Tax with no fixed rate', () => {
-    expect(taxRatesFor(null)).toEqual({ taxRates: [], automaticTax: true });
+  it('MUT-2740: anywhere else, or no country, carries no tax', () => {
+    expect(taxRatesFor(null)).toEqual({ taxRates: [] });
   });
 
   it('Israel with no rate in Stripe is not sold (null)', () => {

@@ -248,8 +248,8 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
         'subscription (the mirror and Stripe agree) carries the launch coupon while it runs; a coupon that is gone or can’t be read means ' +
         'full price. `expectedOffer`, the offer the drawer showed: if it no longer applies, 409 OFFER_ENDED and no Checkout. ' +
         'MUT-702 Part B (ADR-288, PLAN_CHECKOUT): `plan` solo, business or firm sells that plan through the provider port (Stripe, sold by ' +
-        'Barmajiyat). It needs `address`, whose country must be `country`: it is saved on the customer first, sets the currency and Stripe ' +
-        'Tax computes the tax from it (18% VAT on top in Israel); Stripe’s page shows it and can’t change it. The person’s other open ' +
+        'Barmajiyat). It needs `address`, whose country must be `country`: it is saved on the customer first, sets the currency ' +
+        'and the tax added on top (MUT-2740: only a country in `vatRates` has one; Stripe’s automatic tax is off); Stripe’s page shows it and can’t change it. The person’s other open ' +
         'profile-plan Checkouts are expired. `trial: true` (Solo only) carries the one-time 14-day Solo ' +
         'trial with a card required, for an account web onboarding offered it to that never used it. MUT-703: a yearly plan Checkout by ' +
         'someone who never had a subscription that took money carries the plans’ launch coupon while it runs; otherwise a monthly one by ' +
@@ -986,8 +986,8 @@ async function accountantCatalogOrNothing(checkout: CheckoutGateway, logger: Pic
 
 /**
  * MUT-702 Part B (ADR-288): a Checkout for Solo, Business or Firm through the provider port. The billing address comes
- * with the request (asked only here, never at sign-up): its country sets the currency and Stripe Tax computes the tax
- * from it (18% VAT on top in Israel). The Freelancer rules apply (ALREADY_SUBSCRIBED across every profile plan: moving
+ * with the request (asked only here, never at sign-up): its country sets the currency and the tax added on top,
+ * where that country's is switched on. The Freelancer rules apply (ALREADY_SUBSCRIBED across every profile plan: moving
  * between plans is MUT-734), with Stripe asked first. No launch or come-back offer until MUT-703 makes them per plan.
  * `trial: true` carries the one-time Solo trial (14 days, card up front) where `soloTrialOpen` allows it.
  */

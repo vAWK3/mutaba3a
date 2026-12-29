@@ -70,7 +70,7 @@ export interface CheckoutGateway {
   renewalOf(subscriptionId: string): Promise<RenewalFacts | null>;
   /** MUT-1356: what a card trial's mails need of a subscription (its trial, price and card); null when Stripe no longer has it. */
   cardTrialOf(subscriptionId: string): Promise<CardTrialFacts | null>;
-  /** MUT-702 Part B: the billing address the person gave, saved on the customer before Checkout (Stripe Tax reads it). */
+  /** MUT-702 Part B: the billing address the person gave, saved on the customer before Checkout (the invoice prints it). */
   setCustomerAddress(customer: string, address: BillingAddress): Promise<void>;
   /** MUT-702 Part B: the customer's saved address, to prefill the form; null when it has no full one. */
   customerAddress(customer: string): Promise<BillingAddress | null>;

@@ -182,7 +182,7 @@ describe('POST /v1/billing/yearly-switch (D1, D4, R2)', () => {
     const res = await u.switch({ prorationDate: NOW.toISOString(), expectedAmountDue: 27100 });
     expect(res.status).toBe(200);
     expect(await read(res)).toEqual({ renewsOn: '2027-11-02T09:00:00.000Z', yearlyAmount: 39000, currency: 'ILS' });
-    expect(h.plan.switches).toEqual([{ subscriptionId: id, customer, itemId: `si_${id}`, yearlyPriceId: 'price_freelancer_list_yearly_ils', prorationDate: NOW, taxRates: [] }]);
+    expect(h.plan.switches).toEqual([{ subscriptionId: id, customer, itemId: `si_${id}`, yearlyPriceId: 'price_freelancer_list_yearly_ils', prorationDate: NOW, taxRates: [], automaticTax: true }]);
     expect(h.plan.calls).toContain(`paid:${id}:fresh`);
     const rows = await audit(h, u.personalId);
     expect(rows).toHaveLength(1);

@@ -56,10 +56,9 @@ export const SELLER = 'barmajiyat' as const;
 export const SELLER_METADATA_KEY = 'mutaba3a_seller';
 /** The subscription metadata marking the one-time Solo trial, so the mirror can record it used. */
 export const TRIAL_METADATA_KEY = 'mutaba3a_trial';
-/** MUT-750 (ADR-290): how a subscription item is taxed: a country's own rate on the item, or Stripe Tax. */
+/** MUT-750 (ADR-290), MUT-2740: how a subscription item is taxed: by our own rates on it, and by nothing else. */
 export interface ItemTax {
   taxRates: string[];
-  automaticTax: boolean;
 }
 
 /** MUT-2740 (ADR-809): the live tax of the billing address's country, and its rate at the provider (null: none made yet). */
@@ -70,12 +69,12 @@ export interface CountryTax {
 
 /**
  * MUT-750 (ADR-290), MUT-2740 (ADR-809): the one tax rule for a profile plan's item, at Checkout and when the address
- * moves. A country whose tax is live carries its own rate with Stripe Tax off; any other (or none) Stripe Tax with no
- * fixed rate. Null when the tax is live and has no rate at the provider: such a country is not sold without its tax.
+ * moves. A country whose tax is live carries its own rate; any other (or none) carries no tax. Stripe Tax is always off:
+ * with it on, the registrations in Stripe's settings would decide what is added. Null when the tax is live and has no rate at the provider: such a country is not sold without its tax.
  */
 export function taxRatesFor(tax: CountryTax | null): ItemTax | null {
-  if (!tax) return { taxRates: [], automaticTax: true };
-  return tax.rateId ? { taxRates: [tax.rateId], automaticTax: false } : null;
+  if (!tax) return { taxRates: [] };
+  return tax.rateId ? { taxRates: [tax.rateId] } : null;
 }
 
 /** MUT-731 (Basel Q7): the Solo trial's length; a card up front. */
@@ -190,7 +189,7 @@ export interface CheckoutInput {
   address?: BillingAddress | null;
   /** MUT-731 (Basel Q7): the one-time Solo trial (the route checked `soloTrialOpen`). */
   soloTrial?: boolean;
-  /** MUT-2740: the live tax of `country`; absent or null: none, so Stripe Tax decides. */
+  /** MUT-2740: the live tax of `country`; absent or null: no tax is added. */
   tax?: CountryTax | null;
 }
 
@@ -250,7 +249,7 @@ export function planCatalogsFrom(prices: ReadonlyMap<string, PriceLike>): PlanCa
 
 const ADDRESS_LINE_MAX = 200;
 
-/** A two-letter country and every line given (Stripe Tax needs them all to compute the tax). */
+/** A two-letter country and every line given (the invoice prints them). */
 export function addressRefusalOf(address: BillingAddress): 'ADDRESS_INVALID' | null {
   if (!COUNTRY.test(address.country)) return 'ADDRESS_INVALID';
   const lines = [address.line1, address.city, address.postalCode];
@@ -398,7 +397,7 @@ function paramsOf(input: CheckoutInput, currency: BillingCurrency, price: Catalo
   // Stripe's page shows it and can't change it (the currency was already chosen from it).
   const planMetadata = plan ? { [CHECKOUT_PLAN_METADATA_KEY]: plan, [SELLER_METADATA_KEY]: SELLER } : null;
   const trialData = soloTrial ? { trial_period_days: SOLO_TRIAL_DAYS, trial_settings: { end_behavior: { missing_payment_method: 'cancel' as const } } } : {};
-  // MUT-750: the legacy Freelancer Checkout keeps Stripe Tax (plan Q2: today's payers stay as they are until MUT-707).
+  // Only a plan on sale carries our rate: the legacy Freelancer and the Accountant Checkouts pass no tax.
   const ownRate = plan !== null ? (taxRatesFor(input.tax ?? null)?.taxRates[0] ?? null) : null;
   return {
     mode: 'subscription',
@@ -413,7 +412,7 @@ function paramsOf(input: CheckoutInput, currency: BillingCurrency, price: Catalo
       ...trialData,
     },
     customer_update: { address: plan ? 'never' : 'auto', name: 'auto' },
-    automatic_tax: { enabled: ownRate === null },
+    automatic_tax: { enabled: false },
     billing_address_collection: plan ? 'auto' : 'required',
     tax_id_collection: { enabled: true, required: taxIdRequired ? 'if_supported' : 'never' },
     custom_fields: customFields,

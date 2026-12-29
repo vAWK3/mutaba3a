@@ -5,11 +5,34 @@ customers put on their own invoices (`server/src/jurisdictions/`).
 
 `BILLING_TAX_JURISDICTIONS` (Terraform `billing_tax_jurisdictions`) lists the countries whose tax we add. Empty is the
 default and the intended state while Barmajiyat Ltd is not registered for Israeli VAT: an Israeli address is sold in
-shekels at the price alone. Stripe Tax stays on, as for every other country.
+shekels at the price alone. So is every other country: Stripe's automatic tax is off on every Checkout, change of plan and
+yearly switch, so nothing in Stripe's settings can add a tax. Addresses and business tax numbers are still asked for.
 
-**Check once, before the first release with this change** (Stripe sandbox, setting empty): a Checkout with an Israeli
-address shows no tax. The code relies on Stripe Tax adding nothing for a country where the account has no registration;
-nobody has confirmed that for Israel.
+**Check once, before the first release with this change:**
+
+- Stripe › Tax › Registrations (live) is empty. A registration there would have charged its country until now, and stops
+  charging it with this release. If there is one, ask Basel before releasing.
+- In the Stripe sandbox, setting empty: a Checkout with an Israeli address shows no tax, and a yearly switch and an upgrade
+  of a subscription that has automatic tax on go through and charge the previewed amount.
+
+## Take the rate off subscriptions already sold with it
+
+A subscription bought through Checkout while Israel's 18% was added keeps the rate, and is charged it on every renewal.
+`billing:tax-remove` takes it off the next charges. It doesn't prorate, refund or invoice, and is safe to run again.
+**Each step needs Basel's own go.** After the server with the setting empty is deployed, and at least an hour later, so no
+Checkout opened before the deploy can still finish:
+
+1. Dry run, from `mini-crm/`. It lists subscription ids, the rate, its country and the next renewal, and changes nothing:
+   `BILLING_TAX_JURISDICTIONS="" STRIPE_SECRET_KEY=<restricted live key> npm --prefix server run billing:tax-remove -- --live`
+2. The same with `--yes`:
+   `BILLING_TAX_JURISDICTIONS="" STRIPE_SECRET_KEY=<restricted live key> npm --prefix server run billing:tax-remove -- --live --yes`
+3. The dry run again says `Nothing to remove.`
+
+`BILLING_TAX_JURISDICTIONS` must be production's own value: a country in it is left alone. The key needs read on Tax Rates,
+and write on Subscriptions and Subscription Schedules. `LEFT` lines name what was not changed and why: a change of plan
+waiting for its payment (run again the next day), or a schedule the script can't send back whole (change it in Stripe).
+A renewal invoice Stripe has already drafted when it runs keeps its VAT. The `automatic tax on` line lists subscriptions
+where Stripe's settings still decide at renewal; the script doesn't change them.
 
 ## Switch a country on (Israel: `IL`)
 
@@ -47,7 +70,7 @@ Each step needs Basel's command.
 
 1. Set `billing_tax_jurisdictions = ""`, then plan and apply.
 2. Check: `vatRates` is `[]`, and an Israeli address shows the price alone.
-3. Subscriptions sold with the tax keep it. Taking it off them is a separate, reviewed update in Stripe.
+3. Subscriptions sold with the tax keep it until "Take the rate off subscriptions already sold with it" is done.
 
 ## Who is affected
 

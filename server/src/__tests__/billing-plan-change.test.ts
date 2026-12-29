@@ -142,7 +142,7 @@ describe('POST /v1/billing/plan-change', () => {
     expect(res.status).toBe(200);
     const body = await read(res);
     expect(body).toMatchObject({ state: 'applied', change: { kind: 'UPGRADE', state: 'APPLIED', fromPlan: 'solo', toPlan: 'business', amountMinor: 27100, currency: 'ILS' }, hostedInvoiceUrl: null });
-    expect(h.plan.planChanges).toEqual([{ subscriptionId: id, customer: expect.any(String), itemId: `si_${id}`, yearlyPriceId: 'price_business_m_ils', prorationDate: NOW, taxRates: ['txr_il_vat'], plan: 'business', dropDiscounts: false }]);
+    expect(h.plan.planChanges).toEqual([{ subscriptionId: id, customer: expect.any(String), itemId: `si_${id}`, yearlyPriceId: 'price_business_m_ils', prorationDate: NOW, taxRates: ['txr_il_vat'], automaticTax: true, plan: 'business', dropDiscounts: false }]);
     expect((await h.store.billing.planChangesOf(u.userId))[0]).toMatchObject({ kind: 'UPGRADE', state: 'APPLIED', fromTier: 'SOLO', toTier: 'BUSINESS' });
   });
 

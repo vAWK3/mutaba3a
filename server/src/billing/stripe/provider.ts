@@ -14,7 +14,7 @@ export function stripeProvider(checkout: CheckoutGateway): BillingProvider {
     taxRateId: (layer) => checkout.taxRateId(layer),
     billingAddress: (customer) => checkout.customerAddress(customer),
     async startCheckout({ customer, address, params }) {
-      // Stripe Tax reads the customer's address, and `customer_update.address: never` keeps it as given.
+      // The invoice prints the customer's address, and `customer_update.address: never` keeps it as given.
       await checkout.setCustomerAddress(customer, address);
       // Only the newest profile-plan Checkout can be paid: two tabs can't buy two plans.
       await checkout.expireOpenCheckouts(customer, 'profile');

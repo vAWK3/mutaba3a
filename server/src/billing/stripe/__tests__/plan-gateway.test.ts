@@ -49,7 +49,7 @@ const subscription = (over: Record<string, unknown> = {}) => ({
   },
   ...over,
 });
-const SWITCH = { subscriptionId: 'sub_1', customer: 'cus_1', itemId: 'si_1', yearlyPriceId: 'price_y', prorationDate: PRORATION };
+const SWITCH = { subscriptionId: 'sub_1', customer: 'cus_1', itemId: 'si_1', yearlyPriceId: 'price_y', prorationDate: PRORATION, automaticTax: false };
 
 describe('PlanGateway.planOf', () => {
   it('reads the item, discount, pause and cancel state Stripe holds now', async () => {
@@ -240,7 +240,7 @@ describe('PlanGateway.endPause (D7)', () => {
     expect(item!.form.get('period[end]')).toBe('1798600000');
     expect(invoice!.form.get('subscription')).toBe('sub_1');
     expect(invoice!.form.get('auto_advance')).toBe('true');
-    expect(invoice!.form.get('automatic_tax[enabled]')).toBe('true');
+    expect(invoice!.form.get('automatic_tax[enabled]')).toBe('false');
     expect(restart!.headers.get('idempotency-key')).toMatch(/^mut532-resume-sub_1-\d+$/);
     expect(item!.headers.get('idempotency-key')).toBe(restart!.headers.get('idempotency-key')!.replace('resume', 'resume-item'));
   });
@@ -387,7 +387,7 @@ describe('MUT-750 (ADR-290): the Israeli VAT survives every item change', () => 
 
   it('retax into Israel: the rate on the item, Stripe Tax off, no proration, keyed on the country', async () => {
     const { gateway, seen } = gatewayWith(() => ({ status: 200, body: subscription() }));
-    await gateway.retax({ subscriptionId: 'sub_1', itemId: 'si_1', country: 'IL', taxRates: ['txr_il'], automaticTax: false });
+    await gateway.retax({ subscriptionId: 'sub_1', itemId: 'si_1', country: 'IL', taxRates: ['txr_il'] });
     const call = seen[0]!;
     expect(route(call)).toBe('POST /v1/subscriptions/sub_1');
     expect(call.form.get('items[0][id]')).toBe('si_1');
@@ -397,11 +397,48 @@ describe('MUT-750 (ADR-290): the Israeli VAT survives every item change', () => 
     expect(call.headers.get('idempotency-key')).toMatch(/^mut750-retax-sub_1-IL-\d+$/);
   });
 
-  it('retax out of Israel: the rate cleared and Stripe Tax on', async () => {
+  it('retax out of Israel: the rate cleared, Stripe Tax off', async () => {
     const { gateway, seen } = gatewayWith(() => ({ status: 200, body: subscription() }));
-    await gateway.retax({ subscriptionId: 'sub_1', itemId: 'si_1', country: 'JO', taxRates: [], automaticTax: true });
+    await gateway.retax({ subscriptionId: 'sub_1', itemId: 'si_1', country: 'JO', taxRates: [] });
     expect(seen[0]!.form.get('items[0][tax_rates]')).toBe('');
-    expect(seen[0]!.form.get('automatic_tax[enabled]')).toBe('true');
+    expect(seen[0]!.form.get('automatic_tax[enabled]')).toBe('false');
+  });
+});
+
+describe('MUT-2740: no change of plan leaves Stripe’s automatic tax on', () => {
+  const answering = () => gatewayWith((r) => (r.path === '/v1/invoices/create_preview' ? { status: 200, body: { object: 'invoice', amount_due: 1, currency: 'ils', lines: list([]) } } : { status: 200, body: subscription() }));
+  const CHANGES = [
+    ['the yearly switch', (g: ReturnType<typeof answering>['gateway'], automaticTax: boolean) => g.switchToYearly({ ...SWITCH, automaticTax })],
+    ['an upgrade', (g: ReturnType<typeof answering>['gateway'], automaticTax: boolean) => g.changePlan({ ...SWITCH, automaticTax, plan: 'business' })],
+  ] as const;
+  it.each(CHANGES)('%s turns it off first, in a call of its own: a change that waits for its payment can’t carry it', async (_, change) => {
+    const { gateway, seen } = answering();
+    await change(gateway, true);
+    expect(seen.map(route)).toEqual(['POST /v1/subscriptions/sub_1', 'POST /v1/subscriptions/sub_1']);
+    expect(Object.fromEntries(seen[0]!.form)).toEqual({ 'automatic_tax[enabled]': 'false', proration_behavior: 'none' });
+    expect(seen[1]!.form.get('payment_behavior')).toBe('pending_if_incomplete');
+    expect([...seen[1]!.form.keys()].some((k) => k.startsWith('automatic_tax'))).toBe(false);
+  });
+  it.each(CHANGES)('%s of one that has it off is one call, as before', async (_, change) => {
+    const { gateway, seen } = answering();
+    await change(gateway, false);
+    expect(seen).toHaveLength(1);
+  });
+  it('nothing changes when it can’t be turned off', async () => {
+    const { gateway, seen } = gatewayWith(() => ({ status: 400, body: { error: { type: 'invalid_request_error', message: 'no' } } }));
+    await expect(gateway.switchToYearly({ ...SWITCH, automaticTax: true })).rejects.toBeInstanceOf(StripeGatewayError);
+    expect(seen).toHaveLength(1);
+  });
+  it('the preview is priced without it, so it says what the change charges', async () => {
+    const { gateway, seen } = answering();
+    await gateway.previewYearlySwitch({ ...SWITCH, automaticTax: true });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.form.get('automatic_tax[enabled]')).toBe('false');
+  });
+  it('a downgrade has it off in both phases', async () => {
+    const { gateway, seen } = gatewayWith(() => ({ status: 200, body: { id: 'sub_sched_1', object: 'subscription_schedule', phases: [{ start_date: 1_790_000_000, end_date: 1_792_000_000 }] } }));
+    await gateway.scheduleDowngrade({ subscriptionId: 'sub_1', currentPriceId: 'a', targetPriceId: 'b', interval: 'month', periodEnd: new Date('2026-12-15T00:00:00Z'), plan: 'solo', taxRates: [] });
+    expect([0, 1].map((i) => seen[1]!.form.get(`phases[${i}][automatic_tax][enabled]`))).toEqual(['false', 'false']);
   });
 });
 

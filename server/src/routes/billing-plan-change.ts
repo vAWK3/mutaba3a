@@ -212,7 +212,7 @@ export function billingPlanChangeRoutes(store: LedgerStore, options: BillingPlan
     const { price } = targetPrice(ctx.live, ctx.catalogs, target);
     const dropDiscounts = ctx.live.discounted;
     return viaStripe(
-      () => ctx.plan.previewYearlySwitch({ subscriptionId: ctx.live.id, customer: ctx.live.customer, itemId: ctx.live.itemId, yearlyPriceId: price.id, prorationDate: at, taxRates: ctx.live.taxRateIds, dropDiscounts }),
+      () => ctx.plan.previewYearlySwitch({ subscriptionId: ctx.live.id, customer: ctx.live.customer, itemId: ctx.live.itemId, yearlyPriceId: price.id, prorationDate: at, taxRates: ctx.live.taxRateIds, automaticTax: ctx.live.automaticTax, dropDiscounts }),
       user,
       ctx.customer,
       options.logger,
@@ -298,7 +298,7 @@ export function billingPlanChangeRoutes(store: LedgerStore, options: BillingPlan
         const { price } = targetPrice(ctx.live, ctx.catalogs, target);
         const result = await viaStripe(
           // MUT-703 (§13 Q7): the running discount goes in the same update, as the preview said.
-          () => ctx.plan.changePlan({ subscriptionId: ctx.live.id, customer: ctx.live.customer, itemId: ctx.live.itemId, yearlyPriceId: price.id, prorationDate: prorationAt, taxRates: ctx.live.taxRateIds, plan: target, dropDiscounts: ctx.live.discounted }),
+          () => ctx.plan.changePlan({ subscriptionId: ctx.live.id, customer: ctx.live.customer, itemId: ctx.live.itemId, yearlyPriceId: price.id, prorationDate: prorationAt, taxRates: ctx.live.taxRateIds, automaticTax: ctx.live.automaticTax, plan: target, dropDiscounts: ctx.live.discounted }),
           user,
           ctx.customer,
           options.logger,

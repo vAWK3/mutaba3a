@@ -4,7 +4,7 @@ import type { PlanGateway } from './plan-gateway.js';
 
 /**
  * MUT-750 (ADR-290, amends ADR-288 d4), MUT-2740 (ADR-809): the tax follows the billing address. A plan subscription
- * carries a country's own rate where that tax is live and Stripe Tax elsewhere, so an address that moves after Checkout
+ * carries a country's own rate where that tax is live and no tax elsewhere, so an address that moves after Checkout
  * (the Customer Portal) must re-tax the item from the next invoice. The sync calls this on `customer.updated`.
  */
 export interface TaxFollowsAddress {
@@ -40,7 +40,7 @@ export function createTaxFollowsAddress(options: TaxFollowsAddressOptions): TaxF
       const tax = taxRatesFor(layer && { layer, rateId: await options.taxRateId(layer) });
       if (!tax) throw new TaxRateMissing(country ?? 'no country');
       const live = await options.plan.planOf(subscriptionId);
-      if (live.automaticTax === tax.automaticTax && sameRates(live.taxRateIds, tax.taxRates)) return 'unchanged';
+      if (!live.automaticTax && sameRates(live.taxRateIds, tax.taxRates)) return 'unchanged';
       await options.plan.retax({ subscriptionId, itemId: live.itemId, country, ...tax });
       return 'changed';
     },

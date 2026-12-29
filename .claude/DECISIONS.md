@@ -14088,7 +14088,8 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Override log.**
 - **ADR-286 d2, ADR-288 d4, ADR-786 d4 (platform D-31):** 18% is added for an Israeli address only while `IL` is switched on. The percent moves from `billing-countries.json` to the layer.
-- **ADR-290 d1:** "Israel with no rate is not sold" holds only while Israel is on. Off, Israel is sold in ILS with Stripe Tax, like any other country without a layer.
+- **ADR-290 d1:** "Israel with no rate is not sold" holds only while Israel is on. Off, Israel is sold in ILS with no tax, like any other country without a live layer.
+- **ADR-160 point 1, ADR-290 d1 and d4:** Stripe Tax is no longer used (decision 9), on the legacy Freelancer Checkout included.
 - **ADR-290 d3:** a move is re-taxed when the old country has a layer or the new one's tax is on, not only across Israel's border.
 - **Terms 2026-12-24** say 18% is added for Israel. Version 2026-12-30 replaces that sentence (wording approved by Basel, 2026-12-30): prices don't include VAT, and where it applies it is added on top, on its own line. It names no country and no rate.
 
@@ -14101,5 +14102,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 6. `GET /v1/billing` lists `vatRates`. `vatRate` stays for portals already open: Israel's rate, or null.
 7. `billing:tax-check` reads what is missing before a country is switched on, and changes nothing.
 8. Our prices are shown without VAT, everywhere (Basel, 2026-12-29). Where VAT applies it is added on top and shown on its own line at checkout and on the invoice: amount + tax = total. An "included in the price" variant was considered the same day and rejected.
+9. Stripe's automatic tax is off on every Checkout, change of plan, yearly switch and resumed month. With it on, a registration in Stripe's settings could add a tax in a country that is off here (Basel's rule: nothing is added while a country is off). An unknown country is off. A change of plan turns it off in a call of its own first, since Stripe's list of what a `pending_if_incomplete` update may carry leaves it out. Address and tax number collection don't depend on it.
+10. `billing:tax-remove` takes our rate off subscriptions sold with it where the country is off, from the next charge. A schedule is sent back whole or not touched.
 
-**Consequences.** Decision 5 means an engine account in Israel gains the tax on its next charge after switch-on; `docs/operations/billing-tax.md` says to tell them first. Keeping the old tax there would need a tax field on the engine's subscriptions. That Stripe Tax adds nothing for Israel is assumed and is checked in the sandbox before the release.
+**Consequences.** Decision 5 means an engine account in Israel gains the tax on its next charge after switch-on; `docs/operations/billing-tax.md` says to tell them first. Keeping the old tax there would need a tax field on the engine's subscriptions. A country where Barmajiyat registers later needs a layer: Stripe Tax won't pick it up. Subscriptions sold with automatic tax on keep it until a change of plan; the script counts them.

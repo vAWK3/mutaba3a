@@ -121,7 +121,7 @@ describe('POST /v1/billing/checkout-session for a plan (MUT-702 Part B)', () => 
     const u = await person(h);
     expect((await u.post(CHECKOUT, body({ plan: 'business', interval: 'year', country: 'JO', address: JO }))).status).toBe(200);
     expect(h.checkout.checkoutSessions.at(-1)!.line_items).toEqual([{ price: 'price_business_y_usd', quantity: 1 }]);
-    expect(h.checkout.checkoutSessions.at(-1)!.automatic_tax).toEqual({ enabled: true });
+    expect(h.checkout.checkoutSessions.at(-1)!.automatic_tax).toEqual({ enabled: false });
   });
 
   it('MUT-2740: with no country’s tax on (the default), Israel is sold in shekels with no VAT, even with no rate in Stripe', async () => {
@@ -131,7 +131,7 @@ describe('POST /v1/billing/checkout-session for a plan (MUT-702 Part B)', () => 
     expect((await u.post(CHECKOUT, body())).status).toBe(200);
     const session = h.checkout.checkoutSessions.at(-1)!;
     expect(session.line_items).toEqual([{ price: 'price_solo_m_ils', quantity: 1 }]);
-    expect(session.automatic_tax).toEqual({ enabled: true });
+    expect(session.automatic_tax).toEqual({ enabled: false });
     expect(h.checkout.vatPercents).toEqual([]);
     expect(await read(await u.get())).toMatchObject({ vatRate: null, vatRates: [] });
   });

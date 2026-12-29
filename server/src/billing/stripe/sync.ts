@@ -149,7 +149,7 @@ function productIdsOf(sub: Stripe.Subscription): string[] {
 }
 /** An expected state, not something for the operator: a deleted customer's subscriptions end on their own. */
 const needsOperator = (code: string) => code !== 'CUSTOMER_DELETED';
-/** MUT-750: the plans whose item carries the Israeli VAT rate (Checkout put it there); Freelancer keeps Stripe Tax (Q2). */
+/** MUT-750: the plans whose item carries the Israeli VAT rate (Checkout put it there); a move never re-taxes Freelancer (Q2). */
 const RETAXED_TIERS: ReadonlySet<BillingTierRecord> = new Set(['SOLO', 'BUSINESS', 'FIRM']);
 /** MUT-750: subscriptions that will invoice again, so their tax still matters. */
 const INVOICING_STATUSES: ReadonlySet<string> = new Set(['active', 'trialing', 'past_due', 'unpaid', 'paused']);
@@ -352,7 +352,7 @@ export function createStripeSync(deps: StripeSyncDependencies): StripeSync {
 
   /**
    * MUT-750 (ADR-290), MUT-2740: an address that moved to or from a country with its own tax re-taxes each of the account's plan subscriptions
-   * that still invoices (Solo, Business, Firm; the legacy Freelancer plan keeps Stripe Tax, plan Q2). Returns the codes
+   * that still invoices (Solo, Business, Firm; the legacy Freelancer plan is left as it is, plan Q2). Returns the codes
    * of the ones that failed (empty when all are right).
    */
   async function taxFollows(existing: BillingAccountRecord, candidate: string | null, country: string | null): Promise<SyncCode[]> {

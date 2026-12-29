@@ -648,6 +648,6 @@ export class FakePlanGateway implements PlanGateway {
     this.failing();
     this.retaxes.push(input);
     const plan = this.plans.get(input.subscriptionId);
-    if (plan) this.plans.set(input.subscriptionId, { ...plan, taxRateIds: [...input.taxRates], automaticTax: input.automaticTax });
+    if (plan) this.plans.set(input.subscriptionId, { ...plan, taxRateIds: [...input.taxRates], automaticTax: false });
   }
 }
