@@ -49,8 +49,8 @@ async function put(o: Owner, path: string, data: unknown, profileId?: string): P
 const business = async (o: Owner, name: string) => (await post(o, '/v1/profiles', { name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' })).id;
 /** An amount owed by a client who gets the invoice right away, so it waits in To issue (the default waits for the payment). */
 async function owed(o: Owner, profileId: string, amount: string, currency: string, client: object): Promise<void> {
-  const customer = await post(o, '/v1/customers', client, profileId);
-  const res = await o.page.request.patch(`${o.origin}/v1/customers/${customer.id}`, { headers: headersOf(o, profileId), data: { documentsPreference: 'TAX_INVOICE_FIRST' } });
+  const customer = await post<{ id: string; version: number }>(o, '/v1/customers', client, profileId);
+  const res = await o.page.request.patch(`${o.origin}/v1/customers/${customer.id}`, { headers: { ...headersOf(o, profileId), 'if-match': String(customer.version) }, data: { documentsPreference: 'TAX_INVOICE_FIRST' } });
   expect(res.status(), await res.text()).toBe(200);
   await post(o, '/v1/income', { kind: 'owed', amount, currency, occurredOn: today(), customerId: customer.id, title: 'Website work' }, profileId);
 }
@@ -174,8 +174,9 @@ test('A business in Estonia invoices in euros with one line at 0%', { tag: '@por
   });
   await step('Start an invoice for a client: one line at 24%, one at 0%', async () => {
     await post(o, '/v1/customers', { name: 'Harbour Books', kind: 'BUSINESS' }, ee);
-    await page.goto(`/p/${ee}/documents`);
-    await page.getByRole('main').getByRole('button', { name: 'Issue document', exact: true }).first().click();
+    await page.goto(`/p/${ee}`);
+    await page.getByRole('button', { name: 'New', exact: true }).click();
+    await page.getByRole('menu', { name: 'New' }).getByRole('menuitem', { name: /^Issue document/ }).click();
     const drawer = page.getByRole('dialog', { name: 'Issue a document' });
     await drawer.getByLabel('Client', { exact: true }).fill('Harbour');
     await drawer.getByRole('listbox').getByRole('option', { name: 'Harbour Books', exact: true }).click();
