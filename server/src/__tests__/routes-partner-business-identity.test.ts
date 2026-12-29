@@ -298,8 +298,10 @@ const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAA
 
 /** MUT-1883 (ADR-542): the read's `brand` block, its image routes, and brand changes on the change feed. */
 describe('the business identity’s brand block (MUT-1883)', () => {
+  const deps = { clientIdentity: { vault: VAULT }, oneBusinessIdentity: true, partnerServiceTokens: { MTHOOL: MTHOOL['x-service-token'] } };
+
   async function ownedBusiness() {
-    const a = accountantHarness({ clientIdentity: { vault: VAULT }, oneBusinessIdentity: true, partnerServiceTokens: { MTHOOL: MTHOOL['x-service-token'] } });
+    const a = accountantHarness(deps);
     const owner = await person(a, { displayName: 'Samer Haddad' });
     expect((await a.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
     const profileId = await businessOf(a, owner);
@@ -323,6 +325,24 @@ describe('the business identity’s brand block (MUT-1883)', () => {
       pageLayoutCustomised: false,
       images: { logo: null, signature: null, stamp: null },
     });
+  });
+
+  // Behind the front door the request arrives as http on the upstream's host; Malafat fetches only from the public one.
+  it.each([
+    ['the configured public address, whatever the request says', 'https://app.example.test', 'https://app.example.test'],
+    ['https on the request’s host where none is configured (never deployed)', undefined, 'https://upstream.a.run.app'],
+  ])('names each image on %s (MUT-2737)', async (_what, portalOrigin, expected) => {
+    const sessions = { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60 * 24 * 400, absoluteHours: 24 * 400, secureCookie: false, trustedProxyHops: 1, deviceIdleDays: 400, deviceAbsoluteDays: 400, ...(portalOrigin ? { portalOrigin } : {}) };
+    const { a, profileId, on } = await ownedBusiness();
+    const issuer = await a.app.request('/v1/issuer', json({ legalName: 'Samer Haddad', vatId: '123456782', dealerType: 'LICENSED', address: 'Main St 1', city: 'Nazareth' }, on, 'PUT'));
+    expect(issuer.status, await issuer.clone().text()).toBe(200);
+    expect((await a.app.request('/v1/issuer/logo', { method: 'PUT', headers: { ...on, 'content-type': 'image/png' }, body: PNG })).status).toBe(204);
+
+    const spoofed = { 'x-forwarded-proto': 'http', 'x-forwarded-host': 'attacker.example' };
+    // The same data behind a server with that address (signing in above needs the harness's own).
+    const served = accountantHarness({ ...deps, store: a.store, sessions });
+    const body = await read(await served.app.request(`http://upstream.a.run.app${path(profileId, 'MTHOOL')}`, { headers: { ...MTHOOL, ...spoofed } }));
+    expect(body.brand.images.logo.url).toBe(`${expected}${path(profileId, 'MTHOOL')}/images/logo`);
   });
 
   it('carries the contacts, letterhead, brand and each image as sha256, type and a route that serves it; every brand change is on the feed', async () => {
