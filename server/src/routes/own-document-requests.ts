@@ -215,7 +215,7 @@ export function ownDocumentRequestRoutes({ requests: configured }: { requests: D
       path: `${ONE}/documents/{documentId}/files`,
       tags: TAGS,
       summary: 'Send a document that was asked for',
-      description: `The whole document at once; Makhzan has it when this answers 200, and MTB3A’s own copy comes later. The document then says \`checking\` until it is scanned, and SUBMITTED after; if the scan refuses it, it opens again with \`problem\`. 409 CONFLICT reason ALREADY_SENT: a co-owner, or somebody with the link, sent it first. ${KEY} The same key with the same files sends once, also after a lost answer.${SINCE_SENDING}`,
+      description: `The whole document at once; Makhzan has it when this answers 200, and MTB3A’s own copy comes later. A read-only profile is refused (402 SUBSCRIPTION_LAPSED): its owner uses Makhzan’s link. The document then says \`checking\` until it is scanned, and SUBMITTED after; if the scan refuses it, it opens again with \`problem\`. 409 CONFLICT reason ALREADY_SENT: a co-owner, or somebody with the link, sent it first. ${KEY} The same key with the same files sends once, also after a lost answer.${SINCE_SENDING}`,
       security: PERSON,
       request: { params: DocumentParams, body: { required: true as const, content: { 'multipart/form-data': { schema: FilesSchema } } } },
       responses: {

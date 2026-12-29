@@ -14004,7 +14004,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
     - Whoever sends first wins: `409 ALREADY_SENT` to the other.
     - A request whose every document is being checked waits for nobody, so it leaves Home, Waiting for you and the bell; it returns if the scan refuses one.
     - Declining ends the whole request, and never one with a document to sign.
-    - A read-only profile may do both, as it may open the link to sign: nothing is written in its books.
+    - A read-only profile sees the request and may do neither (402, as any write; Basel, 2026-12-29). Its owner answers through Makhzan's link, which is on the asking office's plan and doesn't ask about the client's. The link to sign (d3) stays open: it is that link.
 
 ## ADR-802: An office's saved document lists, and one ask sent to many clients (MUT-2689, epic MUT-1840; extends ADR-774, ADR-742), 2026-12-27
 
