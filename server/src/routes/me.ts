@@ -744,6 +744,9 @@ export async function buildMeFor(c: Context<AppEnv>, store: LedgerStore, user: U
   const base = await buildMeBase(c, store, user, terms, billingAt);
   const view = c.get('teamProfiles');
   const me = view ? applyTeamDecision(base, await view.decide(user.id, base.profiles.filter((p) => p.type === 'BUSINESS').map((p) => p.id))) : base;
+  // MUT-1851: only where an office may ask, so no other phone ever waits for the list.
+  const asked = c.get('askedForDocuments');
+  if (asked && (await asked(me.profiles.filter((p) => p.owned).map((p) => p.id)))) me.user.features.push('document_requests');
   const withId = await withIdentity(c, store, user, me);
   // MUT-2258: the reviewer's open count, only while the review desk is on for him.
   const reviewer = await reviewerOfMe(c, store, user.id);
@@ -833,7 +836,7 @@ function delegatedMe(me: Awaited<ReturnType<typeof buildMe>>, via: DelegatedVia)
   const { operator, ...person } = me.user;
   void operator;
   // MUT-509: the inbox's routes are a person's session only (PERSON), never a delegated token's.
-  const user = { ...person, features: person.features.filter((f) => f !== 'invoice_inbox' && f !== 'invoice_copies' && f !== 'accountant_threads' && f !== 'savings_goals' && f !== 'own_withdrawals' && f !== 'phone_nav' && f !== 'approval_notices') };
+  const user = { ...person, features: person.features.filter((f) => f !== 'invoice_inbox' && f !== 'invoice_copies' && f !== 'accountant_threads' && f !== 'savings_goals' && f !== 'own_withdrawals' && f !== 'phone_nav' && f !== 'approval_notices' && f !== 'document_requests') };
   return { user, profiles: me.profiles.filter((p) => p.id === via.organizationId), limits: me.limits, currencies: me.currencies, terms: me.terms, billingStanding: null };
 }
 

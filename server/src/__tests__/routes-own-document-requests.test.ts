@@ -17,7 +17,9 @@ import { CODE, delivery, FakeMakhzan, HOOK_SECRET, LINK, MASKED, PDF } from './h
 const MINUTE = 60_000;
 /** 11:00 in Jerusalem: not quiet. */
 const NOW = new Date('2026-11-06T09:00:00Z');
+/** A phone from before it can word the rows, and one that can. */
 const PHONE = { 'x-app-platform': 'ios' };
+const KNOWS = { ...PHONE, 'x-mutaba3a-notices': 'requests' };
 
 async function officeOf(h: AccountantHarness, name: string) {
   const who = await person(h, { displayName: `${name} accountant` });
@@ -77,8 +79,8 @@ const hear = async (w: World, id = theirs(w)) => {
 const later = (w: World, ms: number) => w.h.setNow(new Date(w.h.now().getTime() + ms));
 const phone = async (w: World, who: Person, token: string) => expect((await w.h.app.request('/v1/push-devices', json({ platform: 'ios', token }, who.auth))).status).toBeLessThan(300);
 const pushed = (w: World) => w.sender.deliveries.map((d) => [d.token, d.title, d.body]);
-const bell = async (w: World, who = w.owner, headers: Record<string, string> = {}) => ((await read(await w.h.app.request('/v1/me/notifications', { headers: { ...who.auth, ...headers } }))).items as Loose[]).filter((i) => i.target.type === 'document_request');
-const dot = async (w: World, who = w.owner, headers: Record<string, string> = {}) => (await read(await w.h.app.request('/v1/me', { headers: { ...who.auth, ...headers } }))).notificationsUnread;
+const bell = async (w: World, who = w.owner, headers: Record<string, string> = KNOWS) => ((await read(await w.h.app.request('/v1/me/notifications', { headers: { ...who.auth, ...headers } }))).items as Loose[]).filter((i) => i.target.type === 'document_request');
+const dot = async (w: World, who = w.owner, headers: Record<string, string> = KNOWS) => (await read(await w.h.app.request('/v1/me', { headers: { ...who.auth, ...headers } }))).notificationsUnread;
 const reason = async (res: Response) => [res.status, (await read(res)).error.details?.reason];
 
 async function memberOf(w: World, role: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER') {
@@ -95,7 +97,7 @@ describe('what an office asks, on the client’s side (MUT-2687)', () => {
     const { requests } = await read(await mine(w));
     expect(requests).toEqual([
       {
-        id, officeName: 'Hadi Office', status: 'PENDING', dueOn: '2026-11-20', overdue: false, createdAt: NOW.toISOString(), toSign: false, signer: null,
+        id, officeName: 'Hadi Office', status: 'PENDING', dueOn: '2026-11-20', overdue: false, createdAt: NOW.toISOString(), toSign: false, signer: null, signerIsYou: false,
         documents: [
           { id: expect.any(String), kind: 'UPLOAD', documentType: 'id_card', name: null, status: 'PENDING', rejectReason: null, problem: null, checking: false, tooLate: false },
           { id: expect.any(String), kind: 'UPLOAD', documentType: 'custom', name: 'Lease', status: 'PENDING', rejectReason: null, problem: null, checking: false, tooLate: false },
@@ -108,6 +110,17 @@ describe('what an office asks, on the client’s side (MUT-2687)', () => {
     expect(JSON.stringify(requests)).not.toMatch(/uentin|SECRET-LINK/);
     later(w, 15 * DAY);
     expect((await read(await mine(w))).requests[0].overdue).toBe(true);
+  });
+
+  it('asks Makhzan now with `latest`, however lately it was read', async () => {
+    const w = await world();
+    const id = await ask(w);
+    w.makhzan.upload(theirs(w), 0);
+    expect((await read(await mine(w, `/${id}`))).documents[0].status).toBe('PENDING');
+    expect(await read(await mine(w, `/${id}?latest=true`))).toMatchObject({ fresh: true, documents: [{ status: 'SUBMITTED' }, {}] });
+    w.makhzan.down = 'unreachable';
+    expect((await read(await mine(w, `/${id}?latest=true`))).fresh).toBe(false);
+    expect((await mine(w, `/${id}?latest=1`)).status).toBe(422);
   });
 
   it('refuses the client’s accountant on every route, like the rest of the route matrix (MUT-559)', async () => {
@@ -221,6 +234,21 @@ describe('signing (MUT-2687)', () => {
     expect(w.lines.join('') + JSON.stringify(audit)).not.toContain('SECRET-LINK');
   });
 
+  it('says whether the signed-in person is the one who signs, by the address the office gave, and never names it', async () => {
+    const w = await world();
+    const coOwner = await memberOf(w, 'OWNER');
+    const id = await ask(w, { recipient: { name: 'Quentin Recipient', email: ` ${coOwner.email.toUpperCase()} `.trim() } });
+    w.makhzan.toSign(theirs(w), 1);
+    await hear(w);
+    const seen = async (who: Person) => [(await read(await mine(w, '', who))).requests[0], await read(await mine(w, `/${id}`, who))];
+    for (const view of await seen(coOwner)) expect(view).toMatchObject({ toSign: true, signer: 'Quentin Recipient', signerIsYou: true });
+    for (const view of await seen(w.owner)) expect(view).toMatchObject({ toSign: true, signer: 'Quentin Recipient', signerIsYou: false });
+    const kept = JSON.stringify((await w.store.documentRequests.getForClient(w.profileId, id))!).toLowerCase();
+    expect(kept).not.toContain(coOwner.email.toLowerCase());
+    const office = await read(await w.h.app.request(`/v1/clients/${w.profileId}/document-requests/${id}`, { headers: w.office.who.auth }));
+    expect(JSON.stringify([office, ...(await seen(w.owner))])).not.toMatch(/signerMark/);
+  });
+
   it('drops a code that should not be there, and says so without it', async () => {
     const { w, id } = await toSign();
     delete w.makhzan.requests.get(theirs(w))!.view.recipient.email;
@@ -293,6 +321,27 @@ describe('sending and declining (MUT-1851)', () => {
     w.makhzan.upload(theirs(w), 0);
     await hear(w);
     expect((await read(await mine(w, `/${id}`))).documents[0]).toMatchObject({ status: 'SUBMITTED', checking: false });
+  });
+
+  it('goes on under the same key after the API died while it was sending: once at Makhzan, and only when no call can still be running', async () => {
+    const { w, id, first } = await asked();
+    const key = idem();
+    const { userIdempotency } = w.store;
+    // The process ends after Makhzan has it: the claim is neither completed nor released.
+    const [complete, fail] = [userIdempotency.complete, userIdempotency.fail];
+    Object.assign(userIdempotency, { complete: async () => { throw new Error('killed'); }, fail: async () => undefined });
+    expect((await send(w, id, first, [PDF], key)).status).toBe(500);
+    Object.assign(userIdempotency, { complete, fail });
+    const code = async (res: Response) => [res.status, (await read(res)).error?.code];
+    expect(await code(await send(w, id, first, [PDF], key))).toEqual([409, 'OPERATION_IN_PROGRESS']);
+    later(w, 5 * MINUTE);
+    expect(await code(await send(w, id, first, [PDF], key))).toEqual([409, 'OPERATION_IN_PROGRESS']);
+    later(w, 1);
+    expect(await code(await send(w, id, first, [JPEG], key))).toEqual([422, 'IDEMPOTENCY_KEY_REUSED']);
+    const again = await send(w, id, first, [PDF], key);
+    expect([again.status, (await read(again)).documents[0].checking]).toEqual([200, true]);
+    expect(new Set(handed(w).map((c) => c.key)).size).toBe(1);
+    expect((await send(w, id, first, [PDF], key)).headers.get('idempotent-replayed')).toBe('true');
   });
 
   it('leaves Home, Waiting for you and the bell while everything is being checked, and comes back when the scan refuses it', async () => {
@@ -564,7 +613,7 @@ describe('telling the owners (MUT-2687)', () => {
     expect(pushed(w)).toEqual([]);
     expect(await bell(w)).toEqual([]);
     expect((await read(await w.h.app.request(`/v1/profiles/${w.profileId}/home`, { headers: w.owner.auth }))).accountant.openDocumentRequests).toEqual([]);
-    expect((await read(await w.h.app.request('/v1/waiting', { headers: w.owner.on(w.profileId) }))).groups.map((g: Loose) => g.source)).not.toContain('document_request');
+    expect((await read(await w.h.app.request('/v1/waiting', { headers: { ...w.owner.on(w.profileId), ...PHONE } }))).groups.map((g: Loose) => g.source)).not.toContain('document_request');
     expect((await mine(w)).status).toBe(404);
     expect((await signLink(w, randomUUID())).status).toBe(404);
   });
@@ -614,17 +663,18 @@ describe('telling the owners (MUT-2687)', () => {
   it('rings the bell until it is read, and again when a document is sent back', async () => {
     const w = await world();
     // The accountant's own connection is news of its own.
-    await w.h.app.request('/v1/me/notifications/read-all', { method: 'POST', headers: w.owner.auth });
+    await w.h.app.request('/v1/me/notifications/read-all', { method: 'POST', headers: { ...w.owner.auth, ...KNOWS } });
     const id = await ask(w);
     expect(await dot(w)).toBe(true);
     expect(await bell(w)).toEqual([{ id: `document_request:${id}`, kind: 'reminder', reminderKind: 'document_request', profileId: w.profileId, profileName: 'Client Ltd', subject: 'Hadi Office', at: NOW.toISOString(), read: false, target: { type: 'document_request', profileId: w.profileId, requestId: id } }]);
     // A phone from before it can word the row gets none, and no dot.
     expect(await bell(w, w.owner, PHONE)).toEqual([]);
     expect(await dot(w, w.owner, PHONE)).toBe(false);
-    expect(await bell(w, w.owner, { ...PHONE, 'x-mutaba3a-notices': 'requests' })).toHaveLength(1);
+    // Nor does the portal, which has no page for it before MUT-2690.
+    expect([await bell(w, w.owner, {}), await dot(w, w.owner, {})]).toEqual([[], false]);
     const staff = await memberOf(w, 'BOOKKEEPER');
     expect(await bell(w, staff)).toEqual([]);
-    const readOne = (who: Person) => w.h.app.request(`/v1/me/notifications/${encodeURIComponent(`document_request:${id}`)}/read`, { method: 'POST', headers: who.auth });
+    const readOne = (who: Person) => w.h.app.request(`/v1/me/notifications/${encodeURIComponent(`document_request:${id}`)}/read`, { method: 'POST', headers: { ...who.auth, ...KNOWS } });
     expect((await readOne(staff)).status).toBe(404);
     expect((await readOne(w.owner)).status).toBe(204);
     expect([(await bell(w))[0]!.read, await dot(w)]).toEqual([true, false]);
@@ -634,7 +684,7 @@ describe('telling the owners (MUT-2687)', () => {
     Object.assign(w.makhzan.requests.get(theirs(w))!.view.items[0], { status: 'REJECTED', rejectReason: 'Blurred' });
     await hear(w);
     expect(await bell(w)).toMatchObject([{ reminderKind: 'document_sent_back', read: false }]);
-    expect((await w.h.app.request('/v1/me/notifications/read-all', { method: 'POST', headers: w.owner.auth })).status).toBe(204);
+    expect((await w.h.app.request('/v1/me/notifications/read-all', { method: 'POST', headers: { ...w.owner.auth, ...KNOWS } })).status).toBe(204);
     expect(await dot(w)).toBe(false);
     w.makhzan.change(theirs(w), { status: 'CANCELLED' });
     await hear(w);
@@ -647,9 +697,11 @@ describe('telling the owners (MUT-2687)', () => {
     w.makhzan.upload(theirs(w), 0);
     await hear(w);
     const home = async (who = w.owner) => (await read(await w.h.app.request(`/v1/profiles/${w.profileId}/home`, { headers: who.auth }))).accountant;
-    const waiting = async (who = w.owner, profileId = w.profileId) => (await read(await w.h.app.request('/v1/waiting', { headers: who.on(profileId) }))).groups.find((g: Loose) => g.source === 'document_request');
+    const waiting = async (who = w.owner, profileId = w.profileId) => (await read(await w.h.app.request('/v1/waiting', { headers: { ...who.on(profileId), ...PHONE } }))).groups.find((g: Loose) => g.source === 'document_request');
     expect(await home()).toMatchObject({ latest: null, openDocumentRequests: [{ requestId: id, officeName: 'Hadi Office', dueOn: '2026-11-20', overdue: false, waiting: 1, toSign: false }] });
     expect(await waiting()).toMatchObject({ filter: 'DOCUMENTS', count: 1, items: [{ id: `document_request:${id}`, action: 'OPEN', opens: { kind: 'DOCUMENT_REQUEST', id, params: { kind: 'UPLOAD' } }, party: 'Hadi Office', dueOn: '2026-11-20', count: 1 }] });
+    // The portal has no page for the row before MUT-2690.
+    expect(JSON.stringify(await read(await w.h.app.request('/v1/waiting', { headers: w.owner.on(w.profileId) })))).not.toContain('document_request');
     const staff = await memberOf(w, 'BOOKKEEPER');
     expect([await home(staff), await waiting(staff)]).toEqual([null, undefined]);
     w.makhzan.toSign(theirs(w), 1);
@@ -678,12 +730,12 @@ describe('CLIENT_ANSWERS_OFFICES: only the offices named (MUT-1851)', () => {
     return { w, other };
   }
   const homeOf = async (w: World) => (await read(await w.h.app.request(`/v1/profiles/${w.profileId}/home`, { headers: w.owner.auth }))).accountant.openDocumentRequests.map((r: Loose) => r.requestId);
-  const waitingOf = async (w: World) => JSON.stringify(await read(await w.h.app.request('/v1/waiting', { headers: w.owner.on(w.profileId) })));
+  const waitingOf = async (w: World) => JSON.stringify(await read(await w.h.app.request('/v1/waiting', { headers: { ...w.owner.on(w.profileId), ...PHONE } })));
 
   it('shows a client of two offices the named one’s request, and nothing of the other’s', async () => {
     const { w, other } = await limited();
     // The accountants' connections are news of their own.
-    await w.h.app.request('/v1/me/notifications/read-all', { method: 'POST', headers: w.owner.auth });
+    await w.h.app.request('/v1/me/notifications/read-all', { method: 'POST', headers: { ...w.owner.auth, ...KNOWS } });
     const theirsId = await ask(w, {}, other);
     expect(pushed(w)).toEqual([]);
     expect([(await read(await mine(w))).requests, await homeOf(w), await bell(w), await dot(w)]).toEqual([[], [], [], false]);
@@ -735,10 +787,20 @@ describe('CLIENT_ANSWERS_OFFICES: only the offices named (MUT-1851)', () => {
     expect((await w.h.app.request(`/v1/clients/${w.profileId}/document-requests/${id}`, { headers: other.who.auth })).status).toBe(200);
   });
 
+  it('names `document_requests` in /v1/me only for the owner of a profile such an office works on', async () => {
+    const { w, other } = await limited();
+    const has = async (who: Person) => (await read(await w.h.app.request('/v1/me', { headers: who.auth }))).user.features.includes('document_requests');
+    const staff = await memberOf(w, 'BOOKKEEPER');
+    const elsewhere = await person(w.h, { displayName: 'Of the other office' });
+    await link({ ...w, owner: elsewhere }, other, await businessOf(w.h, elsewhere, 'Elsewhere Ltd'));
+    expect([await has(w.owner), await has(staff), await has(elsewhere)]).toEqual([true, false, false]);
+  });
+
   it('is off for everyone when nobody is named', async () => {
     const w = await world({ clientAnswers: [] });
     await phone(w, w.owner, 'owner');
     const id = await ask(w);
     expect([(await mine(w)).status, (await mine(w, `/${id}`)).status, pushed(w), await bell(w), await homeOf(w)]).toEqual([404, 404, [], [], []]);
+    expect((await read(await w.h.app.request('/v1/me', { headers: w.owner.auth }))).user.features).not.toContain('document_requests');
   });
 });

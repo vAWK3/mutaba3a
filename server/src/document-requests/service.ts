@@ -11,7 +11,7 @@ import { MakhzanRefused, MakhzanUnavailable, MAX_MAKHZAN_FILE_BYTES, type Makhza
 import { isRequestEvent, TYPES_CHANGED_EVENT, type MakhzanRequest, type NewRequest } from '../makhzan/contract.js';
 import type { AttachmentRecord, BusinessPaperRecord, LedgerStore } from '../repositories/ports.js';
 import type { ClientTeller } from './client-news.js';
-import { isOpen, REMIND_EVERY_MS, type DocumentRequestRecord, type MakhzanEventRecord, type RequestFileRecord, type RequestItem, type RequestReading } from './records.js';
+import { isOpen, REMIND_EVERY_MS, signerMarkOf, type DocumentRequestRecord, type MakhzanEventRecord, type RequestFileRecord, type RequestItem, type RequestReading } from './records.js';
 
 /**
  * MUT-2398 (ADR-774): what MTB3A does with a request made through Makhzan, whoever asks: a route, the webhook's sweep or
@@ -69,6 +69,7 @@ export function paperKindOf(officeId: string, item: Pick<RequestItem, 'kind' | '
 const EXTENSION: Readonly<Record<string, string>> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' };
 
 export function readingOf(r: MakhzanRequest): RequestReading {
+  const signer = r.items.some((i) => i.kind === 'SIGN') ? r.recipient : null;
   return {
     makhzanId: r.id,
     status: r.status,
@@ -96,7 +97,8 @@ export function readingOf(r: MakhzanRequest): RequestReading {
       mailWaiting: r.mailWaiting ?? false,
       declineReason: r.declineReason ?? null,
       declineNote: r.declineNote ?? null,
-      signerName: r.items.some((i) => i.kind === 'SIGN') ? (r.recipient?.name ?? null) : null,
+      signerName: signer?.name ?? null,
+      signerMark: signer?.email ? signerMarkOf(r.id, signer.email) : null,
       told: null,
       appRemindedAt: null,
     },
@@ -178,9 +180,9 @@ export class DocumentRequests {
     return row.makhzanId ? this.keep(row, await this.deps.client.getRequest(row.askingOrganizationId, row.makhzanId)) : row;
   }
 
-  /** Catching up on a webhook that never came: an open request read over a minute ago is read again. `fresh` false: Makhzan didn't answer, and this is what we last knew. */
-  async opened(row: DocumentRequestRecord): Promise<{ request: DocumentRequestRecord; fresh: boolean }> {
-    if (!isOpen(row.status) || (row.readAt && this.deps.now().getTime() - row.readAt.getTime() < FRESH_FOR_MS)) return { request: row, fresh: true };
+  /** Catching up on a webhook that never came: an open request read over a minute ago is read again. `latest`: read now, whatever its age. `fresh` false: Makhzan didn't answer, and this is what we last knew. */
+  async opened(row: DocumentRequestRecord, { latest = false }: { latest?: boolean } = {}): Promise<{ request: DocumentRequestRecord; fresh: boolean }> {
+    if (!isOpen(row.status) || (!latest && row.readAt && this.deps.now().getTime() - row.readAt.getTime() < FRESH_FOR_MS)) return { request: row, fresh: true };
     try {
       return { request: await this.reread(row), fresh: true };
     } catch (err) {

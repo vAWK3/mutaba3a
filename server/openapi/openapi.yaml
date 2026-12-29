@@ -57965,6 +57965,9 @@ components:
           type: string
           nullable: true
           description: "Who signs, by name: Makhzan’s code goes to that person only. Null when nothing is to be signed, or it is not known."
+        signerIsYou:
+          type: boolean
+          description: "The signed-in person is the one who signs, by the address the office gave: offer `…/sign-link` to nobody else. False when it is not known. MUT-1851, since 1.658.0-mut1851."
         documents:
           type: array
           items:
@@ -57978,6 +57981,7 @@ components:
         - createdAt
         - toSign
         - signer
+        - signerIsYou
         - documents
     OwnRequestedDocument:
       type: object
@@ -120283,6 +120287,15 @@ paths:
           required: true
           name: requestId
           in: path
+        - schema:
+            type: string
+            enum:
+              - "true"
+            description: "Read it from Makhzan now, whatever its age: after a send whose answer was lost. MUT-1851, since 1.658.0-mut1851."
+          required: false
+          description: "Read it from Makhzan now, whatever its age: after a send whose answer was lost. MUT-1851, since 1.658.0-mut1851."
+          name: latest
+          in: query
       responses:
         "200":
           description: The request

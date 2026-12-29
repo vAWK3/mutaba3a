@@ -1,3 +1,8 @@
+## 2026-12-30 - Document requests in the phone app: what the review asked for (MUT-1851)
+- Why: this phone version reaches the stores before the switch-on, so it has to be right first.
+- Changed: `signerIsYou` on a request; `?latest=true` reads Makhzan now; a send left behind by a dead process frees its key after 5 minutes, that operation only; `document_requests` in `/v1/me`; the portal's bell, dot and Waiting for you leave requests out until MUT-2690. ADR-801 d14. API 1.658.0-mut1851. No migration. Still off.
+- Files: server/src/document-requests/{records,service,client-side}.ts, routes/{own-document-requests,me,waiting}.ts, notifications/context.ts, repositories/{ports,memory,prisma}.ts, makhzan/contract.ts, app.ts, their tests.
+
 ## 2026-12-30 - A client's first answer to an office is confirmed with an emailed code (MUT-1851)
 - Why: an office must know that the person answering in MTB3A reads the mailbox it wrote to (Makhzan's MAKH-99).
 - Changed: `POST /v1/document-requests/{requestId}/confirmation/code` and `…/confirmation` carry Makhzan's code; sending and declining may answer 409 CONFIRM_FIRST or CANNOT_CONFIRM, which keep nothing under the Idempotency-Key. ADR-801 d13. API 1.658.0-mut1851. No migration. Still off.

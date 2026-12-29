@@ -108,6 +108,8 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
       const payload = await buildWaiting(
         {
           ...home,
+          // MUT-1851: the portal has no page to open them on before MUT-2690.
+          clientRequests: c.req.header('x-app-platform') ? home.clientRequests : null,
           userId: user.id,
           business,
           review: options.reviewInbox ? await reviewScopeOf(c, store, options.review) : null,

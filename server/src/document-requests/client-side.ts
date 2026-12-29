@@ -30,6 +30,10 @@ async function askingOffices(store: Store, organizationId: string, offices: Answ
   return [...new Set(grants.flatMap((g) => (g.status === 'ACTIVE' && g.officeOrganizationId && isAnswered(offices, g.officeOrganizationId) ? [g.officeOrganizationId] : [])))];
 }
 
+/** Whether such an office works on any of these profiles: only then has a phone anything to ask for (MUT-1851). */
+export type AskedReader = (organizationIds: readonly string[]) => Promise<boolean>;
+export const askedReader = (store: Store, answered: AnsweredOffices): AskedReader => async (organizationIds) => (await Promise.all(organizationIds.map((id) => askingOffices(store, id, answered)))).some((offices) => offices.length > 0);
+
 /** Open ones, and those closed in the last CLOSED_FOR_DAYS; newest first. */
 export async function requestsOfClient(store: Store, organizationId: string, now: Date, answered: AnsweredOffices): Promise<ClientDocumentRequest[]> {
   const offices = await askingOffices(store, organizationId, answered);

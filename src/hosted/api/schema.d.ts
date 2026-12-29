@@ -87882,7 +87882,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Read it from Makhzan now, whatever its age: after a send whose answer was lost. MUT-1851, since 1.658.0-mut1851. */
+                    latest?: "true";
+                };
                 header?: never;
                 path: {
                     requestId: string;
@@ -119140,6 +119143,8 @@ export interface components {
             toSign: boolean;
             /** @description Who signs, by name: Makhzan’s code goes to that person only. Null when nothing is to be signed, or it is not known. */
             signer: string | null;
+            /** @description The signed-in person is the one who signs, by the address the office gave: offer `…/sign-link` to nobody else. False when it is not known. MUT-1851, since 1.658.0-mut1851. */
+            signerIsYou: boolean;
             documents: components["schemas"]["OwnRequestedDocument"][];
         };
         OwnRequestedDocument: {

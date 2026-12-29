@@ -33,7 +33,7 @@ import { DISABLED_PUSH, type PushService } from './push/service.js';
 import { createEventPush } from './push/event-push.js';
 import { sendReceiptsReady } from './receipts/receipts-ready.js';
 import { createClientTeller } from './document-requests/client-news.js';
-import { openRequestsReader, type AnsweredOffices } from './document-requests/client-side.js';
+import { askedReader, openRequestsReader, type AnsweredOffices } from './document-requests/client-side.js';
 import { OWN_DOCUMENT_REQUEST_ENDPOINTS, ownDocumentRequestRoutes } from './routes/own-document-requests.js';
 import { createApprovalNotices, NO_APPROVAL_NOTICES } from './expenses/approval-notices.js';
 import { CLIENT_ALLOCATION_HOLD_ORGANIZATION_INDEPENDENT_ROUTES, clientAllocationHoldRoutes } from './routes/client-allocation-holds.js';
@@ -1214,8 +1214,10 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   const answeredOffices = deps.clientAnswers ?? [];
   const clientAnswersOn = Boolean(answeredOffices.length > 0 && accountantAccess && deps.makhzan);
   const clientRequests = clientAnswersOn ? openRequestsReader(deps.store, answeredOffices) : undefined;
+  const asked = clientAnswersOn ? askedReader(deps.store, answeredOffices) : undefined;
   app.use('*', (c, next) => {
     if (clientRequests) c.set('clientRequests', clientRequests);
+    if (asked) c.set('askedForDocuments', asked);
     c.set('approvalNotices', approvalNotices);
     return next();
   });

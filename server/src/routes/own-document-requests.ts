@@ -10,7 +10,7 @@ import { nameFor } from '../document-requests/asking.js';
 import { heldOf, makhzanAnswer } from '../document-requests/answers.js';
 import { clientAnswer, waitsForPerson } from '../document-requests/confirming.js';
 import { CLIENT_LIST_LIMIT, CLOSED_FOR_DAYS, requestOfClient, requestsOfClient, toSign, type AnsweredOffices, type ClientDocumentRequest } from '../document-requests/client-side.js';
-import { isOpen, isTooLate, type DocumentRequestRecord } from '../document-requests/records.js';
+import { isOpen, isSigner, isTooLate, type DocumentRequestRecord } from '../document-requests/records.js';
 import { changeKeyFrom, type DocumentRequests } from '../document-requests/service.js';
 import { ApiError } from '../errors.js';
 import { requestFingerprint, requireKey, runIdempotent, type IdempotentOutcome } from '../idempotency.js';
@@ -43,6 +43,12 @@ const KEY = 'Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) u
 const CONFIRM = ' 409 CONFLICT reason CONFIRM_FIRST (`details.ways`, a list that may grow, and the masked `details.email`): this person’s first answer to this office. Nothing was stored; confirm at `…/confirmation`, then send the same again under the same Idempotency-Key. CANNOT_CONFIRM: only the office’s link is left.';
 /** The parts' own headers. */
 const MULTIPART_SLACK = 64 * 1024;
+const SEND = 'own_document_requests.send';
+/**
+ * A send whose API died never answers, and its key would say "in progress" for ever. No send runs this long (Makhzan has 60
+ * seconds), and Makhzan knows the key: sent again, it is stored once.
+ */
+const SEND_LEFT_BEHIND_MS = 5 * 60_000;
 const tooLarge = () => new ApiError('PAYLOAD_TOO_LARGE', 'A document is at most 10 MB');
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const ok = <T extends z.ZodType>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
@@ -74,6 +80,7 @@ const OwnRequestSchema = z
     createdAt: z.string().datetime(),
     toSign: z.boolean().openapi({ description: 'A document waits for a signature: `…/sign-link` opens it.' }),
     signer: z.string().nullable().openapi({ description: 'Who signs, by name: Makhzan’s code goes to that person only. Null when nothing is to be signed, or it is not known.' }),
+    signerIsYou: z.boolean().openapi({ description: 'The signed-in person is the one who signs, by the address the office gave: offer `…/sign-link` to nobody else. False when it is not known. MUT-1851, since 1.658.0-mut1851.' }),
     documents: z.array(OwnDocumentSchema),
   })
   .openapi('OwnDocumentRequest');
@@ -116,7 +123,7 @@ async function readFiles(form: FormData): Promise<Uint8Array[]> {
   return pages;
 }
 
-const viewOf = ({ row, officeName }: ClientDocumentRequest, today: string): z.infer<typeof OwnRequestSchema> => ({
+const viewOf = ({ row, officeName }: ClientDocumentRequest, today: string, user: UserRecord): z.infer<typeof OwnRequestSchema> => ({
   id: row.id,
   officeName,
   status: row.status as Exclude<DocumentRequestRecord['status'], 'SENDING'>,
@@ -125,6 +132,7 @@ const viewOf = ({ row, officeName }: ClientDocumentRequest, today: string): z.in
   createdAt: row.createdAt.toISOString(),
   toSign: isOpen(row.status) && toSign(row) !== null,
   signer: row.snapshot.signerName,
+  signerIsYou: isSigner(row, user.email),
   documents: row.snapshot.items.map((item) => ({ id: item.id, kind: item.kind, documentType: item.documentType, name: item.name, status: item.status, rejectReason: item.rejectReason, problem: item.problem, checking: item.checking ?? false, tooLate: isTooLate(item) })),
 });
 
@@ -157,11 +165,11 @@ export function ownDocumentRequestRoutes({ requests: configured, offices }: { re
       responses: { 200: ok('The requests', z.object({ requests: z.array(OwnRequestSchema) }).openapi('OwnDocumentRequestList')), 404: NOT_FOUND },
     }),
     async (c) => {
-      const { organization } = ownRequestDoor(c);
+      const { organization, user } = ownRequestDoor(c);
       const now = deps().now();
       const rows = await requestsOfClient(deps().store, organization.id, now, offices);
       c.header('Cache-Control', 'private, no-store');
-      return c.json({ requests: rows.map((r) => viewOf(r, todayFor(organization, now))) }, 200);
+      return c.json({ requests: rows.map((r) => viewOf(r, todayFor(organization, now), user)) }, 200);
     },
   );
 
@@ -173,15 +181,15 @@ export function ownDocumentRequestRoutes({ requests: configured, offices }: { re
       summary: 'One request to this profile',
       description: `An open request last read over a minute ago is read from Makhzan again; when Makhzan does not answer, what was last known comes with \`fresh: false\`.${SINCE}`,
       security: PERSON,
-      request: { params: RequestParams },
+      request: { params: RequestParams, query: z.object({ latest: z.literal('true').optional().openapi({ description: 'Read it from Makhzan now, whatever its age: after a send whose answer was lost. MUT-1851, since 1.658.0-mut1851.' }) }) },
       responses: { 200: ok('The request', OwnRequestReadSchema), 404: NOT_FOUND },
     }),
     async (c) => {
-      const { organization } = ownRequestDoor(c);
+      const { organization, user } = ownRequestDoor(c);
       const { row, officeName } = await requestOf(organization, c.req.valid('param').requestId);
-      const { request, fresh } = await requests().opened(row);
+      const { request, fresh } = await requests().opened(row, { latest: c.req.valid('query').latest === 'true' });
       c.header('Cache-Control', 'private, no-store');
-      return c.json({ ...viewOf({ row: request, officeName }, todayFor(organization, deps().now())), fresh }, 200);
+      return c.json({ ...viewOf({ row: request, officeName }, todayFor(organization, deps().now()), user), fresh }, 200);
     },
   );
 
@@ -201,7 +209,7 @@ export function ownDocumentRequestRoutes({ requests: configured, offices }: { re
     const { userIdempotency } = deps().store;
     const userId = user.id;
     const outcome = await runIdempotent(
-      { claim: (args) => userIdempotency.claim({ userId, ...args }), complete: (args) => userIdempotency.complete({ userId, ...args }), fail: (args) => userIdempotency.fail({ userId, ...args }) },
+      { claim: (args) => userIdempotency.claim({ userId, ...args, ...(operation === SEND ? { staleBefore: new Date(args.at.getTime() - SEND_LEFT_BEHIND_MS) } : {}) }), complete: (args) => userIdempotency.complete({ userId, ...args }), fail: (args) => userIdempotency.fail({ userId, ...args }) },
       { key, operation, fingerprints: [requestFingerprint('POST', c.req.path, JSON.stringify(input.print))], now: deps().now() },
       async (): Promise<IdempotentOutcome> => {
         try {
@@ -209,7 +217,7 @@ export function ownDocumentRequestRoutes({ requests: configured, offices }: { re
           const sent = call({ ...row, makhzanId: row.makhzanId }, { id: userId, name: nameFor(user.displayName, 'MTB3A') }, changeKeyFrom(userId, `${operation}\n${row.id}\n${documentId ?? ''}`, key));
           const kept = await requests().keep(row, await clientAnswer(c, requests(), row, sent));
           await audit(c, organization.id, userId, audited, row, documentId);
-          return { status: 200, body: viewOf({ row: kept, officeName }, todayFor(organization, deps().now())) };
+          return { status: 200, body: viewOf({ row: kept, officeName }, todayFor(organization, deps().now()), user) };
         } catch (err) {
           // Thrown, the key is free again: once the person confirmed, the same request goes through under it.
           if (!(err instanceof ApiError) || err.status >= 500 || waitsForPerson(err)) throw err;
@@ -249,7 +257,7 @@ export function ownDocumentRequestRoutes({ requests: configured, offices }: { re
       if (!asked.row.snapshot.items.some((i) => i.id === documentId)) throw notFound();
       const files = await readFiles(await c.req.formData());
       const print = files.map((bytes) => createHash('sha256').update(bytes).digest('hex'));
-      return answer(c, { organization, user, asked, operation: 'own_document_requests.send', print, audited: 'client_sent', documentId }, (row, by, key) => deps().client.handIn(row.askingOrganizationId, row.makhzanId, documentId, { by, files }, key));
+      return answer(c, { organization, user, asked, operation: SEND, print, audited: 'client_sent', documentId }, (row, by, key) => deps().client.handIn(row.askingOrganizationId, row.makhzanId, documentId, { by, files }, key));
     },
   );
 

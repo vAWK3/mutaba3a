@@ -14045,6 +14045,12 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 8. **Each client is asked in the name of whoever sent the batch, or retried that client**, and only while that person still works the client and may write there.
 9. **The office is the one the person works in.** Its lists are seen by all who work there; a batch shows a colleague only the clients on their own desk. Who sent it also sees who was left when a client's access ended, by id alone.
 10. **Who keeps the lists** (MUT-2700, 2026-12-28): an owner of the office, or a member who may write to at least one client on their desk. Read or write is set per client, so a member has no write access of their own in the office. The lists and the check need `docs.requests`; batches already sent stay readable without it.
+14. **Added by MUT-1851 (2026-12-30, after its review):**
+   - `signerIsYou` says whether the signed-in person is the signer; only they are offered the link to sign. The address is compared here and is not kept or sent: the row holds a one-way mark of it, different for each request (`signerMark`). This adds to d8.
+   - A send whose API died frees its Idempotency-Key after 5 minutes (`staleBefore` in `userIdempotency.claim`), for `own_document_requests.send` alone. No send runs that long (Makhzan has 60 seconds), and Makhzan answers the same key with the first sending. Every other operation's claim is held as before.
+   - `GET …/{requestId}?latest=true` reads Makhzan now, however lately it was read: the phone asks it after a lost answer, before it says Not sent.
+   - `/v1/me` names `document_requests` for an owner of a profile that an answered office works on, so other phones ask for no list.
+   - The portal's bell, dot and Waiting for you leave requests out until MUT-2690 gives them a page.
 
 **Consequences.** Up to 200 clients at a second or so each take a few minutes over the minute's runs. Makhzan's 300 emails a day per business still holds: what is over waits there (`emailWaiting`).
 

@@ -67,8 +67,8 @@ export const MakhzanRequestSchema = z.object({
   mailWaiting: z.boolean().nullish(),
   declineReason: z.string().max(40).nullish(),
   declineNote: z.string().max(4000).nullish(),
-  /** MUT-2687: read for the signer's name only; an odd one never makes the request unreadable. */
-  recipient: z.object({ name: z.string().max(200) }).nullish().catch(null),
+  /** MUT-2687: read for the signer only; an odd one never makes the request unreadable. The email is never kept (MUT-1851: records.ts `signerMark`). */
+  recipient: z.object({ name: z.string().max(200), email: z.string().max(254).nullish().catch(null) }).nullish().catch(null),
   items: z.array(ItemSchema).max(50),
 });
 export type MakhzanRequest = z.infer<typeof MakhzanRequestSchema>;
