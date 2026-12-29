@@ -1,3 +1,14 @@
+## 2026-12-29 - The all-at-once Tel Aviv move is marked not to be run (MUT-2739)
+- Why: Basel decided only Israeli businesses move to Tel Aviv; the runbook in server/DEPLOYMENT.md §6i moves everyone.
+- Changed: docs only. A notice on §6i and on before-release.md's move section; ADR-808 amends ADR-433 option A. No script changed.
+- Files: server/DEPLOYMENT.md, docs/operations/before-release.md, .claude/DECISIONS.md, .claude/designs/mut-1174/adr-433-israeli-books-in-israel.md.
+
+## 2026-12-29 - A connected firm's logo reaches Malafat again (MUT-2737)
+- Why: the partner business identity named each brand image on the request's own origin. Behind the front door that is `http` on the run.app upstream, and Malafat fetches only from the public address, so it skipped every logo, signature and stamp.
+- Changed: the image links are on `PORTAL_ORIGIN` (`https://app.mtb3a.com` in production). No new setting, no contract change.
+- Not affected, left as they are: the plan-change mail link and the security alert link (`PORTAL_ORIGIN` first) and the invoicing return address (`PORTAL_ORIGIN` is already in its allowed list).
+- Files: server/src/routes/partner-business-identity.ts, server/src/app.ts, server/src/__tests__/routes-partner-business-identity.test.ts.
+
 ## 2026-12-29 - A firm Malafat manages can change bank, terms and VAT on the setup page (MUT-2735)
 - Why: Malafat shows them read-only and its Edit opens the shared setup page, which refused them, so they could be changed nowhere.
 - Changed: `PUT …/setup/money/bank-account` and `PATCH …/setup/money/terms` no longer answer 409 `MANAGED_IN_MALAFAT` (ADR-513 d5 amendment). Rights and the bank change's passkey or emailed code are unchanged, and so are MTB3A's own screens.

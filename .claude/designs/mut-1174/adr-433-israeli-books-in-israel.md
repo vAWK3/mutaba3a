@@ -1,6 +1,6 @@
 # ADR-433 (draft): Production Moves to me-west1 Now; the Per-Customer Region Split Follows When International Accounts Need It (MUT-1174; amends ADR-232's MUT-523 amendment and ADR-024's residency line; sequences MUT-1117's "ADR-yyy (data region)")
 
-**Status:** Accepted: Basel picked **A** on 2026-12-04 (Barmajiyat opens and owns the cloud accounts). Proposed by the epic-ops planner the same day. MUT-1119 built the stack's code; nothing is applied until MUT-1212.
+**Status:** Amended by ADR-808 (Basel, 2026-12-29): only Israeli businesses move to Tel Aviv, everyone else stays in europe-west1; option A's all-at-once move is not to be run (MUT-2739). As recorded before: Accepted: Basel picked **A** on 2026-12-04 (Barmajiyat opens and owns the cloud accounts). Proposed by the epic-ops planner the same day. MUT-1119 built the stack's code; nothing is applied until MUT-1212.
 
 Research and sources: `research.md` in this folder. Tickets and technical plans: `plan.md`.
 

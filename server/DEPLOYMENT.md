@@ -1625,6 +1625,10 @@ With `ATTACHMENT_SCAN=true` (default off; Terraform `attachment_scan_enabled`) e
 
 ### 6i. Move to Tel Aviv, me-west1 (MUT-1174, ADR-433)
 
+> **Do not run C0 to C6, or MUT-1214's clean-up.** Basel, 2026-12-29: only Israeli businesses move to Tel Aviv;
+> everyone else stays in europe-west1. This all-at-once move is replaced by MUT-2739 (ADR-808). Its Tel Aviv stack,
+> signing steps and checks can be reused.
+
 Israeli books and their backups are kept in Israel (bookkeeping instructions §25(א), §25(ו)). Basel picked option A
 on 2026-12-04: all of production moves to a new project, **`mtb3a-production-il` in me-west1**, now; the per-customer
 split (MUT-1117) follows later, reopening `mtb3a-production` (europe-west1) as the international stack. The move
