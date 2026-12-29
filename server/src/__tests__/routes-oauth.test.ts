@@ -60,7 +60,7 @@ describe('sign-in end to end (AC1)', () => {
     const p = await person(h);
     const requestId = await requestIdFrom(await authorize(h, await register(h)));
     const res = await h.app.request(`/v1/oauth/requests/${requestId}`, { headers: p.cookie });
-    expect(await read(res)).toMatchObject({ id: requestId, client: { name: 'Claude', kind: 'DCR', trust: 'VERIFIED', redirectHost: 'claude.ai' }, scopes: ['read', 'write'], agentAccess: true });
+    expect(await read(res)).toMatchObject({ id: requestId, client: { name: 'Claude', kind: 'DCR', partner: null, trust: 'VERIFIED', redirectHost: 'claude.ai' }, scopes: ['read', 'write'], agentAccess: true });
   });
 
   it('sends authorize errors about the client to the portal page, never to the presented redirect', async () => {

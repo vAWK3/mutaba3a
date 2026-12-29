@@ -1700,7 +1700,6 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-grant-warn-icon { inline-size: 40px; block-size: 40px; color: var(--warning); }
 .hp-grant-who { display: flex; gap: var(--space-2); align-items: center; margin: 0; }
 .hp-grant-who > p { margin: 0; }
-.hp-grant-app-mark { flex: none; inline-size: 40px; block-size: 40px; border-radius: var(--radius-md); border: 1.5px dashed var(--border-strong); }
 .hp-grant-ask { font-weight: var(--weight-semibold); text-align: center; }
 .hp-grant-badge { justify-self: start; }
 .hp-grant-legend { margin: 0 0 var(--space-2); font-size: var(--text-label); font-weight: var(--weight-semibold); color: var(--muted); }

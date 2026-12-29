@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { IdentityClaims } from '../identity/token.js';
 import { IdNumberVault } from '../payroll/id-number.js';
@@ -394,6 +394,118 @@ describe('an employee’s full ID number (MUT-2506)', () => {
     const audit = await h.store.audit.listByOrganization(id, 100);
     expect(audit.filter((e) => e.action === 'setup.employee.id_revealed')).toHaveLength(10);
     expect(JSON.stringify(audit)).not.toContain('123456782');
+  });
+});
+
+describe('the logo (MUT-2731)', () => {
+  const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
+  const JPEG = Uint8Array.from(Buffer.from('/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAAaADAAQAAAABAAAAAQAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgAAQABAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMAAgICAgICAwICAwUDAwMFBgUFBQUGCAYGBgYGCAoICAgICAgKCgoKCgoKCgwMDAwMDA4ODg4ODw8PDw8PDw8PD//bAEMBAgICBAQEBwQEBxALCQsQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEP/dAAQAAf/aAAwDAQACEQMRAD8A+mKKKK/Kz/QA/9k=', 'base64'));
+  const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+
+  async function owned(app: Record<string, unknown> = {}, on = true) {
+    const h = setup({ app, on });
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const get = async (uid = owner.uid) => read(await h.call('SETUP', id, '/business', { uid }));
+    const put = (version: string | null, options: { profileId?: string; uid?: string | null; service?: string | null; bytes?: Uint8Array; provider?: string; idempotency?: string } = {}) => {
+      const { profileId = id, uid = owner.uid, service = PAGE, bytes = PNG, provider = 'SETUP', idempotency = randomUUID() } = options;
+      return h.app.request(`/partner/v1/${provider}/profiles/${profileId}/setup/images/logo`, {
+        method: 'PUT',
+        headers: { 'content-type': 'image/png', 'idempotency-key': idempotency, ...(service ? { 'x-service-token': service } : {}), ...(uid ? { authorization: `Bearer ${uid}|other|1` } : {}), ...(version ? { 'if-match': version } : {}) },
+        body: bytes as Uint8Array<ArrayBuffer>,
+      });
+    };
+    const logoId = async (profileId = id) => (await h.store.issuing.getSetup(profileId))?.logoId ?? null;
+    return { h, owner, id, get, put, logoId };
+  }
+
+  it('saves the file, serves it back and prints it, once per key and version', async () => {
+    const { h, owner, id, get, put, logoId } = await owned();
+    await h.connect(id, 'MALAFAT');
+    const before = await get();
+    expect(before.logo).toBeNull();
+    const idempotency = randomUUID();
+    const res = await put(before.versions.logo, { idempotency });
+    expect(res.status, await res.clone().text()).toBe(200);
+    const saved = await read(res);
+    const after = await get();
+    expect(saved).toEqual({ version: after.versions.logo, changed: ['logo'] });
+    expect(after.versions).toEqual({ ...before.versions, logo: saved.version });
+    expect(after.logo).toEqual({ sha256: sha(PNG), contentType: 'image/png' });
+    const image = await h.call('SETUP', id, '/images/logo', { uid: owner.uid });
+    expect(image.headers.get('content-type')).toBe('image/png');
+    expect(new Uint8Array(await image.arrayBuffer())).toEqual(PNG);
+
+    // The same press again answers the same and stores nothing more; the key with another file is refused.
+    const kept = await logoId();
+    const again = await put(before.versions.logo, { idempotency });
+    expect([again.status, again.headers.get('idempotent-replayed'), await read(again)]).toEqual([200, 'true', saved]);
+    expect(await logoId()).toBe(kept);
+    expect((await code(await put(before.versions.logo, { idempotency, bytes: JPEG }))).slice(0, 2)).toEqual([422, 'IDEMPOTENCY_KEY_REUSED']);
+
+    const stale = await put(before.versions.logo, { bytes: JPEG });
+    expect(stale.status).toBe(409);
+    expect((await read(stale)).error.details).toEqual({ reason: 'VERSION_MISMATCH', current: { version: saved.version, values: { logo: after.logo } } });
+    expect((await put(saved.version, { bytes: JPEG })).status).toBe(200);
+    expect((await get()).logo).toEqual({ sha256: sha(JPEG), contentType: 'image/jpeg' });
+
+    const audit = await h.store.audit.listByOrganization(id, 50);
+    expect(audit.filter((e) => e.action === 'issuer_logo.saved').map((e) => [e.actorId, (e.metadata as Loose).via])).toEqual([[owner.userId, 'SETUP'], [owner.userId, 'SETUP']]);
+    expect(audit.filter((e) => e.action === 'setup.business.changed').map((e) => (e.metadata as Loose).fields)).toEqual([['logo'], ['logo']]);
+  });
+
+  it('refuses a missing or wrong token', async () => {
+    const { get, put, logoId } = await owned();
+    const { versions } = await get();
+    expect(await code(await put(versions.logo, { service: null }))).toEqual([401, 'SERVICE_UNAUTHORIZED', null]);
+    expect(await code(await put(versions.logo, { service: MTHOOL }))).toEqual([401, 'SERVICE_UNAUTHORIZED', null]);
+    expect(await code(await put(versions.logo, { uid: null }))).toEqual([401, 'UNAUTHENTICATED', 'TOKEN_INVALID']);
+    expect(await logoId()).toBeNull();
+  });
+
+  it('refuses anyone who is not an owner, and an owner of another business', async () => {
+    const { h, id, owner, get, put, logoId } = await owned();
+    const { versions } = await get();
+    h.teamRows.set(`${id}:admin`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'ADMIN' });
+    expect(await code(await put(versions.logo, { uid: 'admin' }))).toEqual([403, 'ROLE_NOT_PERMITTED', null]);
+    const stranger = await h.person();
+    const theirs = await h.business(stranger.userId);
+    expect(await code(await put(versions.logo, { uid: stranger.uid }))).toEqual([404, 'NOT_FOUND', 'NOT_A_MEMBER']);
+    expect(await code(await put(versions.logo, { profileId: theirs, uid: owner.uid }))).toEqual([404, 'NOT_FOUND', 'NOT_A_MEMBER']);
+    // An app that isn't connected to the business can't reach it either.
+    expect((await put(versions.logo, { provider: 'MTHOOL', service: MTHOOL })).status).toBe(404);
+    expect([await logoId(), await logoId(theirs)]).toEqual([null, null]);
+  });
+
+  it('refuses what is not a PNG or a JPEG, a file over 256 KB and a call without its version', async () => {
+    const { get, put, logoId } = await owned();
+    const { versions } = await get();
+    for (const bytes of [new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>'), new Uint8Array()]) {
+      expect(await code(await put(versions.logo, { bytes }))).toEqual([422, 'VALIDATION_FAILED', 'LOGO_NOT_AN_IMAGE']);
+    }
+    const large = new Uint8Array(256 * 1024 + 1);
+    large.set(PNG);
+    expect((await code(await put(versions.logo, { bytes: large }))).slice(0, 2)).toEqual([413, 'PAYLOAD_TOO_LARGE']);
+    expect((await code(await put(null))).slice(0, 2)).toEqual([422, 'VALIDATION_FAILED']);
+    expect(await logoId()).toBeNull();
+  });
+
+  it('is 404 while BUSINESS_SETUP is off, whatever the file', async () => {
+    const { put } = await owned({}, false);
+    expect((await put('any')).status).toBe(404);
+    expect((await put('any', { bytes: new Uint8Array(256 * 1024 + 1) })).status).toBe(404);
+  });
+
+  it('keeps the plan’s and the brand import’s rules', async () => {
+    const lapsed = await owned({ billingGate: true });
+    await lapsed.h.store.billing.setTrialStart(lapsed.owner.userId, new Date(lapsed.h.now().getTime() - 50 * 86_400_000));
+    expect((await lapsed.put((await lapsed.get()).versions.logo)).status).toBe(402);
+
+    const { h, id, get, put, logoId } = await owned({ malafatFirmIssuing: true });
+    (h.store as unknown as { orgs: Map<string, { memberSyncAt: Date | null }> }).orgs.get(id)!.memberSyncAt = h.now();
+    h.store.seedBrandPack({ organizationId: id, version: h.now(), firmName: 'Atelier', address: null, phone: null, email: null, website: null, footerNote: null, footerTooLong: false, documentStyle: null, signatoryName: null, links: {} as never, locales: [], updatedAt: h.now() });
+    expect(await code(await put((await get()).versions.logo))).toEqual([409, 'CONFLICT', 'BRAND_IMPORT_PENDING']);
+    expect(await logoId()).toBeNull();
   });
 });
 
