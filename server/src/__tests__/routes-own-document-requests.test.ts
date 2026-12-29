@@ -10,7 +10,7 @@ import { createPushService } from '../push/service.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { businessOf, DAY, idem, issuingHarness, JOB, json, person, read, shared, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
 import { reroleMember } from './helpers/roles.js';
-import { delivery, FakeMakhzan, HOOK_SECRET, LINK } from './helpers/makhzan.js';
+import { delivery, FakeMakhzan, HOOK_SECRET, LINK, PDF } from './helpers/makhzan.js';
 
 /** MUT-2687 (ADR-801): the owners of a profile read what accountants' offices ask of it, are told of it, and sign. */
 
@@ -62,6 +62,12 @@ async function ask(w: World, over: Loose = {}, office = w.office, profileId = w.
 const theirs = (w: World) => [...w.makhzan.requests.keys()].at(-1)!;
 const mine = (w: World, path = '', who: Person = w.owner, profileId = w.profileId) => w.h.app.request(`/v1/document-requests${path}`, { headers: who.on(profileId) });
 const signLink = (w: World, id: string, who: Person = w.owner, profileId = w.profileId) => w.h.app.request(`/v1/document-requests/${id}/sign-link`, json({}, who.on(profileId)));
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+function pagesOf(...files: Uint8Array[]): FormData {
+  const form = new FormData();
+  for (const bytes of files) form.append('files', new Blob([bytes.slice().buffer as ArrayBuffer]), 'whatever.bin');
+  return form;
+}
 const sweep = (w: World) => w.h.app.request('/jobs/v1/makhzan/sweep', { method: 'POST', headers: JOB });
 /** The webhook keeps the event; the minute's sweep reads the request. */
 const hear = async (w: World, id = theirs(w)) => {
@@ -91,8 +97,8 @@ describe('what an office asks, on the client’s side (MUT-2687)', () => {
       {
         id, officeName: 'Hadi Office', status: 'PENDING', dueOn: '2026-11-20', overdue: false, createdAt: NOW.toISOString(), toSign: false, signer: null,
         documents: [
-          { id: expect.any(String), kind: 'UPLOAD', documentType: 'id_card', name: null, status: 'PENDING', rejectReason: null, problem: null, tooLate: false },
-          { id: expect.any(String), kind: 'UPLOAD', documentType: 'custom', name: 'Lease', status: 'PENDING', rejectReason: null, problem: null, tooLate: false },
+          { id: expect.any(String), kind: 'UPLOAD', documentType: 'id_card', name: null, status: 'PENDING', rejectReason: null, problem: null, checking: false, tooLate: false },
+          { id: expect.any(String), kind: 'UPLOAD', documentType: 'custom', name: 'Lease', status: 'PENDING', rejectReason: null, problem: null, checking: false, tooLate: false },
         ],
       },
     ]);
@@ -114,6 +120,8 @@ describe('what an office asks, on the client’s side (MUT-2687)', () => {
       await w.h.app.request(at(`/${id}`), { headers }),
       await w.h.app.request(at(`/${id}/documents/${randomUUID()}/signed-copy`), { headers }),
       await w.h.app.request(at(`/${id}/sign-link`), json({}, headers)),
+      await w.h.app.request(at(`/${id}/decline`), json({ reason: 'OTHER' }, { ...headers, ...idem() })),
+      await w.h.app.request(at(`/${id}/documents/${randomUUID()}/files`), { method: 'POST', body: pagesOf(PDF), headers: { ...headers, ...idem() } }),
     ];
     for (const res of answers) {
       expect(res.status).toBe(403);
@@ -253,6 +261,147 @@ describe('signing (MUT-2687)', () => {
     await scanAll(w.store, w.storage);
     const upload = (await read(await mine(w, `/${sent}`))).documents[0].id;
     expect((await w.h.app.request(`/v1/document-requests/${sent}/documents/${upload}/signed-copy`, { headers: w.owner.on(w.profileId) })).status).toBe(404);
+  });
+});
+
+describe('sending and declining (MUT-1851)', () => {
+  const send = (w: World, id: string, documentId: string, files: Uint8Array[] = [PDF], key: Record<string, string> = idem(), who: Person = w.owner) =>
+    w.h.app.request(`/v1/document-requests/${id}/documents/${documentId}/files`, { method: 'POST', body: pagesOf(...files), headers: { ...who.on(w.profileId), ...key } });
+  const decline = (w: World, id: string, body: Loose = { reason: 'NOT_FOR_ME' }, key: Record<string, string> = idem(), who: Person = w.owner) => w.h.app.request(`/v1/document-requests/${id}/decline`, json(body, { ...who.on(w.profileId), ...key }));
+  const handed = (w: World) => w.makhzan.calls.filter((c) => c.path.endsWith('/submission'));
+  const trail = async (w: World, action: string) => (await w.store.audit.listByOrganization(w.profileId, 100)).filter((e) => e.action === `document_request.${action}`);
+  async function asked(over: Loose = {}) {
+    const w = await world();
+    const id = await ask(w, over);
+    const documents = (await read(await mine(w, `/${id}`))).documents as Loose[];
+    return { w, id, documents, first: documents[0].id as string };
+  }
+
+  it('hands the pages to Makhzan in order, and says they are being checked until the scan is over', async () => {
+    const { w, id, first } = await asked();
+    const res = await send(w, id, first, [JPEG, PDF]);
+    expect(res.status).toBe(200);
+    expect((await read(res)).documents).toMatchObject([{ status: 'PENDING', checking: true }, { status: 'PENDING', checking: false }]);
+    const [call] = handed(w);
+    expect(call!.body.by).toEqual({ id: w.owner.userId, name: 'Owner Person' });
+    expect(call!.body.pages).toEqual([JPEG, PDF]);
+    // Nothing of it is kept here: MTB3A's copy comes with the webhook, as for a document sent through the link.
+    const row = (await w.store.documentRequests.getForClient(w.profileId, id))!;
+    expect(await w.store.documentRequests.filesOf(w.profileId, row.id)).toEqual([]);
+    expect(await trail(w, 'client_sent')).toMatchObject([{ actorId: w.owner.userId, entityId: id, metadata: { documentId: first } }]);
+    w.makhzan.upload(theirs(w), 0);
+    await hear(w);
+    expect((await read(await mine(w, `/${id}`))).documents[0]).toMatchObject({ status: 'SUBMITTED', checking: false });
+  });
+
+  it('leaves Home, Waiting for you and the bell while everything is being checked, and comes back when the scan refuses it', async () => {
+    const { w, id, first } = await asked({ documents: [{ documentType: 'id_card' }] });
+    const home = async () => (await read(await w.h.app.request(`/v1/profiles/${w.profileId}/home`, { headers: w.owner.auth }))).accountant.openDocumentRequests;
+    expect(await home()).toHaveLength(1);
+    expect((await send(w, id, first)).status).toBe(200);
+    expect([await home(), await bell(w)]).toEqual([[], []]);
+    const item = w.makhzan.requests.get(theirs(w))!.view.items[0];
+    delete item.checking;
+    Object.assign(item, { problem: 'INFECTED' });
+    w.makhzan.change(theirs(w), {});
+    await hear(w);
+    expect(await home()).toMatchObject([{ requestId: id, waiting: 1 }]);
+    expect((await read(await mine(w, `/${id}`))).documents[0]).toMatchObject({ status: 'PENDING', checking: false, problem: 'INFECTED' });
+  });
+
+  it('sends once for one key, whatever is lost on the way', async () => {
+    const { w, id, first, documents } = await asked();
+    const key = idem();
+    w.makhzan.loseNextAnswer = true;
+    expect(await reason(await send(w, id, first, [PDF], key))).toEqual([503, 'MAKHZAN_UNAVAILABLE']);
+    // Makhzan had it: the same key finds it, and is not told somebody else was first.
+    expect((await send(w, id, first, [PDF], key)).status).toBe(200);
+    const again = await send(w, id, first, [PDF], key);
+    expect([again.status, again.headers.get('idempotent-replayed')]).toEqual([200, 'true']);
+    expect(handed(w)).toHaveLength(2);
+    expect(new Set(handed(w).map((c) => c.key)).size).toBe(1);
+    expect(await trail(w, 'client_sent')).toHaveLength(1);
+    // Another file, or another document, is another request.
+    expect((await read(await send(w, id, first, [JPEG], key))).error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+    expect((await read(await send(w, id, documents[1].id, [PDF], key))).error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+  });
+
+  it('can be sent again with the same key once Makhzan is back', async () => {
+    const { w, id, first } = await asked();
+    const key = idem();
+    w.makhzan.down = 'unreachable';
+    expect(await reason(await send(w, id, first, [PDF], key))).toEqual([503, 'MAKHZAN_UNAVAILABLE']);
+    expect(await trail(w, 'client_sent')).toEqual([]);
+    w.makhzan.down = null;
+    expect((await send(w, id, first, [PDF], key)).status).toBe(200);
+  });
+
+  it('says when somebody was first, or the request is closed, and reads it again', async () => {
+    const { w, id, first, documents } = await asked();
+    w.makhzan.upload(theirs(w), 0);
+    expect(await reason(await send(w, id, first))).toEqual([409, 'ALREADY_SENT']);
+    expect((await read(await mine(w, `/${id}`))).documents[0].status).toBe('SUBMITTED');
+    w.makhzan.change(theirs(w), { status: 'CANCELLED' });
+    expect(await reason(await send(w, id, documents[1].id))).toEqual([409, 'REQUEST_CLOSED']);
+    expect((await read(await mine(w))).requests[0].status).toBe('CANCELLED');
+  });
+
+  it('takes 1 to 20 PDF or JPEG files, 10 MB in all, by content', async () => {
+    const { w, id, first } = await asked();
+    expect(await reason(await send(w, id, first, []))).toEqual([422, 'FILE_REQUIRED']);
+    expect(await reason(await send(w, id, first, [PDF, new TextEncoder().encode('GIF89a')]))).toEqual([422, 'WRONG_KIND']);
+    expect(await reason(await send(w, id, first, Array.from({ length: 21 }, () => JPEG)))).toEqual([422, 'TOO_MANY_FILES']);
+    const half = new Uint8Array(5 * 1024 * 1024 + 1);
+    half.set(JPEG);
+    expect((await send(w, id, first, [half, half])).status).toBe(413);
+    expect((await send(w, id, first, [half, half, half])).status).toBe(413);
+    expect(handed(w)).toEqual([]);
+    w.makhzan.unreadable = true;
+    expect(await reason(await send(w, id, first))).toEqual([422, 'UNREADABLE']);
+    const bare = await w.h.app.request(`/v1/document-requests/${id}/documents/${first}/files`, { method: 'POST', body: pagesOf(PDF), headers: w.owner.on(w.profileId) });
+    expect((await read(bare)).error.code).toBe('IDEMPOTENCY_KEY_REQUIRED');
+  });
+
+  it('is for the owners, for their own request, while the office may ask', async () => {
+    const { w, id, first } = await asked();
+    for (const who of [await memberOf(w, 'BOOKKEEPER'), await memberOf(w, 'SUBMITTER')]) {
+      expect((await send(w, id, first, [PDF], idem(), who)).status).toBe(404);
+      expect((await decline(w, id, undefined, idem(), who)).status).toBe(404);
+    }
+    expect((await send(w, id, randomUUID())).status).toBe(404);
+    expect((await send(w, randomUUID(), first)).status).toBe(404);
+    const grants = await read(await w.h.app.request(`/v1/profiles/${w.profileId}/accountants`, { headers: w.owner.auth }));
+    const grant = (grants.items ?? grants).find((g: Loose) => g.email === w.office.who.email);
+    expect((await w.h.app.request(`/v1/profiles/${w.profileId}/accountants/${grant.id}`, { method: 'DELETE', headers: w.owner.auth })).status).toBeLessThan(300);
+    expect((await send(w, id, first)).status).toBe(404);
+    expect((await decline(w, id)).status).toBe(404);
+    expect(handed(w)).toEqual([]);
+  });
+
+  it('declines the whole request with a reason, once', async () => {
+    const { w, id } = await asked();
+    expect((await decline(w, id, { reason: 'BORED' })).status).toBeGreaterThanOrEqual(400);
+    expect((await decline(w, id, { reason: 'OTHER', note: 'x'.repeat(501) })).status).toBeGreaterThanOrEqual(400);
+    const key = idem();
+    const body = { reason: 'OTHER', note: 'Closed that account' };
+    const res = await decline(w, id, body, key);
+    expect([res.status, (await read(res)).status]).toEqual([200, 'DECLINED']);
+    expect((await decline(w, id, body, key)).headers.get('idempotent-replayed')).toBe('true');
+    const calls = w.makhzan.calls.filter((c) => c.path.endsWith('/decline'));
+    expect(calls.map((c) => c.body)).toEqual([{ by: { id: w.owner.userId, name: 'Owner Person' }, ...body }]);
+    const audit = await trail(w, 'client_declined');
+    expect(audit).toHaveLength(1);
+    expect(JSON.stringify(audit) + w.lines.join('')).not.toContain('Closed that account');
+    expect(await reason(await decline(w, id))).toEqual([409, 'REQUEST_CLOSED']);
+  });
+
+  it('leaves a document to sign to Makhzan’s page', async () => {
+    const { w, id, first } = await asked({ documents: [{ name: 'Lease' }] });
+    w.makhzan.toSign(theirs(w));
+    await hear(w);
+    expect(await reason(await send(w, id, first))).toEqual([409, 'NOT_AN_UPLOAD']);
+    expect(await reason(await decline(w, id))).toEqual([409, 'NOT_AN_UPLOAD']);
+    expect((await read(await mine(w, `/${id}`))).status).toBe('PENDING');
   });
 });
 

@@ -88,6 +88,7 @@ export function readingOf(r: MakhzanRequest): RequestReading {
         rejectReason: i.rejectReason ?? null,
         problem: i.problem ?? null,
         receivedAt: i.receivedAt ?? null,
+        ...(i.checking ? { checking: true as const } : {}),
       })),
       sentAt: r.sentAt ?? null,
       remindedAt: r.remindedAt ?? null,

@@ -51,6 +51,8 @@ const ItemSchema = z.object({
   rejectReason: z.string().max(1000).nullish(),
   problem: z.string().max(40).nullish(),
   receivedAt: when,
+  /** MAKH-87: sent, and being scanned: not the office's yet. An older Makhzan never says it. */
+  checking: z.boolean().nullish(),
 });
 export const MakhzanRequestSchema = z.object({
   id: z.string().uuid(),
@@ -70,6 +72,14 @@ export const MakhzanRequestSchema = z.object({
   items: z.array(ItemSchema).max(50),
 });
 export type MakhzanRequest = z.infer<typeof MakhzanRequestSchema>;
+
+/** MAKH-87: why a client won't send what was asked for. */
+export const DECLINE_REASONS = ['NOT_AVAILABLE', 'NOT_FOR_ME', 'NOT_AGREED', 'OTHER'] as const;
+export type DeclineReason = (typeof DECLINE_REASONS)[number];
+export const MAX_DECLINE_NOTE = 500;
+/** What it takes for one document: PDF or JPEG, by content. */
+export const MAX_DOCUMENT_FILES = 20;
+export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 
 export const MakhzanLinkSchema = z.object({ url: z.string().url().max(2000), expiresAt: z.string().datetime({ offset: true }), code: z.string().regex(/^\d{6}$/).optional() });
 export type MakhzanLink = z.infer<typeof MakhzanLinkSchema>;

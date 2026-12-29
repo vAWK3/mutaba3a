@@ -601,6 +601,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.303.0': '5989e430de44314faacc2d8b836621519afe1111edf89f696d86ba3fc6d01f7f',
   // MUT-2575 (epic MUT-1747): serverEvents payroll_hours_notice_sent {channel}; moment_shown and moment_answered gain push_payroll_hours_filed, notification_opened payroll_hours_filed. MUT-2576: payroll_hours_viewed {employees band} and payroll_hours_employee_opened (portal), payroll_payslip_uploaded gains after_hours. The phone's fixture follows in its ticket.
   '2.304.0': '18f6d20ac15724d289065200bc62e29e1783356c7f6ee2cc4de79f67b4550c87',
+  // MUT-1851 (epic MUT-1840): doc_request_document_sent {source, pages} and doc_request_declined {reason}; the phone sends them, the portal follows in MUT-2690.
+  '2.305.0': '85aff4042da98178d7f280df86e0e046e6e1307376406ad131bb954b8b6632ff',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -788,6 +790,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(emitters).toEqual({
       // MUT-2687: a client opened an accountant's document request.
       doc_request_opened: ['portal', 'ios', 'android'],
+      doc_request_document_sent: ['portal', 'ios', 'android'],
+      doc_request_declined: ['portal', 'ios', 'android'],
       // MUT-2386: the "Show without document" switch.
       undocumented_shown_changed: ['portal', 'ios', 'android'],
       $pageview: ['landing'],

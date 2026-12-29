@@ -1,3 +1,8 @@
+## 2026-12-29 - A client sends a requested document, or declines, from MTB3A: the server part (MUT-1851)
+- Why: a client signed in to MTB3A had to answer their accountant through an emailed link and a code.
+- Changed: `POST /v1/document-requests/{requestId}/documents/{documentId}/files` and `…/decline` hand the answer to Makhzan (MAKH-87) and keep nothing; a document says `checking` until it is scanned. Behind `CLIENT_ANSWERS`, still off. ADR-801 d10. API 1.657.0-mut1851, analytics 2.305.0. No migration.
+- Files: server/src/{routes/own-document-requests,makhzan/client,makhzan/contract,document-requests/*,billing/gate}.ts, their tests, docs/analytics/events.json.
+
 ## 2026-12-29 - The all-at-once Tel Aviv move is marked not to be run (MUT-2739)
 - Why: Basel decided only Israeli businesses move to Tel Aviv; the runbook in server/DEPLOYMENT.md §6i moves everyone.
 - Changed: docs only. A notice on §6i and on before-release.md's move section; ADR-808 amends ADR-433 option A. No script changed.

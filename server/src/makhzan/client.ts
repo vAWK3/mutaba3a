@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { z } from 'zod';
-import { DOCUMENT_REFUSALS, MakhzanLinkSchema, MakhzanRequestSchema, MakhzanTypeSchema, MakhzanTypesSchema, MakhzanUsageSchema, type DocumentRefusal, type MakhzanActor, type MakhzanLink, type MakhzanRequest, type MakhzanUsage, type NewRequest } from './contract.js';
+import { DOCUMENT_REFUSALS, MakhzanLinkSchema, MakhzanRequestSchema, MakhzanTypeSchema, MakhzanTypesSchema, MakhzanUsageSchema, type DeclineReason, type DocumentRefusal, type MakhzanActor, type MakhzanLink, type MakhzanRequest, type MakhzanUsage, type NewRequest } from './contract.js';
 
 /**
  * MUT-2398: MTB3A's client for Makhzan, server to server, acting for the business that asks (`orgId`, an office's profile
@@ -41,6 +41,10 @@ export interface MakhzanClient {
   cancelRequest(orgId: string, id: string, by: MakhzanActor, idempotencyKey: string): Promise<MakhzanRequest>;
   remind(orgId: string, id: string, by: MakhzanActor, idempotencyKey: string): Promise<MakhzanRequest>;
   sendBack(orgId: string, id: string, itemId: string, input: { by: MakhzanActor; submission: number; reason: string }, idempotencyKey: string): Promise<MakhzanRequest>;
+  /** MAKH-87: a whole document from a client signed in here, its pages in order. Taken is not received: `checking` until it is scanned. */
+  handIn(orgId: string, id: string, itemId: string, input: { by: MakhzanActor; files: readonly Uint8Array[] }, idempotencyKey: string): Promise<MakhzanRequest>;
+  /** MAKH-87: that client won't send what was asked for. It ends the request; never one with a document to sign. */
+  decline(orgId: string, id: string, input: { by: MakhzanActor; reason: DeclineReason; note?: string }, idempotencyKey: string): Promise<MakhzanRequest>;
   /** The link, and the code when the recipient has no email. Hand them on once: never keep or log either. */
   link(orgId: string, id: string, by: MakhzanActor, renew: boolean): Promise<MakhzanLink>;
   /** A document as sent, or the signed and sealed PDF. */
@@ -110,6 +114,8 @@ export function createMakhzanClient(config: MakhzanConfig): MakhzanClient {
   interface Call {
     method?: 'GET' | 'POST';
     body?: unknown;
+    /** Sent as multipart instead of `body`. */
+    form?: FormData;
     idempotencyKey?: string;
     timeoutMs?: number;
     maxBytes?: number;
@@ -127,7 +133,7 @@ export function createMakhzanClient(config: MakhzanConfig): MakhzanClient {
           ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
           ...(options.idempotencyKey ? { 'idempotency-key': options.idempotencyKey } : {}),
         },
-        ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+        ...(options.form ? { body: options.form } : options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
       });
       const bytes = await readCapped(res, res.ok ? (options.maxBytes ?? MAX_JSON_BYTES) : MAX_JSON_BYTES);
       if (res.ok) {
@@ -195,6 +201,14 @@ export function createMakhzanClient(config: MakhzanConfig): MakhzanClient {
     remind: async (orgId, id, remindedBy, idempotencyKey) => json(MakhzanRequestSchema, `${one(orgId, id)}/remind`, { method: 'POST', body: { remindedBy }, idempotencyKey }),
     sendBack: async (orgId, id, itemId, { by, submission, reason }, idempotencyKey) =>
       json(MakhzanRequestSchema, `${one(orgId, id)}/items/${idOf(itemId)}/send-back`, { method: 'POST', body: { sentBackBy: by, submission, reason }, idempotencyKey }),
+    async handIn(orgId, id, itemId, { by, files }, idempotencyKey) {
+      const form = new FormData();
+      form.set('by', JSON.stringify(by));
+      // Makhzan judges a file by its content and ignores its name.
+      for (const bytes of files) form.append('files', new Blob([bytes.slice().buffer as ArrayBuffer]), 'page');
+      return json(MakhzanRequestSchema, `${one(orgId, id)}/items/${idOf(itemId)}/submission`, { method: 'POST', form, idempotencyKey, timeoutMs: config.fileTimeoutMs ?? FILE_TIMEOUT_MS });
+    },
+    decline: async (orgId, id, input, idempotencyKey) => json(MakhzanRequestSchema, `${one(orgId, id)}/decline`, { method: 'POST', body: input, idempotencyKey }),
     async link(orgId, id, requestedBy, renew) {
       const link = await json(MakhzanLinkSchema, `${one(orgId, id)}/link`, { method: 'POST', body: { requestedBy, renew } });
       if (!openable(link.url)) throw new MakhzanUnavailable('unexpected_answer');

@@ -42,6 +42,16 @@ export async function makhzanAnswer<T>(requests: DocumentRequests, requestId: st
       case 'NOT_SENT':
       case 'REMINDED':
         throw conflict('Makhzan did not take this');
+      // MUT-1851: what a client sends in.
+      case 'WRONG_KIND':
+        throw validationError('WRONG_KIND', 'Send a PDF or a JPEG');
+      case 'UNREADABLE':
+        throw validationError('UNREADABLE', 'This file can’t be opened');
+      case 'TOO_MANY_FILES':
+        throw validationError('TOO_MANY_FILES', 'A document is at most 20 files');
+      case 'NOT_AN_UPLOAD':
+        throw conflict('This is a document to sign');
+      case 'ALREADY_SENT':
       case 'REQUEST_CLOSED':
       case 'SIGNED':
       case 'DOCUMENT_CHANGED':
