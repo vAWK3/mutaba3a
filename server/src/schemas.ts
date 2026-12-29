@@ -456,7 +456,7 @@ const BillingEntitlementSchema = z
     paused: z.boolean(),
     /** MUT-731: READ_ONLY because the owner is on Starter and keeps another business active. Absent is false. Additive since 1.145.0-mut731. */
     planLimit: z.boolean().optional(),
-    /** MUT-2420: READ_ONLY until the owner confirms the business's billing details. On GET /v1/me; absent is false. Since 1.656.0-mut2420. */
+    /** MUT-2420: READ_ONLY until the owner confirms the business's billing details. On GET /v1/me; absent is false. Since 1.657.0-mut2420. */
     detailsDue: z.boolean().optional(),
   })
   .openapi('BillingEntitlement');
@@ -1816,7 +1816,7 @@ export const HostedProfileSchema = z
     /**
      * MUT-2420 (ADR-785): the business's country and what its rules offer. A client shows a feature only when `capabilities`
      * has it, and never compares the country. On GET /v1/me only, on business profiles, while `core_invoicing` is in
-     * `user.features`. Additive since 1.656.0-mut2420.
+     * `user.features`. Additive since 1.657.0-mut2420.
      */
     jurisdiction: z
       .object({
@@ -1858,7 +1858,7 @@ export const HostedProfileSchema = z
          * the one they keep active (`PUT /v1/billing/active-businesses`). Absent is false. Additive since 1.145.0-mut731.
          */
         planLimit: z.boolean().optional(),
-        /** MUT-2420: READ_ONLY until the owner confirms the business's billing details. On GET /v1/me; absent is false. Since 1.656.0-mut2420. */
+        /** MUT-2420: READ_ONLY until the owner confirms the business's billing details. On GET /v1/me; absent is false. Since 1.657.0-mut2420. */
         detailsDue: z.boolean().optional(),
       })
       .nullable()
@@ -2498,7 +2498,7 @@ export const MeSchema = z
     /** MUT-2449 (epic MUT-2445, ADR-750): the person's own space. Absent while `personal_you` is not in features. */
     /**
      * MUT-2420 (ADR-785): the countries with rules of their own, and what each brings; any other country brings none of it.
-     * Present only with `core_invoicing` in features. Additive since 1.656.0-mut2420.
+     * Present only with `core_invoicing` in features. Additive since 1.657.0-mut2420.
      */
     countryLayers: z.array(z.object({ country: z.string(), currency: z.string(), capabilities: z.array(z.enum(JURISDICTION_CAPABILITIES)) })).optional(),
     you: z
@@ -2583,7 +2583,7 @@ export const CreateProfileRequestSchema = z
     /**
      * MUT-2420 (ADR-785): the business's billing details, confirmed as it is made (one transaction): their country picks its
      * rules. A country that is none is 422 COUNTRY_INVALID, before the profile is made. BUSINESS only. Additive since
-     * 1.656.0-mut2420.
+     * 1.657.0-mut2420.
      */
     billingDetails: SaveBillingDetailsRequestSchema.optional(),
     /** MUT-1606 (ADR-488): customers pay this business by transfer (null = Later). BUSINESS only; 422 FEATURE_OFF while BUSINESS_DETAILS is off. Additive since 1.344.0-mut1606. */

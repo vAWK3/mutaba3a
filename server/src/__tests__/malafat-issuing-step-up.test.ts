@@ -103,6 +103,15 @@ describe('delegated issuing with a step-up (MUT-1738)', () => {
     expect((await ctx.h.app.request('/v1/issued-documents', { headers: ctx.conn.headers() })).status).toBe(200);
   });
 
+  it('the draft PDF is a preview and needs no assertion; producing a document\'s PDF still does (MUT-2732)', async () => {
+    const ctx = await setup();
+    // `{documentId}/pdf` also matches this path, with documentId "preview": the gate judges the route that answers.
+    const draft = await ctx.h.app.request('/v1/issued-documents/preview/pdf', json(invoice(ctx), ctx.conn.headers()));
+    expect(draft.status, await draft.clone().text()).toBe(200);
+    expect(draft.headers.get('content-type')).toBe('application/pdf');
+    await refusedWith(await ctx.h.app.request(`/v1/issued-documents/${randomUUID()}/pdf`, json({}, { ...ctx.conn.headers(), ...idem() })), 'TWO_STEP_REQUIRED');
+  });
+
   it('with the switch off, a delegated call is 404 (AC2)', async () => {
     const h = await delegatedHarness({ app: { malafatFirmIssuing: false, invoicingForAll: true } });
     const firm = await malafatFirm(h);
