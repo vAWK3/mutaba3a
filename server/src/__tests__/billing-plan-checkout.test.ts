@@ -177,40 +177,15 @@ describe('POST /v1/billing/checkout-session for a plan (MUT-702 Part B)', () => 
   });
 });
 
-describe('the one-time Solo trial at Checkout (MUT-702 Part B, MUT-731 Q7)', () => {
-  const SINCE = new Date('2026-11-01T00:00:00Z');
-
-  it('once offered on the web, Try Solo opens a 14-day trial with a card required', async () => {
-    const h = harness({ soloTrialOfferSince: SINCE });
+describe('there is no trial at Checkout (MUT-2630)', () => {
+  it('`trial: true` is always refused 409 TRIAL_NOT_OFFERED, and no Checkout is made', async () => {
+    const h = harness();
     const u = await person(h);
-    await u.post('/v1/billing/solo-trial/offered', {});
-    const res = await u.post(CHECKOUT, body({ trial: true }));
-    expect(res.status).toBe(200);
-    const session = h.checkout.checkoutSessions.at(-1)!;
-    expect(session.payment_method_collection).toBe('always');
-    expect(session.subscription_data).toMatchObject({ trial_period_days: 14, metadata: { mutaba3a_trial: 'solo' } });
-  });
-
-  it('is refused 409 TRIAL_NOT_OFFERED before it was offered, for another plan, or with the switch unset', async () => {
-    const offered = harness({ soloTrialOfferSince: SINCE });
-    const u = await person(offered);
-    const before = await u.post(CHECKOUT, body({ trial: true }));
-    expect(before.status).toBe(409);
-    expect((await read(before)).error.details).toMatchObject({ reason: 'TRIAL_NOT_OFFERED' });
-    await u.post('/v1/billing/solo-trial/offered', {});
-    const business = await u.post(CHECKOUT, body({ plan: 'business', trial: true }));
-    expect(business.status).toBe(409);
-    const off = harness();
-    const v = await person(off);
-    expect((await v.post(CHECKOUT, body({ trial: true }))).status).toBe(409);
-    expect(offered.checkout.checkoutSessions).toHaveLength(0);
-  });
-
-  it('is refused once used', async () => {
-    const h = harness({ soloTrialOfferSince: SINCE });
-    const u = await person(h);
-    await u.post('/v1/billing/solo-trial/offered', {});
-    await h.store.billing.markPaidTrialUsed(u.userId, NOW);
-    expect((await u.post(CHECKOUT, body({ trial: true }))).status).toBe(409);
+    for (const plan of ['solo', 'business']) {
+      const res = await u.post(CHECKOUT, body({ plan, trial: true }));
+      expect(res.status).toBe(409);
+      expect((await read(res)).error.details).toMatchObject({ reason: 'TRIAL_NOT_OFFERED' });
+    }
+    expect(h.checkout.checkoutSessions).toHaveLength(0);
   });
 });

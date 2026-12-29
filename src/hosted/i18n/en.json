@@ -2476,6 +2476,10 @@
       "announcement": "Saved {line}. Undo or confirm."
     },
     "profiles": {
+      "createAndPay": "Create and pay {price}",
+      "freeBusiness": "Your free business: {name}",
+      "anotherPriceMonth": "Another business: {price} a month + VAT",
+      "anotherPriceYear": "Another business: {price} a year + VAT",
       "newTitle": "New profile",
       "manageTitle": "Profiles",
       "used": {
@@ -3375,6 +3379,7 @@
       "reload": "Reload"
     },
     "billing": {
+      "business": {"monthly": "Monthly", "yearly": "Yearly", "aMonth": "{price} a month", "aYear": "{price} a year", "renewsOn": "Renews on {date}", "endsOn": "Ends on {date}", "meter": {"documents": "Documents this month", "receipts": "Receipts this month", "aiReads": "AI reads this month"}, "staff": "Staff: up to {count}", "buy": "Upgrade to Pro", "packs": "Add-ons", "add": "Add", "remove": "Remove", "addOne": "Add one", "removeOne": "Remove one", "fromNextMonth": "{count} from next month", "charge": "Charged now: {now}. Then {next} from {date}.", "removeConfirm": "Remove “{name}” from next month? No refund.", "failed": "Couldn't change the add-on", "pack": {"documents": {"name": "Documents", "adds": "+250 issued documents"}, "receipts": {"name": "Receipts", "adds": "+500 receipts and +250 AI reads"}, "seat": {"name": "Seat", "adds": "+1 partner or staff"}}},
       "title": "Billing",
       "chip": {
         "trial": "Free trial",
@@ -3495,15 +3500,6 @@
         "changed": "Your billing changed since you opened this. Go back to see where you stand."
       },
       "mailSubject": "MTB3A billing",
-      "welcome": {
-        "title": "Your free trial",
-        "headline": "Your 30-day free trial has started",
-        "endsOn": "It ends on {date}.",
-        "pitch": "Add a card now so nothing stops. You won't be charged until {date}.",
-        "addCard": "Add a card now (recommended)",
-        "notNow": "Not now",
-        "continue": "Continue"
-      },
       "trialBanner": {
         "label": "Your free trial",
         "addCard": "Add a card",
@@ -7516,21 +7512,6 @@
           "body": "This month, scan as many as you need. From {date} the limit is {count}; past it, you'll need a bigger plan."
         },
         "continue": "Continue"
-      }
-    },
-    "onboarding": {
-      "trial": {
-        "title": "Choose how to start",
-        "businesses": "Businesses",
-        "documents": "Documents a month",
-        "scans": "Scans a month",
-        "taxAuthority": "Tax Authority connection",
-        "card": "Card needed. Nothing is charged before {date}; cancel any time before then.",
-        "then": "Then {price} a month",
-        "once": "Offered only now.",
-        "start": "Try Pro free for 14 days",
-        "skip": "Continue on Starter",
-        "back": "Back"
       }
     },
     "pilotWelcome": {

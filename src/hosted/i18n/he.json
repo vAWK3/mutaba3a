@@ -2522,6 +2522,10 @@
       "announcement": "נשמר {line}. ביטול פעולה או אישור."
     },
     "profiles": {
+      "createAndPay": "יצירה ותשלום {price}",
+      "freeBusiness": "העסק החינמי שלך: {name}",
+      "anotherPriceMonth": "עסק נוסף: {price} בחודש + מע״מ",
+      "anotherPriceYear": "עסק נוסף: {price} בשנה + מע״מ",
       "newTitle": "פרופיל חדש",
       "manageTitle": "פרופילים",
       "used": {
@@ -3461,6 +3465,7 @@
       "reload": "טעינה מחדש"
     },
     "billing": {
+      "business": {"monthly": "חודשי", "yearly": "שנתי", "aMonth": "{price} בחודש", "aYear": "{price} בשנה", "renewsOn": "מתחדש ב-{date}", "endsOn": "מסתיים ב-{date}", "meter": {"documents": "מסמכים החודש", "receipts": "קבלות החודש", "aiReads": "קריאות AI החודש"}, "staff": "צוות: עד {count}", "buy": "שדרוג למקצועי", "packs": "תוספות", "add": "הוספה", "remove": "הסרה", "addOne": "הוספת אחד", "removeOne": "הסרת אחד", "fromNextMonth": "{count} מהחודש הבא", "charge": "לחיוב עכשיו: {now}. אחר כך {next} מ-{date}.", "removeConfirm": "להסיר את «{name}» מהחודש הבא? ללא החזר.", "failed": "לא הצלחנו לשנות את התוספת", "pack": {"documents": {"name": "מסמכים", "adds": "+250 מסמכים שהופקו"}, "receipts": {"name": "קבלות", "adds": "+500 קבלות ו-+250 קריאות AI"}, "seat": {"name": "מושב", "adds": "+1 שותף או עובד"}}},
       "title": "חיוב",
       "chip": {
         "trial": "ניסיון חינם",
@@ -3583,15 +3588,6 @@
         "changed": "החיוב שונה מאז שנפתח הדף. חזרו כדי לראות את המצב הנוכחי."
       },
       "mailSubject": "חיוב ב-MTB3A",
-      "welcome": {
-        "title": "תקופת הניסיון החינמית",
-        "headline": "תקופת הניסיון החינמית בת 30 יום החלה",
-        "endsOn": "היא מסתיימת ב-{date}.",
-        "pitch": "הוסיפו כרטיס עכשיו כדי שדבר לא יפסיק. לא יחויב סכום לפני {date}.",
-        "addCard": "הוספת כרטיס עכשיו (מומלץ)",
-        "notNow": "לא עכשיו",
-        "continue": "הבא"
-      },
       "trialBanner": {
         "label": "תקופת הניסיון החינמית",
         "addCard": "הוספת כרטיס",
@@ -7793,21 +7789,6 @@
           "body": "החודש אפשר לסרוק כמה שצריך. מ-{date} המגבלה היא {count}; מעבר לה נדרש מסלול גדול יותר."
         },
         "continue": "אישור"
-      }
-    },
-    "onboarding": {
-      "trial": {
-        "title": "בחירת דרך להתחלה",
-        "businesses": "עסקים",
-        "documents": "מסמכים בחודש",
-        "scans": "סריקות בחודש",
-        "taxAuthority": "חיבור לרשות המסים",
-        "card": "נדרש כרטיס אשראי. לא יחויב דבר לפני {date}; אפשר לבצע ביטול בכל עת עד אז.",
-        "then": "אחר כך {price} בחודש",
-        "once": "מוצע רק עכשיו.",
-        "start": "ניסיון חינם של מקצועי ל-14 ימים",
-        "skip": "ממשיכים ב-Starter",
-        "back": "חזרה"
       }
     },
     "pilotWelcome": {

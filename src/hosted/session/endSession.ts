@@ -3,7 +3,6 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
 import { useSavedFlashStore } from '../../lib/savedFlashStore';
 import { useMalafatPortalMoments } from './malafatMoments';
-import { resetTrialWelcomeOffer } from './trialWelcomeOffer';
 import { resetPilotWelcomeOffer } from './pilotWelcomeOffer';
 import { clearTabMoment } from '../moments/momentSession';
 import { useMomentStore } from '../moments/momentStore';
@@ -26,7 +25,6 @@ export function endSession(queryClient: QueryClient, router: AnyRouter, search: 
   // MUT-191: the next person in this tab starts with no Malafat moment pending
   useMalafatPortalMoments.getState().reset();
   useLostAccess.getState().reset();
-  resetTrialWelcomeOffer();
   resetPilotWelcomeOffer();
   // MUT-1226: the next person in this tab gets their own moment, and none of ours is pending
   clearTabMoment();

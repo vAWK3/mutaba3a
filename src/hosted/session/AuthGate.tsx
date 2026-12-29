@@ -24,7 +24,6 @@ import { useLostAccess } from './lostAccess';
 import { LapseBanner, LockedScreen } from '../components/LapseGate';
 import { PickActiveBusinessDialog } from '../components/PickActiveBusinessDialog';
 import { WhereLoggingStartsDialog } from '../components/WhereLoggingStartsDialog';
-import { SOLO_TRIAL_CHECKOUT, SoloTrialStep } from '../pages/onboarding/SoloTrialStep';
 import { IssueOfferProvider } from '../components/IssueOffer';
 import { billingGateOf } from '../data/trialPrompt';
 import { mayOpenPath, roleLandingPath } from '../data/roleAccess';
@@ -61,9 +60,7 @@ export function AuthGate() {
   const [shownFor, setShownFor] = useState<string | null>(null);
   const userId = me.data?.user.id ?? null;
   if (!me.data && shownFor !== null) setShownFor(null);
-  // MUT-731: the Solo trial step, like the terms, comes before the shell; marking it shown would skip the step.
-  const soloTrialStep = !!me.data?.plan?.soloTrialOffer && SOLO_TRIAL_CHECKOUT;
-  if (me.data && !me.data.user.closure && me.data.terms?.accepted !== false && !soloTrialStep && shownFor !== userId) setShownFor(userId);
+  if (me.data && !me.data.user.closure && me.data.terms?.accepted !== false && shownFor !== userId) setShownFor(userId);
   const shellShown = userId !== null && shownFor === userId;
 
   // MUT-333: a closing account sees only the closing page (the server refuses everything else); before the terms,
@@ -73,8 +70,6 @@ export function AuthGate() {
   // MUT-346: once the portal has been open, terms that change ask in a dialog above it instead, so an open drawer
   // and its draft survive. Before that (boot, sign-in) the step stays the page, with nothing loading behind it.
   if (me.data?.terms?.accepted === false && !shellShown) return <TermsUpdatePage version={me.data.terms.version} />;
-  // MUT-731 (Basel Q7): the one-time Solo trial step, before the shell, once (dark until Solo can be bought).
-  if (soloTrialStep && !shellShown) return <SoloTrialStep />;
   if (me.data) {
     return (
       <MeProvider me={me.data}>

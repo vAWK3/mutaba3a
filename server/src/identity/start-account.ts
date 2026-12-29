@@ -124,7 +124,7 @@ export async function startAccount(deps: StartAccountDeps, input: StartAccountIn
     ...input.domain,
     ...(partnerLink ? { partnerLinkId: partnerLink.id } : {}),
   });
-  const outcome = signupAccountOutcome(link, now, { openSignup: signup.openSignup });
+  const outcome = signupAccountOutcome(link, now, { openSignup: signup.openSignup, starterPlan: store.billing.starterPlan });
   const trialStartsAt = input.trial ? outcome.trialStartsAt : null;
   const referral = await draftForSignupLink(store, program, pepper, link, now);
   let made;

@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler, type StubRequest } from '../../__tests__/harness';
 import type { Me, PasskeyPrompt, TrialPrompt } from '../../api/client';
-import { resetTrialWelcomeOffer } from '../../session/trialWelcomeOffer';
 
 /**
  * MUT-370: the Home "Add a passkey" card through the real portal (router, account drawers, query client), /v1 stubbed.
@@ -41,7 +40,6 @@ beforeEach(() => {
   vi.stubGlobal('__PASSKEY_RP_ID__', 'localhost');
   browser.supported.value = true;
   browser.startRegistration.mockReset().mockResolvedValue(REGISTRATION);
-  resetTrialWelcomeOffer();
   track.offer.mockReset();
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -109,16 +107,6 @@ describe('the "Add a passkey" card on Home (MUT-370)', () => {
     portal();
     expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
     expect(screen.queryByText(TITLE)).toBeNull();
-  });
-
-  it('waits behind the trial’s first-run step, which opens first, and shows once the step is answered (D4)', async () => {
-    const { user, router } = portal({ trial: true, trialPrompt: { welcomedAt: null, welcomeAnswer: null, bannerSnoozedUntil: null } });
-    const step = await screen.findByRole('dialog', { name: 'Your free trial' });
-    expect(locationOf(router)).toBe(`/p/${ORG_A}?billing=true&step=welcome`);
-    expect(screen.queryByText(TITLE)).toBeNull();
-    await user.click(await within(step).findByRole('button', { name: 'Not now' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(await card()).toBeInTheDocument();
   });
 
   it('Not now hides it at once and tells the server', async () => {

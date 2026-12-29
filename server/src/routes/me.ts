@@ -238,7 +238,6 @@ export async function buildMe(
   accountantPlan: AccountantPlanConfig = ACCOUNTANT_PLAN_OFF,
   twoFactorIssuingGate = false,
   invoicingForAll = false,
-  soloTrialOfferSince: Date | null = null,
   receiptAiOn = false,
   partnerProgramOn = false,
   /** MUT-1098 (OWNER_INVITES): list each owned profile's owner invites; off = `ownerInvites: null`. */
@@ -624,7 +623,7 @@ export async function buildMe(
     ? await receiptAiViewFor(store, user.id, billingAt!, receiptAiOn, loaded.map(({ organization }) => ({ organization, entitlement: billingRead.entitlements.get(organization.id) ?? null })))
     : null;
   const planView = billingRead
-    ? { current: currentPlan, businesses: businessesView(billingRead.businessCaps.get(user.id) ?? null), soloTrialOffer: await soloTrialOfferFor(store, user, currentPlan, soloTrialOfferSince) }
+    ? { current: currentPlan, businesses: businessesView(billingRead.businessCaps.get(user.id) ?? null), soloTrialOffer: false }
     : null;
   const invitations: Awaited<ReturnType<typeof invitationsFor>> | null = await invitationsFor(store, user, billingAt ?? new Date());
   // MUT-834 (Q2 = B): the handovers asked of this person, from the invite rows already read (they co-own those profiles).
@@ -707,7 +706,7 @@ export async function buildMe(
  * `billingAt` is the caller's own: GET /v1/me reads it only on a billing server.
  */
 const buildMeBase = (c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) =>
-  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'), c.get('issueFirst'), c.get('documentFlow'), c.get('deliveryNotes'), c.get('linkedPapers'), c.get('categorySetup'), c.get('savedItems'), c.get('customerReminders'), c.get('quoteAccept'), c.get('businessPapers'), c.get('repeatDocuments'), c.get('contactImport'), c.get('listExport'), c.get('howToPay'), c.get('pageLayout'), c.get('withholdingTax'), c.get('collections'), c.get('oneProfile'), c.get('now')(), c.get('generalLedger'), c.get('agentReviews'), c.get('documentInquiries'), c.get('budget'), c.get('personalYou'), c.get('savingsGoals'), c.get('ownWithdrawals'), c.get('portalNav'), c.get('phoneNav'), c.get('approvalNoticesOn'), { ...clientNotices((name) => c.req.header(name)), clientRequests: c.get('clientRequests') ?? null }, c.get('yourYear'), c.get('moneyIn'), c.get('payrollHoursDesk'));
+  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'), c.get('issueFirst'), c.get('documentFlow'), c.get('deliveryNotes'), c.get('linkedPapers'), c.get('categorySetup'), c.get('savedItems'), c.get('customerReminders'), c.get('quoteAccept'), c.get('businessPapers'), c.get('repeatDocuments'), c.get('contactImport'), c.get('listExport'), c.get('howToPay'), c.get('pageLayout'), c.get('withholdingTax'), c.get('collections'), c.get('oneProfile'), c.get('now')(), c.get('generalLedger'), c.get('agentReviews'), c.get('documentInquiries'), c.get('budget'), c.get('personalYou'), c.get('savingsGoals'), c.get('ownWithdrawals'), c.get('portalNav'), c.get('phoneNav'), c.get('approvalNoticesOn'), { ...clientNotices((name) => c.req.header(name)), clientRequests: c.get('clientRequests') ?? null }, c.get('yourYear'), c.get('moneyIn'), c.get('payrollHoursDesk'));
 
 /**
  * BAR-77 (ADR-720, ADR-721): for a person with a Barmajiyat link, `identity` says how many Barmajiyat passkeys they hold
@@ -808,17 +807,6 @@ function planBusinessesView(plan: UsagePlan, limits: LimitsTable, own: readonly 
 function businessesView(state: BusinessCapState | null) {
   if (!state || state.businesses.length <= state.cap) return null;
   return { cap: state.cap, active: state.active, readOnly: state.readOnly, mustChoose: state.mustChoose };
-}
-
-/**
- * MUT-731 (ADR-284, Basel Q7 and 13554 #2): the one-time 14-day Solo trial is offered on the web, once, to an account
- * created from SOLO_TRIAL_OFFER_SINCE, that is on Starter, never offered it and never used one. A phone sign-up sees
- * it on its first web visit. Off (null) while Solo can't be bought (MUT-702 Part B).
- */
-async function soloTrialOfferFor(store: LedgerStore, user: UserRecord, currentPlan: string | null, since: Date | null): Promise<boolean> {
-  if (!since || !store.billing.starterPlan || currentPlan !== FREE_PLAN || user.createdAt < since) return false;
-  const trial = await store.billing.paidTrialOf(user.id);
-  return trial !== null && trial.offeredAt === null && trial.usedAt === null;
 }
 
 /**

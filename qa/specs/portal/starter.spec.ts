@@ -190,3 +190,36 @@ test('Home’s 80% line, the 90% nudge that can be hidden, and the limit line th
     await expect(line.getByRole('button', { name: 'Hide' })).toHaveCount(0);
   });
 });
+
+test('Billed per business, Billing has a card per business and a pack is charged only after its amount is confirmed', { tag: '@portal.starter.per-business-bill' }, async ({ page, step }) => {
+  const studio = {
+    profileId: OFFICE_A,
+    name: 'Nour Studio',
+    plan: 'solo' as const,
+    readOnly: false,
+    billPage: true,
+    line: { interval: 'month' as const, amountMinor: 3900, totalMinor: 4602, currency: 'ILS' as const, renewsOn: '2027-02-01' },
+    meters: [{ meter: 'documents' as const, used: 42, limit: 100 }],
+    staffLimit: 3,
+    packs: [{ pack: 'documents' as const, quantity: 0, priceMinor: 1900, currency: 'ILS' as const, interval: 'month' as const, many: false }],
+  };
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { businessBills: [studio] } });
+
+  await step('Open You › Account › Billing: Nour Studio has its own card, with no plan sold to the person', async () => {
+    await api.open(page, `/p/${OFFICE_A}`);
+    const drawer = await openBilling(page);
+    const card = drawer.getByRole('region', { name: 'Nour Studio' });
+    await expect(card.getByText(/Renews on/)).toBeVisible();
+    await expect(card.getByText('Staff: up to 3')).toBeVisible();
+    await expect(card.getByRole('link', { name: 'Change plan' })).toHaveAttribute('href', new RegExp(`business=${OFFICE_A}&section=subscription`));
+    await expect(drawer.getByRole('button', { name: /Subscribe|See plans/ })).toHaveCount(0);
+  });
+
+  await step('Switch on the documents pack: the charge is shown first, and confirming it turns the pack on', async () => {
+    const card = page.getByRole('dialog', { name: 'Billing' }).getByRole('region', { name: 'Nour Studio' });
+    await card.getByRole('switch').click();
+    await expect(card.getByText(/^Charged now: .*22\.42\./)).toBeVisible();
+    await card.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(card.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+  });
+});

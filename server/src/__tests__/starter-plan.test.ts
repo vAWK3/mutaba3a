@@ -9,8 +9,8 @@ import { ADMIN, businessOf, DAY, idem, issuingHarness, json, person, read, type 
 
 let seq = 0;
 
-function harness(options: { starter?: boolean; soloTrialOfferSince?: Date | null } = {}) {
-  return issuingHarness({ store: new MemoryLedgerStore({ starterPlan: options.starter ?? true }), billingGate: true, soloTrialOfferSince: options.soloTrialOfferSince ?? null });
+function harness(options: { starter?: boolean } = {}) {
+  return issuingHarness({ store: new MemoryLedgerStore({ starterPlan: options.starter ?? true }), billingGate: true });
 }
 
 const me = async (h: AccountantHarness, who: Person) => read(await h.app.request('/v1/me', { headers: who.auth }));
@@ -176,21 +176,11 @@ describe('more than one business on Starter: the person must pick (Basel Q5, Q9)
   });
 });
 
-describe('the one-time Solo trial step (Basel Q7, 13554 #2)', () => {
-  it('a new account on Starter is offered it once; once shown it is gone; older accounts never are', async () => {
-    const since = new Date('2026-11-01T00:00:00Z');
-    const h = harness({ soloTrialOfferSince: since });
-    const who = await person(h);
-    expect((await me(h, who)).plan.soloTrialOffer).toBe(true);
-    const shown = await h.app.request('/v1/billing/solo-trial/offered', { method: 'POST', headers: who.auth });
-    expect(shown.status).toBe(200);
-    expect((await me(h, who)).plan.soloTrialOffer).toBe(false);
-    const later = issuingHarness({ store: new MemoryLedgerStore({ starterPlan: true }), billingGate: true, soloTrialOfferSince: new Date('2027-01-01T00:00:00Z') });
-    expect((await me(later, await person(later))).plan.soloTrialOffer).toBe(false);
-  });
-
-  it('off (no SOLO_TRIAL_OFFER_SINCE, until Solo can be bought): never offered', async () => {
+describe('there is no trial step (MUT-2630)', () => {
+  it('nobody is offered one, and the old "shown" call is 404', async () => {
     const h = harness();
-    expect((await me(h, await person(h))).plan.soloTrialOffer).toBe(false);
+    const who = await person(h);
+    expect((await me(h, who)).plan.soloTrialOffer).toBe(false);
+    expect((await h.app.request('/v1/billing/solo-trial/offered', { method: 'POST', headers: who.auth })).status).toBe(404);
   });
 });

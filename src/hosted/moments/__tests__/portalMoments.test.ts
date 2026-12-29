@@ -11,7 +11,7 @@ const catalog = JSON.parse(readFileSync('server/src/moments/catalog.json', 'utf8
   moments: Array<{ id: string; surfaces: string[]; interrupting: boolean; source: { kind: string; key?: string } }>;
 };
 
-const NOTHING: RenderFacts = { profileId: null, onHome: true, homeView: 'todo', drawerOpen: false, usageAsk: false, passkeyDue: false, businessTypeDue: false, checkinOfferDue: false, trialWelcomeDue: false, pilotRecapDue: false, pilotStarterDue: false, pilotQueued: false, saving: false, receiptAiStart: false, receiptAiHome: false };
+const NOTHING: RenderFacts = { profileId: null, onHome: true, homeView: 'todo', drawerOpen: false, usageAsk: false, passkeyDue: false, businessTypeDue: false, checkinOfferDue: false, pilotRecapDue: false, pilotStarterDue: false, pilotQueued: false, saving: false, receiptAiStart: false, receiptAiHome: false };
 const facts = (over: Partial<RenderFacts>): RenderFacts => ({ ...NOTHING, ...over });
 /** MUT-1209: every feature tip the portal draws, in catalog order. */
 const TIPS = ['tip.scan', 'tip.malafat', 'tip.co_owners', 'tip.tax_authority', 'tip.claude', 'tip.invoicing'];
@@ -86,7 +86,7 @@ describe('renderableNow: each ask’s own rule, then the page', () => {
   });
 
   it('an open drawer hides the in-page asks and the celebration; the usage ask is its own sheet, so it only needs its own rule', () => {
-    const open = renderableNow(facts({ drawerOpen: true, passkeyDue: true, pilotQueued: true, usageAsk: true, trialWelcomeDue: true }));
+    const open = renderableNow(facts({ drawerOpen: true, passkeyDue: true, pilotQueued: true, usageAsk: true }));
     expect([...open].sort()).toEqual(['consent.usage_analytics']);
     // the request made at Confirm sees the page as it will be once the drawer that saved has closed
     const afterClose = renderableNow(facts({ drawerOpen: true, passkeyDue: true, pilotQueued: true }), { ignoreDrawer: true });
@@ -96,11 +96,6 @@ describe('renderableNow: each ask’s own rule, then the page', () => {
   it('a celebration waits for the save confirmation’s Done', () => {
     expect(renderableNow(facts({ pilotQueued: true, saving: true })).has('celebration.pilot_milestone')).toBe(false);
     expect(renderableNow(facts({ pilotQueued: true, onHome: false })).has('celebration.pilot_milestone')).toBe(true);
-  });
-
-  it('the first-run trial step needs no Home, only no drawer', () => {
-    expect(renderableNow(facts({ trialWelcomeDue: true, onHome: false })).has('notice.trial')).toBe(true);
-    expect(renderableNow(facts({ trialWelcomeDue: true, drawerOpen: true })).has('notice.trial')).toBe(false);
   });
 });
 
@@ -133,7 +128,6 @@ describe('AC5: nothing a person already answered or hid is offered again', () =>
     ['usage ask answered (the server says do not ask)', { usageAsk: false }, 'consent.usage_analytics'],
     ['passkey hidden or added (the server says not due)', { passkeyDue: false }, 'ask.passkey'],
     ['daily check-in on, answered or too early (offerDue false)', { checkinOfferDue: false }, 'ask.daily_checkin'],
-    ['first-run trial step answered on any device', { trialWelcomeDue: false }, 'notice.trial'],
     ['the business type is answered or put off (the server says not MISSING)', { businessTypeDue: false }, 'ask.business_type'],
     ['no pilot milestone waiting', { pilotQueued: false }, 'celebration.pilot_milestone'],
     ['MUT-1647: the AI reading ask is not the start screen now', { receiptAiStart: false }, 'ask.receipt_ai_start'],

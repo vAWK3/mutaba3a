@@ -783,7 +783,7 @@ export interface ProfileDrawerSearch {
    * MUT-362 DR2: the Subscribe step inside the Billing drawer, deep-linkable (MUT-361's locked screen opens it).
    * MUT-418: `welcome`, the first-run "Your 14-day free trial has started" step.
    */
-  step?: 'subscribe' | 'welcome' | 'switch' | 'cancel' | 'change';
+  step?: 'subscribe' | 'switch' | 'cancel' | 'change';
   /** MUT-705 / MUT-734: the plan an Upgrade asked for: the Subscribe step or the Change plan pane opens on it. */
   billingPlan?: 'starter' | 'solo' | 'business' | 'firm';
   /** MUT-365: the billing period chosen on the website or the /signup picker: the Subscribe step opens on it. */
@@ -947,7 +947,7 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     inquiry: id(raw.inquiry),
     request: id(raw.request),
     chase: typeof raw.chase === 'string' && /^[0-9a-f-]{36}:[A-Z]{3}$/i.test(raw.chase) ? raw.chase : undefined,
-    step: raw.step === 'subscribe' || raw.step === 'welcome' || raw.step === 'switch' || raw.step === 'cancel' || raw.step === 'change' ? raw.step : undefined,
+    step: raw.step === 'subscribe' || raw.step === 'switch' || raw.step === 'cancel' || raw.step === 'change' ? raw.step : undefined,
     billingPlan: raw.billingPlan === 'starter' || raw.billingPlan === 'solo' || raw.billingPlan === 'business' || raw.billingPlan === 'firm' ? raw.billingPlan : undefined,
     billingInterval: raw.billingInterval === 'month' || raw.billingInterval === 'year' ? raw.billingInterval : undefined,
     checkout: raw.checkout === 'success' || raw.checkout === 'cancelled' ? raw.checkout : undefined,

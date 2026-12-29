@@ -128,7 +128,7 @@ features:
       - server/src/routes/me.ts
     steps:
       - Sign up, open the mail's link, choose a password and create the account
-      - On the setup page's passkey step press Not now; answer the free trial's first-run step with Continue
+      - On the setup page's passkey step press Not now
       - 30 days later (the QA database's clock), reload Home
     expect:
       - Home shows no passkey card right after setup

@@ -66,7 +66,6 @@ test('The monthly summary - last month per currency, the same Owed as the overvi
     const link = mail.text.match(/https?:\/\/\S+\/p\/[0-9a-f-]{36}\?view=in-out/)?.[0];
     expect(link).toBeTruthy();
     await page.goto(link!);
-    // The trial's welcome step adds its own keys after view=in-out
     await expect(page).toHaveURL(/\?view=in-out(&|$)/);
     await page.goto(link!.replace('?view=in-out', '/owed'));
     const owed = page.locator('.hp-stat').filter({ hasText: 'Owed' }).first();
@@ -114,9 +113,6 @@ test('You › Notifications’ Monthly summary email switch - off, then on, kept
   const person = await step('A trialist with last month recorded opens You › Notifications', async () => {
     const p = await finishSignupInPage(page, await requestSignup('en', 'summaryswitch'), 'en');
     await record(page, p.personalId, '/v1/income', { kind: 'received', amount: '400.00', currency: 'ILS', occurredOn: month.day(5) });
-    // A new signup on a trial lands on its welcome step (MUT-418); with Starter on (MUT-1101) there is none.
-    const trial = page.getByRole('dialog', { name: 'Your free trial' });
-    if (await trial.waitFor({ timeout: 5_000 }).then(() => true, () => false)) await trial.getByRole('button', { name: 'Not now' }).click();
     await openYou(page, 'notifications');
     return p;
   });

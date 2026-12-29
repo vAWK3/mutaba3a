@@ -122,19 +122,14 @@ export function billingStarterRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       method: 'post',
       path: '/v1/billing/solo-trial/offered',
       tags: ['Billing'],
-      summary: 'The one-time Solo trial step was shown',
-      description:
-        'MUT-731 (ADR-284, Basel Q7 and 13554 #2): the portal calls this when web onboarding shows the 14-day Solo trial. It is offered once: from here `GET /v1/me` `plan.soloTrialOffer` is false, whatever the person chose. ' +
-        'Idempotent (the first date is kept). 404 with STARTER_PLAN off. Additive since 1.145.0-mut731.',
+      summary: 'Gone: there is no trial to show',
+      description: 'MUT-2630: nothing offers a trial. Kept for a portal loaded before the change; always 404.',
+      deprecated: true,
       security: SESSION_ONLY,
-      responses: { 200: { description: 'Recorded', content: { 'application/json': { schema: SoloTrialOfferSchema } } }, 404: errorResponse('NOT_FOUND: Starter is off on this server') },
+      responses: { 200: { description: 'Never answered', content: { 'application/json': { schema: SoloTrialOfferSchema } } }, 404: errorResponse('NOT_FOUND: always') },
     }),
-    async (c) => {
-      if (!store.billing.starterPlan) throw off();
-      const { user } = c.get('identity');
-      const trial = await store.billing.markPaidTrialOffered(user.id, c.get('now')());
-      if (!trial?.offeredAt) throw off();
-      return c.json({ offeredAt: trial.offeredAt.toISOString() }, 200);
+    async () => {
+      throw off();
     },
   );
 

@@ -2403,8 +2403,8 @@ export const MeSchema = z
      * MUT-731 (ADR-284): the person's plan as the portal's first screens need it. `current` is `currentPlan` (GET
      * /v1/billing). `businesses` is set while the person is on Starter and owns more businesses than it keeps active:
      * with `mustChoose` the portal opens the blocking "Choose your active business" dialog before anything else (Basel
-     * Q5: no default; every business is read-only until they pick). `soloTrialOffer`: show the one-time Solo trial step
-     * now (a new account's first web visit; Basel Q7). Absent where billing is off. Additive since 1.145.0-mut731.
+     * Q5: no default; every business is read-only until they pick). `soloTrialOffer`: always false (MUT-2630: there is no
+     * trial). Absent where billing is off. Additive since 1.145.0-mut731.
      */
     plan: z
       .object({

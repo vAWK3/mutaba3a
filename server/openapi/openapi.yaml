@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.653.0-mut2630
+  version: 1.654.0-mut2630
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -95097,7 +95097,7 @@ paths:
       tags:
         - Billing
       summary: Open Stripe Checkout for a plan
-      description: "Creates a subscription Checkout Session on the person's own Stripe customer (the linked one, else one found or made with their id in its metadata) and returns its URL. ILS for Israel, USD elsewhere; a person (no tax ID) in any country open to consumers (every country while billing-countries.json says \"*\"); a business proves it is one. Stripe itself is asked for the customer's subscriptions first (ALREADY_SUBSCRIBED even before the webhook lands), and the customer's other open Checkouts are expired. During the free trial the subscription starts with the rest of it. The subscription reaches the account through the Stripe webhook. Audited `billing.checkout_started` on each profile the person owns. MUT-525: a yearly Checkout by someone who never had a subscription (the mirror and Stripe agree) carries the launch coupon while it runs; a coupon that is gone or can’t be read means full price. `expectedOffer`, the offer the drawer showed: if it no longer applies, 409 OFFER_ENDED and no Checkout. MUT-702 Part B (ADR-288, PLAN_CHECKOUT): `plan` solo, business or firm sells that plan through the provider port (Stripe, sold by Barmajiyat). It needs `address`, whose country must be `country`: it is saved on the customer first, sets the currency and Stripe Tax computes the tax from it (18% VAT on top in Israel); Stripe’s page shows it and can’t change it. The person’s other open profile-plan Checkouts are expired. `trial: true` (Solo only) carries the one-time 14-day Solo trial with a card required, for an account web onboarding offered it to that never used it. MUT-703: a yearly plan Checkout by someone who never had a subscription that took money carries the plans’ launch coupon while it runs; otherwise a monthly one by someone the come-back is open to carries the plans’ come-back coupon. `expectedOffer` and OFFER_ENDED as above. No offer on the Solo trial or on an accountant’s activation. MUT-1138 (PILOT_END on): a tester who subscribes while their own pilot runs, 48 h or more before its end, is not charged until it ends (the subscription’s `trial_end` is the pilot’s end); closer than that, billing starts now."
+      description: "Creates a subscription Checkout Session on the person's own Stripe customer (the linked one, else one found or made with their id in its metadata) and returns its URL. ILS for Israel, USD elsewhere; a person (no tax ID) in any country open to consumers (every country while billing-countries.json says \"*\"); a business proves it is one. Stripe itself is asked for the customer's subscriptions first (ALREADY_SUBSCRIBED even before the webhook lands), and the customer's other open Checkouts are expired. During the free trial the subscription starts with the rest of it. The subscription reaches the account through the Stripe webhook. Audited `billing.checkout_started` on each profile the person owns. MUT-525: a yearly Checkout by someone who never had a subscription (the mirror and Stripe agree) carries the launch coupon while it runs; a coupon that is gone or can’t be read means full price. `expectedOffer`, the offer the drawer showed: if it no longer applies, 409 OFFER_ENDED and no Checkout. MUT-702 Part B (ADR-288, PLAN_CHECKOUT): `plan` solo, business or firm sells that plan through the provider port (Stripe, sold by Barmajiyat). It needs `address`, whose country must be `country`: it is saved on the customer first, sets the currency and Stripe Tax computes the tax from it (18% VAT on top in Israel); Stripe’s page shows it and can’t change it. The person’s other open profile-plan Checkouts are expired. `trial` is always 409 TRIAL_NOT_OFFERED (MUT-2630: there is no trial). MUT-703: a yearly plan Checkout by someone who never had a subscription that took money carries the plans’ launch coupon while it runs; otherwise a monthly one by someone the come-back is open to carries the plans’ come-back coupon. `expectedOffer` and OFFER_ENDED as above. No offer on an accountant’s activation. MUT-1138 (PILOT_END on): a tester who subscribes while their own pilot runs, 48 h or more before its end, is not charged until it ends (the subscription’s `trial_end` is the pilot’s end); closer than that, billing starts now."
       security:
         - session: []
         - deviceSession: []
@@ -96238,20 +96238,21 @@ paths:
     post:
       tags:
         - Billing
-      summary: The one-time Solo trial step was shown
-      description: "MUT-731 (ADR-284, Basel Q7 and 13554 #2): the portal calls this when web onboarding shows the 14-day Solo trial. It is offered once: from here `GET /v1/me` `plan.soloTrialOffer` is false, whatever the person chose. Idempotent (the first date is kept). 404 with STARTER_PLAN off. Additive since 1.145.0-mut731."
+      summary: "Gone: there is no trial to show"
+      description: "MUT-2630: nothing offers a trial. Kept for a portal loaded before the change; always 404."
+      deprecated: true
       security:
         - session: []
         - deviceSession: []
       responses:
         "200":
-          description: Recorded
+          description: Never answered
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/SoloTrialOffer"
         "404":
-          description: "NOT_FOUND: Starter is off on this server"
+          description: "NOT_FOUND: always"
           content:
             application/json:
               schema:

@@ -3,6 +3,8 @@ import { useLanguage, useT } from '../../lib/i18n/core';
 import { Button } from '../../components/ui/Button';
 import type { BillingOffer, HostedProfile } from '../api/client';
 import { billingQuery } from '../data/billingQueries';
+import { businessBillsQuery } from '../data/businessBillQueries';
+import { billPageUrl, buyPlanUrl, trackBillOpened } from '../pages/profile/billPage';
 import { eligibleOfferOf, isSellable } from '../data/billingView';
 import { lapseNoticeOf, type LapseNotice } from '../data/trialPrompt';
 import { billingStarterOf } from '../data/planUsage';
@@ -83,6 +85,10 @@ function LapseNote({ profile, notice }: { profile: HostedProfile; notice: Exclud
   const { language } = useLanguage();
   const drawers = useAccountDrawers();
   const coverage = useCoverage(profile.id);
+  // MUT-2630: a business billed on its own says where it is bought, whatever made it read-only.
+  const bill = useQuery(businessBillsQuery).data?.items.find((b) => b.profileId === profile.id);
+
+  if (bill?.billPage && notice.kind !== 'paused') return <BillPageNote profileId={profile.id} bought={bill.line !== undefined} />;
 
   if (notice.kind === 'grace') {
     return (
@@ -153,6 +159,24 @@ function CancelledNote({ coverage }: { coverage: Coverage }) {
           <button type="button" className="hp-link-button" onClick={drawers.openYourData}>
             {t('hosted.billing.gate.download')}
           </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** MUT-2630: the way back to the business's bill page, where its plan is bought or its card fixed. */
+function BillPageNote({ profileId, bought }: { profileId: string; bought: boolean }) {
+  const t = useT();
+  return (
+    <section className="hp-banner hp-banner-info hp-lapse-banner" aria-label={t('hosted.billing.gate.label')} data-testid="lapse-bill-page">
+      <LockIcon className="hp-banner-icon" />
+      <div className="hp-lapse-banner-body">
+        <p className="hp-lapse-banner-title">{t('hosted.billing.gate.readOnlyTitle')}</p>
+        <div className="hp-lapse-banner-actions">
+          <a className="hp-link-button" href={bought ? billPageUrl(profileId) : buyPlanUrl(profileId, 'month')} onClick={trackBillOpened}>
+            {t(bought ? 'hosted.billing.action.manage' : 'hosted.billing.business.buy')}
+          </a>
         </div>
       </div>
     </section>

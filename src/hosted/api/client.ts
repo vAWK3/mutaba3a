@@ -12,6 +12,11 @@ import type { Language } from '../../lib/i18n/types';
 
 export type Schemas = components['schemas'];
 export type Me = Schemas['Me'];
+/** MUT-2630 / MUT-2634: Billing by business, and its packs. */
+export type BusinessBill = Schemas['BusinessBill'];
+export type BusinessPack = Schemas['BusinessPack'];
+export type BusinessPackName = BusinessPack['pack'];
+export type BusinessPackPreview = Schemas['BusinessPackPreview'];
 /** MUT-1115: one consent as /v1/me carries it: the version, the person's answer, and whether to ask now. */
 export type ConsentState = Schemas['ConsentState'];
 /** MUT-1075 (epic MUT-1067): receipts by email. */
@@ -1317,6 +1322,15 @@ export const api = {
   acceptTerms: (body: Schemas['TermsAcceptanceRequest']) => request<Schemas['TermsStatus']>('POST', '/v1/me/terms-acceptance', { body }),
   /** MUT-362: Settings › Billing. Person-level: no profile header; signed in only. */
   billing: (options: { signal?: AbortSignal } = {}) => request<BillingOverview>('GET', '/v1/billing', { signal: options.signal }),
+  /** Null where businesses aren't billed one by one (404). */
+  billingBusinesses: (options: { signal?: AbortSignal } = {}) =>
+    request<Schemas['BusinessBills']>('GET', '/v1/billing/businesses', { signal: options.signal }).catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }),
+  previewPack: (profileId: string, pack: BusinessPackName, quantity: number) => request<BusinessPackPreview>('POST', `/v1/billing/businesses/${profileId}/packs/${pack}/preview`, { body: { quantity } }),
+  putPack: (profileId: string, pack: BusinessPackName, quantity: number) => request<BusinessBill>('PUT', `/v1/billing/businesses/${profileId}/packs/${pack}`, { body: { quantity } }),
+  removePack: (profileId: string, pack: BusinessPackName) => request<BusinessBill>('DELETE', `/v1/billing/businesses/${profileId}/packs/${pack}`),
   startCheckout: (body: CheckoutSessionRequest) => request<BillingRedirect>('POST', '/v1/billing/checkout-session', { body }),
   openBillingPortal: (body: Schemas['PortalSessionRequest']) => request<BillingRedirect>('POST', '/v1/billing/portal-session', { body }),
   /** MUT-533 (D5): back from Stripe's card form, pay the past-due invoice on the card just saved. */
@@ -1349,8 +1363,6 @@ export const api = {
   acceptOverCapGift: (body: Schemas['OverCapGiftRequest']) => request<Schemas['OverCapGift']>('POST', '/v1/billing/over-cap-gift', { body }),
   /** MUT-734: take a scheduled change back before its day. */
   undoPlanChange: () => request<{ change: Schemas['PlanChange'] }>('DELETE', '/v1/billing/plan-change'),
-  /** MUT-731 (Basel Q7): the one-time Solo trial step was shown (shown = gone). */
-  soloTrialOffered: () => request<Schemas['SoloTrialOffer']>('POST', '/v1/billing/solo-trial/offered'),
 
   organizationSummary: (profileId: string, query: Query<'/v1/summaries/organization'> = {}) =>
     request<Get<'/v1/summaries/organization'>>('GET', '/v1/summaries/organization', { profileId, query }),

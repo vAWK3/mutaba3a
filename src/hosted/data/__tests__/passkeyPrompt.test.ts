@@ -56,10 +56,6 @@ describe('passkeySuggestionShows', () => {
     expect(shows(me({ closing: true }))).toBe(false);
   });
 
-  it('waits while MUT-418’s first-run trial step is unanswered: the trial step comes first (D4)', () => {
-    expect(shows(me({ trialPrompt: OPEN_TRIAL }))).toBe(false);
-  });
-
   it('honors a Not now the portal has just written, before the server answers', () => {
     expect(shows(me({ prompt: optimisticPasskeyPrompt(DUE, NOW) }))).toBe(false);
   });

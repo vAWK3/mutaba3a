@@ -99,8 +99,6 @@ export interface RenderFacts {
   businessTypeDue: boolean;
   /** The daily check-in card's own rule (`offerDue`). */
   checkinOfferDue: boolean;
-  /** MUT-418's first-run trial step is due (`trialWelcomeDue`) and a profile is open. */
-  trialWelcomeDue: boolean;
   /** MUT-1697: the `pilot_recap_due` detector (`pilotRecapSheetOf`): PILOT_END on, a pilot in d7..end with a recap to show. */
   pilotRecapDue: boolean;
   /** MUT-1697 M2: the `pilot_starter_due` detector (`pilotStarterSheetOf`): PILOT_END on and the pilot's grace is over. */
@@ -122,7 +120,6 @@ export function renderableNow(facts: RenderFacts, options: { ignoreDrawer?: bool
   const free = options.ignoreDrawer === true || !facts.drawerOpen;
   const out = new Set<string>();
   if (facts.usageAsk) out.add('consent.usage_analytics');
-  if (facts.trialWelcomeDue && free) out.add('notice.trial');
   if (facts.pilotRecapDue && free) out.add('notice.pilot_recap');
   if (facts.pilotStarterDue && free) out.add('notice.pilot_starter');
   if (facts.pilotQueued && !facts.saving && free) out.add('celebration.pilot_milestone');

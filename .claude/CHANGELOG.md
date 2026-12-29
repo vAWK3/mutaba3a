@@ -1,3 +1,8 @@
+## 2026-12-29 - A bill per business in the portal; no trial anywhere (MUT-2630)
+- Why: Basel: one paid plan per business with packs, and no trial.
+- Changed: a new business past the free one is created unpaid and opens its bill page; Billing shows a card per business (plan, total, meters, packs with a charge preview). The one-time Solo trial, the trial step and accountant trial offers are gone; sign-up starts no trial while STARTER_PLAN is on. Running trials and grants still work. `soloTrialOffer` is always false, `POST /v1/billing/solo-trial/offered` always 404 (deprecated). API 1.654.0-mut2630.
+- Files: src/hosted, server/src/{routes,auth,billing,accountants,identity}, qa/.
+
 ## 2026-12-29 - One paid price per business: Starter and Pro (MUT-2630)
 - Why: Basel: 39 ILS a month / 429 a year per business before VAT, no trial; Starter free; plan `solo` is now Pro / احترافي / מקצועי.
 - Changed: `/v1/plans` and `/v1/billing` plans carry `onSale` (only Starter and `solo`); `solo` prices on `/v1/plans` come from the vendored catalog; landing shows two cards; portal offers no closed plan; Stripe catalog script makes `solo` yearly ₪429 / $132. Limits unchanged (MUT-2634).
