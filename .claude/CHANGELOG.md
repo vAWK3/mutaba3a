@@ -1,6 +1,6 @@
 ## 2026-12-29 - The logo can be set from the shared setup page (MUT-2731)
 - Why: Basel chose to build the upload on Barmajiyat's setup page (BAR-136), and MTB3A's setup routes could only show the logo.
-- Changed: `PUT /partner/v1/{provider}/profiles/{profileId}/setup/images/logo` saves a PNG or JPEG of at most 256 KB with the same checks and storage as MTB3A's own upload. Owners and co-owners, no passkey or code. The business read has `versions.logo`. 404 while `BUSINESS_SETUP` is off. API 1.649.0-mut2731. No migration.
+- Changed: `PUT /partner/v1/{provider}/profiles/{profileId}/setup/images/logo` saves a PNG or JPEG of at most 256 KB with the same checks and storage as MTB3A's own upload. Owners and co-owners, no passkey or code. The business read has `versions.logo`. 404 while `BUSINESS_SETUP` is off. API 1.651.0-mut2731. No migration.
 - Files: server/src/platform/setup/{business,declare,schemas,routes}.ts, app.ts, their tests, the contract.
 
 ## 2026-12-28 - Terraform can switch on the business setup page (MUT-2505)

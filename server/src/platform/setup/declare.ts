@@ -68,7 +68,7 @@ export const imageRoute = createRoute({
 export const changeLogoRoute = createRoute({
   method: 'put', path: `${SETUP_BASE}/images/logo`, tags, security: PERSON,
   summary: 'Set the logo (MUT-2731)',
-  description: `The raw PNG or JPEG file, at most 256 KB (413 beyond): the cap, checks and storage of PUT /v1/issuer/logo. The type is read from the file itself. Owners and co-owners; no passkey or emailed code. Each upload is kept unchanged, so documents already issued go on printing the logo they were issued with. If-Match: \`versions.logo\` of the business read. \`changed\` is \`["logo"]\`; read the business again for its new \`sha256\`. Every connected app gets \`business_identity.changed\`. Since 1.649.0-mut2731.${SINCE}`,
+  description: `The raw PNG or JPEG file, at most 256 KB (413 beyond): the cap, checks and storage of PUT /v1/issuer/logo. The type is read from the file itself. Owners and co-owners; no passkey or emailed code. Each upload is kept unchanged, so documents already issued go on printing the logo they were issued with. If-Match: \`versions.logo\` of the business read. \`changed\` is \`["logo"]\`; read the business again for its new \`sha256\`. Every connected app gets \`business_identity.changed\`. Since 1.651.0-mut2731.${SINCE}`,
   request: { params: S.SetupParamsSchema, headers: S.SetupChangeHeaderSchema, body: { required: true as const, content: imageContent } },
   responses: {
     200: json(S.SetupChangedSchema, 'Saved'),
