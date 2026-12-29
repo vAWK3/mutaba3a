@@ -168,7 +168,7 @@ describe('the seat limit (AC4: owner + 5 staff)', () => {
     for (const n of [1, 2]) expect((await invite(h, rana, firmId, `s${n}@studio.ps`)).status).toBe(202);
     const res = await invite(h, rana, firmId, 'a@studio.ps');
     expect(res.status).toBe(409);
-    expect(await errorOf(res)).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'members', plan: 'business', cap: 2, nextPlan: 'firm' } });
+    expect(await errorOf(res)).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'members', plan: 'business', cap: 2, nextPlan: null } });
     expect((await invite(h, rana, firmId, 'partner@studio.ps', 'OWNER')).status).toBe(202);
   });
 
@@ -434,7 +434,7 @@ describe('MUT-959: team access opens a team on a plain Business profile', () => 
     expect(await errorOf(res)).toMatchObject({ code: 'CONFLICT', details: { reason: 'PERSONAL_PROFILE' } });
   });
 
-  it('holds Business to 2 members: the third is 409 PLAN_LIMIT members naming Firm; owners take no seat', async () => {
+  it('holds Business to 2 members: the third is 409 PLAN_LIMIT members, and Firm is closed; owners take no seat', async () => {
     const h = accountantHarness();
     const rana = await person(h);
     const studio = await businessOf(h, rana, 'Saleh Studio');
@@ -444,7 +444,7 @@ describe('MUT-959: team access opens a team on a plain Business profile', () => 
     expect((await invite(h, rana, studio, 'omar@studio.ps', 'SUBMITTER')).status).toBe(202);
     const third = await invite(h, rana, studio, 'sami@studio.ps', 'SUBMITTER');
     expect(third.status).toBe(409);
-    expect(await errorOf(third)).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'members', nextPlan: 'firm' } });
+    expect(await errorOf(third)).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'members', nextPlan: null } });
   });
 
   it('keeps members and their roles when the owner\'s team access is removed, and stops new invites (D6)', async () => {

@@ -17,7 +17,7 @@ export const OPERATOR_ONLY: readonly Listed[] = [
   },
   {
     reason: 'The team mirror job and its scripts (BAR-46): which business has a team and which rows we put there.',
-    methods: ['businessTeams.get', 'businessTeams.listTeamSourced', 'businessTeams.record'],
+    methods: ['businessTeams.listTeamSourced', 'businessTeams.record'],
   },
   {
     reason: 'Provisioning by the operator: it mints the key that will name the organization.',
@@ -298,6 +298,10 @@ export const NOT_AN_ORGANIZATIONS: readonly Listed[] = [
  * Each names the caller that does. A new one is a design question before it is a list entry: give it the id instead.
  */
 export const CALLER_CHECKS: readonly Listed[] = [
+  {
+    reason: 'MUT-2706: /v1/me and Billing read the team of the signed-in person’s own businesses only; billPagesOf picks them by owner.',
+    methods: ['businessTeams.get'],
+  },
   {
     reason: 'by receipt id: the bell passes the event keys of the person’s own rows and shows only a profile they may see (MUT-2606)',
     methods: ['expenseReceipts.forBell'],
