@@ -109681,6 +109681,10 @@ export interface components {
                 country: "IL";
                 percent: number;
             } | unknown;
+            vatRates?: {
+                country: string;
+                percent: number;
+            }[];
             scheduledChange?: {
                 plan: string;
                 /** Format: date-time */
