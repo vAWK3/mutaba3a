@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-27.1",
+  "version": "2026-12-29.2",
   "apps": [
     {
       "app": "mtb3a",
@@ -35,6 +35,54 @@
             {"currency": "ILS", "amountMinor": 42900, "interval": "year", "from": "2026-12-26"},
             {"currency": "USD", "amountMinor": 1200, "interval": "month", "from": "2026-12-26"},
             {"currency": "USD", "amountMinor": 13200, "interval": "year", "from": "2026-12-26"}
+          ]
+        },
+        {
+          "line": "mtb3a.pack_documents",
+          "kind": "flat",
+          "pack": true,
+          "requires": ["mtb3a.solo"],
+          "grants": [
+            {"key": "mtb3a.documents_per_month", "limits": {"max": 250}}
+          ],
+          "prices": [
+            {"currency": "ILS", "amountMinor": 1900, "interval": "month", "from": "2027-01-01"},
+            {"currency": "ILS", "amountMinor": 20900, "interval": "year", "from": "2027-01-01"},
+            {"currency": "USD", "amountMinor": 600, "interval": "month", "from": "2027-01-01"},
+            {"currency": "USD", "amountMinor": 6600, "interval": "year", "from": "2027-01-01"}
+          ]
+        },
+        {
+          "line": "mtb3a.pack_receipts",
+          "kind": "flat",
+          "pack": true,
+          "requires": ["mtb3a.solo"],
+          "grants": [
+            {"key": "mtb3a.scans_per_month", "limits": {"max": 500}},
+            {"key": "mtb3a.ai_reads_per_month", "limits": {"max": 250}},
+            {"key": "mtb3a.ai_reads_per_week", "limits": {"max": 250}}
+          ],
+          "prices": [
+            {"currency": "ILS", "amountMinor": 1900, "interval": "month", "from": "2027-01-01"},
+            {"currency": "ILS", "amountMinor": 20900, "interval": "year", "from": "2027-01-01"},
+            {"currency": "USD", "amountMinor": 600, "interval": "month", "from": "2027-01-01"},
+            {"currency": "USD", "amountMinor": 6600, "interval": "year", "from": "2027-01-01"}
+          ]
+        },
+        {
+          "line": "mtb3a.pack_seat",
+          "kind": "flat",
+          "pack": true,
+          "many": true,
+          "requires": ["mtb3a.solo"],
+          "grants": [
+            {"key": "mtb3a.extra_seats", "limits": {"max": 1}}
+          ],
+          "prices": [
+            {"currency": "ILS", "amountMinor": 1500, "interval": "month", "from": "2027-01-01"},
+            {"currency": "ILS", "amountMinor": 16500, "interval": "year", "from": "2027-01-01"},
+            {"currency": "USD", "amountMinor": 500, "interval": "month", "from": "2027-01-01"},
+            {"currency": "USD", "amountMinor": 5500, "interval": "year", "from": "2027-01-01"}
           ]
         },
         {
@@ -263,7 +311,9 @@
           "grants": [{"key": "hr.work_hours"}],
           "prices": [
             {"currency": "ILS", "amountMinor": 300, "interval": "month", "from": "2026-12-12", "to": "2026-12-27"},
-            {"currency": "ILS", "amountMinor": 600, "minimumMinor": 2400, "interval": "month", "from": "2026-12-28"}
+            {"currency": "ILS", "amountMinor": 600, "minimumMinor": 2400, "interval": "month", "from": "2026-12-28"},
+            {"currency": "USD", "amountMinor": 200, "minimumMinor": 800, "interval": "month", "from": "2027-01-01", "shown": [{"currency": "JOD", "amountMinor": 1250, "minimumMinor": 5000}]},
+            {"currency": "EUR", "amountMinor": 200, "minimumMinor": 800, "interval": "month", "from": "2027-01-01"}
           ]
         }
       ]
@@ -281,8 +331,14 @@
             {"key": "docs.requests_per_month", "limits": {"max": 20}}
           ],
           "prices": [
-            {"currency": "ILS", "amountMinor": 4900, "firstYearMinor": 3920, "interval": "month", "from": "2026-12-25"},
-            {"currency": "ILS", "amountMinor": 49000, "firstYearMinor": 47000, "interval": "year", "from": "2026-12-25"}
+            {"currency": "ILS", "amountMinor": 4900, "firstYearMinor": 3920, "interval": "month", "from": "2026-12-25", "to": "2026-12-31"},
+            {"currency": "ILS", "amountMinor": 49000, "firstYearMinor": 47000, "interval": "year", "from": "2026-12-25", "to": "2026-12-31"},
+            {"currency": "ILS", "amountMinor": 3900, "interval": "month", "from": "2027-01-01"},
+            {"currency": "ILS", "amountMinor": 42900, "interval": "year", "from": "2027-01-01"},
+            {"currency": "USD", "amountMinor": 1200, "interval": "month", "from": "2027-01-01", "shown": [{"currency": "JOD", "amountMinor": 8000}]},
+            {"currency": "USD", "amountMinor": 13200, "interval": "year", "from": "2027-01-01", "shown": [{"currency": "JOD", "amountMinor": 88000}]},
+            {"currency": "EUR", "amountMinor": 1100, "interval": "month", "from": "2027-01-01"},
+            {"currency": "EUR", "amountMinor": 12100, "interval": "year", "from": "2027-01-01"}
           ]
         },
         {
@@ -295,8 +351,14 @@
             {"key": "docs.requests_per_month", "limits": {"max": 40}}
           ],
           "prices": [
-            {"currency": "ILS", "amountMinor": 9500, "firstYearMinor": 7600, "interval": "month", "from": "2026-12-25"},
-            {"currency": "ILS", "amountMinor": 95000, "firstYearMinor": 91200, "interval": "year", "from": "2026-12-25"}
+            {"currency": "ILS", "amountMinor": 9500, "firstYearMinor": 7600, "interval": "month", "from": "2026-12-25", "to": "2026-12-31"},
+            {"currency": "ILS", "amountMinor": 95000, "firstYearMinor": 91200, "interval": "year", "from": "2026-12-25", "to": "2026-12-31"},
+            {"currency": "ILS", "amountMinor": 7900, "interval": "month", "from": "2027-01-01"},
+            {"currency": "ILS", "amountMinor": 86900, "interval": "year", "from": "2027-01-01"},
+            {"currency": "USD", "amountMinor": 2300, "interval": "month", "from": "2027-01-01", "shown": [{"currency": "JOD", "amountMinor": 16000}]},
+            {"currency": "USD", "amountMinor": 25300, "interval": "year", "from": "2027-01-01", "shown": [{"currency": "JOD", "amountMinor": 176000}]},
+            {"currency": "EUR", "amountMinor": 2200, "interval": "month", "from": "2027-01-01"},
+            {"currency": "EUR", "amountMinor": 24200, "interval": "year", "from": "2027-01-01"}
           ]
         },
         {
@@ -309,8 +371,14 @@
             {"key": "docs.requests_per_month", "limits": {"max": 80}}
           ],
           "prices": [
-            {"currency": "ILS", "amountMinor": 18900, "firstYearMinor": 15120, "interval": "month", "from": "2026-12-25"},
-            {"currency": "ILS", "amountMinor": 189000, "firstYearMinor": 181400, "interval": "year", "from": "2026-12-25"}
+            {"currency": "ILS", "amountMinor": 18900, "firstYearMinor": 15120, "interval": "month", "from": "2026-12-25", "to": "2026-12-31"},
+            {"currency": "ILS", "amountMinor": 189000, "firstYearMinor": 181400, "interval": "year", "from": "2026-12-25", "to": "2026-12-31"},
+            {"currency": "ILS", "amountMinor": 14900, "interval": "month", "from": "2027-01-01"},
+            {"currency": "ILS", "amountMinor": 163900, "interval": "year", "from": "2027-01-01"},
+            {"currency": "USD", "amountMinor": 4500, "interval": "month", "from": "2027-01-01", "shown": [{"currency": "JOD", "amountMinor": 30000}]},
+            {"currency": "USD", "amountMinor": 49500, "interval": "year", "from": "2027-01-01", "shown": [{"currency": "JOD", "amountMinor": 330000}]},
+            {"currency": "EUR", "amountMinor": 4200, "interval": "month", "from": "2027-01-01"},
+            {"currency": "EUR", "amountMinor": 46200, "interval": "year", "from": "2027-01-01"}
           ]
         }
       ]

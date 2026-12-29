@@ -8155,6 +8155,8 @@ model SuiteCharge {
   orgId       String  @db.Uuid
   line        String  @db.VarChar(80)
   month       String  @db.VarChar(7)
+  /// 1, or 2 and up for a pack bought again in a month it was charged in (BAR-317).
+  part        Int     @default(1)
   accountId   String? @db.VarChar(64)
   currency    String  @db.VarChar(3)
   amountMinor Int
@@ -8171,7 +8173,7 @@ model SuiteCharge {
   status      String  @db.VarChar(8)
   invoiceId   String? @db.VarChar(64)
 
-  @@id([orgId, line, month])
+  @@id([orgId, line, month, part])
   @@index([invoiceId])
   @@index([accountId, status])
   @@map("suite_charges")

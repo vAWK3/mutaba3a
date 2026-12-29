@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Barmajiyat billing engine port
-  version: 0.11.0
+  version: 0.13.0
   description: |
     What a billing engine serves and the billing door (`services/billing`) calls (BAR-143, docs/bar-123/plan.md §4.2). MTB3A's
     server serves it; `src/engine/reference.ts` is a stand-in for tests. An engine must pass `src/engine/conformance.ts`.
@@ -17,7 +17,15 @@ info:
     - The engine says every date and amount a page shows before a person decides (0.5.0): the door and the pages work out
       none.
     - An organization is charged once a month, on the 4th: this month's flat lines and last month's counts, on one invoice.
-      `(orgId, line, month)` is charged at most once, whoever pays.
+      `(orgId, line, month)` is charged at most once, whoever pays; a pack line is the one exception.
+    - A pack (`pack` in the catalog, 0.12.0) is a flat line beside a plan it `requires`, billed by the plan's interval. It is
+      charged in full the day it is bought, for that month, or for twelve months with that one first. `many` packs take a
+      `quantity`: each one added is charged in full at once, in a further charge of the same line and month if there is one.
+      Fewer, or ending it (`DELETE`), applies from the first of next month, whatever is charged ahead, with nothing given back;
+      asked for again before then, what is charged ahead isn't charged twice. Its limits in the entitlements are added to the
+      plan's, times the quantity. A pack ends with its plan.
+    - An account can be in `EUR` (0.13.0): it is charged the catalog's EUR rows, and a line with none is `409 NO_PRICE`. The
+      door picks the currency; the engine only keeps to the account's. `shown` on a catalog price is never charged.
     - A per-unit price can have a monthly minimum (`minimumMinor` in the catalog, 0.10.0): a month with any unit above what the
       plan includes costs `max(quantity × unitMinor, minimum)`, whole, however many days the line was on. A count of 0 is not
       charged, and neither is a month nobody reported.
@@ -1734,11 +1742,11 @@ components:
     WantedLine:
       type: object
       required: [line]
-      properties: { line: { type: string }, plan: { type: string }, interval: { $ref: '#/components/schemas/Interval' } }
+      properties: { line: { type: string }, plan: { type: string }, interval: { $ref: '#/components/schemas/Interval' }, quantity: { type: integer, minimum: 1, maximum: 1000, description: A pack that can be bought more than once } }
     LineChoice:
       type: object
-      description: "`plan`, when given, must be the line's own. `interval` is for a new line (default month); a change keeps it"
-      properties: { plan: { type: string }, interval: { $ref: '#/components/schemas/Interval' } }
+      description: "`plan`, when given, must be the line's own. `interval` is for a new line (default month); a change keeps it. `quantity` is only for a pack that can be bought more than once (another line: `400`): absent, the number it has, or one"
+      properties: { plan: { type: string }, interval: { $ref: '#/components/schemas/Interval' }, quantity: { type: integer, minimum: 1, maximum: 1000 } }
     PayerChoice:
       oneOf:
         - type: object
@@ -1810,7 +1818,8 @@ components:
         trialEndsOn: { $ref: '#/components/schemas/Day' }
         endsAt: { $ref: '#/components/schemas/Day', description: The last day it is on }
         canEndOn: { $ref: '#/components/schemas/Day', description: "The last day it would be on if ended today. Absent once it has an `endsAt`, and before it starts" }
-        quantity: { type: integer, description: "The last closed month's count" }
+        quantity: { type: integer, description: "A per-unit line: the last closed month's count. A pack that can be bought more than once: how many are on" }
+        next: { type: object, required: [quantity, from], description: "A pack bought fewer of: how many there are from the first of next month", properties: { quantity: { type: integer, minimum: 1 }, from: { $ref: '#/components/schemas/Day' } } }
         amountMinor: { $ref: '#/components/schemas/Minor', description: "The price: of the interval for a flat line, of one unit for a per-unit line" }
         taxMinor: { $ref: '#/components/schemas/Minor' }
         totalMinor: { $ref: '#/components/schemas/Minor' }
