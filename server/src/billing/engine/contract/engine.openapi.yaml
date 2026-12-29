@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Barmajiyat billing engine port
-  version: 0.10.0
+  version: 0.11.0
   description: |
     What a billing engine serves and the billing door (`services/billing`) calls (BAR-143, docs/bar-123/plan.md §4.2). MTB3A's
     server serves it; `src/engine/reference.ts` is a stand-in for tests. An engine must pass `src/engine/conformance.ts`.
@@ -1725,6 +1725,7 @@ components:
               live: { type: boolean, description: The organization has a line }
               status: { type: string, enum: [paying, until, failed], description: "`until`: it stops on `to`. `failed`: a charge for it is unpaid" }
               canStopOn: { $ref: '#/components/schemas/Day', description: "The last day it would pay for if it stopped today. Absent once it has a `to`" }
+              canKeep: { type: boolean, description: "Once it has a `to`: that end is the owner's stop, which `payer/keep` takes back. False after a claim or a change of payer (0.11.0)" }
         unpaid: { $ref: '#/components/schemas/Unpaid', description: What it owes across the organizations it pays for }
     Unpaid: { type: object, required: [currency, since, amountMinor, taxMinor, totalMinor], properties: { currency: { $ref: '#/components/schemas/Currency' }, since: { $ref: '#/components/schemas/Day' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
     LineStart: { type: object, required: [line, from], properties: { line: { type: string }, from: { $ref: '#/components/schemas/Day' } } }

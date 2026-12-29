@@ -442,6 +442,7 @@ export class Ledger {
         orgId, from: l.from, ...(l.to !== undefined ? { to: l.to } : {}), live: o.lines.length > 0,
         status: open.some((c) => c.orgId === orgId) ? 'failed' : l.to !== undefined ? 'until' : 'paying',
         ...(l.to === undefined && l.from <= today ? { canStopOn: this.lastDayIfStopped(today) } : {}),
+        ...(l.to !== undefined ? { canKeep: l.ending === 'stopped' } : {}),
       })));
     const since = open.flatMap((c) => this.s.orgs[c.orgId]?.pastDue?.since ?? []).sort()[0];
     const role = this.roleOn(a, uid)!;

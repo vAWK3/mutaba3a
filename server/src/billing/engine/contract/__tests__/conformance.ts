@@ -287,6 +287,12 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         return firm;
       };
 
+      it('says on the firm\'s account that its end can\'t be taken back (BAR-210)', async () => {
+        const firm = await claimed();
+        expect((await ok(e.call('GET', `/engine/v1/accounts/${firm}`, { uid: owner.uid }))).paysFor).toMatchObject([{ orgId: org, status: 'until', canKeep: false }]);
+        await refused(e.call('PUT', `${at(org)}/payer/keep`, { uid: owner.uid }), 409, 'NOTHING_TO_KEEP');
+      });
+
       it('bills the claim month to the firm, counted up to the claim day', async () => {
         const firm = await claimed();
         await e.advanceTo('2027-04-04');
@@ -967,6 +973,16 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
           expect(s.lines).toMatchObject([{ line: SOLO, since: FROM, status: 'active', amountMinor: amount }]);
         });
 
+        // The pilot chooses during the grace, so the line's first charge has someone to take it (BAR-230).
+        it('is charged to the account chosen during the grace, with nothing unpaid', async () => {
+          const a = await account(owner.uid);
+          await ok(pay(org, owner.uid, a));
+          expect((await bill(org)).payer).toMatchObject({ accountId: a });
+          await e.advanceTo(FROM);
+          expect(await charges(org, FROM.slice(0, 7))).toMatchObject([{ accountId: a, status: 'paid' }]);
+          expect(await bill(org)).toMatchObject({ status: 'active' });
+        });
+
         it('can be ended before its day, once, and the cover stays to its last day', async () => {
           const first = await ok(endNext(org, SOLO, 'end-next'));
           expect(await ok(endNext(org, SOLO, 'end-next'))).toEqual(first);
@@ -1041,6 +1057,8 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         expect(paying.canStopOn).toBe(dayBefore(effectiveFrom));
         const [until] = (await view(a)).paysFor;
         expect([until.status, until.to, until.canStopOn]).toEqual(['until', paying.canStopOn, undefined]);
+        // Only a stop can be taken back (BAR-210).
+        expect([paying.canKeep, until.canKeep]).toEqual([undefined, true]);
         await ok(e.call('PUT', `${at(org)}/payer/keep`, { uid: owner.uid }));
         expect((await view(a)).unpaid).toBeUndefined();
         await e.setCard(a, 'declines');

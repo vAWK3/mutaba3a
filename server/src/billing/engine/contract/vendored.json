@@ -1,15 +1,15 @@
 {
   "source": "barmajiyat-platform services/billing",
-  "ref": "5d80e2e",
-  "commit": "5d80e2e1c",
-  "version": "0.10.0",
+  "ref": "origin/mac-main",
+  "commit": "fe0ec1e5f",
+  "version": "0.11.0",
   "files": {
-    "engine.openapi.yaml": "17813e9a04bdcd29a1645441169ba2f78029a1e4ca1c7b6303ed847e49d6f126",
+    "engine.openapi.yaml": "b79c52a0d200d76c8a293d95e75eb753394d7d33f49ea6f48bd117d1953efcc4",
     "catalog.json": "2e1e1713301374c08add2d772fff16a0a7bef99e9ef982bcb9c17e66f7588a20",
     "catalog.schema.ts": "4cfaefb67f57307d46693cb806c05d9f1e475e31b2abb7a14777b722b1ae7543",
     "calendar.ts": "dc4147e57e6a1e3ffaeb0c1d7c6072309fc45a0e2e9fa047c5dd4645ba5b76ce",
-    "engine/types.ts": "7f2485aea09d01fd4859ec1d4879ad74eb112cff621649c2087bdb63cea3fdab",
+    "engine/types.ts": "eaa3181a730deea2b8c3cfe13ecce73f448fbc96b05188aa57e8ed15c21d1924",
     "engine/bodies.ts": "fa6be8c7207f7592fff4ef43c62f71807a7035b1cab3d765512750bd101a3e83",
-    "__tests__/conformance.ts": "4a8a8e4b7d7da76d6f03535103c355a8fbbd5ca98c641e8086ad3bec0f92089d"
+    "__tests__/conformance.ts": "86b676755c27f32f75ea448427865d334708f9fcf9ad52caaa471c5703b08c56"
   }
 }
