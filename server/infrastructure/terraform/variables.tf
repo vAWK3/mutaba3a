@@ -1028,9 +1028,20 @@ variable "portal_nav" {
 }
 
 variable "client_answers" {
-  description = "MUT-2687 (epic MUT-1840, ADR-801): sets CLIENT_ANSWERS=true: a client's owners hear of an accountant's document requests in MTB3A (push, bell, Home, Waiting for you). No migration. false (default) = as before. Turn on only with the phone build that opens them."
+  description = "MUT-2687 (epic MUT-1840, ADR-801): sets CLIENT_ANSWERS=true: a client's owners hear of an accountant's document requests in MTB3A (push, bell, Home, Waiting for you). No migration. false (default) = as before. Turn on only with the phone build that opens them. Needs client_answers_offices."
   type        = bool
   default     = false
+}
+
+variable "client_answers_offices" {
+  description = "MUT-1851 (ADR-801 d11): whose clients client_answers is for: the accountants' offices by organization id, or [\"all\"] for every office. Sets CLIENT_ANSWERS_OFFICES while client_answers is on. An office's id is the one its document requests are switched on with (`npm run entitlements`), and the one in its own portal address, app.mtb3a.com/p/<id>."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = var.client_answers_offices == tolist(["all"]) || alltrue([for id in var.client_answers_offices : can(regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", id))])
+    error_message = "client_answers_offices holds organization ids (lower-case UUIDs), or \"all\" alone."
+  }
 }
 
 variable "approval_notices" {

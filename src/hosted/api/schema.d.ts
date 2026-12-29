@@ -87850,7 +87850,7 @@ export interface paths {
                         "application/json": components["schemas"]["OwnDocumentRequestList"];
                     };
                 };
-                /** @description Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server */
+                /** @description Not an owner of this profile, no such request to it from an office that still has access and is answered in MTB3A (CLIENT_ANSWERS_OFFICES), or CLIENT_ANSWERS or Makhzan is off on this server */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -87900,7 +87900,7 @@ export interface paths {
                         "application/json": components["schemas"]["OwnDocumentRequestRead"];
                     };
                 };
-                /** @description Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server */
+                /** @description Not an owner of this profile, no such request to it from an office that still has access and is answered in MTB3A (CLIENT_ANSWERS_OFFICES), or CLIENT_ANSWERS or Makhzan is off on this server */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -87930,7 +87930,7 @@ export interface paths {
         put?: never;
         /**
          * Send a document that was asked for
-         * @description The whole document at once; Makhzan has it when this answers 200, and MTB3A’s own copy comes later. A read-only profile is refused (402 SUBSCRIPTION_LAPSED): its owner uses Makhzan’s link. The document then says `checking` until it is scanned, and SUBMITTED after; if the scan refuses it, it opens again with `problem`. 409 CONFLICT reason ALREADY_SENT: a co-owner, or somebody with the link, sent it first. Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one. The same key with the same files sends once, also after a lost answer. MUT-1851 (ADR-801). Since 1.649.0-mut1851.
+         * @description The whole document at once; Makhzan has it when this answers 200, and MTB3A’s own copy comes later. A read-only profile is refused (402 SUBSCRIPTION_LAPSED): its owner uses Makhzan’s link. The document then says `checking` until it is scanned, and SUBMITTED after; if the scan refuses it, it opens again with `problem`. 409 CONFLICT reason ALREADY_SENT: a co-owner, or somebody with the link, sent it first. Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one. The same key with the same files sends once, also after a lost answer. MUT-1851 (ADR-801). Since 1.657.0-mut1851.
          */
         post: {
             parameters: {
@@ -87957,7 +87957,7 @@ export interface paths {
                         "application/json": components["schemas"]["OwnDocumentRequest"];
                     };
                 };
-                /** @description Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server */
+                /** @description Not an owner of this profile, no such request to it from an office that still has access and is answered in MTB3A (CLIENT_ANSWERS_OFFICES), or CLIENT_ANSWERS or Makhzan is off on this server */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -88030,7 +88030,7 @@ export interface paths {
         put?: never;
         /**
          * Decline a request
-         * @description Ends the whole request; what was sent stays with the office. A document to sign is declined on Makhzan’s page only: 409 CONFLICT reason NOT_AN_UPLOAD. Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one. MUT-1851 (ADR-801). Since 1.649.0-mut1851.
+         * @description Ends the whole request; what was sent stays with the office. A document to sign is declined on Makhzan’s page only: 409 CONFLICT reason NOT_AN_UPLOAD. Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one. MUT-1851 (ADR-801). Since 1.657.0-mut1851.
          */
         post: {
             parameters: {
@@ -88056,7 +88056,7 @@ export interface paths {
                         "application/json": components["schemas"]["OwnDocumentRequest"];
                     };
                 };
-                /** @description Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server */
+                /** @description Not an owner of this profile, no such request to it from an office that still has access and is answered in MTB3A (CLIENT_ANSWERS_OFFICES), or CLIENT_ANSWERS or Makhzan is off on this server */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -88142,7 +88142,7 @@ export interface paths {
                         "application/json": components["schemas"]["DocumentRequestSignLink"];
                     };
                 };
-                /** @description Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server */
+                /** @description Not an owner of this profile, no such request to it from an office that still has access and is answered in MTB3A (CLIENT_ANSWERS_OFFICES), or CLIENT_ANSWERS or Makhzan is off on this server */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -88209,7 +88209,7 @@ export interface paths {
                         "application/json": components["schemas"]["SignedDocumentCopy"];
                     };
                 };
-                /** @description Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server */
+                /** @description Not an owner of this profile, no such request to it from an office that still has access and is answered in MTB3A (CLIENT_ANSWERS_OFFICES), or CLIENT_ANSWERS or Makhzan is off on this server */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -118979,7 +118979,7 @@ export interface components {
             rejectReason: string | null;
             /** @description Why it opened again by itself: `INFECTED` or `UNSCANNED`. */
             problem: string | null;
-            /** @description Sent, and being scanned: not the office’s yet, and nothing more to send. MUT-1851, since 1.649.0-mut1851. */
+            /** @description Sent, and being scanned: not the office’s yet, and nothing more to send. MUT-1851, since 1.657.0-mut1851. */
             checking: boolean;
             /** @description To sign, and nobody did in time: it can’t be signed any more. MUT-2688. */
             tooLate: boolean;

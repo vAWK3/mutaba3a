@@ -1495,7 +1495,7 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
         dynamic "env" {
-          for_each = var.client_answers ? { CLIENT_ANSWERS = "true" } : {}
+          for_each = var.client_answers ? { CLIENT_ANSWERS = "true", CLIENT_ANSWERS_OFFICES = join(",", var.client_answers_offices) } : {}
           content {
             name  = env.key
             value = env.value
@@ -2303,6 +2303,11 @@ resource "google_cloud_run_v2_service" "api" {
     precondition {
       condition     = !var.email_receipts_all_paid || var.email_receipts
       error_message = "email_receipts_all_paid needs email_receipts (MUT-1072: stage 3 widens a switch that is on)."
+    }
+
+    precondition {
+      condition     = !var.client_answers || length(var.client_answers_offices) > 0
+      error_message = "client_answers needs client_answers_offices: the offices by organization id, or [\"all\"] (MUT-1851). With none named it would be on for nobody."
     }
 
     precondition {

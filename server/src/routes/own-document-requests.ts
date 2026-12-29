@@ -8,7 +8,7 @@ import type { AppEnv } from '../auth/middleware.js';
 import { ownRequestDoor } from '../document-requests/access.js';
 import { nameFor } from '../document-requests/asking.js';
 import { heldOf, makhzanAnswer } from '../document-requests/answers.js';
-import { CLIENT_LIST_LIMIT, CLOSED_FOR_DAYS, requestOfClient, requestsOfClient, toSign, type ClientDocumentRequest } from '../document-requests/client-side.js';
+import { CLIENT_LIST_LIMIT, CLOSED_FOR_DAYS, requestOfClient, requestsOfClient, toSign, type AnsweredOffices, type ClientDocumentRequest } from '../document-requests/client-side.js';
 import { isOpen, isTooLate, type DocumentRequestRecord } from '../document-requests/records.js';
 import { changeKeyFrom, type DocumentRequests } from '../document-requests/service.js';
 import { ApiError } from '../errors.js';
@@ -36,14 +36,14 @@ export const OWN_DOCUMENT_REQUEST_ENDPOINTS: ReadonlySet<string> = new Set([`GET
 
 const TAGS = ['Document requests'];
 const SINCE = ' MUT-2687 (ADR-801). Since 1.641.0-mut2687.';
-const SINCE_SENDING = ' MUT-1851 (ADR-801). Since 1.649.0-mut1851.';
+const SINCE_SENDING = ' MUT-1851 (ADR-801). Since 1.657.0-mut1851.';
 const KEY = 'Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one.';
 /** The parts' own headers. */
 const MULTIPART_SLACK = 64 * 1024;
 const tooLarge = () => new ApiError('PAYLOAD_TOO_LARGE', 'A document is at most 10 MB');
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const ok = <T extends z.ZodType>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
-const NOT_FOUND = errorResponse('Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server');
+const NOT_FOUND = errorResponse('Not an owner of this profile, no such request to it from an office that still has access and is answered in MTB3A (CLIENT_ANSWERS_OFFICES), or CLIENT_ANSWERS or Makhzan is off on this server');
 
 const RequestParams = z.object({ requestId: z.string().uuid().openapi({ param: { name: 'requestId', in: 'path' } }) });
 const DocumentParams = RequestParams.extend({ documentId: z.string().uuid().openapi({ param: { name: 'documentId', in: 'path' } }) });
@@ -57,7 +57,7 @@ const OwnDocumentSchema = z
     status: z.enum(['PENDING', 'SUBMITTED', 'REJECTED', 'SIGNED']).openapi({ description: 'REJECTED: needed again.' }),
     rejectReason: z.string().nullable().openapi({ description: 'The office’s words.' }),
     problem: z.string().nullable().openapi({ description: 'Why it opened again by itself: `INFECTED` or `UNSCANNED`.' }),
-    checking: z.boolean().openapi({ description: 'Sent, and being scanned: not the office’s yet, and nothing more to send. MUT-1851, since 1.649.0-mut1851.' }),
+    checking: z.boolean().openapi({ description: 'Sent, and being scanned: not the office’s yet, and nothing more to send. MUT-1851, since 1.657.0-mut1851.' }),
     tooLate: z.boolean().openapi({ description: 'To sign, and nobody did in time: it can’t be signed any more. MUT-2688.' }),
   })
   .openapi('OwnRequestedDocument');
@@ -116,7 +116,7 @@ const viewOf = ({ row, officeName }: ClientDocumentRequest, today: string): z.in
 });
 
 /** `requests` null: Makhzan is not configured (or CLIENT_ANSWERS is off), and the dark-launch gate answers 404 first. */
-export function ownDocumentRequestRoutes({ requests: configured }: { requests: DocumentRequests | null }): OpenAPIHono<AppEnv> {
+export function ownDocumentRequestRoutes({ requests: configured, offices }: { requests: DocumentRequests | null; offices: AnsweredOffices }): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   const notFound = () => new ApiError('NOT_FOUND', 'Not found');
   const requests = (): DocumentRequests => {
@@ -125,7 +125,7 @@ export function ownDocumentRequestRoutes({ requests: configured }: { requests: D
   };
   const deps = () => requests().deps;
   async function requestOf(organization: Organization, requestId: string): Promise<ClientDocumentRequest> {
-    const found = await requestOfClient(deps().store, organization.id, requestId);
+    const found = await requestOfClient(deps().store, organization.id, requestId, offices);
     if (!found) throw notFound();
     return found;
   }
@@ -146,7 +146,7 @@ export function ownDocumentRequestRoutes({ requests: configured }: { requests: D
     async (c) => {
       const { organization } = ownRequestDoor(c);
       const now = deps().now();
-      const rows = await requestsOfClient(deps().store, organization.id, now);
+      const rows = await requestsOfClient(deps().store, organization.id, now, offices);
       c.header('Cache-Control', 'private, no-store');
       return c.json({ requests: rows.map((r) => viewOf(r, todayFor(organization, now))) }, 200);
     },
@@ -282,7 +282,7 @@ export function ownDocumentRequestRoutes({ requests: configured }: { requests: D
       if (isOpen(row.status) && row.snapshot.items.some(isTooLate)) throw new ApiError('CONFLICT', 'It can’t be signed any more', { reason: 'TOO_LATE' });
       if (!row.makhzanId || !isOpen(row.status) || !toSign(row)) throw new ApiError('CONFLICT', 'No document waits for a signature', { reason: 'NOTHING_TO_SIGN' });
       const by = { id: user.id, name: nameFor(user.displayName, 'MTB3A') };
-      const link = await makhzanAnswer(requests(), c.get('requestId'), deps().client.link(row.askingOrganizationId, row.makhzanId, by, false), row);
+      const link = await makhzanAnswer(requests(), c.get('requestId'), deps().client.link(row.askingOrganizationId, row.makhzanId, by, false, 'RECIPIENT'), row);
       // A code is only for a request without an email, which a signature never is. It must not reach the client's app.
       if (link.code !== undefined) deps().logger.error({ event: 'makhzan_code_with_sign_link', documentRequestId: row.id }, 'makhzan returned a code with a link to sign; it was dropped');
       await audit(c, organization.id, user.id, 'sign_opened', row);

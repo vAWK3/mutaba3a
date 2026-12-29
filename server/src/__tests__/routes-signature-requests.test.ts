@@ -29,7 +29,7 @@ async function world({ keys = ['docs.signatures'], canWrite = true, ...over }: P
   const storage = new MemoryAttachmentStorage();
   const lines: string[] = [];
   const events = memoryServerEvents();
-  const h = issuingHarness({ businessPapers: true, accountantWrite: true, clientAnswers: true, attachments: storage, attachmentUrlTtlSeconds: 600, makhzan: { client: makhzan.client, webhookSecret: HOOK_SECRET }, serverEvents: events, logger: pino({ level: 'trace' }, { write: (line: string) => void lines.push(line) }), ...over });
+  const h = issuingHarness({ businessPapers: true, accountantWrite: true, clientAnswers: 'all', attachments: storage, attachmentUrlTtlSeconds: 600, makhzan: { client: makhzan.client, webhookSecret: HOOK_SECRET }, serverEvents: events, logger: pino({ level: 'trace' }, { write: (line: string) => void lines.push(line) }), ...over });
   const a = await officeOf(h, keys);
   const owner = await person(h, { displayName: 'Owner Person' });
   const profileId = await businessOf(h, owner, 'Client Ltd');

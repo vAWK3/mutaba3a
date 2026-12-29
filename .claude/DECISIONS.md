@@ -14017,6 +14017,11 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
     - A request whose every document is being checked waits for nobody, so it leaves Home, Waiting for you and the bell; it returns if the scan refuses one.
     - Declining ends the whole request, and never one with a document to sign.
     - A read-only profile sees the request and may do neither (402, as any write; Basel, 2026-12-29). Its owner answers through Makhzan's link, which is on the asking office's plan and doesn't ask about the client's. The link to sign (d3) stays open: it is that link.
+11. **Added by MUT-1851 (2026-12-29): `CLIENT_ANSWERS` is for named offices.** `CLIENT_ANSWERS_OFFICES` (Terraform `client_answers_offices`) holds their organization ids, or `all`. Nobody named is nobody, also with the switch on; Terraform refuses that pair.
+    - Any other office's request is as with the switch off: 404 on every route, no push, bell, Home or Waiting row, and a reminder needs an email. A client of two offices sees the named one's.
+    - A setting and not a grant: `feature-grants.ts` grants to people, and this belongs to an office. The entitlement keys are Makhzan's sold catalog, which other apps read.
+    - The rule is in `document-requests/client-side.ts` (every read) and `client-news.ts` (every push and reminder), nowhere else.
+12. **Added by MUT-1851 (2026-12-29): the client's own link to sign is asked for with `side: RECIPIENT`** (Makhzan 0.25.0), or Makhzan's record would say that the office saw it.
 
 ## ADR-802: An office's saved document lists, and one ask sent to many clients (MUT-2689, epic MUT-1840; extends ADR-774, ADR-742), 2026-12-27
 

@@ -36,7 +36,7 @@ async function world(over: Partial<AppDependencies> = {}) {
   const sender = new FakePushSender();
   const lines: string[] = [];
   const logger = pino({ level: 'trace' }, { write: (line: string) => void lines.push(line) });
-  const h = issuingHarness({ store, businessPapers: true, businessHome: true, accountantWrite: true, clientAnswers: true, attachments: storage, attachmentUrlTtlSeconds: 600, makhzan: { client: makhzan.client, webhookSecret: HOOK_SECRET }, push: createPushService({ store, sender, logger }), logger, ...over });
+  const h = issuingHarness({ store, businessPapers: true, businessHome: true, accountantWrite: true, clientAnswers: 'all', attachments: storage, attachmentUrlTtlSeconds: 600, makhzan: { client: makhzan.client, webhookSecret: HOOK_SECRET }, push: createPushService({ store, sender, logger }), logger, ...over });
   h.setNow(NOW);
   const office = await officeOf(h, 'Hadi Office');
   const owner = await person(h, { displayName: 'Owner Person' });
@@ -213,7 +213,8 @@ describe('signing (MUT-2687)', () => {
     expect([res.status, res.headers.get('cache-control'), await read(res)]).toEqual([200, 'no-store', { url: LINK }]);
     const call = w.makhzan.calls.at(-1)!;
     expect(call.path).toMatch(/\/link$/);
-    expect(JSON.stringify(call.body)).not.toContain('"renew":true');
+    // Makhzan's record says that the client's side saw the link, not the office (MAKH-87).
+    expect(call.body).toEqual({ requestedBy: { id: w.owner.userId, name: 'Owner Person' }, renew: false, side: 'RECIPIENT' });
     const audit = await w.store.audit.listByOrganization(w.profileId, 100);
     expect(audit.filter((e) => e.action === 'document_request.sign_opened')).toMatchObject([{ actorId: w.owner.userId, entityId: id }]);
     expect((await w.store.audit.listByOrganization(w.office.officeId, 100)).some((e) => e.action === 'document_request.sign_opened')).toBe(false);
@@ -434,7 +435,7 @@ describe('telling the owners (MUT-2687)', () => {
   });
 
   it('is not there and says nothing while CLIENT_ANSWERS is off', async () => {
-    const w = await world({ clientAnswers: false });
+    const w = await world({ clientAnswers: [] });
     await phone(w, w.owner, 'owner');
     await ask(w);
     expect(pushed(w)).toEqual([]);
@@ -470,13 +471,13 @@ describe('telling the owners (MUT-2687)', () => {
     const id = await ask(w, { recipient: { name: 'Quentin Recipient' } });
     const row = (await w.store.documentRequests.getForClient(w.profileId, id))!;
     const sent: string[] = [];
-    const teller = (billingGate: boolean) => createClientTeller({ store: w.store, eventPush: { send: async (userId) => (sent.push(userId), { status: 'sent' }) }, logger: pino({ level: 'silent' }), now: w.h.now, billingGate });
+    const teller = (billingGate: boolean) => createClientTeller({ store: w.store, eventPush: { send: async (userId) => (sent.push(userId), { status: 'sent' }) }, logger: pino({ level: 'silent' }), now: w.h.now, billingGate, offices: 'all' });
     // A trial long over, never paid.
     await w.store.billing.setTrialStart(w.owner.userId, new Date(NOW.getTime() - 60 * DAY));
     await teller(true).tell(row, 'REMINDED');
-    expect([sent, await teller(true).reaches(w.profileId)]).toEqual([[], false]);
+    expect([sent, await teller(true).reaches(w.profileId, w.office.officeId)]).toEqual([[], false]);
     await teller(false).tell(row, 'REMINDED');
-    expect([sent, await teller(false).reaches(w.profileId)]).toEqual([[w.owner.userId], true]);
+    expect([sent, await teller(false).reaches(w.profileId, w.office.officeId)]).toEqual([[w.owner.userId], true]);
   });
 
   it('a reminder by email also reaches the phone', async () => {
@@ -538,5 +539,81 @@ describe('telling the owners (MUT-2687)', () => {
     await link(w, w.office, w.owner.personalId);
     await ask(w, {}, w.office, w.owner.personalId);
     expect(await waiting(w.owner, w.owner.personalId)).toMatchObject({ count: 1 });
+  });
+});
+
+describe('CLIENT_ANSWERS_OFFICES: only the offices named (MUT-1851)', () => {
+  /** One client of two offices, and only the first is named: its id is known once it exists, so the app is built again over the same store. */
+  async function limited() {
+    const all = await world();
+    const other = await officeOf(all.h, 'Other Office');
+    await link(all, other);
+    const h = issuingHarness({ store: all.store, businessPapers: true, businessHome: true, accountantWrite: true, clientAnswers: [all.office.officeId], attachments: all.storage, attachmentUrlTtlSeconds: 600, makhzan: { client: all.makhzan.client, webhookSecret: HOOK_SECRET }, push: createPushService({ store: all.store, sender: all.sender, logger: pino({ level: 'silent' }) }) });
+    h.setNow(NOW);
+    const w: World = { ...all, h };
+    await phone(w, w.owner, 'owner');
+    return { w, other };
+  }
+  const homeOf = async (w: World) => (await read(await w.h.app.request(`/v1/profiles/${w.profileId}/home`, { headers: w.owner.auth }))).accountant.openDocumentRequests.map((r: Loose) => r.requestId);
+  const waitingOf = async (w: World) => JSON.stringify(await read(await w.h.app.request('/v1/waiting', { headers: w.owner.on(w.profileId) })));
+
+  it('shows a client of two offices the named one’s request, and nothing of the other’s', async () => {
+    const { w, other } = await limited();
+    // The accountants' connections are news of their own.
+    await w.h.app.request('/v1/me/notifications/read-all', { method: 'POST', headers: w.owner.auth });
+    const theirsId = await ask(w, {}, other);
+    expect(pushed(w)).toEqual([]);
+    expect([(await read(await mine(w))).requests, await homeOf(w), await bell(w), await dot(w)]).toEqual([[], [], [], false]);
+    expect(await waitingOf(w)).not.toContain(theirsId);
+
+    const id = await ask(w);
+    expect(pushed(w)).toEqual([['owner', 'Hadi Office', 'Document request']]);
+    expect((await read(await mine(w))).requests.map((r: Loose) => r.id)).toEqual([id]);
+    expect(await homeOf(w)).toEqual([id]);
+    expect((await bell(w)).map((i) => i.target.requestId)).toEqual([id]);
+    const waiting = await waitingOf(w);
+    expect(waiting).toContain(id);
+    expect(waiting).not.toContain(theirsId);
+    expect(waiting).not.toContain('Other Office');
+  });
+
+  it('answers 404 on every route for the other office’s request, and Makhzan hears nothing of it', async () => {
+    const { w, other } = await limited();
+    const id = await ask(w, {}, other);
+    const documentId = (await w.store.documentRequests.getForClient(w.profileId, id))!.snapshot.items[0]!.id;
+    const calls = w.makhzan.calls.length;
+    const at = `/v1/document-requests/${id}`;
+    const headers = w.owner.on(w.profileId);
+    for (const res of [
+      await mine(w, `/${id}`),
+      await signLink(w, id),
+      await mine(w, `/${id}/documents/${documentId}/signed-copy`),
+      await w.h.app.request(`${at}/decline`, json({ reason: 'OTHER' }, { ...headers, ...idem() })),
+      await w.h.app.request(`${at}/documents/${documentId}/files`, { method: 'POST', body: pagesOf(PDF), headers: { ...headers, ...idem() } }),
+    ]) expect(res.status).toBe(404);
+    expect(w.makhzan.calls).toHaveLength(calls);
+  });
+
+  it('leaves the other office as with the switch off: a document sent back is not pushed, and its reminder needs an email', async () => {
+    const { w, other } = await limited();
+    const id = await ask(w, { recipient: { name: 'Quentin Recipient' } }, other);
+    const remind = await w.h.app.request(`/v1/clients/${w.profileId}/document-requests/${id}/remind`, json({}, { ...other.who.auth, ...idem() }));
+    expect(await reason(remind)).toEqual([409, 'NO_EMAIL']);
+    const makhzanId = theirs(w);
+    w.makhzan.upload(makhzanId, 0);
+    await hear(w, makhzanId);
+    Object.assign(w.makhzan.requests.get(makhzanId)!.view.items[0], { status: 'REJECTED', rejectReason: 'Blurred' });
+    w.makhzan.change(makhzanId, {});
+    await hear(w, makhzanId);
+    expect(pushed(w)).toEqual([]);
+    // The office itself sees and follows its request as before.
+    expect((await w.h.app.request(`/v1/clients/${w.profileId}/document-requests/${id}`, { headers: other.who.auth })).status).toBe(200);
+  });
+
+  it('is off for everyone when nobody is named', async () => {
+    const w = await world({ clientAnswers: [] });
+    await phone(w, w.owner, 'owner');
+    const id = await ask(w);
+    expect([(await mine(w)).status, (await mine(w, `/${id}`)).status, pushed(w), await bell(w), await homeOf(w)]).toEqual([404, 404, [], [], []]);
   });
 });

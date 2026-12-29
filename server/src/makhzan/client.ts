@@ -45,8 +45,11 @@ export interface MakhzanClient {
   handIn(orgId: string, id: string, itemId: string, input: { by: MakhzanActor; files: readonly Uint8Array[] }, idempotencyKey: string): Promise<MakhzanRequest>;
   /** MAKH-87: that client won't send what was asked for. It ends the request; never one with a document to sign. */
   decline(orgId: string, id: string, input: { by: MakhzanActor; reason: DeclineReason; note?: string }, idempotencyKey: string): Promise<MakhzanRequest>;
-  /** The link, and the code when the recipient has no email. Hand them on once: never keep or log either. */
-  link(orgId: string, id: string, by: MakhzanActor, renew: boolean): Promise<MakhzanLink>;
+  /**
+   * The link, and the code when the recipient has no email. Hand them on once: never keep or log either. `side` RECIPIENT
+   * (MAKH-87, Makhzan 0.25.0): the client asks, so its record doesn't say that the office saw the link, and no code comes.
+   */
+  link(orgId: string, id: string, by: MakhzanActor, renew: boolean, side?: 'RECIPIENT'): Promise<MakhzanLink>;
   /** A document as sent, or the signed and sealed PDF. */
   file(orgId: string, id: string, itemId: string): Promise<MakhzanFile>;
   documentTypes(orgId: string): Promise<z.infer<typeof MakhzanTypesSchema>>;
@@ -209,8 +212,8 @@ export function createMakhzanClient(config: MakhzanConfig): MakhzanClient {
       return json(MakhzanRequestSchema, `${one(orgId, id)}/items/${idOf(itemId)}/submission`, { method: 'POST', form, idempotencyKey, timeoutMs: config.fileTimeoutMs ?? FILE_TIMEOUT_MS });
     },
     decline: async (orgId, id, input, idempotencyKey) => json(MakhzanRequestSchema, `${one(orgId, id)}/decline`, { method: 'POST', body: input, idempotencyKey }),
-    async link(orgId, id, requestedBy, renew) {
-      const link = await json(MakhzanLinkSchema, `${one(orgId, id)}/link`, { method: 'POST', body: { requestedBy, renew } });
+    async link(orgId, id, requestedBy, renew, side) {
+      const link = await json(MakhzanLinkSchema, `${one(orgId, id)}/link`, { method: 'POST', body: { requestedBy, renew, ...(side ? { side } : {}) } });
       if (!openable(link.url)) throw new MakhzanUnavailable('unexpected_answer');
       return link;
     },

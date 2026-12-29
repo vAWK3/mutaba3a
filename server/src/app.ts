@@ -33,7 +33,7 @@ import { DISABLED_PUSH, type PushService } from './push/service.js';
 import { createEventPush } from './push/event-push.js';
 import { sendReceiptsReady } from './receipts/receipts-ready.js';
 import { createClientTeller } from './document-requests/client-news.js';
-import { openRequestsReader } from './document-requests/client-side.js';
+import { openRequestsReader, type AnsweredOffices } from './document-requests/client-side.js';
 import { OWN_DOCUMENT_REQUEST_ENDPOINTS, ownDocumentRequestRoutes } from './routes/own-document-requests.js';
 import { createApprovalNotices, NO_APPROVAL_NOTICES } from './expenses/approval-notices.js';
 import { CLIENT_ALLOCATION_HOLD_ORGANIZATION_INDEPENDENT_ROUTES, clientAllocationHoldRoutes } from './routes/client-allocation-holds.js';
@@ -870,8 +870,8 @@ export interface AppDependencies {
   phoneNav?: boolean;
   /** MUT-2525 (epic MUT-2509, ADR-767), APPROVAL_NOTICES: tell approvers what waits and the sender the decision. Absent = off. */
   approvalNotices?: boolean;
-  /** MUT-2687 (epic MUT-1840, ADR-801), CLIENT_ANSWERS: a client's owners see an accountant's document requests and answer them in MTB3A (the routes, push, bell, Home, Waiting for you). Absent = off. */
-  clientAnswers?: boolean;
+  /** MUT-2687 (epic MUT-1840, ADR-801), CLIENT_ANSWERS: a client's owners see an accountant's document requests and answer them in MTB3A (the routes, push, bell, Home, Waiting for you). For the offices named, by organization id, or 'all' (MUT-1851). Absent or empty = off. */
+  clientAnswers?: AnsweredOffices;
   /** MUT-2006 (CUSTOMER_REMINDERS): `customer_reminders` in /v1/me features and its routes. Absent = off. */
   customerReminders?: boolean;
   /** MUT-2012 (BUSINESS_PAPERS): standard business papers with expiry reminders and share links (the business paper routes, the daily sweep). Absent = off. */
@@ -1211,8 +1211,9 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-2525 (ADR-767): the approval notices, on the store beneath the guard (a submitter's write tells other members).
   const approvalNotices = deps.approvalNotices ? createApprovalNotices({ store: deps.store, eventPush, logger: deps.logger }) : NO_APPROVAL_NOTICES;
   // MUT-2687 (ADR-801): the owners' lists read their requests beneath the guard, through this and nothing else.
-  const clientAnswersOn = Boolean(deps.clientAnswers && accountantAccess && deps.makhzan);
-  const clientRequests = clientAnswersOn ? openRequestsReader(deps.store) : undefined;
+  const answeredOffices = deps.clientAnswers ?? [];
+  const clientAnswersOn = Boolean(answeredOffices.length > 0 && accountantAccess && deps.makhzan);
+  const clientRequests = clientAnswersOn ? openRequestsReader(deps.store, answeredOffices) : undefined;
   app.use('*', (c, next) => {
     if (clientRequests) c.set('clientRequests', clientRequests);
     c.set('approvalNotices', approvalNotices);
@@ -1387,7 +1388,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: DOCUMENT_REQUEST_ENDPOINTS, on: Boolean(accountantAccess && deps.makhzan), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: DOCUMENT_REQUEST_BATCH_ENDPOINTS, on: Boolean(accountantAccess && deps.makhzan), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-2687 (ADR-801): the client's side of the same requests.
-    { endpoints: OWN_DOCUMENT_REQUEST_ENDPOINTS, on: Boolean(deps.clientAnswers && accountantAccess && deps.makhzan), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    { endpoints: OWN_DOCUMENT_REQUEST_ENDPOINTS, on: clientAnswersOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1410: the accountant's door to a client's tax identity.
     { endpoints: CLIENT_TAX_IDENTITY_ENDPOINTS, on: Boolean(deps.clientIdentity), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-2009 (ADR-671) contact imports and MUT-2211 (ADR-672) list exports are not here: epic MUT-2005 opens them to one
@@ -1916,7 +1917,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // visitor's page and the daily sweep on the base store.
   // MUT-2398: the office's document types come from Makhzan where it is configured, else from the stand-in (development, QA).
   const documentTypes = deps.documentTypes ?? (deps.makhzan ? makhzanDocumentTypes(deps.makhzan.client) : null);
-  const documentRequests = deps.makhzan && documentTypes ? new DocumentRequests({ store: deps.store, client: deps.makhzan.client, library: documentTypes, storage: deps.attachments ?? null, logger: deps.logger, now, events: deps.serverEvents ?? loggedServerEvents(deps.logger), tellClient: clientAnswersOn ? createClientTeller({ store: deps.store, eventPush, logger: deps.logger, now, billingGate: deps.billingGate ?? false }) : null }) : null;
+  const documentRequests = deps.makhzan && documentTypes ? new DocumentRequests({ store: deps.store, client: deps.makhzan.client, library: documentTypes, storage: deps.attachments ?? null, logger: deps.logger, now, events: deps.serverEvents ?? loggedServerEvents(deps.logger), tellClient: clientAnswersOn ? createClientTeller({ store: deps.store, eventPush, logger: deps.logger, now, billingGate: deps.billingGate ?? false, offices: answeredOffices }) : null }) : null;
   app.route('/', businessPaperRoutes({ store, baseStore: deps.store, library: documentTypes, logger: deps.logger, storage: deps.attachments ?? null, settings: sessions, uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900 }));
   // MUT-2617: the card states of the portal's Business page, each part behind that card's own rule.
   app.route('/', businessSummaryRoutes(store));
@@ -2684,7 +2685,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-2689: before the routes that name a client in the path.
   app.route('/', documentRequestBatchRoutes({ requests: documentRequests, store: deps.store, accountantPlan }));
   app.route('/', documentRequestRoutes({ requests: documentRequests, store: deps.store, accountantPlan }));
-  app.route('/', ownDocumentRequestRoutes({ requests: documentRequests }));
+  app.route('/', ownDocumentRequestRoutes({ requests: documentRequests, offices: answeredOffices }));
   // MUT-1410: the accountant's door to a client's tax identity; the owners are mailed on a change (accountant notices).
   // MUT-1164: a business profile's accounting-software card map; owners, co-owners and an ACTIVE accountant (ACCOUNTING_EXPORT, 404 while off).
   app.route('/', accountingExportRoutes({ store, baseStore: deps.store, accountantPlan }));

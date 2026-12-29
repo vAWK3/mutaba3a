@@ -384,7 +384,7 @@ export function documentRequestBatchRoutes({ requests: configured, store, accoun
         const organization = byId.get(profileId);
         if (!organization) return { profileId, name: null, reach: 'NONE' as const, canWrite: false, openRequestId: null };
         const contact = await clientContact(store, organization);
-        const reach = contact.email ? ('EMAIL' as const) : (await tellClient?.reaches(profileId)) ? ('APP' as const) : contact.phone ? ('LINK' as const) : ('NONE' as const);
+        const reach = contact.email ? ('EMAIL' as const) : (await tellClient?.reaches(profileId, actor.office.id)) ? ('APP' as const) : contact.phone ? ('LINK' as const) : ('NONE' as const);
         return { profileId, name: contact.name, reach, canWrite: await mayWrite(c, actor.user, desk.get(profileId)), openRequestId: asked.get(profileId) ?? null };
       });
       return c.json({ clients: rows, month }, 200);

@@ -1,3 +1,8 @@
+## 2026-12-29 - Clients answer document requests in MTB3A for named offices only (MUT-1851)
+- Why: Basel wants it on for one pilot accountant first; `CLIENT_ANSWERS` was for everyone or nobody.
+- Changed: `CLIENT_ANSWERS_OFFICES` (Terraform `client_answers_offices`) names the offices by organization id, or `all`; none named is nobody. Another office's request stays invisible to the client. The client's link to sign is asked for with `side: RECIPIENT` (Makhzan 0.25.0). ADR-801 d11, d12. API 1.657.0-mut1851 (descriptions only). No migration. Still off.
+- Files: server/src/{config,index,app}.ts, document-requests/{client-side,client-news,service}.ts, routes/{own-document-requests,document-request-batches}.ts, makhzan/client.ts, Terraform, their tests.
+
 ## 2026-12-29 - A client sends a requested document, or declines, from MTB3A: the server part (MUT-1851)
 - Why: a client signed in to MTB3A had to answer their accountant through an emailed link and a code.
 - Changed: `POST /v1/document-requests/{requestId}/documents/{documentId}/files` and `…/decline` hand the answer to Makhzan (MAKH-87) and keep nothing; a document says `checking` until it is scanned. Behind `CLIENT_ANSWERS`, still off. ADR-801 d10. API 1.657.0-mut1851, analytics 2.305.0. No migration.

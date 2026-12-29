@@ -11,21 +11,28 @@ import { isOpen, isTooLate, type DocumentRequestRecord, type RequestItem } from 
 export const CLOSED_FOR_DAYS = 30;
 export const CLIENT_LIST_LIMIT = 100;
 
+/**
+ * MUT-1851: the offices whose clients answer in MTB3A (CLIENT_ANSWERS, CLIENT_ANSWERS_OFFICES), by organization id.
+ * Everyone only when it says 'all'; an empty list is nobody. Any other office's request is as with the switch off.
+ */
+export type AnsweredOffices = 'all' | readonly string[];
+export const isAnswered = (offices: AnsweredOffices, officeId: string): boolean => offices === 'all' || offices.includes(officeId);
+
 export interface ClientDocumentRequest {
   row: DocumentRequestRecord;
   officeName: string;
 }
 type Store = Pick<LedgerStore, 'documentRequests' | 'accountantGrants' | 'organizations'>;
 
-/** The offices that may still ask this client. */
-async function askingOffices(store: Store, organizationId: string): Promise<string[]> {
+/** The offices that may still ask this client, of those answered in MTB3A. */
+async function askingOffices(store: Store, organizationId: string, offices: AnsweredOffices): Promise<string[]> {
   const grants = await store.accountantGrants.listByOrganization(organizationId);
-  return [...new Set(grants.flatMap((g) => (g.status === 'ACTIVE' && g.officeOrganizationId ? [g.officeOrganizationId] : [])))];
+  return [...new Set(grants.flatMap((g) => (g.status === 'ACTIVE' && g.officeOrganizationId && isAnswered(offices, g.officeOrganizationId) ? [g.officeOrganizationId] : [])))];
 }
 
 /** Open ones, and those closed in the last CLOSED_FOR_DAYS; newest first. */
-export async function requestsOfClient(store: Store, organizationId: string, now: Date): Promise<ClientDocumentRequest[]> {
-  const offices = await askingOffices(store, organizationId);
+export async function requestsOfClient(store: Store, organizationId: string, now: Date, answered: AnsweredOffices): Promise<ClientDocumentRequest[]> {
+  const offices = await askingOffices(store, organizationId, answered);
   if (offices.length === 0) return [];
   const rows = await store.documentRequests.listForClient(organizationId, offices, new Date(now.getTime() - CLOSED_FOR_DAYS * 86_400_000), CLIENT_LIST_LIMIT);
   const names = new Map((await store.organizations.getByIds([...new Set(rows.map((r) => r.askingOrganizationId))])).map((o) => [o.id, o.name]));
@@ -34,9 +41,9 @@ export async function requestsOfClient(store: Store, organizationId: string, now
 }
 
 /** One of them; null when there is no such request here, or its office may no longer ask. */
-export async function requestOfClient(store: Store, organizationId: string, id: string): Promise<ClientDocumentRequest | null> {
+export async function requestOfClient(store: Store, organizationId: string, id: string, answered: AnsweredOffices): Promise<ClientDocumentRequest | null> {
   const row = await store.documentRequests.getForClient(organizationId, id);
-  if (!row || !(await askingOffices(store, organizationId)).includes(row.askingOrganizationId)) return null;
+  if (!row || !(await askingOffices(store, organizationId, answered)).includes(row.askingOrganizationId)) return null;
   const office = await store.organizations.getById(row.askingOrganizationId);
   return office ? { row, officeName: office.name } : null;
 }
@@ -53,4 +60,4 @@ export const lastNewsAt = (row: DocumentRequestRecord): Date => (row.snapshot.to
  * else of the requests. One whose every document is sent and being checked waits for nobody (MUT-1851). Null while CLIENT_ANSWERS is off or Makhzan is not connected.
  */
 export type OpenRequestsReader = (organizationId: string, now: Date) => Promise<ClientDocumentRequest[]>;
-export const openRequestsReader = (store: Store): OpenRequestsReader => async (organizationId, now) => (await requestsOfClient(store, organizationId, now)).filter(({ row }) => isOpen(row.status) && row.snapshot.items.some(isClientsToDo) && !row.snapshot.items.some(isTooLate));
+export const openRequestsReader = (store: Store, answered: AnsweredOffices): OpenRequestsReader => async (organizationId, now) => (await requestsOfClient(store, organizationId, now, answered)).filter(({ row }) => isOpen(row.status) && row.snapshot.items.some(isClientsToDo) && !row.snapshot.items.some(isTooLate));

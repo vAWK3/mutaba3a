@@ -163,7 +163,7 @@ export class DocumentRequests {
    */
   async remindInApp(row: DocumentRequestRecord): Promise<{ kind: 'reminded'; request: DocumentRequestRecord } | { kind: 'again'; retryAfterSeconds: number } | null> {
     const { tellClient, now } = this.deps;
-    if (!tellClient || !(await tellClient.reaches(row.organizationId))) return null;
+    if (!tellClient || !(await tellClient.reaches(row.organizationId, row.askingOrganizationId))) return null;
     const at = now();
     const request = await this.#rows.remindInApp({ organizationId: row.organizationId, askingOrganizationId: row.askingOrganizationId, id: row.id, at });
     if (request) {

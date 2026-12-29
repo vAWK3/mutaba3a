@@ -3,6 +3,7 @@ import type { Logger } from '../logger.js';
 import { ownsProfile } from '../personal-profile.js';
 import type { EventPush } from '../push/event-push.js';
 import type { LedgerStore } from '../repositories/ports.js';
+import { isAnswered, type AnsweredOffices } from './client-side.js';
 import type { ClientNews, DocumentRequestRecord } from './records.js';
 
 /**
@@ -12,8 +13,8 @@ import type { ClientNews, DocumentRequestRecord } from './records.js';
 export interface ClientTeller {
   /** Each owner once. Never throws. */
   tell(request: DocumentRequestRecord, news: ClientNews): Promise<void>;
-  /** An owner has MTB3A on a phone, and the business is not locked. */
-  reaches(organizationId: string): Promise<boolean>;
+  /** This office's clients answer in MTB3A, an owner has it on a phone, and the business is not locked. */
+  reaches(organizationId: string, officeId: string): Promise<boolean>;
 }
 
 export interface ClientTellerDeps {
@@ -23,9 +24,11 @@ export interface ClientTellerDeps {
   now: () => Date;
   /** BILLING_GATE: a locked business opens nothing, so it is not told and does not count as reached. */
   billingGate: boolean;
+  /** MUT-1851: no other office's requests are told, and none counts as reached. */
+  offices: AnsweredOffices;
 }
 
-export function createClientTeller({ store, eventPush, logger, now, billingGate }: ClientTellerDeps): ClientTeller {
+export function createClientTeller({ store, eventPush, logger, now, billingGate, offices }: ClientTellerDeps): ClientTeller {
   /** The profile's owners, none while it is locked. */
   async function ownersOf(organizationId: string): Promise<string[]> {
     const organization = await store.organizations.getById(organizationId);
@@ -34,6 +37,7 @@ export function createClientTeller({ store, eventPush, logger, now, billingGate 
   }
   return {
     async tell(request, news) {
+      if (!isAnswered(offices, request.askingOrganizationId)) return;
       try {
         const [owners, office] = await Promise.all([ownersOf(request.organizationId), store.organizations.getById(request.askingOrganizationId)]);
         if (!office) return;
@@ -56,7 +60,8 @@ export function createClientTeller({ store, eventPush, logger, now, billingGate 
         logger.warn({ err, event: 'document_request_client_not_told', documentRequestId: request.id }, 'document request: the client was not told in MTB3A');
       }
     },
-    async reaches(organizationId) {
+    async reaches(organizationId, officeId) {
+      if (!isAnswered(offices, officeId)) return false;
       const at = now();
       for (const userId of await ownersOf(organizationId)) if ((await store.pushDevices.countLive(userId, at)) > 0) return true;
       return false;
