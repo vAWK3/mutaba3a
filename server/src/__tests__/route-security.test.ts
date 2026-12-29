@@ -585,6 +585,9 @@ const ACCOUNTANT_OPERATIONS = [
   // MUT-1176: the owner's door to partner devices (session-only, the profile named in the path).
   'POST /v1/profiles/{profileId}/devices', 'GET /v1/profiles/{profileId}/devices', 'DELETE /v1/profiles/{profileId}/devices/{deviceId}',
   // MUT-1406 (ADR-474): a business profile's tax identity, the owner's door (session-only, the profile named in the path).
+  // MUT-2418 (ADR-785): the business's billing details, the owner's door.
+  'GET /v1/profiles/{profileId}/billing-details',
+  'PUT /v1/profiles/{profileId}/billing-details',
   'GET /v1/profiles/{profileId}/tax-identity',
   'PUT /v1/profiles/{profileId}/tax-identity',
   'GET /v1/profiles/{profileId}/tax-identity/id-number',

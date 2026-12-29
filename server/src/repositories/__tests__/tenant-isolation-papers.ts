@@ -95,6 +95,7 @@ export async function seedPapers(store: LedgerStore, a: { org: string; user: str
   await store.payroll.createUploadLink({ id: randomUUID(), organizationId: org, employeeId: staff.id, tokenDigest: digest(), expiresAt: at(9_999), createdByUserId: user, at: at(3), audit: [], revokedAudit: audit });
 
   await store.taxIdentities.put(org, taxIdentity(MARK), null, at(1));
+  await store.billingDetails.save({ organizationId: org, details: { legalName: MARK, addressLine1: 'x', city: 'x', postalCode: null, country: 'IL', taxNumber: null }, expectedVersion: 0, userId: user, at: at(1) });
   await store.payMethods.replace({ organizationId: org, methods: [payMethod], expectedVersion: (await store.payMethods.get(org)).version, userId: user, at: at(1) });
   const [method] = (await store.payMethods.get(org)).methods;
   await store.customerPayMethods.set({ organizationId: org, customerId: customer, payMethodIds: [method!.id], userId: user, at: at(2) });
