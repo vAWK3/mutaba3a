@@ -18,6 +18,7 @@ export function bundleReceiptStart(input: {
   return {
     docType: 'RECEIPT',
     customerId: input.customerId,
+    currency: input.currency,
     lines: [{ description: input.lineDescription, kind: 'SERVICE', quantity: '1', unitPrice: input.sum, discount: '', pricesIncludeVat: true }],
     pricesIncludeVat: true,
     fromEntry: { kind: 'bundle', bundleId: input.bundleId },
@@ -32,7 +33,7 @@ export function bundleOfferStart(input: { docType: NonNullable<IssueStart['docTy
   return {
     docType: input.docType,
     customerId: input.customerId,
-    ...(input.currency !== 'ILS' ? { currency: input.currency } : {}),
+    currency: input.currency,
     lines: input.sum ? [{ description: input.lineDescription, kind: 'SERVICE', quantity: '1', unitPrice: input.sum, discount: '', pricesIncludeVat: true }] : [],
     pricesIncludeVat: true,
     fromEntry: { kind: 'bundle', bundleId: input.bundleId },

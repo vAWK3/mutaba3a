@@ -5,6 +5,7 @@ import { CATEGORIES_LIST, CATEGORIES_NEW, clearOverlay, parseProfileDrawer, type
 import { ProfileCreateDrawer } from '../components/ProfileCreateDrawer';
 import { CategoriesDrawer } from '../components/CategoriesDrawer';
 import { AddInvoicesDrawer } from '../components/invoices/AddInvoicesDrawer';
+import { BillingAddressDrawer } from '../components/BillingAddressDrawer';
 import { BusinessDetailsDrawer } from '../components/BusinessDetailsDrawer';
 import { ScheduleDrawer } from '../components/ScheduleDrawer';
 import { useMe, usePersonWritable, useWritableFor } from '../session/me';
@@ -42,6 +43,8 @@ export function useProfileDrawers() {
     openSchedule: (profileId: string) => go({ schedule: profileId }, false),
     /** MUT-1409: the business profile's Business details (`?businessDetails=<id>`). */
     openBusinessDetails: (profileId: string) => go({ businessDetails: profileId }, false),
+    /** MUT-2420: a business's billing address (`?billingAddress=<id>`), to confirm or change. */
+    openBillingAddress: (profileId: string) => go({ billingAddress: profileId }, false),
     /** MUT-964: the expense category editor, beside the Expenses title. */
     openCategories: () => go({ categories: CATEGORIES_LIST }, false),
     showCategoryPane: (pane: string) => go({ categories: pane }, true),
@@ -54,7 +57,7 @@ export function ProfileDrawers({ active }: { active: HostedProfile | null }) {
   const { state } = drawers;
   // MUT-361 (review R4): a `?newProfile` link opens nothing while the lapse gate holds every profile the person has.
   const mayCreate = usePersonWritable();
-  const { user } = useMe();
+  const { user, profiles } = useMe();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   if (state.newProfile && mayCreate) return <ProfileCreateDrawer active={active} onClose={drawers.close} />;
   // MUT-1657 (ux R5): a profile's own things are sections of its settings page; their old drawer keys land there.
@@ -63,6 +66,9 @@ export function ProfileDrawers({ active }: { active: HostedProfile | null }) {
   // MUT-1941: the ✦ corner's Invoice tile; opens nothing where the inbox is off for the profile.
   if (state.addInvoices && active) return <AddInvoicesDrawer profile={active} onClose={drawers.close} />;
   if (state.businessDetails) return <BusinessDetailsDrawer profileId={state.businessDetails} onClose={drawers.close} />;
+  // MUT-2420: an owner's, where the server asks for it; read-only doesn't hold it back.
+  const billed = state.billingAddress ? profiles.find((p) => p.id === state.billingAddress && p.owned === true && p.jurisdiction) : undefined;
+  if (billed) return <BillingAddressDrawer key={billed.id} profileId={billed.id} onClose={drawers.close} />;
   if (state.schedule) return <ScheduleDrawer profileId={state.schedule} onClose={drawers.close} />;
   if (state.categories && active) {
     return <CategoriesHost profile={active} pane={state.categories} drawers={drawers} />;

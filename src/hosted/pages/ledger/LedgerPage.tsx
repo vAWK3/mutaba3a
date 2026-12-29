@@ -18,6 +18,7 @@ import type { LedgerSource } from './ledgerContext';
 import { ledgerPeriod, sourceOpener } from './ledgerPeriod';
 import { useCanWriteEntries } from './useCanWriteEntries';
 import { useLedgerNav } from './useLedgerNav';
+import { offers } from '../../data/jurisdiction';
 
 type LedgerPageSearch = Pick<ClientBookSearch, 'preset' | 'from' | 'to'>;
 
@@ -34,7 +35,7 @@ function BookkeeperLedger({ profile, search, setSearch }: { profile: HostedProfi
   const [current] = useState(() => monthOfDate(new Date()));
   const door = useMemo(() => ({ kind: 'profile' as const, profileId: profile.id }), [profile.id]);
   const refetch = useRefetchLedger(door);
-  const vat = useCurrentVatPeriod(profile.id, true);
+  const vat = useCurrentVatPeriod(profile.id, offers(profile, 'VAT_PERIODS'));
   const chosen = Boolean(search.preset || search.from || search.to);
   const period = chosen ? periodOf(search, current) : ledgerPeriod(vat.data ? { from: vat.data.startDate.slice(0, 7), to: vat.data.endDate.slice(0, 7) } : null, current);
   const days = { from: firstDay(period.from), to: lastDay(period.to), label: periodLabel(period.from, period.to, language) };
@@ -63,7 +64,7 @@ function BookkeeperLedger({ profile, search, setSearch }: { profile: HostedProfi
           <LedgerSide door={door} period={days} />
         </aside>
         <section className="hp-client-book-main">
-          {!chosen && vat.isPending ? (
+          {!chosen && vat.isLoading ? (
             <Skeleton rows={8} />
           ) : (
             <LedgerView door={door} period={days} writes openSource={openSource} covered={expense !== null || income !== null} path={`/p/${profile.id}/ledger`} keep={chosen ? (periodSearch(period) as Record<string, string>) : {}} />

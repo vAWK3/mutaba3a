@@ -52,6 +52,7 @@ import { usePortalNav } from '../../session/features';
 import { typeOffered } from '../../data/documentTypes';
 import { issuableTypesOf } from '../../data/issueFirst';
 import { useIssuingRules } from '../../data/issuingRules';
+import { carriedRate } from '../../data/ownTax';
 import { FromQuoteFact, QuoteCancelledLine, QuoteCancelPanel, QuoteConversions } from './issued/QuoteBlock';
 import { QuoteAcceptBlock } from './issued/QuoteAcceptBlock';
 import { QuoteRounds } from '../quotes/QuoteRounds';
@@ -327,6 +328,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
     discount: l.discount === zero ? '' : l.discount,
     pricesIncludeVat: l.pricesIncludeVat,
     ...(l.vatRateBasisPoints === 0 ? { vatExempt: true } : {}),
+    ...carriedRate(l.vatRateBasisPoints),
   }));
   // MUT-643: a 305 or 320 whose Owed it owns may be credited up to what credit notes haven't covered yet, paid or not
   // (the drawer then asks what happened to the paid part). Any other original credits only what is still owed.
@@ -341,7 +343,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   const creditable = owing ? outstanding! : uncredited;
   const partly = creditable !== d.gross;
   const creditLines = partly
-    ? [{ description: t('hosted.issue.creditLine', { document: docTitle(t, d) }), kind: 'SERVICE' as const, quantity: '1', unitPrice: creditable, discount: '', pricesIncludeVat: true, ...(d.lines.every((l) => l.vatRateBasisPoints === 0) ? { vatExempt: true } : {}) }]
+    ? [{ description: t('hosted.issue.creditLine', { document: docTitle(t, d) }), kind: 'SERVICE' as const, quantity: '1', unitPrice: creditable, discount: '', pricesIncludeVat: true, ...(d.lines.every((l) => l.vatRateBasisPoints === 0) ? { vatExempt: true } : {}), ...carriedRate(d.vatRateBasisPoints) }]
     : lines;
   const pdf = async (produce: boolean) => {
     setBusy(true);
@@ -378,7 +380,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
         : null;
     const validDays = d.validUntil ? Math.round((Date.parse(`${d.validUntil}T00:00:00Z`) - Date.parse(`${d.documentDate}T00:00:00Z`)) / 86_400_000) : undefined;
     const mainId = mainActionOf(d, ctx);
-    const creditStart = (): IssueStart => ({ docType: 'CREDIT_NOTE', customerId: d.customerId ?? undefined, originalId: d.id, originalNumber: d.displayNumber ?? String(d.number), ...(d.currency !== 'ILS' ? { currency: d.currency } : {}), lines: creditLines, pricesIncludeVat: partly ? true : d.pricesIncludeVat });
+    const creditStart = (): IssueStart => ({ docType: 'CREDIT_NOTE', customerId: d.customerId ?? undefined, originalId: d.id, originalNumber: d.displayNumber ?? String(d.number), currency: d.currency, lines: creditLines, pricesIncludeVat: partly ? true : d.pricesIncludeVat });
     // MUT-2142: the server's steps. Send leads while the document has not gone out; the step then leads Actions. The page decides no step.
     const steps = ctx.flow && ctx.canIssue ? d.nextSteps : undefined;
     const mainStep: FlowStep | null = steps && mainId !== 'send' ? steps.main : null;
@@ -454,7 +456,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
           return void window.requestAnimationFrame(() => document.getElementById('hp-note-cancel-title')?.scrollIntoView?.({ block: 'nearest' }));
         case 'similar':
           if (d.docType === 'DELIVERY_NOTE') return setDrawer({ docType: 'DELIVERY_NOTE', customerId: d.customerId ?? undefined, note: { pricesShown: d.deliveryNote?.pricesShown === true, lines: d.lines.map((l) => ({ description: l.description, quantity: l.quantity, unit: l.unit ?? '', unitPrice: d.deliveryNote?.pricesShown ? l.unitPrice : '' })) } });
-          return setDrawer({ docType: d.docType, customerId: d.customerId ?? undefined, ...(d.currency !== 'ILS' ? { currency: d.currency } : {}), lines, pricesIncludeVat: d.pricesIncludeVat, ...(validDays !== undefined ? { validDays } : {}) });
+          return setDrawer({ docType: d.docType, customerId: d.customerId ?? undefined, currency: d.currency, lines, pricesIncludeVat: d.pricesIncludeVat, ...(validDays !== undefined ? { validDays } : {}) });
         case 'convert':
           return setDrawer(convertStart());
         case 'new_round':
@@ -845,7 +847,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
           </Button>
         )}
         {writable && canCredit && (
-          <Button variant="secondary" data-testid="issued-credit" onClick={() => setDrawer({ docType: 'CREDIT_NOTE', customerId: d.customerId ?? undefined, originalId: d.id, originalNumber: d.displayNumber ?? String(d.number), ...(d.currency !== 'ILS' ? { currency: d.currency } : {}), lines: creditLines, pricesIncludeVat: partly ? true : d.pricesIncludeVat })}>
+          <Button variant="secondary" data-testid="issued-credit" onClick={() => setDrawer({ docType: 'CREDIT_NOTE', customerId: d.customerId ?? undefined, originalId: d.id, originalNumber: d.displayNumber ?? String(d.number), currency: d.currency, lines: creditLines, pricesIncludeVat: partly ? true : d.pricesIncludeVat })}>
             {t('hosted.issue.creditNote')}
           </Button>
         )}

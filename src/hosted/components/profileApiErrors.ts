@@ -22,6 +22,8 @@ export interface MappedProfileError {
   banner?: ProfileBanner;
   /** An inline error on a form field instead of a banner. */
   field?: { field: 'name' | 'timezone' | 'defaultCurrency'; key: string };
+  /** MUT-2420: the billing address's country was refused; its step shows it. */
+  countryInvalid?: boolean;
   /** At the cap: Save stays disabled. */
   capReached?: boolean;
   /** The profile changed elsewhere: offer Reload. */
@@ -68,6 +70,7 @@ function conflict(error: ApiError, shared: boolean): MappedProfileError {
 }
 
 function validation(error: ApiError): MappedProfileError {
+  if (apiErrorReason(error) === 'COUNTRY_INVALID') return { countryInvalid: true };
   const field = apiErrorField(error);
   if (field === 'name' || field === 'timezone' || field === 'defaultCurrency') return { field: { field, key: FIELD_KEYS[field] } };
   return banner('hosted.profiles.errors.generic');

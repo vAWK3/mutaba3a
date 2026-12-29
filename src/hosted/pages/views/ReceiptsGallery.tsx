@@ -40,6 +40,7 @@ import { hasOtherProfiles, useExpenseMovedToast, useMovedToast } from '../../com
 import { useReviewInbox } from '../../data/reviewQueries';
 import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader, ShowMore } from './shared';
+import { offers } from '../../data/jurisdiction';
 
 /**
  * Expenses › Receipts (MUT-260 D1, layout B): the profile's receipts library as a thumbnail gallery, To review by
@@ -92,7 +93,7 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
   const status: ReceiptStatusFilter = search.status ?? defaultStatus;
   // MUT-1334: presets resolve against today in the profile's zone; the VAT preset follows the profile's rhythm (MUT-782).
   const today = useMemo(() => todayInZone(profile.timezone), [profile.timezone]);
-  const vatKind = useCurrentVatPeriod(profile.id, true).data?.kind;
+  const vatKind = useCurrentVatPeriod(profile.id, offers(profile, 'VAT_PERIODS')).data?.kind;
   const vat: VatRhythm = vatKind ?? null;
   const filters = useMemo(() => receiptListFilters(search, today, vat), [search, today, vat]);
   const list = useReceiptsPage(profile.id, status, filters);

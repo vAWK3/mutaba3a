@@ -1,6 +1,7 @@
 import { getLocale } from '../../../lib/i18n/core';
 import type { Language } from '../../../lib/i18n/types';
 import { currencyExponent, type Currency } from '../../../lib/utils';
+import { offers } from '../../data/jurisdiction';
 import { ApiError, apiErrorReason, type Employee, type EmployeeSummary, type HostedProfile, type Me, type PayrollChecklistItem, type PayslipReading } from '../../api/client';
 
 /**
@@ -16,11 +17,11 @@ export const PAYROLL_FEATURE = 'payroll';
  * Employees is the owner's (Basel, 2026-12-03): the profile's owner or co-owner, on a business profile, signed in, on a
  * server where PAYROLL is on. A firm's bookkeeper or submitter never gets it (the server answers 403).
  */
-export function employeesOpen(me: { user?: { features?: readonly string[] } } & Partial<Pick<Me, 'profiles'>>, profile: Pick<HostedProfile, 'owned' | 'type' | 'isPersonalDefault' | 'role'>): boolean {
+export function employeesOpen(me: { user?: { features?: readonly string[] } } & Partial<Pick<Me, 'profiles'>>, profile: Pick<HostedProfile, 'owned' | 'type' | 'isPersonalDefault' | 'role' | 'jurisdiction'>): boolean {
   const on = Array.isArray(me.user?.features) && me.user.features.includes(PAYROLL_FEATURE);
   const business = profile.type !== 'PERSONAL' && !profile.isPersonalDefault;
   const ownerRole = profile.role === null || profile.role === undefined || profile.role === 'OWNER';
-  return on && business && profile.owned === true && ownerRole;
+  return on && business && profile.owned === true && ownerRole && offers(profile, 'PAYROLL');
 }
 
 /** The page's own search: `?employee=<id>` opens one employee's drawer, `?employee=new` the add form. */

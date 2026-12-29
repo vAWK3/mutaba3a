@@ -1,3 +1,4 @@
+import { JURISDICTION_CAPABILITIES } from './jurisdictions/capabilities.js';
 import { MONEY_KINDS } from './regular-items/money-in.js';
 import { LIMIT_MAX } from './billing/plan-limits.js';
 import { BUSINESS_TYPES, INCOME_TAX_TRACKS, PROFILE_ACTIVITIES, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
@@ -455,6 +456,8 @@ const BillingEntitlementSchema = z
     paused: z.boolean(),
     /** MUT-731: READ_ONLY because the owner is on Starter and keeps another business active. Absent is false. Additive since 1.145.0-mut731. */
     planLimit: z.boolean().optional(),
+    /** MUT-2420: READ_ONLY until the owner confirms the business's billing details. On GET /v1/me; absent is false. Since 1.657.0-mut2420. */
+    detailsDue: z.boolean().optional(),
   })
   .openapi('BillingEntitlement');
 
@@ -1811,6 +1814,22 @@ export const HostedProfileSchema = z
      */
     taxIdentityState: TaxIdentityStateSchema.optional(),
     /**
+     * MUT-2420 (ADR-785): the business's country and what its rules offer. A client shows a feature only when `capabilities`
+     * has it, and never compares the country. On GET /v1/me only, on business profiles, while `core_invoicing` is in
+     * `user.features`. Additive since 1.657.0-mut2420.
+     */
+    jurisdiction: z
+      .object({
+        /** ISO 3166-1 alpha-2: the confirmed billing country, else the issuer details'; null = not known. */
+        country: z.string().nullable(),
+        /** The owner confirmed the billing details. Until then the business works as before. */
+        confirmed: z.boolean(),
+        /** The last day (YYYY-MM-DD) it works unconfirmed; null = no such day. */
+        confirmBy: z.string().nullable(),
+        capabilities: z.array(z.enum(JURISDICTION_CAPABILITIES)),
+      })
+      .optional(),
+    /**
      * MUT-358 (ADR-160): whether this profile is entitled, and why. On GET /v1/me (and the sign-in responses) it is
      * always present: null only where billing doesn't apply (the portal's signed-out mode). POST/PATCH /v1/profiles
      * omit it; read /v1/me. Nothing enforces it until MUT-361. Additive since 1.42.0-mut358; older servers omit it.
@@ -1839,6 +1858,8 @@ export const HostedProfileSchema = z
          * the one they keep active (`PUT /v1/billing/active-businesses`). Absent is false. Additive since 1.145.0-mut731.
          */
         planLimit: z.boolean().optional(),
+        /** MUT-2420: READ_ONLY until the owner confirms the business's billing details. On GET /v1/me; absent is false. Since 1.657.0-mut2420. */
+        detailsDue: z.boolean().optional(),
       })
       .nullable()
       .optional(),
@@ -2475,6 +2496,11 @@ export const MeSchema = z
     /** MUT-2258 (ADR-661): present only for a reviewer while the review desk is on for him (REVIEW_DESK or his `review_desk` grant): his items still to act on (open and to confirm). Additive since 1.496.0-mut2258. */
     reviewer: z.object({ open: z.number().int() }).optional(),
     /** MUT-2449 (epic MUT-2445, ADR-750): the person's own space. Absent while `personal_you` is not in features. */
+    /**
+     * MUT-2420 (ADR-785): the countries with rules of their own, and what each brings; any other country brings none of it.
+     * Present only with `core_invoicing` in features. Additive since 1.657.0-mut2420.
+     */
+    countryLayers: z.array(z.object({ country: z.string(), currency: z.string(), capabilities: z.array(z.enum(JURISDICTION_CAPABILITIES)) })).optional(),
     you: z
       .object({ profileId: z.string().uuid() })
       .strict()
@@ -2525,6 +2551,12 @@ export const TransferDetailsInputSchema = z.object({
 });
 
 
+const billingText = (max: number) => z.string().trim().min(1).max(max);
+/** MUT-2418 (ADR-785): a business's own billing address. Its country picks its rules. */
+export const SaveBillingDetailsRequestSchema = z
+  .object({ legalName: billingText(200), line1: billingText(200), city: billingText(100), postalCode: billingText(20).nullable().optional(), country: z.string().openapi({ description: 'ISO 3166-1 alpha-2', example: 'GB' }), taxNumber: billingText(32).nullable().optional().openapi({ description: 'Kept as typed; no country’s format is checked' }) })
+  .strict()
+  .openapi('SaveBillingDetailsRequest');
 export const CreateProfileRequestSchema = z
   .object({
     name: profileName,
@@ -2548,6 +2580,12 @@ export const CreateProfileRequestSchema = z
      * ignored while CLIENT_IDENTITY is off. Additive since 1.327.0-mut1406.
      */
     taxIdentity: z.object({ businessType: BusinessTypeSchema, incomeTaxTrack: IncomeTaxTrackSchema.optional() }).strict().optional(),
+    /**
+     * MUT-2420 (ADR-785): the business's billing details, confirmed as it is made (one transaction): their country picks its
+     * rules. A country that is none is 422 COUNTRY_INVALID, before the profile is made. BUSINESS only. Additive since
+     * 1.657.0-mut2420.
+     */
+    billingDetails: SaveBillingDetailsRequestSchema.optional(),
     /** MUT-1606 (ADR-488): customers pay this business by transfer (null = Later). BUSINESS only; 422 FEATURE_OFF while BUSINESS_DETAILS is off. Additive since 1.344.0-mut1606. */
     customersPayByTransfer: z.boolean().nullable().optional(),
     /**
@@ -2568,6 +2606,7 @@ export const CreateProfileRequestSchema = z
   .strict()
   .refine((body) => body.customersPayByTransfer === undefined || body.customersPayByTransfer === null || body.type === 'BUSINESS', { message: 'only a BUSINESS profile answers how its customers pay', path: ['customersPayByTransfer'] })
   .refine((body) => body.transferAccount === undefined || body.type === 'BUSINESS', { message: 'a transfer account belongs to a BUSINESS profile', path: ['transferAccount'] })
+  .refine((body) => body.billingDetails === undefined || body.type === 'BUSINESS', { message: 'billing details belong to a BUSINESS profile', path: ['billingDetails'] })
   .refine((body) => body.address === undefined || body.type === 'BUSINESS', { message: 'an address belongs to a BUSINESS profile', path: ['address'] })
   .refine((body) => body.taxIdentity === undefined || body.type === 'BUSINESS', { message: 'a business type belongs to a BUSINESS profile', path: ['taxIdentity'] })
   .refine((body) => body.issuesInvoicesElsewhere !== true || body.type === 'BUSINESS', { message: 'only a BUSINESS profile issues its invoices in another system', path: ['issuesInvoicesElsewhere'] })

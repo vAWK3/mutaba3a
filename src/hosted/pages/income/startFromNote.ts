@@ -11,7 +11,7 @@ export function startFromNote(note: Pick<IssuedDocument, 'id' | 'customerId' | '
     from: 'to_issue',
     ...(note.customerId ? { customerId: note.customerId } : {}),
     docType,
-    ...(note.currency !== 'ILS' ? { currency: note.currency } : {}),
+    currency: note.currency,
     pricesIncludeVat: note.pricesIncludeVat,
     fromDeliveryNote: note.id,
     lines: note.lines.map((l) => ({ description: l.unit ? `${l.description} (${l.unit})` : l.description, kind: l.kind === 'GOODS' ? 'GOODS' : 'SERVICE', quantity: l.quantity, unitPrice: priced(l.unitPrice), discount: '' })),

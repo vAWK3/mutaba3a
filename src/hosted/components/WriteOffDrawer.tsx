@@ -35,7 +35,7 @@ export interface WriteOffDrawerProps {
 const FORM_ID = 'hosted-write-off-form';
 
 /** What is left to write off: an open Owed with an outstanding amount. */
-const isWritable = (r: Receivable) => isSettleable(r) && !r.writtenOff && !isZeroDecimal(r.outstanding);
+const isWritable = (r: Receivable, profile: HostedProfile) => isSettleable(r, profile) && !r.writtenOff && !isZeroDecimal(r.outstanding);
 
 export function WriteOffDrawer({ profile, receivableId, onClose }: WriteOffDrawerProps) {
   const { t, language } = useLanguage();
@@ -48,9 +48,9 @@ export function WriteOffDrawer({ profile, receivableId, onClose }: WriteOffDrawe
       title={t('hosted.writeOff.action')}
       onClose={onClose}
       closeLabel={t('common.close')}
-      footer={<SettleFooter formId={FORM_ID} onCancel={onClose} disabled={!receivable || !isWritable(receivable)} saving={write.isPending} label={receivable ? t('hosted.writeOff.confirm', { amount: isolateAmount(formatDecimal(receivable.outstanding, receivable.currency, language)) }) : t('hosted.writeOff.action')} />}
+      footer={<SettleFooter formId={FORM_ID} onCancel={onClose} disabled={!receivable || !isWritable(receivable, profile)} saving={write.isPending} label={receivable ? t('hosted.writeOff.confirm', { amount: isolateAmount(formatDecimal(receivable.outstanding, receivable.currency, language)) }) : t('hosted.writeOff.action')} />}
     >
-      <QueryView queries={[query]} data={receivable} isEmpty={(r) => !isWritable(r)} loading={<Skeleton />} empty={nothing} notFound={nothing}>
+      <QueryView queries={[query]} data={receivable} isEmpty={(r) => !isWritable(r, profile)} loading={<Skeleton />} empty={nothing} notFound={nothing}>
         {(r) => <WriteOffForm key={r.id} profile={profile} receivable={r} onDone={onClose} />}
       </QueryView>
     </Drawer>

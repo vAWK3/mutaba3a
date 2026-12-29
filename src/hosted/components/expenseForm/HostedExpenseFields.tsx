@@ -26,6 +26,7 @@ import type { ChequeDraft } from '../cheques/chequeForm';
 import { PaymentAccountLine } from '../paymentAccounts/PaymentAccountLine';
 import { accountKindOf, mayManageAccounts } from '../../data/paymentAccountRules';
 import { useVendorLastPayment } from '../../data/paymentAccountQueries';
+import { offers } from '../../data/jurisdiction';
 import { ExpenseVatFields } from './ExpenseVatFields';
 import { RowSwitch } from '../YouRows';
 import { trackPortal } from '../../analytics/portalAnalytics';
@@ -484,7 +485,7 @@ export function HostedExpenseFields({ expenseForm, eventLine, profileId, timezon
           }
         />}
       {/* MUT-557: Israeli invoices carry it, so it shows on ILS (and whenever one is already there). */}
-      {firm && (selectedCurrency === 'ILS' || Boolean(allocationNumber)) && (
+      {firm && ((selectedCurrency === 'ILS' && offers(profile, 'CLEARANCE')) || Boolean(allocationNumber)) && (
         <ExpenseAllocationNumberRow form={form} idPrefix={idPrefix} readOnly={readOnly} hint={allocationHint} needed={allocationNumberNeeded && !allocationNumber} fill={allocationFill} keptProblem={problemLine(t, keptCheck, language)} />
       )}
     </>

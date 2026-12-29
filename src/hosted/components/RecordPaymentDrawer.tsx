@@ -40,6 +40,7 @@ import { isBusinessProfile } from '../data/profileKind';
 import { useRefusalText } from './pausedRefusal';
 import { ClosedMonthNotice } from './ClosedMonthNotice';
 import { closedMonthOf } from '../data/closeRules';
+import { offers } from '../data/jurisdiction';
 
 /**
  * Record payment against an open Owed entry (MUT-133; POST
@@ -84,7 +85,7 @@ export function RecordPaymentDrawer({ profile, receivableId, onClose, onSettled,
   const amount = typedAmount ?? receivable?.outstanding ?? '';
   const blocked = receivable ? settleLine(parseIncomeAmount(amount, receivable.currency), receivable.outstanding, receivable.currency)?.tone === 'over' : false;
   const title =
-    receivable && isSettleable(receivable)
+    receivable && isSettleable(receivable, profile)
       ? t('hosted.settle.titleLeft', { amount: isolateAmount(formatDecimal(receivable.outstanding, receivable.currency, language)) })
       : t('hosted.settle.record');
 
@@ -103,7 +104,7 @@ export function RecordPaymentDrawer({ profile, receivableId, onClose, onSettled,
           <SettleFooter
             formId={FORM_ID}
             onCancel={onClose}
-            disabled={!receivable || !isSettleable(receivable) || blocked}
+            disabled={!receivable || !isSettleable(receivable, profile) || blocked}
             saving={saving}
             label={t('hosted.settle.record')}
           />
@@ -116,7 +117,7 @@ export function RecordPaymentDrawer({ profile, receivableId, onClose, onSettled,
       <QueryView
         queries={[query]}
         data={receivable}
-        isEmpty={(r) => !isSettleable(r)}
+        isEmpty={(r) => !isSettleable(r, profile)}
         loading={<Skeleton />}
         empty={nothingLeft}
         notFound={nothingLeft}
@@ -208,7 +209,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
   const bundleMode = chequeMode && drafts.length > 1;
   // Business profiles only: a personal profile's Received keeps its words (ADR-644).
   const withholdingFlag = withholdingTaxOn(useMeOrNull()?.user.features);
-  const takesWithholding = isBusinessProfile(profile) && !bundleMode && withholdingFlag;
+  const takesWithholding = isBusinessProfile(profile) && !bundleMode && withholdingFlag && offers(profile, 'WITHHOLDING');
   const chequeSum = chequeMode ? chequesTotal(drafts, currency) : null;
   const hasPhotos = drafts.some((d) => d.photoUrl);
   // The amount is the sum of the cheques while there are any; the drawer widens while their photos are on it.

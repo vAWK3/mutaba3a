@@ -1,17 +1,28 @@
 ## 2026-12-30 - A client's first answer to an office is confirmed with an emailed code (MUT-1851)
 - Why: an office must know that the person answering in MTB3A reads the mailbox it wrote to (Makhzan's MAKH-99).
-- Changed: `POST /v1/document-requests/{requestId}/confirmation/code` and `…/confirmation` carry Makhzan's code; sending and declining may answer 409 CONFIRM_FIRST or CANNOT_CONFIRM, which keep nothing under the Idempotency-Key. ADR-801 d13. API 1.657.0-mut1851. No migration. Still off.
+- Changed: `POST /v1/document-requests/{requestId}/confirmation/code` and `…/confirmation` carry Makhzan's code; sending and declining may answer 409 CONFIRM_FIRST or CANNOT_CONFIRM, which keep nothing under the Idempotency-Key. ADR-801 d13. API 1.658.0-mut1851. No migration. Still off.
 - Files: server/src/document-requests/confirming.ts (new), routes/own-document-requests.ts, makhzan/{client,contract}.ts, their tests.
 
 ## 2026-12-29 - Clients answer document requests in MTB3A for named offices only (MUT-1851)
 - Why: Basel wants it on for one pilot accountant first; `CLIENT_ANSWERS` was for everyone or nobody.
-- Changed: `CLIENT_ANSWERS_OFFICES` (Terraform `client_answers_offices`) names the offices by organization id, or `all`; none named is nobody. Another office's request stays invisible to the client. The client's link to sign is asked for with `side: RECIPIENT` (Makhzan 0.25.0). ADR-801 d11, d12. API 1.657.0-mut1851 (descriptions only). No migration. Still off.
+- Changed: `CLIENT_ANSWERS_OFFICES` (Terraform `client_answers_offices`) names the offices by organization id, or `all`; none named is nobody. Another office's request stays invisible to the client. The client's link to sign is asked for with `side: RECIPIENT` (Makhzan 0.25.0). ADR-801 d11, d12. API 1.658.0-mut1851 (descriptions only). No migration. Still off.
 - Files: server/src/{config,index,app}.ts, document-requests/{client-side,client-news,service}.ts, routes/{own-document-requests,document-request-batches}.ts, makhzan/client.ts, Terraform, their tests.
 
 ## 2026-12-29 - A client sends a requested document, or declines, from MTB3A: the server part (MUT-1851)
 - Why: a client signed in to MTB3A had to answer their accountant through an emailed link and a code.
-- Changed: `POST /v1/document-requests/{requestId}/documents/{documentId}/files` and `…/decline` hand the answer to Makhzan (MAKH-87) and keep nothing; a document says `checking` until it is scanned. Behind `CLIENT_ANSWERS`, still off. ADR-801 d10. API 1.657.0-mut1851, analytics 2.305.0. No migration.
+- Changed: `POST /v1/document-requests/{requestId}/documents/{documentId}/files` and `…/decline` hand the answer to Makhzan (MAKH-87) and keep nothing; a document says `checking` until it is scanned. Behind `CLIENT_ANSWERS`, still off. ADR-801 d10. API 1.658.0-mut1851, analytics 2.306.0. No migration.
 - Files: server/src/{routes/own-document-requests,makhzan/client,makhzan/contract,document-requests/*,billing/gate}.ts, their tests, docs/analytics/events.json.
+
+## 2026-12-29 - The portal's screens for a business outside Israel, switched off (MUT-2420)
+- Why: core issuing (MUT-2419) had no screens, and the portal showed Israel's screens to every business (ADR-785).
+- Changed, with `CORE_INVOICING` on: adding a business asks for its billing address first (New profile and signup), with no country chosen beforehand. Invoicing setup asks for no country or business type, and takes the business's own tax name and rate. A line may change the rate; the totals show one row per rate.
+- An owner of an existing business is asked on Home to confirm its billing address. With `BILLING_DETAILS_DUE` set, the business is read-only from that day until confirmed (402 `BILLING_DETAILS`); reads and exports stay open.
+- `/v1/me` tells each business's `jurisdiction` (country, confirmed, confirmBy, capabilities), and `countryLayers`. Screens ask for a capability, never a country: allocation numbers, VAT periods and reports, withholding, payroll, Collections, the bank list and cheques show only where the country brings them.
+- Outside Israel: Invoice, not Tax invoice (`i18n/core/*`); the bank's name is typed; documents open in the business's own currency. A first save of the invoicing details takes the rules' default language.
+- Billing lists each business's billing address.
+- API 1.657.0-mut2420, no migration. Flags `CORE_INVOICING`, `BILLING_DETAILS_DUE`, both unset. Analytics 2.305.0.
+- Not here: the phone (MUT-907), pounds sterling (currencies stay USD, EUR, ILS, JOD), a UK sort code field. The Arabic and Hebrew are drafts until Basel approves them.
+- Files: server/src/{billing-details,billing,jurisdictions,routes}/, src/hosted/{components,data,i18n,pages}/, qa/specs/portal-selfservice/outside-israel.spec.ts.
 
 ## 2026-12-29 - The all-at-once Tel Aviv move is marked not to be run (MUT-2739)
 - Why: Basel decided only Israeli businesses move to Tel Aviv; the runbook in server/DEPLOYMENT.md §6i moves everyone.

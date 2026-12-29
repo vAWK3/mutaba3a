@@ -4,6 +4,7 @@ import { FeaturePromptBanner } from './FeaturePromptBanner';
 import { FirmOnBanner } from './FirmOnBanner';
 import { MalafatCreatedNote } from './MalafatPortal';
 import { PilotEndLine } from './PilotEndLine';
+import { BillingAddressNotice } from './BillingAddressNotice';
 import { BusinessTypePrompt } from './BusinessTypePrompt';
 import { PasskeySuggestion } from './PasskeySuggestion';
 import { SecurityAlertNotice } from './SecurityAlertNotice';
@@ -21,6 +22,8 @@ export function LandingNotices({ heading }: { heading: RefObject<HTMLHeadingElem
     <>
       {/* MUT-1152 (MUT-1151, SHAAM appendix §20): an attack or impersonation attempt comes before every other notice */}
       <SecurityAlertNotice />
+      {/* MUT-2420 (ADR-785): the billing address to confirm; it has a last day */}
+      <BillingAddressNotice />
       {/* MUT-731 (wireframe 7): Starter's fuller meter, from 80% (a quiet line), 90% (a banner) and at the limit */}
       <UsageNotice />
       {/* MUT-418: the free trial's days left, until a card is on file */}

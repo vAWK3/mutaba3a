@@ -27,6 +27,8 @@ const GROUPS: ReadonlyArray<{ group: CreateGroup; ids: readonly CreateId[] }> = 
 /** What the open profile allows, read by `useCreateFacts` from the gates each page puts on its own Add button. */
 export interface CreateFacts {
   kind: NavKind;
+  /** The business's country gives allocation numbers (absent: it does). */
+  clearance?: boolean;
   /** Issuing is set up here and the role issues. */
   issues: boolean;
   quotes: boolean;
@@ -103,7 +105,7 @@ function shows(id: CreateId, f: CreateFacts): boolean {
     case 'event':
       return true;
     case 'allocation_check':
-      return f.kind === 'business';
+      return f.kind === 'business' && f.clearance !== false;
   }
 }
 

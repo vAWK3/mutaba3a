@@ -10,6 +10,8 @@ import { useStatementsAvailability } from '../../data/bankStatementQueries';
 import { dayChoice } from '../../data/statementRows';
 import { useSetStatementDay } from '../../data/statementScheduleQueries';
 import { StatementDay } from '../../pages/home/add/StatementDay';
+import { offers } from '../../data/jurisdiction';
+import { useOptionalProfile } from '../../session/me';
 
 /**
  * MUT-1473 (ADR-482, pick B): the one quiet line after Card or Bank transfer, "Isracard •••• 4417 · Change". Change opens a
@@ -147,6 +149,7 @@ export function PaymentAccountLine({ profileId, kind, value, onChange, canManage
 /** Add (four digits, bank code, name, default) and Edit (name, default, Archive): one small form in place of the list. */
 export function AccountPane({ profileId, kind, account, first, onDone, onCancel }: { profileId: string; kind: PaymentAccountKind; account: PaymentAccount | null; first: boolean; onDone: (account: PaymentAccount | null) => void; onCancel: () => void }) {
   const { t } = useLanguage();
+  const profile = useOptionalProfile();
   const create = useCreatePaymentAccount(profileId);
   const update = useUpdatePaymentAccount(profileId);
   const attempt = useAttemptKey();
@@ -221,7 +224,7 @@ export function AccountPane({ profileId, kind, account, first, onDone, onCancel 
           {shown === 'tail' && <p className="form-error">{message('tail')}</p>}
         </div>
       )}
-      {kind === 'BANK' && (
+      {kind === 'BANK' && offers(profile, 'BANK_LIST') && (
         <div className="form-group">
           <label className="form-label" htmlFor="hp-account-bank">
             {t('hosted.paymentAccounts.bankCode')}

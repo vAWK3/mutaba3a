@@ -3,9 +3,11 @@ import type { AppEnv } from '../auth/middleware.js';
 import type { BillingDetailsInput, BillingDetailsRecord } from '../billing-details/records.js';
 import { isCountryCode } from '../countries.js';
 import { ApiError } from '../errors.js';
+import { assertLive, CORE_LIVE } from '../issuing/jurisdictions.js';
+import { hasPack } from '../jurisdictions/index.js';
 import { isBusinessProfile, ownedProfileOf } from '../personal-profile.js';
 import type { LedgerStore } from '../repositories/ports.js';
-import { ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
+import { ErrorEnvelopeSchema, ProfileIdParamSchema, SaveBillingDetailsRequestSchema } from '../schemas.js';
 import { expectedVersionOf } from './tax-identity.js';
 
 /**
@@ -18,11 +20,6 @@ const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
 export const BILLING_DETAILS_ENDPOINTS: ReadonlySet<string> = new Set([`GET ${HONO_BASE}`, `PUT ${HONO_BASE}`]);
 const SINCE = ' MUT-2418 (ADR-785). Additive since 1.653.0-mut2418.';
 
-const text = (max: number) => z.string().trim().min(1).max(max);
-const SaveBillingDetailsRequestSchema = z
-  .object({ legalName: text(200), line1: text(200), city: text(100), postalCode: text(20).nullable().optional(), country: z.string().openapi({ description: 'ISO 3166-1 alpha-2', example: 'GB' }), taxNumber: text(32).nullable().optional().openapi({ description: 'Kept as typed; no country’s format is checked' }) })
-  .strict()
-  .openapi('SaveBillingDetailsRequest');
 const BillingDetailsSchema = z
   .object({
     legalName: z.string().nullable(),
@@ -48,6 +45,16 @@ const serialize = (r: BillingDetailsRecord | null): z.infer<typeof BillingDetail
   countryLocked: Boolean(r?.countryLockedAt),
   version: r?.version ?? 0,
 });
+
+/**
+ * What a client sent, as it is stored; the country is checked here, never defaulted. While core issuing is off (`live`
+ * lacks CORE), a country with no rules of its own is refused: a business confirmed there could issue nothing.
+ */
+export function billingDetailsOf(body: z.infer<typeof SaveBillingDetailsRequestSchema>, live: readonly string[]): BillingDetailsInput {
+  if (!isCountryCode(body.country)) throw new ApiError('VALIDATION_FAILED', 'Not a country code (ISO 3166-1, two letters)', { field: 'country', reason: 'COUNTRY_INVALID' });
+  if (!live.includes(CORE_LIVE) && !hasPack(body.country)) assertLive(live, body.country);
+  return { legalName: body.legalName, addressLine1: body.line1, city: body.city, postalCode: body.postalCode ?? null, country: body.country, taxNumber: body.taxNumber ?? null };
+}
 
 const FIELDS = ['legalName', 'addressLine1', 'city', 'postalCode', 'country', 'taxNumber'] as const satisfies readonly (keyof BillingDetailsInput)[];
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
@@ -88,15 +95,14 @@ export function billingDetailsRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         200: ok('Saved and confirmed'),
         ...DOOR_ERRORS,
         409: errorResponse('CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion) | COUNTRY_LOCKED (details.field country)'),
-        422: errorResponse('VALIDATION_FAILED, details.reason COUNTRY_INVALID, details.field'),
+        422: errorResponse('VALIDATION_FAILED, details.reason COUNTRY_INVALID | JURISDICTION_NOT_LIVE (a country with no rules of its own, while core issuing is off), details.field'),
       },
     }),
     async (c) => {
       const userId = c.get('identity').user.id;
       const organization = await door(userId, c.req.valid('param').profileId);
       const body = c.req.valid('json');
-      if (!isCountryCode(body.country)) throw new ApiError('VALIDATION_FAILED', 'Not a country code (ISO 3166-1, two letters)', { field: 'country', reason: 'COUNTRY_INVALID' });
-      const details: BillingDetailsInput = { legalName: body.legalName, addressLine1: body.line1, city: body.city, postalCode: body.postalCode ?? null, country: body.country, taxNumber: body.taxNumber ?? null };
+      const details = billingDetailsOf(body, c.get('invoicingJurisdictions'));
       const before = await store.billingDetails.get(organization.id);
       const result = await store.billingDetails.save({ organizationId: organization.id, details, expectedVersion: expectedVersionOf(c) ?? 0, userId, at: c.get('now')() });
       if (result.kind === 'stale') throw new ApiError('CONFLICT', 'The billing details changed since they were read', { reason: 'VERSION_MISMATCH', currentVersion: result.record?.version ?? 0 });

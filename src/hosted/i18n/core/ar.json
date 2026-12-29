@@ -1,0 +1,139 @@
+{
+  "hosted": {
+    "priceList": {
+      "vat": "الضريبة",
+      "vatStandard": "الضريبة",
+      "vatExempt": "بلا ضريبة"
+    },
+    "writeOff": {
+      "taxInvoiceIssued": "صدرت فاتورة {number}"
+    },
+    "client": {
+      "documents": {
+        "choices": {
+          "TAX_INVOICE_FIRST": "فاتورة أولًا"
+        },
+        "due": {
+          "TAX_INVOICE_FIRST": "فاتورة عند تسجيل مبلغ مستحق، ثم إيصال لكل دفعة.",
+          "ON_PAYMENT": "إيصال لكل دفعة، والدفعات الجزئية كذلك."
+        }
+      },
+      "business": {
+        "taxId": "الرقم الضريبي",
+        "idOrVat": "الرقم الضريبي"
+      }
+    },
+    "expenses": {
+      "vat": {
+        "row": "الضريبة"
+      },
+      "move": {
+        "field": {
+          "vat": "الضريبة"
+        }
+      }
+    },
+    "nextStep": {
+      "taxInvoiceWaits": "الفاتورة بانتظارك في «للإصدار»"
+    },
+    "settleClient": {
+      "taxHeading": "بفاتورة"
+    },
+    "booksCheck": {
+      "g": {
+        "writtenoff": "مشطوب وله فاتورة"
+      },
+      "cause": {
+        "R14": "فاتورة {number}"
+      }
+    },
+    "receipts": {
+      "kind": {
+        "TAX_INVOICE": "فاتورة"
+      }
+    },
+    "invoicing": {
+      "entrySub": "إعداد إصدار الفواتير والإيصالات",
+      "intro": {
+        "whatBody": "عروض أسعار، وفواتير، وإيصالات، وإشعارات دائنة.",
+        "finalBody": "لا يمكن تعديل المستند أو حذفه بعد إصداره. وتُصحَّح الفاتورة بإصدار إشعار دائن."
+      },
+      "defaults": {
+        "pricesIncludeVat": "الأسعار تشمل الضريبة"
+      },
+      "design": {
+        "sample": {
+          "inv": "فاتورة"
+        }
+      },
+      "docTypes": {
+        "TAX_INVOICE": "فاتورة"
+      },
+      "details": {
+        "vatId": "الرقم الضريبي"
+      },
+      "progress": "اكتمل {done} من 4",
+      "stepOf": "الخطوة {n} من 4"
+    },
+    "issue": {
+      "types": {
+        "TAX_INVOICE": "فاتورة"
+      },
+      "pricesIncludeVat": "الأسعار تشمل الضريبة",
+      "vat": "الضريبة {rate}%",
+      "refusals": {
+        "EXCEEDS_OUTSTANDING": "مبلغ الإيصال أكبر مما تبقّى مستحقاً على الفاتورة.",
+        "RECEIPT_ALREADY_DOCUMENTED": "فاتورة تغطي هذا الإيصال بالفعل.",
+        "DATE_BEFORE_ORIGINAL": "لا يجوز أن يسبق تاريخ الإشعار الدائن تاريخ فاتورته.",
+        "RECEIPT_PAYS_INVOICE": "هذا الإيصال يسدّد فاتورة بالفعل.",
+        "VAT_ID": "تحقّق من الرقم الضريبي."
+      },
+      "offer": {
+        "TAX_INVOICE": "إصدار فاتورة"
+      },
+      "ask": {
+        "hint": {
+          "TAX_INVOICE_FIRST": "فاتورة عند استحقاق مبلغ، ثم إيصال لكل دفعة.",
+          "ON_PAYMENT": "إيصال لكل دفعة."
+        }
+      },
+      "lineExempt": "بند بلا ضريبة"
+    },
+    "documentsDue": {
+      "kinds": {
+        "TAX_INVOICE": "فاتورة"
+      },
+      "creditNoteFirst": "لهذا القيد فاتورة. أصدر إشعارًا دائنًا أولًا، ثم علّمه خارج الفوترة."
+    },
+    "ledger": {
+      "due": {
+        "TAX_INVOICE": "فاتورة مستحقة"
+      }
+    },
+    "bills": {
+      "detail": {
+        "vat": "الضريبة"
+      }
+    },
+    "conv": {
+      "files": {
+        "kind": {
+          "invoice": "فاتورة"
+        }
+      }
+    },
+    "invoices": {
+      "docType": {
+        "TAX_INVOICE": "فاتورة"
+      }
+    },
+    "review": {
+      "kind": {
+        "TAX_INVOICE": "فاتورة"
+      }
+    },
+    "vendorPage": {
+      "taxId": "الرقم الضريبي"
+    }
+  }
+}

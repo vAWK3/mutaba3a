@@ -1,18 +1,20 @@
 import { useAttemptKey } from './attemptKey';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type BillPayment, type BounceChequeRequest, type Cheque, type ChequeAction, type ChequeInput, type ChequeBundleRequest, type ChequeDirection, type ChequeIntake, type ChequeRow, type ConfirmChequeIntakeRequest } from '../api/client';
-import { useMeOrNull, profileKey } from '../session/me';
+import { useMeOrNull, useOptionalProfile, profileKey } from '../session/me';
 import { invalidateIncome } from './incomeQueries';
 import { everyPage } from './queries';
+import { offers } from './jurisdiction';
 
 /**
  * MUT-1415 (epic MUT-1401, ADR-493): the portal's cheque hooks, shared with the cheques a business pays with (MUT-1424).
  * Every write refetches what it moves: the cheque lists, and for a bounce the Owed and Received figures with them.
  */
 
-/** Whether the `cheques` feature (CHEQUES, MUT-1443) is on for this person; off, there is no cheque block, filter or list. */
+/** Whether the `cheques` feature (CHEQUES, MUT-1443) is on for this person; off, there is no cheque block, filter or list. MUT-2420: a cheque's bank is a code from Israel's list, so a country without the list has none. */
 export function useChequesOn(): boolean {
-  return useMeOrNull()?.user.features.includes('cheques') === true;
+  const profile = useOptionalProfile();
+  return useMeOrNull()?.user.features.includes('cheques') === true && offers(profile, 'BANK_LIST');
 }
 
 export const chequesKey = (profileId: string, ...rest: unknown[]) => profileKey(profileId, 'cheques', ...rest);

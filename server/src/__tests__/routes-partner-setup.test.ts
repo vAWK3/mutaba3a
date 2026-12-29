@@ -582,6 +582,17 @@ describe('MTB3A’s own rules on the setup routes (MUT-2506)', () => {
     expect((await h.call('SETUP', id, '/employees', { uid: owner.uid })).status).toBe(200);
   });
 
+  it('MUT-2420: refuses a change past the day for confirming the billing address, until it is confirmed', async () => {
+    const { h, owner, id, get, send } = await owned({ billingGate: true });
+    await h.store.billing.setTrialStart(owner.userId, h.now());
+    h.store.setBillingDetailsDue(new Date(h.now().getTime() - 5 * 86_400_000));
+    const rename = async () => send('/business/name', 'PATCH', { name: 'Later' }, (await get('/business')).versions.name);
+    expect(await code(await rename())).toEqual([402, 'SUBSCRIPTION_LAPSED', 'BILLING_DETAILS']);
+    const details = { legalName: 'Atelier', addressLine1: 'Main St 1', city: 'Haifa', postalCode: null, country: 'IL', taxNumber: null };
+    expect((await h.store.billingDetails.save({ organizationId: id, details, expectedVersion: 0, userId: owner.userId, at: h.now() })).kind).toBe('saved');
+    expect((await rename()).status).toBe(200);
+  });
+
   it('invites, limits and removes accountants by MTB3A’s rules', async () => {
     const { h, owner, id, get, send } = await owned({ accountantAccess: true, accountantWrite: true, accountantsPerProfileMax: 1 });
     await h.store.features.grant({ userId: owner.userId, feature: 'accountant_access', at: h.now(), audit: [] } as never);

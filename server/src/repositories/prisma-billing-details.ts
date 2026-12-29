@@ -5,7 +5,17 @@ import { planBillingSave, type BillingDetailsRecord, type BillingDetailsReposito
 export function prismaBillingDetails(prisma: () => PrismaClient): BillingDetailsRepository {
   const get = (organizationId: string): Promise<BillingDetailsRecord | null> => prisma().organizationBillingDetails.findUnique({ where: { organizationId } });
   return {
+    due: null,
     get,
+    owing: async (organizationIds) => {
+      if (organizationIds.length === 0) return [];
+      const rows = await prisma().$queryRaw<Array<{ id: string }>>`
+        SELECT o."id"::text AS "id" FROM "organizations" o
+        LEFT JOIN "organization_billing_details" b ON b."organizationId" = o."id"
+        WHERE o."id" = ANY(${[...organizationIds]}::uuid[]) AND o."ownerUserId" IS NOT NULL AND o."personalOwnerUserId" IS NULL
+          AND o."profileType" IS DISTINCT FROM 'PERSONAL' AND o."memberSyncAt" IS NULL AND b."confirmedAt" IS NULL`;
+      return rows.map((r) => r.id);
+    },
     save: async ({ organizationId, details, expectedVersion, userId, at }) => {
       try {
         return await prisma().$transaction(async (tx) => {

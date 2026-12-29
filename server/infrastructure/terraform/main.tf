@@ -1565,6 +1565,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2420 (ADR-785): the last day a business works without confirmed billing details.
+        dynamic "env" {
+          for_each = var.billing_details_due != "" ? { BILLING_DETAILS_DUE = var.billing_details_due } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2462 (epic MUT-2447, ADR-777): Your year.
         dynamic "env" {
           for_each = var.your_year ? { YOUR_YEAR = "true" } : {}

@@ -75,6 +75,8 @@ export interface Entitlement {
    * the one they keep active (billing/business-cap.ts). Absent is false.
    */
   planLimit?: boolean;
+  /** MUT-2420 (ADR-785): READ_ONLY because the owner has not confirmed its billing details in time. Laid over at the door (billing-details/deadline.ts), never in the resolver. */
+  detailsDue?: boolean;
 }
 
 /**

@@ -50,7 +50,8 @@ describe('STORE_ACCESS', () => {
       const live = Object.entries(store[repo] as Record<string, unknown>)
         // MUT-731: a repository's flag (billing.starterPlan, a value the guard passes through) is classified too, as
         // StoreAccess's type requires every member.
-        .filter(([, v]) => typeof v === 'function' || typeof v === 'boolean')
+        // MUT-2420: so is `billingDetails.due` (the deadline, null when there is none).
+        .filter(([k, v]) => typeof v === 'function' || typeof v === 'boolean' || `${repo}.${k}` === 'billingDetails.due')
         .map(([k]) => k)
         .sort();
       expect(Object.keys(methods).sort(), repo).toEqual(live);

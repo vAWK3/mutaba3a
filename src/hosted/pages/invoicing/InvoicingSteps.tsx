@@ -32,6 +32,9 @@ import { GuideButton } from '../../components/GuideButton';
 import { Scene, type SceneName } from '../../components/Scene';
 import { LetterheadDesign } from './LetterheadDesign';
 import { documentLookOn, isAccentKey, type AccentKey } from './letterheadAccents';
+import { CoreDetailsStep } from './CoreDetailsStep';
+import { EMAIL_SHAPE, SaveError, StepActions, type StepProps } from './stepParts';
+import { offers, type Jurisdiction } from '../../data/jurisdiction';
 
 /** MUT-660: the documents preference choices, in the order the client page offers them. */
 const DOCUMENTS_PREFERENCES: readonly DocumentsPreference[] = ['TAX_INVOICE_FIRST', 'PAYMENT_REQUEST_FIRST', 'ON_PAYMENT', 'NO_DOCUMENT'];
@@ -40,53 +43,18 @@ const DOCUMENTS_PREFERENCES: readonly DocumentsPreference[] = ['TAX_INVOICE_FIRS
  * MUT-646: the five steps' forms. Each saves on its own (AC2) and moves on; each reports what it holds while typed
  * (`onPreview`), so the letterhead follows the form before anything is saved (AC3).
  */
-type Preview = (patch: Partial<PaperModel>) => void;
-interface StepProps {
-  profileId: string;
-  onPreview: Preview;
-  onDone: () => void;
-}
-
 const DEALER_TYPES = ['LICENSED', 'EXEMPT', 'COMPANY', 'NONPROFIT'] as const;
 /** MUT-570 (Basel): the styles come from the server, so a new one appears without a portal release; until it answers, these. */
 const KNOWN_STYLES = ['PROFESSIONAL', 'MODERN', 'MINIMAL'];
 const LANGUAGES = ['he', 'ar', 'en'] as const;
 // MUT-662: a payment request has its own series, so it is asked like the others.
 const DOC_TYPES = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'PAYMENT_REQUEST'] as const;
+/** MUT-2420: what a business without a country's rules issues, quotes aside. */
+const CORE_DOC_TYPES = ['TAX_INVOICE', 'RECEIPT', 'CREDIT_NOTE'] as const;
 export const LOGO_MAX_BYTES = 256 * 1024;
 
-function SaveError({ error }: { error: unknown }) {
-  const t = useT();
-  if (!error) return null;
-  // MUT-710 (D10): the business details sent to the Tax Authority need two-step sign-in first.
-  if (isTwoFactorRefusal(error)) return <TwoFactorIssuingPrompt error={error} />;
-  const reason = error instanceof ApiError ? apiErrorReason(error) : null;
-  const key = reason === 'VERSION_MISMATCH' ? 'hosted.invoicing.changedElsewhere' : reason === 'VAT_ID_INVALID' ? 'hosted.invoicing.details.invalid' : reason === 'COUNTRY_LOCKED' ? 'hosted.invoicing.details.countryLocked' : 'hosted.invoicing.saveFailed';
-  return (
-    <p className="input-error-message" role="alert">
-      {t(key)}
-    </p>
-  );
-}
-
-function StepActions({ pending, blocked = false, onLater }: { pending: boolean; blocked?: boolean; onLater?: () => void }) {
-  const t = useT();
-  return (
-    <div className="hp-setup-actions">
-      <Button type="submit" variant="primary" disabled={pending || blocked}>
-        {pending ? t('common.saving') : t('hosted.invoicing.next')}
-      </Button>
-      {onLater && (
-        <Button type="button" variant="secondary" onClick={onLater} disabled={pending}>
-          {t('hosted.invoicing.later')}
-        </Button>
-      )}
-    </div>
-  );
-}
-
 type DetailsSetup = Pick<IssuingSetup, 'liveJurisdictions' | 'countryLocked'> & Partial<Pick<IssuingSetup, 'fields' | 'identity'>>;
-type DetailsProps = StepProps & { issuer: IssuerDetails | null; setup: DetailsSetup };
+type DetailsProps = StepProps & { issuer: IssuerDetails | null; setup: DetailsSetup; /** MUT-2420: whose rules the business follows; its country is the billing address's once confirmed. */ jurisdiction?: Jurisdiction };
 
 /**
  * Step 1. Where Business details own the identity (ONE_BUSINESS_IDENTITY: the setup carries `identity`, MUT-1964) it is
@@ -95,12 +63,16 @@ type DetailsProps = StepProps & { issuer: IssuerDetails | null; setup: DetailsSe
 export function DetailsStep(props: DetailsProps) {
   const me = useMeOrNull();
   const identity = props.setup.identity;
+  if (!offers(props, 'REGISTRATION_NUMBERS')) return <CoreDetailsStep profileId={props.profileId} issuer={props.issuer} setup={props.setup} onPreview={props.onPreview} onDone={props.onDone} />;
   if (me !== null && oneBusinessIdentityOn(me) && identity) return <ContactsStep {...props} identity={identity} />;
   return <LegacyDetailsStep {...props} />;
 }
 
+/** MUT-2420: the confirmed billing address's country; null while the person still picks one here. */
+const billingCountryOf = (jurisdiction: Jurisdiction | undefined): string | null => (jurisdiction?.confirmed ? jurisdiction.country : null);
+
 /** Step 1 (before one business identity): the details every document prints. A company or nonprofit number fills the name and address from the registry. */
-function LegacyDetailsStep({ profileId, issuer, setup, onPreview, onDone }: DetailsProps) {
+function LegacyDetailsStep({ profileId, issuer, setup, jurisdiction, onPreview, onDone }: DetailsProps) {
   const t = useT();
   const { language } = useLanguage();
   const save = useSaveIssuer(profileId);
@@ -109,7 +81,9 @@ function LegacyDetailsStep({ profileId, issuer, setup, onPreview, onDone }: Deta
   const identity = useTaxIdentity(profileId, me !== null && clientIdentityOn(me));
   const answeredType = identity.data?.businessType ?? null;
   // MUT-740 (ADR-287): the country picks the rules; no default (billing's DR11), only a live one saves, and the first document locks it.
-  const [country, setCountry] = useState(issuer?.country ?? '');
+  const fromBilling = billingCountryOf(jurisdiction);
+  const [picked, setCountry] = useState(issuer?.country ?? '');
+  const country = fromBilling ?? picked;
   const countryLive = country !== '' && setup.liveJurisdictions.includes(country);
   const [form, setForm] = useState({
     vatId: issuer?.vatId ?? '',
@@ -188,7 +162,8 @@ function LegacyDetailsStep({ profileId, issuer, setup, onPreview, onDone }: Deta
 
   return (
     <form className="hp-setup-form" onSubmit={submit} noValidate>
-      <Select
+      {!fromBilling && (
+        <Select
         id="issuer-country"
         label={t('hosted.invoicing.details.country')}
         value={country}
@@ -203,7 +178,8 @@ function LegacyDetailsStep({ profileId, issuer, setup, onPreview, onDone }: Deta
             {o.name}
           </option>
         ))}
-      </Select>
+        </Select>
+      )}
       {country !== '' && !countryLive && (
         <div className="hp-banner hp-banner-warning" role="status" data-testid="country-not-live">
           <ErrorIcon className="hp-banner-icon" />
@@ -253,21 +229,21 @@ function LegacyDetailsStep({ profileId, issuer, setup, onPreview, onDone }: Deta
   );
 }
 
-export const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 /**
  * MUT-1964 (ONE_BUSINESS_IDENTITY): Invoicing step 1 asks only what is the letterhead's own (country, phone or email,
  * website). The business's name, type, number and address are Business details' (`setup.identity`): done rows with
  * Change, or one line with Complete, both opening Business details over this page. Saving them there turns the rows
  * done here without leaving. A dealer's ID shows masked; the letterhead keeps the number as it prints.
  */
-function ContactsStep({ profileId, issuer, setup, identity, onPreview, onDone }: DetailsProps & { identity: NonNullable<IssuingSetup['identity']> }) {
+function ContactsStep({ profileId, issuer, setup, identity, jurisdiction, onPreview, onDone }: DetailsProps & { identity: NonNullable<IssuingSetup['identity']> }) {
   const t = useT();
   const { language } = useLanguage();
   const queryClient = useQueryClient();
   const save = useSaveIssuer(profileId);
   const [details, setDetails] = useState(false);
-  const [country, setCountry] = useState(issuer?.country ?? '');
+  const fromBilling = billingCountryOf(jurisdiction);
+  const [picked, setCountry] = useState(issuer?.country ?? '');
+  const country = fromBilling ?? picked;
   const countryLive = country !== '' && setup.liveJurisdictions.includes(country);
   const [form, setForm] = useState({ phone: issuer?.phone ?? '', email: issuer?.email ?? '', website: issuer?.website ?? '' });
   const [tried, setTried] = useState(false);
@@ -356,14 +332,16 @@ function ContactsStep({ profileId, issuer, setup, identity, onPreview, onDone }:
           </div>
         )}
       </section>
-      <Select id="issuer-country" label={t('hosted.invoicing.details.country')} value={country} disabled={setup.countryLocked} error={countryError} hint={setup.countryLocked ? t('hosted.invoicing.details.countryLocked') : undefined} onChange={(event) => setCountry(event.target.value)}>
+      {!fromBilling && (
+        <Select id="issuer-country" label={t('hosted.invoicing.details.country')} value={country} disabled={setup.countryLocked} error={countryError} hint={setup.countryLocked ? t('hosted.invoicing.details.countryLocked') : undefined} onChange={(event) => setCountry(event.target.value)}>
         <option value="">{t('hosted.invoicing.details.countryPlaceholder')}</option>
         {countryOptions(language).map((o) => (
           <option key={o.code} value={o.code}>
             {o.name}
           </option>
         ))}
-      </Select>
+        </Select>
+      )}
       {country !== '' && !countryLive && (
         <div className="hp-banner hp-banner-warning" role="status" data-testid="country-not-live">
           <ErrorIcon className="hp-banner-icon" />
@@ -454,7 +432,7 @@ export function LogoPicker({ save, hasLogo, onSaved }: { save: ReturnType<typeof
 }
 
 /** Step 3: what new documents start with. Needs the details first: they share one record and its version. */
-export function DefaultsStep({ profileId, issuer, hasSignature = false, hasStamp = false, imagesKey = '', onImagesChanged, onPreview, onDone }: StepProps & { issuer: IssuerDetails | null; hasSignature?: boolean; hasStamp?: boolean; imagesKey?: string; onImagesChanged?: () => void }) {
+export function DefaultsStep({ profileId, issuer, jurisdiction, hasSignature = false, hasStamp = false, imagesKey = '', onImagesChanged, onPreview, onDone }: StepProps & { issuer: IssuerDetails | null; jurisdiction?: Jurisdiction; hasSignature?: boolean; hasStamp?: boolean; imagesKey?: string; onImagesChanged?: () => void }) {
   const t = useT();
   const save = useSaveIssuerDefaults(profileId);
   const styles = useIssuingStyles(profileId);
@@ -539,6 +517,9 @@ export function DefaultsStep({ profileId, issuer, hasSignature = false, hasStamp
         options={LANGUAGES.map((value) => ({ value, label: t(`hosted.invoicing.defaults.languages.${value}`) }))}
         onChange={(value) => change('defaultLanguage', value, { language: value })}
       />
+      {/* MUT-2420: a business that sets its own tax says it beside the tax, in step 1. */}
+      {offers({ jurisdiction }, 'STATUTORY_VAT') && (
+        <>
       {labelled('issuer-vat-label', t('hosted.invoicing.defaults.pricesIncludeVat'))}
       <SegmentedControl
         labelledBy="issuer-vat-label"
@@ -549,6 +530,8 @@ export function DefaultsStep({ profileId, issuer, hasSignature = false, hasStamp
         ]}
         onChange={(value) => change('pricesIncludeVat', value === 'yes')}
       />
+        </>
+      )}
       {!detailsOn && (
         <>
       <Input
@@ -594,7 +577,7 @@ export function DefaultsStep({ profileId, issuer, hasSignature = false, hasStamp
         {t('hosted.invoicing.defaults.documentsPreference')}
       </label>
       <Select id="issuer-documents-preference" value={form.defaultDocumentsPreference} onChange={(e) => change('defaultDocumentsPreference', e.target.value as DocumentsPreference)}>
-        {DOCUMENTS_PREFERENCES.map((p) => (
+        {DOCUMENTS_PREFERENCES.filter((p) => p !== 'PAYMENT_REQUEST_FIRST' || offers({ jurisdiction }, 'STATUTORY_VAT')).map((p) => (
           <option key={p} value={p}>
             {t(`hosted.client.documents.choices.${p}`)}
           </option>
@@ -607,7 +590,7 @@ export function DefaultsStep({ profileId, issuer, hasSignature = false, hasStamp
 }
 
 /** Step 4: "already issuing elsewhere?" A type that already has documents here keeps its numbering (D3). */
-export function NumberingStep({ profileId, answered, counters, onPreview, onDone }: StepProps & { answered: boolean; counters: IssuingSettings | undefined }) {
+export function NumberingStep({ profileId, answered, counters, jurisdiction, onPreview, onDone }: StepProps & { answered: boolean; counters: IssuingSettings | undefined; jurisdiction?: Jurisdiction }) {
   const t = useT();
   const save = useAnswerNumbering(profileId);
   const [already, setAlready] = useState<'no' | 'yes'>('no');
@@ -646,7 +629,7 @@ export function NumberingStep({ profileId, answered, counters, onPreview, onDone
         }}
       />
       {already === 'no' ? null : (
-        DOC_TYPES.map((type) => (
+        (offers({ jurisdiction }, 'STATUTORY_VAT') ? DOC_TYPES : CORE_DOC_TYPES).map((type) => (
           <Input
             key={type}
             id={`issuer-start-${type}`}

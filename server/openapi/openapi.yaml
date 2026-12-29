@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.657.0-mut1851
+  version: 1.658.0-mut1851
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -932,6 +932,36 @@ components:
               type: integer
           required:
             - open
+        countryLayers:
+          type: array
+          items:
+            type: object
+            properties:
+              country:
+                type: string
+              currency:
+                type: string
+              capabilities:
+                type: array
+                items:
+                  type: string
+                  enum:
+                    - STATUTORY_VAT
+                    - CLEARANCE
+                    - VAT_PERIODS
+                    - VAT_DETAILED_REPORT
+                    - STATUTORY_FILE
+                    - REGISTRATION_NUMBERS
+                    - WITHHOLDING
+                    - BANK_LIST
+                    - PAYROLL
+                    - ACCOUNTING_EXPORT
+                    - TAX_FORM_LINES
+                    - COLLECTIONS
+            required:
+              - country
+              - currency
+              - capabilities
         you:
           type: object
           properties:
@@ -1235,6 +1265,39 @@ components:
           type: boolean
         taxIdentityState:
           $ref: "#/components/schemas/TaxIdentityState"
+        jurisdiction:
+          type: object
+          properties:
+            country:
+              type: string
+              nullable: true
+            confirmed:
+              type: boolean
+            confirmBy:
+              type: string
+              nullable: true
+            capabilities:
+              type: array
+              items:
+                type: string
+                enum:
+                  - STATUTORY_VAT
+                  - CLEARANCE
+                  - VAT_PERIODS
+                  - VAT_DETAILED_REPORT
+                  - STATUTORY_FILE
+                  - REGISTRATION_NUMBERS
+                  - WITHHOLDING
+                  - BANK_LIST
+                  - PAYROLL
+                  - ACCOUNTING_EXPORT
+                  - TAX_FORM_LINES
+                  - COLLECTIONS
+          required:
+            - country
+            - confirmed
+            - confirmBy
+            - capabilities
         billing:
           type: object
           nullable: true
@@ -1273,6 +1336,8 @@ components:
             paused:
               type: boolean
             planLimit:
+              type: boolean
+            detailsDue:
               type: boolean
           required:
             - state
@@ -29903,6 +29968,8 @@ components:
           required:
             - businessType
           additionalProperties: false
+        billingDetails:
+          $ref: "#/components/schemas/SaveBillingDetailsRequest"
         customersPayByTransfer:
           type: boolean
           nullable: true
@@ -29989,6 +30056,42 @@ components:
         - REGULAR
         - SMALL_BUSINESS
         - COMPANY
+    SaveBillingDetailsRequest:
+      type: object
+      properties:
+        legalName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        line1:
+          type: string
+          minLength: 1
+          maxLength: 200
+        city:
+          type: string
+          minLength: 1
+          maxLength: 100
+        postalCode:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 20
+        country:
+          type: string
+          description: ISO 3166-1 alpha-2
+          example: GB
+        taxNumber:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 32
+          description: Kept as typed; no country’s format is checked
+      required:
+        - legalName
+        - line1
+        - city
+        - country
+      additionalProperties: false
     UpdateProfileResponse:
       type: object
       properties:
@@ -45752,6 +45855,8 @@ components:
           type: boolean
         planLimit:
           type: boolean
+        detailsDue:
+          type: boolean
       required:
         - state
         - source
@@ -55330,42 +55435,6 @@ components:
         - confirmedAt
         - countryLocked
         - version
-    SaveBillingDetailsRequest:
-      type: object
-      properties:
-        legalName:
-          type: string
-          minLength: 1
-          maxLength: 200
-        line1:
-          type: string
-          minLength: 1
-          maxLength: 200
-        city:
-          type: string
-          minLength: 1
-          maxLength: 100
-        postalCode:
-          type: string
-          nullable: true
-          minLength: 1
-          maxLength: 20
-        country:
-          type: string
-          description: ISO 3166-1 alpha-2
-          example: GB
-        taxNumber:
-          type: string
-          nullable: true
-          minLength: 1
-          maxLength: 32
-          description: Kept as typed; no country’s format is checked
-      required:
-        - legalName
-        - line1
-        - city
-        - country
-      additionalProperties: false
     BusinessBrand:
       type: object
       properties:
@@ -57946,7 +58015,7 @@ components:
           description: "Why it opened again by itself: `INFECTED` or `UNSCANNED`."
         checking:
           type: boolean
-          description: "Sent, and being scanned: not the office’s yet, and nothing more to send. MUT-1851, since 1.657.0-mut1851."
+          description: "Sent, and being scanned: not the office’s yet, and nothing more to send. MUT-1851, since 1.658.0-mut1851."
         tooLate:
           type: boolean
           description: "To sign, and nobody did in time: it can’t be signed any more. MUT-2688."
@@ -118288,7 +118357,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
-          description: VALIDATION_FAILED, details.reason COUNTRY_INVALID, details.field
+          description: VALIDATION_FAILED, details.reason COUNTRY_INVALID | JURISDICTION_NOT_LIVE (a country with no rules of its own, while core issuing is off), details.field
           content:
             application/json:
               schema:
@@ -120232,7 +120301,7 @@ paths:
       tags:
         - Document requests
       summary: Send a document that was asked for
-      description: "The whole document at once; Makhzan has it when this answers 200, and MTB3A’s own copy comes later. A read-only profile is refused (402 SUBSCRIPTION_LAPSED): its owner uses Makhzan’s link. The document then says `checking` until it is scanned, and SUBMITTED after; if the scan refuses it, it opens again with `problem`. 409 CONFLICT reason ALREADY_SENT: a co-owner, or somebody with the link, sent it first. Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one. The same key with the same files sends once, also after a lost answer. 409 CONFLICT reason CONFIRM_FIRST (`details.ways`, a list that may grow, and the masked `details.email`): this person’s first answer to this office. Nothing was stored; confirm at `…/confirmation`, then send the same again under the same Idempotency-Key. CANNOT_CONFIRM: only the office’s link is left. MUT-1851 (ADR-801). Since 1.657.0-mut1851."
+      description: "The whole document at once; Makhzan has it when this answers 200, and MTB3A’s own copy comes later. A read-only profile is refused (402 SUBSCRIPTION_LAPSED): its owner uses Makhzan’s link. The document then says `checking` until it is scanned, and SUBMITTED after; if the scan refuses it, it opens again with `problem`. 409 CONFLICT reason ALREADY_SENT: a co-owner, or somebody with the link, sent it first. Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one. The same key with the same files sends once, also after a lost answer. 409 CONFLICT reason CONFIRM_FIRST (`details.ways`, a list that may grow, and the masked `details.email`): this person’s first answer to this office. Nothing was stored; confirm at `…/confirmation`, then send the same again under the same Idempotency-Key. CANNOT_CONFIRM: only the office’s link is left. MUT-1851 (ADR-801). Since 1.658.0-mut1851."
       security:
         - session: []
         - deviceSession: []
@@ -120303,7 +120372,7 @@ paths:
       tags:
         - Document requests
       summary: Decline a request
-      description: "Ends the whole request; what was sent stays with the office. A document to sign is declined on Makhzan’s page only: 409 CONFLICT reason NOT_AN_UPLOAD. Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one. 409 CONFLICT reason CONFIRM_FIRST (`details.ways`, a list that may grow, and the masked `details.email`): this person’s first answer to this office. Nothing was stored; confirm at `…/confirmation`, then send the same again under the same Idempotency-Key. CANNOT_CONFIRM: only the office’s link is left. MUT-1851 (ADR-801). Since 1.657.0-mut1851."
+      description: "Ends the whole request; what was sent stays with the office. A document to sign is declined on Makhzan’s page only: 409 CONFLICT reason NOT_AN_UPLOAD. Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one. 409 CONFLICT reason CONFIRM_FIRST (`details.ways`, a list that may grow, and the masked `details.email`): this person’s first answer to this office. Nothing was stored; confirm at `…/confirmation`, then send the same again under the same Idempotency-Key. CANNOT_CONFIRM: only the office’s link is left. MUT-1851 (ADR-801). Since 1.658.0-mut1851."
       security:
         - session: []
         - deviceSession: []
@@ -120362,7 +120431,7 @@ paths:
       tags:
         - Document requests
       summary: Send the code that confirms a first answer
-      description: Makhzan emails a code to the address the office gave for this request; nobody can name another. Only when the person asks for it. After 429 the code sent before still works. MUT-1851 (ADR-801). Since 1.657.0-mut1851.
+      description: Makhzan emails a code to the address the office gave for this request; nobody can name another. Only when the person asks for it. After 429 the code sent before still works. MUT-1851 (ADR-801). Since 1.658.0-mut1851.
       security:
         - session: []
         - deviceSession: []
@@ -120409,7 +120478,7 @@ paths:
       tags:
         - Document requests
       summary: Confirm a first answer with the code
-      description: Then send the same answer again under its own Idempotency-Key. MTB3A keeps and logs the code nowhere. MUT-1851 (ADR-801). Since 1.657.0-mut1851.
+      description: Then send the same answer again under its own Idempotency-Key. MTB3A keeps and logs the code nowhere. MUT-1851 (ADR-801). Since 1.658.0-mut1851.
       security:
         - session: []
         - deviceSession: []

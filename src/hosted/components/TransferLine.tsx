@@ -3,7 +3,7 @@ import { useLanguage } from '../../lib/i18n/core';
 import type { HostedProfile, IssuedDocType, PaymentAccount } from '../api/client';
 import { usePaymentAccounts } from '../data/paymentAccountQueries';
 import { transferLineAsked, type TransferChoice } from '../data/transferLineRules';
-import { EMPTY_TRANSFER_FORM, OTHER_BANK, bankLabel, hasFullDetails, isPrinted, transferAccountsOf, type TransferForm } from '../data/transferRules';
+import { EMPTY_TRANSFER_FORM, OTHER_BANK, TYPED_BANK, bankLabel, hasFullDetails, isPrinted, transferAccountsOf, transferFormFor, type TransferForm } from '../data/transferRules';
 import { TransferDetailsFields } from './TransferDetailsFields';
 import { Unfold } from './Unfold';
 
@@ -45,8 +45,8 @@ export function TransferLine({ profile, docType, choice, onChoice, showErrors, d
     onChoice(next);
   };
   const pickPrinted = () => open({ kind: 'printed' });
-  const pickOther = (account: PaymentAccount) => open({ kind: 'other', accountId: account.id, form: { ...EMPTY_TRANSFER_FORM, bank: account.bankCode ?? OTHER_BANK, bankName: account.bankName ?? '', holder }, printNext: false });
-  const pickAdd = () => open({ kind: 'added', form: { ...EMPTY_TRANSFER_FORM, holder }, saveNext: !printed });
+  const pickOther = (account: PaymentAccount) => open({ kind: 'other', accountId: account.id, form: transferFormFor(profile, { ...EMPTY_TRANSFER_FORM, bank: account.bankCode ?? OTHER_BANK, bankName: account.bankName ?? '', holder }), printNext: false });
+  const pickAdd = () => open({ kind: 'added', form: transferFormFor(profile, { ...EMPTY_TRANSFER_FORM, holder }), saveNext: !printed });
   const patchForm = (patch: Partial<TransferForm>) => {
     if (choice.kind === 'other' || choice.kind === 'added') onChoice({ ...choice, form: { ...choice.form, ...patch } });
   };
@@ -64,7 +64,7 @@ export function TransferLine({ profile, docType, choice, onChoice, showErrors, d
         <>
           {bankLabel(account, language)}{' '}
           <bdi dir="ltr" className="hp-account-tail">
-            {choice.form.branch && choice.form.account ? `${choice.form.branch} · ${choice.form.account}` : `••${account.tail}`}
+            {choice.form.account && (choice.form.branch || choice.form.bank === TYPED_BANK) ? [choice.form.branch, choice.form.account].filter(Boolean).join(' · ') : `••${account.tail}`}
           </bdi>
           {!choice.printNext && <span className="hp-account-tag"> · {t('hosted.businessDetails.oneOff')}</span>}
         </>
@@ -175,7 +175,7 @@ function AccountText({ account }: { account: PaymentAccount }) {
     <>
       {bankLabel(account, language)}{' '}
       <bdi dir="ltr" className="hp-account-tail">
-        {hasFullDetails(account) ? `${account.branchCode ?? ''} · ${account.accountNumber}` : `••${account.tail}`}
+        {hasFullDetails(account) ? [account.branchCode, account.accountNumber].filter(Boolean).join(' · ') : `••${account.tail}`}
       </bdi>
     </>
   );

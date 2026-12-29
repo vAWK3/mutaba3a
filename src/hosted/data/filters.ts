@@ -724,6 +724,8 @@ export interface ProfileDrawerSearch {
   schedule?: string;
   /** MUT-1409: the business profile's Business details drawer (`?businessDetails=<profileId>`). */
   businessDetails?: string;
+  /** MUT-2420: a business's billing address drawer (`?billingAddress=<profileId>`). */
+  billingAddress?: string;
   /** MUT-964: the expense category editor: `1` the list, `new` the New category pane, a category id its Edit pane. */
   categories?: string;
   /** MUT-237: the account menu's Change password drawer. Named here, not a separate registry, because this is the
@@ -800,7 +802,7 @@ export interface ProfileDrawerSearch {
   /** MUT-2324: `?chase=<customerId>:<currency>`, the collections chase drawer. */
   chase?: string;
 }
-export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'create', 'find', 'found', 'issueDocument', 'addInvoices', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks', 'inquiry', 'request', 'chase'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'create', 'find', 'found', 'issueDocument', 'addInvoices', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'billingAddress', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks', 'inquiry', 'request', 'chase'] as const;
 
 /** MUT-1384: the server's support categories (server/src/support/priority.ts), for `?askCategory=`. */
 const SUPPORT_CATEGORY_KEYS = ['signin', 'money', 'tax_authority', 'security', 'how_to', 'billing', 'idea', 'other'] as const;
@@ -920,6 +922,7 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     editProfile: id(raw.editProfile),
     schedule: id(raw.schedule),
     businessDetails: id(raw.businessDetails),
+    billingAddress: id(raw.billingAddress),
     categories: categoriesPane(raw.categories),
     changePassword: flag(raw.changePassword),
     yourData: flag(raw.yourData),

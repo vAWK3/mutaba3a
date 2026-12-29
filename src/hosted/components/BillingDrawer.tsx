@@ -76,6 +76,7 @@ import { ChangeDoneBody, ChangePlanBody, ChangePlanFooter, ScheduledChangeLine }
 import { changeTargetsOf, useChangePlan, useScheduledToast } from '../data/planChangeQueries';
 import { billingProfilesOf, planMoveOf, type PlanMove } from '../data/planMove';
 import { useAccountDrawers } from '../shell/AccountDrawers';
+import { BillingAddresses } from './BillingAddressRow';
 import { BillingAddressFields, PlanRow } from './BillingPlanPicker';
 import { addressOf, draftOf, EMPTY_ADDRESS, plansOnOffer, priceLinesOf, savedAddressOf, useOfferLine, vatRateOf, type AddressDraft, type BillingPlan, type PlanName } from '../data/billingPlans';
 import { PriceLinesCard } from './PriceLinesCard';
@@ -622,6 +623,8 @@ function StatusView({
       )}
       {view.action === 'subscribe' && !view.openSoon && phase === null && view.panel.kind !== 'pilot' && !(view.panel.kind === 'pilotEnded' && view.panel.grace) && <PlanLines catalog={billing.catalog} offer={offer} language={language} />}
       {list.length > 0 && !onStarter && view.panel.kind !== 'pilot' && <ProfilesList profiles={list} />}
+      {/* MUT-2420 (wireframe 5): each business's billing address, and the account that pays. */}
+      {settled && <BillingAddresses />}
       {/* MUT-1724: the Accountant plan's line while it covers, or its offer to an approved accountant. */}
       {settled && <AccountantPlanBilling plan={(billing as { accountantPlan?: AccountantPlanBillingWire | null }).accountantPlan} returnPath={billingReturnPath(pathname)} />}
     </div>

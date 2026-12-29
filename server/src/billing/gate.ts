@@ -244,6 +244,9 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   // MUT-447: the Reports verdict reads across the person's profiles and leaves LOCKED ones out (personEntitlements).
   'GET /v1/summaries/verdict': 'person',
   'POST /v1/profiles': 'person',
+  // MUT-2420: confirming the billing details is the way out of read-only, so no state holds it back.
+  'GET /v1/profiles/:profileId/billing-details': 'open',
+  'PUT /v1/profiles/:profileId/billing-details': 'open',
   // A profile's own settings follow that profile.
   'PATCH /v1/profiles/:profileId': 'pathProfile',
   'GET /v1/profiles/:profileId/type-change': 'pathProfile',
@@ -289,22 +292,23 @@ export function profileGateRefuses(standing: Standing, method: string, endpoint:
  * The refusal (D2, D3): 402 SUBSCRIPTION_LAPSED, one code with the state in its details. `until` is the lock date
  * while a trial is read-only, else null. `profileId` is null when the person's standing refused (no one profile).
  */
-export function lapsedError(profileId: string | null, entitlement: Pick<Entitlement, 'state' | 'source' | 'until' | 'paused' | 'planLimit'>): ApiError {
+export function lapsedError(profileId: string | null, entitlement: Pick<Entitlement, 'state' | 'source' | 'until' | 'paused' | 'planLimit' | 'detailsDue'>): ApiError {
   if (entitlement.state !== 'READ_ONLY' && entitlement.state !== 'LOCKED') throw new Error(`No lapse to report for ${entitlement.state}`);
   const paused = entitlement.paused === true;
   // MUT-731 (ADR-284, eng review #21): read-only for Starter's business count, not a lapse: its own words and reason,
   // the same 402 so every client's read-only handling applies (old phone builds show their generic read-only message).
   const planLimit = entitlement.planLimit === true;
-  return new ApiError('SUBSCRIPTION_LAPSED', planLimit ? PLAN_LIMIT_READ_ONLY : lapsedMessage(entitlement.state, paused), {
+  return new ApiError('SUBSCRIPTION_LAPSED', entitlement.detailsDue ? DETAILS_DUE_READ_ONLY : planLimit ? PLAN_LIMIT_READ_ONLY : lapsedMessage(entitlement.state, paused), {
     profileId,
     state: entitlement.state,
     source: entitlement.source,
     until: entitlement.until?.toISOString() ?? null,
     paused,
-    ...(planLimit ? { reason: 'PLAN_LIMIT' } : {}),
+    ...(entitlement.detailsDue ? { reason: 'BILLING_DETAILS' } : planLimit ? { reason: 'PLAN_LIMIT' } : {}),
   });
 }
 
+const DETAILS_DUE_READ_ONLY = 'This business is read-only until its billing details are confirmed; reading and the records export still work';
 const PLAN_LIMIT_READ_ONLY = 'This business is read-only on Starter: choose which business stays active, or upgrade; reading and the records export still work';
 
 function lapsedMessage(state: 'READ_ONLY' | 'LOCKED', paused: boolean): string {

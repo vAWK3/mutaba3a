@@ -1,0 +1,176 @@
+{
+  "hosted": {
+    "priceList": {
+      "vat": "Tax",
+      "vatStandard": "Tax",
+      "vatExempt": "No tax"
+    },
+    "writeOff": {
+      "taxInvoiceIssued": "Invoice {number} issued"
+    },
+    "vendorPage": {
+      "taxId": "Tax number"
+    },
+    "client": {
+      "business": {
+        "taxId": "Tax number",
+        "idOrVat": "Tax number"
+      },
+      "documents": {
+        "choices": {
+          "TAX_INVOICE_FIRST": "Invoice first"
+        },
+        "due": {
+          "TAX_INVOICE_FIRST": "an invoice when an amount is owed, then a receipt for each payment.",
+          "ON_PAYMENT": "a receipt for each payment, partial ones included."
+        }
+      }
+    },
+    "expenses": {
+      "vat": {
+        "row": "Tax",
+        "none": "No tax recorded",
+        "summary": "Tax {rate}%",
+        "noVat": "No tax",
+        "vat": "Tax",
+        "remove": "Remove tax",
+        "errors": {
+          "rateRequired": "Enter the tax rate"
+        }
+      },
+      "move": {
+        "field": {
+          "vat": "Tax"
+        }
+      }
+    },
+    "income": {
+      "vatIncluded": "Tax included",
+      "vatPreview": "{net} + {vat} tax = {total}"
+    },
+    "nextStep": {
+      "taxInvoiceWaits": "The invoice waits in To issue"
+    },
+    "settleClient": {
+      "taxHeading": "With an invoice"
+    },
+    "profiles": {
+      "owedVatBefore": "Before tax",
+      "owedVatIncluded": "Tax included"
+    },
+    "booksCheck": {
+      "g": {
+        "writtenoff": "Written off with an invoice"
+      },
+      "cause": {
+        "R14": "Invoice {number}"
+      }
+    },
+    "receipts": {
+      "kind": {
+        "TAX_INVOICE": "Invoice"
+      },
+      "review": {
+        "vatRead": "The document shows tax of {amount}"
+      }
+    },
+    "invoicing": {
+      "entrySub": "Set up issuing invoices and receipts",
+      "intro": {
+        "whatBody": "Quotes, invoices, receipts and credit notes.",
+        "finalBody": "A document cannot be edited or deleted once issued. An invoice is corrected by issuing a credit note."
+      },
+      "details": {
+        "vatId": "Tax number"
+      },
+      "defaults": {
+        "pricesIncludeVat": "Prices include tax"
+      },
+      "design": {
+        "sample": {
+          "inv": "Invoice"
+        }
+      },
+      "docTypes": {
+        "TAX_INVOICE": "Invoice"
+      },
+      "progress": "{done} of 4 complete",
+      "stepOf": "Step {n} of 4"
+    },
+    "issue": {
+      "types": {
+        "TAX_INVOICE": "Invoice"
+      },
+      "pricesIncludeVat": "Prices include tax",
+      "linePriceIncludesVat": "This price includes tax",
+      "lineExempt": "No tax on this line",
+      "net": "Total before tax",
+      "vat": "Tax {rate}%",
+      "refusals": {
+        "EXCEEDS_OUTSTANDING": "The receipt is more than the invoice still owes.",
+        "RECEIPT_ALREADY_DOCUMENTED": "An invoice already covers this receipt.",
+        "DATE_BEFORE_ORIGINAL": "A credit note can't be dated before its invoice.",
+        "VAT_ID": "Check the tax number.",
+        "RECEIPT_PAYS_INVOICE": "This receipt already pays an invoice."
+      },
+      "offer": {
+        "TAX_INVOICE": "Issue an invoice"
+      },
+      "ask": {
+        "hint": {
+          "TAX_INVOICE_FIRST": "An invoice when an amount is owed, then a receipt for each payment.",
+          "ON_PAYMENT": "A receipt for each payment."
+        }
+      }
+    },
+    "documentsDue": {
+      "kinds": {
+        "TAX_INVOICE": "Invoice"
+      },
+      "creditNoteFirst": "This entry has an invoice. Issue a credit note first, then mark it not for invoice."
+    },
+    "ledger": {
+      "due": {
+        "TAX_INVOICE": "Invoice due"
+      }
+    },
+    "bills": {
+      "detail": {
+        "vat": "Tax"
+      }
+    },
+    "conv": {
+      "files": {
+        "kind": {
+          "invoice": "Invoice"
+        }
+      }
+    },
+    "invoices": {
+      "columns": {
+        "vat": "Tax"
+      },
+      "docType": {
+        "TAX_INVOICE": "Invoice"
+      },
+      "daily": {
+        "rate": "Tax {rate}%"
+      },
+      "review": {
+        "net": "Before tax",
+        "vat": "Tax",
+        "rate": "Tax rate (%)"
+      },
+      "refusal": {
+        "AMOUNTS_DONT_ADD_UP": "Before tax plus tax must equal the total.",
+        "RATE_UNCONFIRMED": "Confirm the tax rate.",
+        "MIXED_VAT_RATES": "Approve each tax rate as its own total."
+      }
+    },
+    "review": {
+      "kind": {
+        "TAX_INVOICE": "Invoice"
+      }
+    }
+  }
+}
