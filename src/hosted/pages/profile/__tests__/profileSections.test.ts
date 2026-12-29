@@ -13,9 +13,15 @@ function profile(patch: Partial<HostedProfile> = {}): HostedProfile {
 }
 
 const open: ProfileSectionGates = { writable: true, invoicing: true };
-const rows = (p: HostedProfile, gates = open, m = me()) => profilePageRows(m, p, gates).map((row) => (row.kind === 'section' ? row.id : 'firm'));
+const rows = (p: HostedProfile, gates = open, m = me()) => profilePageRows(m, p, gates).map((row) => (row.kind === 'section' ? row.id : row.kind === 'team' ? 'firm' : row.kind));
 
 describe('profilePageRows (MUT-1657, ux §1.2)', () => {
+  it('MUT-2706: the bill is last, only where the server says this person can open it', () => {
+    expect(rows(profile({ barmajiyatBill: true })).slice(-2)).toEqual(['firm', 'bill']);
+    expect(rows(profile())).not.toContain('bill');
+    expect(rows(profile({ type: 'PERSONAL', barmajiyatBill: true }))).not.toContain('bill');
+  });
+
   it('a business owner sees every section that applies; the tax details are in Details and the owners on Team (MUT-2617)', () => {
     expect(rows(profile())).toEqual(['details', 'accountant', 'invoicing', 'employees', 'categories', 'accounts', 'firm']);
     expect(showsTaxDetails(me(), profile())).toBe(true);

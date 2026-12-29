@@ -31,6 +31,7 @@ import { mattersViews } from '../matters/view.js';
 import { SUPPORTED_CURRENCIES } from '../money.js';
 import type { LedgerStore, Organization, OwnerInviteRecord, ProfileOwnerEntry, SecurityAlertRecord, UserRecord } from '../repositories/ports.js';
 import { ownerInviteStateOf } from '../co-owner-invites.js';
+import { billPagesOf } from '../identity/bill-page.js';
 import { canHidePersonal, effectiveDefaultProfileId, isVisibleProfile } from '../profile-visibility.js';
 import { ApiError } from '../errors.js';
 import { memberProfilesOf } from '../personal-profile.js';
@@ -722,6 +723,16 @@ export async function withIdentity(c: Context<AppEnv>, store: LedgerStore, user:
   return { ...me, user: { ...me.user, ...(passkeyPrompt && suppressed ? { passkeyPrompt: { ...passkeyPrompt, due: false } } : {}), identity: { passkeys, passkeyDoor } } } as MeBody;
 }
 
+/** MUT-2706: marks the profiles whose bill the person can open (identity/bill-page.ts). */
+async function withBillPages(store: LedgerStore, userId: string, me: MeBody): Promise<MeBody> {
+  const mine = me.profiles.filter((p) => !p.isPersonalDefault && (p.owned || p.role === 'OWNER')).map((p) => p.id);
+  if (mine.length === 0) return me;
+  const open = await billPagesOf(store, userId, await store.organizations.getByIds(mine));
+  // Assigned in place: a spread over Me's inferred profile type runs the type check out of memory.
+  for (const p of me.profiles) if (open.has(p.id)) Object.assign(p, { barmajiyatBill: true });
+  return me;
+}
+
 /**
  * BAR-69: with the Team profile list on (`teamProfiles`), a person linked to Identity gets the server-merged list:
  * TEAM businesses they were removed from leave `profiles`, and TEAM businesses without an MTB3A role come as `teamNoAccess`.
@@ -731,7 +742,9 @@ export async function buildMeFor(c: Context<AppEnv>, store: LedgerStore, user: U
   const base = await buildMeBase(c, store, user, terms, billingAt);
   const view = c.get('teamProfiles');
   const me = view ? applyTeamDecision(base, await view.decide(user.id, base.profiles.filter((p) => p.type === 'BUSINESS').map((p) => p.id))) : base;
-  const withId = await withIdentity(c, store, user, me);
+  const identified = await withIdentity(c, store, user, me);
+  // MUT-2706: never for a delegated token, which shows nothing of the person's own.
+  const withId = c.get('identity')?.via ? identified : await withBillPages(store, user.id, identified);
   // MUT-2258: the reviewer's open count, only while the review desk is on for him.
   const reviewer = await reviewerOfMe(c, store, user.id);
   return reviewer ? { ...withId, reviewer } : withId;

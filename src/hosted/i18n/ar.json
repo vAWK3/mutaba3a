@@ -914,6 +914,7 @@
       "nameManagedInMalafat": "الاسم والعملة يُداران في Malafat.",
       "noAccess": "لا يمكنك فتح هذه الصفحة",
       "sections": {
+        "bill": "فاتورة Barmajiyat",
         "details": "التفاصيل",
         "business": "تفاصيل المصلحة",
         "papers": "أوراق المصلحة",

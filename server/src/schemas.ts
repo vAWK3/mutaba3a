@@ -1769,6 +1769,8 @@ export const HostedProfileSchema = z
     address: z.object({ line1: z.string(), city: z.string(), postalCode: z.string().nullable(), country: z.string() }).nullable(),
     /** The profile's issuer logo is set (MUT-646, invoicing setup); fetch it with GET /v1/issuer/logo. Additive since 1.146.0. */
     hasLogo: z.boolean(),
+    /** MUT-2706: present where you can open this business's bill on business.brmajiyat.com: you are its owner, your Barmajiyat account is linked and the business has a Barmajiyat organization. Only on GET /v1/me and the sign-in answers. Additive since 1.649.0-mut2706. */
+    barmajiyatBill: z.literal(true).optional(),
     /**
      * MUT-1296 (ADR-457): the business issues its invoices in another system (POS/ERP). Always false off a BUSINESS
      * profile. While true, documents due is empty (no To issue) and clients hide the Issue offers and actions; issuing

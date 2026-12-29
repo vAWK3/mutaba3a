@@ -818,6 +818,7 @@
       "nameManagedInMalafat": "Name and currency are managed in Malafat.",
       "noAccess": "You can't open this page",
       "sections": {
+        "bill": "Barmajiyat bill",
         "details": "Details",
         "business": "Business details",
         "papers": "Business papers",

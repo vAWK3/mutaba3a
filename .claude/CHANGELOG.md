@@ -1,3 +1,8 @@
+## 2026-12-29 - A business's bill, linked from the portal (MUT-2706)
+- Why: a business's Barmajiyat bill is on business.brmajiyat.com and MTB3A had no way to it.
+- Changed: `/v1/me` marks a business with `barmajiyatBill` for its owner who has a linked Barmajiyat account and a Barmajiyat team (API 1.649.0-mut2706). The portal shows one link, on the Business page and the profile's settings. Event `barmajiyat_bill_opened` (contract 2.305.0). The phone is left out until Basel decides on store rules.
+- Files: server/src/{identity/bill-page,routes/me,schemas,auth/store-guard}.ts, src/hosted/pages/{business,profile}, i18n, docs/{analytics/events.json,surface-parity.md}.
+
 ## 2026-12-28 - Terraform can switch on the business setup page (MUT-2505)
 - Why: `BUSINESS_SETUP` and its token had no Terraform variable, so production had no proper way to turn them on.
 - Changed: `business_setup` (default false) sets `BUSINESS_SETUP` and mounts `SETUP_SERVICE_TOKEN` from an existing secret (`setup_service_token_secret`). A plan refuses it without the secret or `identity_project_id`. Nothing applied.
