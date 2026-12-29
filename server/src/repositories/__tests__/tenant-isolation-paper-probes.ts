@@ -75,6 +75,7 @@ read('directory.listEvents', ({ s, org }) => s.directory.listEvents(org, { after
 
 // Tax identity, VAT periods
 read('billingDetails.get', ({ s, org }) => s.billingDetails.get(org));
+read('billingDetails.owing', ({ s, org }) => s.billingDetails.owing([org]));
 write('billingDetails.save', ({ s, org, user }) => s.billingDetails.save({ organizationId: org, details: { legalName: 'Changed', addressLine1: 'x', city: 'x', postalCode: null, country: 'IL', taxNumber: null }, expectedVersion: 1, userId: user, at: at(20) }));
 read('taxIdentities.get', ({ s, org }) => s.taxIdentities.get(org));
 read('taxIdentities.listOf', ({ s, org }) => s.taxIdentities.listOf([org]));

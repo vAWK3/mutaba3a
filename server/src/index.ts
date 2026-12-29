@@ -12,6 +12,7 @@ import { profileIdVault } from './pii/sealed-id.js';
 import { TwoFactorKeys, TWO_FACTOR_POLICY } from './auth/two-factor.js';
 import { assertPacksFor, HttpTaxAuthorityClient, RegistryLookup, TokenBox } from './jurisdictions/index.js';
 import { AGENT_PERSON_REQUESTS_PER_MINUTE, AGENT_REQUESTS_PER_MINUTE, createApp } from './app.js';
+import { CORE_LIVE } from './issuing/jurisdictions.js';
 import { documentSignerFrom, signerStatus } from './issuing/pdf/sign/index.js';
 import { loadConfig, readOidcAudience, registrationNumberWarning, twoFactorSealKeys } from './config.js';
 import { FcmPushSender, parseServiceAccount } from './push/fcm-sender.js';
@@ -123,7 +124,7 @@ const serverEvents = posthogEnabled && posthogKey ? posthogServerEvents({ key: p
 // MUT-731 (ADR-284): STARTER_PLAN is the store's, so every entitlement reader (routes and jobs) resolves the same way.
 // MUT-1102 (ADR-388): PILOT_END likewise, so the pilot grace resolves the same in every reader.
 // MUT-1282 (epic MUT-1277): with GENERAL_LEDGER on, every money write posts to the profile's books; off, the store is as before.
-const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, pilotEnd: config.PILOT_END, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, billingEngine: config.BILLING_ENGINE, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values'), ...(config.GENERAL_LEDGER ? { posting: prismaPosting, postWrites: { onPosted: (_organizationId, result) => reportPosted(result, serverEvents, logger) } } : {}) });
+const store = PrismaLedgerStore.connect(config.DATABASE_URL, { billingDetailsDue: config.BILLING_DETAILS_DUE, starterPlan: config.STARTER_PLAN, pilotEnd: config.PILOT_END, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, billingEngine: config.BILLING_ENGINE, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values'), ...(config.GENERAL_LEDGER ? { posting: prismaPosting, postWrites: { onPosted: (_organizationId, result) => reportPosted(result, serverEvents, logger) } } : {}) });
 // MUT-872 (ADR-550): every budget below is counted in Upstash when it is configured (always, on production and staging),
 // so the limits hold across Cloud Run instances; it is installed before the first limiter is built.
 /** BAR-46: this server's client of the Team service; null while no Team switch has given it an address and a key. */
@@ -674,7 +675,8 @@ const app = createApp({
   invoicingForAll: config.INVOICING_FOR_ALL,
   agentAccessForAll: config.AGENT_ACCESS_FOR_ALL,
   malafatFirmIssuing: config.MALAFAT_FIRM_ISSUING,
-  invoicingJurisdictions: config.INVOICING_JURISDICTIONS,
+  // MUT-2419 (ADR-785): off until the portal's screens (MUT-2420) are out.
+  invoicingJurisdictions: [...config.INVOICING_JURISDICTIONS, ...(config.CORE_INVOICING ? [CORE_LIVE] : [])],
   // MUT-702 Part B: the plans on sale; a limit refusal offers the upgrade only while they are.
   planSales: config.PLAN_CHECKOUT,
   planCheckout: config.PLAN_CHECKOUT,

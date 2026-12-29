@@ -6,6 +6,7 @@ import type { BrandPackRecord, BusinessBrandRecord, IssuerDetailsRecord, Issuing
 import type { TaxIdentityRecord } from '../tax-identity/records.js';
 import { defaultBusinessBrand } from './defaults.js';
 import { PAGE_LAYOUT_BOUNDS } from './page-layout.js';
+import { rulesOf, type CountryRules } from '../jurisdictions/index.js';
 
 /**
  * MUT-1883 (ADR-542): one business profile, read as one record. What already lives elsewhere is read from there and never
@@ -68,6 +69,7 @@ export interface BusinessBrandSources {
   brand: BusinessBrandRecord | null;
   pack: BrandPackRecord | null;
   oneIdentity: boolean;
+  rules: Pick<CountryRules, 'taxIdentity'>;
 }
 
 /** The union record GET /v1/business-brand answers. */
@@ -75,7 +77,7 @@ export function businessBrandView(sources: BusinessBrandSources) {
   const { organization, issuer, setup, identity, pack } = sources;
   const brand = sources.brand ?? defaultBusinessBrand(organization.id, issuer?.defaultLanguage ?? null);
   const printed = issuer && pack ? brandedIssuer(issuer, pack, issuer.defaultLanguage, sources.oneIdentity) : issuer;
-  const block = identityBlockOf(identity, organization, issuer);
+  const block = identityBlockOf(identity, organization, sources.rules);
   const address = block.address ?? (filled(issuer?.address) && filled(issuer?.city) ? { line1: issuer!.address!, city: issuer!.city! } : null);
   const contacts = { phone: printed?.phone ?? null, email: printed?.email ?? null, website: printed?.website ?? null };
   const images = { logo: !!setup?.logoId, signature: !!setup?.signatureId, stamp: !!setup?.stampId };
@@ -119,12 +121,13 @@ export function businessBrandView(sources: BusinessBrandSources) {
  * Business details only through its own client route) reads the identity from the issuer copy.
  */
 export async function readBusinessBrand(store: Pick<LedgerStore, 'issuing' | 'taxIdentities' | 'businessBrand' | 'brandPacks'>, organization: Organization, oneIdentity: boolean, withIdentity = true) {
-  const [issuer, setup, identity, brand, pack] = await Promise.all([
+  const [issuer, setup, identity, brand, pack, rules] = await Promise.all([
     store.issuing.getIssuer(organization.id),
     store.issuing.getSetup(organization.id),
     withIdentity ? store.taxIdentities.get(organization.id) : null,
     store.businessBrand.get(organization.id),
     store.brandPacks.get(organization.id),
+    rulesOf(store, organization.id),
   ]);
-  return businessBrandView({ organization, issuer, setup, identity, brand, pack, oneIdentity });
+  return businessBrandView({ rules, organization, issuer, setup, identity, brand, pack, oneIdentity });
 }

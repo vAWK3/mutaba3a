@@ -4,7 +4,8 @@ import { israeliBankByCode } from '../../banking/israeli-banks.js';
 import { roundHalfUpDiv } from '../../vat.js';
 import { HOME_COUNTRY } from '../export.js';
 import { CANCELLED_MARK, DELIVERY_NOTE_NOTICE, DOCUMENT_LANGUAGES, docTypeTitle, documentNumberLabel, EXPIRED_MARK, LEGACY_PAYMENT_REQUEST_NOTICE, packBefore, PAYMENT_REQUEST_NOTICE, TITLES_RENAMED_IN_PACK, type DocumentLanguage } from '../labels.js';
-import { PDF_LABELS, type PdfLabels } from './labels.js';
+import { issuedUnderCore } from '../../jurisdictions/core.js';
+import { coreLabels, PDF_LABELS, type PdfLabels } from './labels.js';
 import { accentOf, type AccentKey } from '../types.js';
 import { changeMinorOf, linesOfDocument } from '../payment-lines.js';
 import { iqrTextOf, type IqrFacts } from '../iqr.js';
@@ -47,6 +48,8 @@ export interface PdfLine {
   unitPrice: string;
   amount: string;
   exempt: boolean;
+  /** MUT-2419: the line's own tax and rate, on a document with several rates the business set. */
+  tax?: string;
   /** MUT-2143: a delivery-note line's unit as typed (empty when none); '' on every other line. */
   unit: string;
 }
@@ -243,7 +246,9 @@ export function snapshotPageLayout(raw: unknown): BrandPageLayout | null {
 
 export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: PdfRenderOptions): PdfViewModel {
   const language: DocumentLanguage = (DOCUMENT_LANGUAGES as readonly string[]).includes(doc.language) ? (doc.language as DocumentLanguage) : 'he';
-  const l = PDF_LABELS[language];
+  const core = issuedUnderCore(doc.jurisdictionPackVersion);
+  const taxName = core ? str(doc.issuer['taxName']) : null;
+  const l = core ? coreLabels(language, taxName ?? '') : PDF_LABELS[language];
   const money = (minor: bigint) => formatMoney(minor, language, doc.currency);
   const exponent = exponentOf(doc.currency);
   const foreign = doc.baseCurrency != null && doc.currency !== doc.baseCurrency;
@@ -253,9 +258,10 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   // MUT-1177: a walk-in buyer with no name is printed as the walk-in.
   const customerName = str(customer['name']) ?? (customer['walkIn'] === true ? l.walkIn : null);
   // MUT-1853 (Q5): a business abroad's number is printed after its country code ("DE 123456789").
+  const homeCountry = str(issuer['country']) ?? HOME_COUNTRY;
   const customerTaxId = str(customer['taxId']);
   const customerCountry = str(customer['country']);
-  const customerTax = customerTaxId && customerCountry && customerCountry !== HOME_COUNTRY ? `${customerCountry} ${customerTaxId}` : customerTaxId;
+  const customerTax = customerTaxId && customerCountry && customerCountry !== homeCountry ? `${customerCountry} ${customerTaxId}` : customerTaxId;
   const meta: LabelValue[] = [{ label: l.date, value: formatDate(doc.documentDate) }];
   // MUT-1607: a document fact, printed with or without BUSINESS_DETAILS.
   if (doc.dueDate && (doc.docType === 'TAX_INVOICE' || doc.docType === 'PAYMENT_REQUEST')) meta.push({ label: l.due, value: formatDate(doc.dueDate) });
@@ -282,7 +288,8 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     const discount = allInclusive ? subtotal - doc.grossMinor : doc.discountMinor;
     totals.push({ label: l.subtotal, value: money(subtotal) }, { label: l.discount, value: money(-discount) });
   }
-  if (doc.vatRateBasisPoints > 0) {
+  if (core) totals.push(...ownTaxRows(doc, taxName, l, money));
+  else if (doc.vatRateBasisPoints > 0) {
     // Review fix 4: with VAT-exempt lines, the exempt and the taxable amounts are shown apart.
     const exemptNet = doc.lines.filter((line) => line.vatRateBasisPoints === 0).reduce((sum, line) => sum + line.netMinor, 0n);
     if (exemptNet > 0n) totals.push({ label: l.taxable, value: money(doc.netMinor - exemptNet) }, { label: l.exempt, value: money(exemptNet) });
@@ -309,6 +316,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     ...(withheld > 0n ? [{ label: l.withholding.withheld(percentText(doc.withholdingRateBp)), value: money(withheld) }, { label: l.withholding.net, value: money(doc.grossMinor - withheld) }] : []),
     ...paymentRows(doc, l, money),
   ];
+  const ownRates = taxName ? ratesOfLines(doc) : [];
   return {
     language,
     rtl: language !== 'en',
@@ -317,7 +325,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     accent: accentOf(issuer['accent'], doc.ink, doc.style),
     pageLayout: snapshotPageLayout(issuer['pageLayout']),
     title: docTypeTitle(language, doc.docType, doc.jurisdictionPackVersion),
-    legalTitle: language === 'he' ? null : docTypeTitle('he', doc.docType, doc.jurisdictionPackVersion),
+    legalTitle: language === 'he' || core ? null : docTypeTitle('he', doc.docType, doc.jurisdictionPackVersion),
     number: documentNumberLabel(doc.docType, doc.number),
     notice,
     mark: options.mark === 'ORIGINAL' ? l.original : options.mark === 'COPY' ? l.copy : l.draft,
@@ -330,7 +338,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
       address: [str(issuer['address']), str(issuer['city'])].filter(Boolean).join(', ') || null,
       contact: [str(issuer['phone']), str(issuer['email']), str(issuer['website'])].filter((v): v is string => v !== null),
     },
-    customer: customerName ? { name: customerName, attn: str(customer['contactName']) ? `${l.attn}: ${str(customer['contactName'])}` : null, idLine: customerTax ? `${l.customerId} ${customerTax}` : null, address: customerAddress(customer, str(issuer['country']) ?? 'IL', language) } : null,
+    customer: customerName ? { name: customerName, attn: str(customer['contactName']) ? `${l.attn}: ${str(customer['contactName'])}` : null, idLine: customerTax ? `${l.customerId} ${customerTax}` : null, address: customerAddress(customer, homeCountry, language) } : null,
     meta,
     lines: doc.lines.map((line) => ({
       index: String(line.index),
@@ -340,6 +348,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
       // The line as typed: quantity × price less its own discount, in its own terms (VAT included or not).
       amount: formatAmount(typed[line.index - 1] ?? 0n, exponent),
       exempt: line.vatRateBasisPoints === 0 && doc.vatRateBasisPoints > 0,
+      ...(ownRates.length > 1 ? { tax: l.vat(percent(line.vatRateBasisPoints)) } : {}),
       unit: line.unit ?? '',
     })),
     totals: delivery && !delivery.pricesShown ? [] : totals,
@@ -354,6 +363,16 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     footer: l.footer,
     iqr: iqrTextOf(doc, options.iqr),
   };
+}
+
+/** The rates on a document's lines, highest first. */
+const ratesOfLines = (doc: IssuedDocumentRecord): number[] => [...new Set(doc.lines.map((line) => line.vatRateBasisPoints))].sort((a, b) => b - a);
+
+/** MUT-2419 (ADR-785): the tax the business set, one row per rate, 0 included; nothing when it charges none or the type carries none. */
+function ownTaxRows(doc: IssuedDocumentRecord, taxName: string | null, l: PdfLabels, money: (minor: bigint) => string): LabelValue[] {
+  if (!taxName || doc.docType === 'RECEIPT') return [];
+  const taxAt = (rate: number) => doc.lines.reduce((sum, line) => (line.vatRateBasisPoints === rate ? sum + line.vatMinor : sum), 0n);
+  return [{ label: l.net, value: money(doc.netMinor) }, ...ratesOfLines(doc).map((rate) => ({ label: l.vat(percent(rate)), value: money(taxAt(rate)) }))];
 }
 
 /**

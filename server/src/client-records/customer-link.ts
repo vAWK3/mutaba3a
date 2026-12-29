@@ -1,4 +1,4 @@
-import { defaultPack } from '../jurisdictions/index.js';
+import { rulesOf, type CountryRules } from '../jurisdictions/index.js';
 import type { Logger } from '../logger.js';
 import type { SealedIdVault } from '../pii/sealed-id.js';
 import type { CustomerRecord, LedgerStore } from '../repositories/ports.js';
@@ -37,18 +37,19 @@ export interface ClientLinker {
 }
 
 /** The registration numbers to look for, normalised as customer tax IDs are stored; the ID number last. */
-function numbersOf(linker: ClientLinker, identity: TaxIdentityRecord | null): string[] {
+function numbersOf(linker: ClientLinker, identity: TaxIdentityRecord | null, rules: Pick<CountryRules, 'taxId'>): string[] {
   if (!identity) return [];
   const id = linker.vault.open(identity.idNumberSealed);
   const raw = [identity.companyNumber, identity.vatFileNumber, id?.type === 'IL_ID' ? id.value : null];
-  const normalised = raw.flatMap((n) => (n ? [defaultPack().taxId.normalize(n)] : [])).filter((n): n is string => Boolean(n));
+  const normalised = raw.flatMap((n) => (n ? [rules.taxId.normalize(n)] : [])).filter((n): n is string => Boolean(n));
   return [...new Set(normalised)];
 }
 
 /** The office customer this client matches, by number then by name, leaving out customers billed for another client. */
 async function matchCustomer(linker: ClientLinker, officeId: string, clientId: string, identity: TaxIdentityRecord | null, name: string): Promise<CustomerRecord | null> {
   const { store } = linker;
-  const candidates: Array<() => Promise<CustomerRecord | null>> = [...numbersOf(linker, identity).map((n) => () => store.customers.findByTaxId(officeId, n)), () => store.customers.findByName(officeId, name)];
+  const rules = await rulesOf(store, officeId);
+  const candidates: Array<() => Promise<CustomerRecord | null>> = [...numbersOf(linker, identity, rules).map((n) => () => store.customers.findByTaxId(officeId, n)), () => store.customers.findByName(officeId, name)];
   for (const find of candidates) {
     const customer = await find();
     if (!customer) continue;
@@ -65,7 +66,7 @@ function billingNameOf(identity: TaxIdentityRecord | null, profileName: string):
 
 async function createCustomer(linker: ClientLinker, officeId: string, identity: TaxIdentityRecord | null, name: string, actorId: string, at: Date, requestId: string | null): Promise<CustomerRecord> {
   const number = identity?.companyNumber ?? identity?.vatFileNumber ?? null;
-  const taxId = number ? defaultPack().taxId.normalize(number) : null;
+  const taxId = number ? (await rulesOf(linker.store, officeId)).taxId.normalize(number) : null;
   const customer = await linker.store.customers.create({ organizationId: officeId, name, email: null, phone: null, notes: null, taxId, kind: 'BUSINESS', contactName: null }, at);
   await linker.store.audit.append({ organizationId: officeId, actorType: 'USER', actorId, action: 'customer.created', entityType: 'customer', entityId: customer.id, metadata: { via: 'client_link' }, requestId });
   return customer;

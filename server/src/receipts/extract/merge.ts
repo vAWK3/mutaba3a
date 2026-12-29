@@ -1,4 +1,4 @@
-import { defaultPack } from '../../jurisdictions/index.js';
+import { packFor, type CountryRules } from '../../jurisdictions/index.js';
 import type { ReceiptSuggestion } from '../../repositories/ports.js';
 
 /** The fields every receipt is read for: a suggestion holding all of them is complete (`isCompleteSuggestion`). */
@@ -53,6 +53,9 @@ export function fillAbsent(stored: ReceiptSuggestion | null, incoming: ReceiptSu
   return { merged: merged as unknown as ReceiptSuggestion, added };
 }
 
+/** Whether to read again asks what the paper prints, not who holds it: an Israeli tax invoice carries the number whoever received it. */
+const ISRAELI_INVOICE = packFor('IL');
+
 /**
  * MUT-441: a suggestion that already carries every field leaves the server nothing to read for. MUT-557 (D3): nor
  * does it while it reads as an ILS tax invoice at or above the allocation threshold without a number: the server
@@ -60,13 +63,13 @@ export function fillAbsent(stored: ReceiptSuggestion | null, incoming: ReceiptSu
  */
 export function isCompleteSuggestion(suggestion: ReceiptSuggestion | null | undefined): boolean {
   if (!suggestion || !SUGGESTION_FIELDS.every((field) => suggestion[field] !== undefined)) return false;
-  return suggestion.allocationNumber !== undefined || !expectsAllocationNumber(suggestion);
+  return suggestion.allocationNumber !== undefined || !expectsAllocationNumber(suggestion, ISRAELI_INVOICE);
 }
 
 /** MUT-557: what the suggestion read is an ILS invoice with VAT whose net (total − VAT) is at or above the threshold on its date. */
-export function expectsAllocationNumber(suggestion: ReceiptSuggestion): boolean {
+export function expectsAllocationNumber(suggestion: ReceiptSuggestion, rules: Pick<CountryRules, 'expense'>): boolean {
   const { currency, date, totalMinor, vatMinor } = suggestion;
   if (!currency || !date || !totalMinor || !vatMinor) return false;
   const vat = BigInt(vatMinor.value);
-  return defaultPack().expense.aboveAllocationThreshold({ currency: currency.value, occurredOn: date.value, netMinor: BigInt(totalMinor.value) - vat, vatMinor: vat });
+  return rules.expense.aboveAllocationThreshold({ currency: currency.value, occurredOn: date.value, netMinor: BigInt(totalMinor.value) - vat, vatMinor: vat });
 }

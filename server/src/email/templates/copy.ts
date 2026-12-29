@@ -1,5 +1,5 @@
 import { inquiryRecord, reasonLabel, shortDate } from '../../support/inquiry-words.js';
-import { DOC_TYPE_TITLES } from '../../issuing/labels.js';
+import { docTypeName } from '../../issuing/labels.js';
 import type { IssuedDocType } from '../../issuing/types.js';
 import type { UserLocale } from '../../repositories/ports.js';
 import { categoryOptOut } from './opt-out.js';
@@ -2555,27 +2555,27 @@ const documentInquiry: Copy<'document-inquiry'> = {
  * for the copy pass (docs/i18n/arabic-copy.md). The subject names the document and the business, never an amount. A
  * transactional mail to a customer: no opt-out line.
  */
-const documentTitleOf = (lang: UserLocale, docType: IssuedDocType, documentNumber: string) => `${DOC_TYPE_TITLES[lang][docType]} ${documentNumber}`;
+const documentTitleOf = (lang: UserLocale, docType: IssuedDocType, documentNumber: string, rulesVersion?: string) => `${docTypeName(lang, docType, rulesVersion)} ${documentNumber}`;
 const issuedDocument: Copy<'issued-document'> = {
-  ar: ({ businessName, docType, documentNumber, link, validDays }) => ({
-    subject: `${documentTitleOf('ar', docType, documentNumber)} · ${businessName}`,
-    preheader: documentTitleOf('ar', docType, documentNumber),
+  ar: ({ businessName, docType, documentNumber, link, validDays, rulesVersion }) => ({
+    subject: `${documentTitleOf('ar', docType, documentNumber, rulesVersion)} · ${businessName}`,
+    preheader: documentTitleOf('ar', docType, documentNumber, rulesVersion),
     headline: `${businessName} أرسل لك مستندًا`,
-    intro: [[documentTitleOf('ar', docType, documentNumber)], [`الرابط صالح لمدة ${validDays} يومًا.`]],
+    intro: [[documentTitleOf('ar', docType, documentNumber, rulesVersion)], [`الرابط صالح لمدة ${validDays} يومًا.`]],
     action: { label: 'فتح المستند', href: link },
   }),
-  en: ({ businessName, docType, documentNumber, link, validDays }) => ({
-    subject: `${documentTitleOf('en', docType, documentNumber)} · ${businessName}`,
-    preheader: documentTitleOf('en', docType, documentNumber),
+  en: ({ businessName, docType, documentNumber, link, validDays, rulesVersion }) => ({
+    subject: `${documentTitleOf('en', docType, documentNumber, rulesVersion)} · ${businessName}`,
+    preheader: documentTitleOf('en', docType, documentNumber, rulesVersion),
     headline: `${businessName} sent you a document`,
-    intro: [[documentTitleOf('en', docType, documentNumber)], [`The link works for ${validDays} days.`]],
+    intro: [[documentTitleOf('en', docType, documentNumber, rulesVersion)], [`The link works for ${validDays} days.`]],
     action: { label: 'Open the document', href: link },
   }),
-  he: ({ businessName, docType, documentNumber, link, validDays }) => ({
-    subject: `${documentTitleOf('he', docType, documentNumber)} · ${businessName}`,
-    preheader: documentTitleOf('he', docType, documentNumber),
+  he: ({ businessName, docType, documentNumber, link, validDays, rulesVersion }) => ({
+    subject: `${documentTitleOf('he', docType, documentNumber, rulesVersion)} · ${businessName}`,
+    preheader: documentTitleOf('he', docType, documentNumber, rulesVersion),
     headline: `${businessName} שלח לך מסמך`,
-    intro: [[documentTitleOf('he', docType, documentNumber)], [`הקישור תקף ל־${validDays} ימים.`]],
+    intro: [[documentTitleOf('he', docType, documentNumber, rulesVersion)], [`הקישור תקף ל־${validDays} ימים.`]],
     action: { label: 'פתיחת המסמך', href: link },
   }),
 };

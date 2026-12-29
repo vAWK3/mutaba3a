@@ -2,11 +2,10 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
 import { ACCOUNTANT_PLAN_OFF, type AccountantPlanConfig } from '../billing/accountant-plan.js';
-import { defaultPack } from '../jurisdictions/index.js';
 import { ApiError } from '../errors.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
-import type { NumberingRanges } from '../client-records/numbering.js';
+import { CLIENT_NUMBERING_DEFAULTS, type NumberingRanges } from '../client-records/numbering.js';
 import { ClientNumberingSchema, ClientNumberProposalSchema, ClientRecordSchema, UpdateClientNumberingRequestSchema, UpdateClientRecordRequestSchema } from '../client-records/schemas.js';
 import { clientDoor, deskOfGrant, deskOfPerson, fieldsOf, proposeNumber, rangesOf, saveRanges, saveRecord } from '../client-records/service.js';
 
@@ -51,7 +50,7 @@ export function clientRecordRoutes(options: { store: LedgerStore; baseStore: Led
   const plan = options.accountantPlan ?? ACCOUNTANT_PLAN_OFF;
   const app = new OpenAPIHono<AppEnv>();
   const tags = ['Client records'];
-  const numbering = (ranges: NumberingRanges, saved: boolean) => ({ ranges, saved, defaults: defaultPack().clientNumbering.defaults });
+  const numbering = (ranges: NumberingRanges, saved: boolean) => ({ ranges, saved, defaults: CLIENT_NUMBERING_DEFAULTS });
 
   app.openapi(
     createRoute({

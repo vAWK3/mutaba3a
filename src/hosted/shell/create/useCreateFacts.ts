@@ -31,6 +31,7 @@ export function useCreateFacts(profile: HostedProfile): CreateFacts {
     kind,
     records,
     writable,
+    clearance: quick.clearance,
     issues: quick.issues,
     quotes: quotesOn(me.user.features) && quoteIssuable(rules, dealer),
     deliveryNotes: issuableTypesOf(rules, dealer).includes('DELIVERY_NOTE'),

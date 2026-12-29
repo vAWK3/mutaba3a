@@ -22,29 +22,24 @@ export const IL_IMPORT_ALLOWLIST: Readonly<Record<string, string>> = {
 };
 
 /**
- * Files outside `jurisdictions/` that call `defaultPack()`: code with no issuer in hand. Each is a place that must learn
- * its country (MUT-742 gives documents a jurisdiction; MUT-743 the rest) before a second pack goes live. It may not spread.
+ * MUT-911, MUT-2639 (ADR-785): the shared code names no country: it asks the organization's rules (`rulesOf`). These are
+ * the files that still write 'IL', each about Israel itself or about our own billing. The list only shrinks.
  */
-export const DEFAULT_PACK_USERS: Readonly<Record<string, string>> = {
-  'app.ts': 'the boot-time default for the uniform-file house (software registration)',
-  'expenses/compose.ts': 'allocation-number input on an expense: expenses carry no jurisdiction',
-  'receipts/extract/merge.ts': 'allocation threshold hint on a scanned receipt',
-  'serializers.ts': 'the expense list\'s allocation-number-missing flag',
-  'accountants/desk-counts.ts': 'the accountant desk\'s can\'t-claim count: the same allocation-number rule as the expense flag above, and expenses carry no jurisdiction (MUT-762)',
-  'get-started/facts.ts': 'the Tax Authority step reads a profile that may have no issuer details yet, so no country, exactly as the setup read does (MUT-675); the issuer\'s country is read first',
-  'vat-periods/pack.ts': 'a profile with no issuer details carries no country yet, yet an accountant may still choose its VAT period (MUT-782); the country on its issuer details is read first',
-  'home/sources/issuing.ts': 'the Home\'s business-details card reads a profile that may have no issuer details yet, so no country, as the setup read does (MUT-2043); the issuer\'s country is read first',
-  'routes/business-lookup.ts': 'tax-ID check on a lookup: no issuer in the request',
-  'routes/tax-identity.ts': 'the remind endpoint reads a profile that may have no issuer details yet, so no country, as the setup read does (MUT-1853); the issuer\'s country is read first',
-  'routes/customers.ts': 'tax-ID check on a customer: customers carry no country yet',
-  'client-records/customer-link.ts': 'the tax ID of the customer an office bills a client as (MUT-1726): customers carry no country yet, as on routes/customers.ts',
-  'routes/issuing.ts': 'the setup read before any issuer exists, and the uniform-file route\'s documented media type',
-  'routes/issuing-retention.ts': 'archive file names: a document row carries no jurisdiction until MUT-742',
-  'business-identity/read.ts': 'the one business identity a partner reads (MUT-1970): a profile with no issuer details carries no country yet; the issuer\'s country is read first',
-  'accountants/grants.ts': 'the accountant\'s client-numbering ranges: the accountant carries no country, so the pack defaults apply (MUT-1407)',
-  'client-records/service.ts': 'the accountant\'s client-numbering ranges: the accountant carries no country, so the pack defaults apply (MUT-1407)',
-  'routes/client-records.ts': 'the numbering defaults shown beside the accountant\'s own ranges: the accountant carries no country (MUT-1407)',
-  'issuing/retention.ts': 'the keep period and the document day: a document row carries no jurisdiction until MUT-742',
+export const NAMES_ISRAEL: Readonly<Record<string, string>> = {
+  'billing/checkout.ts': 'our own billing: Barmajiyat\'s prices and the VAT it charges in Israel',
+  'billing/engine/ledger.ts': 'our own billing, as above',
+  'routes/billing.ts': 'our own billing, as above',
+  'schemas.ts': 'our own billing\'s VAT line',
+  'config.ts': 'the live-layers setting\'s default',
+  'issuing/jurisdictions.ts': 'the live-layers setting\'s default',
+  'issuing/clearance.ts': 'allocation numbers of Israeli documents: a WHERE on the documents Israel\'s layer issued',
+  'issuing/export.ts': 'zero-rated export out of Israel: read only on a document under Israel\'s layer',
+  'issuing/pdf/sign/certificates.ts': 'our own signing certificate',
+  'issuing/retention.ts': 'the closed-profile sweep\'s one clock',
+  'payroll/templates/il.ts': 'Israel\'s payroll checklist',
+  'payroll/templates/index.ts': 'the countries with a payroll checklist',
+  'receipts/extract/merge.ts': 'whether to read a scan again asks what an Israeli invoice prints',
+  'regular-items/yearly-costs.ts': 'suggested yearly costs, by the country of the time zone',
 };
 
 const IMPORT = /(?:from|import\(|vi\.mock\()\s*['"](\.{1,2}\/[^'"]+)['"]/g;
@@ -116,10 +111,10 @@ export function cycleThroughJurisdictions(graph: ReadonlyMap<string, string[]>):
 const real = new Map(sourceFiles(SRC).map((f) => [posix(f), readFileSync(f, 'utf8')] as const));
 const graph = importsOf(real);
 
-/** Files outside `jurisdictions/` whose runtime code calls `defaultPack(`. */
-export function defaultPackCallers(sources: ReadonlyMap<string, string>): string[] {
+/** Files outside `jurisdictions/` (and the scripts) whose code names Israel as a value. */
+export function filesNamingIsrael(sources: ReadonlyMap<string, string>): string[] {
   return [...sources]
-    .filter(([file, text]) => !file.startsWith('jurisdictions/') && /\bdefaultPack\(/.test(text.replace(TYPE_ONLY, '')))
+    .filter(([file, text]) => !/^(jurisdictions|scripts)\//.test(file) && /(?<!example: )'IL'/.test(text.replace(/^\s*(?:\/?\*|\/\/).*$/gm, '')))
     .map(([file]) => file)
     .sort();
 }
@@ -135,10 +130,10 @@ describe('jurisdiction boundary (MUT-741)', () => {
     expect(Object.keys(IL_IMPORT_ALLOWLIST).filter((f) => !importers.has(f)), 'delete these allowlist entries').toEqual([]);
   });
 
-  it('defaultPack() is called only from the named list, and every entry still calls it', () => {
-    const callers = defaultPackCallers(real);
-    expect(callers.filter((f) => !(f in DEFAULT_PACK_USERS)), 'a new caller must be named (and explained) in DEFAULT_PACK_USERS, or take its pack from its issuer').toEqual([]);
-    expect(Object.keys(DEFAULT_PACK_USERS).filter((f) => !callers.includes(f)), 'delete these entries').toEqual([]);
+  it('no shared file names Israel except the reasoned list, and every entry still does', () => {
+    const files = filesNamingIsrael(real);
+    expect(files.filter((f) => !(f in NAMES_ISRAEL)), 'ask the organization\'s rules (rulesOf) instead of naming a country').toEqual([]);
+    expect(Object.keys(NAMES_ISRAEL).filter((f) => !files.includes(f)), 'delete these entries').toEqual([]);
   });
 
   it('the issuing core and its routes name no currency (the pack does)', () => {
@@ -167,8 +162,8 @@ describe('jurisdiction boundary (MUT-741)', () => {
       const g = fake({ 'jurisdictions/index.ts': "export * from './il/tax-id.js';", 'jurisdictions/il/tax-id.ts': '', 'issuing/compose.ts': "import { x } from '../jurisdictions/index.js';" });
       expect(directPackImporters(g)).toEqual([]);
     });
-    it('flags a defaultPack() call that is not on the list', () => {
-      expect(defaultPackCallers(new Map([['issuing/compose.ts', 'const p = defaultPack();'], ['jurisdictions/registry.ts', 'defaultPack()'], ['routes/x.ts', "import type { defaultPack } from '../jurisdictions/index.js';"]]))).toEqual(['issuing/compose.ts']);
+    it('flags a country named in code, not in a comment or a pack', () => {
+      expect(filesNamingIsrael(new Map([['issuing/compose.ts', "const c = country ?? 'IL';"], ['jurisdictions/registry.ts', "'IL'"], ['routes/x.ts', "// 'IL'"]]))).toEqual(['issuing/compose.ts']);
     });
     it('finds a cycle through jurisdictions', () => {
       const g = fake({ 'jurisdictions/il/a.ts': "import { b } from '../../issuing/b.js';", 'issuing/b.ts': "import { a } from '../jurisdictions/il/a.js';" });

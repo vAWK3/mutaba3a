@@ -1,0 +1,7 @@
+/* MUT-2420 (ADR-785): what the chosen country brings, and the billing account's row, in the billing address form. */
+.hp-country-brings { margin: 0 0 var(--space-4); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--accent-2-subtle); font-size: var(--text-label); }
+.hp-country-brings ul { display: grid; gap: var(--space-1); margin: 0; padding-inline-start: var(--space-4); }
+.hp-country-brings p { margin: var(--space-2) 0 0; color: var(--muted); }
+.hp-billing-account { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); justify-content: space-between; margin: 0; padding-block: var(--space-3); border-block-start: 1px solid var(--divider); font-size: var(--text-label); }
+.hp-billing-account dt { color: var(--muted); }
+.hp-billing-account dd { margin: 0; min-inline-size: 0; overflow-wrap: anywhere; }

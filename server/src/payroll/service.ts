@@ -25,6 +25,7 @@ import { checkPayrollFile, PAYROLL_DOWNLOAD_TTL_SECONDS, payrollStorageKey } fro
 import { parseIdNumber, type IdNumberType, type IdNumberVault } from './id-number.js';
 import { currentTemplate, itemsToCopy, templateItemOf } from './templates/index.js';
 import { newUploadToken, uploadLinkExpiry, uploadTokenDigest } from './links.js';
+import { rulesOf } from '../jurisdictions/index.js';
 
 /**
  * MUT-992 (epic MUT-989, ADR-395, ADR-396): the one payroll service both doors call, so the owner and the accountant can
@@ -33,7 +34,6 @@ import { newUploadToken, uploadLinkExpiry, uploadTokenDigest } from './links.js'
  */
 
 /** v1 serves Israel only; the checklist is the jurisdiction's current template. */
-export const PAYROLL_V1_JURISDICTION = 'IL';
 const DAY_MS = 86_400_000;
 
 export interface PayrollRequest {
@@ -185,7 +185,9 @@ export class PayrollService {
     const startOn = assertIsoDate(body.startOn, 'startOn');
     const endOn = body.endOn ? assertIsoDate(body.endOn, 'endOn') : null;
     if (endOn !== null && endOn < startOn) throw validationError('END_BEFORE_START', 'The end day is before the start day', { field: 'endOn' });
-    const template = currentTemplate(PAYROLL_V1_JURISDICTION)!;
+    const rules = await rulesOf(this.store, req.actor.organization.id);
+    const template = rules.offers.payroll ? currentTemplate(rules.country) : null;
+    if (!template) throw new ApiError('VALIDATION_FAILED', 'Payroll is not available in the country of this business', { reason: 'PAYROLL_NOT_IN_COUNTRY' });
     await this.assertUnderEmployeeLimit(req);
     const result = await this.store.payroll.createEmployee({
       organizationId: req.actor.organization.id,

@@ -322,4 +322,28 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
   },
 };
 
+/**
+ * MUT-2419 (ADR-785): the words that change on a document issued under the core rules: the tax by the name the business
+ * gave it, a tax number without a country's name for it, and plain document names. Arabic and Hebrew are drafts.
+ */
+export function coreLabels(language: DocumentLanguage, taxName: string): PdfLabels {
+  const words: Record<DocumentLanguage, { taxNo: string; creditFor: string; receiptFor: string; net: string; included: string }> = {
+    he: { taxNo: 'מס׳ מס', creditFor: 'זיכוי לחשבונית', receiptFor: 'בגין חשבונית', net: `סה״כ לפני ${taxName}`, included: `המחירים כוללים ${taxName}` },
+    ar: { taxNo: 'الرقم الضريبي', creditFor: 'إشعار دائن للفاتورة', receiptFor: 'عن الفاتورة', net: `المجموع قبل ${taxName}`, included: `الأسعار تشمل ${taxName}` },
+    en: { taxNo: 'Tax no.', creditFor: 'Credit for invoice', receiptFor: 'For invoice', net: `Total before ${taxName}`, included: `Prices include ${taxName}` },
+  };
+  const w = words[language];
+  return {
+    ...PDF_LABELS[language],
+    issuerId: { LICENSED: w.taxNo, EXEMPT: w.taxNo, COMPANY: w.taxNo, NONPROFIT: w.taxNo },
+    customerId: w.taxNo,
+    creditFor: w.creditFor,
+    receiptFor: w.receiptFor,
+    net: w.net,
+    vat: (p) => `${taxName} ${p}%`,
+    vatIncluded: w.included,
+    vatExemptLine: `${taxName} 0%`,
+  };
+}
+
 export { DOC_TYPE_TITLES };

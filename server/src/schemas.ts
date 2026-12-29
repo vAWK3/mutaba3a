@@ -1,3 +1,4 @@
+import { JURISDICTION_CAPABILITIES } from './jurisdictions/capabilities.js';
 import { MONEY_KINDS } from './regular-items/money-in.js';
 import { LIMIT_MAX } from './billing/plan-limits.js';
 import { BUSINESS_TYPES, INCOME_TAX_TRACKS, PROFILE_ACTIVITIES, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
@@ -52,6 +53,7 @@ import { CATEGORY_GROUP_KEYS } from './expenses/category-groups.js';
 import { TEMPLATE_KEYS } from './expenses/templates.js';
 import { GET_STARTED_STEP_IDS } from './get-started/steps.js';
 import { SITE_AI_SOURCES, SITE_CAMPAIGNS, SITE_FROM, SITE_LANGS, SITE_REF_KINDS, SITE_TOOLS } from './analytics/site-acquisition.js';
+import { BEFORE_COUNTRY_KNOWN } from './jurisdictions/index.js';
 
 /**
  * Wire schemas. These are the OpenAPI components; every route references
@@ -454,6 +456,8 @@ const BillingEntitlementSchema = z
     paused: z.boolean(),
     /** MUT-731: READ_ONLY because the owner is on Starter and keeps another business active. Absent is false. Additive since 1.145.0-mut731. */
     planLimit: z.boolean().optional(),
+    /** MUT-2420: READ_ONLY until the owner confirms the business's billing details. On GET /v1/me; absent is false. Since 1.657.0-mut2420. */
+    detailsDue: z.boolean().optional(),
   })
   .openapi('BillingEntitlement');
 
@@ -1813,6 +1817,22 @@ export const HostedProfileSchema = z
      */
     taxIdentityState: TaxIdentityStateSchema.optional(),
     /**
+     * MUT-2420 (ADR-785): the business's country and what its rules offer. A client shows a feature only when `capabilities`
+     * has it, and never compares the country. On GET /v1/me only, on business profiles, while `core_invoicing` is in
+     * `user.features`. Additive since 1.657.0-mut2420.
+     */
+    jurisdiction: z
+      .object({
+        /** ISO 3166-1 alpha-2: the confirmed billing country, else the issuer details'; null = not known. */
+        country: z.string().nullable(),
+        /** The owner confirmed the billing details. Until then the business works as before. */
+        confirmed: z.boolean(),
+        /** The last day (YYYY-MM-DD) it works unconfirmed; null = no such day. */
+        confirmBy: z.string().nullable(),
+        capabilities: z.array(z.enum(JURISDICTION_CAPABILITIES)),
+      })
+      .optional(),
+    /**
      * MUT-358 (ADR-160): whether this profile is entitled, and why. On GET /v1/me (and the sign-in responses) it is
      * always present: null only where billing doesn't apply (the portal's signed-out mode). POST/PATCH /v1/profiles
      * omit it; read /v1/me. Nothing enforces it until MUT-361. Additive since 1.42.0-mut358; older servers omit it.
@@ -1841,6 +1861,8 @@ export const HostedProfileSchema = z
          * the one they keep active (`PUT /v1/billing/active-businesses`). Absent is false. Additive since 1.145.0-mut731.
          */
         planLimit: z.boolean().optional(),
+        /** MUT-2420: READ_ONLY until the owner confirms the business's billing details. On GET /v1/me; absent is false. Since 1.657.0-mut2420. */
+        detailsDue: z.boolean().optional(),
       })
       .nullable()
       .optional(),
@@ -2478,6 +2500,11 @@ export const MeSchema = z
     /** MUT-2258 (ADR-661): present only for a reviewer while the review desk is on for him (REVIEW_DESK or his `review_desk` grant): his items still to act on (open and to confirm). Additive since 1.496.0-mut2258. */
     reviewer: z.object({ open: z.number().int() }).optional(),
     /** MUT-2449 (epic MUT-2445, ADR-750): the person's own space. Absent while `personal_you` is not in features. */
+    /**
+     * MUT-2420 (ADR-785): the countries with rules of their own, and what each brings; any other country brings none of it.
+     * Present only with `core_invoicing` in features. Additive since 1.657.0-mut2420.
+     */
+    countryLayers: z.array(z.object({ country: z.string(), currency: z.string(), capabilities: z.array(z.enum(JURISDICTION_CAPABILITIES)) })).optional(),
     you: z
       .object({ profileId: z.string().uuid() })
       .strict()
@@ -2528,6 +2555,12 @@ export const TransferDetailsInputSchema = z.object({
 });
 
 
+const billingText = (max: number) => z.string().trim().min(1).max(max);
+/** MUT-2418 (ADR-785): a business's own billing address. Its country picks its rules. */
+export const SaveBillingDetailsRequestSchema = z
+  .object({ legalName: billingText(200), line1: billingText(200), city: billingText(100), postalCode: billingText(20).nullable().optional(), country: z.string().openapi({ description: 'ISO 3166-1 alpha-2', example: 'GB' }), taxNumber: billingText(32).nullable().optional().openapi({ description: 'Kept as typed; no country’s format is checked' }) })
+  .strict()
+  .openapi('SaveBillingDetailsRequest');
 export const CreateProfileRequestSchema = z
   .object({
     name: profileName,
@@ -2556,6 +2589,12 @@ export const CreateProfileRequestSchema = z
      * ignored while CLIENT_IDENTITY is off. Additive since 1.327.0-mut1406.
      */
     taxIdentity: z.object({ businessType: BusinessTypeSchema, incomeTaxTrack: IncomeTaxTrackSchema.optional() }).strict().optional(),
+    /**
+     * MUT-2420 (ADR-785): the business's billing details, confirmed as it is made (one transaction): their country picks its
+     * rules. A country that is none is 422 COUNTRY_INVALID, before the profile is made. BUSINESS only. Additive since
+     * 1.657.0-mut2420.
+     */
+    billingDetails: SaveBillingDetailsRequestSchema.optional(),
     /** MUT-1606 (ADR-488): customers pay this business by transfer (null = Later). BUSINESS only; 422 FEATURE_OFF while BUSINESS_DETAILS is off. Additive since 1.344.0-mut1606. */
     customersPayByTransfer: z.boolean().nullable().optional(),
     /**
@@ -2576,6 +2615,7 @@ export const CreateProfileRequestSchema = z
   .strict()
   .refine((body) => body.customersPayByTransfer === undefined || body.customersPayByTransfer === null || body.type === 'BUSINESS', { message: 'only a BUSINESS profile answers how its customers pay', path: ['customersPayByTransfer'] })
   .refine((body) => body.transferAccount === undefined || body.type === 'BUSINESS', { message: 'a transfer account belongs to a BUSINESS profile', path: ['transferAccount'] })
+  .refine((body) => body.billingDetails === undefined || body.type === 'BUSINESS', { message: 'billing details belong to a BUSINESS profile', path: ['billingDetails'] })
   .refine((body) => body.address === undefined || body.type === 'BUSINESS', { message: 'an address belongs to a BUSINESS profile', path: ['address'] })
   .refine((body) => body.taxIdentity === undefined || body.type === 'BUSINESS', { message: 'a business type belongs to a BUSINESS profile', path: ['taxIdentity'] })
   .refine((body) => body.issuesInvoicesElsewhere !== true || body.type === 'BUSINESS', { message: 'only a BUSINESS profile issues its invoices in another system', path: ['issuesInvoicesElsewhere'] })
@@ -8241,8 +8281,8 @@ export const ProvisionPartnerProfileBaseSchema = z.object({
   profileId: z.string().uuid().optional().openapi({ description: 'MUT-2554: connect this business instead of making one. It must be one the person created (GET /partner/v1/{provider}/businesses); its name and details are kept. Since 1.638.0-mut2554.' }),
   locale: z.enum(['ar', 'en', 'he']).optional().openapi({ description: 'MUT-2554: the language of the MTB3A account made for a person who has none; ar when left out. Since 1.638.0-mut2554.' }),
   displayName: z.string().trim().min(1).max(200).openapi({ description: 'The business name, used only when a profile is created.' }),
-  defaultCurrency: CurrencySchema.default('ILS'),
-  timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).default('Asia/Jerusalem'),
+  defaultCurrency: CurrencySchema.default(BEFORE_COUNTRY_KNOWN.currency as z.infer<typeof CurrencySchema>),
+  timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).default(BEFORE_COUNTRY_KNOWN.timezone),
 });
 
 /** MUT-1899 (ADR-662 d7, since 1.477.0-mut1899): the operator's per-profile switch "MTB3A owns the money". */
@@ -8371,10 +8411,17 @@ export const IssuedDocTypeSchema = z
 export const DealerTypeSchema = z.enum(['LICENSED', 'EXEMPT', 'COMPANY', 'NONPROFIT']).openapi('DealerType', { description: 'עוסק מורשה, עוסק פטור (receipts only), חברה, עמותה' });
 export const DocumentLanguageSchema = z.enum(['ar', 'he', 'en']).openapi('DocumentLanguage');
 
+const OWN_TAX_SINCE = 'Since 1.655.0-mut2419.';
+const RateSchema = z.number().int().min(0).max(10_000);
+/** MUT-2419 (ADR-785): the tax a business with no country layer charges. */
+const OwnTaxSchema = z
+  .object({ name: z.string().trim().min(1).max(40), rateBasisPoints: RateSchema })
+  .openapi('OwnTax', { description: `The tax a business names itself, and the rate a line starts with (2000 = 20%). Only where the country sets none (\`vat.setByBusiness\`). ${OWN_TAX_SINCE}` });
+
 export const IssuerDetailsRequestSchema = z
   .object({
     legalName: z.string().trim().max(200).optional().openapi({ description: 'The name printed on documents (required). MUT-1740: on a firm managed in Malafat it is the optional registered name: empty or absent, documents print the firm name from Malafat’s brand pack in their language.' }),
-    vatId: z.string().regex(/^\d{9}$/, '9 digits').optional().openapi({ description: 'VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.427.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY.' }),
+    vatId: z.string().max(32).optional().openapi({ description: 'VAT file number or company number (ח.פ./ע.מ.), 9 digits. MUT-2419: for a business in a country with no rules of its own, any tax number up to 32 characters, unchecked, or \'\' for none. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.427.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY.' }),
     country: z.string().regex(/^[A-Z]{2}$/).optional().openapi({ description: 'MUT-740: ISO 3166-1 alpha-2, the country whose invoicing rules the profile follows. Absent: the current country, or IL on first save. A country that is not live (see /v1/issuing/setup liveJurisdictions) is 422 JURISDICTION_NOT_LIVE; changing it after the first document is 409 COUNTRY_LOCKED. Additive since 1.147.0-mut740.' }),
     dealerType: DealerTypeSchema.optional().openapi({ description: 'Required, except with `one_business_identity` (see vatId).' }),
     address: z.string().trim().max(300).nullable().optional(),
@@ -8383,6 +8430,7 @@ export const IssuerDetailsRequestSchema = z
     email: z.string().trim().email().max(200).nullable().optional(),
     website: z.string().trim().max(200).nullable().optional(),
     pricesIncludeVat: z.boolean().optional().openapi({ description: 'V1-a: the default for new documents (default false)' }),
+    tax: OwnTaxSchema.nullable().optional().openapi({ description: `MUT-2419: null = the business charges no tax; absent keeps what is saved. 422 FIELD_NOT_FOR_COUNTRY where the country sets the rate. ${OWN_TAX_SINCE}` }),
   })
   .openapi('IssuerDetailsRequest');
 export type IssuerDetailsRequest = z.infer<typeof IssuerDetailsRequestSchema>;
@@ -8401,6 +8449,7 @@ export const IssuerDetailsSchema = z
     ink: z.string(),
     documentStyle: z.string(),
     pricesIncludeVat: z.boolean(),
+    tax: OwnTaxSchema.nullable().openapi({ description: `MUT-2419: the business's own tax; null when it charges none or its country sets the rate. ${OWN_TAX_SINCE}` }),
     defaultLanguage: z.string(),
     paymentTermsDays: z.number().int().nullable(),
     bankDetails: z.string().nullable(),
@@ -8701,7 +8750,7 @@ export const IssuingRulesSchema = z
           .openapi({ description: 'The currency documents are issued in and what an amount is shown in.' }),
         languages: z.object({ available: z.array(z.string()), default: z.string() }).openapi({ description: 'Document languages offered (a subset of he, ar, en) and the one a new business starts with.' }),
         taxId: z.object({ scheme: z.string(), pattern: z.string(), maxLength: z.number().int() }).openapi({ description: 'How a typed tax number is masked: the regular expression (source) and the longest length. The server’s check is the authority (422 VAT_ID_INVALID).' }),
-        vat: z.object({ perLineExemption: z.boolean() }).openapi({ description: 'Whether one line of a document may be marked VAT-exempt.' }),
+        vat: z.object({ perLineExemption: z.boolean(), setByBusiness: z.boolean().openapi({ description: `MUT-2419 (ADR-785): the country sets no rate here: the business names its own tax and rate (\`tax\` on PUT /v1/issuer) and a line may change it (\`taxRateBasisPoints\`). ${OWN_TAX_SINCE}` }) }).openapi({ description: 'Whether one line of a document may be marked VAT-exempt.' }),
         documentTypes: z.array(z.object({ type: IssuedDocTypeSchema, vatBearing: z.boolean(), takesPayment: z.boolean(), hasDueDate: z.boolean(), hasValidUntil: z.boolean().openapi({ description: 'MUT-1975: the form asks for a valid-until date (a quote). Since 1.450.0-mut1975.' }), needsCustomer: z.boolean(), pricesOptional: z.boolean().openapi({ description: `MUT-2143: lines may leave the price out (a delivery note): with none, no totals. ${DELIVERY_NOTE_SINCE}` }), hasUnit: z.boolean().openapi({ description: `MUT-2143: each line asks for a unit of measure. ${DELIVERY_NOTE_SINCE}` }), hasExitTime: z.boolean().openapi({ description: `MUT-2143: the form asks when the goods left (HH:mm, optional). ${DELIVERY_NOTE_SINCE}` }) })).openapi({ description: 'Each document type and what its form asks of the person. MUT-1975: QUOTE only while the `quotes` feature is on.' }),
         dealerTypes: z
           .array(
@@ -8853,6 +8902,7 @@ const IssueLineRequestSchema = z.object({
   discount: AmountSchema.optional(),
   pricesIncludeVat: z.boolean().optional().openapi({ description: 'V1-a: overrides the document for this line' }),
   vatExempt: z.boolean().optional().openapi({ description: 'No VAT on this line' }),
+  taxRateBasisPoints: RateSchema.optional().openapi({ description: `MUT-2419: this line's own rate, 0 included; absent = the business's. 422 TAX_RATE_SET_BY_COUNTRY where the country sets the rate, TAX_NOT_SET while the business charges none. ${OWN_TAX_SINCE}` }),
   savedItemId: z.string().uuid().optional().openapi({ description: 'MUT-2007: the saved item this line was filled from. The line is a copy; the id only counts the item\'s use when the document is issued (a preview ignores it).' }),
   unit: z.string().trim().min(1).max(MAX_UNIT_LENGTH).optional().openapi({ description: `MUT-2143 (ADR-639): the unit of measure as typed (e.g. head, kg), on a type whose rules say \`hasUnit\` (a delivery note) only; else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unit). Absent: none printed (the uniform file writes יחידה). ${DELIVERY_NOTE_SINCE}` }),
 });
@@ -8919,7 +8969,7 @@ const QuoteShareSchema = z
 /** MUT-1975: the lines a conversion starts with, as the drawer fills them in (the request's line fields). */
 const ConvertStartSchema = z
   .object({
-    lines: z.array(z.object({ description: z.string(), kind: z.enum(['GOODS', 'SERVICE']), quantity: z.string(), unitPrice: AmountSchema, discount: AmountSchema, pricesIncludeVat: z.boolean(), vatExempt: z.boolean() })),
+    lines: z.array(z.object({ description: z.string(), kind: z.enum(['GOODS', 'SERVICE']), quantity: z.string(), unitPrice: AmountSchema, discount: AmountSchema, pricesIncludeVat: z.boolean(), vatExempt: z.boolean(), taxRateBasisPoints: RateSchema.optional() })),
     discount: AmountSchema,
     pricesIncludeVat: z.boolean(),
     customerOrderRef: z.string().nullable().openapi({ description: `MUT-2056: the quote's customer order number (the drawer may change it); null when none. Since ${ORDER_REF_SINCE}.` }),

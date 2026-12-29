@@ -1,4 +1,5 @@
 import type { DocumentRequestRepository } from '../document-requests/records.js';
+import type { OrganizationRulesFacts } from '../jurisdictions/organization.js';
 import type { DocumentRequestBatchRepository } from '../document-requests/batches.js';
 import type { OrganizationLineFact } from '../billing/entitlement.js';
 import type { DeliveryNoteRefusal } from '../issuing/delivery-note-invoice.js';
@@ -27,7 +28,7 @@ import type { BooksCheckWindow } from '../books-check/window.js';
 import type { AccountingExportRepository } from '../accounting-export/records.js';
 import type { BackgroundJobRepository } from '../background/records.js';
 import type { GeneralLedgerRepository } from '../general-ledger/records.js';
-import type { BillingDetailsRepository } from '../billing-details/records.js';
+import type { BillingDetailsInput, BillingDetailsRepository } from '../billing-details/records.js';
 import type { TaxIdentityRepository } from '../tax-identity/records.js';
 import type { CaseEvidenceRepository, CollectionCaseRepository, CollectionPolicyRepository, CollectionSequenceRepository, CollectionStage } from '../collections/records.js';
 import type { ClientRecordRepository } from '../client-records/records.js';
@@ -304,6 +305,8 @@ export interface CreateOwnedOrganizationInput {
   customersPayByTransfer?: boolean | null;
   /** MUT-1606 (ADR-488): the printed receiving account, created with the profile in its own transaction (checked by the route). */
   transferAccount?: Omit<CreatePaymentAccountInput, 'organizationId'> | null;
+  /** MUT-2420 (ADR-785): the business's billing details, confirmed as it is made, in its own transaction; BUSINESS only. */
+  billingDetails?: BillingDetailsInput | null;
   at: Date;
 }
 
@@ -9096,6 +9099,9 @@ export interface IssuerDetailsInput {
   website: string | null;
   /** V1-a: the default for new documents. */
   pricesIncludeVat: boolean;
+  /** MUT-2419 (ADR-785): the tax a business with no country layer charges; both null = none. Absent on a save keeps what is stored. */
+  taxName?: string | null;
+  taxRateBasisPoints?: number | null;
   /** MUT-646: the defaults step. BLACK | BLUE. */
   ink: string;
   /** A key in issuing/pdf/styles. */
@@ -10076,6 +10082,11 @@ export interface IssuingRepository {
   /** MUT-1953: grants made before `before` that no issued document carries (same profile and request key), oldest first. A job's read (operator). */
   orphanedAllocationGrants(before: Date, limit: number): Promise<AllocationGrantRecord[]>;
   getIssuer(organizationId: string): Promise<IssuerDetailsRecord | null>;
+  /**
+   * MUT-2639 (ADR-785): what picks each organization's rules, in one read: its confirmed billing country, else its issuer
+   * details' country, else null; with its own time zone and currency. An organization that is gone is absent.
+   */
+  rulesFactsOf(organizationIds: readonly string[]): Promise<Map<string, OrganizationRulesFacts>>;
   /** Creates the details (expectedVersion null) or updates them (If-Match); `stale` on a version mismatch. */
   putIssuer(organizationId: string, input: IssuerDetailsInput, expectedVersion: number | null, at: Date): Promise<UpdateResult<IssuerDetailsRecord> | { kind: 'created'; record: IssuerDetailsRecord }>;
   /** MUT-646: the setup's progress; null before any step was taken. */

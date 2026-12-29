@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { Select } from '../../components/ui/Input';
 import { useLanguage } from '../../lib/i18n/core';
 import { ISRAELI_BANKS } from '../../../server/src/banking/israeli-banks';
-import { OTHER_BANK, transferFormErrors, type TransferFieldError, type TransferForm } from '../data/transferRules';
+import { OTHER_BANK, TYPED_BANK, transferFormErrors, type TransferFieldError, type TransferForm } from '../data/transferRules';
 import { Unfold } from './Unfold';
 
 /**
@@ -29,7 +29,9 @@ export function TransferDetailsFields({ value, onChange, disabled = false, showE
   const { t, language } = useLanguage();
   const ids = useId();
   const [touched, setTouched] = useState<Partial<Record<TransferFieldError, true>>>({});
-  const [ibanOpen, setIbanOpen] = useState(value.iban !== '');
+  // MUT-2420: outside the bank list the bank is a name, there is no branch, and the IBAN is asked straight away.
+  const typedBank = value.bank === TYPED_BANK;
+  const [ibanOpen, setIbanOpen] = useState(value.iban !== '' || typedBank);
   const errors = transferFormErrors(value, { required: showErrors, ...(tail ? { tail } : {}) });
   const shown = (field: TransferFieldError) => (showErrors || touched[field] || serverField === field) && (errors[field] || serverField === field);
   const touch = (field: TransferFieldError) => () => setTouched((current) => ({ ...current, [field]: true }));
@@ -45,6 +47,8 @@ export function TransferDetailsFields({ value, onChange, disabled = false, showE
           <p className="hp-transfer-fixed" id={`${ids}-bank`}>
             {fixedBank}
           </p>
+        ) : typedBank ? (
+          <input id={`${ids}-bank`} className={`input ${shown('bankName') ? 'input-error' : ''}`} type="text" name="transfer-bank-name" dir="auto" autoComplete="off" readOnly={disabled} value={value.bankName} onChange={(e) => onChange({ bankName: e.target.value })} onBlur={touch('bankName')} {...bad('bankName')} />
         ) : (
           <Select id={`${ids}-bank`} name="transfer-bank" disabled={disabled} value={value.bank} invalid={Boolean(shown('bank'))} onChange={(e) => onChange({ bank: e.target.value })} onBlur={touch('bank')} {...bad('bank')}>
             <option value="" />
@@ -57,6 +61,7 @@ export function TransferDetailsFields({ value, onChange, disabled = false, showE
           </Select>
         )}
         {message('bank')}
+        {typedBank && message('bankName')}
       </div>
       {fixedBank === undefined && value.bank === OTHER_BANK && (
         <div className="hp-field">
@@ -66,14 +71,14 @@ export function TransferDetailsFields({ value, onChange, disabled = false, showE
         </div>
       )}
       <div className="hp-transfer-row">
-        <div className="hp-field">
+        {!typedBank && <div className="hp-field">
           <label htmlFor={`${ids}-branch`}>{t('hosted.businessDetails.branch')}</label>
           <input id={`${ids}-branch`} className={`input hp-mono ${shown('branch') ? 'input-error' : ''}`} type="text" name="transfer-branch" inputMode="numeric" dir="ltr" autoComplete="off" readOnly={disabled} autoFocus={autoFocus} value={value.branch} onChange={digits('branch')} onBlur={touch('branch')} {...bad('branch')} />
           {message('branch')}
-        </div>
+        </div>}
         <div className="hp-field">
           <label htmlFor={`${ids}-account`}>{t('hosted.businessDetails.account')}</label>
-          <input id={`${ids}-account`} className={`input hp-mono ${shown('account') || shown('tail') ? 'input-error' : ''}`} type="text" name="transfer-account" inputMode="numeric" dir="ltr" autoComplete="off" readOnly={disabled} value={value.account} onChange={digits('account')} onBlur={touch('account')} {...(shown('tail') ? { 'aria-invalid': true, 'aria-describedby': `${ids}-tail-error` } : bad('account'))} />
+          <input id={`${ids}-account`} className={`input hp-mono ${shown('account') || shown('tail') ? 'input-error' : ''}`} type="text" name="transfer-account" inputMode="numeric" dir="ltr" autoComplete="off" readOnly={disabled} autoFocus={autoFocus && typedBank} value={value.account} onChange={digits('account')} onBlur={touch('account')} {...(shown('tail') ? { 'aria-invalid': true, 'aria-describedby': `${ids}-tail-error` } : bad('account'))} />
           {message('account')}
           {!shown('account') && message('tail')}
         </div>

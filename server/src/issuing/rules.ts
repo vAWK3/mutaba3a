@@ -23,7 +23,8 @@ export interface IssuingRules {
     currency: { base: string; issuing: string[]; foreign: string[]; rateSource: string | null };
     languages: { available: string[]; default: string };
     taxId: { scheme: string; pattern: string; maxLength: number };
-    vat: { perLineExemption: boolean };
+    /** MUT-2419: `setByBusiness`: no statutory rate; the business names its tax and its rate, and a line may change it. */
+    vat: { perLineExemption: boolean; setByBusiness: boolean };
     documentTypes: Array<{ type: IssuedDocType; vatBearing: boolean; takesPayment: boolean; hasDueDate: boolean; hasValidUntil: boolean; needsCustomer: boolean; pricesOptional: boolean; hasUnit: boolean; hasExitTime: boolean }>;
     dealerTypes: Array<{
       value: DealerType;
@@ -74,7 +75,7 @@ export function rulesFor(country: string, live: readonly string[], find: PackFin
       },
       languages: { available: [...pack.languages.available], default: pack.languages.default },
       taxId: { scheme: pack.taxId.scheme, pattern: pack.taxId.pattern, maxLength: pack.taxId.maxLength },
-      vat: { perLineExemption: pack.vat.perLineExemption },
+      vat: { perLineExemption: pack.vat.perLineExemption, setByBusiness: !pack.vat.statutory },
       documentTypes: ISSUED_DOC_TYPES.filter(shown).map((type) => {
         const t = pack.documentTypes[type];
         return { type, vatBearing: t.vatBearing, takesPayment: t.takesPayment, hasDueDate: t.hasDueDate, hasValidUntil: t.hasValidUntil, needsCustomer: t.needsCustomer, pricesOptional: t.pricesOptional, hasUnit: t.hasUnit, hasExitTime: t.hasExitTime };

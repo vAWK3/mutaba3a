@@ -601,10 +601,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.303.0': '5989e430de44314faacc2d8b836621519afe1111edf89f696d86ba3fc6d01f7f',
   // MUT-2575 (epic MUT-1747): serverEvents payroll_hours_notice_sent {channel}; moment_shown and moment_answered gain push_payroll_hours_filed, notification_opened payroll_hours_filed. MUT-2576: payroll_hours_viewed {employees band} and payroll_hours_employee_opened (portal), payroll_payslip_uploaded gains after_hours. The phone's fixture follows in its ticket.
   '2.304.0': '18f6d20ac15724d289065200bc62e29e1783356c7f6ee2cc4de79f67b4550c87',
-  // MUT-2706: barmajiyat_bill_opened (portal).
-  '2.305.0': 'c266fc0ad1a2dc973aa3ea39fd17ba4558f2ac19b1daf4565b243613e5091d18',
-  // MUT-2634: pack_added and pack_removed (server).
-  '2.306.0': 'a9721c42818d5714fcdf6f5d0cf498329b980ce4acc07507b098a5a7eb9b09f5',
+  // MUT-2420 (ADR-785): billing_details_prompt_shown {state} and billing_details_confirmed {at, own_rules}, portal only; eight refusal codes on the issue events. The phone's fixture follows in MUT-907.
+  '2.305.0': '240c5226adf9cd06b83db43f11eb64486aeb57d8a714ea54608ac960cb69fb41',
+  // MUT-2706 (barmajiyat_bill_opened) and MUT-2634 (pack_added, pack_removed), merged with MUT-2420.
+  '2.307.0': 'ebbd559a4b12f6277bdf92d0f86746b54424bb0ee031c3e03edf1ec566968103',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1026,6 +1026,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       local_marker_clicked: ['portal'],
       billing_offer_shown: ['portal'],
       billing_checkout_started: ['portal'],
+      billing_details_confirmed: ['portal'],
+      billing_details_prompt_shown: ['portal'],
       // MUT-1130: a firm owner invites; an invitee joins (portal and phone).
       malafat_fix_opened: ['portal', 'ios', 'android'],
       malafat_setup_returned: ['portal', 'ios', 'android'],

@@ -2,6 +2,7 @@ import type { CollectionLevel, CollectionSequence, CollectionStage, Currency, Ho
 import { formatDecimal } from '../format/DecimalAmount';
 import { formatDay } from '../format/dates';
 import { canAddClient } from './incomeAffordances';
+import { offers } from './jurisdiction';
 import { remindersOn, sumDecimals, type MessageLanguage } from './reminderRules';
 
 /**
@@ -13,8 +14,8 @@ import { remindersOn, sumDecimals, type MessageLanguage } from './reminderRules'
 export const collectionsOn = (features: readonly string[] | undefined): boolean => features?.includes('collections') === true;
 
 /** Collections is a business profile's thing: a personal profile shows none of it. */
-export const collectionsFor = (profile: Pick<HostedProfile, 'business'>, features: readonly string[] | undefined): boolean =>
-  profile.business === true && collectionsOn(features) && remindersOn(features);
+export const collectionsFor = (profile: Pick<HostedProfile, 'business' | 'jurisdiction'>, features: readonly string[] | undefined): boolean =>
+  profile.business === true && collectionsOn(features) && remindersOn(features) && offers(profile, 'COLLECTIONS');
 
 /** Who may start, send, log, pause, resume and stop: owners, co-owners and bookkeepers (the server's `canIssueOn`). */
 export const canChase = (profile: HostedProfile, writable: boolean): boolean => writable && (profile.role === 'BOOKKEEPER' || canAddClient(profile, writable));

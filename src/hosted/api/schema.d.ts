@@ -66483,7 +66483,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; DUPLICATE_ACCOUNT, MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running */
+                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; DUPLICATE_ACCOUNT; OPERATION_IN_PROGRESS for a key still running */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -66613,7 +66613,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; ISSUER_DETAILS_REQUIRED, MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running */
+                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; ISSUER_DETAILS_REQUIRED, BRAND_IMPORT_PENDING; OPERATION_IN_PROGRESS for a key still running */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -85160,7 +85160,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED, details.reason COUNTRY_INVALID, details.field */
+                /** @description VALIDATION_FAILED, details.reason COUNTRY_INVALID | JURISDICTION_NOT_LIVE (a country with no rules of its own, while core issuing is off), details.field */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -96441,6 +96441,11 @@ export interface components {
             reviewer?: {
                 open: number;
             };
+            countryLayers?: {
+                country: string;
+                currency: string;
+                capabilities: ("STATUTORY_VAT" | "CLEARANCE" | "VAT_PERIODS" | "VAT_DETAILED_REPORT" | "STATUTORY_FILE" | "REGISTRATION_NUMBERS" | "WITHHOLDING" | "BANK_LIST" | "PAYROLL" | "ACCOUNTING_EXPORT" | "TAX_FORM_LINES" | "COLLECTIONS")[];
+            }[];
             /** @description MUT-2449: which of `profiles` is You, the person: the built-in Personal profile. Another profile typed PERSONAL is not. Present only with `personal_you` in features. */
             you?: {
                 /** Format: uuid */
@@ -96561,6 +96566,12 @@ export interface components {
             };
             accountantOffice?: boolean;
             taxIdentityState?: components["schemas"]["TaxIdentityState"];
+            jurisdiction?: {
+                country: string | null;
+                confirmed: boolean;
+                confirmBy: string | null;
+                capabilities: ("STATUTORY_VAT" | "CLEARANCE" | "VAT_PERIODS" | "VAT_DETAILED_REPORT" | "STATUTORY_FILE" | "REGISTRATION_NUMBERS" | "WITHHOLDING" | "BANK_LIST" | "PAYROLL" | "ACCOUNTING_EXPORT" | "TAX_FORM_LINES" | "COLLECTIONS")[];
+            };
             billing?: {
                 /** @enum {string} */
                 state: "ACTIVE" | "GRACE" | "READ_ONLY" | "LOCKED";
@@ -96572,6 +96583,7 @@ export interface components {
                 until: string | null;
                 paused?: boolean;
                 planLimit?: boolean;
+                detailsDue?: boolean;
             } | null;
         };
         /** @enum {string} */
@@ -105216,6 +105228,7 @@ export interface components {
             ink: string;
             documentStyle: string;
             pricesIncludeVat: boolean;
+            tax: components["schemas"]["OwnTax"];
             defaultLanguage: string;
             paymentTermsDays: number | null;
             bankDetails: string | null;
@@ -105250,10 +105263,15 @@ export interface components {
          * @enum {string}
          */
         DealerType: "LICENSED" | "EXEMPT" | "COMPANY" | "NONPROFIT";
+        /** @description MUT-2419: the business's own tax; null when it charges none or its country sets the rate. Since 1.655.0-mut2419. */
+        OwnTax: {
+            name: string;
+            rateBasisPoints: number;
+        } | null;
         IssuerDetailsRequest: {
             /** @description The name printed on documents (required). MUT-1740: on a firm managed in Malafat it is the optional registered name: empty or absent, documents print the firm name from Malafat’s brand pack in their language. */
             legalName?: string;
-            /** @description VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.427.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY. */
+            /** @description VAT file number or company number (ח.פ./ע.מ.), 9 digits. MUT-2419: for a business in a country with no rules of its own, any tax number up to 32 characters, unchecked, or '' for none. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.427.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY. */
             vatId?: string;
             /** @description MUT-740: ISO 3166-1 alpha-2, the country whose invoicing rules the profile follows. Absent: the current country, or IL on first save. A country that is not live (see /v1/issuing/setup liveJurisdictions) is 422 JURISDICTION_NOT_LIVE; changing it after the first document is 409 COUNTRY_LOCKED. Additive since 1.147.0-mut740. */
             country?: string;
@@ -105266,6 +105284,11 @@ export interface components {
             website?: string | null;
             /** @description V1-a: the default for new documents (default false) */
             pricesIncludeVat?: boolean;
+            /** @description MUT-2419: null = the business charges no tax; absent keeps what is saved. 422 FIELD_NOT_FOR_COUNTRY where the country sets the rate. Since 1.655.0-mut2419. */
+            tax?: {
+                name: string;
+                rateBasisPoints: number;
+            } | null;
         };
         IssuerDefaultsRequest: {
             /**
@@ -105491,6 +105514,8 @@ export interface components {
                 /** @description Whether one line of a document may be marked VAT-exempt. */
                 vat: {
                     perLineExemption: boolean;
+                    /** @description MUT-2419 (ADR-785): the country sets no rate here: the business names its own tax and rate (`tax` on PUT /v1/issuer) and a line may change it (`taxRateBasisPoints`). Since 1.655.0-mut2419. */
+                    setByBusiness: boolean;
                 };
                 /** @description Each document type and what its form asks of the person. MUT-1975: QUOTE only while the `quotes` feature is on. */
                 documentTypes: {
@@ -105910,6 +105935,8 @@ export interface components {
                 pricesIncludeVat?: boolean;
                 /** @description No VAT on this line */
                 vatExempt?: boolean;
+                /** @description MUT-2419: this line's own rate, 0 included; absent = the business's. 422 TAX_RATE_SET_BY_COUNTRY where the country sets the rate, TAX_NOT_SET while the business charges none. Since 1.655.0-mut2419. */
+                taxRateBasisPoints?: number;
                 /**
                  * Format: uuid
                  * @description MUT-2007: the saved item this line was filled from. The line is a copy; the id only counts the item's use when the document is issued (a preview ignores it).
@@ -106101,6 +106128,8 @@ export interface components {
                 pricesIncludeVat?: boolean;
                 /** @description No VAT on this line */
                 vatExempt?: boolean;
+                /** @description MUT-2419: this line's own rate, 0 included; absent = the business's. 422 TAX_RATE_SET_BY_COUNTRY where the country sets the rate, TAX_NOT_SET while the business charges none. Since 1.655.0-mut2419. */
+                taxRateBasisPoints?: number;
                 /**
                  * Format: uuid
                  * @description MUT-2007: the saved item this line was filled from. The line is a copy; the id only counts the item's use when the document is issued (a preview ignores it).
@@ -106162,6 +106191,7 @@ export interface components {
                 discount: string;
                 pricesIncludeVat: boolean;
                 vatExempt: boolean;
+                taxRateBasisPoints?: number;
             }[];
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             discount: string;
@@ -106917,6 +106947,7 @@ export interface components {
                 discount?: string;
                 pricesIncludeVat?: boolean;
                 vatExempt?: boolean;
+                taxRateBasisPoints?: number;
             }[];
             pricesIncludeVat?: boolean;
             discount?: string;
@@ -108108,6 +108139,7 @@ export interface components {
                 businessType: components["schemas"]["BusinessType"];
                 incomeTaxTrack?: components["schemas"]["IncomeTaxTrack"];
             };
+            billingDetails?: components["schemas"]["SaveBillingDetailsRequest"];
             customersPayByTransfer?: boolean | null;
             transferAccount?: {
                 /** @description BANK only (BANK_CODE_ONLY_FOR_BANK): the 1 to 3 digit Israeli bank code (BANK_CODE_INVALID). Empty is none. */
@@ -108137,6 +108169,19 @@ export interface components {
         };
         /** @enum {string} */
         IncomeTaxTrack: "REGULAR" | "SMALL_BUSINESS" | "COMPANY";
+        SaveBillingDetailsRequest: {
+            legalName: string;
+            line1: string;
+            city: string;
+            postalCode?: string | null;
+            /**
+             * @description ISO 3166-1 alpha-2
+             * @example GB
+             */
+            country: string;
+            /** @description Kept as typed; no country’s format is checked */
+            taxNumber?: string | null;
+        };
         UpdateProfileResponse: {
             profile: components["schemas"]["HostedProfile"];
             typeChange: {
@@ -109507,6 +109552,7 @@ export interface components {
                 discount?: string;
                 pricesIncludeVat?: boolean;
                 vatExempt?: boolean;
+                taxRateBasisPoints?: number;
             }[];
             discount?: string;
             notes?: string;
@@ -114455,6 +114501,7 @@ export interface components {
             until: string | null;
             paused: boolean;
             planLimit?: boolean;
+            detailsDue?: boolean;
         };
         SiteAcquisition: {
             /** @enum {string} */
@@ -118040,8 +118087,8 @@ export interface components {
             startOn: string;
             /** @example 2026-12-01 */
             endOn?: string | null;
-            /** @default IL */
-            jurisdiction: string;
+            /** @description The country whose payroll rules the employee is under; the business’s own when left out. */
+            jurisdiction?: string;
             /**
              * Format: uuid
              * @description Must be a member of the profile.
@@ -118160,19 +118207,6 @@ export interface components {
             /** @description True from the first issued document: the country no longer changes */
             countryLocked: boolean;
             version: number;
-        };
-        SaveBillingDetailsRequest: {
-            legalName: string;
-            line1: string;
-            city: string;
-            postalCode?: string | null;
-            /**
-             * @description ISO 3166-1 alpha-2
-             * @example GB
-             */
-            country: string;
-            /** @description Kept as typed; no country’s format is checked */
-            taxNumber?: string | null;
         };
         /** @description The business profile as one record: Business details, the issuer details’ contacts and letterhead, the images, and the brand. MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
         BusinessBrand: {

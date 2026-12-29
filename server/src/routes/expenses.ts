@@ -71,6 +71,7 @@ import { expenseContextOf, serializeExpense, serializeExpenseReceipt, serializeS
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, ledgerPageStart, notFoundResponse, requestLanguage, validationResponse, versionMismatch } from './shared.js';
 import { PERSON, PERSON_OR_MALAFAT, PERSON_OR_MALAFAT_KEY_READ } from './security.js';
 import { DELEGATED_CAPTURE_SOURCE } from '../auth/delegation.js';
+import { rulesOf } from '../jurisdictions/index.js';
 
 /** MUT-339: how far back a streak is read; past a year it is shown as a year and more. */
 const STREAK_LOOKBACK_DAYS = 400;
@@ -131,7 +132,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
 
   /** MUT-1472: the expense context with the profile's payment accounts, so each row carries its account's summary. */
   async function contextWithAccounts(organization: Organization) {
-    return { ...expenseContextOf(organization), accounts: await accountSummaries(store, organization.id) };
+    return { ...expenseContextOf(organization, await rulesOf(store, organization.id)), accounts: await accountSummaries(store, organization.id) };
   }
 
   function storage(): AttachmentStorage {
@@ -383,7 +384,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
         await audit(c, 'expense.updated', 'expense', answered.record.id, { fields: account === undefined ? ['paidWith'] : ['paidWith', 'paymentAccountId'], version: answered.record.version, paidWith: answered.record.paidWith ?? null });
         return c.json({ ...serializeExpense(answered.record, await contextWithAccounts(organization)), ...(await attachExpenseCheque(c, organization, answered.record, cheque)) }, 200);
       }
-      const checked = expensePatch(existing, todayFor(organization, now), body);
+      const checked = expensePatch(await rulesOf(store, organization.id), existing, todayFor(organization, now), body);
       if (account !== undefined) checked.paymentAccountId = account;
       const links = requestedLinks(existing, body);
       if (links) Object.assign(checked, await resolveLinks(store, organization.id, links));
@@ -490,7 +491,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
         reportError: c.get('reportError'),
         lang: requestLanguage(c),
       });
-      return c.json({ expense: { ...serializeExpense(moved.expense, expenseContextOf(moved.target)), receipts: moved.receipts.map(serializeExpenseReceipt) }, fromProfileId: moved.fromProfileId, changes: moved.changes }, 200);
+      return c.json({ expense: { ...serializeExpense(moved.expense, expenseContextOf(moved.target, await rulesOf(store, moved.target.id))), receipts: moved.receipts.map(serializeExpenseReceipt) }, fromProfileId: moved.fromProfileId, changes: moved.changes }, 200);
     },
   );
 
@@ -622,7 +623,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       await audit(c, decisionAuditAction(body.decision), 'expense', result.record.id, { version: result.record.version, ...(body.decision === 'REJECTED' ? { rejected: true } : {}) });
       await c.get('approvalNotices').decided(organization, result.record, now);
-      return c.json(serializeExpense(result.record, expenseContextOf(organization)), 200);
+      return c.json(serializeExpense(result.record, expenseContextOf(organization, await rulesOf(store, organization.id))), 200);
     },
   );
 

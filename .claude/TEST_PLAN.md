@@ -1,6 +1,19 @@
+## MUT-2420 (2026-12-29): the portal outside Israel, and the billing address (ADR-785)
+- `data/__tests__/{ownTax,countryGates}.test.ts`: a typed rate, the totals per rate; payroll, Collections, the bank list, the Tax Authority step and the allocation check for Israel, the United Kingdom, an unconfirmed business and a server that says nothing.
+- `components/__tests__/{BillingAddress,IssueOwnTax}.test.tsx`, `pages/invoicing/__tests__/CoreDetailsStep.test.tsx`: confirming, the locked country, a refused save, adding a business in and outside Israel, the setup's tax, a line at 0%, no Israeli wording.
+- Server: `billing-country-me.test.ts` (what `/v1/me` says, read-only after the day), `core-invoicing.test.ts` (default language), the billing gate.
+- Recorded: `portal-selfservice.outside-israel` (four flows), on an API started with `QA_CORE_INVOICING=true`.
+- Not covered: the phone (MUT-907); read-only after the day as a recorded flow.
+
+## MUT-2419, MUT-911, MUT-2639 (2026-12-29): the core rules, and issuing under them (ADR-785)
+- `core-invoicing.test.ts`: the details without a dealer type; an invoice with three rates, its receipt and credit note; no Israeli word on the page in en, ar or he; a mixed quote converted whole and by share; no tax; every refusal; the switch off; a phone; Israeli details stopped once billing is elsewhere; Israel refusing a line's rate; the same figures as Israel's when every line has one rate.
+- `country-rules.test.ts`, `jurisdictions/__tests__/`: what each area answers for a business outside Israel; the golden Israeli documents; the shrinking list of files that name Israel.
+- Storage contract, memory and Postgres: the tax kept until a save names it, never half of one; the rules' facts.
+- Not covered: a recorded flow (no screens until MUT-2420), a phone build.
+
 ## MUT-2505 (2026-12-28): setup rights (ADR-806)
 - `platform/setup/__tests__/rights.test.ts`: every person in the table, through every app; an app without a section's permission is refused it even for the owner; only Malafat and Mthool read Money and neither gets the full number; which sign-ins confirm, and for how long.
-- `routes-partner-setup.test.ts` (MUT-2505, MUT-2506): the door's answers; rights per person through each route; employees, business details, money, accountants and the full ID number; no full number in an audit row or an event; the Malafat lock, the pending brand import, a lapsed plan and the accountant limit.
+- `routes-partner-setup.test.ts` (MUT-2505, MUT-2506): the door's answers; rights per person through each route; employees, business details, money, accountants and the full ID number; no full number in an audit row or an event; a Malafat-synced firm changes bank, terms and VAT here but not on MTB3A's own routes (MUT-2735); the pending brand import, a lapsed plan and the accountant limit.
 - `routes-partner-setup-prisma.test.ts` (test:db): the migration's tables, two writers of one version at once, the bank account changed and back, HR managers, the event.
 - Not covered: a real Barmajiyat token and Team service; a flow video (the routes have no screen in MTB3A).
 

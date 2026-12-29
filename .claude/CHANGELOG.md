@@ -23,6 +23,54 @@
 - Changed: an account's `paysFor` row with an end carries `canKeep`, true only for the owner's own stop. Engine port 0.11.0 vendored (adds the BAR-230 grace case). No migration, no flag.
 - Files: server/src/billing/engine/{ledger.ts,contract/*}, its service test.
 
+## 2026-12-29 - The portal's screens for a business outside Israel, switched off (MUT-2420)
+- Why: core issuing (MUT-2419) had no screens, and the portal showed Israel's screens to every business (ADR-785).
+- Changed, with `CORE_INVOICING` on: adding a business asks for its billing address first (New profile and signup), with no country chosen beforehand. Invoicing setup asks for no country or business type, and takes the business's own tax name and rate. A line may change the rate; the totals show one row per rate.
+- An owner of an existing business is asked on Home to confirm its billing address. With `BILLING_DETAILS_DUE` set, the business is read-only from that day until confirmed (402 `BILLING_DETAILS`); reads and exports stay open.
+- `/v1/me` tells each business's `jurisdiction` (country, confirmed, confirmBy, capabilities), and `countryLayers`. Screens ask for a capability, never a country: allocation numbers, VAT periods and reports, withholding, payroll, Collections, the bank list and cheques show only where the country brings them.
+- Outside Israel: Invoice, not Tax invoice (`i18n/core/*`); the bank's name is typed; documents open in the business's own currency. A first save of the invoicing details takes the rules' default language.
+- Billing lists each business's billing address.
+- API 1.657.0-mut2420, no migration. Flags `CORE_INVOICING`, `BILLING_DETAILS_DUE`, both unset. Analytics 2.305.0.
+- Not here: the phone (MUT-907), pounds sterling (currencies stay USD, EUR, ILS, JOD), a UK sort code field. The Arabic and Hebrew are drafts until Basel approves them.
+- Files: server/src/{billing-details,billing,jurisdictions,routes}/, src/hosted/{components,data,i18n,pages}/, qa/specs/portal-selfservice/outside-israel.spec.ts.
+
+## 2026-12-29 - The all-at-once Tel Aviv move is marked not to be run (MUT-2739)
+- Why: Basel decided only Israeli businesses move to Tel Aviv; the runbook in server/DEPLOYMENT.md §6i moves everyone.
+- Changed: docs only. A notice on §6i and on before-release.md's move section; ADR-808 amends ADR-433 option A. No script changed.
+- Files: server/DEPLOYMENT.md, docs/operations/before-release.md, .claude/DECISIONS.md, .claude/designs/mut-1174/adr-433-israeli-books-in-israel.md.
+
+## 2026-12-29 - A connected firm's logo reaches Malafat again (MUT-2737)
+- Why: the partner business identity named each brand image on the request's own origin. Behind the front door that is `http` on the run.app upstream, and Malafat fetches only from the public address, so it skipped every logo, signature and stamp.
+- Changed: the image links are on `PORTAL_ORIGIN` (`https://app.mtb3a.com` in production). No new setting, no contract change.
+- Not affected, left as they are: the plan-change mail link and the security alert link (`PORTAL_ORIGIN` first) and the invoicing return address (`PORTAL_ORIGIN` is already in its allowed list).
+- Files: server/src/routes/partner-business-identity.ts, server/src/app.ts, server/src/__tests__/routes-partner-business-identity.test.ts.
+
+## 2026-12-29 - A firm Malafat manages can change bank, terms and VAT on the setup page (MUT-2735)
+- Why: Malafat shows them read-only and its Edit opens the shared setup page, which refused them, so they could be changed nowhere.
+- Changed: `PUT …/setup/money/bank-account` and `PATCH …/setup/money/terms` no longer answer 409 `MANAGED_IN_MALAFAT` (ADR-513 d5 amendment). Rights and the bank change's passkey or emailed code are unchanged, and so are MTB3A's own screens.
+- API 1.656.0-mut2735 (refusal descriptions only). No migration, no flag.
+- Files: server/src/platform/setup/{money,declare}.ts, app.ts, routes-partner-setup.test.ts, the contract.
+
+## 2026-12-29 - A business outside Israel can issue documents, switched off (MUT-2419)
+- Why: a business in a country without its own layer could issue nothing (ADR-785, core rules).
+- Changed: with `CORE_INVOICING` on (default off), such a business issues quotes, invoices, receipts and credit notes in USD, EUR, JOD or ILS. It names its own tax and rate, or none (`tax` on `PUT /v1/issuer`), and a line may change the rate (`taxRateBasisPoints`). A credit note keeps its invoice's rates, and a quote turned into an invoice keeps its own.
+- The PDF, mails, SMS, statements and case files say Invoice, not Tax invoice, with no dealer type, allocation number or legal notes of Israel. The Arabic and Hebrew names are drafts until Basel approves them.
+- Each document records the country and `core-1.0.0`. The tax number is free text or empty.
+- Refusals: 409 `BILLING_COUNTRY_REQUIRED` until the billing address is confirmed; 409 `COUNTRY_FROM_BILLING` when the issuer details still name another country, **with the switch off too**; `APP_UPDATE_REQUIRED` for every phone build until MUT-907 (`CORE_ISSUING_BUILDS`); 422 `TAX_NOT_SET`, `TAX_RATE_REQUIRED`, `TAX_RATE_NOT_ON_ORIGINAL`, and `TAX_RATE_SET_BY_COUNTRY` in Israel.
+- Israeli documents are unchanged: same golden hashes and uniform file.
+- A paired device may read its business's country (`issuing.rulesFactsOf`), which issuing now checks.
+- API 1.655.0-mut2419. Migration `20261229180000_mut2419_issuer_tax` (two empty columns). Flag `CORE_INVOICING`.
+- Not here: the portal's screens (MUT-2420), the phone (MUT-907).
+- Files: server/src/issuing/{own-tax,compose,quote,labels,sample,jurisdictions}.ts, issuing/pdf/, jurisdictions/core.ts, routes/issuing.ts, their tests, the contract.
+
+## 2026-12-29 - A business outside Israel no longer gets Israel's rules (MUT-911, MUT-2639)
+- Why: shared code read "no country" as Israel, so a business abroad was asked for an Israeli company number, VAT periods and allocation numbers (ADR-785).
+- Changed: the confirmed billing country picks the rules (`rulesOf`, `jurisdictions/organization.ts`). A country without its own layer gets the core rules (`jurisdictions/core.ts`): a free-text tax number, no VAT periods, allocation numbers, uniform file, payroll checklist, accounting export or Form 6111 lines. A business that confirmed nothing, and every Israeli one, is unchanged.
+- `defaultPack()`, `DEFAULT_COUNTRY` and `DEFAULT_PACK_USERS` are gone. The guard now fails on any shared file that names Israel outside a reasoned list (`boundary.test.ts`, 16 files: our own billing, the signing certificate, documents from before countries).
+- New refusals, only for a business with a confirmed country: 409 `COUNTRY_FROM_BILLING` (`PUT /v1/issuer` naming another country), 422 `FIELD_NOT_FOR_COUNTRY` (an Israeli registration field), 422 `PAYROLL_NOT_IN_COUNTRY`. The accounting export is 404 there.
+- `POST /v1/people/employees`: `jurisdiction` left out is the business's own country, not IL. API 1.654.0-mut911. No migration, no flag.
+- Still Israeli in shared code: the standard business papers, the suggested yearly costs, and the usage month's clock.
+
 ## 2026-12-29 - Each business has its own billing address, whose country will choose its rules (MUT-2418)
 - Why: a business outside Israel can't be told apart today; a missing country reads as Israel (ADR-785).
 - Changed: `GET` and `PUT /v1/profiles/{profileId}/billing-details`, owners and co-owners, never on a personal profile. The country is always asked and is locked by the first issued document, in the issue's own transaction. A business that issued before confirms its country once.
@@ -46,6 +94,12 @@
 - Why: `BUSINESS_SETUP` and its token had no Terraform variable, so production had no proper way to turn them on.
 - Changed: `business_setup` (default false) sets `BUSINESS_SETUP` and mounts `SETUP_SERVICE_TOKEN` from an existing secret (`setup_service_token_secret`). A plan refuses it without the secret or `identity_project_id`. Nothing applied.
 - Files: server/infrastructure/terraform/{business_setup,main,variables}.tf, tests/business_setup.tftest.hcl, production.tfvars.example.
+
+## 2026-12-29: MUT-2732: the draft PDF no longer asks Malafat for two-step
+
+- **What:** the delegated step-up gate judges only the route that answers.
+- **Why:** `POST /issued-documents/{documentId}/pdf` also matches `preview/pdf`, so the draft was refused 403.
+- **Files:** `server/src/auth/malafat-step-up-gate.ts` and its test.
 
 ## 2026-12-28 - The main owner of a firm run through Malafat can connect it to another app (MUT-2723)
 - Why: Mthool will list every business a person owns, and MTB3A refused the ones Malafat runs, such as a law firm.

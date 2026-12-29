@@ -9,7 +9,11 @@ import { gapsOf, type AddressDraft } from '../data/identityGroups';
 import { taxIdentityKey, useMarkTaxIdentitySeen, useRevealIdNumber, useTaxIdentity, useUpdateTaxIdentity } from '../data/taxIdentityQueries';
 import { useUpdateProfile } from '../data/profileQueries';
 import { useOnline } from '../data/useOnline';
+import { offers } from '../data/jurisdiction';
+import { BillingAddressDrawer } from './BillingAddressDrawer';
+import { BillingAddressRow } from './BillingAddressRow';
 import { Drawer } from './Drawer';
+import { RowGroup } from './YouRows';
 import { QueryView } from './QueryView';
 import { TaxIdentityForm } from './TaxIdentityForm';
 import { TransferGroup } from './TransferGroup';
@@ -58,7 +62,13 @@ function useEditing(): Editing {
   return { editing, setEditing, dirty, typed, setDirty, resets, reset };
 }
 
-export function BusinessDetailsDrawer({ profileId, onClose }: { profileId: string; onClose: () => void }) {
+export function BusinessDetailsDrawer(props: { profileId: string; onClose: () => void }) {
+  const profile = useMe().profiles.find((p) => p.id === props.profileId);
+  // MUT-2420: a country without Israel's registration numbers has the billing address as its details.
+  return offers(profile, 'REGISTRATION_NUMBERS') ? <RegistrationDrawer {...props} /> : <BillingAddressDrawer {...props} />;
+}
+
+function RegistrationDrawer({ profileId, onClose }: { profileId: string; onClose: () => void }) {
   const t = useT();
   const identity = useTaxIdentity(profileId);
   const state = useEditing();
@@ -76,7 +86,24 @@ export function BusinessDetailsDrawer({ profileId, onClose }: { profileId: strin
  * form, so Save and Cancel sit under it only once something here changed (MUT-2669); while the other form is being
  * saved (`otherUnsaved`), an offered legal name alone doesn't add a second Save.
  */
-export function BusinessDetailsPane({ profileId, otherUnsaved = false }: { profileId: string; otherUnsaved?: boolean }) {
+export function BusinessDetailsPane(props: { profileId: string; otherUnsaved?: boolean }) {
+  const t = useT();
+  const me = useMe();
+  const profile = me.profiles.find((p) => p.id === props.profileId);
+  if (!profile || offers(profile, 'REGISTRATION_NUMBERS')) return <RegistrationPane {...props} />;
+  return (
+    <>
+      {profile.owned === true && (
+        <RowGroup>
+          <BillingAddressRow profile={profile} label={t('hosted.billingAddress.title')} />
+        </RowGroup>
+      )}
+      {businessDetailsOn(me) && <TransferGroup profile={profile} />}
+    </>
+  );
+}
+
+function RegistrationPane({ profileId, otherUnsaved = false }: { profileId: string; otherUnsaved?: boolean }) {
   const identity = useTaxIdentity(profileId);
   const state = useEditing();
   return (

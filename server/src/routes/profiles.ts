@@ -10,6 +10,7 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
+import { billingDetailsOf } from './billing-details.js';
 import { presetFor } from '../expenses/presets.js';
 import { canCoOwn, notOwner, ownsProfile, profileOwnerOf, profileTypeOf, isMalafatFirm } from '../personal-profile.js';
 import { identityIdempotent } from '../idempotency.js';
@@ -153,6 +154,8 @@ export function profileRoutes(store: LedgerStore, options: { registerTeam?: Regi
       // MUT-1606 (ADR-488): the transfer answer and the printed account, checked before anything is made.
       assertBusinessDetailsOn(c, body.customersPayByTransfer !== undefined, 'customersPayByTransfer');
       assertBusinessDetailsOn(c, body.transferAccount !== undefined, 'transferAccount');
+      // MUT-2420 (ADR-785): the country is checked before anything is made.
+      const billingDetails = body.billingDetails ? billingDetailsOf(body.billingDetails, c.get('invoicingJurisdictions')) : null;
       const transferAccount = body.transferAccount ? printedAccountAtSetup(body.transferAccount, user.id) : null;
       // MUT-731 (ADR-284): Starter includes one business beside the personal profile; a carried-over business is never
       // refused for it (Basel Q9: the extras arrive read-only and the person picks).
@@ -181,6 +184,7 @@ export function profileRoutes(store: LedgerStore, options: { registerTeam?: Regi
           ...(body.issuesInvoicesElsewhere === true ? { issuesInvoicesElsewhere: true } : {}),
           ...(body.customersPayByTransfer !== undefined ? { customersPayByTransfer: body.customersPayByTransfer } : {}),
           ...(transferAccount ? { transferAccount } : {}),
+          ...(billingDetails ? { billingDetails } : {}),
           at: c.get('now')(),
         },
         cap,
@@ -194,6 +198,7 @@ export function profileRoutes(store: LedgerStore, options: { registerTeam?: Regi
       }
       // MUT-787 (ADR-363): a business profile gives its creator the business role (the first time is kept).
       if (body.type === 'BUSINESS') await store.users.markBusiness(user.id, now);
+      if (billingDetails) await store.audit.append({ organizationId: result.organization.id, actorType: 'USER', actorId: user.id, action: 'billing_details.confirmed', entityType: 'billing_details', entityId: result.organization.id, metadata: { country: billingDetails.country }, requestId: c.get('requestId') });
       // The bill page lets in the Team service's owner, so it has the business before the person gets there.
       if (buyer) await options.registerTeam?.({ organizationId: result.organization.id, uid: buyer.uid, name: result.organization.name });
       // MUT-1406 (ADR-474): setup's business type and, when chosen there, the income-tax track; ignored while CLIENT_IDENTITY is off.

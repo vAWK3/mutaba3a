@@ -4,7 +4,7 @@ import { DOC_TYPE_RANK, ISSUED_DOC_TYPES, STATUTORY_DOC_TYPES } from '../../issu
 import { statutoryTypes } from '../pack.js';
 import { IL_DOC_TYPE_CODES } from '../il/documents.js';
 import { IL_PACK } from '../il/index.js';
-import { assertPacksFor, defaultPack, hasPack, packFor, registeredCountries } from '../registry.js';
+import { assertPacksFor, countryRules, hasPack, packFor, registeredCountries } from '../registry.js';
 
 /**
  * MUT-741 (ADR-287): what only Israel's pack promises, and the registry. MUT-745 moved the rest of what this file
@@ -47,7 +47,7 @@ describe('registry', () => {
     expect(hasPack('IL')).toBe(true);
     expect(hasPack('JO')).toBe(false);
     expect(() => packFor('JO')).toThrow(/No jurisdiction pack for JO/);
-    expect(defaultPack()).toBe(IL_PACK);
+    expect(countryRules(null)).toBe(IL_PACK);
     expect(registeredCountries()).toEqual(['IL']);
   });
 

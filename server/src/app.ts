@@ -334,7 +334,7 @@ import { businessPaperLinkRoutes } from './routes/business-paper-links.js';
 import { loggedBusinessPaperEvents, PAPER_LINK_VIEWS_PER_MINUTE } from './business-papers/papers.js';
 import { loggedQuoteLinkEvents, QUOTE_LINK_POLICY } from './issuing/quote-accept.js';
 import { signatureDetailsOf, type DocumentSigner } from './issuing/pdf/sign/index.js';
-import { defaultPack, type RegistryLookup, type TaxAuthorityDeps, type UniformFileHouse } from './jurisdictions/index.js';
+import { UNIFORM_FILE_HOUSE_PLACEHOLDER, type RegistryLookup, type TaxAuthorityDeps, type UniformFileHouse } from './jurisdictions/index.js';
 import { businessLookupRoutes } from './routes/business-lookup.js';
 import { recordsExportRoutes } from './routes/records-export.js';
 import { listExportRoutes } from './routes/list-exports.js';
@@ -1158,7 +1158,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.655.0-mut2630';
+export const API_VERSION = '1.658.0-mut2630';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -2212,7 +2212,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', partnerEntitlementsRoutes(deps.store, deps.entitlementsApi ? entitlements : null));
   const partnerBearerOptions = { store: deps.store, environment: deps.keyEnvironment, rateLimiter: deps.rateLimiter, sessions, devices: partnerDevices, delegation: { service: oauthService, on: malafatDelegation } };
   // MUT-1970 (ADR-557): a connected profile's business identity, read and written by partner apps, and their change feed.
-  app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, bearer: partnerBearerOptions, beforeFeed: payrollHoursOn ? (provider, at) => payrollHours.tell({ provider }, at) : undefined }));
+  app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, bearer: partnerBearerOptions, portalOrigin: sessions.portalOrigin, beforeFeed: payrollHoursOn ? (provider, at) => payrollHours.tell({ provider }, at) : undefined }));
   // MUT-2505 / MUT-2506: the business setup, per section, for the setup page and connected apps (BUSINESS_SETUP, 404 while off).
   app.route('/', partnerSetupRoutes(deps.businessSetup
     ? { ...deps.businessSetup, store: deps.store, tokens: deps.partnerServiceTokens ?? {}, now, pepper: sessions.pepper, vault: deps.payroll?.vault ?? new IdNumberVault(`pepper:${sessions.pepper}`, sessions.pepper), identityVault: clientIdentityVault, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, revealLimiter: limiterFor('setupIdReveal', ID_REVEAL_POLICY.max, ID_REVEAL_POLICY.windowMs), accountants: accountantAccess ? { settings: sessions, inviteLimiter: deps.accountantInviteLimiter ?? limiterFor('accountantInvite', ACCOUNTANT_INVITE_POLICY.perUserPerHour, 3_600_000), maxPerProfile: deps.accountantsPerProfileMax ?? ACCOUNTANTS_PER_PROFILE_DEFAULT, mailer, logger: deps.logger } : null }
@@ -2561,7 +2561,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-333: the hourly hard delete of closed accounts (job + operator), on the unguarded store like the trial mails.
   app.route('/', accountPurgeRoutes({ store: deps.store, stripe: deps.stripe?.accountGateway ?? null, storage: deps.attachments ?? null, logger: deps.logger }));
   // MUT-644 (ADR-277): closed profiles' issued documents: the operator's search, archive and sweep (admin token only).
-  app.route('/', issuingRetentionRoutes({ store: deps.store, logger: deps.logger, issuedPdf: portalRouteDeps.issuedPdf ?? null, uniformFileHouse: deps.uniformFileSoftware ?? defaultPack().statutoryFile!.housePlaceholder }));
+  app.route('/', issuingRetentionRoutes({ store: deps.store, logger: deps.logger, issuedPdf: portalRouteDeps.issuedPdf ?? null, uniformFileHouse: deps.uniformFileSoftware ?? UNIFORM_FILE_HOUSE_PLACEHOLDER }));
   // MUT-359: Resend's bounce webhook, on the unguarded store like the Stripe sync.
   app.route(
     '/',

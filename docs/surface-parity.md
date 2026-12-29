@@ -35,11 +35,11 @@ How to read this file:
 | Receipts | 21 | 1 | 0 | 0 | 1 | 3 | 0 | 26 |
 | Statements | 9 | 1 | 0 | 0 | 1 | 0 | 0 | 11 |
 | Conversions | 3 | 1 | 0 | 0 | 0 | 0 | 0 | 4 |
-| Documents and issuing | 34 | 2 | 0 | 0 | 0 | 0 | 0 | 36 |
+| Documents and issuing | 34 | 3 | 0 | 0 | 0 | 0 | 0 | 37 |
 | Budget | 0 | 7 | 0 | 0 | 0 | 0 | 0 | 7 |
 | You and goals | 0 | 0 | 0 | 11 | 0 | 0 | 0 | 11 |
 | Reports and VAT | 10 | 4 | 0 | 0 | 0 | 0 | 0 | 14 |
-| Profile settings | 17 | 3 | 0 | 1 | 1 | 0 | 0 | 22 |
+| Profile settings | 17 | 4 | 0 | 1 | 1 | 0 | 0 | 23 |
 | Sharing and owners | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 11 |
 | Firm | 1 | 4 | 0 | 0 | 1 | 0 | 0 | 6 |
 | Employees | 8 | 3 | 0 | 0 | 1 | 0 | 0 | 12 |
@@ -49,7 +49,7 @@ How to read this file:
 | Support and messages | 12 | 1 | 0 | 0 | 0 | 0 | 0 | 13 |
 | Accountant desk | 14 | 16 | 1 | 0 | 3 | 1 | 0 | 35 |
 | Operator | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
-| **All** | **275** | **57** | **3** | **13** | **14** | **13** | **2** | **377** |
+| **All** | **275** | **59** | **3** | **13** | **14** | **13** | **2** | **379** |
 
 ## Home
 
@@ -287,6 +287,7 @@ How to read this file:
 | Documents and issuing | Make the invoice of one delivery note, from the notes not invoiced yet (portal_nav) | P/owed, To issue | none | gap: phone | No ticket yet (MUT-2539's report) | |
 | Documents and issuing | Mark a delivery note not for invoice, or bring it back (portal_nav; MUT-2568) | P/owed, To issue; the note's page | none | gap: phone | No ticket yet (MUT-2568's report) | |
 | Documents and issuing | Set the monthly delivery-note line | DeliveryNoteMonthLine (client page; row's DeliveryNoteBlock is the document page status/quantities/cancel) | issue_note_cards.dart (deliveryNoteMonthProvider) | both | Not a setting: it is a read-only line "This month: N notes · quantities" on the client page; portal pages/views/issued/DeliveryNoteMonthLine.tsx and phone providers/invoicing_providers.dart deliveryNoteMonthProvider shown in screens/invoicing/issue_note_cards.dart:653; both derive it from the month's delivery notes (action name in the matrix is a misnomer, rename to View the monthly delivery-note line) |  |
+| Documents and issuing | Set the business's own tax and a rate per line (outside Israel) | Invoicing setup > CoreDetailsStep, IssueDocumentDrawer line options | none | gap: phone | Dark behind `core_invoicing` (MUT-2420) | MUT-907 |
 | Documents and issuing | Set a document to repeat | RepeatBlock | Repeat sheet | both |  | |
 | Documents and issuing | Save lines for next time | SaveForNextSheet | After-issue sheet | both |  | |
 | Documents and issuing | Override the exchange rate when issuing | RateOverridePopover | FX rate card | both |  | |
@@ -356,6 +357,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Area | Action | Portal (route/drawer) | Phone (screen) | Status | Notes | Ticket |
 |---|---|---|---|---|---|---|
 | Profile settings | Create a profile (type) and preview a type change | ProfileCreateDrawer, ProfileEditForm | Profile new, Profile details | both |  | |
+| Profile settings | Confirm or change a business's billing address | ?billingAddress= BillingAddressDrawer; Home notice; Billing | none | gap: phone | Dark behind `core_invoicing` (MUT-2420) | MUT-907 |
 | Profile settings | Switch the current profile | ProfileChip (with `portal_nav` on, the name in the top bar only switches; MUT-2540) | Profile chip; with `phone_nav` on, the name in the top bar (MUT-2513) | both |  | |
 | Profile settings | Manage and hide profiles (hide Personal) | ?manageProfiles (with `portal_nav` on, You can't be hidden; MUT-2455) | Hide Personal switch | both |  | |
 | Profile settings | Set the default profile | Logging starts in (LoggingStartsInRows, WhereLoggingStartsDialog) | Account > Ways (setDefaultProfile) | both | Portal components/LoggingStartsInRows.tsx calls api.updateProfilePreferences({defaultProfileId}); phone providers/profile_preference_providers.dart setDefaultProfile (Account > Ways). |  |

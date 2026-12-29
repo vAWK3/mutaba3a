@@ -5,7 +5,7 @@ import { IdNumberVault } from '../payroll/id-number.js';
 import type { MembershipCheck } from '../identity/team-membership.js';
 import type { IntegrationProvider } from '../repositories/ports.js';
 import { accountantHarness, businessOf, json, person } from './helpers/accountants.js';
-import { identityApp, read, type Loose } from './helpers/identity-app.js';
+import { identityApp, read, SAME_ORIGIN, type Loose } from './helpers/identity-app.js';
 
 /** MUT-2505 (ADR-806): the business setup routes, per person and per app. */
 const PAGE = 'setup-page-service-token-with-32-characters';
@@ -532,14 +532,43 @@ describe('MTB3A’s own rules on the setup routes (MUT-2506)', () => {
     expect(await get('/money')).toMatchObject({ paymentTermsDays: 30, footer: 'Thank you' });
   });
 
-  it('keeps Malafat’s lock on what it manages', async () => {
-    const { h, id, get, send } = await owned({ malafatFirmIssuing: true });
-    await h.store.issuing.putIssuer(id, issuer as never, null, h.now());
-    (h.store as unknown as { orgs: Map<string, { memberSyncAt: Date | null }> }).orgs.get(id)!.memberSyncAt = h.now();
+  /** A firm Malafat syncs, with invoicing set up. */
+  async function synced() {
+    const made = await owned({ malafatFirmIssuing: true, invoicingForAll: true });
+    await made.h.store.issuing.putIssuer(made.id, issuer as never, null, made.h.now());
+    (made.h.store as unknown as { orgs: Map<string, { memberSyncAt: Date | null }> }).orgs.get(made.id)!.memberSyncAt = made.h.now();
+    return made;
+  }
+
+  // Basel 2026-12-29 (MUT-2735, ADR-513 d5): Malafat shows these read-only and its Edit opens this page.
+  it('lets a firm Malafat syncs change its bank account, payment terms and prices with VAT here', async () => {
+    const { h, owner, id, get, send } = await synced();
     const { versions } = await get('/money');
-    expect(await code(await send('/money/bank-account', 'PUT', account, versions.bank))).toEqual([409, 'CONFLICT', 'MANAGED_IN_MALAFAT']);
-    expect(await code(await send('/money/terms', 'PATCH', { paymentTermsDays: 30 }, versions.terms))).toEqual([409, 'CONFLICT', 'MANAGED_IN_MALAFAT']);
+    const unconfirmed = await h.call('SETUP', id, '/money/bank-account', { uid: owner.uid, verb: 'PUT', body: account, headers: { ...key(), 'if-match': versions.bank } });
+    expect(await code(unconfirmed)).toEqual([401, 'UNAUTHENTICATED', 'CONFIRM_REQUIRED']);
+    expect((await send('/money/bank-account', 'PUT', account, versions.bank)).status).toBe(200);
+    const terms = await send('/money/terms', 'PATCH', { paymentTermsDays: 30, pricesIncludeVat: true }, versions.terms);
+    expect((await read(terms)).changed).toEqual(['paymentTermsDays', 'pricesIncludeVat']);
+    expect(await get('/money')).toMatchObject({ bankAccount: { accountLast4: '6789' }, paymentTermsDays: 30, pricesIncludeVat: true });
+  });
+
+  it('keeps that firm’s lock on MTB3A’s own screens', async () => {
+    const { h, owner, id } = await synced();
+    const signedIn = await h.signIn(h.token(owner.uid));
+    expect(signedIn.status, await signedIn.clone().text()).toBe(200);
+    const session = { ...SAME_ORIGIN, cookie: signedIn.headers.get('set-cookie')!.split(';')[0]!, 'x-mutaba3a-profile': id };
+    const current = await read(await h.app.request('/v1/issuer', { headers: session }));
+    const defaults = { documentStyle: 'MODERN', ink: 'BLACK', defaultLanguage: current.defaultLanguage, pricesIncludeVat: current.pricesIncludeVat, paymentTermsDays: current.paymentTermsDays };
+    for (const [field, value] of [['paymentTermsDays', 30], ['pricesIncludeVat', true], ['bankDetails', 'Bank Hapoalim 12-600-123456789']] as const) {
+      const res = await h.app.request('/v1/issuer/defaults', { ...json({ ...defaults, [field]: value }, { ...session, 'if-match': String(current.version) }), method: 'PUT' });
+      expect([res.status, (await read(res)).error.details], field).toEqual([409, { reason: 'MANAGED_IN_MALAFAT', field }]);
+    }
+  });
+
+  it('still waits for the brand import before a synced firm’s branding', async () => {
+    const { h, id, get, send } = await synced();
     h.store.seedBrandPack({ organizationId: id, version: h.now(), firmName: 'Atelier', address: null, phone: null, email: null, website: null, footerNote: null, footerTooLong: false, documentStyle: null, signatoryName: null, links: {} as never, locales: [], updatedAt: h.now() });
+    expect(await code(await send('/money/terms', 'PATCH', { footer: 'Thank you' }, (await get('/money')).versions.terms))).toEqual([409, 'CONFLICT', 'BRAND_IMPORT_PENDING']);
     expect(await code(await send('/business/name', 'PATCH', { colour: '#112233' }, (await get('/business')).versions.name))).toEqual([409, 'CONFLICT', 'BRAND_IMPORT_PENDING']);
   });
 
@@ -551,6 +580,17 @@ describe('MTB3A’s own rules on the setup routes (MUT-2506)', () => {
     expect((await send('/money/bank-account', 'PUT', account, (await get('/money')).versions.bank)).status).toBe(402);
     expect((await send('/employees', 'POST', noor, null)).status).toBe(402);
     expect((await h.call('SETUP', id, '/employees', { uid: owner.uid })).status).toBe(200);
+  });
+
+  it('MUT-2420: refuses a change past the day for confirming the billing address, until it is confirmed', async () => {
+    const { h, owner, id, get, send } = await owned({ billingGate: true });
+    await h.store.billing.setTrialStart(owner.userId, h.now());
+    h.store.setBillingDetailsDue(new Date(h.now().getTime() - 5 * 86_400_000));
+    const rename = async () => send('/business/name', 'PATCH', { name: 'Later' }, (await get('/business')).versions.name);
+    expect(await code(await rename())).toEqual([402, 'SUBSCRIPTION_LAPSED', 'BILLING_DETAILS']);
+    const details = { legalName: 'Atelier', addressLine1: 'Main St 1', city: 'Haifa', postalCode: null, country: 'IL', taxNumber: null };
+    expect((await h.store.billingDetails.save({ organizationId: id, details, expectedVersion: 0, userId: owner.userId, at: h.now() })).kind).toBe('saved');
+    expect((await rename()).status).toBe(200);
   });
 
   it('invites, limits and removes accountants by MTB3A’s rules', async () => {

@@ -13,7 +13,7 @@ import { documentNumberLabel } from '../issuing/labels.js';
 import { normaliseText } from '../issuing/list-filter.js';
 import { serializeAcceptance } from '../issuing/quote-accept.js';
 import { QUOTE_DRAFTS_MAX, QUOTE_PLACE_STATES, quotePlaceStateOf, roundLineChanges } from '../issuing/quote-rounds.js';
-import { packFor } from '../jurisdictions/index.js';
+import { organizationRules } from '../jurisdictions/index.js';
 import { formatMoney, type Currency } from '../money.js';
 import { decodeSortedCursor, encodeSortedCursor } from '../pagination.js';
 import type { IssuedDocumentRecord, JsonObject, LedgerStore, Organization, QuoteDraftPatch, QuoteDraftRecord } from '../repositories/ports.js';
@@ -257,11 +257,12 @@ export function quotesRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     const currency = body.currency as Currency;
     try {
       return composeDocument({
-        pack: withIssuingCurrencies(packFor(issuer.country), await foreignCurrencyOn(store, organization)),
+        pack: withIssuingCurrencies(organizationRules(issuer.country, organization), await foreignCurrencyOn(store, organization)),
         docType: 'QUOTE',
         currency,
         documentDate: today,
         dealerType: issuer.dealerType,
+        ...(organizationRules(issuer.country, organization).vat.statutory ? {} : { vatRateBasisPoints: issuer.taxRateBasisPoints ?? 0 }),
         documentDiscountMinor: body.discount?.trim() ? parseAmount(body.discount, currency, 'discount') : 0n,
         pricesIncludeVat: body.pricesIncludeVat,
         lines: lines.map((l) => ({
@@ -272,6 +273,7 @@ export function quotesRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           discountMinor: l.discount?.trim() ? parseAmount(l.discount, currency, 'discount') : 0n,
           ...(l.pricesIncludeVat !== undefined ? { pricesIncludeVat: l.pricesIncludeVat } : {}),
           ...(l.vatExempt ? { vatExempt: true } : {}),
+          ...(l.taxRateBasisPoints !== undefined ? { taxRateBasisPoints: l.taxRateBasisPoints } : {}),
         })),
       }).grossMinor;
     } catch (err) {

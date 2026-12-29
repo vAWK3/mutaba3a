@@ -108,9 +108,9 @@ export const changeBankRoute = createRoute({
   summary: 'Set the bank account printed on invoices (MUT-2506)',
   description: `Owners and co-owners, confirmed with a passkey or an emailed code. Removing it stays in MTB3A. If-Match: \`versions.bank\`.${SINCE}`,
   request: { params: S.SetupParamsSchema, headers: S.SetupChangeHeaderSchema, body: body(S.SetupChangeBankSchema) },
-  responses: { 200: json(S.SetupChangedSchema, 'Saved'), ...S.changeRefusals({ confirm: true, conflicts: 'DUPLICATE_ACCOUNT, MANAGED_IN_MALAFAT' }) },
+  responses: { 200: json(S.SetupChangedSchema, 'Saved'), ...S.changeRefusals({ confirm: true, conflicts: 'DUPLICATE_ACCOUNT' }) },
 });
-export const changeTermsRoute = businessChange(`${SETUP_BASE}/money/terms`, 'Change payment terms, prices with VAT or the footer (MUT-2506)', 'Owners and co-owners.', S.SetupChangeTermsSchema, { conflicts: 'ISSUER_DETAILS_REQUIRED, MANAGED_IN_MALAFAT' });
+export const changeTermsRoute = businessChange(`${SETUP_BASE}/money/terms`, 'Change payment terms, prices with VAT or the footer (MUT-2506)', 'Owners and co-owners.', S.SetupChangeTermsSchema, { conflicts: 'ISSUER_DETAILS_REQUIRED, BRAND_IMPORT_PENDING' });
 export const addAccountantRoute = createRoute({
   method: 'post', path: `${SETUP_BASE}/money/accountants`, tags, security: PERSON,
   summary: 'Invite an accountant (MUT-2506)', description: `Owners and co-owners, confirmed with a passkey or an emailed code. No If-Match.${SINCE}`,

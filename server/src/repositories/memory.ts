@@ -29,6 +29,7 @@ import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import { memoryBusinessTeams } from './memory-business-teams.js';
 import type { BillingDetailsRecord } from '../billing-details/records.js';
+import { confirmedAtCreation } from '../billing-details/records.js';
 import { lockMemoryBillingCountry, memoryBillingDetails } from './memory-billing-details.js';
 import { emptyBusinessSetupRows, memoryBusinessSetup } from './memory-business-setup.js';
 import type { BusinessTeamRecord, BarmajiyatIdentityRecord, IdentityProof, BarmajiyatIdentityRepository, PendingIdentityLink } from './ports.js';
@@ -474,6 +475,7 @@ import { memberSyncRoleChangeAudit, membershipRoleOf, SYSTEM_ACTOR } from '../ma
 import { resolveClaim } from './idempotency-claim.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
 import { assertExpenseVatColumns } from '../expenses/vat.js';
+import { organizationRules } from '../jurisdictions/index.js';
 import { assertAllocationNumberColumn } from '../jurisdictions/il/allocation-number.js';
 import { billPaymentCounterKey, billPaymentNumber, ledgerYear, paymentNumber, receivableCounterKey, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment, splitPlan } from '../bills/allocate.js';
@@ -632,17 +634,23 @@ export interface MemoryMoneyRows {
 
 export class MemoryLedgerStore implements LedgerStore {
   /** MUT-731 (ADR-284): `starterPlan` is the server's STARTER_PLAN (BillingRepository.starterPlan). Absent = off. */
-  constructor(options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean } = {}) {
+  constructor(options: { billingDetailsDue?: Date | null; starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean } = {}) {
     if (options.starterPlan) this.setStarterPlan(true);
     if (options.pilotEnd) this.setPilotEnd(true);
     if (options.paidBusinessCaps) this.setPaidBusinessCaps(true);
     if (options.paidHardCaps) this.setPaidHardCaps(true);
+    if (options.billingDetailsDue) this.setBillingDetailsDue(options.billingDetailsDue);
   }
 
   /** MUT-2571: the plans organizations have by their own line; null, as with BILLING_ENGINE off, adds no fact. */
   organizationLines: ((organizationIds: readonly string[]) => Promise<OrganizationLineFact[]>) | null = null;
   /** MUT-2653: the engine's records, for the account closure and purge; null, as with BILLING_ENGINE off. */
   billingEngine: MemoryEngineStore | null = null;
+
+  /** MUT-2420: sets BILLING_DETAILS_DUE for this store. */
+  setBillingDetailsDue(due: Date | null): void {
+    (this.billingDetails as { due: Date | null }).due = due;
+  }
 
   /** MUT-733: turns PAID_HARD_CAPS on or off for this store. */
   setPaidHardCaps(on: boolean): void {
@@ -899,7 +907,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if ([...this.orgs.values()].some((o) => o.slug === input.slug)) throw new UniqueViolation('organizations.slug');
       const count = this.ownedCount(ownerUserId);
       if (count >= cap) return { kind: 'limit', count };
-      const { at, address, issuesInvoicesElsewhere, customersPayByTransfer, transferAccount, ...fields } = input;
+      const { at, address, issuesInvoicesElsewhere, customersPayByTransfer, transferAccount, billingDetails, ...fields } = input;
       // MUT-1296: written only when on (the requireApproval precedent), so the local snapshot's shape and version stay.
       // MUT-1606: the transfer answer likewise, only once answered (absent reads null).
       const organization: Organization = { id: randomUUID(), ...fields, ...addressColumnsFor(address), ...(issuesInvoicesElsewhere === true ? { issuesInvoicesElsewhere: true } : {}), ...(typeof customersPayByTransfer === 'boolean' ? { customersPayByTransfer } : {}), personalOwnerUserId: null, ownerUserId, version: 1, memberSyncAt: null, moneyOwnerMtb3aAt: null, createdAt: at };
@@ -917,6 +925,7 @@ export class MemoryLedgerStore implements LedgerStore {
           throw err;
         }
       }
+      if (billingDetails) this.billingDetailsRows.set(organization.id, confirmedAtCreation(organization.id, billingDetails, ownerUserId, at));
       for (const event of ownedProfileCreatedAudit(organization, audit)) await this.audit.append(event);
       return { kind: 'created', organization: { ...organization }, membership: { ...membership } };
     },
@@ -2207,7 +2216,7 @@ export class MemoryLedgerStore implements LedgerStore {
           .flatMap((g) => this.vatPerson(g.accountantUserId!) ?? []);
         if (owners.length === 0 || (accountants.length === 0 && this.vatKinds.get(organizationId)?.setBy !== 'OWNER')) continue;
         const org = this.orgs.get(organizationId)!;
-        out.push({ organizationId, name: org.name, timezone: org.timezone, country: this.issuerMap.get(organizationId)?.country ?? null, dealerType: this.vatDealerTypeOf(organizationId), chosenKind: this.chosenKindOf(organizationId), owners, accountants });
+        out.push({ organizationId, name: org.name, timezone: org.timezone, country: this.rulesCountryOf(organizationId), dealerType: this.vatDealerTypeOf(organizationId), chosenKind: this.chosenKindOf(organizationId), owners, accountants });
       }
       return out;
     },
@@ -2241,9 +2250,8 @@ export class MemoryLedgerStore implements LedgerStore {
       const yearly = await this.vatPeriods.latestOf(organizationIds, { yearly: true });
       const out = new Map<string, VatClientView>();
       for (const organizationId of organizationIds) {
-        const issuer = this.issuerMap.get(organizationId);
         const rhythm = this.vatKinds.get(organizationId);
-        out.set(organizationId, withYearlyLatest({ chosenKind: this.chosenKindOf(organizationId), setBy: rhythm?.setBy ?? null, recordsDueDay: rhythm?.recordsDueDay ?? null, dealerType: this.vatDealerTypeOf(organizationId), country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null }, yearly.get(organizationId)));
+        out.set(organizationId, withYearlyLatest({ chosenKind: this.chosenKindOf(organizationId), setBy: rhythm?.setBy ?? null, recordsDueDay: rhythm?.recordsDueDay ?? null, dealerType: this.vatDealerTypeOf(organizationId), country: this.rulesCountryOf(organizationId), latest: latest.get(organizationId) ?? null }, yearly.get(organizationId)));
       }
       return out;
     },
@@ -2734,6 +2742,13 @@ export class MemoryLedgerStore implements LedgerStore {
       if (write.address && !write.identity) this.partnerEventRows.changed(organizationId, at);
       return 'applied';
     },
+    rulesFactsOf: async (organizationIds) =>
+      new Map(
+        organizationIds.flatMap((id) => {
+          const org = this.orgs.get(id);
+          return org ? [[id, { country: this.rulesCountryOf(id), confirmed: Boolean(this.billingDetailsRows.get(id)?.confirmedAt && this.billingDetailsRows.get(id)?.country), timezone: org.timezone, defaultCurrency: org.defaultCurrency }] as const] : [];
+        }),
+      ),
     getIssuer: async (organizationId) => {
       const r = this.issuerMap.get(organizationId);
       return r ? { ...r } : null;
@@ -5536,7 +5551,14 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly businessSetupRows = emptyBusinessSetupRows();
   readonly businessSetup = memoryBusinessSetup(this.businessSetupRows);
   private readonly billingDetailsRows = new Map<string, BillingDetailsRecord>();
-  readonly billingDetails = memoryBillingDetails(this.billingDetailsRows, (organizationId) => [...this.issuedDocMap.values()].some((d) => d.organizationId === organizationId));
+  readonly billingDetails = memoryBillingDetails(
+    this.billingDetailsRows,
+    (organizationId) => [...this.issuedDocMap.values()].some((d) => d.organizationId === organizationId),
+    (organizationId) => {
+      const o = this.orgs.get(organizationId);
+      return o != null && o.ownerUserId !== null && isBusinessProfile(o) && o.memberSyncAt === null;
+    },
+  );
   private readonly identityLinks = new Map<string, BarmajiyatIdentityRecord>();
   readonly barmajiyatIdentities: BarmajiyatIdentityRepository = {
     findByUid: async (uid) => [...this.identityLinks.values()].find((r) => r.uid === uid) ?? null,
@@ -11652,6 +11674,12 @@ export class MemoryLedgerStore implements LedgerStore {
     },
   };
 
+  /** MUT-2639 (ADR-785): the confirmed billing country, else the issuer details'. */
+  private rulesCountryOf(organizationId: string): string | null {
+    const billing = this.billingDetailsRows.get(organizationId);
+    return (billing?.confirmedAt ? billing.country : null) ?? this.issuerMap.get(organizationId)?.country ?? null;
+  }
+
   /** MUT-762: see EntryRepository.clientDeskCounts. */
   private deskCountsOf(w: ClientDeskWindow): ClientDeskCounts {
     const after = (day: string) => w.after === null || day > w.after;
@@ -11662,7 +11690,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const direct = [...this.pays.values()].filter((p) => p.organizationId === w.organizationId && p.status === 'POSTED' && p.reversalReason !== CAPTURE_UNDO_REASON && after(p.receivedOn) && !settling.has(p.id)).length;
     // MUT-1662: written off after the cutoff while an issued tax invoice stands for it.
     const invoiced = [...this.recs.values()].filter((r) => r.organizationId === w.organizationId && !r.deletedAt && (r.writtenOffMinor ?? 0n) > 0n && after(r.writtenOffOn ?? '') && [...this.issuedDocMap.values()].some((d) => d.receivableId === r.id && d.docType !== 'CREDIT_NOTE' && d.docType !== 'PAYMENT_REQUEST')).length;
-    return { invoices: owed + direct, receipts: receipted.length, cantClaim: cantClaimCount(receipted, w.firm), writtenOffInvoiced: invoiced };
+    return { invoices: owed + direct, receipts: receipted.length, cantClaim: cantClaimCount(receipted, w.firm, organizationRules(this.rulesCountryOf(w.organizationId), this.orgs.get(w.organizationId)!)), writtenOffInvoiced: invoiced };
   }
 
   /** MUT-1651: `needsReceiptWhere` (prisma.ts) in memory: a business profile's live, not rejected, not marked, proof-less expenses. The one rule body of the memory store. */

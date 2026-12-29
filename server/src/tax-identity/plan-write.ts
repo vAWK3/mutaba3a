@@ -9,7 +9,7 @@ import { DEFAULT_ACTIVITY, REGISTRATION_FIELDS, TAKES_COMPANY_NUMBER, TAKES_ID_N
  * registration fields it changed, and its warnings, or a 422 VALIDATION_FAILED naming the field and why
  * (`details.reason`): TAX_ID_INVALID, ID_NUMBER_INVALID, WITHHOLDING_FILE_INVALID, FIELD_NOT_FOR_TYPE, and
  * ISSUER_FIELD_REQUIRED (the legal name and business type are printed on documents once invoicing is set up, so they
- * can't be cleared then). A field absent from the patch keeps its value; null clears it.
+ * can't be cleared then), FIELD_NOT_FOR_COUNTRY (Israel's numbers and tax track, for a business of another country). A field absent from the patch keeps its value; null clears it.
  */
 export const TEXT_MAX = 200;
 
@@ -55,6 +55,9 @@ export const EMPTY_TAX_IDENTITY: TaxIdentityCurrent = { legalName: null, tradeNa
 
 const refuse = (reason: string, field: string, message: string) => new ApiError('VALIDATION_FAILED', message, { reason, field });
 
+/** Israel's registration (MUT-2639): under the core rules they can be cleared, never set. */
+const COUNTRY_FIELDS = ['companyNumber', 'vatFileNumber', 'idNumber', 'withholdingFileNumber', 'incomeTaxTrack'] as const;
+
 function text(value: string | null | undefined, field: string): string | null | undefined {
   if (value === undefined || value === null) return value;
   const trimmed = value.trim();
@@ -85,7 +88,11 @@ function trackFor(type: BusinessType | null, asked: IncomeTaxTrack | null | unde
   return track === 'COMPANY' ? null : track;
 }
 
-export function planTaxIdentityWrite(current: TaxIdentityCurrent, patch: TaxIdentityPatch, options: { digest: (id: IdNumber) => string; issuerExists: boolean }): PlannedTaxIdentityWrite {
+export function planTaxIdentityWrite(current: TaxIdentityCurrent, patch: TaxIdentityPatch, options: { digest: (id: IdNumber) => string; issuerExists: boolean; registrationNumbers: boolean }): PlannedTaxIdentityWrite {
+  if (!options.registrationNumbers) {
+    const israeli = COUNTRY_FIELDS.find((field) => typeof patch[field] === 'string' && patch[field]!.trim() !== '');
+    if (israeli) throw refuse('FIELD_NOT_FOR_COUNTRY', israeli, 'This field is not used in the country of the business');
+  }
   const warnings: TaxIdentityWarning[] = [];
   const legalName = text(patch.legalName, 'legalName');
   const tradeName = text(patch.tradeName, 'tradeName');
@@ -111,7 +118,7 @@ export function planTaxIdentityWrite(current: TaxIdentityCurrent, patch: TaxIden
     if (companyNumber && !TAKES_COMPANY_NUMBER.has(businessType)) throw refuse('FIELD_NOT_FOR_TYPE', 'companyNumber', 'This business type has no company number');
     if (idNumber && !TAKES_ID_NUMBER.has(businessType)) throw refuse('FIELD_NOT_FOR_TYPE', 'idNumber', 'This business type has no personal ID number');
   }
-  const incomeTaxTrack = trackFor(businessType, patch.incomeTaxTrack, current.incomeTaxTrack);
+  const incomeTaxTrack = options.registrationNumbers ? trackFor(businessType, patch.incomeTaxTrack, current.incomeTaxTrack) : patch.incomeTaxTrack === null ? null : current.incomeTaxTrack;
 
   const values: TaxIdentityPlainValues = {
     legalName: legalName === undefined ? current.legalName : legalName,

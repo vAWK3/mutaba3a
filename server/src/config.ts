@@ -638,6 +638,22 @@ const envSchema = z.object({
    */
   DOCUMENT_FLOW: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2419 (ADR-785): businesses whose confirmed billing country has no layer issue quotes, invoices, receipts and credit
+   * notes under the core rules. Off (the default) until the portal's screens for it (MUT-2420) are out: they are refused
+   * 422 JURISDICTION_NOT_LIVE, as before. Israeli businesses are not affected either way.
+   */
+  CORE_INVOICING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2420 (ADR-785): the last day (YYYY-MM-DD, UTC) an existing business works without confirmed billing details; after
+   * it that business is read-only until its owner confirms them. Empty (the default) = no deadline. Set it only once the
+   * phone can confirm them too (MUT-907).
+   */
+  BILLING_DETAILS_DUE: z
+    .string()
+    .refine((v) => v === '' || (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v)), 'a real YYYY-MM-DD date, or empty')
+    .default('')
+    .transform((v) => (v === '' ? null : new Date(v))),
+  /**
    * MUT-2143 (epic MUT-2133, ADR-639): the delivery note (תעודת משלוח, code 200): the DELIVERY_NOTE type in the rules and
    * the issue route, the document-type switches in GET/PATCH /v1/issuing/settings, `delivery_notes` in /v1/me features.
    * Off (the default) until a phone release that knows the type is in the stores (the quotes precedent): the type is

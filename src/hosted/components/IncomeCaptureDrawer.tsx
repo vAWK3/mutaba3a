@@ -1,4 +1,5 @@
 import { issuableCurrency, useIssuingRules } from '../data/issuingRules';
+import { ownEntryTypes } from '../data/issueFirst';
 import { useMattersOn } from '../session/mattersOn';
 import { ChevronIcon } from '../../components/icons/generated';
 import { markQuickEntrySaved } from '../analytics/quickEntryAnalytics';
@@ -350,7 +351,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
         };
       };
       const offerToast = (preference: DocumentsPreference) => {
-        const offers = offerIssue && issuableCurrency(saved.currency, rules.data) ? issueOffers(saved, t('hosted.issue.offer.line'), issueAfterSave.exempt, preference) : [];
+        const offers = offerIssue && issuableCurrency(saved.currency, rules.data) ? issueOffers(saved, t('hosted.issue.offer.line'), issueAfterSave.exempt, preference, ownEntryTypes(rules.data)) : [];
         const toAction = (offer: (typeof offers)[number]) => ({ label: t(`hosted.issue.offer.${offer.docType}`), onAction: () => onOfferIssue?.(offer) });
         // MUT-722: where the setup can't issue yet, the same toast says so once a day, with Set up at the first missing step.
         const hint = !offers.length && issuableCurrency(saved.currency, rules.data) && !!onSetUpInvoicing && setupHint.due && setupHint.takeToday();
@@ -378,7 +379,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
           openIssue: (offer) => onOfferIssue?.(issueStartForNext(saved, offer, t('hosted.issue.offer.line'))),
           // MUT-1956 (option A): Choose a client opens the issue drawer for this entry on its customer step.
           onChooseCustomer: () => {
-            onOfferIssue?.({ ...issueStartForNext(saved, { docType: issueAfterSave.exempt ? 'RECEIPT' : 'TAX_INVOICE_RECEIPT', appliesToDocumentId: null }, t('hosted.issue.offer.line')), from: 'result_card' });
+            onOfferIssue?.({ ...issueStartForNext(saved, { docType: ownEntryTypes(rules.data)?.received[0] ?? (issueAfterSave.exempt ? 'RECEIPT' : 'TAX_INVOICE_RECEIPT'), appliesToDocumentId: null }, t('hosted.issue.offer.line')), from: 'result_card' });
             onSaved?.(saved);
             onClose();
           },

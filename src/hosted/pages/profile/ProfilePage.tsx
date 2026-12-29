@@ -44,6 +44,7 @@ import type { SharingSearch } from '../sharing/sharingRules';
 import { markRepeatsName, sectionIdsOf, sectionLabelKey, showsTaxDetails, type ProfilePageRow } from './profileSections';
 import { useProfileRows } from './useProfileRows';
 import { billPageUrl, trackBillOpened } from './billPage';
+import { offers } from '../../data/jurisdiction';
 
 const NARROW_QUERY = '(max-width: 759px)';
 
@@ -205,7 +206,7 @@ function Pane({ section, work, edited, search, invoicingOwnSection }: { section:
         <>
           <ProfileConversationRow profile={edited} />
           <SharingPage profile={edited} search={{ ...(search.invite ? { invite: true } : {}), ...(search.newLink ? { newLink: true } : {}) }} embedded />
-          {edited.type === 'BUSINESS' && <ScheduleBody profileId={edited.id} />}
+          {edited.type === 'BUSINESS' && offers(edited, 'VAT_PERIODS') && <ScheduleBody profileId={edited.id} />}
         </>
       );
     case 'invoicing':

@@ -1,3 +1,4 @@
+import { issuedUnderCore } from '../jurisdictions/core.js';
 import type { IssuedDocType } from './types.js';
 
 /** The languages a document is printed in (Arabic first, ADR-077). */
@@ -30,8 +31,24 @@ export function packBefore(version: string, than: string): boolean {
   return false;
 }
 
+/**
+ * MUT-2419 (ADR-785): the types' names under the core rules: no country's legal title. Core issues four of them; the
+ * others are named so the record is total. Arabic and Hebrew are drafts until Basel approves them.
+ */
+const CORE_DOC_TYPE_TITLES: Readonly<Record<DocumentLanguage, Readonly<Record<IssuedDocType, string>>>> = {
+  he: { ...DOC_TYPE_TITLES.he, TAX_INVOICE: 'חשבונית', CREDIT_NOTE: 'הודעת זיכוי' },
+  ar: { ...DOC_TYPE_TITLES.ar, TAX_INVOICE: 'فاتورة' },
+  en: { ...DOC_TYPE_TITLES.en, TAX_INVOICE: 'Invoice' },
+};
+
+/** A document type's current name in a mail, a message or a list, by the rules its document was issued under. */
+export function docTypeName(language: DocumentLanguage, docType: IssuedDocType, rulesVersion?: string | null): string {
+  return (issuedUnderCore(rulesVersion) ? CORE_DOC_TYPE_TITLES : DOC_TYPE_TITLES)[language][docType];
+}
+
 /** A document's type name as it was printed under the pack it was issued under (no version = the current names). */
 export function docTypeTitle(language: DocumentLanguage, docType: IssuedDocType, packVersion?: string | null): string {
+  if (issuedUnderCore(packVersion)) return docTypeName(language, docType, packVersion);
   return (packVersion && packBefore(packVersion, TITLES_RENAMED_IN_PACK) ? LEGACY_DOC_TYPE_TITLES : DOC_TYPE_TITLES)[language][docType];
 }
 

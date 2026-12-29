@@ -29,6 +29,55 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "billingAddress": {
+      "title": "Billing address",
+      "confirmTitle": "Confirm billing details",
+      "confirm": "Confirm",
+      "confirmBy": "Confirm billing details by {date}",
+      "readOnly": "Read-only until billing details are confirmed",
+      "saved": "Billing details saved",
+      "country": "Country",
+      "choose": "Choose",
+      "legalName": "Legal name",
+      "line1": "Address",
+      "city": "City",
+      "postalCode": "Postal code",
+      "taxNumber": "Tax number (optional)",
+      "account": "Billing account",
+      "locked": "The country can't be changed after the first document.",
+      "fixedLater": "Fixed after the first document",
+      "brings": {
+        "taxInvoices": "Tax invoices, allocation numbers",
+        "vatReports": "VAT reports",
+        "documents": "Quotes, invoices, receipts, credit notes",
+        "ownRate": "Your own tax rate"
+      },
+      "addBusiness": "Add a business",
+      "add": "Add the business",
+      "continue": "Next",
+      "errors": {
+        "country": "Choose the country.",
+        "legalName": "Enter the legal name.",
+        "line1": "Enter the address.",
+        "city": "Enter the city."
+      }
+    },
+    "ownTax": {
+      "title": "Tax",
+      "none": "No tax",
+      "add": "Add tax",
+      "name": "Tax name",
+      "rate": "Rate %",
+      "included": "Prices include tax",
+      "at": "{name} {rate}%",
+      "setByCountry": "Set by {country}'s rules",
+      "countryStays": "After this document, the country stays: {country}",
+      "errors": {
+        "choose": "Choose one.",
+        "name": "Enter the tax name.",
+        "rate": "Enter a rate from 0 to 100."
+      }
+    },
     "dates": {
       "added": "Added {date}",
       "due": "Due {date}"
@@ -6750,6 +6799,10 @@
         "DISCOUNT_INVALID": "A discount can't be more than the line's amount.",
         "TOTAL_NOT_POSITIVE": "The document's total must be more than zero.",
         "EXEMPT_DEALER_TAX_INVOICE": "An exempt dealer issues receipts only.",
+        "BILLING_COUNTRY_REQUIRED": "Confirm the billing details first.",
+        "TAX_NOT_SET": "Set the tax name and rate first.",
+        "TAX_RATE_REQUIRED": "Enter each line's tax rate.",
+        "TAX_RATE_NOT_ON_ORIGINAL": "A credit note keeps its invoice's tax rates.",
         "ENTRY_MISMATCH": "The document must keep the entry's client and amount; change the entry first if it was recorded wrong.",
         "EXTERNAL_INVOICE_ATTACHED": "This entry already has invoice {number}, issued elsewhere. Remove it to issue a document here.",
         "ALLOCATION_NUMBER_MOVED": "This invoice's number is now {next}. Request the allocation number again for invoice number {next} and enter it.",

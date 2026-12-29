@@ -260,6 +260,10 @@ export const OPERATOR_ONLY: readonly Listed[] = [
 /** No organization's record: a person's own row, the product's settings, or the lookup that decides which organization a request is for. */
 export const NOT_AN_ORGANIZATIONS: readonly Listed[] = [
   {
+    reason: 'MUT-2420: not a call but the configured billing details deadline, a date the service was started with. It reads no rows.',
+    methods: ['billingDetails.due'],
+  },
+  {
     reason: 'The organization row itself, or the lookup that finds which organization a request is for: routes compare it with the memberships of the person or the key.',
     methods: ['organizations.getById', 'organizations.getByIds', 'organizations.getBySlug', 'organizations.list', 'organizations.updateOwned', 'organizations.typeChangeImpact', 'organizations.setRequireApproval', 'organizations.closeMonth', 'organizations.reopenMonth', 'apiKeys.findByPrefix', 'sessions.findByDigest', 'integrations.findByProviderAndTenant'],
   },

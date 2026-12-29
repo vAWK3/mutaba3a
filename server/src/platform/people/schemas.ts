@@ -45,7 +45,7 @@ export const CreateDirectoryEmployeeRequestSchema = z
     idNumberType: IdNumberTypeSchema.optional(),
     startOn: isoDay,
     endOn: isoDay.nullable().optional(),
-    jurisdiction: z.string().regex(/^[A-Z]{2}$/).default('IL'),
+    jurisdiction: z.string().regex(/^[A-Z]{2}$/).optional().openapi({ description: 'The country whose payroll rules the employee is under; the business’s own when left out.' }),
     linkedUserId: z.string().uuid().nullable().optional().openapi({ description: 'Must be a member of the profile.' }),
   })
   .openapi('CreateDirectoryEmployeeRequest');

@@ -1,5 +1,6 @@
 import { parseAmountInput } from '../../lib/utils';
 import { isMalafatMoney, ownsItsMoneyInMtb3a, ownsItsRecords, writesItsMoney } from './profileRules';
+import { offers } from './jurisdiction';
 import type { HostedProfile, Payment, Receivable, Schemas } from '../api/client';
 
 /**
@@ -64,9 +65,9 @@ export function canAddClient(profile: HostedProfile, writable = true): boolean {
  * ADJUSTMENT; anything Malafat posted answers 404), or a tax invoice's own Owed
  * (MUT-661), and still open.
  */
-export function isSettleable(receivable: Receivable): boolean {
-  // MUT-661: an Owed a tax invoice posted is paid too, by the receipt that records the payment (ADR-280).
-  return (receivable.origin === 'ADJUSTMENT' || (receivable.origin === 'ISSUED_DOCUMENT' && receivable.currency === 'ILS')) && !CLOSED_STATUSES.has(receivable.status);
+export function isSettleable(receivable: Receivable, profile?: Pick<HostedProfile, 'jurisdiction'>): boolean {
+  // MUT-661: an Owed a tax invoice posted is paid too, by the receipt that records the payment (ADR-280). MUT-2420: in any currency where no country names one.
+  return (receivable.origin === 'ADJUSTMENT' || (receivable.origin === 'ISSUED_DOCUMENT' && (receivable.currency === 'ILS' || !offers(profile, 'STATUTORY_VAT')))) && !CLOSED_STATUSES.has(receivable.status);
 }
 
 /**

@@ -6,7 +6,7 @@ import { EMPTY_TAX_IDENTITY, planTaxIdentityWrite, type TaxIdentityCurrent, type
 
 /** MUT-1406 (ADR-474 d1, d4): one write to a tax identity, decided without the store. */
 const digest = (id: { value: string }) => `digest:${id.value}`;
-const plan = (patch: TaxIdentityPatch, current: TaxIdentityCurrent = EMPTY_TAX_IDENTITY, issuerExists = false) => planTaxIdentityWrite(current, patch, { digest, issuerExists });
+const plan = (patch: TaxIdentityPatch, current: TaxIdentityCurrent = EMPTY_TAX_IDENTITY, issuerExists = false) => planTaxIdentityWrite(current, patch, { digest, issuerExists, registrationNumbers: true });
 const reasonOf = (fn: () => unknown) => {
   try {
     fn();

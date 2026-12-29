@@ -12,10 +12,10 @@ import { hardCapOf } from '../usage/caps.js';
 import { usageEvent } from '../usage/event.js';
 import { resetsOn, usageMonthOf } from '../usage/month.js';
 import { isMobilePhone, normalizeContact } from './consent.js';
-import { DEFAULT_COUNTRY } from './jurisdictions.js';
 import { documentNumberLabel } from './labels.js';
 import { documentLinkUrl, DOCUMENT_LINK_TTL_DAYS, DOCUMENT_SEND_POLICY, linkExpiryOf } from './send.js';
 import { smsDocumentText, shortLinkToken } from './sms-text.js';
+import { issuedUnderCore, rulesOf } from '../jurisdictions/index.js';
 
 /**
  * MUT-1641 (M4): the one action that sends an issued document, and the only writer of a SEND copy. The single send
@@ -112,8 +112,8 @@ async function sendBySms(ctx: SendActionContext, input: SendActionInput, body: E
   const documentId = doc.id;
   const sms = send.sms;
   if (!sms) throw new ApiError('NOT_FOUND', 'Not found');
-  const issuer = await store.issuing.getIssuer(organization.id);
-  const phone = normalizeContact({ phone: body.to.phone }, issuer?.country ?? DEFAULT_COUNTRY);
+  const rules = await rulesOf(store, organization.id);
+  const phone = normalizeContact({ phone: body.to.phone }, rules.country);
   if (!phone) throw new ApiError('VALIDATION_FAILED', 'That is not a valid phone number', { field: 'to', reason: 'PHONE_INVALID' });
   if (!isMobilePhone(phone.contact)) throw new ApiError('VALIDATION_FAILED', 'Texts go to a mobile number', { field: 'to', reason: 'PHONE_NOT_MOBILE' });
   // The monthly allowance of the payer's plan: checked before anything is recorded or sent (the count moves on a send that went out).
@@ -134,7 +134,7 @@ async function sendBySms(ctx: SendActionContext, input: SendActionInput, body: E
   await ctx.producePdf(doc, sent.copyIndex);
   const token = shortLinkToken(send.pepper, { organizationId: organization.id, documentId, copyIndex: sent.copyIndex, expiresAt });
   const language = doc.language === 'ar' || doc.language === 'en' ? doc.language : 'he';
-  const text = smsDocumentText({ language, businessName: String(doc.issuer.legalName ?? ''), docType: doc.docType, number: doc.number, link: `${send.linkOrigin!.replace(/\/+$/, '')}/d/${token}` });
+  const text = smsDocumentText({ language, businessName: String(doc.issuer.legalName ?? ''), docType: doc.docType, number: doc.number, rulesVersion: doc.jurisdictionPackVersion, link: `${send.linkOrigin!.replace(/\/+$/, '')}/d/${token}` });
   let providerId: string;
   try {
     providerId = (await sms.transport.send({ to: phone.contact, text, senderId: sms.senderId })).providerId;
@@ -177,7 +177,7 @@ async function sendByEmail(ctx: SendActionContext, input: SendActionInput, body:
     to: contact.contact,
     template: 'issued-document',
     locale: doc.language === 'ar' || doc.language === 'en' ? doc.language : 'he',
-    vars: { businessName: String(doc.issuer.legalName ?? ''), docType: doc.docType, documentNumber: documentNumberLabel(doc.docType, doc.number), link, validDays: DOCUMENT_LINK_TTL_DAYS },
+    vars: { businessName: String(doc.issuer.legalName ?? ''), docType: doc.docType, documentNumber: documentNumberLabel(doc.docType, doc.number), link, validDays: DOCUMENT_LINK_TTL_DAYS, ...(issuedUnderCore(doc.jurisdictionPackVersion) ? { rulesVersion: doc.jurisdictionPackVersion } : {}) },
     idempotencyKey: `issued-document:${documentId}:${sent.copyIndex}:${attempt}`,
     ...(issuerEmail ? { replyTo: issuerEmail } : {}),
   });

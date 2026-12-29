@@ -10,6 +10,7 @@ import type { IntegrationProvider, LedgerStore, Organization } from '../../repos
 import type { PartnerServiceTokens } from '../../routes/partner-provisioning.js';
 import { normalizeEmail } from '../../auth/users.js';
 import { entitlementsFor } from '../../billing/coverage.js';
+import { withDetailsDeadline } from '../../billing-details/deadline.js';
 import { lapsedError, standingOf, standingRefuses } from '../../billing/gate.js';
 import { connectedProfile } from '../entitlements/read.js';
 import { appServiceToken } from '../partner-door.js';
@@ -188,6 +189,7 @@ export function assertConfirmed(caller: SetupCaller, now: Date): void {
 export async function assertWritable(c: Context<AppEnv>, store: LedgerStore, organization: Organization, now: Date): Promise<void> {
   if (!c.get('billingGate')) return;
   const malafatConnected = (await connectedProfile(store, 'MALAFAT', organization.id)) !== null;
-  const entitlement = (await entitlementsFor(store, [{ organization, malafatConnected }], now)).get(organization.id)!;
+  const entitlements = await entitlementsFor(store, [{ organization, malafatConnected }], now);
+  const entitlement = (await withDetailsDeadline(store, entitlements, now)).get(organization.id)!;
   if (standingRefuses(standingOf(entitlement.state), 'PATCH')) throw lapsedError(organization.id, entitlement);
 }

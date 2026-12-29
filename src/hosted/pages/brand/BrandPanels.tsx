@@ -11,12 +11,14 @@ import { useToast } from '../../components/Toast';
 import { brandSaveErrorKey, refusedField, useBrandRefresh, useSaveBusinessBrand } from '../../data/businessBrandQueries';
 import { useIssuerLogoUrl, useSaveIssuer, useSaveIssuerDefaults, useSaveIssuerLogo } from '../../data/issuingQueries';
 import { maskedId, oneBusinessIdentityOn } from '../../data/taxIdentityRules';
+import { offers } from '../../data/jurisdiction';
 import { useMeOrNull } from '../../session/me';
-import { EMAIL_SHAPE, LogoPicker } from '../invoicing/InvoicingSteps';
+import { LogoPicker } from '../invoicing/InvoicingSteps';
 import { LetterheadDesign } from '../invoicing/LetterheadDesign';
 import { LetterheadPreview } from '../invoicing/LetterheadPreview';
 import { ACCENT_HEX, ACCENT_KEYS, documentLookOn, isAccentKey, type LetterheadChoice } from '../invoicing/letterheadAccents';
 import { DEFAULT_INK, INKS, type PaperModel } from '../invoicing/setupSteps';
+import { EMAIL_SHAPE } from '../invoicing/stepParts';
 import { PageLayoutRow } from './PageLayoutDrawer';
 import { pageLayoutOn } from './pageLayout';
 import { BRAND_LANGUAGES, changedFields, normalizeHex, normalizeHttps, orNull, type BrandLanguage } from './brandRules';
@@ -207,7 +209,7 @@ export function IdentityPanel({ profile, brand, issuer, locked, businessPath }: 
   const setLocale = (language: BrandLanguage, key: keyof LocaleForm) => (event: ChangeEvent<HTMLInputElement>) => setLocales({ ...locales, [language]: { ...locales[language], [key]: event.target.value } });
   const toggleLanguage = (language: BrandLanguage) => setLanguages(languages.includes(language) ? languages.filter((l) => l !== language) : BRAND_LANGUAGES.filter((l) => l === language || languages.includes(l)));
   const languageName = (language: BrandLanguage) => t(`hosted.invoicing.defaults.languages.${language}`);
-  const summary = [identity.legalName, identity.businessType ? t(`hosted.taxIdentity.types.${identity.businessType}`) : null, identity.number ? maskedId(identity.number.last4) : null].filter(Boolean).join(' · ');
+  const summary = [identity.legalName, identity.businessType && offers(profile, 'REGISTRATION_NUMBERS') ? t(`hosted.taxIdentity.types.${identity.businessType}`) : null, identity.number ? maskedId(identity.number.last4) : null].filter(Boolean).join(' · ');
   const place = identity.address ? [identity.address.line1, identity.address.city].filter(Boolean).join(', ') : '';
 
   return (

@@ -1,8 +1,11 @@
+import { offers } from '../../data/jurisdiction';
 import type { AccentKey } from './letterheadAccents';
 
 /** MUT-646: the setup's five steps, in order; details and numbering are the two issuing waits for (S1-a). */
 export type SetupStep = 'details' | 'logo' | 'defaults' | 'numbering' | 'taxAuthority';
 export const SETUP_STEPS: readonly SetupStep[] = ['details', 'logo', 'defaults', 'numbering', 'taxAuthority'];
+/** MUT-2420: no Tax Authority step where the country gives no allocation numbers. */
+export const stepsFor = (profile: Parameters<typeof offers>[0]): readonly SetupStep[] => (offers(profile, 'CLEARANCE') ? SETUP_STEPS : SETUP_STEPS.filter((step) => step !== 'taxAuthority'));
 export const REQUIRED_STEPS: ReadonlySet<SetupStep> = new Set(['details', 'numbering']);
 
 /**
@@ -37,6 +40,8 @@ export interface PaperModel {
   footerNote: string;
   logoUrl: string | null;
   nextNumber: number;
+  /** MUT-2420: false where the country has no tax invoice of its own: the paper prints invoice and the number alone. */
+  statutory?: boolean;
   /** MUT-1615: the picker's choices, over what is saved (null accent = the style's default). */
   accent?: AccentKey | null;
   signLine?: boolean;

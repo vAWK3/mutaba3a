@@ -5,7 +5,7 @@ import { displayCategoryNames } from '../expenses/presets.js';
 import { invoiceStatusOf, type InvoiceStatus } from '../income/invoice-class.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { moneyDateOf } from '../entries/merge.js';
-import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
+import { docTypeName, documentNumberLabel } from '../issuing/labels.js';
 import type { EntryRow, ExpenseCreditInRange, ExpenseRecord, IncomeContextRecord, IssuedDocumentRecord, LedgerStore, Organization, PaymentRecord, PeriodBounds, PeriodReceiptRecord, RefundRecord } from '../repositories/ports.js';
 import { addDays } from '../dates.js';
 import type { ProfileActivity } from '../tax-identity/business-type.js';
@@ -156,7 +156,7 @@ export async function collectIssued(store: LedgerStore, organizationId: string, 
   // MUT-1975 (ADR-627): a quote is no accounting document; the period pack holds none.
   const documents = (await store.issuing.inRange(organizationId, from, to)).filter((d) => d.issuedAt.getTime() <= asOf.getTime() && isStatutoryDocType(d.docType) && !isNoMoneyDocType(d.docType));
   return documents.map((document) => {
-    const title = DOC_TYPE_TITLES[lang][document.docType];
+    const title = docTypeName(lang, document.docType, document.jurisdictionPackVersion);
     const number = documentNumberLabel(document.docType, document.number);
     const name = typeof document.customer.name === 'string' ? document.customer.name : null;
     return { document, ref: `${title} ${number}`, path: `issued/${title.replace(/\s+/g, '-')}-${number}.pdf`, client: name };
@@ -170,7 +170,7 @@ export async function collectIssued(store: LedgerStore, organizationId: string, 
 export function issuedSelectionLines(documents: readonly IssuedDocumentRecord[], lang: Lang): IssuedLine[] {
   const taken = new Set<string>();
   return documents.map((document) => {
-    const title = DOC_TYPE_TITLES[lang][document.docType];
+    const title = docTypeName(lang, document.docType, document.jurisdictionPackVersion);
     const base = `${title} ${documentNumberLabel(document.docType, document.number)}`;
     let name = base;
     for (let n = 2; taken.has(name); n += 1) name = `${base} (${n})`;

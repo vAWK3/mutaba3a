@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.655.0-mut2630
+  version: 1.658.0-mut2630
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -932,6 +932,36 @@ components:
               type: integer
           required:
             - open
+        countryLayers:
+          type: array
+          items:
+            type: object
+            properties:
+              country:
+                type: string
+              currency:
+                type: string
+              capabilities:
+                type: array
+                items:
+                  type: string
+                  enum:
+                    - STATUTORY_VAT
+                    - CLEARANCE
+                    - VAT_PERIODS
+                    - VAT_DETAILED_REPORT
+                    - STATUTORY_FILE
+                    - REGISTRATION_NUMBERS
+                    - WITHHOLDING
+                    - BANK_LIST
+                    - PAYROLL
+                    - ACCOUNTING_EXPORT
+                    - TAX_FORM_LINES
+                    - COLLECTIONS
+            required:
+              - country
+              - currency
+              - capabilities
         you:
           type: object
           properties:
@@ -1239,6 +1269,39 @@ components:
           type: boolean
         taxIdentityState:
           $ref: "#/components/schemas/TaxIdentityState"
+        jurisdiction:
+          type: object
+          properties:
+            country:
+              type: string
+              nullable: true
+            confirmed:
+              type: boolean
+            confirmBy:
+              type: string
+              nullable: true
+            capabilities:
+              type: array
+              items:
+                type: string
+                enum:
+                  - STATUTORY_VAT
+                  - CLEARANCE
+                  - VAT_PERIODS
+                  - VAT_DETAILED_REPORT
+                  - STATUTORY_FILE
+                  - REGISTRATION_NUMBERS
+                  - WITHHOLDING
+                  - BANK_LIST
+                  - PAYROLL
+                  - ACCOUNTING_EXPORT
+                  - TAX_FORM_LINES
+                  - COLLECTIONS
+          required:
+            - country
+            - confirmed
+            - confirmBy
+            - capabilities
         billing:
           type: object
           nullable: true
@@ -1277,6 +1340,8 @@ components:
             paused:
               type: boolean
             planLimit:
+              type: boolean
+            detailsDue:
               type: boolean
           required:
             - state
@@ -22893,6 +22958,8 @@ components:
           type: string
         pricesIncludeVat:
           type: boolean
+        tax:
+          $ref: "#/components/schemas/OwnTax"
         defaultLanguage:
           type: string
         paymentTermsDays:
@@ -22961,6 +23028,7 @@ components:
         - ink
         - documentStyle
         - pricesIncludeVat
+        - tax
         - defaultLanguage
         - paymentTermsDays
         - bankDetails
@@ -22980,6 +23048,22 @@ components:
         - COMPANY
         - NONPROFIT
       description: עוסק מורשה, עוסק פטור (receipts only), חברה, עמותה
+    OwnTax:
+      type: object
+      nullable: true
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        rateBasisPoints:
+          type: integer
+          minimum: 0
+          maximum: 10000
+      required:
+        - name
+        - rateBasisPoints
+      description: "MUT-2419: the business's own tax; null when it charges none or its country sets the rate. Since 1.655.0-mut2419."
     IssuerDetailsRequest:
       type: object
       properties:
@@ -22989,8 +23073,8 @@ components:
           description: "The name printed on documents (required). MUT-1740: on a firm managed in Malafat it is the optional registered name: empty or absent, documents print the firm name from Malafat’s brand pack in their language."
         vatId:
           type: string
-          pattern: ^\d{9}$
-          description: "VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.427.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY."
+          maxLength: 32
+          description: "VAT file number or company number (ח.פ./ע.מ.), 9 digits. MUT-2419: for a business in a country with no rules of its own, any tax number up to 32 characters, unchecked, or '' for none. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.427.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY."
         country:
           type: string
           pattern: ^[A-Z]{2}$
@@ -23023,6 +23107,22 @@ components:
         pricesIncludeVat:
           type: boolean
           description: "V1-a: the default for new documents (default false)"
+        tax:
+          type: object
+          nullable: true
+          properties:
+            name:
+              type: string
+              minLength: 1
+              maxLength: 40
+            rateBasisPoints:
+              type: integer
+              minimum: 0
+              maximum: 10000
+          required:
+            - name
+            - rateBasisPoints
+          description: "MUT-2419: null = the business charges no tax; absent keeps what is saved. 422 FIELD_NOT_FOR_COUNTRY where the country sets the rate. Since 1.655.0-mut2419."
     IssuerDefaultsRequest:
       type: object
       properties:
@@ -23543,8 +23643,12 @@ components:
               properties:
                 perLineExemption:
                   type: boolean
+                setByBusiness:
+                  type: boolean
+                  description: "MUT-2419 (ADR-785): the country sets no rate here: the business names its own tax and rate (`tax` on PUT /v1/issuer) and a line may change it (`taxRateBasisPoints`). Since 1.655.0-mut2419."
               required:
                 - perLineExemption
+                - setByBusiness
               description: Whether one line of a document may be marked VAT-exempt.
             documentTypes:
               type: array
@@ -24435,6 +24539,11 @@ components:
               vatExempt:
                 type: boolean
                 description: No VAT on this line
+              taxRateBasisPoints:
+                type: integer
+                minimum: 0
+                maximum: 10000
+                description: "MUT-2419: this line's own rate, 0 included; absent = the business's. 422 TAX_RATE_SET_BY_COUNTRY where the country sets the rate, TAX_NOT_SET while the business charges none. Since 1.655.0-mut2419."
               savedItemId:
                 type: string
                 format: uuid
@@ -24823,6 +24932,11 @@ components:
               vatExempt:
                 type: boolean
                 description: No VAT on this line
+              taxRateBasisPoints:
+                type: integer
+                minimum: 0
+                maximum: 10000
+                description: "MUT-2419: this line's own rate, 0 included; absent = the business's. 422 TAX_RATE_SET_BY_COUNTRY where the country sets the rate, TAX_NOT_SET while the business charges none. Since 1.655.0-mut2419."
               savedItemId:
                 type: string
                 format: uuid
@@ -24973,6 +25087,10 @@ components:
                 type: boolean
               vatExempt:
                 type: boolean
+              taxRateBasisPoints:
+                type: integer
+                minimum: 0
+                maximum: 10000
             required:
               - description
               - kind
@@ -26773,6 +26891,10 @@ components:
                 type: boolean
               vatExempt:
                 type: boolean
+              taxRateBasisPoints:
+                type: integer
+                minimum: 0
+                maximum: 10000
             required:
               - description
               - kind
@@ -29859,6 +29981,8 @@ components:
           required:
             - businessType
           additionalProperties: false
+        billingDetails:
+          $ref: "#/components/schemas/SaveBillingDetailsRequest"
         customersPayByTransfer:
           type: boolean
           nullable: true
@@ -29945,6 +30069,42 @@ components:
         - REGULAR
         - SMALL_BUSINESS
         - COMPANY
+    SaveBillingDetailsRequest:
+      type: object
+      properties:
+        legalName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        line1:
+          type: string
+          minLength: 1
+          maxLength: 200
+        city:
+          type: string
+          minLength: 1
+          maxLength: 100
+        postalCode:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 20
+        country:
+          type: string
+          description: ISO 3166-1 alpha-2
+          example: GB
+        taxNumber:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 32
+          description: Kept as typed; no country’s format is checked
+      required:
+        - legalName
+        - line1
+        - city
+        - country
+      additionalProperties: false
     UpdateProfileResponse:
       type: object
       properties:
@@ -33370,6 +33530,10 @@ components:
                 type: boolean
               vatExempt:
                 type: boolean
+              taxRateBasisPoints:
+                type: integer
+                minimum: 0
+                maximum: 10000
             required:
               - description
               - kind
@@ -45873,6 +46037,8 @@ components:
           type: boolean
         planLimit:
           type: boolean
+        detailsDue:
+          type: boolean
       required:
         - state
         - source
@@ -55156,7 +55322,7 @@ components:
         jurisdiction:
           type: string
           pattern: ^[A-Z]{2}$
-          default: IL
+          description: The country whose payroll rules the employee is under; the business’s own when left out.
         linkedUserId:
           type: string
           nullable: true
@@ -55451,42 +55617,6 @@ components:
         - confirmedAt
         - countryLocked
         - version
-    SaveBillingDetailsRequest:
-      type: object
-      properties:
-        legalName:
-          type: string
-          minLength: 1
-          maxLength: 200
-        line1:
-          type: string
-          minLength: 1
-          maxLength: 200
-        city:
-          type: string
-          minLength: 1
-          maxLength: 100
-        postalCode:
-          type: string
-          nullable: true
-          minLength: 1
-          maxLength: 20
-        country:
-          type: string
-          description: ISO 3166-1 alpha-2
-          example: GB
-        taxNumber:
-          type: string
-          nullable: true
-          minLength: 1
-          maxLength: 32
-          description: Kept as typed; no country’s format is checked
-      required:
-        - legalName
-        - line1
-        - city
-        - country
-      additionalProperties: false
     BusinessBrand:
       type: object
       properties:
@@ -106384,7 +106514,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; DUPLICATE_ACCOUNT, MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; DUPLICATE_ACCOUNT; OPERATION_IN_PROGRESS for a key still running
           content:
             application/json:
               schema:
@@ -106487,7 +106617,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; ISSUER_DETAILS_REQUIRED, MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; ISSUER_DETAILS_REQUIRED, BRAND_IMPORT_PENDING; OPERATION_IN_PROGRESS for a key still running
           content:
             application/json:
               schema:
@@ -118554,7 +118684,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
-          description: VALIDATION_FAILED, details.reason COUNTRY_INVALID, details.field
+          description: VALIDATION_FAILED, details.reason COUNTRY_INVALID | JURISDICTION_NOT_LIVE (a country with no rules of its own, while core issuing is off), details.field
           content:
             application/json:
               schema:
