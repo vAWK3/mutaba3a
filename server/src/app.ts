@@ -1158,7 +1158,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.650.0-mut2237';
+export const API_VERSION = '1.652.0-mut2237';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -2212,7 +2212,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, bearer: partnerBearerOptions, beforeFeed: payrollHoursOn ? (provider, at) => payrollHours.tell({ provider }, at) : undefined }));
   // MUT-2505 / MUT-2506: the business setup, per section, for the setup page and connected apps (BUSINESS_SETUP, 404 while off).
   app.route('/', partnerSetupRoutes(deps.businessSetup
-    ? { ...deps.businessSetup, store: deps.store, tokens: deps.partnerServiceTokens ?? {}, now, pepper: sessions.pepper, vault: deps.payroll?.vault ?? new IdNumberVault(`pepper:${sessions.pepper}`, sessions.pepper), identityVault: clientIdentityVault, revealLimiter: limiterFor('setupIdReveal', ID_REVEAL_POLICY.max, ID_REVEAL_POLICY.windowMs), accountants: accountantAccess ? { settings: sessions, inviteLimiter: deps.accountantInviteLimiter ?? limiterFor('accountantInvite', ACCOUNTANT_INVITE_POLICY.perUserPerHour, 3_600_000), maxPerProfile: deps.accountantsPerProfileMax ?? ACCOUNTANTS_PER_PROFILE_DEFAULT, mailer, logger: deps.logger } : null }
+    ? { ...deps.businessSetup, store: deps.store, tokens: deps.partnerServiceTokens ?? {}, now, pepper: sessions.pepper, vault: deps.payroll?.vault ?? new IdNumberVault(`pepper:${sessions.pepper}`, sessions.pepper), identityVault: clientIdentityVault, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, revealLimiter: limiterFor('setupIdReveal', ID_REVEAL_POLICY.max, ID_REVEAL_POLICY.windowMs), accountants: accountantAccess ? { settings: sessions, inviteLimiter: deps.accountantInviteLimiter ?? limiterFor('accountantInvite', ACCOUNTANT_INVITE_POLICY.perUserPerHour, 3_600_000), maxPerProfile: deps.accountantsPerProfileMax ?? ACCOUNTANTS_PER_PROFILE_DEFAULT, mailer, logger: deps.logger } : null }
     : null));
   // MUT-1290 (ADR-565): partner apps post business events into a connected profile's books (GENERAL_LEDGER, 404 while off).
   app.route('/', partnerLedgerRoutes({ store: deps.store, tokens: deps.partnerServiceTokens ?? {}, bearer: partnerBearerOptions, announce: webhooksOn ? (organizationId) => webhooks.soon(organizationId) : null }));

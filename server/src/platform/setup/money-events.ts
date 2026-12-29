@@ -49,5 +49,12 @@ export function withMoneySetupEvents(store: LedgerStore, now: () => Date): Ledge
       },
     });
   }
-  return { ...store, ...wrapped };
+  // Not a copy: `{ ...store }` loses the methods of the store's class (`ping`, which /ready asks).
+  return new Proxy(store, {
+    get(target, property) {
+      if (typeof property === 'string' && Object.hasOwn(wrapped, property)) return wrapped[property];
+      const value: unknown = Reflect.get(target, property, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
 }

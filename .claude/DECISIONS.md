@@ -14050,5 +14050,6 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 7. **Two setup writes are kept apart by a lease per business** (`setup_write_leases`, 30 s), taken around the version check and the write, not by one database transaction: each group writes through MTB3A's own services, which open their own transactions. The lease does not cover a change made on MTB3A's own screens in the same instant; those keep their own version checks.
 8. **`money_setup.changed` is recorded after the write** by a wrapper of the store's writers, as `customer.changed` is (MUT-1899). A lost event is repaired by the app's next read. Its `version` is the change's time in seconds.
 9. **The page's confirmation replaces MTB3A's second sign-in step** for what documents print.
+10. **The logo is set here too** (MUT-2731, Basel, 2026-12-29): the raw file, through the one logo upload, with no confirmation, as MTB3A's own screen asks none. Its version is the stored upload's id. The signature and the stamp stay view only.
 
 **Consequences.** Mthool has to send its HR managers before they can use the page. The flag stays off until Barmajiyat's side of the page is live. A member of an operator-made firm who does not own it reads it as a bookkeeper does.

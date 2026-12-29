@@ -1,8 +1,13 @@
 ## 2026-12-29 - The connect page shows Malafat's logo (follow-up to MUT-2237)
 - Why: `/connect/approve` drew an empty dashed box for every app; the logo was never wired in.
-- Changed: the pending request carries `client.partner` (MALAFAT, MTHOOL, SONDOK, DOCS, or null), from MTB3A's own registration, so an app that only calls itself Malafat gets no logo. Malafat shows its mark; an app without one shows its name alone. API 1.650.0-mut2237. No migration, no flag.
+- Changed: the pending request carries `client.partner` (MALAFAT, MTHOOL, SONDOK, DOCS, or null), from MTB3A's own registration, so an app that only calls itself Malafat gets no logo. Malafat shows its mark; an app without one shows its name alone. API 1.652.0-mut2237. No migration, no flag.
 - Fixed: the mark's files were only in the website's `public/`, so every `MalafatMark` in the portal was a broken image. They now ship in `src/hosted/public/brand/`, and a test checks it.
 - Files: src/hosted/public/brand/, MalafatMark.tsx, server/src/{schemas,app,routes/oauth-consent}.ts, src/hosted/pages/connect/ConsentPage.tsx, hosted.css, their tests, the contract.
+
+## 2026-12-29 - The logo can be set from the shared setup page (MUT-2731)
+- Why: Basel chose to build the upload on Barmajiyat's setup page (BAR-136), and MTB3A's setup routes could only show the logo.
+- Changed: `PUT /partner/v1/{provider}/profiles/{profileId}/setup/images/logo` saves a PNG or JPEG of at most 256 KB with the same checks and storage as MTB3A's own upload. Owners and co-owners, no passkey or code. The business read has `versions.logo`. 404 while `BUSINESS_SETUP` is off. API 1.651.0-mut2731. No migration.
+- Files: server/src/platform/setup/{business,declare,schemas,routes}.ts, app.ts, their tests, the contract.
 
 ## 2026-12-28 - Terraform can switch on the business setup page (MUT-2505)
 - Why: `BUSINESS_SETUP` and its token had no Terraform variable, so production had no proper way to turn them on.

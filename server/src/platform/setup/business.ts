@@ -1,7 +1,10 @@
+import { createHash } from 'node:crypto';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import type { AppEnv } from '../../auth/middleware.js';
 import { applyBrandPatch } from '../../business-brand/update.js';
+import { ISSUER_LOGO_MAX_BYTES, logoTooLarge, saveBusinessLogo } from '../../business-brand/logo.js';
 import { brandImageOf } from '../../business-brand/partner.js';
 import { businessBrandView } from '../../business-brand/read.js';
 import { defaultBusinessBrand } from '../../business-brand/defaults.js';
@@ -25,6 +28,8 @@ export interface SetupBusinessOptions extends SetupDoorOptions {
   pepper: string;
   /** Business details' own vault (CLIENT_IDENTITY's, or the pepper's stand-in). */
   identityVault: SealedIdVault;
+  /** Whether the PDF engine can draw the file; null where documents aren't printed. */
+  logoPrints: ((bytes: Uint8Array) => Promise<boolean>) | null;
 }
 
 const blank = (v: string | null | undefined) => (v?.trim() ? v.trim() : null);
@@ -34,7 +39,7 @@ const blank = (v: string | null | undefined) => (v?.trim() ? v.trim() : null);
  * rules its screens apply re-applied here: the Malafat lock, the pending brand import, the plan.
  */
 export function setupBusinessRoutes(app: OpenAPIHono<AppEnv>, options: SetupBusinessOptions): void {
-  const { store, pepper, identityVault } = options;
+  const { store, pepper, identityVault, logoPrints } = options;
 
   /** What the page shows, and each group's values as its version is computed from them. */
   async function read(organizationId: string) {
@@ -67,7 +72,9 @@ export function setupBusinessRoutes(app: OpenAPIHono<AppEnv>, options: SetupBusi
     const address = block.address ? { ...block.address, postalCode: organization.postalCode ?? null, country: organization.addressCountry ?? null } : null;
     const contact = { phone: printed.contacts.phone, email: printed.contacts.email, website: printed.contacts.website };
     const ownerIdLast4 = identity?.idNumberLast4 ?? null;
-    return { organization, identity, issuer, brand, pack, name, legal, address, contact, ownerIdLast4 };
+    // Each upload is its own record, so its id is the version: the bytes are only read to show them.
+    const logo = { logoId: setup?.logoId ?? null };
+    return { organization, identity, issuer, brand, pack, name, legal, address, contact, logo, ownerIdLast4 };
   }
   type Current = Awaited<ReturnType<typeof read>>;
   const versionsOf = (current: Current) => ({
@@ -75,6 +82,7 @@ export function setupBusinessRoutes(app: OpenAPIHono<AppEnv>, options: SetupBusi
     legal: setupVersion(pepper, current.legal),
     address: setupVersion(pepper, current.address),
     contact: setupVersion(pepper, current.contact),
+    logo: setupVersion(pepper, current.logo),
     // The last 4 alone would call two numbers the same; the record's version moves with the number.
     ownerId: setupVersion(pepper, { last4: current.ownerIdLast4, record: current.identity?.version ?? 0 }),
   });
@@ -110,7 +118,7 @@ export function setupBusinessRoutes(app: OpenAPIHono<AppEnv>, options: SetupBusi
       ...(rights.ownerId ? { ownerId: { last4: current.ownerIdLast4 } } : {}),
       ...(rights.papers ? { papers: await papersOf(caller) } : {}),
       rights,
-      versions: { name: versions.name, legal: versions.legal, address: versions.address, contact: versions.contact, ...(rights.ownerId ? { ownerId: versions.ownerId } : {}) },
+      versions: { name: versions.name, legal: versions.legal, address: versions.address, contact: versions.contact, logo: versions.logo, ...(rights.ownerId ? { ownerId: versions.ownerId } : {}) },
     }, 200);
   });
 
@@ -125,7 +133,7 @@ export function setupBusinessRoutes(app: OpenAPIHono<AppEnv>, options: SetupBusi
 
   // ---- Changes ------------------------------------------------------------------------------------------------------
 
-  type Group = 'name' | 'legal' | 'address' | 'contact' | 'ownerId';
+  type Group = 'name' | 'legal' | 'address' | 'contact' | 'logo' | 'ownerId';
 
   /** The shape of every change: rights, confirmation and plan first, then once per key, under the lease, on the version. */
   async function change(
@@ -151,12 +159,12 @@ export function setupBusinessRoutes(app: OpenAPIHono<AppEnv>, options: SetupBusi
       { store, pepper, organizationId: profileId, uid: caller.person.claims.uid, operation: `setup.business.${group}`, key: headers['idempotency-key'], request: { version: headers['if-match'], body: input.body }, now },
       async () => {
         const before = await read(profileId);
-        const values = group === 'ownerId' ? { last4: before.ownerIdLast4 } : before[group];
+        const values = group === 'ownerId' ? { last4: before.ownerIdLast4 } : group === 'logo' ? { logo: await image(profileId, 'logo') } : before[group];
         assertVersion(headers['if-match'], versionsOf(before)[group], values);
         await input.write(caller, before, now);
         const after = await read(profileId);
-        const changed = group === 'ownerId'
-          ? (versionsOf(after).ownerId === versionsOf(before).ownerId ? [] : ['idNumber'])
+        const changed = group === 'ownerId' || group === 'logo'
+          ? (versionsOf(after)[group] === versionsOf(before)[group] ? [] : [group === 'logo' ? 'logo' : 'idNumber'])
           : Object.entries(after[group] ?? {}).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify((before[group] as Record<string, unknown> | null)?.[k])).map(([k]) => k).sort();
         if (changed.length > 0) {
           await store.audit.append({ organizationId: profileId, actorType: 'USER', actorId: caller.person.userId, action: 'setup.business.changed', entityType: 'organization', entityId: profileId, metadata: { section: 'business', group, fields: changed, via: caller.provider, uid: caller.person.claims.uid }, requestId: c.get('requestId') ?? null });
@@ -216,6 +224,22 @@ export function setupBusinessRoutes(app: OpenAPIHono<AppEnv>, options: SetupBusi
           if (renamed.kind === 'stale') throw new ApiError('CONFLICT', 'This was changed since you read it', { reason: 'VERSION_MISMATCH' });
           if (renamed.kind !== 'updated') throw new ApiError('NOT_FOUND', 'Not found');
         }
+      },
+    });
+    return c.json(answer, status as 200);
+  });
+
+  // The issuer logo's cap: a file beyond it is 413 before it is read.
+  app.use(R.changeLogoRoute.getRoutingPath(), bodyLimit({ maxSize: ISSUER_LOGO_MAX_BYTES, onError: (c) => c.json(logoTooLarge().toEnvelope(c.get('requestId')), logoTooLarge().status) }));
+  app.openapi(R.changeLogoRoute, async (c) => {
+    const { provider, profileId } = c.req.valid('param');
+    const bytes = new Uint8Array(await c.req.arrayBuffer());
+    const { status, body: answer } = await change(c, {
+      provider, profileId, group: 'logo', headers: c.req.valid('header'), body: { sha256: createHash('sha256').update(bytes).digest('hex') },
+      write: async (caller, current, now) => {
+        assertNoPendingImport(c, current);
+        const logo = await saveBusinessLogo(store, { organizationId: profileId, bytes, at: now, logoPrints });
+        await store.audit.append({ organizationId: profileId, actorType: 'USER', actorId: caller.person.userId, action: 'issuer_logo.saved', entityType: 'issuer_details', entityId: profileId, metadata: { logoId: logo.id, bytes: bytes.length, via: caller.provider }, requestId: c.get('requestId') ?? null });
       },
     });
     return c.json(answer, status as 200);
