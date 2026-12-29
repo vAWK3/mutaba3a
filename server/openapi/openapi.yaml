@@ -58020,6 +58020,9 @@ components:
         checking:
           type: boolean
           description: "Sent, and being scanned: not the office’s yet, and nothing more to send. MUT-1851, since 1.658.0-mut1851."
+        submission:
+          type: integer
+          description: "How many times it was sent and passed the scan. Higher than when a sending began: that one, or another, arrived. MUT-1851, since 1.658.0-mut1851."
         tooLate:
           type: boolean
           description: "To sign, and nobody did in time: it can’t be signed any more. MUT-2688."
@@ -58032,6 +58035,7 @@ components:
         - rejectReason
         - problem
         - checking
+        - submission
         - tooLate
     OwnDocumentRequestRead:
       allOf:

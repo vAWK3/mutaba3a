@@ -38,6 +38,10 @@ export class FakeMakhzan {
   loseNextAnswer = false;
   /** A page of what is handed in does not open. */
   unreadable = false;
+  /** The next answer of the client's is refused this way, before anything else. */
+  refuseAnswer: [status: number, code: string, extra?: Loose] | null = null;
+  /** How often the client's own page was opened: each has an address of its own (MAKH-99). */
+  openings = 0;
   /** MAKH-99: whether a person confirms before their first answer at an office. `forbidden`: this app has no right to answers. */
   confirm: 'off' | 'first' | 'cannot' | 'forbidden' = 'off';
   /** Who confirmed, by office and person. */
@@ -100,7 +104,7 @@ export class FakeMakhzan {
     const { view } = held;
     const open = view.status === 'PENDING' || view.status === 'IN_PROGRESS';
     if (!action) return yes(view);
-    if (action === 'link') return open ? yes({ url: LINK, expiresAt: '2027-01-24T10:00:00.000Z', ...(view.recipient.email ? {} : { code: CODE }) }) : no(409, 'REQUEST_CLOSED');
+    if (action === 'link') return open ? yes({ url: body.side === 'RECIPIENT' ? `${LINK}.opening-${++this.openings}` : LINK, expiresAt: '2027-01-24T10:00:00.000Z', ...(view.recipient.email ? {} : { code: CODE }) }) : no(409, 'REQUEST_CLOSED');
     if (action === 'cancel') {
       if (!open) return no(409, 'REQUEST_CLOSED');
       return yes(this.change(id!, { status: 'CANCELLED' }));
@@ -129,6 +133,11 @@ export class FakeMakhzan {
       if (body.code !== CODE) return no(403, 'CODE_WRONG', { triesLeft: 4 });
       this.confirmed.add(who);
       return yes({ confirmed: true });
+    }
+    if (this.refuseAnswer && (action === 'decline' || itemAction === 'submission')) {
+      const [status, code, extra] = this.refuseAnswer;
+      this.refuseAnswer = null;
+      return no(status, code, extra);
     }
     if (action === 'decline') {
       if (!open) return no(409, 'REQUEST_CLOSED');

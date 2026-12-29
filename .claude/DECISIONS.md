@@ -14049,6 +14049,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
    - `signerIsYou` says whether the signed-in person is the signer; only they are offered the link to sign. The address is compared here and is not kept or sent: the row holds a one-way mark of it, different for each request (`signerMark`). This adds to d8.
    - A send whose API died frees its Idempotency-Key after 5 minutes (`staleBefore` in `userIdempotency.claim`), for `own_document_requests.send` alone. No send runs that long (Makhzan has 60 seconds), and Makhzan answers the same key with the first sending. Every other operation's claim is held as before.
    - `GET …/{requestId}?latest=true` reads Makhzan now, however lately it was read: the phone asks it after a lost answer, before it says Not sent.
+   - A document's `submission` tells the phone that a sending it was unsure of arrived and came back, so it never repeats the old key: Makhzan would answer the old sending. A new choice of pages always has a new key. Makhzan's `IDEMPOTENCY_IN_FLIGHT` is our `OPERATION_IN_PROGRESS`, and keeps the key.
    - `/v1/me` names `document_requests` for an owner of a profile that an answered office works on, so other phones ask for no list.
    - The portal's bell, dot and Waiting for you leave requests out until MUT-2690 gives them a page.
 

@@ -8,7 +8,7 @@ import type { AppEnv } from '../auth/middleware.js';
 import { ownRequestDoor } from '../document-requests/access.js';
 import { nameFor } from '../document-requests/asking.js';
 import { heldOf, makhzanAnswer } from '../document-requests/answers.js';
-import { clientAnswer, waitsForPerson } from '../document-requests/confirming.js';
+import { clientAnswer, freesKey } from '../document-requests/confirming.js';
 import { CLIENT_LIST_LIMIT, CLOSED_FOR_DAYS, requestOfClient, requestsOfClient, toSign, type AnsweredOffices, type ClientDocumentRequest } from '../document-requests/client-side.js';
 import { isOpen, isSigner, isTooLate, type DocumentRequestRecord } from '../document-requests/records.js';
 import { changeKeyFrom, type DocumentRequests } from '../document-requests/service.js';
@@ -67,6 +67,7 @@ const OwnDocumentSchema = z
     rejectReason: z.string().nullable().openapi({ description: 'The office’s words.' }),
     problem: z.string().nullable().openapi({ description: 'Why it opened again by itself: `INFECTED` or `UNSCANNED`.' }),
     checking: z.boolean().openapi({ description: 'Sent, and being scanned: not the office’s yet, and nothing more to send. MUT-1851, since 1.658.0-mut1851.' }),
+    submission: z.number().int().openapi({ description: 'How many times it was sent and passed the scan. Higher than when a sending began: that one, or another, arrived. MUT-1851, since 1.658.0-mut1851.' }),
     tooLate: z.boolean().openapi({ description: 'To sign, and nobody did in time: it can’t be signed any more. MUT-2688.' }),
   })
   .openapi('OwnRequestedDocument');
@@ -133,7 +134,7 @@ const viewOf = ({ row, officeName }: ClientDocumentRequest, today: string, user:
   toSign: isOpen(row.status) && toSign(row) !== null,
   signer: row.snapshot.signerName,
   signerIsYou: isSigner(row, user.email),
-  documents: row.snapshot.items.map((item) => ({ id: item.id, kind: item.kind, documentType: item.documentType, name: item.name, status: item.status, rejectReason: item.rejectReason, problem: item.problem, checking: item.checking ?? false, tooLate: isTooLate(item) })),
+  documents: row.snapshot.items.map((item) => ({ id: item.id, kind: item.kind, documentType: item.documentType, name: item.name, status: item.status, rejectReason: item.rejectReason, problem: item.problem, checking: item.checking ?? false, submission: item.submission, tooLate: isTooLate(item) })),
 });
 
 /** `requests` null: Makhzan is not configured (or CLIENT_ANSWERS is off), and the dark-launch gate answers 404 first. */
@@ -219,8 +220,8 @@ export function ownDocumentRequestRoutes({ requests: configured, offices }: { re
           await audit(c, organization.id, userId, audited, row, documentId);
           return { status: 200, body: viewOf({ row: kept, officeName }, todayFor(organization, deps().now()), user) };
         } catch (err) {
-          // Thrown, the key is free again: once the person confirmed, the same request goes through under it.
-          if (!(err instanceof ApiError) || err.status >= 500 || waitsForPerson(err)) throw err;
+          // Thrown, the key is free again: the same request goes through under it, once the person confirmed for one.
+          if (!(err instanceof ApiError) || err.status >= 500 || freesKey(err)) throw err;
           return { status: err.status, body: err.toEnvelope(c.get('requestId')) };
         }
       },

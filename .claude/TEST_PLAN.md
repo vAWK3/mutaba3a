@@ -38,7 +38,7 @@
 - Not covered: a real Makhzan; 200 clients against its email cap of 300 a day.
 
 ## MUT-1851 (2026-12-30): after the review (ADR-801 d14)
-- `routes-own-document-requests.test.ts`: who signs, with the address nowhere in the row or an answer; a send whose process died, before and after 5 minutes, once at Makhzan; `latest`; `document_requests` in `/v1/me`; nothing on the portal's bell, dot or Waiting. Store contract (`store-contract-inbox.ts`), memory and Postgres: a claim left behind is taken over by one of two at once, and never without `staleBefore`.
+- `routes-own-document-requests.test.ts`: who signs, with the address nowhere in the row or an answer; a send whose process died, before and after 5 minutes, once at Makhzan; `latest`; `document_requests` in `/v1/me`; nothing on the portal's bell, dot or Waiting; each refusal of Makhzan's by its own reason; an address of its own for each opening; `submission`. Store contract (`store-contract-inbox.ts`), memory and Postgres: a claim left behind is taken over by one of two at once, and never without `staleBefore`.
 
 ## MUT-1851 (2026-12-30): confirming a first answer (ADR-801 d13)
 - `routes-own-document-requests.test.ts`: refusal, code, the same key stores once; declining alike; wrong, dead and expired codes; every refusal passed on and none kept that can be put right; `by` from the session only; other owners, staff and offices; the code in no log or trail. `makhzan/__tests__/client.test.ts`: only a masked address comes through.

@@ -119167,6 +119167,8 @@ export interface components {
             problem: string | null;
             /** @description Sent, and being scanned: not the office’s yet, and nothing more to send. MUT-1851, since 1.658.0-mut1851. */
             checking: boolean;
+            /** @description How many times it was sent and passed the scan. Higher than when a sending began: that one, or another, arrived. MUT-1851, since 1.658.0-mut1851. */
+            submission: number;
             /** @description To sign, and nobody did in time: it can’t be signed any more. MUT-2688. */
             tooLate: boolean;
         };

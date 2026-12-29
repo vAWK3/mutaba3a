@@ -11,9 +11,9 @@ import type { DocumentRequests } from './service.js';
  * the address that office gave. MTB3A only carries it: the code and the address are kept and logged nowhere.
  */
 
-/** The two refusals that wait for the person: nothing was stored, and the same key must go through afterwards. */
+/** Two that wait for the person, and one still being worked on: nothing is settled, and the same key must go through afterwards. */
 const WAITS_FOR_PERSON: ReadonlySet<string> = new Set(['CONFIRM_FIRST', 'CANNOT_CONFIRM']);
-export const waitsForPerson = (err: ApiError): boolean => err.code === 'CONFLICT' && WAITS_FOR_PERSON.has(String((err.details as { reason?: unknown } | undefined)?.reason));
+export const freesKey = (err: ApiError): boolean => err.code === 'OPERATION_IN_PROGRESS' || (err.code === 'CONFLICT' && WAITS_FOR_PERSON.has(String((err.details as { reason?: unknown } | undefined)?.reason)));
 
 function clientRefusal({ code, details }: MakhzanRefused): ApiError | null {
   switch (code) {
@@ -26,6 +26,9 @@ function clientRefusal({ code, details }: MakhzanRefused): ApiError | null {
       return new ApiError('VALIDATION_FAILED', 'The code is wrong', { reason: code, triesLeft: details.triesLeft ?? 0 });
     case 'CODE_EXPIRED':
       return new ApiError('VALIDATION_FAILED', 'The code no longer works', { reason: code });
+    // MTB3A's own words for it: the same request goes through once the first is done.
+    case 'IDEMPOTENCY_IN_FLIGHT':
+      return new ApiError('OPERATION_IN_PROGRESS', 'The same request is still being worked on');
     // 503: nothing about these pages is wrong, and the same request goes through once it is put right.
     case 'MAIL_FAILED':
     case 'FORBIDDEN':

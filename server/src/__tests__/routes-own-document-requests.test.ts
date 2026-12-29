@@ -99,8 +99,8 @@ describe('what an office asks, on the client’s side (MUT-2687)', () => {
       {
         id, officeName: 'Hadi Office', status: 'PENDING', dueOn: '2026-11-20', overdue: false, createdAt: NOW.toISOString(), toSign: false, signer: null, signerIsYou: false,
         documents: [
-          { id: expect.any(String), kind: 'UPLOAD', documentType: 'id_card', name: null, status: 'PENDING', rejectReason: null, problem: null, checking: false, tooLate: false },
-          { id: expect.any(String), kind: 'UPLOAD', documentType: 'custom', name: 'Lease', status: 'PENDING', rejectReason: null, problem: null, checking: false, tooLate: false },
+          { id: expect.any(String), kind: 'UPLOAD', documentType: 'id_card', name: null, status: 'PENDING', rejectReason: null, problem: null, checking: false, submission: 0, tooLate: false },
+          { id: expect.any(String), kind: 'UPLOAD', documentType: 'custom', name: 'Lease', status: 'PENDING', rejectReason: null, problem: null, checking: false, submission: 0, tooLate: false },
         ],
       },
     ]);
@@ -223,7 +223,7 @@ describe('signing (MUT-2687)', () => {
     expect(await read(await mine(w, `/${id}`))).toMatchObject({ toSign: true, signer: 'Quentin Recipient', documents: [{ kind: 'SIGN' }] });
     expect(JSON.stringify(await read(await mine(w)))).not.toContain('example.test');
     const res = await signLink(w, id);
-    expect([res.status, res.headers.get('cache-control'), await read(res)]).toEqual([200, 'no-store', { url: LINK }]);
+    expect([res.status, res.headers.get('cache-control'), await read(res)]).toEqual([200, 'no-store', { url: `${LINK}.opening-1` }]);
     const call = w.makhzan.calls.at(-1)!;
     expect(call.path).toMatch(/\/link$/);
     // Makhzan's record says that the client's side saw the link, not the office (MAKH-87).
@@ -232,6 +232,8 @@ describe('signing (MUT-2687)', () => {
     expect(audit.filter((e) => e.action === 'document_request.sign_opened')).toMatchObject([{ actorId: w.owner.userId, entityId: id }]);
     expect((await w.store.audit.listByOrganization(w.office.officeId, 100)).some((e) => e.action === 'document_request.sign_opened')).toBe(false);
     expect(w.lines.join('') + JSON.stringify(audit)).not.toContain('SECRET-LINK');
+    // Each tap has an address of its own.
+    expect(await read(await signLink(w, id))).toEqual({ url: `${LINK}.opening-2` });
   });
 
   it('says whether the signed-in person is the one who signs, by the address the office gave, and never names it', async () => {
@@ -252,7 +254,7 @@ describe('signing (MUT-2687)', () => {
   it('drops a code that should not be there, and says so without it', async () => {
     const { w, id } = await toSign();
     delete w.makhzan.requests.get(theirs(w))!.view.recipient.email;
-    expect(await read(await signLink(w, id))).toEqual({ url: LINK });
+    expect(await read(await signLink(w, id))).toEqual({ url: `${LINK}.opening-1` });
     expect(w.lines.join('')).toContain('makhzan_code_with_sign_link');
     expect(w.lines.join('')).not.toContain('482913');
   });
@@ -384,6 +386,46 @@ describe('sending and declining (MUT-1851)', () => {
     expect(await trail(w, 'client_sent')).toEqual([]);
     w.makhzan.down = null;
     expect((await send(w, id, first, [PDF], key)).status).toBe(200);
+  });
+
+  it('says what Makhzan says of the pages, and keeps the key where the same pages may still go', async () => {
+    const { w, id, first } = await asked();
+    for (const [refusal, answer, again] of [
+      [[409, 'IDEMPOTENCY_IN_FLIGHT'], [409, 'OPERATION_IN_PROGRESS', undefined], 200],
+      [[429, 'RATE_LIMITED', { retryAfterSeconds: 5 }], [429, 'RATE_LIMITED', undefined], 200],
+      [[409, 'TOO_MANY_FILES'], [422, 'VALIDATION_FAILED', 'TOO_MANY_FILES'], 422],
+      [[422, 'WRONG_KIND'], [422, 'VALIDATION_FAILED', 'WRONG_KIND'], 422],
+      [[422, 'UNREADABLE'], [422, 'VALIDATION_FAILED', 'UNREADABLE'], 422],
+      [[413, 'PAYLOAD_TOO_LARGE'], [413, 'PAYLOAD_TOO_LARGE', undefined], 413],
+      [[409, 'NOT_AN_UPLOAD'], [409, 'CONFLICT', 'NOT_AN_UPLOAD'], 409],
+    ] as Array<[[number, string, Loose?], unknown[], number]>) {
+      const key = idem();
+      w.makhzan.refuseAnswer = refusal;
+      const res = await send(w, id, first, [PDF], key);
+      const { error } = await read(res);
+      expect([res.status, error.code, error.details?.reason]).toEqual(answer);
+      expect((await send(w, id, first, [PDF], key)).status, refusal[1]).toBe(again);
+      // As before the sending, for the next one.
+      if (again === 200) delete w.makhzan.requests.get(theirs(w))!.view.items[0].checking;
+    }
+    w.makhzan.refuseAnswer = [409, 'IDEMPOTENCY_IN_FLIGHT'];
+    const key = idem();
+    expect((await read(await decline(w, id, undefined, key))).error.code).toBe('OPERATION_IN_PROGRESS');
+    expect((await decline(w, id, undefined, key)).status).toBe(200);
+  });
+
+  it('counts the sendings, so a phone knows that one it was unsure of arrived and came back', async () => {
+    const { w, id, first } = await asked();
+    const count = async () => (await read(await mine(w, `/${id}?latest=true`))).documents[0].submission;
+    expect(await count()).toBe(0);
+    expect((await send(w, id, first)).status).toBe(200);
+    w.makhzan.upload(theirs(w), 0);
+    Object.assign(w.makhzan.requests.get(theirs(w))!.view.items[0], { status: 'REJECTED', rejectReason: 'Blurred' });
+    w.makhzan.change(theirs(w), { status: 'IN_PROGRESS' });
+    expect(await count()).toBe(1);
+    // A new key is a new sending.
+    expect((await send(w, id, first)).status).toBe(200);
+    expect(new Set(handed(w).map((c) => c.key)).size).toBe(2);
   });
 
   it('says when somebody was first, or the request is closed, and reads it again', async () => {
