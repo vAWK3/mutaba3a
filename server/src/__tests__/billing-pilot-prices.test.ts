@@ -22,7 +22,7 @@ const COOKIE = '__Host-mut_session';
 const SAME_ORIGIN = { origin: 'http://localhost' };
 const NOW = new Date('2026-12-02T09:00:00Z');
 const ADMIN_TOKEN = 'test-admin-token-with-at-least-32-characters';
-const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'], vatRates: { IL: 18 } });
+const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'] });
 const FILE_PRICES = [
   { plan: 'solo', expectedMonthly: { ILS: 3900, USD: 1200 } },
   { plan: 'business', expectedMonthly: { ILS: 8900, USD: 2700 } },

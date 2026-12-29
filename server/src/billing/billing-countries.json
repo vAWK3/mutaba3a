@@ -1,5 +1,4 @@
 {
   "consumerCountries": "*",
-  "customTaxIdCountries": ["IL", "JO"],
-  "vatRates": { "IL": 18 }
+  "customTaxIdCountries": ["IL", "JO"]
 }

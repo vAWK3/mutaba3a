@@ -1950,6 +1950,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2740 (ADR-809): the countries whose tax we add to our own subscription prices; unset = none.
+        dynamic "env" {
+          for_each = var.billing_tax_jurisdictions != "" ? { BILLING_TAX_JURISDICTIONS = upper(replace(var.billing_tax_jurisdictions, " ", "")) } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1158: connecting your own AI for everyone, each person with their own off switch; off = the operator's `agent_access` grant decides.
         dynamic "env" {
           for_each = var.agent_access_for_all ? { AGENT_ACCESS_FOR_ALL = "true" } : {}

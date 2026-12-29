@@ -20,7 +20,7 @@ const HOUR = 3_600_000;
 const REDEEM_BY = new Date('2027-02-21T22:59:00.000Z');
 const LAUNCH = 'mtb3a_launch_yearly_plans_2026';
 const PLAN_PRODUCTS = ['prod_solo', 'prod_business', 'prod_firm'];
-const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'], vatRates: { IL: 18 } });
+const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'] });
 
 function launchCoupon(over: Partial<CouponFact> = {}): CouponFact {
   return { id: LAUNCH, valid: true, percentOff: 50, amountOff: null, amountOffIn: { ILS: null, USD: null }, duration: 'once', durationInMonths: null, redeemBy: REDEEM_BY, appliesToProducts: PLAN_PRODUCTS, ...over };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { planCheckout, parseBillingCountries } from '../../checkout.js';
+import { IL_ON } from '../../jurisdictions/__tests__/fake-layer.js';
 import { stripeProvider } from '../provider.js';
 import { FakeCheckoutGateway } from './fake.js';
 
@@ -26,8 +27,9 @@ describe('stripeProvider (MUT-702 Part B)', () => {
     const gateway = new FakeCheckoutGateway().withPlanPrices();
     const provider = stripeProvider(gateway);
     const catalogs = await provider.catalogs();
+    const layer = IL_ON.live('IL')!;
     const plan = planCheckout(
-      { userId: USER, interval: 'month', country: 'IL', buyer: 'person', returnUrl: 'https://app.example', now: NOW, trialEndsAt: null, plan: 'solo', address: ADDRESS, israelVatRateId: await provider.israelVatRate(18) },
+      { userId: USER, interval: 'month', country: 'IL', buyer: 'person', returnUrl: 'https://app.example', now: NOW, trialEndsAt: null, plan: 'solo', address: ADDRESS, tax: { layer, rateId: await provider.taxRateId(layer) } },
       { subscriptions: [], owned: [{ state: 'ACTIVE', source: 'TRIAL', tier: 'BUSINESS', until: new Date('2026-12-10T00:00:00Z') }] },
       COUNTRIES,
       catalogs.solo,

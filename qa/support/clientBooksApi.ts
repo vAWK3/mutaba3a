@@ -397,7 +397,7 @@ export class ClientBooksApi {
     }
     if (key === 'GET /v1/me') return this.signedIn ? json(this.me(language)) : error(401, 'UNAUTHENTICATED');
     if (key === 'GET /v1/billing') {
-      const priced = this.options.prices ? { plans: PLANS, vatRate: { country: 'IL', percent: 18 } } : {};
+      const priced = this.options.prices ? { plans: PLANS, vatRate: { country: 'IL', percent: 18 }, vatRates: [{ country: 'IL', percent: 18 }] } : {};
       if (!this.options.freeBooksUsed) return json(this.options.prices ? { configured: true, ...priced } : { configured: false });
       return json({ configured: true, ...priced, countries: { consumer: ['IL'], consumerEverywhere: false, customTaxId: [] }, accountantPlan: { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false, interval: null, currency: null, catalog: { ILS: { month: 9900 }, USD: { month: 2900 } } } });
     }

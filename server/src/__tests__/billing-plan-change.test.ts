@@ -26,7 +26,7 @@ const SAME_ORIGIN = { origin: 'http://localhost' };
 const NOW = new Date('2026-11-27T09:00:00Z');
 const DAY = 86_400_000;
 const END = new Date(NOW.getTime() + 20 * DAY);
-const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'], vatRates: { IL: 18 } });
+const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'] });
 
 function harness(options: { sales?: boolean; paidBusinessCaps?: boolean } = {}) {
   const store = new MemoryLedgerStore({ starterPlan: true, paidBusinessCaps: options.paidBusinessCaps ?? false });
@@ -136,6 +136,7 @@ describe('POST /v1/billing/plan-change', () => {
   it('upgrade: charged at the previewed date with the item’s tax rates, recorded APPLIED, audited', async () => {
     const h = harness();
     const u = await person(h);
+    // MUT-2740: no country's tax is on here, and the item keeps the rate it was sold with.
     const { id } = await subscribed(h, u.userId, 'SOLO', { taxRateIds: ['txr_il_vat'] });
     const res = await u.send('POST', '/v1/billing/plan-change', { plan: 'business', prorationAt: NOW.toISOString(), expectedAmountDue: 27100 });
     expect(res.status).toBe(200);

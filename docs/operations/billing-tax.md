@@ -1,0 +1,60 @@
+# Tax on our own subscription prices: switching a country on or off
+
+MUT-2740, ADR-809. This is the tax Barmajiyat Ltd adds to MTB3A's own prices. It has nothing to do with the VAT our
+customers put on their own invoices (`server/src/jurisdictions/`).
+
+`BILLING_TAX_JURISDICTIONS` (Terraform `billing_tax_jurisdictions`) lists the countries whose tax we add. Empty is the
+default and the intended state while Barmajiyat Ltd is not registered for Israeli VAT: an Israeli address is sold in
+shekels at the price alone. Stripe Tax stays on, as for every other country.
+
+**Check once, before the first release with this change** (Stripe sandbox, setting empty): a Checkout with an Israeli
+address shows no tax. The code relies on Stripe Tax adding nothing for a country where the account has no registration;
+nobody has confirmed that for Israel.
+
+## Switch a country on (Israel: `IL`)
+
+Each step needs Basel's command.
+
+1. Barmajiyat Ltd is registered for the tax, and its number is on the invoices Stripe issues. No setting of ours holds
+   that number; check it in Stripe.
+2. Publish terms that name the rate. The website goes first, then the server; everyone accepts again.
+3. The rate exists in Stripe: from `mini-crm/`, `npm --prefix server run billing:plans` (dry run, `--live` for a live
+   key), then with `--apply`. A server that finds no rate refuses to sell in that country (`PRICES_NOT_SET`).
+4. See what is missing. It only reads:
+   `STRIPE_SECRET_KEY=<restricted live key> npm --prefix server run billing:tax-check -- IL --live`.
+   The key needs read on Tax Rates, Subscriptions and Customers. Exit 0 = nothing it can check is missing. `ASK` lines
+   are for a person.
+5. Businesses whose country nobody confirmed: `npm run db:run -- npm run billing-details` from `server/` (read only).
+   A person whose billing address says Israel starts paying the tax on their next purchase, right or wrong. Correct the
+   addresses first.
+6. Accounts the billing engine charges: tell them the new total. See "Who is affected".
+7. In `production.tfvars`: `billing_tax_jurisdictions = "IL"`, then plan and apply. Two countries: `"IL,XX"`. A code
+   with no layer stops the new revision from starting, and the old one keeps serving.
+8. Check: signed in, `GET /v1/billing` lists `{"country":"IL","percent":18}` in `vatRates`. Subscribe with an Israeli
+   address shows Price, VAT 18% and Total. Stripe's page shows the same total.
+9. Subscriptions sold while it was off keep no tax. Step 4 lists their ids. Adding the tax to them is a separate,
+   reviewed update in Stripe, after telling each person. No script does it.
+
+## Switch it off
+
+1. Set `billing_tax_jurisdictions = ""`, then plan and apply.
+2. Check: `vatRates` is `[]`, and an Israeli address shows the price alone.
+3. Subscriptions sold with the tax keep it. Taking it off them is a separate, reviewed update in Stripe.
+
+## Who is affected
+
+| Who | When the setting changes |
+|---|---|
+| New Checkout | Follows the setting at once |
+| A subscription sold through Checkout | Keeps the tax it has, through renewals and plan changes |
+| The same person moves to another country | Loses the old country's tax; gets the new one's if it is on |
+| An account the billing engine charges | **Every charge written after the change follows the setting.** The engine keeps no tax per subscription |
+| An engine charge already written, still unpaid | Keeps its tax, unless its payer changes |
+
+## Add a country
+
+1. `server/src/billing/jurisdictions/<cc>/index.ts`: country, percent, name, and how its Stripe rate is found.
+2. One line in `BILLING_TAX_LAYERS` (`server/src/billing/jurisdictions/index.ts`).
+3. Release, then the steps above with its code.
+
+A changed percent is a new Stripe rate: change the layer, run `billing:plans`, release. Old subscriptions keep the old one.

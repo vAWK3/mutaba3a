@@ -22,12 +22,11 @@ import {
   type CheckoutRefusal,
   type PersonBilling,
   addressRefusalOf,
-  ISRAEL_VAT,
-  israelVatPercent,
   soloTrialOpen,
   type PlanCatalogs,
   type SubscriptionState,
 } from '../billing/checkout.js';
+import type { BillingTaxes } from '../billing/jurisdictions/index.js';
 import type { BillingProvider } from '../billing/provider.js';
 import { planChangeView } from '../billing/plan-change.js';
 import { pilotRecapFor, recapView, sharedPilotRecapFor } from '../billing/recap-read.js';
@@ -90,6 +89,8 @@ export interface BillingRouteOptions {
   /** Null: Stripe isn't configured; GET says so, the two POSTs answer 503 BILLING_NOT_CONFIGURED. */
   checkout: CheckoutGateway | null;
   countries: BillingCountries;
+  /** MUT-2740 (ADR-809): the country taxes live on our own prices. */
+  taxes: BillingTaxes;
   limiter: RateLimiter;
   /** Where Stripe sends the person back (the setup-link rule: PORTAL_ORIGIN, else the request's own origin). */
   portalOrigin?: string | undefined;
@@ -213,8 +214,9 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
           // MUT-702 Part B (ADR-288): the plans on sale and the saved billing address (prefill).
           plans,
           billingAddress,
-          // MUT-750 (ADR-290): the rate the portal shows as the VAT line for an Israeli address.
-          vatRate: vatRateView(options.countries),
+          // MUT-750 (ADR-290), MUT-2740: the rates the portal shows as the VAT line, by country; `vatRate` for older portals.
+          vatRate: vatRateView(options.taxes),
+          vatRates: options.taxes.list().map(({ country, percent }) => ({ country, percent })),
           // MUT-752 (ADR-296): the free pilot, from the same facts and `now` as the entitlements.
           pilot: await pilotView(store, user.id, owned, now, catalogs.plans),
           // MUT-753 (ADR-330): the pilot's end state, from the same facts.
@@ -917,10 +919,10 @@ function subscriptionView(sub: BillingSubscriptionRecord & { tier: Exclude<Billi
 }
 
 /** MUT-418 (D11): `"*"` is sent as `consumerEverywhere`, so `consumer` stays a plain list for every client. */
-/** MUT-750 (ADR-290): the configured Israeli VAT, or null with none (Israel is then not sold). */
-function vatRateView(countries: BillingCountries): { country: 'IL'; percent: number } | null {
-  const percent = israelVatPercent(countries);
-  return percent === null ? null : { country: 'IL', percent };
+/** MUT-750 (ADR-290): Israel's rate alone, for a portal opened before `vatRates`; null while its tax is off. */
+function vatRateView(taxes: BillingTaxes): { country: 'IL'; percent: number } | null {
+  const layer = taxes.live('IL');
+  return layer && { country: 'IL', percent: layer.percent };
 }
 
 function countriesView(countries: BillingCountries) {
@@ -1046,14 +1048,14 @@ export async function startPlanCheckout(
   const person: PersonBilling = { subscriptions: profileSubscriptions, owned: owned.entitlements };
   const refusal = checkoutRefusalOf({ ...body, now }, person, options.countries);
   if (refusal) throw refusalError(refusal);
-  const vat = body.country === ISRAEL_VAT.country ? israelVatPercent(options.countries) : null;
-  const [catalogs, israelVatRateId] = await viaStripe(() => Promise.all([provider.catalogs(), vat === null ? null : provider.israelVatRate(vat)]), payer, null, options.logger);
+  const layer = options.taxes.live(body.country);
+  const [catalogs, rateId] = await viaStripe(() => Promise.all([provider.catalogs(), layer && provider.taxRateId(layer)]), payer, null, options.logger);
   // MUT-1138 (epic MUT-1101): a tester who subscribes before their own pilot ends starts paying when it ends (Basel,
   // 2026-12-03): the pilot's end is the subscription's `trial_end` (`trialCarriedOver`: 48 h or more ahead, else now).
   const pilotEnds = body.trial ? null : (pilotOfferWindowOf(store, payer.id, owned, now)?.endsAt ?? null);
   const trialEnds = summary.trialStartedAt ? trialTimelineOf(summary.trialStartedAt).endsAt : null;
   const trialEndsAt = pilotEnds && (!trialEnds || pilotEnds.getTime() > trialEnds.getTime()) ? pilotEnds : trialEnds;
-  const input = { userId: payer.id, ...body, address, soloTrial: body.trial === true, israelVatRateId, returnUrl, now, trialEndsAt };
+  const input = { userId: payer.id, ...body, address, soloTrial: body.trial === true, tax: layer && { layer, rateId }, returnUrl, now, trialEndsAt };
   const plan = planCheckout(input, person, options.countries, catalogs[body.plan]);
   if (!plan.ok) throw refusalError(plan.code);
   const linked = summary.account?.stripeCustomerId ?? null;

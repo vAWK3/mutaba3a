@@ -3,6 +3,7 @@ import type { IdentityVerifier } from '../../identity/token.js';
 import type { Logger } from '../../logger.js';
 import type { ErrorReporter } from '../../observability/reporter.js';
 import { CHECKOUT_BUDGET } from '../stripe/checkout-gateway.js';
+import type { BillingTaxes } from '../jurisdictions/index.js';
 import { SUITE_CATALOG } from './catalog.js';
 import type { Collector } from './collector.js';
 import { eventSender } from './events.js';
@@ -30,6 +31,8 @@ export interface RunningBillingEngine {
 export function startBillingEngine(o: {
   /** The store beneath the guard: the engine answers for every organization. */
   store: FactsStore;
+  /** MUT-2740 (ADR-809): the country taxes on our price. The live ones tax new charges. */
+  taxes: BillingTaxes;
   engineStore: PrismaEngineStore;
   stripeKey: string;
   token: string;
@@ -55,7 +58,8 @@ export function startBillingEngine(o: {
   };
   const engine = new BillingEngine({
     store: o.engineStore, catalog: SUITE_CATALOG, logger: o.logger, written: news,
-    collector: o.collector ?? createStripeCollector({ secretKey: o.stripeKey, ...CHECKOUT_BUDGET, nameOf: lineName }),
+    collector: o.collector ?? createStripeCollector({ secretKey: o.stripeKey, ...CHECKOUT_BUDGET, nameOf: lineName, taxes: o.taxes }),
+    rules: { vat: Object.fromEntries(o.taxes.list().map((l) => [l.country, l.percent])) },
     facts: personFacts({ store: o.store, catalog: SUITE_CATALOG, idsAfter: (cursor, limit) => o.engineStore.planOrgIdsAfter(cursor, limit) }),
     alert: (paymentId) => o.reporter.captureMessage('warning', 'billing_engine_payment_held', { paymentId }),
   });

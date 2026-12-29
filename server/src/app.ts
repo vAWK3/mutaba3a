@@ -227,7 +227,8 @@ import { renewalMailRoutes } from './routes/renewal-mail.js';
 import type { OfferEntry } from './billing/offer.js';
 import type { StripeGateway } from './billing/stripe/gateway.js';
 import type { CheckoutGateway } from './billing/stripe/checkout-gateway.js';
-import { BILLING_COUNTRIES, israelVatPercent, type BillingCountries } from './billing/checkout.js';
+import { BILLING_COUNTRIES, type BillingCountries } from './billing/checkout.js';
+import { NO_BILLING_TAXES, type BillingTaxes } from './billing/jurisdictions/index.js';
 import { createTaxFollowsAddress } from './billing/stripe/retax.js';
 import type { RunningBillingEngine } from './billing/engine/start.js';
 import { createStripeSync } from './billing/stripe/sync.js';
@@ -467,6 +468,8 @@ export interface AppDependencies {
   stripe?: { webhookGateway: StripeGateway; reconcileGateway: StripeGateway; checkoutGateway?: CheckoutGateway; accountGateway?: AccountStripeGateway; planGateway?: PlanGateway } | null;
   /** MUT-362: the consumer-country rules. Defaults to the shipped billing-countries.json. */
   billingCountries?: BillingCountries;
+  /** MUT-2740 (ADR-809): the country taxes added to our own prices (BILLING_TAX_JURISDICTIONS). Absent = none. */
+  billingTaxes?: BillingTaxes;
   /** MUT-525 (D12, R6): the launch offers. Defaults to the shipped offers.json; QA names its own coupon. */
   offers?: readonly OfferEntry[];
   /** MUT-362: per-person budget for billing session requests. Defaults to BILLING_SESSION_POLICY. */
@@ -1159,7 +1162,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.656.0-mut2420';
+export const API_VERSION = '1.658.0-mut2740';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1933,6 +1936,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
       enabled: deps.businessPapers ?? false,
     }),
   );
+  const billingTaxes = deps.billingTaxes ?? NO_BILLING_TAXES;
   const billingLimiter = deps.billingSessionLimiter ?? limiterFor('billingSession', BILLING_SESSION_POLICY.perMinute);
   // MUT-362: signed in only and person-level, so outside PORTAL_ROUTES (the signed-out portal has no billing).
   app.route(
@@ -1940,6 +1944,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
     billingRoutes(store, {
       checkout: deps.stripe?.checkoutGateway ?? null,
       countries: deps.billingCountries ?? BILLING_COUNTRIES,
+      taxes: billingTaxes,
       limiter: billingLimiter,
       portalOrigin: sessions.portalOrigin,
       logger: deps.logger,
@@ -2343,13 +2348,11 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', adminAttachmentScanRoutes(deps.store));
   app.route('/', adminBillingRoutes(store,{ checkout: deps.stripe?.checkoutGateway ?? null, countries: deps.billingCountries ?? BILLING_COUNTRIES, partners: { config: partnerProgram, pepper: sessions.pepper }, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
   // MUT-360: outside PORTAL_ROUTES (the local app has no Stripe); the sync writes on the unguarded store (ADR-162 decision 6).
-  // MUT-750 (ADR-290): the tax follows an address that moves into or out of Israel (needs the plan and checkout doors).
-  const billingCountries = deps.billingCountries ?? BILLING_COUNTRIES;
-  const vatPercent = israelVatPercent(billingCountries);
+  // MUT-750 (ADR-290), MUT-2740: the tax follows an address that moves (needs the plan and checkout doors).
   const checkoutDoor = deps.stripe?.checkoutGateway;
   const taxFollowsAddress =
     deps.stripe?.planGateway && checkoutDoor
-      ? createTaxFollowsAddress({ plan: deps.stripe.planGateway, israelVatRateId: async () => (vatPercent === null ? null : checkoutDoor.israelVatRateId(vatPercent)) })
+      ? createTaxFollowsAddress({ plan: deps.stripe.planGateway, taxes: billingTaxes, taxRateId: (layer) => checkoutDoor.taxRateId(layer) })
       : null;
   const cardTrialManageLink = sessions.portalOrigin ? `${sessions.portalOrigin.replace(/\/+$/, '')}/?billing=true` : null;
   const stripe = deps.stripe

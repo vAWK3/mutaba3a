@@ -111,6 +111,7 @@ describe('GET /v1/billing (MUT-362)', () => {
       // MUT-531: no subscription, so no switch to yearly.
       yearlySwitch: null,
       vatRate: null,
+      vatRates: [],
       scheduledChange: null,
       pendingChange: null,
       pilot: null,

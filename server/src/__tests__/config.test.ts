@@ -256,6 +256,15 @@ describe('loadConfig — the server reads receipts (MUT-441)', () => {
     expect(() => loadConfig({ ...base, INVOICING_FOR_ALL: 'yes' })).toThrow(/INVOICING_FOR_ALL/);
   });
 
+  it('BILLING_TAX_JURISDICTIONS (MUT-2740): none by default, production included; junk or a country with no layer refuses the boot', () => {
+    expect(loadConfig(base).BILLING_TAX_JURISDICTIONS).toEqual([]);
+    expect(loadConfig({ ...base, NODE_ENV: 'production' }).BILLING_TAX_JURISDICTIONS).toEqual([]);
+    expect(loadConfig({ ...base, BILLING_TAX_JURISDICTIONS: '' }).BILLING_TAX_JURISDICTIONS).toEqual([]);
+    expect(loadConfig({ ...base, BILLING_TAX_JURISDICTIONS: 'il' }).BILLING_TAX_JURISDICTIONS).toEqual(['IL']);
+    expect(() => loadConfig({ ...base, BILLING_TAX_JURISDICTIONS: 'ISR' })).toThrow(/BILLING_TAX_JURISDICTIONS.*two-letter/);
+    expect(() => loadConfig({ ...base, BILLING_TAX_JURISDICTIONS: 'IL,JO' })).toThrow(/BILLING_TAX_JURISDICTIONS.*no billing tax layer for JO/);
+  });
+
   it('INVOICING_JURISDICTIONS (MUT-740): Israel by default; a comma list of ISO codes; junk refuses the boot', () => {
     expect(loadConfig(base).INVOICING_JURISDICTIONS).toEqual(['IL']);
     expect(loadConfig({ ...base, NODE_ENV: 'production' }).INVOICING_JURISDICTIONS).toEqual(['IL']);

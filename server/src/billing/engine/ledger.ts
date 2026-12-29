@@ -37,10 +37,10 @@ export interface EngineRules {
   /** Days a person asked by email to be a manager has to sign in. */
   inviteDays: number;
   stopNoticeDays: number;
-  /** Percent by bill-to country. */
+  /** Percent by bill-to country: the taxes that are live (MUT-2740: `startBillingEngine` gives them). None by default. */
   vat: Record<string, number>;
 }
-export const RULES: EngineRules = { chargeDay: 4, retryDays: 14, graceDays: 14, requestDays: 14, inviteDays: 14, stopNoticeDays: 30, vat: { IL: 18 } };
+export const RULES: EngineRules = { chargeDay: 4, retryDays: 14, graceDays: 14, requestDays: 14, inviteDays: 14, stopNoticeDays: 30, vat: {} };
 const PAGE = 24;
 
 export interface OwnLine {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseBillingCountries } from '../billing/checkout.js';
+import { IL_ON } from '../billing/jurisdictions/__tests__/fake-layer.js';
 import { FakeCheckoutGateway, FakeStripeGateway, stripeObjects } from '../billing/stripe/__tests__/fake.js';
 import { CURRENT_TERMS } from '../legal.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
@@ -13,7 +14,7 @@ import { SAME_ORIGIN, accountantHarness, idem, json, person, read, signedIn, typ
  * claim (R5). 404 for another accountant's customer or a claimed one. A duplicated or late webhook makes one subscription.
  */
 const CUSTOMERS = '/v1/accountant/customers';
-const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'], vatRates: { IL: 18 } });
+const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'] });
 const IL = { country: 'IL', line1: 'Az-Zahra St. 18', city: 'Jerusalem', postalCode: '9100000' };
 const PASSWORD = 'a-long-enough-password';
 const activation = (over: Record<string, unknown> = {}) => ({ plan: 'solo', interval: 'month', country: 'IL', buyer: 'person', address: IL, returnPath: '/client-books', ...over });
@@ -26,6 +27,7 @@ function harness(over: { billingLimiter?: SlidingWindowRateLimiter } = {}) {
     accountantProvisioning: true,
     planSales: true,
     billingCountries: COUNTRIES,
+    billingTaxes: IL_ON,
     stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: checkout },
     ...(over.billingLimiter ? { billingSessionLimiter: over.billingLimiter } : {}),
   });

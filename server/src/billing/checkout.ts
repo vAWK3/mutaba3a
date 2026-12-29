@@ -1,6 +1,7 @@
 import type Stripe from 'stripe';
 import countriesFile from './billing-countries.json' with { type: 'json' };
 import { grantIsLive, periodOver, type BillingTier, type Entitlement, type GrantFact } from './entitlement.js';
+import type { BillingTaxLayer } from './jurisdictions/index.js';
 import { formatMinor } from './money.js';
 import { FREE_PLAN, listLookupKey, PLAN_NAMES, planOfLookupKey, type PlanName } from './plans.js';
 import { ARABIC_LOCALE, HEBREW_LOCALE } from '../dates.js';
@@ -55,34 +56,26 @@ export const SELLER = 'barmajiyat' as const;
 export const SELLER_METADATA_KEY = 'mutaba3a_seller';
 /** The subscription metadata marking the one-time Solo trial, so the mirror can record it used. */
 export const TRIAL_METADATA_KEY = 'mutaba3a_trial';
-/**
- * MUT-702 Part B (Basel, 2026-11-26; ADR-286 decision 2): Israeli residents pay VAT on top of the list price, at the
- * rate `billing-countries.json` `vatRates.IL` sets. Stripe Tax has no Israel registration (its API refuses
- * `country_options[il]`), so it is a Stripe tax rate the catalog script makes from that value, found by its metadata,
- * country and percentage; every other country goes through Stripe Tax.
- */
-export const ISRAEL_VAT = { country: 'IL', metadataKey: 'mtb3a_vat' } as const;
-
-/** The configured Israeli VAT percent; null when billing-countries.json sets none (Israel then can't be sold). */
-export function israelVatPercent(countries: BillingCountries): number | null {
-  return countries.vatRates?.[ISRAEL_VAT.country] ?? null;
-}
-
-/** MUT-750 (ADR-290): how a subscription item is taxed: the Israeli VAT rate on the item, or Stripe Tax. */
+/** MUT-750 (ADR-290): how a subscription item is taxed: a country's own rate on the item, or Stripe Tax. */
 export interface ItemTax {
   taxRates: string[];
   automaticTax: boolean;
 }
 
+/** MUT-2740 (ADR-809): the live tax of the billing address's country, and its rate at the provider (null: none made yet). */
+export interface CountryTax {
+  layer: BillingTaxLayer;
+  rateId: string | null;
+}
+
 /**
- * MUT-750 (ADR-290): the one tax rule for a profile plan's item, at Checkout and on every later change (the yearly
- * switch, a plan change, an address that moves into or out of Israel). An Israeli address carries the Israeli VAT
- * rate with Stripe Tax off; anywhere else (or no country) Stripe Tax with no fixed rate. Null when the address is
- * Israeli and no rate exists in Stripe: Israel is not sold without its VAT.
+ * MUT-750 (ADR-290), MUT-2740 (ADR-809): the one tax rule for a profile plan's item, at Checkout and when the address
+ * moves. A country whose tax is live carries its own rate with Stripe Tax off; any other (or none) Stripe Tax with no
+ * fixed rate. Null when the tax is live and has no rate at the provider: such a country is not sold without its tax.
  */
-export function taxRatesFor(country: string | null, israelVatRateId: string | null): ItemTax | null {
-  if (country === ISRAEL_VAT.country) return israelVatRateId ? { taxRates: [israelVatRateId], automaticTax: false } : null;
-  return { taxRates: [], automaticTax: true };
+export function taxRatesFor(tax: CountryTax | null): ItemTax | null {
+  if (!tax) return { taxRates: [], automaticTax: true };
+  return tax.rateId ? { taxRates: [tax.rateId], automaticTax: false } : null;
 }
 
 /** MUT-731 (Basel Q7): the Solo trial's length; a card up front. */
@@ -117,11 +110,6 @@ export interface BillingCountries {
   consumer: typeof EVERY_COUNTRY | readonly string[];
   /** Where Stripe has no tax-ID type, so a business types its number into a Checkout custom field. */
   customTaxId: readonly string[];
-  /**
-   * MUT-702 Part B (ADR-286 decision 2, ADR-288): the VAT we add ourselves, percent by country, on top of the list price
-   * for an address there (Israel: 18). One configuration value; Stripe Tax is not relied on for these countries.
-   */
-  vatRates?: Readonly<Record<string, number>>;
 }
 
 /** Stripe's minimum is 30 minutes; a forgotten tab can't be paid days later (plan §2.3). */
@@ -202,11 +190,8 @@ export interface CheckoutInput {
   address?: BillingAddress | null;
   /** MUT-731 (Basel Q7): the one-time Solo trial (the route checked `soloTrialOpen`). */
   soloTrial?: boolean;
-  /**
-   * MUT-702 Part B: Stripe's Israeli VAT rate at the configured percent (ISRAEL_VAT, made by the catalog script). Stripe
-   * Tax takes no Israel registration, so an Israeli address is taxed with this rate instead; null: Israel can't be sold yet.
-   */
-  israelVatRateId?: string | null;
+  /** MUT-2740: the live tax of `country`; absent or null: none, so Stripe Tax decides. */
+  tax?: CountryTax | null;
 }
 
 /** MUT-525: what an offer adds to a Checkout: its coupon, its name in the metadata, and the pay-page line (R8). */
@@ -324,8 +309,8 @@ export function planCheckout(input: CheckoutInput, person: PersonBilling, countr
   const currency = currencyOf(input.country);
   const prices = catalog[currency];
   if (!prices) return { ok: false, code: 'PRICES_NOT_SET' };
-  // Never sell a plan in Israel without its VAT.
-  if (onSale && input.country === ISRAEL_VAT.country && !input.israelVatRateId) return { ok: false, code: 'PRICES_NOT_SET' };
+  // Never sell a plan in a country without its live tax.
+  if (onSale && !taxRatesFor(input.tax ?? null)) return { ok: false, code: 'PRICES_NOT_SET' };
   return { ok: true, currency, params: paramsOf(input, currency, prices[input.interval], countries) };
 }
 
@@ -414,10 +399,10 @@ function paramsOf(input: CheckoutInput, currency: BillingCurrency, price: Catalo
   const planMetadata = plan ? { [CHECKOUT_PLAN_METADATA_KEY]: plan, [SELLER_METADATA_KEY]: SELLER } : null;
   const trialData = soloTrial ? { trial_period_days: SOLO_TRIAL_DAYS, trial_settings: { end_behavior: { missing_payment_method: 'cancel' as const } } } : {};
   // MUT-750: the legacy Freelancer Checkout keeps Stripe Tax (plan Q2: today's payers stay as they are until MUT-707).
-  const israeliVat = plan !== null ? (taxRatesFor(input.country, input.israelVatRateId ?? null)?.taxRates[0] ?? null) : null;
+  const ownRate = plan !== null ? (taxRatesFor(input.tax ?? null)?.taxRates[0] ?? null) : null;
   return {
     mode: 'subscription',
-    line_items: [{ price: price.id, quantity: 1, ...(israeliVat ? { tax_rates: [israeliVat] } : {}) }],
+    line_items: [{ price: price.id, quantity: 1, ...(ownRate ? { tax_rates: [ownRate] } : {}) }],
     client_reference_id: input.userId,
     ...(planMetadata ? { metadata: planMetadata } : {}),
     ...(offer ? { discounts: [{ coupon: offer.couponId }] } : {}),
@@ -428,7 +413,7 @@ function paramsOf(input: CheckoutInput, currency: BillingCurrency, price: Catalo
       ...trialData,
     },
     customer_update: { address: plan ? 'never' : 'auto', name: 'auto' },
-    automatic_tax: { enabled: israeliVat === null },
+    automatic_tax: { enabled: ownRate === null },
     billing_address_collection: plan ? 'auto' : 'required',
     tax_id_collection: { enabled: true, required: taxIdRequired ? 'if_supported' : 'never' },
     custom_fields: customFields,
@@ -495,15 +480,7 @@ function trialCarriedOver(input: CheckoutInput): { trial_end?: number } {
 export function parseBillingCountries(raw: unknown): BillingCountries {
   const value = (raw ?? {}) as Record<string, unknown>;
   const consumer = value.consumerCountries === EVERY_COUNTRY ? EVERY_COUNTRY : codes(value, 'consumerCountries');
-  const vatRates = value.vatRates === undefined ? null : ratesOf(value.vatRates);
-  return { consumer, customTaxId: codes(value, 'customTaxIdCountries'), ...(vatRates ? { vatRates } : {}) };
-}
-
-/** `vatRates`: ISO-2 country → a percent above 0 and below 100. */
-function ratesOf(raw: unknown): Record<string, number> {
-  const ok = typeof raw === 'object' && raw !== null && !Array.isArray(raw) && Object.entries(raw).every(([c, r]) => COUNTRY.test(c) && typeof r === 'number' && r > 0 && r < 100);
-  if (!ok) throw new Error('billing-countries.json: vatRates must map ISO 3166-1 alpha-2 codes to a percent between 0 and 100');
-  return { ...(raw as Record<string, number>) };
+  return { consumer, customTaxId: codes(value, 'customTaxIdCountries') };
 }
 
 function codes(value: Record<string, unknown>, field: string): string[] {

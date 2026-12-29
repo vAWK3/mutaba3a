@@ -66,6 +66,7 @@ import { CachedFxRates, FrankfurterSource } from './fx-rates.js';
 import { PUBLIC_FX_POLICY } from './routes/fx-rates.js';
 import { createStripeGateway, RECONCILE_BUDGET, WEBHOOK_BUDGET } from './billing/stripe/gateway.js';
 import { startBillingEngine } from './billing/engine/start.js';
+import { billingTaxes } from './billing/jurisdictions/index.js';
 import { CHECKOUT_BUDGET, createCheckoutGateway } from './billing/stripe/checkout-gateway.js';
 import { createPlanGateway } from './billing/stripe/plan-gateway.js';
 import { offersFor } from './billing/offer.js';
@@ -108,6 +109,8 @@ import { createIdentityVerifier } from './identity/token.js';
 
 const config = loadConfig();
 assertPacksFor(config.INVOICING_JURISDICTIONS);
+// MUT-2740 (ADR-809): the one place the setting is read; checkout, re-taxing, the billing engine and the API ask this.
+const ourTaxes = billingTaxes(config.BILLING_TAX_JURISDICTIONS);
 const logger = createLogger(config.LOG_LEVEL);
 if (flagStartupLine) logger.info(flagStartupLine);
 // MUT-148 (ADR-091): first, so a crash while wiring the rest is reported too.
@@ -650,6 +653,7 @@ const app = createApp({
   billingEngine: store.billingEngine
     ? startBillingEngine({
         store,
+        taxes: ourTaxes,
         engineStore: store.billingEngine,
         // config refuses BILLING_ENGINE without each of these.
         stripeKey: config.STRIPE_SECRET_KEY!, token: config.BILLING_ENGINE_TOKEN!, ...(config.BILLING_ENGINE_OPERATOR_TOKEN ? { operatorToken: config.BILLING_ENGINE_OPERATOR_TOKEN } : {}),
@@ -669,6 +673,7 @@ const app = createApp({
   periodPackLimits: { maxRows: config.PERIOD_PACK_MAX_ROWS, maxReceiptBytes: config.PERIOD_PACK_MAX_RECEIPT_BYTES },
   periodPackConcurrency: config.PERIOD_PACK_CONCURRENCY,
   billingGate: config.BILLING_GATE,
+  billingTaxes: ourTaxes,
   twoFactorIssuingGate: config.TWO_FACTOR_ISSUING_GATE_ENABLED,
   // MUT-1151 (ADR-420): the burst thresholds that open a credential-stuffing incident.
   attackThresholds: { ipFailures: config.ATTACK_IP_FAILURES, siteFailures: config.ATTACK_SITE_FAILURES, callbackFailures: config.ATTACK_CALLBACK_FAILURES },
