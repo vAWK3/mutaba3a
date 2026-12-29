@@ -150,10 +150,10 @@ test('A business in the United Kingdom issues an invoice with its own 20% tax, b
     await page.goto(`/p/${uk}/reports`);
     await page.getByRole('navigation', { name: 'Sections', exact: true }).waitFor();
     await expect(page.getByRole('main')).not.toContainText(ISRAELI_WORDING);
-    await page.goto(`/p/${uk}/reports/vat`);
-    await expect(page).not.toHaveURL(/\/reports\/vat/);
-    await page.goto(`/p/${israeli}/reports/vat`);
-    await expect(page).toHaveURL(new RegExp(`/p/${israeli}/reports/vat`));
+    await page.goto(`/p/${uk}/firm/vat`);
+    await expect(page).not.toHaveURL(/\/firm\/vat/);
+    await page.goto(`/p/${israeli}/firm/vat`);
+    await expect(page).toHaveURL(new RegExp(`/p/${israeli}/firm/vat`));
   });
   await step('Billing lists both addresses under one billing account', async () => {
     await page.goto(`/p/${uk}?billing=true`);
