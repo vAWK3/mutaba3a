@@ -1,3 +1,9 @@
+## 2026-12-29 - A connected firm's logo reaches Malafat again (MUT-2737)
+- Why: the partner business identity named each brand image on the request's own origin. Behind the front door that is `http` on the run.app upstream, and Malafat fetches only from the public address, so it skipped every logo, signature and stamp.
+- Changed: the image links are on `PORTAL_ORIGIN` (`https://app.mtb3a.com` in production). No new setting, no contract change.
+- Not affected, left as they are: the plan-change mail link and the security alert link (`PORTAL_ORIGIN` first) and the invoicing return address (`PORTAL_ORIGIN` is already in its allowed list).
+- Files: server/src/routes/partner-business-identity.ts, server/src/app.ts, server/src/__tests__/routes-partner-business-identity.test.ts.
+
 ## 2026-12-29 - A business outside Israel can issue documents, switched off (MUT-2419)
 - Why: a business in a country without its own layer could issue nothing (ADR-785, core rules).
 - Changed: with `CORE_INVOICING` on (default off), such a business issues quotes, invoices, receipts and credit notes in USD, EUR, JOD or ILS. It names its own tax and rate, or none (`tax` on `PUT /v1/issuer`), and a line may change the rate (`taxRateBasisPoints`). A credit note keeps its invoice's rates, and a quote turned into an invoice keeps its own.
