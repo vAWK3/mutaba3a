@@ -226,7 +226,7 @@ test('An Israeli business issues its tax invoice as before', { tag: '@portal-sel
 test('A business that never confirmed its billing address is asked on Home until its owner does', { tag: '@portal-selfservice.outside-israel.confirm-prompt' }, async ({ page, step }) => {
   const o = await signedIn(page, 'confirm');
   const id = await business(o, 'Nour Studio');
-  await step('Open Home: billing details to confirm by 1 March 2027, everything else as before', async () => {
+  await step('Open Home: billing details to confirm by 1 February 2027, everything else as before', async () => {
     await home(page, id);
     await expect(page.getByTestId('billing-address-notice')).toContainText('Confirm billing details by');
     await expect(page.getByTestId('billing-address-notice')).toContainText('2027');

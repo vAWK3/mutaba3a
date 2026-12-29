@@ -38,7 +38,7 @@ describe('a business’s country in /v1/me', () => {
 
   it('is absent while core invoicing is off', async () => {
     const { create, me } = await setup({ invoicingJurisdictions: ['IL'] });
-    const { id } = await read(await create({ billingDetails: UK }));
+    const { id } = await read(await create({ billingDetails: { ...UK, country: 'IL' } }));
     const body = await me();
     expect(body.user.features).not.toContain('core_invoicing');
     expect(body).not.toHaveProperty('countryLayers');
@@ -47,6 +47,16 @@ describe('a business’s country in /v1/me', () => {
 });
 
 describe('a business made with its billing details', () => {
+  it('is refused, with nothing made, in a country with no rules of its own while core issuing is off', async () => {
+    const { create, me } = await setup({ invoicingJurisdictions: ['IL'] });
+    const count = (await me()).profiles.length;
+    const refused = await create({ billingDetails: UK });
+    expect(refused.status).toBe(422);
+    expect((await read(refused)).error.details).toMatchObject({ reason: 'JURISDICTION_NOT_LIVE', field: 'country', country: 'GB' });
+    expect((await me()).profiles).toHaveLength(count);
+    expect((await create({ billingDetails: { ...UK, country: 'IL' } })).status).toBe(201);
+  });
+
   it('has them confirmed, and nothing is made when the country is none or the profile is personal', async () => {
     const { h, owner, create, me } = await setup();
     const made = await read(await create({ billingDetails: UK }));

@@ -153,7 +153,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       assertBusinessDetailsOn(c, body.customersPayByTransfer !== undefined, 'customersPayByTransfer');
       assertBusinessDetailsOn(c, body.transferAccount !== undefined, 'transferAccount');
       // MUT-2420 (ADR-785): the country is checked before anything is made.
-      const billingDetails = body.billingDetails ? billingDetailsOf(body.billingDetails) : null;
+      const billingDetails = body.billingDetails ? billingDetailsOf(body.billingDetails, c.get('invoicingJurisdictions')) : null;
       const transferAccount = body.transferAccount ? printedAccountAtSetup(body.transferAccount, user.id) : null;
       // MUT-731 (ADR-284): Starter includes one business beside the personal profile; a carried-over business is never
       // refused for it (Basel Q9: the extras arrive read-only and the person picks).

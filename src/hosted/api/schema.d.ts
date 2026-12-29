@@ -84867,7 +84867,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED, details.reason COUNTRY_INVALID, details.field */
+                /** @description VALIDATION_FAILED, details.reason COUNTRY_INVALID | JURISDICTION_NOT_LIVE (a country with no rules of its own, while core issuing is off), details.field */
                 422: {
                     headers: {
                         [name: string]: unknown;

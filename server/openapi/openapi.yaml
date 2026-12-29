@@ -118288,7 +118288,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
-          description: VALIDATION_FAILED, details.reason COUNTRY_INVALID, details.field
+          description: VALIDATION_FAILED, details.reason COUNTRY_INVALID | JURISDICTION_NOT_LIVE (a country with no rules of its own, while core issuing is off), details.field
           content:
             application/json:
               schema:

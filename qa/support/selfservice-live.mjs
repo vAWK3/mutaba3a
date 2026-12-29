@@ -248,7 +248,7 @@ async function main() {
       ...(process.env.QA_CATEGORY_SETUP === 'true' ? { CATEGORY_SETUP: 'true' } : {}),
       // MUT-2420 (ADR-785): businesses outside Israel (outside-israel.spec.ts), only when asked: QA_CORE_INVOICING=true. It asks every new
       // business for its billing address, which the other flows are not written for while CORE_INVOICING is off in production.
-      ...(process.env.QA_CORE_INVOICING === 'true' ? { CORE_INVOICING: 'true', BILLING_DETAILS_DUE: process.env.QA_BILLING_DETAILS_DUE ?? '2027-03-01' } : {}),
+      ...(process.env.QA_CORE_INVOICING === 'true' ? { CORE_INVOICING: 'true', BILLING_DETAILS_DUE: process.env.QA_BILLING_DETAILS_DUE ?? '2027-02-01' } : {}),
       // Switch rollout (Basel 2026-11-27, docs/operations/before-release.md): the production target, on here too.
       // INVOICING_FOR_ALL and ACCOUNTANT_PLAN stay off. TD-371: STARTER_PLAN and OPEN_SIGNUP are on, the flows that
       // expected the trial or a waiting sign-up re-specced for Starter (signup.create, signup.webmail-starter,
