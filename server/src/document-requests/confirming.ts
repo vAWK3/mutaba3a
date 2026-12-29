@@ -11,10 +11,6 @@ import type { DocumentRequests } from './service.js';
  * the address that office gave. MTB3A only carries it: the code and the address are kept and logged nowhere.
  */
 
-/** Two that wait for the person, and one still being worked on: nothing is settled, and the same key must go through afterwards. */
-const WAITS_FOR_PERSON: ReadonlySet<string> = new Set(['CONFIRM_FIRST', 'CANNOT_CONFIRM']);
-export const freesKey = (err: ApiError): boolean => err.code === 'OPERATION_IN_PROGRESS' || (err.code === 'CONFLICT' && WAITS_FOR_PERSON.has(String((err.details as { reason?: unknown } | undefined)?.reason)));
-
 function clientRefusal({ code, details }: MakhzanRefused): ApiError | null {
   switch (code) {
     case 'CONFIRM_FIRST':

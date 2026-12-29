@@ -8,7 +8,7 @@ import type { AppEnv } from '../auth/middleware.js';
 import { ownRequestDoor } from '../document-requests/access.js';
 import { nameFor } from '../document-requests/asking.js';
 import { heldOf, makhzanAnswer } from '../document-requests/answers.js';
-import { clientAnswer, freesKey } from '../document-requests/confirming.js';
+import { clientAnswer } from '../document-requests/confirming.js';
 import { CLIENT_LIST_LIMIT, CLOSED_FOR_DAYS, requestOfClient, requestsOfClient, toSign, type AnsweredOffices, type ClientDocumentRequest } from '../document-requests/client-side.js';
 import { isOpen, isSigner, isTooLate, type DocumentRequestRecord } from '../document-requests/records.js';
 import { changeKeyFrom, type DocumentRequests } from '../document-requests/service.js';
@@ -213,17 +213,12 @@ export function ownDocumentRequestRoutes({ requests: configured, offices }: { re
       { claim: (args) => userIdempotency.claim({ userId, ...args, ...(operation === SEND ? { staleBefore: new Date(args.at.getTime() - SEND_LEFT_BEHIND_MS) } : {}) }), complete: (args) => userIdempotency.complete({ userId, ...args }), fail: (args) => userIdempotency.fail({ userId, ...args }) },
       { key, operation, fingerprints: [requestFingerprint('POST', c.req.path, JSON.stringify(input.print))], now: deps().now() },
       async (): Promise<IdempotentOutcome> => {
-        try {
-          if (!row.makhzanId) throw notFound();
-          const sent = call({ ...row, makhzanId: row.makhzanId }, { id: userId, name: nameFor(user.displayName, 'MTB3A') }, changeKeyFrom(userId, `${operation}\n${row.id}\n${documentId ?? ''}`, key));
-          const kept = await requests().keep(row, await clientAnswer(c, requests(), row, sent));
-          await audit(c, organization.id, userId, audited, row, documentId);
-          return { status: 200, body: viewOf({ row: kept, officeName }, todayFor(organization, deps().now()), user) };
-        } catch (err) {
-          // Thrown, the key is free again: the same request goes through under it, once the person confirmed for one.
-          if (!(err instanceof ApiError) || err.status >= 500 || freesKey(err)) throw err;
-          return { status: err.status, body: err.toEnvelope(c.get('requestId')) };
-        }
+        if (!row.makhzanId) throw notFound();
+        const sent = call({ ...row, makhzanId: row.makhzanId }, { id: userId, name: nameFor(user.displayName, 'MTB3A') }, changeKeyFrom(userId, `${operation}\n${row.id}\n${documentId ?? ''}`, key));
+        // A refusal is thrown and never kept: the key is free, and Makhzan answers the next try as things are then.
+        const kept = await requests().keep(row, await clientAnswer(c, requests(), row, sent));
+        await audit(c, organization.id, userId, audited, row, documentId);
+        return { status: 200, body: viewOf({ row: kept, officeName }, todayFor(organization, deps().now()), user) };
       },
     );
     if (outcome.replayed) c.header('Idempotent-Replayed', 'true');

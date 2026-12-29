@@ -388,25 +388,27 @@ describe('sending and declining (MUT-1851)', () => {
     expect((await send(w, id, first, [PDF], key)).status).toBe(200);
   });
 
-  it('says what Makhzan says of the pages, and keeps the key where the same pages may still go', async () => {
+  it('says what Makhzan says of the pages, and keeps no refusal: the key is free', async () => {
     const { w, id, first } = await asked();
-    for (const [refusal, answer, again] of [
-      [[409, 'IDEMPOTENCY_IN_FLIGHT'], [409, 'OPERATION_IN_PROGRESS', undefined], 200],
-      [[429, 'RATE_LIMITED', { retryAfterSeconds: 5 }], [429, 'RATE_LIMITED', undefined], 200],
-      [[409, 'TOO_MANY_FILES'], [422, 'VALIDATION_FAILED', 'TOO_MANY_FILES'], 422],
-      [[422, 'WRONG_KIND'], [422, 'VALIDATION_FAILED', 'WRONG_KIND'], 422],
-      [[422, 'UNREADABLE'], [422, 'VALIDATION_FAILED', 'UNREADABLE'], 422],
-      [[413, 'PAYLOAD_TOO_LARGE'], [413, 'PAYLOAD_TOO_LARGE', undefined], 413],
-      [[409, 'NOT_AN_UPLOAD'], [409, 'CONFLICT', 'NOT_AN_UPLOAD'], 409],
-    ] as Array<[[number, string, Loose?], unknown[], number]>) {
+    for (const [refusal, answer] of [
+      [[409, 'IDEMPOTENCY_IN_FLIGHT'], [409, 'OPERATION_IN_PROGRESS', undefined]],
+      [[429, 'RATE_LIMITED', { retryAfterSeconds: 5 }], [429, 'RATE_LIMITED', undefined]],
+      [[409, 'TOO_MANY_FILES'], [422, 'VALIDATION_FAILED', 'TOO_MANY_FILES']],
+      [[415, 'WRONG_KIND'], [422, 'VALIDATION_FAILED', 'WRONG_KIND']],
+      [[422, 'UNREADABLE'], [422, 'VALIDATION_FAILED', 'UNREADABLE']],
+      [[413, 'PAYLOAD_TOO_LARGE'], [413, 'PAYLOAD_TOO_LARGE', undefined]],
+      [[409, 'NOT_AN_UPLOAD'], [409, 'CONFLICT', 'NOT_AN_UPLOAD']],
+      [[409, 'ALREADY_SENT'], [409, 'CONFLICT', 'ALREADY_SENT']],
+      [[409, 'REQUEST_CLOSED'], [409, 'CONFLICT', 'REQUEST_CLOSED']],
+    ] as Array<[[number, string, Loose?], unknown[]]>) {
       const key = idem();
       w.makhzan.refuseAnswer = refusal;
       const res = await send(w, id, first, [PDF], key);
       const { error } = await read(res);
       expect([res.status, error.code, error.details?.reason]).toEqual(answer);
-      expect((await send(w, id, first, [PDF], key)).status, refusal[1]).toBe(again);
+      expect((await send(w, id, first, [PDF], key)).status, refusal[1]).toBe(200);
       // As before the sending, for the next one.
-      if (again === 200) delete w.makhzan.requests.get(theirs(w))!.view.items[0].checking;
+      delete w.makhzan.requests.get(theirs(w))!.view.items[0].checking;
     }
     w.makhzan.refuseAnswer = [409, 'IDEMPOTENCY_IN_FLIGHT'];
     const key = idem();
