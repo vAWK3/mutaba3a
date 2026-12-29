@@ -14100,5 +14100,6 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 5. The billing engine keeps a charge's tax once written. It holds no tax per subscription, so later charges follow the setting.
 6. `GET /v1/billing` lists `vatRates`. `vatRate` stays for portals already open: Israel's rate, or null.
 7. `billing:tax-check` reads what is missing before a country is switched on, and changes nothing.
+8. Our prices are shown without VAT, everywhere (Basel, 2026-12-29). Where VAT applies it is added on top and shown on its own line at checkout and on the invoice: amount + tax = total. An "included in the price" variant was considered the same day and rejected.
 
 **Consequences.** Decision 5 means an engine account in Israel gains the tax on its next charge after switch-on; `docs/operations/billing-tax.md` says to tell them first. Keeping the old tax there would need a tax field on the engine's subscriptions. That Stripe Tax adds nothing for Israel is assumed and is checked in the sandbox before the release.
