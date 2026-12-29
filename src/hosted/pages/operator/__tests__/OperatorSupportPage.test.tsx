@@ -501,7 +501,7 @@ describe('Operator › Messages: calls (MUT-1245)', () => {
     const { api, user } = portal('/operator/support', { 'PUT /v1/operator/support/settings': (r) => ok({ ...SETTINGS, ...(r.body as object) }) });
     await user.click(await screen.findByRole('button', { name: 'Desk settings' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Desk settings' }));
-    const solo = await dialog.findByRole('spinbutton', { name: 'Solo' });
+    const solo = await dialog.findByRole('spinbutton', { name: 'Pro' });
     expect(solo).toHaveValue(null);
     await user.type(solo, '2');
     const business = dialog.getByRole('spinbutton', { name: 'Business' });

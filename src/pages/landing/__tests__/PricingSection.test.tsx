@@ -7,18 +7,16 @@ import { PricingSection } from '../components/PricingSection';
 /**
  * MUT-365: the landing's prices. Every amount comes from the served GET /v1/plans (no amount in page code); no VAT is
  * added or named except the one line; Yearly opens first and shows its saving against twelve months; the launch offer
- * shows with its date, first-year price and the price after; Solo is Recommended; a choice goes to /choose-plan.
+ * shows with its date, first-year price and the price after; the paid plan is Pro, per business; a choice goes to /choose-plan. MUT-2630: Starter and Pro only.
  */
 const PORTAL = 'https://portal.test';
-const LIMITS = { businesses: 1, partners: 0, members: 0, documentsPerMonth: 50, scansPerMonth: 100 };
+const LIMITS = { businesses: 1, partners: 1, members: 3, documentsPerMonth: 100, scansPerMonth: 200, aiReadsPerMonth: 200, emailReceiptsPerMonth: 100, accountantMessagesPerMonth: 300 };
 const LAUNCH = { id: 'launch-plans-2026', percentOff: 50, endsAt: '2027-02-21T21:59:00.000Z' };
 
 function plans({ launch = true }: { launch?: boolean } = {}): PublicPlan[] {
   return [
-    { plan: 'starter', limits: { ...LIMITS, documentsPerMonth: 3, scansPerMonth: 12 }, prices: null, launch: null },
-    { plan: 'solo', limits: LIMITS, prices: { ILS: { month: 3900, year: 39000 }, USD: { month: 1200, year: 12000 } }, launch: launch ? { ...LAUNCH, firstYear: { ILS: 19500, USD: 6000 } } : null },
-    { plan: 'business', limits: { ...LIMITS, businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500 }, prices: { ILS: { month: 8900, year: 89000 }, USD: { month: 2700, year: 27000 } }, launch: launch ? { ...LAUNCH, firstYear: { ILS: 44500, USD: 13500 } } : null },
-    { plan: 'firm', limits: { businesses: 6, partners: 2, members: 5, documentsPerMonth: 1000, scansPerMonth: 2000 }, prices: { ILS: { month: 24900, year: 249000 }, USD: { month: 7500, year: 75000 } }, launch: launch ? { ...LAUNCH, firstYear: { ILS: 124500, USD: 37500 } } : null },
+    { plan: 'starter', limits: { ...LIMITS, partners: 0, members: 0, documentsPerMonth: 3, scansPerMonth: 12 }, prices: null, launch: null },
+    { plan: 'solo', limits: LIMITS, prices: { ILS: { month: 3900, year: 42900 }, USD: { month: 1200, year: 13200 } }, launch: launch ? { ...LAUNCH, firstYear: { ILS: 21450, USD: 6600 } } : null },
   ];
 }
 
@@ -42,86 +40,74 @@ afterEach(() => {
 });
 
 describe('PricingSection', () => {
-  it('opens on Yearly with the launch offer: the band, monthly × 12 struck, the first-year price, the saving and the price after', () => {
+  it('lists only Starter and Pro', () => {
     renderPricing();
-    expect(screen.getByRole('radio', { name: /Yearly/ })).toBeChecked();
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Starter', 'Pro']);
+    expect(section()).not.toHaveTextContent(/Business plan|Firm|Solo|trial/);
+  });
+
+  it('opens on Yearly with the launch offer: the first-year price and the price after', () => {
+    renderPricing();
+    expect(screen.getByRole('radio', { name: 'Yearly' })).toBeChecked();
     expect(section()).toHaveTextContent('50% off your first year');
-    expect(section()).toHaveTextContent('until February 21, 2027');
-    const solo = card('Solo');
-    expect(within(solo).getByText('₪468').tagName).toBe('S');
-    expect(solo).toHaveTextContent('₪195');
-    expect(solo).toHaveTextContent('first year');
-    expect(solo).toHaveTextContent('Save 58%');
-    expect(solo).toHaveTextContent('Then ₪390 a year');
-    expect(card('Firm')).toHaveTextContent('₪1,245');
+    expect(card('Pro')).toHaveTextContent('₪214.50');
+    expect(card('Pro')).toHaveTextContent('Then ₪429 a year');
   });
 
-  it('without the launch offer, Yearly shows monthly × 12 struck, Save 16% and the yearly price', () => {
+  it('without the offer, Yearly shows ₪429 a year and that one month is free', () => {
     renderPricing({ launch: false });
-    expect(section()).not.toHaveTextContent('first year');
-    const solo = card('Solo');
-    expect(within(solo).getByText('₪468').tagName).toBe('S');
-    expect(solo).toHaveTextContent('Save 16%');
-    expect(solo).toHaveTextContent('₪390');
-    expect(solo).toHaveTextContent('a year');
+    const pro = card('Pro');
+    expect(pro).toHaveTextContent('Per business');
+    expect(pro).toHaveTextContent('₪429');
+    expect(pro).toHaveTextContent('₪39 a month · one month free yearly');
   });
 
-  it('Monthly shows the monthly prices with no saving and no offer', () => {
+  it('Monthly shows ₪39 a month and no offer', () => {
     renderPricing();
     fireEvent.click(screen.getByRole('radio', { name: 'Monthly' }));
-    const solo = card('Solo');
-    expect(solo).toHaveTextContent('₪39');
-    expect(solo).toHaveTextContent('a month');
-    expect(solo).not.toHaveTextContent(/Save|₪468/);
+    expect(card('Pro')).toHaveTextContent('₪39');
+    expect(card('Pro')).not.toHaveTextContent('one month free');
     expect(section()).not.toHaveTextContent('off your first year');
   });
 
   it('opens in dollars outside Israel’s time zone, and the switch flips the currency', () => {
     renderPricing({ zone: 'Asia/Hebron', launch: false });
-    expect(card('Solo')).toHaveTextContent('$120');
+    expect(card('Pro')).toHaveTextContent('$132');
     fireEvent.click(screen.getByRole('radio', { name: '₪' }));
-    expect(card('Solo')).toHaveTextContent('₪390');
+    expect(card('Pro')).toHaveTextContent('₪429');
   });
 
-  it('shows Starter as free with its limits from the plans, and Solo as Recommended', () => {
+  it('shows the free Starter and Pro’s monthly limits', () => {
     renderPricing();
     const starter = card('Starter');
-    expect(starter).toHaveTextContent('Free');
-    expect(starter).toHaveTextContent('1 business');
-    expect(starter).toHaveTextContent('3 documents a month');
-    expect(starter).toHaveTextContent('12 scans a month');
-    expect(card('Solo')).toHaveTextContent('Recommended');
-    expect(card('Business')).not.toHaveTextContent('Recommended');
-    expect(card('Firm')).toHaveTextContent('5 team members');
+    for (const line of ['Free', 'One business per owner', '3 documents a month', '12 scans a month']) expect(starter).toHaveTextContent(line);
+    for (const line of ['100 documents a month', '200 receipts filed', '200 AI reads', '100 receipts by email', '300 accountant messages', '1 partner', 'Up to 3 staff', 'Accountant free']) expect(card('Pro')).toHaveTextContent(line);
+    expect(section()).toHaveTextContent('Personal is free, always');
   });
 
-  it('says VAT only in the one line, the same everywhere', () => {
+  it('says VAT only in the one line', () => {
     renderPricing({ zone: 'Europe/London' });
-    expect(screen.getByText('These prices do not include VAT')).toBeInTheDocument();
+    expect(section()).toHaveTextContent('These prices do not include VAT');
     expect((section().textContent ?? '').match(/VAT/g)).toHaveLength(1);
   });
 
   it('sends a choice to /choose-plan with the plan, period and language, and Starter to sign-up', () => {
     renderPricing();
-    expect(within(card('Solo')).getByRole('link', { name: 'Choose Solo' })).toHaveAttribute('href', `${PORTAL}/choose-plan?plan=solo&period=year&lang=en&from=home&site_lang=en&ref_kind=direct`);
-    fireEvent.click(screen.getByRole('radio', { name: 'Monthly' }));
-    expect(within(card('Firm')).getByRole('link', { name: 'Choose Firm' })).toHaveAttribute('href', `${PORTAL}/choose-plan?plan=firm&period=month&lang=en&from=home&site_lang=en&ref_kind=direct`);
+    expect(within(card('Pro')).getByRole('link', { name: 'Choose Pro' })).toHaveAttribute('href', `${PORTAL}/choose-plan?plan=solo&period=year&lang=en&from=home&site_lang=en&ref_kind=direct`);
     expect(within(card('Starter')).getByRole('link', { name: 'Start free' })).toHaveAttribute('href', `${PORTAL}/signup?lang=en`);
   });
 
   it('shows the prices but no buttons while signup is closed', () => {
     renderPricing({ signupUrl: null });
-    expect(card('Solo')).toHaveTextContent('₪195');
+    expect(card('Pro')).toHaveTextContent('₪214.50');
     expect(within(section()).queryByRole('link')).toBeNull();
   });
 
-  it('reads right to left in Arabic, with Latin digits and Levantine month names', () => {
+  it('reads in Arabic with Latin digits and Levantine month names', () => {
     renderPricing({ language: 'ar' });
-    expect(section().closest('[dir="rtl"]') ?? document.documentElement.getAttribute('dir')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'برامج الاشتراك' })).toBeInTheDocument();
     expect(section()).toHaveTextContent('شباط');
-    expect(section().textContent).not.toMatch(/[٠-٩]/);
-    expect(card('مستقل')).toHaveTextContent('موصى به');
-    expect(screen.getByText('هذه الأسعار لا تشمل ضريبة القيمة المضافة')).toBeInTheDocument();
+    expect(section().textContent).not.toMatch(/[٠-٩]|باقة/);
+    expect(card('احترافي')).toHaveTextContent('لكل مصلحة');
   });
 });

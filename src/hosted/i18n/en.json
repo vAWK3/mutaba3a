@@ -4423,7 +4423,7 @@
           "failed": "mail failed"
         },
         "plan": {
-          "solo": "Solo",
+          "solo": "Pro",
           "business": "Business",
           "firm": "Firm"
         },
@@ -4609,7 +4609,7 @@
         "drawerFor": "For the profiles created by",
         "tierLabel": "Plan",
         "tier": {
-          "SOLO": "Solo",
+          "SOLO": "Pro",
           "BUSINESS": "Business",
           "FIRM": "Firm",
           "FREELANCER": "Freelancer (legacy)"
@@ -4887,7 +4887,7 @@
         },
         "plan": {
           "starter": "Starter",
-          "solo": "Solo",
+          "solo": "Pro",
           "business": "Business",
           "firm": "Firm",
           "freelancer": "Freelancer (legacy)",
@@ -7472,7 +7472,7 @@
     },
     "plan": {
       "name": {
-        "solo": "Solo",
+        "solo": "Pro",
         "business": "Business",
         "firm": "Firm",
         "starter": "Starter",
@@ -7482,14 +7482,14 @@
       "starter": {
         "includes": "1 business and your personal profile",
         "monthly": "3 documents and 12 scans a month",
-        "taxAuthority": "Tax Authority connection: Solo and above"
+        "taxAuthority": "Tax Authority connection: Pro"
       }
     },
     "lapse": {
       "continueStarter": "Continue free on Starter"
     },
     "planLimit": {
-      "upgradeSolo": "Upgrade to Solo",
+      "upgradeSolo": "Upgrade to Pro",
       "documents": {
         "title": "You've issued Starter's 3 documents this month",
         "body": "You can issue more on {date}."
@@ -7528,7 +7528,7 @@
         "card": "Card needed. Nothing is charged before {date}; cancel any time before then.",
         "then": "Then {price} a month",
         "once": "Offered only now.",
-        "start": "Try Solo free for 14 days",
+        "start": "Try Pro free for 14 days",
         "skip": "Continue on Starter",
         "back": "Back"
       }
@@ -7707,7 +7707,7 @@
       "takeCard": {
         "plan": "Plan",
         "plans": {
-          "solo": "Solo",
+          "solo": "Pro",
           "business": "Business",
           "firm": "Firm"
         },

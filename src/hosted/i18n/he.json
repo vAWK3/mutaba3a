@@ -4537,7 +4537,7 @@
           "failed": "שליחת המייל נכשלה"
         },
         "plan": {
-          "solo": "Solo",
+          "solo": "מקצועי",
           "business": "עסקי",
           "firm": "עסק"
         },
@@ -4726,7 +4726,7 @@
         "drawerFor": "עבור הפרופילים שנוצרו על ידי",
         "tierLabel": "מסלול",
         "tier": {
-          "SOLO": "Solo",
+          "SOLO": "מקצועי",
           "BUSINESS": "עסקי",
           "FIRM": "עסק",
           "FREELANCER": "המסלול הישן"
@@ -5005,7 +5005,7 @@
         },
         "plan": {
           "starter": "Starter",
-          "solo": "Solo",
+          "solo": "מקצועי",
           "business": "עסקי",
           "firm": "עסק",
           "freelancer": "המסלול הישן",
@@ -7749,7 +7749,7 @@
     },
     "plan": {
       "name": {
-        "solo": "Solo",
+        "solo": "מקצועי",
         "business": "עסקי",
         "firm": "Firm",
         "starter": "Starter",
@@ -7759,14 +7759,14 @@
       "starter": {
         "includes": "עסק אחד והפרופיל האישי שלכם",
         "monthly": "3 מסמכים ו-12 סריקות בחודש",
-        "taxAuthority": "חיבור לרשות המסים: מ-Solo ומעלה"
+        "taxAuthority": "חיבור לרשות המסים: מ-מקצועי ומעלה"
       }
     },
     "lapse": {
       "continueStarter": "ממשיכים בחינם ב-Starter"
     },
     "planLimit": {
-      "upgradeSolo": "שדרוג ל-Solo",
+      "upgradeSolo": "שדרוג ל-מקצועי",
       "documents": {
         "title": "הופקו 3 המסמכים של Starter החודש",
         "body": "אפשר להפיק עוד ב-{date}."
@@ -7805,7 +7805,7 @@
         "card": "נדרש כרטיס אשראי. לא יחויב דבר לפני {date}; אפשר לבצע ביטול בכל עת עד אז.",
         "then": "אחר כך {price} בחודש",
         "once": "מוצע רק עכשיו.",
-        "start": "ניסיון חינם של Solo ל-14 ימים",
+        "start": "ניסיון חינם של מקצועי ל-14 ימים",
         "skip": "ממשיכים ב-Starter",
         "back": "חזרה"
       }
@@ -7982,7 +7982,7 @@
       "takeCard": {
         "plan": "מסלול",
         "plans": {
-          "solo": "Solo",
+          "solo": "מקצועי",
           "business": "עסקי",
           "firm": "Firm"
         },

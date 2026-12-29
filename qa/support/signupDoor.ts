@@ -33,7 +33,7 @@ const CHOOSE_PATH = '/choose-plan';
 const LAUNCH_ENDS_AT = '2027-02-21T21:59:00.000Z';
 
 const LIMITS = { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, aiReadsPerWeek: 100, emailReceiptsPerMonth: 50, accountantMessagesPerMonth: 300, members: 0, employees: 1_000_000 };
-/** The catalog's amounts as `billing:plans` makes them (ADR-288): a year is ten months. */
+/** The catalog's amounts: `solo`, sold per business, costs eleven months a year (MUT-2630); the closed plans ten. */
 const MONTHLY = { solo: { ILS: 3900, USD: 1200 }, business: { ILS: 8900, USD: 2700 }, firm: { ILS: 24900, USD: 7500 } } as const;
 const PLAN_LIMITS = {
   starter: { ...LIMITS, businesses: 1, documentsPerMonth: 3, scansPerMonth: 12, aiReadsPerMonth: 18, aiReadsPerWeek: 3, emailReceiptsPerMonth: 0, accountantMessagesPerMonth: 100 },
@@ -47,9 +47,10 @@ export function plansBody(state: PlansState) {
   return {
     plans: (['starter', 'solo', 'business', 'firm'] as const).map((plan) => {
       const monthly = plan === 'starter' ? null : MONTHLY[plan];
-      const prices = monthly && state !== 'none' ? { ILS: { month: monthly.ILS, year: monthly.ILS * 10 }, USD: { month: monthly.USD, year: monthly.USD * 10 } } : null;
-      const launch = monthly && state === 'offer' ? { id: 'launch-plans-2026', percentOff: 50, endsAt: LAUNCH_ENDS_AT, firstYear: { ILS: monthly.ILS * 5, USD: monthly.USD * 5 } } : null;
-      return { plan, limits: PLAN_LIMITS[plan], scheduled: [], prices, launch };
+      const months = plan === 'solo' ? 11 : 10;
+      const prices = monthly && state !== 'none' ? { ILS: { month: monthly.ILS, year: monthly.ILS * months }, USD: { month: monthly.USD, year: monthly.USD * months } } : null;
+      const launch = monthly && state === 'offer' ? { id: 'launch-plans-2026', percentOff: 50, endsAt: LAUNCH_ENDS_AT, firstYear: { ILS: (monthly.ILS * months) / 2, USD: (monthly.USD * months) / 2 } } : null;
+      return { plan, onSale: plan === 'starter' || plan === 'solo', limits: PLAN_LIMITS[plan], scheduled: [], prices, launch };
     }),
   };
 }

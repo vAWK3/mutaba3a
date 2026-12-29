@@ -88,8 +88,6 @@
       "perYear": "a year",
       "firstYear": "first year",
       "free": "Free",
-      "recommended": "Recommended",
-      "save": "Save {percent}%",
       "then": "Then {price} a year",
       "offer": "{percent}% off your first year",
       "until": "until {date}",
@@ -98,19 +96,9 @@
       "vat": "These prices do not include VAT",
       "plans": {
         "starter": "Starter",
-        "solo": "Solo",
-        "business": "Business",
-        "firm": "Firm"
+        "solo": "Pro"
       },
       "limits": {
-        "businesses": {
-          "zero": "{count} businesses",
-          "one": "{count} business",
-          "two": "{count} businesses",
-          "few": "{count} businesses",
-          "many": "{count} businesses",
-          "other": "{count} businesses"
-        },
         "partners": {
           "zero": "{count} partners",
           "one": "{count} partner",
@@ -142,8 +130,54 @@
           "few": "{count} scans a month",
           "many": "{count} scans a month",
           "other": "{count} scans a month"
+        },
+        "receipts": {
+          "zero": "{count} receipts filed",
+          "one": "{count} receipt filed",
+          "two": "{count} receipts filed",
+          "few": "{count} receipts filed",
+          "many": "{count} receipts filed",
+          "other": "{count} receipts filed"
+        },
+        "aiReads": {
+          "zero": "{count} AI reads",
+          "one": "{count} AI read",
+          "two": "{count} AI reads",
+          "few": "{count} AI reads",
+          "many": "{count} AI reads",
+          "other": "{count} AI reads"
+        },
+        "emailReceipts": {
+          "zero": "{count} receipts by email",
+          "one": "{count} receipt by email",
+          "two": "{count} receipts by email",
+          "few": "{count} receipts by email",
+          "many": "{count} receipts by email",
+          "other": "{count} receipts by email"
+        },
+        "accountantMessages": {
+          "zero": "{count} accountant messages",
+          "one": "{count} accountant message",
+          "two": "{count} accountant messages",
+          "few": "{count} accountant messages",
+          "many": "{count} accountant messages",
+          "other": "{count} accountant messages"
+        },
+        "staff": {
+          "zero": "Up to {count} staff",
+          "one": "Up to {count} staff",
+          "two": "Up to {count} staff",
+          "few": "Up to {count} staff",
+          "many": "Up to {count} staff",
+          "other": "Up to {count} staff"
         }
-      }
+      },
+      "personal": "Personal is free, always: your expenses and your goals. Add a business when you have one.",
+      "perBusiness": "Per business",
+      "oneBusiness": "One business per owner",
+      "monthFree": "{price} a month · one month free yearly",
+      "monthlyLimits": "Limits are monthly.",
+      "accountantFree": "Accountant free"
     },
     "sample": {
       "clientName": "Furniture Co.",
@@ -171,7 +205,7 @@
       "requestCtaOpen": "Want us to set it up for you?",
       "signInCta": "Already have an account? Sign in",
       "appsLabel": "The app",
-      "leadStarter": "Start on Starter, free. Move to Solo, Business or Firm when you need more.",
+      "leadStarter": "Start on Starter, free. Move to Pro when you need more.",
       "starterCta": "Start free"
     },
     "phone": {
@@ -204,8 +238,8 @@
         "q": "Is there a free plan?",
         "a": "Plans are by offer: request an account and we'll reply with one.",
         "aOpen": "Plans are by offer: create an account with your email address, or request one and we'll reply with an offer for your organization.",
-        "aStarter": "Yes, Starter: one business besides your personal profile, and 3 documents and 12 receipt scans a month. Solo, Business and Firm hold more.",
-        "aPrices": "Starter is free. Solo, Business and Firm are paid monthly or yearly; the prices are above."
+        "aStarter": "Yes, Starter: one business besides your personal profile, and 3 documents and 12 receipt scans a month. Pro holds more.",
+        "aPrices": "Starter is free. Pro is paid monthly or yearly for each business; the price is above."
       },
       "try": {
         "q": "Can I try it without an account?",

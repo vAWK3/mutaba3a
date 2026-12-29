@@ -51,7 +51,7 @@ describe('Subscribe with plans on sale (MUT-702 Part B)', () => {
   it('lists the plans with both currencies and a limits line until the address names a country', async () => {
     portal(() => ok(overview()));
     const step = await screen.findByRole('dialog', { name: 'Subscribe' });
-    expect(within(step).getByRole('radio', { name: /^Solo · ₪39\.00 or \$12\.00 a month/ })).toBeChecked();
+    expect(within(step).getByRole('radio', { name: /^Pro · ₪39\.00 or \$12\.00 a month/ })).toBeChecked();
     expect(within(step).getByRole('radio', { name: /^Business · ₪89\.00 or \$27\.00 a month/ })).toBeInTheDocument();
     expect(within(step).getByText('1 business · 50 documents · 100 scans a month')).toBeInTheDocument();
     expect(within(step).getByText('3 businesses · 250 documents · 500 scans a month')).toBeInTheDocument();
@@ -61,7 +61,7 @@ describe('Subscribe with plans on sale (MUT-702 Part B)', () => {
   it('never offers the plan the person is on', async () => {
     portal(() => ok(overview({ currentPlan: 'solo' })));
     const step = await screen.findByRole('dialog', { name: 'Subscribe' });
-    expect(within(step).queryByRole('radio', { name: /^Solo/ })).not.toBeInTheDocument();
+    expect(within(step).queryByRole('radio', { name: /^Pro/ })).not.toBeInTheDocument();
     expect(within(step).getByRole('radio', { name: /^Business/ })).toBeChecked();
   });
 
@@ -124,7 +124,7 @@ describe('Subscribe with plans on sale (MUT-702 Part B)', () => {
     const step = await screen.findByRole('dialog', { name: 'Subscribe' });
     expect(within(step).getByRole('combobox', { name: 'Country' })).toHaveValue('Jordan');
     expect(within(step).getByRole('textbox', { name: 'City' })).toHaveValue('Amman');
-    expect(within(step).getByRole('radio', { name: /^Solo · \$12\.00 a month/ })).toBeInTheDocument();
+    expect(within(step).getByRole('radio', { name: /^Pro · \$12\.00 a month/ })).toBeInTheDocument();
     expect(within(step).queryByText(/\+ VAT/)).not.toBeInTheDocument();
     expect(within(step).getByRole('button', { name: 'Continue to payment' })).toBeEnabled();
   });

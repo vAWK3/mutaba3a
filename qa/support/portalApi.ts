@@ -1252,21 +1252,20 @@ const PAID_CAPS = {
   business: { documents: 250, scans: 500, businesses: 3 },
   firm: { documents: 1000, scans: 2000, businesses: 6 },
 } as const;
-const NEXT_PLAN = { solo: 'business', business: 'firm', firm: null } as const;
 /** The billing period's end the fake subscription renews on: 20 days from now. */
 const PAID_PERIOD_END = () => new Date(Date.now() + 20 * 24 * 60 * 60 * 1000).toISOString();
 
 /** MUT-702 Part B: the catalog script's prices (minor units, before tax) and each plan's limits. */
 const QA_PLANS = [
-  { plan: 'solo', catalog: { ILS: { month: 3900, year: 39000 }, USD: { month: 1200, year: 12000 } }, limits: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100 } },
-  { plan: 'business', catalog: { ILS: { month: 8900, year: 89000 }, USD: { month: 2700, year: 27000 } }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500 } },
-  { plan: 'firm', catalog: { ILS: { month: 24900, year: 249000 }, USD: { month: 7500, year: 75000 } }, limits: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000 } },
+  { plan: 'solo', onSale: true, catalog: { ILS: { month: 3900, year: 42900 }, USD: { month: 1200, year: 13200 } }, limits: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100 } },
+  { plan: 'business', onSale: false, catalog: { ILS: { month: 8900, year: 89000 }, USD: { month: 2700, year: 27000 } }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500 } },
+  { plan: 'firm', onSale: false, catalog: { ILS: { month: 24900, year: 249000 }, USD: { month: 7500, year: 75000 } }, limits: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000 } },
 ];
 
 /** MUT-703: GET /v1/billing `offer` and `plans[].launch` for the plans' launch, half the yearly list in the first year. */
 const QA_LAUNCH_ID = 'launch-plans-2026';
 const QA_PLANS_LAUNCH = QA_PLANS.map((p) => ({ ...p, launch: { id: QA_LAUNCH_ID, firstYear: { ILS: p.catalog.ILS.year / 2, USD: p.catalog.USD.year / 2 } } }));
-const QA_LAUNCH_OFFER = { id: QA_LAUNCH_ID, percentOff: 50, endsAt: '2027-02-21T22:59:00.000Z', interval: 'year', eligible: true, firstYear: { ILS: 19500, USD: 6000 } };
+const QA_LAUNCH_OFFER = { id: QA_LAUNCH_ID, percentOff: 50, endsAt: '2027-02-21T22:59:00.000Z', interval: 'year', eligible: true, firstYear: { ILS: 21450, USD: 6600 } };
 
 const STARTER_CAPS = { documents: 3, scans: 12 } as const;
 /** MUT-750 slice A: `billing-countries.json` `vatRates.IL`, as GET /v1/billing `vatRate` sends it. */
@@ -2342,7 +2341,8 @@ export class FakeApi {
   private paidRefusal(e: Logged, resource?: string, id?: string) {
     const p = this.paid!;
     const caps = PAID_CAPS[p.plan];
-    const next = NEXT_PLAN[p.plan];
+    // MUT-2630: one plan is sold, so a paid plan's refusal names no next one.
+    const next = null;
     const limit = (kind: 'documents' | 'scans' | 'businesses') => {
       const monthly = kind !== 'businesses';
       const gift = monthly && !p.gift?.used && !p.gift?.running && p.plan !== 'firm' ? { gift: 'available' } : {};

@@ -27,11 +27,11 @@ features:
       - With 2 of 3 documents and 11 of 12 scans, open Billing again
       - Open Billing in Arabic
     expect:
-      - The drawer says Active and "You're on Starter, free", Documents this month 1 of 3, Scans this month 7 of 12, the reset day, Starter's three lines, and See plans; no Upgrade to Solo
-      - The meters turn butter with what is left, and Upgrade to Solo shows under them
+      - The drawer says Active and "You're on Starter, free", Documents this month 1 of 3, Scans this month 7 of 12, the reset day, Starter's three lines, and See plans; no Upgrade to Pro
+      - The meters turn butter with what is left, and Upgrade to Pro shows under them
       - It reads «أنت على برنامج البداية المجاني», right to left
   - id: starter-invoice-cap
-    title: At 3 of 3 the Issue drawer opens refused with the reset day and Upgrade to Solo; a 4th document is refused by the server too
+    title: At 3 of 3 the Issue drawer opens refused with the reset day and Upgrade to Pro; a 4th document is refused by the server too
     tier: secondary
     tickets: [MUT-731]
     paths:
@@ -43,7 +43,7 @@ features:
     expect:
       - The drawer's footer says 1 document is left this month
       - Tax invoice 1 is issued
-      - The drawer opens with "You've issued Starter's 3 documents this month", the day they reset, its fields dimmed, and Upgrade to Solo in Issue's place
+      - The drawer opens with "You've issued Starter's 3 documents this month", the day they reset, its fields dimmed, and Upgrade to Pro in Issue's place
   - id: starter-scan-cap
     title: At 12 of 12 a scan is refused before the upload, with Add the expense by hand
     tier: secondary
@@ -58,10 +58,10 @@ features:
       - As a Starter person who used 12 scans this month, open Expenses › Receipts and upload a receipt
       - Choose Add the expense by hand
     expect:
-      - Nothing is uploaded; "You've used Starter's 12 scans this month", the day they reset and Upgrade to Solo show
+      - Nothing is uploaded; "You've used Starter's 12 scans this month", the day they reset and Upgrade to Pro show
       - The new expense drawer opens
   - id: starter-second-business
-    title: On Starter a second business is refused in New profile with Upgrade to Solo
+    title: On Starter a second business is refused in New profile with Upgrade to Pro
     tier: secondary
     tickets: [MUT-731]
     paths:
@@ -70,7 +70,7 @@ features:
     steps:
       - As a Starter person with one business, open New profile
     expect:
-      - The drawer says "Starter includes one business" with Upgrade to Solo, and Create stays unavailable
+      - The drawer says "Starter includes one business" with Upgrade to Pro, and Create stays unavailable
   - id: cancel-continue-starter
     title: Read-only after a cancel offers Continue free on Starter; choosing it makes the profile writable
     tier: secondary
@@ -112,8 +112,8 @@ features:
       - With 3 of 3 documents, open Home
     expect:
       - One quiet line "10 of 12 scans this month · Resets on …"
-      - A banner "1 scan left this month" with Upgrade to Solo and Hide; after Hide it is gone
-      - The line "No documents left this month · Resets on … · Upgrade to Solo", with no Hide
+      - A banner "1 scan left this month" with Upgrade to Pro and Hide; after Hide it is gone
+      - The line "No documents left this month · Resets on … · Upgrade to Pro", with no Hide
   - id: solo-trial-step
     title: A new account's first web visit offers the 14-day Solo trial once, beside Continue on Starter
     tier: secondary

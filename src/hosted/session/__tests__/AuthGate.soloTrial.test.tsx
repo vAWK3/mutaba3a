@@ -89,7 +89,7 @@ describe('the Solo trial step at sign-in (MUT-731)', () => {
     const { user } = renderPortal(`/p/${ORG_A}`);
     const step = await screen.findByTestId('solo-trial-step');
     expect(await within(step).findByText(/Then ₪39\.00 or \$12\.00 a month/)).toBeInTheDocument();
-    await user.click(within(step).getByRole('button', { name: 'Try Solo free for 14 days' }));
+    await user.click(within(step).getByRole('button', { name: 'Try Pro free for 14 days' }));
     const address = await screen.findByTestId('solo-trial-address');
     await user.type(within(address).getByRole('combobox', { name: 'Country' }), 'Israel');
     await user.type(within(address).getByRole('textbox', { name: 'Address' }), 'Az-Zahra St. 18');

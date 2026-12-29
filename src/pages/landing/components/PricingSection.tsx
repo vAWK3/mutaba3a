@@ -8,7 +8,7 @@ import {
   firstCurrency,
   formatPlanPrice,
   launchSaving,
-  RECOMMENDED_PLAN,
+  PAID_PLAN,
   visitorTimeZone,
   yearlySaving,
   type PlanCurrency,
@@ -39,23 +39,14 @@ function shownPrice(plan: PublicPlan, period: PlanPeriod, currency: PlanCurrency
   return { amount: pair.year, per: 'perYear', saving: yearlySaving(pair), after: null };
 }
 
-/** The Yearly switch's own saving: the recommended plan's, with the launch offer when it runs. */
-function yearlyBadge(plans: readonly PublicPlan[], currency: PlanCurrency): number | null {
-  const plan = plans.find((p) => p.plan === RECOMMENDED_PLAN);
-  return plan ? (shownPrice(plan, 'year', currency)?.saving?.percent ?? null) : null;
-}
-
-function Segmented<T extends string>({ label, name, value, options, onChange }: { label: string; name: string; value: T; options: readonly { value: T; label: string; extra?: string | null }[]; onChange: (v: T) => void }) {
+function Segmented<T extends string>({ label, name, value, options, onChange }: { label: string; name: string; value: T; options: readonly { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
     <fieldset className="landing-pricing-switch">
       <legend className="sr-only">{label}</legend>
       {options.map((o) => (
         <label key={o.value} className="landing-pricing-switch-option">
           <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
-          <span>
-            {o.label}
-            {o.extra && <bdi className="landing-pricing-switch-save">{o.extra}</bdi>}
-          </span>
+          <span>{o.label}</span>
         </label>
       ))}
     </fieldset>
@@ -63,10 +54,9 @@ function Segmented<T extends string>({ label, name, value, options, onChange }: 
 }
 
 /**
- * MUT-365: the plans and their prices (Basel, 2026-12-07). Starter free, then Solo, Business and Firm; Yearly first,
- * with its saving against twelve months and, while it runs, the launch offer's first year and the price after it.
- * Every amount comes from GET /v1/plans; the page never adds VAT and names it once. A choice opens the portal's
- * /choose-plan, which signs the person up or opens Billing on that plan; no buttons while signup is closed.
+ * MUT-365, MUT-2630 (wireframe A): free Starter and the one paid price, per business; Yearly first, and while it runs
+ * the launch offer's first year and the price after it. Every amount comes from GET /v1/plans; the page never adds VAT
+ * and names it once. A choice opens the portal's /choose-plan; no buttons while signup is closed.
  */
 export function PricingSection({ plans, portalUrl, signupUrl }: { plans: readonly PublicPlan[]; portalUrl: string; signupUrl: string | null }) {
   const t = useT();
@@ -94,7 +84,6 @@ export function PricingSection({ plans, portalUrl, signupUrl }: { plans: readonl
   };
   const chosen = (plan: PublicPlan['plan']) => () => captureLandingEvent('pricing_plan_chosen', { plan, period, currency, offer: offerShown });
   const lang = portalHandoffLanguage(language);
-  const badge = yearlyBadge(plans, currency);
   const endDate = launch ? new Intl.DateTimeFormat(getLocale(language), { day: 'numeric', month: 'long', year: 'numeric', timeZone: OFFER_TIME_ZONE }).format(new Date(launch.endsAt)) : '';
 
   return (
@@ -103,6 +92,7 @@ export function PricingSection({ plans, portalUrl, signupUrl }: { plans: readonl
         <h2 id="pricing-title" className="landing-section-headline">
           {t('landing.pricing.title')}
         </h2>
+        <p className="landing-pricing-personal">{t('landing.pricing.personal')}</p>
         {offerShown && launch && (
           <p className="landing-pricing-offer">
             <strong>{t('landing.pricing.offer', { percent: launch.percentOff })}</strong>
@@ -117,7 +107,7 @@ export function PricingSection({ plans, portalUrl, signupUrl }: { plans: readonl
             onChange={pickPeriod}
             options={[
               { value: 'month', label: t('landing.pricing.month') },
-              { value: 'year', label: t('landing.pricing.year'), extra: badge ? `−${badge}%` : null },
+              { value: 'year', label: t('landing.pricing.year') },
             ]}
           />
           <Segmented
@@ -131,49 +121,58 @@ export function PricingSection({ plans, portalUrl, signupUrl }: { plans: readonl
         <div className="landing-pricing-cards">
           {plans.map((plan) => {
             const shown = shownPrice(plan, period, currency);
-            const recommended = plan.plan === RECOMMENDED_PLAN;
+            const paid = plan.plan === PAID_PLAN;
             const planName = t(`landing.pricing.plans.${plan.plan}`);
             // MUT-2266: a paid plan's link carries the visit's acquisition too (signupUrl already does)
-            const href = plan.plan === 'starter' ? signupUrl : signupUrl && withVisitAcquisition(`${portalUrl}/choose-plan?plan=${plan.plan}&period=${period}&lang=${lang}`, { from: 'home' }, language);
+            const href = !paid ? signupUrl : signupUrl && withVisitAcquisition(`${portalUrl}/choose-plan?plan=${plan.plan}&period=${period}&lang=${lang}`, { from: 'home' }, language);
             const { limits } = plan;
+            const monthFree = shown?.per === 'perYear' && plan.prices !== null && plan.prices[currency].month * 11 === shown.amount;
             return (
-              <article key={plan.plan} className={`landing-pricing-card${recommended ? ' landing-pricing-card--recommended' : ''}`}>
+              <article key={plan.plan} className={`landing-pricing-card${paid ? ' landing-pricing-card--recommended' : ''}`}>
                 <div className="landing-pricing-card-head">
                   <h3>{planName}</h3>
-                  {recommended && <span className="landing-chip landing-pricing-recommended">{t('landing.pricing.recommended')}</span>}
+                  {paid && <span className="landing-chip landing-pricing-recommended">{t('landing.pricing.perBusiness')}</span>}
                 </div>
                 <div className="landing-pricing-price">
-                  <p className="landing-pricing-was">
-                    {shown?.saving && (
-                      <>
-                        <s>{price(shown.saving.full)}</s>
-                        <span className="landing-chip landing-chip--info">{t('landing.pricing.save', { percent: shown.saving.percent })}</span>
-                      </>
-                    )}
-                  </p>
                   <p className="landing-pricing-amount">
                     <bdi>{shown ? price(shown.amount) : t('landing.pricing.free')}</bdi>
                     {shown && <span className="landing-pricing-per">{t(`landing.pricing.${shown.per}`)}</span>}
                   </p>
+                  {monthFree && plan.prices && <p className="landing-pricing-after">{t('landing.pricing.monthFree', { price: price(plan.prices[currency].month) })}</p>}
                   {shown?.after != null && <p className="landing-pricing-after">{t('landing.pricing.then', { price: price(shown.after) })}</p>}
                 </div>
                 <ul className="landing-pricing-limits">
-                  <li>{tp('landing.pricing.limits.businesses', limits.businesses)}</li>
-                  {limits.partners > 0 && <li>{tp('landing.pricing.limits.partners', limits.partners)}</li>}
-                  {limits.members > 0 && <li>{tp('landing.pricing.limits.members', limits.members)}</li>}
-                  <li>{tp('landing.pricing.limits.documents', limits.documentsPerMonth)}</li>
-                  <li>{tp('landing.pricing.limits.scans', limits.scansPerMonth)}</li>
+                  {paid ? (
+                    <>
+                      <li>{tp('landing.pricing.limits.documents', limits.documentsPerMonth)}</li>
+                      <li>{tp('landing.pricing.limits.receipts', limits.scansPerMonth)}</li>
+                      {limits.aiReadsPerMonth > 0 && <li>{tp('landing.pricing.limits.aiReads', limits.aiReadsPerMonth)}</li>}
+                      {limits.emailReceiptsPerMonth > 0 && <li>{tp('landing.pricing.limits.emailReceipts', limits.emailReceiptsPerMonth)}</li>}
+                      {limits.accountantMessagesPerMonth > 0 && <li>{tp('landing.pricing.limits.accountantMessages', limits.accountantMessagesPerMonth)}</li>}
+                      {limits.partners > 0 && <li>{tp('landing.pricing.limits.partners', limits.partners)}</li>}
+                      {limits.members > 0 && <li>{tp('landing.pricing.limits.staff', limits.members)}</li>}
+                      <li>{t('landing.pricing.accountantFree')}</li>
+                    </>
+                  ) : (
+                    <>
+                      <li>{t('landing.pricing.oneBusiness')}</li>
+                      <li>{tp('landing.pricing.limits.documents', limits.documentsPerMonth)}</li>
+                      <li>{tp('landing.pricing.limits.scans', limits.scansPerMonth)}</li>
+                    </>
+                  )}
                 </ul>
                 {href && (
-                  <a className={`landing-pricing-cta${recommended ? ' landing-pricing-cta--primary' : ''}`} href={href} target="_blank" rel="noopener noreferrer" onClick={chosen(plan.plan)}>
-                    {plan.plan === 'starter' ? t('landing.pricing.startFree') : t('landing.pricing.choose', { plan: planName })}
+                  <a className={`landing-pricing-cta${paid ? ' landing-pricing-cta--primary' : ''}`} href={href} target="_blank" rel="noopener noreferrer" onClick={chosen(plan.plan)}>
+                    {paid ? t('landing.pricing.choose', { plan: planName }) : t('landing.pricing.startFree')}
                   </a>
                 )}
               </article>
             );
           })}
         </div>
-        <p className="landing-pricing-vat">{t('landing.pricing.vat')}</p>
+        <p className="landing-pricing-vat">
+          {t('landing.pricing.monthlyLimits')} {t('landing.pricing.vat')}
+        </p>
       </div>
     </section>
   );

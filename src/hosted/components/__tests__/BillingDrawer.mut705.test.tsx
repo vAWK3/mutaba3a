@@ -113,7 +113,7 @@ describe('Billing names the plan and shows its month (AC4)', () => {
     expect(documents).toHaveTextContent('Documents this month');
     expect(documents).toHaveTextContent('230 of 250');
     expect(documents).toHaveAttribute('data-tone', 'butter');
-    expect(within(documents).getByRole('button', { name: 'Upgrade to Firm' })).toBeInTheDocument();
+    expect(within(documents).queryByRole('button', { name: /^Upgrade/ })).not.toBeInTheDocument();
     const scans = within(drawer).getByTestId('meter-scans');
     expect(scans).toHaveTextContent('41 of 500');
     expect(scans).not.toHaveAttribute('data-tone');
@@ -160,19 +160,18 @@ describe('read-only businesses (AC5)', () => {
 });
 
 describe('cap prompts (AC3)', () => {
-  it('a new business past Solo’s one names the next plan and its price, with one step up', async () => {
+  it('MUT-2630: a new business past Pro’s one names no other plan', async () => {
     const sub = STRIPE('SOLO');
-    const { router } = portal(`/p/${ORG_B}?newProfile=true`, {
+    portal(`/p/${ORG_B}?newProfile=true`, {
       billing: subscribed('solo'),
       profiles: [personal(sub), business(ORG_A, 'Studio', sub)],
       maxOwned: 2,
       plan: { current: 'solo', businesses: null, soloTrialOffer: false },
     });
     const notice = await screen.findByTestId('plan-limit-notice');
-    expect(notice).toHaveTextContent('Solo includes 1 business');
-    expect(await within(notice).findByTestId('next-plan-line')).toHaveTextContent('Business · ₪89.00 or $27.00 a month');
-    expect(within(notice).getByRole('button', { name: 'Upgrade to Business' })).toBeInTheDocument();
-    expect(router).toBeTruthy();
+    expect(notice).toHaveTextContent('Pro includes 1 business');
+    expect(within(notice).queryByTestId('next-plan-line')).not.toBeInTheDocument();
+    expect(within(notice).queryByRole('button', { name: /^Upgrade/ })).not.toBeInTheDocument();
   });
 });
 
@@ -186,6 +185,6 @@ describe('Home’s quiet line on a paid plan', () => {
     });
     const line = await screen.findByTestId('usage-nudge');
     expect(line).toHaveTextContent('46 of 50 documents this month');
-    expect(within(line).getByRole('button', { name: 'Upgrade to Business' })).toBeInTheDocument();
+    expect(within(line).queryByRole('button', { name: /^Upgrade/ })).not.toBeInTheDocument();
   });
 });

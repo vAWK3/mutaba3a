@@ -44,7 +44,7 @@ import { comebackFactsOf, comebackOfferOrNothing } from '../billing/comeback-rea
 import { entitlementsWithFactsFor } from '../billing/coverage.js';
 import { businessCapView as viewOf } from '../billing/business-cap.js';
 import { profilePlanSubscriptions, trialTimelineOf } from '../billing/entitlement.js';
-import { currentPlanOf, intervalOfLookupKey, PLAN_NAMES, type PlanName } from '../billing/plans.js';
+import { currentPlanOf, intervalOfLookupKey, PLAN_NAMES, PLANS_ON_SALE, type PlanName } from '../billing/plans.js';
 import type { LimitsTable } from '../billing/plan-limits.js';
 import { limitsOf, planNoticesOf } from '../billing/plan-limits-store.js';
 import { accountantPlanSubscriptions, resolveAccountantPlan } from '../billing/accountant-plan.js';
@@ -1143,6 +1143,7 @@ async function plansView(catalogs: PlanCatalogs | null, offers: PlanOffers | nul
     const yearly = back && back.firstYear.ILS === null && back.firstYear.USD === null ? null : back;
     return {
       plan,
+      onSale: PLANS_ON_SALE.includes(plan),
       catalog: { ILS: amountsOf(catalogs[plan].ILS), USD: amountsOf(catalogs[plan].USD) },
       limits: { ...limits[plan] },
       launch: launch ? { id: launch.id, firstYear: firstAmountsOf(launch, catalogs[plan]) } : null,

@@ -109676,6 +109676,8 @@ export interface components {
         BillingPlan: {
             /** @enum {string} */
             plan: "solo" | "business" | "firm";
+            /** @description MUT-2630: false for a closed plan (Business, Firm), listed so an old holder reads it. */
+            onSale: boolean;
             catalog: {
                 /** @description Minor units. Null: this currency has no complete pair of GA prices yet, so it is not sold. */
                 ILS: {
@@ -110115,6 +110117,8 @@ export interface components {
             plans: {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
+                /** @description MUT-2630: whether a person can start on this plan today (Starter, and `solo`, sold per business). The others are closed. */
+                onSale: boolean;
                 limits: components["schemas"]["PlanLimits"];
                 /** @description Announced changes, soonest first. A decrease lists here until the first of next month. */
                 scheduled: {

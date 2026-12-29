@@ -14053,3 +14053,8 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 10. **The logo is set here too** (MUT-2731, Basel, 2026-12-29): the raw file, through the one logo upload, with no confirmation, as MTB3A's own screen asks none. Its version is the stored upload's id. The signature and the stamp stay view only.
 
 **Consequences.** Mthool has to send its HR managers before they can use the page. The flag stays off until Barmajiyat's side of the page is live. A member of an operator-made firm who does not own it reads it as a bookkeeper does.
+
+## ADR-807: One paid plan, sold per business; closed plans stay readable (MUT-2630), 2026-12-29
+- `PLANS_ON_SALE = ['solo']` (shown as Pro). `PLAN_NAMES` keeps Business and Firm so an old holder's bill, tier and Stripe keys still resolve; nothing offers them (`onSale: false`, no `nextPlan`, no change target).
+- Additive contract: all four rows stay on `/v1/plans`, so older clients keep working.
+

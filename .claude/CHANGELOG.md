@@ -1,3 +1,9 @@
+## 2026-12-29 - One paid price per business: Starter and Pro (MUT-2630)
+- Why: Basel: 39 ILS a month / 429 a year per business before VAT, no trial; Starter free; plan `solo` is now Pro / احترافي / מקצועי.
+- Changed: `/v1/plans` and `/v1/billing` plans carry `onSale` (only Starter and `solo`); `solo` prices on `/v1/plans` come from the vendored catalog; landing shows two cards; portal offers no closed plan; Stripe catalog script makes `solo` yearly ₪429 / $132. Limits unchanged (MUT-2634).
+- Release: run the Stripe catalog script (`billing:plans`) before this ships, or Checkout still charges the old yearly price.
+- Files: server/src/{billing,routes/plans,routes/billing,scripts/stripe-plans,email/templates}, src/{lib/pricing,pages/landing,hosted}, qa/.
+
 ## 2026-12-29 - A business's bill, linked from the portal (MUT-2706)
 - Why: a business's Barmajiyat bill is on business.brmajiyat.com and MTB3A had no way to it.
 - Changed: `/v1/me` marks a business with `barmajiyatBill` for its owner who has a linked Barmajiyat account and a Barmajiyat team (API 1.649.0-mut2706). The portal shows one link, on the Business page and the profile's settings. Event `barmajiyat_bill_opened` (contract 2.305.0). The phone is left out until Basel decides on store rules.

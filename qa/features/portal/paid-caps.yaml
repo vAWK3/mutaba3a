@@ -25,13 +25,13 @@ features:
       - The gift is recorded and the footer says "No limit until …"; Issue is back
       - Tax invoice 51 is issued
   - id: paid-cap-hard
-    title: Once the gift is used, the 51st invoice is refused with the gift-used scene, the reset day and Upgrade to Business
+    title: Once the gift is used, the 51st invoice is refused with the gift-used scene, the reset day and no upgrade
     tier: secondary
     tickets: [MUT-733]
     steps:
       - As a Solo subscriber whose gift is used, with 50 documents this month, issue a tax invoice
     expect:
-      - The notice shows the gift-used scene, "Limit reached: 50 of 50 documents", the reset day, and Upgrade to Business in the footer
+      - The notice shows the gift-used scene, "Limit reached: 50 of 50 documents", the reset day, and no upgrade in the footer
   - id: paid-scan-gift
     title: On Solo at 100 of 100 scans, an upload shows the gift; Continue takes it and the receipt uploads
     tier: secondary
@@ -47,10 +47,10 @@ features:
       - The gift notice says "Congratulations: 100 scans this month." with Continue; nothing was uploaded
       - The gift is recorded and the held receipt uploads
   - id: paid-usage-nudge
-    title: On Solo at 46 of 50, the Issue drawer's footer says so in butter with Upgrade to Business
+    title: On Solo at 46 of 50, the Issue drawer's footer says so in butter with no upgrade
     tier: secondary
     tickets: [MUT-733]
     steps:
       - As a Solo subscriber who issued 46 documents this month, open Issue a document
     expect:
-      - The footer reads "46 of 50 documents this month · Upgrade to Business"
+      - The footer reads "46 of 50 documents this month" with no upgrade

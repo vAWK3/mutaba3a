@@ -410,7 +410,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
   /** MUT-1094: fixes need full access: counts → 403 PLAN_REQUIRED with the plan that opens them. */
   async function writerOf(c: Context<AppEnv>): Promise<ApplyContext> {
     const { organization, access, userId } = await accessOf(c);
-    if (access !== 'full') throw new ApiError('PLAN_REQUIRED', 'Fixing the books check comes with Solo, Business or Firm', { feature: 'booksCheck', nextPlan: BOOKS_CHECK_NEXT_PLAN });
+    if (access !== 'full') throw new ApiError('PLAN_REQUIRED', 'Fixing the books check comes with Pro', { feature: 'booksCheck', nextPlan: BOOKS_CHECK_NEXT_PLAN });
     return { store, ledger: options.ledger ?? null, organizationId: organization.id, userId, now: c.get('now')(), requestId: c.get('requestId'), payrollHidden: await payrollHidden(c) };
   }
 

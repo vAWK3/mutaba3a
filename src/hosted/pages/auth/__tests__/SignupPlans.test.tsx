@@ -55,18 +55,17 @@ describe('/signup plan picker', () => {
     expect(screen.getByText('50% off your first year')).toBeInTheDocument();
     expect(screen.getByText(/until (21 February 2027|February 21, 2027)/)).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /^Yearly/ })).toBeChecked();
-    const solo = within(picker).getByRole('radio', { name: /Solo/ }).closest('label')!;
+    const solo = within(picker).getByRole('radio', { name: /Pro/ }).closest('label')!;
     expect(within(solo).getByText('₪195')).toBeInTheDocument();
     expect(within(solo).getByText('₪468').tagName).toBe('S');
     expect(within(solo).getByText('Then ₪390 a year')).toBeInTheDocument();
-    expect(within(solo).getByText('Recommended')).toBeInTheDocument();
     expect(screen.getByText('These prices do not include VAT')).toBeInTheDocument();
     expect(screen.queryByText(/\+ VAT|18%/)).not.toBeInTheDocument();
   });
 
   it('without the launch offer, Yearly shows the plain yearly saving', async () => {
     const { picker } = await open('/signup', { 'GET /v1/plans': () => ok(plans({ launch: false })) });
-    const solo = within(picker).getByRole('radio', { name: /Solo/ }).closest('label')!;
+    const solo = within(picker).getByRole('radio', { name: /Pro/ }).closest('label')!;
     expect(within(solo).getByText('₪390')).toBeInTheDocument();
     expect(within(solo).getByText('Save 16%')).toBeInTheDocument();
     expect(screen.queryByText(/off your first year/)).not.toBeInTheDocument();
@@ -75,29 +74,30 @@ describe('/signup plan picker', () => {
   it('Monthly shows monthly prices and no saving; $ switches the currency', async () => {
     const { picker, user } = await open();
     await user.click(screen.getByRole('radio', { name: 'Monthly' }));
-    const business = within(picker).getByRole('radio', { name: /Business/ }).closest('label')!;
-    expect(within(business).getByText('₪89')).toBeInTheDocument();
-    expect(within(business).queryByText(/Save|first year/)).not.toBeInTheDocument();
+    const pro = within(picker).getByRole('radio', { name: /Pro/ }).closest('label')!;
+    expect(within(pro).getByText('₪39')).toBeInTheDocument();
+    expect(within(pro).queryByText(/Save|first year/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: '$' }));
-    expect(within(business).getByText('$27')).toBeInTheDocument();
+    expect(within(pro).getByText('$12')).toBeInTheDocument();
+    expect(within(picker).queryByRole('radio', { name: /Business|Firm/ })).not.toBeInTheDocument();
   });
 
   it('opens on Starter; picking a paid plan names it on the button and sends it with the sign-up', async () => {
     const { picker, user, api } = await open();
     expect(within(picker).getByRole('radio', { name: /Starter/ })).toBeChecked();
     expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
-    await user.click(within(picker).getByRole('radio', { name: /Business/ }));
+    await user.click(within(picker).getByRole('radio', { name: /Pro/ }));
     await user.type(screen.getByLabelText('Email'), 'rana@studio.example');
-    await user.click(screen.getByRole('button', { name: 'Continue with Business' }));
+    await user.click(screen.getByRole('button', { name: 'Continue with Pro' }));
     await screen.findByRole('heading', { level: 1, name: 'Check your email' });
-    expect(api.calls.find((c) => `${c.method} ${c.url.pathname}` === SIGNUP)?.body).toMatchObject({ email: 'rana@studio.example', wantedPlan: { plan: 'business', period: 'year' } });
+    expect(api.calls.find((c) => `${c.method} ${c.url.pathname}` === SIGNUP)?.body).toMatchObject({ email: 'rana@studio.example', wantedPlan: { plan: 'solo', period: 'year' } });
   });
 
   it('opens on the plan and period from the link (the website’s Choose)', async () => {
-    const { picker } = await open('/signup?plan=firm&period=month');
-    expect(within(picker).getByRole('radio', { name: /Firm/ })).toBeChecked();
+    const { picker } = await open('/signup?plan=solo&period=month');
+    expect(within(picker).getByRole('radio', { name: /Pro/ })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Monthly' })).toBeChecked();
-    expect(screen.getByRole('button', { name: 'Continue with Firm' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue with Pro' })).toBeInTheDocument();
   });
 
   it('Starter sends no plan', async () => {

@@ -2043,9 +2043,9 @@ const taxAuthorityReconnect: Copy<'tax-authority-reconnect'> = {
         },
 };
 
-const PLAN_NAMES_EN = { starter: 'Starter', solo: 'Solo', business: 'Business', firm: 'Firm' } as const;
-const PLAN_NAMES_HE = { starter: 'Starter', solo: 'Solo', business: 'Business', firm: 'Firm' } as const;
-const PLAN_NAMES_AR = { starter: 'البداية', solo: 'مستقل', business: 'تجاري', firm: 'مؤسسة' } as const;
+const PLAN_NAMES_EN = { starter: 'Starter', solo: 'Pro', business: 'Business', firm: 'Firm' } as const;
+const PLAN_NAMES_HE = { starter: 'Starter', solo: 'מקצועי', business: 'Business', firm: 'Firm' } as const;
+const PLAN_NAMES_AR = { starter: 'البداية', solo: 'احترافي', business: 'تجاري', firm: 'مؤسسة' } as const;
 
 /** MUT-734 (ADR-291): the plan, the day, and where to undo it. Nothing else (Basel's minimal-copy rule). */
 const planChangeScheduled: Copy<'plan-change-scheduled'> = {

@@ -34940,6 +34940,9 @@ components:
             - solo
             - business
             - firm
+        onSale:
+          type: boolean
+          description: "MUT-2630: false for a closed plan (Business, Firm), listed so an old holder reads it."
         catalog:
           type: object
           properties:
@@ -34988,6 +34991,7 @@ components:
           $ref: "#/components/schemas/BillingPlanPilotOffer"
       required:
         - plan
+        - onSale
         - catalog
         - limits
     PlanLimits:
@@ -36141,6 +36145,9 @@ components:
                   - solo
                   - business
                   - firm
+              onSale:
+                type: boolean
+                description: "MUT-2630: whether a person can start on this plan today (Starter, and `solo`, sold per business). The others are closed."
               limits:
                 $ref: "#/components/schemas/PlanLimits"
               scheduled:
@@ -36181,6 +36188,7 @@ components:
                 $ref: "#/components/schemas/PublicPlanLaunch"
             required:
               - plan
+              - onSale
               - limits
               - scheduled
               - prices

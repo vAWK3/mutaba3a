@@ -297,7 +297,7 @@ describe('Take card', () => {
     });
     expect(locationOf(router)).toContain('pane=card');
     for (const label of ['Plan', 'Payment', 'Client type', 'Country', 'Address', 'City', 'Postal code']) expect(within(dialog).getByLabelText(label)).toBeInTheDocument();
-    await user.selectOptions(within(dialog).getByLabelText('Plan'), 'business');
+    await user.selectOptions(within(dialog).getByLabelText('Plan'), 'solo');
     await user.selectOptions(within(dialog).getByLabelText('Payment'), 'year');
     await user.selectOptions(within(dialog).getByLabelText('Country'), 'PS');
     await user.type(within(dialog).getByLabelText('Address'), '12 Main St');
@@ -306,7 +306,7 @@ describe('Take card', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Continue to Stripe' }));
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/abc'));
-    expect(bodies).toEqual([{ plan: 'business', interval: 'year', country: 'PS', buyer: 'business', address: { country: 'PS', line1: '12 Main St', city: 'Ramallah', postalCode: '00970' }, returnPath: '/client-books' }]);
+    expect(bodies).toEqual([{ plan: 'solo', interval: 'year', country: 'PS', buyer: 'business', address: { country: 'PS', line1: '12 Main St', city: 'Ramallah', postalCode: '00970' }, returnPath: '/client-books' }]);
     // Marked, so the desk reads Activating when the accountant comes back.
     expect(Object.keys(JSON.parse(sessionStorage.getItem('mtb3a.desk.activating') ?? '{}'))).toEqual([U_CAFE]);
   });
@@ -340,14 +340,14 @@ describe('Take card', () => {
     const prices = await within(dialog).findByTestId('plan-prices');
     expect(prices).toHaveTextContent(/Monthly.*39\.00/);
     expect(prices).toHaveTextContent(/Yearly.*390\.00/);
-    await user.selectOptions(within(dialog).getByLabelText('Plan'), 'business');
+    await user.selectOptions(within(dialog).getByLabelText('Plan'), 'solo');
     await user.selectOptions(within(dialog).getByLabelText('Country'), 'IL');
-    expect(prices).toHaveTextContent(/Monthly.*105\.02/);
-    expect(prices).toHaveTextContent(/Yearly.*1,050\.20/);
+    expect(prices).toHaveTextContent(/Monthly.*46\.02/);
+    expect(prices).toHaveTextContent(/Yearly.*460\.20/);
     expect(prices).toHaveTextContent('Includes VAT 18%');
     await user.selectOptions(within(dialog).getByLabelText('Country'), 'PS');
-    expect(prices).toHaveTextContent(/Monthly.*27\.00/);
-    expect(prices).toHaveTextContent(/Yearly.*270\.00/);
+    expect(prices).toHaveTextContent(/Monthly.*12\.00/);
+    expect(prices).toHaveTextContent(/Yearly.*120\.00/);
     expect(prices).not.toHaveTextContent('VAT');
   });
 });

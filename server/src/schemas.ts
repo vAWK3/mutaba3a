@@ -772,6 +772,7 @@ export const BillingAddressSchema = z
 export const BillingPlanSchema = z
   .object({
     plan: z.enum(['solo', 'business', 'firm']),
+    onSale: z.boolean().openapi({ description: 'MUT-2630: false for a closed plan (Business, Firm), listed so an old holder reads it.' }),
     catalog: z.object({ ILS: CatalogPairSchema, USD: CatalogPairSchema }),
     limits: PlanLimitsSchema,
     /**

@@ -80,7 +80,7 @@ describe('POST /jobs/v1/billing/accountant-trial-mail (MUT-1355)', () => {
     expect(summary).toMatchObject({ checked: 1, due: 1, sent: 1, pushed: 1 });
     const [mail] = mailsTo(h, client.email);
     expect(mail).toMatchObject({ template: 'accountant-trial-ending' });
-    expect(mail!.subject).toContain('Solo');
+    expect(mail!.subject).toContain('Pro');
     expect(mail!.text).toContain('?billing=true&step=subscribe');
     const accountantName = (await h.store.users.getById(accountant.userId))!.displayName;
     expect(mail!.text).toContain(accountantName);
