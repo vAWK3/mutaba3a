@@ -9,6 +9,11 @@ import { isBusinessProfile } from '../personal-profile.js';
  *   npm run db:run -- npm run billing-details                      # read only: businesses whose countries differ or are missing
  *   npm run db:run -- npm run billing-details -- --prepare         # read only: also the drafts it would write
  *   npm run db:run -- npm run billing-details -- --prepare --yes   # writes an unconfirmed draft per business that has none
+ *   … -- --prepare --no-country=IL [--yes]                         # also gives IL to each business with no country stored anywhere
+ *
+ * `--no-country` is the operator's own knowledge of these businesses, given for one run (Basel, 2026-12-29); no code
+ * assumes a country. The draft stays unconfirmed and unlocked, so the owner can change it. A business whose issuer
+ * details or billing accounts name other countries is left empty and listed.
  *
  * A draft's country comes from the owner's billing account, then the Business details address, else it stays empty.
  * It is never taken from the issuer details, where Israel is a column default. A saved or prepared row is never touched.
@@ -92,6 +97,21 @@ export async function readBusinesses(db: PrismaClient): Promise<Array<{ countrie
   }
 }
 
+/** True where nothing stored names a country: no billing account, no address, and no issuer country but `country` itself (Israel is its column default). */
+export const hasNoCountry = (b: BusinessCountries, draft: BillingDraft, country: string): boolean =>
+  draft.country === null && b.billing.length === 0 && b.address === null && (b.issuer === null || b.issuer === country);
+
+/** The same businesses, with `country` on the draft of each that has none stored. */
+export function withCountryFor(businesses: Awaited<ReturnType<typeof readBusinesses>>, country: string): Awaited<ReturnType<typeof readBusinesses>> {
+  return businesses.map((b) => (hasNoCountry(b.countries, b.draft, country) ? { ...b, draft: { ...b.draft, country } } : b));
+}
+
+/** Gives `country` to drafts written earlier with none. Never a confirmed row, nor one that has a country. */
+export async function fillEmptyDrafts(db: PrismaClient, businesses: Awaited<ReturnType<typeof readBusinesses>>, country: string, at: Date = new Date()): Promise<number> {
+  const ids = businesses.filter((b) => b.countries.hasBillingDetails && b.draft.country === country).map((b) => b.countries.organizationId);
+  return (await db.organizationBillingDetails.updateMany({ where: { organizationId: { in: ids }, country: null, confirmedAt: null, countryLockedAt: null }, data: { country, updatedAt: at, version: { increment: 1 } } })).count;
+}
+
 /** Writes the drafts of businesses with no billing details; returns how many. Safe to run again. */
 export async function prepareDrafts(db: PrismaClient, businesses: Awaited<ReturnType<typeof readBusinesses>>, at: Date = new Date()): Promise<number> {
   let written = 0;
@@ -109,15 +129,26 @@ if (isMain) {
   }
   const db = new PrismaClient({ datasources: { db: { url } } });
   try {
-    const businesses = await readBusinesses(db);
+    const prepare = process.argv.includes('--prepare');
+    const given = process.argv.find((a) => a.startsWith('--no-country='))?.split('=')[1] ?? null;
+    if (given !== null && (!prepare || !isCountryCode(given))) throw new Error('--no-country takes an ISO country code such as IL, with --prepare');
+    const read = await readBusinesses(db);
+    const businesses = given ? withCountryFor(read, given) : read;
+    const filled = new Set(given ? read.filter((b) => hasNoCountry(b.countries, b.draft, given)).map((b) => b.countries.organizationId) : []);
     const open = businesses.filter((b) => needsDecision(b.countries));
     for (const { countries: b, draft } of open) {
-      console.log(`${b.organizationId}  ${b.name}  billing=${b.billing.join('+') || '-'}  address=${b.address ?? '-'}  issuer=${b.issuer ?? '-'}  issued=${b.hasIssued ? 'yes' : 'no'}${process.argv.includes('--prepare') ? `  draft=${b.hasBillingDetails ? 'exists' : (draft.country ?? 'empty')}` : ''}`);
+      const outcome = b.hasBillingDetails ? 'exists' : (draft.country ?? 'empty');
+      console.log(`${b.organizationId}  ${b.name}  billing=${b.billing.join('+') || '-'}  address=${b.address ?? '-'}  issuer=${b.issuer ?? '-'}  issued=${b.hasIssued ? 'yes' : 'no'}${prepare ? `  draft=${outcome}${filled.has(b.organizationId) ? ' (given)' : ''}` : ''}`);
     }
     console.log(`${businesses.length} businesses, ${open.length} with countries that differ or are missing`);
-    if (process.argv.includes('--prepare')) {
+    if (given) console.log(`${filled.size} have no country stored and are given ${given}; ${businesses.filter((b) => b.draft.country === null).length} stay empty`);
+    if (prepare) {
       const waiting = businesses.filter((b) => !b.countries.hasBillingDetails).length;
-      console.log(process.argv.includes('--yes') ? `drafts written: ${await prepareDrafts(db, businesses)}` : `drafts to write: ${waiting} (nothing written; add --yes)`);
+      if (!process.argv.includes('--yes')) console.log(`drafts to write: ${waiting} (nothing written; add --yes)`);
+      else {
+        console.log(`drafts written: ${await prepareDrafts(db, businesses)}`);
+        if (given) console.log(`empty drafts given ${given}: ${await fillEmptyDrafts(db, businesses, given)}`);
+      }
     }
   } finally {
     await db.$disconnect();
