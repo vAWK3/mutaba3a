@@ -18,7 +18,7 @@
 - `/v1/me` tells each business's `jurisdiction` (country, confirmed, confirmBy, capabilities), and `countryLayers`. Screens ask for a capability, never a country: allocation numbers, VAT periods and reports, withholding, payroll, Collections, the bank list and cheques show only where the country brings them.
 - Outside Israel: Invoice, not Tax invoice (`i18n/core/*`); the bank's name is typed; documents open in the business's own currency. A first save of the invoicing details takes the rules' default language.
 - Billing lists each business's billing address.
-- API 1.656.0-mut2420, no migration. Flags `CORE_INVOICING`, `BILLING_DETAILS_DUE`, both unset. Analytics 2.305.0.
+- API 1.657.0-mut2420, no migration. Flags `CORE_INVOICING`, `BILLING_DETAILS_DUE`, both unset. Analytics 2.305.0.
 - Not here: the phone (MUT-907), pounds sterling (currencies stay USD, EUR, ILS, JOD), a UK sort code field. The Arabic and Hebrew are drafts until Basel approves them.
 - Files: server/src/{billing-details,billing,jurisdictions,routes}/, src/hosted/{components,data,i18n,pages}/, qa/specs/portal-selfservice/outside-israel.spec.ts.
 

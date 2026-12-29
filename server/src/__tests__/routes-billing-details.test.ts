@@ -8,8 +8,9 @@ const path = (id: string) => `/v1/profiles/${id}/billing-details`;
 const get = (h: AccountantHarness, p: Person, id: string) => h.app.request(path(id), { headers: p.auth });
 const put = (h: AccountantHarness, p: Person, id: string, body: unknown, version?: number) => h.app.request(path(id), json(body, { ...p.auth, ...(version === undefined ? {} : { 'if-match': String(version) }) }, 'PUT'));
 
-async function setup() {
-  const h = accountantHarness({});
+/** Core issuing is on unless a test says otherwise: off, only a country with rules of its own is accepted. */
+async function setup(invoicingJurisdictions: readonly string[] = ['IL', 'CORE']) {
+  const h = accountantHarness({ invoicingJurisdictions });
   const owner = await person(h);
   return { h, owner, id: await businessOf(h, owner) };
 }
@@ -44,6 +45,17 @@ describe('billing details', () => {
     expect((await read(bad)).error.details).toMatchObject({ reason: 'COUNTRY_INVALID', field: 'country' });
     for (const missing of ['legalName', 'line1', 'city', 'country']) expect((await put(h, owner, id, { ...UK, [missing]: undefined })).status).toBeGreaterThanOrEqual(400);
     expect((await read(await get(h, owner, id))).version).toBe(0);
+  });
+
+  it('refuses a country with no rules of its own while core issuing is off, and writes nothing', async () => {
+    const { h, owner, id } = await setup(['IL']);
+    const refused = await put(h, owner, id, UK);
+    expect(refused.status).toBe(422);
+    expect((await read(refused)).error.details).toMatchObject({ reason: 'JURISDICTION_NOT_LIVE', field: 'country', country: 'GB' });
+    expect(await h.store.billingDetails.get(id)).toBeNull();
+    expect((await put(h, owner, id, { ...UK, country: 'IL' })).status).toBe(200);
+    expect((await put(h, owner, id, UK, 1)).status).toBe(422);
+    expect(await h.store.billingDetails.get(id)).toMatchObject({ country: 'IL', version: 1 });
   });
 
   it('leaves the issuer’s own country alone', async () => {

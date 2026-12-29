@@ -119,7 +119,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-157 | Restores Go Through a Scratch Copy; a Profile Restore Never Rolls Back Access or Audit (MUT-327) | Active | 2026-10-20 |
 | ADR-158 | Claimed-Save Feedback Rides the Existing Toast/SavedNotice Surface, Not a New Floating Element | Active | 2026-10-19 |
 | ADR-159 | Open Signup Verifies the Email First and Ends on the Setup-Link Page; Only Business Email Is Instant, the Rest Waits for the Operator; Forgot-Password Mails a RESET Link; Resend Is the One Mailer (Overrides ADR-037 §1's "Operator-Issued Only") | Partly superseded — decision 8 ("Freelancer by default") by ADR-275 (plans are Solo, Business, Firm; Freelancer is legacy); decision 9 (every account keeps a p… | 2026-10-20 |
-| ADR-160 | Billing Is Stripe Billing + Stripe Tax; the Person Pays and Each Profile Is Entitled; Unpaid Trials Lock, Paid Lapses Stay Read-Only (MUT-332) | Partly superseded — point 2's tiers by ADR-275 (Solo, Business, Firm; Freelancer is legacy); point 3 (trial, then lock) by ADR-284 (Starter is the fallback; an… | 2026-10-20 |
+| ADR-160 | Billing Is Stripe Billing + Stripe Tax; the Person Pays and Each Profile Is Entitled; Unpaid Trials Lock, Paid Lapses Stay Read-Only (MUT-332) | Partly superseded — point 1's Stripe Tax by ADR-809 d9 (never on; MUT-2740, 2026-12-29); point 2's tiers by ADR-275 (Solo, Business, Firm; Freelancer is legacy… | 2026-10-20 |
 | ADR-161 | deploy.sh Step 0 Bootstraps Only on an Empty State; a Pending Terraform Rename Is an Operator Step, Never a Release's Job | Accepted | 2026-10-20 |
 | ADR-162 | Billing Core: One Pure Resolver per Profile, Pre-Billing Grants for Everyone Who Exists, Billing Out of the Local Snapshot and Out of Restores (MUT-358) | Partly superseded — decision 2 by ADR-165 (noted inline); the "Firm includes Freelancer" ranking by ADR-275. Rest Active. (Cleanup 2026-12-15.) | 2026-10-21 |
 | ADR-163 | Co-Owners — an Owned Business Profile May Have Up to Three OWNER Members; One Ownership Rule; the Creator Stays (MUT-373) (Partial Overrides of ADR-037's MUT-182 Amendment, MUT-181 Decision 4, ADR-099's Rejected Alternative and Its "Role Is Inert" Rule) | Amended — decision 3 (operator-only add) and decision 4 (the creator stays) by ADR-387 (the main owner invites partners by email; MUT-834 handover); the cap pe… | 2026-10-21 |
@@ -246,7 +246,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-287 | Invoicing Rules Live in Jurisdiction Packs Chosen by the Issuer's Country; Israel Is the First Pack (Epic MUT-738; amends ADR-260 decisions 3, 6 and 7) | Partly superseded — d1 (the issuer's country selects the pack) and d4 (no pack, no issuing) by ADR-785 (2026-12-25: the organization's own billing address sele… | 2026-11-26 |
 | ADR-288 | Plans Are Bought Through a Provider-Neutral Port (Stripe, Sold by Barmajiyat); the Billing Address Is Asked Only When Paying and Its Country Sets the Currency and VAT (MUT-702 Part B) | Partly superseded — d4 (the VAT percent lives in `billing-countries.json`, always added) by ADR-809 (MUT-2740, 2026-12-29); d1 (one port, one adapter) and d4 (… | 2026-11-26 |
 | ADR-289 | Sign-ups Open at Once on Starter; the Domain Class Is a Signal, Not a Gate (MUT-737; supersedes ADR-178 decisions 1, 2, 4 and 5) | Accepted (2026-11-27; Basel approved the MUT-737 plan with every default answer). Builds on ADR-284 (Starter, no new no-card trials). Resolves TD-213 (no trial… | 2026-11-27 |
-| ADR-290 | The Israeli VAT Follows the Item Through Every Change and the Address Through Every Move (MUT-750 slice A; amends ADR-288 decision 4) | Partly superseded — d1 and d3 by ADR-809 (one rule for any country with a live layer; MUT-2740, 2026-12-29). Accepted (2026-11-27; Basel approved the MUT-750 p… | 2026-11-27 |
+| ADR-290 | The Israeli VAT Follows the Item Through Every Change and the Address Through Every Move (MUT-750 slice A; amends ADR-288 decision 4) | Partly superseded — d1, d3 and d4 by ADR-809 (one rule for any country with a live layer, Stripe Tax never on; MUT-2740, 2026-12-29). Accepted (2026-11-27; Bas… | 2026-11-27 |
 | ADR-291 | Plan Changes: Up Now With Stripe's Proration, Down by a Provider Schedule at the Period End, to Starter by Cancel + Starter Chosen (MUT-734; fills ADR-275 d2's `changeTimingOf`; amends ADR-284 row 7) | Accepted (2026-11-27; Basel approved the MUT-734 plan with every default answer). | 2026-11-27 |
 | ADR-292 | An Operator-Approved Accountant Creates a Customer's Account; His Access Stays the ADR-245 Read Grant (MUT-763..767, epic MUT-762; narrows ADR-037 and ADR-088) | Accepted (2026-11-27; plan `docs/designs/accountant-channel.md`, APPROVED with the CEO scope amendment D12 and eng decisions R1–R6). | 2026-11-27 |
 | ADR-293 | Paid Plans' Monthly Caps Are Hard After One Gift per Account (MUT-733; supersedes MUT-704's soft caps and move-up-at-renewal; amends ADR-275 d4, writes ADR-281 d9, widens ADR-284 d1) | Accepted (2026-11-27; Basel's decisions on MUT-733 comment 13548, the plan approved with every default answer). | 2026-11-27 |
@@ -587,7 +587,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-803 | An accountant asks a client to sign one PDF through Makhzan (MUT-2688, epic MUT-1840; extends ADR-774, ADR-801), 2026-12-27 | Accepted. Server part built; `docs.signatures` is off for every office until MAKH-9 (the lawyer's answer) and MAKH-57. Number re-checked at merge. | 2026-12-27 |
 | ADR-806 | One business setup, edited on Barmajiyat's page through MTB3A (MUT-2505, MUT-2506, epic MUT-2503; extends ADR-518, ADR-557), 2026-12-28 | Accepted. Contract declared; dark behind `BUSINESS_SETUP`. Number re-checked at merge. | 2026-12-28 |
 | ADR-808 | Only Israeli businesses move to Tel Aviv; everyone else stays in europe-west1 (MUT-2739; amends ADR-433 option A), 2026-12-29 | Accepted (Basel, 2026-12-29). Nothing is built or applied. | 2026-12-29 |
-| ADR-809 | The tax on our own price is a layer per country, off until a setting switches it on (MUT-2740; amends ADR-286 d2, ADR-288 d4, ADR-290 d1 and d3, ADR-786 d4), 2026-12-29 | Accepted (Basel, 2026-12-29). Built, off. Number re-checked at merge. | 2026-12-29 |
+| ADR-809 | The tax on our own price is a layer per country, off until a setting switches it on (MUT-2740; amends ADR-286 d2, ADR-288 d4, ADR-290 d1, d3 and d4, ADR-160 point 1, ADR-786 d4), 2026-12-29 | Accepted (Basel, 2026-12-29). Built, off. Number re-checked at merge. | 2026-12-29 |
 <!-- index:end -->
 
 ---
@@ -5010,7 +5010,7 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 - Build stories MUT-359, MUT-366..371 (brief §12).
 ## ADR-160: Billing Is Stripe Billing + Stripe Tax; the Person Pays and Each Profile Is Entitled; Unpaid Trials Lock, Paid Lapses Stay Read-Only (MUT-332)
 
-**Status**: Partly superseded — point 2's tiers by ADR-275 (Solo, Business, Firm; Freelancer is legacy); point 3 (trial, then lock) by ADR-284 (Starter is the fallback; an unpaid trial no longer locks while STARTER_PLAN is on); trial length 14 → 30 days by the MUT-1721 addendum (under ADR-511); decision 8 (prices stay off the site) by ADR-467; the VAT wording by ADR-286; the profile binding and "never capped" by ADR-512 (MUT-962, MUT-1722). Rest Active (spike decision; built by MUT-358, MUT-360…365). (Cleanup 2026-12-15.) D2 amended by ADR-784 (2026-12-25): an organization can also have a plan by its own line.
+**Status**: Partly superseded — point 1's Stripe Tax by ADR-809 d9 (never on; MUT-2740, 2026-12-29); point 2's tiers by ADR-275 (Solo, Business, Firm; Freelancer is legacy); point 3 (trial, then lock) by ADR-284 (Starter is the fallback; an unpaid trial no longer locks while STARTER_PLAN is on); trial length 14 → 30 days by the MUT-1721 addendum (under ADR-511); decision 8 (prices stay off the site) by ADR-467; the VAT wording by ADR-286; the profile binding and "never capped" by ADR-512 (MUT-962, MUT-1722). Rest Active (spike decision; built by MUT-358, MUT-360…365). (Cleanup 2026-12-15.) D2 amended by ADR-784 (2026-12-25): an organization can also have a plan by its own line.
 **Date**: 2026-10-20
 **Context**: GA gate (MUT-322). People must be able to pay without the operator. The seller is Barmajiyat Ltd (UK), and the pilot is already billed with Stripe subscriptions made by hand in the dashboard. Malafat firms pay through Malafat (MAL-870). The full comparison, costs and sources are in `docs/commercial/billing-spike.md`.
 **Decision** (Basel, 2026-10-20):
@@ -8013,7 +8013,7 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 ## ADR-290: The Israeli VAT Follows the Item Through Every Change and the Address Through Every Move (MUT-750 slice A; amends ADR-288 decision 4)
 
-**Status:** Partly superseded — d1 and d3 by ADR-809 (one rule for any country with a live layer; MUT-2740, 2026-12-29). Accepted (2026-11-27; Basel approved the MUT-750 plan with every default answer).
+**Status:** Partly superseded — d1, d3 and d4 by ADR-809 (one rule for any country with a live layer, Stripe Tax never on; MUT-2740, 2026-12-29). Accepted (2026-11-27; Basel approved the MUT-750 plan with every default answer).
 
 **Context:** ADR-288 puts a fixed Stripe tax rate on an Israeli plan's item at Checkout and says the tax follows a new address. With a fixed rate that is only true if something moves it, and an item update that changes the price must not lose it.
 
@@ -14080,7 +14080,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** The Tel Aviv stack, the signing steps and the checks of §6i can be reused. The move scripts are unchanged and would still move everyone if run.
 
-## ADR-809: The tax on our own price is a layer per country, off until a setting switches it on (MUT-2740; amends ADR-286 d2, ADR-288 d4, ADR-290 d1 and d3, ADR-786 d4), 2026-12-29
+## ADR-809: The tax on our own price is a layer per country, off until a setting switches it on (MUT-2740; amends ADR-286 d2, ADR-288 d4, ADR-290 d1, d3 and d4, ADR-160 point 1, ADR-786 d4), 2026-12-29
 
 **Status:** Accepted (Basel, 2026-12-29). Built, off. Number re-checked at merge.
 

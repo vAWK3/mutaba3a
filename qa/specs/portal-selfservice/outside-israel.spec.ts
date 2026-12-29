@@ -49,8 +49,8 @@ async function put(o: Owner, path: string, data: unknown, profileId?: string): P
 const business = async (o: Owner, name: string) => (await post(o, '/v1/profiles', { name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' })).id;
 /** An amount owed by a client who gets the invoice right away, so it waits in To issue (the default waits for the payment). */
 async function owed(o: Owner, profileId: string, amount: string, currency: string, client: object): Promise<void> {
-  const customer = await post(o, '/v1/customers', client, profileId);
-  const res = await o.page.request.patch(`${o.origin}/v1/customers/${customer.id}`, { headers: headersOf(o, profileId), data: { documentsPreference: 'TAX_INVOICE_FIRST' } });
+  const customer = await post<{ id: string; version: number }>(o, '/v1/customers', client, profileId);
+  const res = await o.page.request.patch(`${o.origin}/v1/customers/${customer.id}`, { headers: { ...headersOf(o, profileId), 'if-match': String(customer.version) }, data: { documentsPreference: 'TAX_INVOICE_FIRST' } });
   expect(res.status(), await res.text()).toBe(200);
   await post(o, '/v1/income', { kind: 'owed', amount, currency, occurredOn: today(), customerId: customer.id, title: 'Website work' }, profileId);
 }
@@ -150,10 +150,10 @@ test('A business in the United Kingdom issues an invoice with its own 20% tax, b
     await page.goto(`/p/${uk}/reports`);
     await page.getByRole('navigation', { name: 'Sections', exact: true }).waitFor();
     await expect(page.getByRole('main')).not.toContainText(ISRAELI_WORDING);
-    await page.goto(`/p/${uk}/reports/vat`);
-    await expect(page).not.toHaveURL(/\/reports\/vat/);
-    await page.goto(`/p/${israeli}/reports/vat`);
-    await expect(page).toHaveURL(new RegExp(`/p/${israeli}/reports/vat`));
+    await page.goto(`/p/${uk}/firm/vat`);
+    await expect(page).not.toHaveURL(/\/firm\/vat/);
+    await page.goto(`/p/${israeli}/firm/vat`);
+    await expect(page).toHaveURL(new RegExp(`/p/${israeli}/firm/vat`));
   });
   await step('Billing lists both addresses under one billing account', async () => {
     await page.goto(`/p/${uk}?billing=true`);
@@ -174,8 +174,9 @@ test('A business in Estonia invoices in euros with one line at 0%', { tag: '@por
   });
   await step('Start an invoice for a client: one line at 24%, one at 0%', async () => {
     await post(o, '/v1/customers', { name: 'Harbour Books', kind: 'BUSINESS' }, ee);
-    await page.goto(`/p/${ee}/documents`);
-    await page.getByRole('main').getByRole('button', { name: 'Issue document', exact: true }).first().click();
+    await page.goto(`/p/${ee}`);
+    await page.getByRole('button', { name: 'New', exact: true }).click();
+    await page.getByRole('menu', { name: 'New' }).getByRole('menuitem', { name: 'Invoice or receipt' }).click();
     const drawer = page.getByRole('dialog', { name: 'Issue a document' });
     await drawer.getByLabel('Client', { exact: true }).fill('Harbour');
     await drawer.getByRole('listbox').getByRole('option', { name: 'Harbour Books', exact: true }).click();
@@ -225,7 +226,7 @@ test('An Israeli business issues its tax invoice as before', { tag: '@portal-sel
 test('A business that never confirmed its billing address is asked on Home until its owner does', { tag: '@portal-selfservice.outside-israel.confirm-prompt' }, async ({ page, step }) => {
   const o = await signedIn(page, 'confirm');
   const id = await business(o, 'Nour Studio');
-  await step('Open Home: billing details to confirm by 1 March 2027, everything else as before', async () => {
+  await step('Open Home: billing details to confirm by 1 February 2027, everything else as before', async () => {
     await home(page, id);
     await expect(page.getByTestId('billing-address-notice')).toContainText('Confirm billing details by');
     await expect(page.getByTestId('billing-address-notice')).toContainText('2027');

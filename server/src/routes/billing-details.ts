@@ -3,6 +3,8 @@ import type { AppEnv } from '../auth/middleware.js';
 import type { BillingDetailsInput, BillingDetailsRecord } from '../billing-details/records.js';
 import { isCountryCode } from '../countries.js';
 import { ApiError } from '../errors.js';
+import { assertLive, CORE_LIVE } from '../issuing/jurisdictions.js';
+import { hasPack } from '../jurisdictions/index.js';
 import { isBusinessProfile, ownedProfileOf } from '../personal-profile.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, ProfileIdParamSchema, SaveBillingDetailsRequestSchema } from '../schemas.js';
@@ -44,9 +46,13 @@ const serialize = (r: BillingDetailsRecord | null): z.infer<typeof BillingDetail
   version: r?.version ?? 0,
 });
 
-/** What a client sent, as it is stored; the country is checked here, never defaulted. */
-export function billingDetailsOf(body: z.infer<typeof SaveBillingDetailsRequestSchema>): BillingDetailsInput {
+/**
+ * What a client sent, as it is stored; the country is checked here, never defaulted. While core issuing is off (`live`
+ * lacks CORE), a country with no rules of its own is refused: a business confirmed there could issue nothing.
+ */
+export function billingDetailsOf(body: z.infer<typeof SaveBillingDetailsRequestSchema>, live: readonly string[]): BillingDetailsInput {
   if (!isCountryCode(body.country)) throw new ApiError('VALIDATION_FAILED', 'Not a country code (ISO 3166-1, two letters)', { field: 'country', reason: 'COUNTRY_INVALID' });
+  if (!live.includes(CORE_LIVE) && !hasPack(body.country)) assertLive(live, body.country);
   return { legalName: body.legalName, addressLine1: body.line1, city: body.city, postalCode: body.postalCode ?? null, country: body.country, taxNumber: body.taxNumber ?? null };
 }
 
@@ -89,14 +95,14 @@ export function billingDetailsRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         200: ok('Saved and confirmed'),
         ...DOOR_ERRORS,
         409: errorResponse('CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion) | COUNTRY_LOCKED (details.field country)'),
-        422: errorResponse('VALIDATION_FAILED, details.reason COUNTRY_INVALID, details.field'),
+        422: errorResponse('VALIDATION_FAILED, details.reason COUNTRY_INVALID | JURISDICTION_NOT_LIVE (a country with no rules of its own, while core issuing is off), details.field'),
       },
     }),
     async (c) => {
       const userId = c.get('identity').user.id;
       const organization = await door(userId, c.req.valid('param').profileId);
       const body = c.req.valid('json');
-      const details = billingDetailsOf(body);
+      const details = billingDetailsOf(body, c.get('invoicingJurisdictions'));
       const before = await store.billingDetails.get(organization.id);
       const result = await store.billingDetails.save({ organizationId: organization.id, details, expectedVersion: expectedVersionOf(c) ?? 0, userId, at: c.get('now')() });
       if (result.kind === 'stale') throw new ApiError('CONFLICT', 'The billing details changed since they were read', { reason: 'VERSION_MISMATCH', currentVersion: result.record?.version ?? 0 });
