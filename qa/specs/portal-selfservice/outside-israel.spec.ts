@@ -176,7 +176,7 @@ test('A business in Estonia invoices in euros with one line at 0%', { tag: '@por
     await post(o, '/v1/customers', { name: 'Harbour Books', kind: 'BUSINESS' }, ee);
     await page.goto(`/p/${ee}`);
     await page.getByRole('button', { name: 'New', exact: true }).click();
-    await page.getByRole('menu', { name: 'New' }).getByRole('menuitem', { name: /^Issue document/ }).click();
+    await page.getByRole('menu', { name: 'New' }).getByRole('menuitem', { name: 'Invoice or receipt' }).click();
     const drawer = page.getByRole('dialog', { name: 'Issue a document' });
     await drawer.getByLabel('Client', { exact: true }).fill('Harbour');
     await drawer.getByRole('listbox').getByRole('option', { name: 'Harbour Books', exact: true }).click();
