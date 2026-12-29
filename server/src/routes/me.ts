@@ -20,6 +20,7 @@ import type { BusinessCapState } from '../billing/business-cap.js';
 import { currentPlanOf, enforcedBusinessCapsOf, FREE_PLAN, PLAN_FEATURES, planOfTier } from '../billing/plans.js';
 import type { LimitsTable } from '../billing/plan-limits.js';
 import { stockLimitOf } from '../usage/caps.js';
+import { billedPerBusiness, maySellAnother } from '../billing/per-business.js';
 import type { UsagePlan } from '../usage/kinds.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import { ownerCapForPlan } from '../billing/owner-cap.js';
@@ -610,11 +611,14 @@ export async function buildMe(
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;
-  const starterCap = currentPlan === FREE_PLAN ? (await limitsOf(store, billingAt ?? new Date())).starter.businesses + 1 : null;
+  // MUT-2630: a business's own line lends the person no plan; their business count is that of their own.
+  const countPlan = billingRead ? (currentPlanOf(ownEntitlements.filter((e) => e.source !== 'ORGANIZATION')) ?? (ownEntitlements.some((e) => e.source === 'ORGANIZATION') ? FREE_PLAN : null)) : null;
+  const starterCap = countPlan === FREE_PLAN ? (await limitsOf(store, billingAt ?? new Date())).starter.businesses + 1 : null;
   // BAR-76: the plan's business count as POST /v1/profiles applies it, from the same billing read.
-  const businesses = billingRead && currentPlan && enforcedBusinessCapsOf(store.billing.paidBusinessCaps).has(currentPlan)
-    ? planBusinessesView(currentPlan as UsagePlan, await limitsOf(store, billingAt ?? new Date()), loaded.map(({ organization }) => organization).filter((o) => profileOwnerOf(o) === user.id), (id) => billingRead.entitlements.get(id)?.source === 'MALAFAT')
+  const businesses = billingRead && countPlan && enforcedBusinessCapsOf(store.billing.paidBusinessCaps).has(countPlan)
+    ? planBusinessesView(countPlan as UsagePlan, await limitsOf(store, billingAt ?? new Date()), loaded.map(({ organization }) => organization).filter((o) => profileOwnerOf(o) === user.id), (id) => ['MALAFAT', 'ORGANIZATION'].includes(billingRead.entitlements.get(id)?.source ?? ''))
     : null;
+  const payPerBusiness = businesses !== null && maySellAnother(businesses) && (await billedPerBusiness(store, user.id)) !== null;
   // MUT-1013: AI receipt reading, from the same billing read (no query of its own beyond the person's row and meter).
   const receiptAi = billingRead
     ? await receiptAiViewFor(store, user.id, billingAt!, receiptAiOn, loaded.map(({ organization }) => ({ organization, entitlement: billingRead.entitlements.get(organization.id) ?? null })))
@@ -660,7 +664,7 @@ export async function buildMe(
     },
     profiles,
     limits: businesses
-      ? { ownedProfiles, maxOwnedProfiles: businesses.storeCap, businesses: { owned: businesses.owned, cap: businesses.cap, plan: businesses.plan } }
+      ? { ownedProfiles, maxOwnedProfiles: businesses.storeCap, businesses: { owned: businesses.owned, cap: businesses.cap, plan: businesses.plan, ...(payPerBusiness ? { payPerBusiness: true as const } : {}) } }
       : { ownedProfiles, maxOwnedProfiles: starterCap === null ? maxOwnedProfiles : Math.min(maxOwnedProfiles, starterCap) },
     currencies: [...SUPPORTED_CURRENCIES],
     terms: termsNow,

@@ -35,6 +35,7 @@ import { meRoutes } from './me.js';
 import { customerRoutes } from './customers.js';
 import { paymentRoutes } from './payments.js';
 import { profileRoutes } from './profiles.js';
+import type { RegisterBusinessTeam } from '../identity/team-register.js';
 import { memberRoutes } from './members.js';
 import { monthCloseRoutes } from './month-close.js';
 import { reviewRoutes, type ReviewRouteOptions } from './review.js';
@@ -72,6 +73,8 @@ export interface PortalRouteDependencies {
   manualAllocationUrl?: string | null;
   /** MUT-736: a paid plan can be bought on this server (Checkout configured): PLAN_LIMIT's `canUpgrade`. Absent = false. */
   planCheckout?: boolean;
+  /** MUT-2630: puts a business made to be bought on its own bill page in the Team service (identity/team-register.ts). */
+  registerBusinessTeam?: RegisterBusinessTeam | null;
   /** MUT-647: the reader that fills an invoice issued elsewhere (the receipts OCR); hosted only, where configured. */
   ocr?: OcrClient | null;
   /** MUT-569: the uniform file's software fields (config); absent = the placeholders. */
@@ -163,7 +166,7 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => yearOutlookRoutes(deps.store, { fxRates: deps.fxRates }),
   // MUT-2452 (epic MUT-2445, ADR-750): Pay yourself, behind OWN_WITHDRAWALS.
   (deps) => ownWithdrawalRoutes(deps.store),
-  (deps) => profileRoutes(deps.store),
+  (deps) => profileRoutes(deps.store, { registerTeam: deps.registerBusinessTeam ?? null }),
   // MUT-596: who is on the profile, read-only (a Malafat firm's seats).
   (deps) => memberRoutes(deps.store),
   // MUT-312: a firm's month close.

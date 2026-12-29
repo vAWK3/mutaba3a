@@ -239,7 +239,7 @@ describe('businesses: one beside the personal profile on Starter', () => {
     expect((await h.app.request('/v1/profiles', { ...business('First'), headers: { ...(business('First').headers as Record<string, string>), ...who.auth, ...idem() } })).status).toBe(201);
     const second = await h.app.request('/v1/profiles', { ...business('Second'), headers: { ...(business('Second').headers as Record<string, string>), ...who.auth, ...idem() } });
     expect(second.status).toBe(409);
-    expect((await read(second)).error).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'businesses', cap: 1, used: 1, nextPlan: 'solo' } });
+    expect((await read(second)).error).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'businesses', cap: 1, used: 1, nextPlan: null } });
     const carried = await h.app.request('/v1/profiles', { ...business('Carried', { carriedOver: true }), headers: { 'content-type': 'application/json', ...who.auth, ...idem() } });
     expect(carried.status).toBe(201);
   });

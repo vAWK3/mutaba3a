@@ -13,8 +13,12 @@ import { BillingEngine } from './service.js';
 import { createStripeCollector } from './stripe-collector.js';
 
 const APP_NAMES: Record<string, string> = { mtb3a: 'MTB3A', malafat: 'Malafat', mthool: 'Mthool', makhzan: 'Makhzan' };
+/** Where the line's id is not what the plan is called. */
+const LINE_NAMES: Record<string, string> = { 'mtb3a.solo': 'MTB3A Pro', 'mtb3a.pack_documents': 'MTB3A Documents add-on', 'mtb3a.pack_receipts': 'MTB3A Receipts add-on', 'mtb3a.pack_seat': 'MTB3A Seat add-on' };
 /** What a line is called on the invoice: `makhzan.plus` is "Makhzan Plus". */
 export function lineName(line: string): string {
+  const own = LINE_NAMES[line];
+  if (own) return own;
   const [app = '', ...rest] = line.split('.');
   const plan = rest.join(' ').replaceAll('_', ' ');
   return `${APP_NAMES[app] ?? app} ${plan.charAt(0).toUpperCase()}${plan.slice(1)}`.trim();

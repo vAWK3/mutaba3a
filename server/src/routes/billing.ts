@@ -43,6 +43,8 @@ import { listPriceOf } from '../billing/retention.js';
 import { comebackFactsOf, comebackOfferOrNothing } from '../billing/comeback-read.js';
 import { entitlementsWithFactsFor } from '../billing/coverage.js';
 import { businessCapView as viewOf } from '../billing/business-cap.js';
+import { billedPerBusiness } from '../billing/per-business.js';
+import { billPagesOf } from '../identity/bill-page.js';
 import { profilePlanSubscriptions, trialTimelineOf } from '../billing/entitlement.js';
 import { currentPlanOf, intervalOfLookupKey, PLAN_NAMES, PLANS_ON_SALE, type PlanName } from '../billing/plans.js';
 import type { LimitsTable } from '../billing/plan-limits.js';
@@ -271,6 +273,8 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
         throw new ApiError('NOT_FOUND', 'Not found');
       }
       if (body.plan === 'solo' || body.plan === 'business' || body.plan === 'firm') {
+        // MUT-2630: where a business has its own bill page, a plan for the whole person would charge for it twice.
+        if (await billedPerBusiness(store, user.id) && (await billPagesOf(store, user.id, await ownedProfilesOf(store, user.id))).size > 0) throw refusalError('BILLED_PER_BUSINESS');
         const url = await planSale(c, store, checkout, user, { ...body, plan: body.plan }, returnUrl, now, options, provider);
         return c.json({ url }, 200);
       }
@@ -546,6 +550,7 @@ function refusalError(reason: Refusal): ApiError {
 const CONFLICT_MESSAGES: Record<Exclude<Refusal, 'VALIDATION_FAILED' | 'COUNTRY_NEEDS_BUSINESS' | 'PRICES_NOT_SET' | 'ADDRESS_INVALID'>, string> = {
   TRIAL_NOT_OFFERED: 'The Solo trial is not offered to this account',
   PLAN_CHECKOUT_OFF: 'These plans are not on sale yet',
+  BILLED_PER_BUSINESS: 'Each business is paid for on its own bill page',
   ALREADY_SUBSCRIBED: 'You already have a subscription; change it from Manage billing',
   RESUME_IN_PORTAL: 'Your last payment did not go through; pay the open invoice from Manage billing',
   CONTACT_US: 'This subscription needs a hand from us; please contact us',

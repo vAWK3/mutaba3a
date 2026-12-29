@@ -1,5 +1,8 @@
 import { entitlementsFor } from '../billing/coverage.js';
-import { currentPlanOf, PAID_HARD_CAP_PLANS } from '../billing/plans.js';
+import type { OrganizationLineFact, PackedLimit } from '../billing/entitlement.js';
+import { limitsOf } from '../billing/plan-limits-store.js';
+import type { LimitsTable } from '../billing/plan-limits.js';
+import { currentPlanOf, FREE_PLAN, PAID_HARD_CAP_PLANS, planOfTier } from '../billing/plans.js';
 import { ownedProfilesOf, profileOwnerOf } from '../personal-profile.js';
 import type { LedgerStore, Organization, UsageStamp } from '../repositories/ports.js';
 import { doorOf, type DoorPrincipal, type UsagePlan } from './kinds.js';
@@ -24,8 +27,12 @@ export async function payerPlanOf(store: PlanStore, organization: Organization, 
     profiles.map(async (p) => ({ organization: p, malafatConnected: (await store.integrations.findByOrganizationAndProvider(p.id, 'MALAFAT'))?.status === 'CONNECTED' })),
   );
   const entitlements = await entitlementsFor(store, withMalafat, now);
-  if (entitlements.get(organization.id)?.source === 'MALAFAT') return 'malafat';
-  const payerOwn = owner ? owned.map((p) => entitlements.get(p.id)!) : [entitlements.get(organization.id)!];
+  const its = entitlements.get(organization.id);
+  if (its?.source === 'MALAFAT') return 'malafat';
+  // MUT-2630: a business with its own line has that line's plan, and lends it to nothing else of its owner's.
+  if (its?.source === 'ORGANIZATION') return planOfTier(its.tier!);
+  for (const [id, e] of entitlements) if (e.source === 'ORGANIZATION') entitlements.delete(id);
+  const payerOwn = owner ? owned.map((p) => entitlements.get(p.id)!) : [its!];
   // MUT-1060 (D9): `paidOnly` reads a running trial as no plan (a trial sees the books check's counts, not its findings).
   return currentPlanOf(payerOwn.filter(Boolean).filter((e) => !options.paidOnly || e.source !== 'TRIAL')) ?? 'none';
 }
@@ -40,8 +47,10 @@ export async function personPlanOf(store: PlanStore, userId: string, now: Date):
   const withMalafat = await Promise.all(
     owned.map(async (p) => ({ organization: p, malafatConnected: (await store.integrations.findByOrganizationAndProvider(p.id, 'MALAFAT'))?.status === 'CONNECTED' })),
   );
-  const entitlements = await entitlementsFor(store, withMalafat, now);
-  return currentPlanOf([...entitlements.values()]) ?? 'none';
+  const entitlements = [...(await entitlementsFor(store, withMalafat, now)).values()];
+  // MUT-2630: a line pays for its business alone; with only those, the person is on Starter.
+  const own = entitlements.filter((e) => e.source !== 'ORGANIZATION');
+  return currentPlanOf(own) ?? (own.length < entitlements.length ? FREE_PLAN : 'none');
 }
 
 /**
@@ -55,11 +64,38 @@ export async function usageStampFor(
 ): Promise<UsageStamp> {
   const door = doorOf(action.principal);
   const byMalafat = door === 'MALAFAT' || action.writerOfRecord === 'MALAFAT';
+  const own = byMalafat ? null : await ownLineMeterOf(store, action.organization, now);
+  if (own) return { ...own, door, actorUserId: action.actorUserId };
   const plan = byMalafat ? 'malafat' : await payerPlanOf(store, action.organization, now);
   const subjectKey = subjectKeyOf(action.organization);
   const caps = await capRuleOf(store, subjectKey, plan, now);
   const limits = await payerLimitsOf(store, userIdOfSubject(subjectKey), plan, now);
   return { subjectKey, plan, door, actorUserId: action.actorUserId, ...(caps ? { caps } : {}), limits };
+}
+
+/**
+ * MUT-2630 / MUT-2634: a business that pays with a line of its own is counted on its own, against its plan's limits
+ * with its packs added. Null for every other profile: the payer's meters (ADR-281). The over-cap gift is the person's,
+ * so it lifts nothing here.
+ */
+export async function ownLineMeterOf(store: PlanStore & Pick<LedgerStore, 'planLimits'>, organization: Organization, now: Date): Promise<Pick<UsageStamp, 'subjectKey' | 'plan' | 'caps' | 'limits'> | null> {
+  if (!profileOwnerOf(organization)) return null;
+  const { lines } = await store.billing.factsFor({ ownerUserIds: [], organizationIds: [organization.id] });
+  const line = lines?.find((l) => l.organizationId === organization.id && l.movedFrom === undefined);
+  if (!line) return null;
+  const entitlement = (await entitlementsFor(store, [{ organization, malafatConnected: false }], now)).get(organization.id);
+  if (entitlement?.source !== 'ORGANIZATION') return null;
+  const plan = planOfTier(entitlement.tier!);
+  const table = await limitsOf(store, now);
+  const limits = Object.hasOwn(table, plan) ? withPacks(table, plan as keyof LimitsTable, line.packs) : table;
+  const caps = store.billing.paidHardCaps && PAID_HARD_CAP_PLANS.has(plan) ? { paidHardCaps: true, giftMeter: null, giftAvailable: false } : undefined;
+  return { subjectKey: `org:${organization.id}`, plan, limits, ...(caps ? { caps } : {}) };
+}
+
+function withPacks(table: LimitsTable, plan: keyof LimitsTable, packs: OrganizationLineFact['packs']): LimitsTable {
+  const row = { ...table[plan] };
+  for (const [field, more] of Object.entries(packs ?? {})) row[field as PackedLimit] += more;
+  return { ...table, [plan]: row };
 }
 
 /**

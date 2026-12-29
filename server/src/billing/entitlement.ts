@@ -163,7 +163,11 @@ export interface OrganizationLineFact {
    * The value is that grant's id: it covers this organization no more, also after `until`.
    */
   movedFrom?: string;
+  /** MUT-2634: what the organization's packs add to its plan's limits now. Absent: none. */
+  packs?: Partial<Record<PackedLimit, number>>;
 }
+/** A plan limit a pack adds to (billing/plans.ts PlanLimits). */
+export type PackedLimit = 'documentsPerMonth' | 'scansPerMonth' | 'aiReadsPerMonth' | 'aiReadsPerWeek' | 'members';
 
 export interface BillingFacts {
   subscriptions: readonly SubscriptionFact[];

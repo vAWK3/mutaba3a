@@ -182,7 +182,8 @@ export type CheckoutRefusal =
   | 'VALIDATION_FAILED'
   | 'ADDRESS_INVALID'
   | 'TRIAL_NOT_OFFERED'
-  | 'PLAN_CHECKOUT_OFF';
+  | 'PLAN_CHECKOUT_OFF'
+  | 'BILLED_PER_BUSINESS';
 
 export interface CheckoutInput {
   userId: string;

@@ -1763,6 +1763,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   const receiptUploadLimiter = deps.receiptUploadLimiter ?? limiterFor('receiptUpload', RECEIPT_UPLOAD_POLICY.perMinute);
   const portalRouteDeps: PortalRouteDependencies = {
     store,
+    registerBusinessTeam: deps.registerBusinessTeam ?? null,
     receiptUploadLimiter,
     identityVault: clientIdentityVault,
     // MUT-2322: archiving a customer ends its collections, with their events.

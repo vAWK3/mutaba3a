@@ -166,7 +166,7 @@ const ANY_CARD = { brand: 'visa', last4: '0000', expMonth: 1, expYear: 2099 };
 const share = (from: Day, period: { from: Day; to: Day }) => (daysBetween(from, period.to) + 1) / (daysBetween(period.from, period.to) + 1);
 /** What a month with units costs: each at the price of one, or the month's minimum when that is more. `minimumMinor` only then. */
 const countedAmount = (units: number, unitMinor: number, minimum = 0): { amountMinor: number; minimumMinor?: number } => (minimum > units * unitMinor ? { amountMinor: minimum, minimumMinor: minimum } : { amountMinor: units * unitMinor });
-const alive = (l: OwnLine, day: Day) => l.since <= day && (l.endsAt === undefined || l.endsAt >= day);
+export const alive = (l: OwnLine, day: Day) => l.since <= day && (l.endsAt === undefined || l.endsAt >= day);
 const trialing = (l: OwnLine, day: Day) => l.trialEndsOn !== undefined && day <= l.trialEndsOn;
 
 /** The plan of an app an organization has by its own line on `day`, and the last day of it when that is known. */

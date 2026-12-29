@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+import { harness as engineHarness, CARD } from '../billing/engine/__tests__/harness.js';
+import { organizationLines } from '../billing/engine/lines.js';
+import { MemoryEngineStore } from '../billing/engine/store.js';
+import { entitlementsFor } from '../billing/coverage.js';
+import { FakeCheckoutGateway } from '../billing/stripe/__tests__/fake.js';
+import { MemoryLedgerStore } from '../repositories/memory.js';
+import { usageStampFor } from '../usage/plan-of.js';
+import { accountantHarness, idem, json, person, read, type AccountantHarness, type Person } from './helpers/accountants.js';
+
+/**
+ * MUT-2630 / MUT-2634 (wireframe A): every business buys its own line on Barmajiyat billing. A second business can be
+ * made and paid for, its line pays for it alone, nobody is charged twice, and it is metered on its own with its packs.
+ */
+const DAY = '2027-01-10';
+const NOW = new Date(`${DAY}T09:00:00Z`);
+
+function setup(options: { engine?: boolean } = {}) {
+  const store = new MemoryLedgerStore({ starterPlan: true, paidBusinessCaps: true });
+  const engineStore = new MemoryEngineStore();
+  const engine = engineHarness(DAY, { store: engineStore });
+  engine.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a'] }]));
+  if (options.engine !== false) {
+    store.billingEngine = engineStore;
+    store.organizationLines = organizationLines(engineStore, () => NOW);
+  }
+  const registered: { organizationId: string; uid: string }[] = [];
+  const h = accountantHarness({
+    store,
+    planCheckout: true,
+    planSales: true,
+    stripe: { checkoutGateway: new FakeCheckoutGateway(() => NOW) },
+    registerBusinessTeam: async ({ organizationId, uid }) => {
+      registered.push({ organizationId, uid });
+      await store.businessTeams.record({ organizationId, source: 'MIRROR', mirroredMemberIds: [uid], at: NOW });
+      return true;
+    },
+  });
+  h.setNow(NOW);
+  return { ...h, engine, registered };
+}
+type Setup = ReturnType<typeof setup>;
+
+async function owner(h: Setup, linked = true): Promise<Person & { uid: string }> {
+  const p = await person(h as AccountantHarness);
+  const uid = `uid-${p.userId}`;
+  h.engine.people.set(uid, { uid, email: p.email });
+  if (linked) await h.store.barmajiyatIdentities.link({ uid, userId: p.userId, proof: 'EMAIL', at: NOW, audit: [] });
+  return { ...p, uid };
+}
+const create = (h: Setup, p: Person, name: string, extra: Record<string, unknown> = {}) =>
+  h.app.request('/v1/profiles', json({ name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', ...extra }, { ...p.auth, ...idem() }));
+async function created(h: Setup, p: Person, name: string, extra: Record<string, unknown> = {}): Promise<string> {
+  const res = await create(h, p, name, extra);
+  const body = await read(res);
+  expect(res.status, JSON.stringify(body)).toBe(201);
+  return body.id as string;
+}
+/** The bill page: a card, this business's payer, and a line. */
+async function buy(h: Setup, p: { uid: string; email: string }, orgId: string, line = 'mtb3a.solo', body: Record<string, unknown> = {}) {
+  const account = await h.engine.call('POST', '/engine/v1/accounts', { uid: p.uid, body: { name: 'Rana', currency: 'ILS', billTo: { legalName: 'Rana', email: p.email, address: { country: 'IL', city: 'Haifa' } } } });
+  const accountId = (account.body as { id: string }).id;
+  await h.engine.engine.saveCard(accountId, CARD);
+  expect((await h.engine.call('PUT', `/engine/v1/orgs/${orgId}/payer`, { uid: p.uid, body: { accountId } })).status).toBe(200);
+  const bought = await h.engine.call('PUT', `/engine/v1/orgs/${orgId}/lines/${line}`, { uid: p.uid, body });
+  expect(bought.status, JSON.stringify(bought.body)).toBeLessThan(300);
+}
+async function entitlements(h: Setup, ids: string[]) {
+  const organizations = await Promise.all(ids.map(async (id) => ({ organization: (await h.store.organizations.getById(id))!, malafatConnected: false })));
+  const all = await entitlementsFor(h.store, organizations, NOW);
+  return ids.map((id) => all.get(id)!);
+}
+const me = async (h: Setup, p: Person) => read(await h.app.request('/v1/me', { headers: p.auth }));
+
+describe('a second business is paid for on its own line', () => {
+  it('is made only when asked for as a paid one; the free business stays open, the new one waits for its line', async () => {
+    const h = setup();
+    const p = await owner(h);
+    const free = await created(h, p, 'Free studio');
+    expect((await read(await create(h, p, 'Second'))).error).toMatchObject({ code: 'PLAN_LIMIT', details: { used: 1, cap: 1 } });
+    expect((await me(h, p)).limits.businesses).toMatchObject({ owned: 1, cap: 1, plan: 'starter', payPerBusiness: true });
+
+    const paid = await created(h, p, 'Second', { billedSeparately: true });
+    expect(h.registered).toContainEqual({ organizationId: paid, uid: p.uid });
+    expect(await entitlements(h, [free, paid])).toMatchObject([{ state: 'ACTIVE', source: 'STARTER' }, { state: 'READ_ONLY', planLimit: true }]);
+    // One waits at a time: a third isn't made while the second is unpaid.
+    expect((await create(h, p, 'Third', { billedSeparately: true })).status).toBe(409);
+
+    await buy(h, p, paid);
+    expect(await entitlements(h, [free, paid])).toMatchObject([{ state: 'ACTIVE', source: 'STARTER' }, { state: 'ACTIVE', source: 'ORGANIZATION', tier: 'SOLO' }]);
+    expect(h.engine.collector.bills).toHaveLength(1);
+    // The paid one no longer counts, so the next can be made and paid for.
+    expect((await me(h, p)).limits.businesses).toMatchObject({ owned: 1, cap: 1, plan: 'starter', payPerBusiness: true });
+    await created(h, p, 'Third', { billedSeparately: true });
+  });
+
+  it('the first business bought leaves the person on Starter: a second one stays free to make', async () => {
+    const h = setup();
+    const p = await owner(h);
+    const first = await created(h, p, 'Studio');
+    await buy(h, p, first);
+    const second = await created(h, p, 'Another');
+    expect(await entitlements(h, [first, second])).toMatchObject([{ source: 'ORGANIZATION', tier: 'SOLO' }, { state: 'ACTIVE', source: 'STARTER' }]);
+  });
+
+  it('a plan for the whole person isn’t sold beside it', async () => {
+    const h = setup();
+    const p = await owner(h);
+    await created(h, p, 'Studio', {});
+    h.registered.length = 0;
+    const paid = await created(h, p, 'Second', { billedSeparately: true });
+    await buy(h, p, paid);
+    const res = await h.app.request('/v1/billing/checkout-session', json({ plan: 'solo', interval: 'month', country: 'IL', buyer: 'person', returnPath: '/' }, p.auth));
+    expect(res.status).toBe(409);
+    expect((await read(res)).error.details).toMatchObject({ reason: 'BILLED_PER_BUSINESS' });
+  });
+
+  it.each([['the billing engine off', { engine: false }, true], ['no Barmajiyat account', {}, false]] as const)('with %s nothing changes', async (_, options, linked) => {
+    const h = setup(options);
+    const p = await owner(h, linked);
+    await created(h, p, 'Free studio');
+    expect((await create(h, p, 'Second', { billedSeparately: true })).status).toBe(409);
+    expect((await me(h, p)).limits.businesses).not.toHaveProperty('payPerBusiness');
+  });
+});
+
+describe('a business with its own line is metered on its own', () => {
+  it('counts under its own key against its plan’s limits, and its packs add to them', async () => {
+    const h = setup();
+    const p = await owner(h);
+    const free = await created(h, p, 'Free studio');
+    const paid = await created(h, p, 'Second', { billedSeparately: true });
+    await buy(h, p, paid);
+    const stamp = async (id: string) => usageStampFor(h.store, { organization: (await h.store.organizations.getById(id))!, principal: { kind: 'job' }, actorUserId: null }, NOW);
+    expect(await stamp(free)).toMatchObject({ subjectKey: `user:${p.userId}`, plan: 'starter' });
+    const before = await stamp(paid);
+    expect(before).toMatchObject({ subjectKey: `org:${paid}`, plan: 'solo' });
+    for (const [line, body] of [['mtb3a.pack_documents', {}], ['mtb3a.pack_receipts', {}], ['mtb3a.pack_seat', { quantity: 2 }]] as const)
+      expect((await h.engine.call('PUT', `/engine/v1/orgs/${paid}/lines/${line}`, { uid: p.uid, body })).status).toBeLessThan(300);
+    const base = before.limits!.solo, after = (await stamp(paid)).limits!.solo;
+    expect(after).toMatchObject({
+      documentsPerMonth: base.documentsPerMonth + 250,
+      scansPerMonth: base.scansPerMonth + 500,
+      aiReadsPerMonth: base.aiReadsPerMonth + 250,
+      aiReadsPerWeek: base.aiReadsPerWeek + 250,
+      members: base.members + 2,
+    });
+    expect((await stamp(free)).limits!.solo).toEqual(base);
+  });
+});

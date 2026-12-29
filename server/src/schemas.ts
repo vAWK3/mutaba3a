@@ -2331,6 +2331,7 @@ export const MeSchema = z
             owned: z.number().int().min(0).openapi({ description: 'The businesses the caller created that the plan counts: never a co-owned one, the personal profile or a Malafat-covered business. Past `cap` when the person already had more (kept, none added).' }),
             cap: z.number().int().min(0).openapi({ description: 'The plan’s business count (PLAN_LIMITS.businesses).' }),
             plan: z.string().openapi({ description: 'The plan whose count it is (starter, solo, business, firm).' }),
+            payPerBusiness: z.literal(true).optional().openapi({ description: 'MUT-2630: at the cap, one more business may be made with `billedSeparately` and bought on its bill page. Additive since 1.653.0.' }),
           })
           .optional()
           .openapi({ description: 'BAR-76: present only where a plan caps the caller’s businesses (Starter; the paid plans with PAID_BUSINESS_CAPS on). Additive since 1.506.0-bar76.' }),
@@ -2539,6 +2540,11 @@ export const CreateProfileRequestSchema = z
      * Additive since 1.145.0-mut731.
      */
     carriedOver: z.boolean().optional(),
+    /**
+     * MUT-2630: a business past the free one, paid for on its own bill page. Honoured where `/v1/me`
+     * `limits.businesses.payPerBusiness` is true; it starts read-only until its line is bought. Additive since 1.653.0.
+     */
+    billedSeparately: z.literal(true).optional(),
     /** MUT-788: a BUSINESS profile's full address. Refused on a PERSONAL profile. */
     address: OrganizationAddressSchema.optional(),
     /** MUT-1296: the business issues its invoices in another system. True only with `type: 'BUSINESS'`. Additive since 1.316.0-mut1296. */
@@ -4395,6 +4401,8 @@ export const CONFLICT_REASONS = [
   'NOTHING_TO_COVER',
   'COVERED_BY_MALAFAT',
   'COVERED_BY_GRANT',
+  // MUT-2630: this person's businesses are each paid for on their own bill page.
+  'BILLED_PER_BUSINESS',
   'NO_BILLING_ACCOUNT',
   'BILLING_ACCOUNT_NEEDS_HELP',
   // MUT-115: this credential is already registered (to anyone).

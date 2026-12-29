@@ -114,7 +114,7 @@ describe('welcome mail (MUT-469)', () => {
     const expected = {
       ar: ['«احترافي»', 'الثلاثاء، 22 كانون الأول 2026', 'نهاية التجربة المجانية'],
       en: ['Pro', 'Tuesday, December 22, 2026', 'Free trial ends'],
-      he: ['Pro', 'יום שלישי, 22 בדצמבר 2026', 'הניסיון החינמי מסתיים'],
+      he: ['מקצועי', 'יום שלישי, 22 בדצמבר 2026', 'הניסיון החינמי מסתיים'],
     } as const;
     for (const locale of ['ar', 'en', 'he'] as const) {
       const mail = render(locale, vars({ trial }));

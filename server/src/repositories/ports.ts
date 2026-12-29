@@ -4336,6 +4336,8 @@ export interface IssuingRetentionRepository {
 }
 
 export interface LedgerStore {
+  /** MUT-2571: set where Barmajiyat's billing engine runs on this server (BILLING_ENGINE). */
+  readonly billingEngine?: object | null;
   organizations: OrganizationRepository;
   apiKeys: ApiKeyRepository;
   users: UserRepository;
