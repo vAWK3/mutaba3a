@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.652.0-mut2237
+  version: 1.653.0-mut2630
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -1206,6 +1206,10 @@ components:
             - country
         hasLogo:
           type: boolean
+        barmajiyatBill:
+          type: boolean
+          enum:
+            - true
         issuesInvoicesElsewhere:
           type: boolean
         billTermDays:

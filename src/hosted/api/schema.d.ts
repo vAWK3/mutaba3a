@@ -96131,6 +96131,8 @@ export interface components {
                 country: string;
             } | null;
             hasLogo: boolean;
+            /** @enum {boolean} */
+            barmajiyatBill?: true;
             issuesInvoicesElsewhere: boolean;
             billTermDays: number;
             customersPayByTransfer?: boolean | null;

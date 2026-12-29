@@ -207,7 +207,6 @@ describe('STORE_ACCESS', () => {
       'businessSetup.releaseWriteLease',
       'businessSetup.removePeopleEditor',
       'businessSetup.takeWriteLease',
-      'businessTeams.get',
       'businessTeams.listTeamSourced',
       'businessTeams.record',
       // MUT-2323: the daily collections run deletes removed evidence after its 30 days, unguarded.

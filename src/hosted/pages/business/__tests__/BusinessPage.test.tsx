@@ -35,7 +35,10 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 function person(profiles: HostedProfile[], extra: Partial<Me> = {}): Me {
   // `clients` present: the server has accountant access on
@@ -59,6 +62,34 @@ function portal(path: string, body: Me = person([studio]), routes: Record<string
 const page = () => screen.findByTestId('business-page');
 const cardsOf = (el: HTMLElement) => [...el.querySelectorAll('[data-card]')].map((card) => card.getAttribute('data-card'));
 const card = (el: HTMLElement, id: string) => el.querySelector<HTMLElement>(`[data-card="${id}"]`)!;
+
+describe('the bill (MUT-2706)', () => {
+  it('links the business the page is about, in the same tab', async () => {
+    portal(`/p/${ORG_A}/business`, person([profile({ ...base, owned: true, barmajiyatBill: true })]));
+    const el = await page();
+    const bill = within(el).getByRole('link', { name: /Barmajiyat bill/ });
+    expect(bill).toHaveAttribute('href', `https://business.brmajiyat.com/?business=${ORG_A}&section=subscription&from=mtb3a`);
+    expect(bill).not.toHaveAttribute('target');
+  });
+
+  it('is not there where the server does not mark the business', async () => {
+    portal(`/p/${ORG_A}/business`);
+    const el = await page();
+    expect(within(el).queryByRole('link', { name: /Barmajiyat bill/ })).toBeNull();
+  });
+
+  it.each([
+    ['ar', 'فاتورة Barmajiyat'],
+    ['he', 'החשבון ב-Barmajiyat'],
+  ])('is named in %s', async (language, name) => {
+    localStorage.setItem(PORTAL_LANGUAGE_KEY, language);
+    vi.stubEnv('VITE_HEBREW_UI', 'true');
+    const body = person([profile({ ...base, owned: true, barmajiyatBill: true })]);
+    portal(`/p/${ORG_A}/business`, body);
+    const el = await page();
+    await waitFor(() => expect(card(el, 'bill')).toHaveTextContent(name));
+  });
+});
 
 describe('what each role sees', () => {
   it('an owner: four groups in order, each card with its state', async () => {

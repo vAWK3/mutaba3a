@@ -1,3 +1,8 @@
+## 2026-12-29 - A business's bill, linked from the portal (MUT-2706)
+- Why: a business's Barmajiyat bill is on business.brmajiyat.com and MTB3A had no way to it.
+- Changed: `/v1/me` marks a business with `barmajiyatBill` for its owner who has a linked Barmajiyat account and a Barmajiyat team (API 1.649.0-mut2706). The portal shows one link, on the Business page and the profile's settings. Event `barmajiyat_bill_opened` (contract 2.305.0). The phone is left out until Basel decides on store rules.
+- Files: server/src/{identity/bill-page,routes/me,schemas,auth/store-guard}.ts, src/hosted/pages/{business,profile}, i18n, docs/{analytics/events.json,surface-parity.md}.
+
 ## 2026-12-29 - The billing engine says when a stop can be taken back (MUT-2727)
 - Why: the Barmajiyat page offered "Keep paying" on a business ending through a claim or a change of payer, where it fails with NOTHING_TO_KEEP.
 - Changed: an account's `paysFor` row with an end carries `canKeep`, true only for the owner's own stop. Engine port 0.11.0 vendored (adds the BAR-230 grace case). No migration, no flag.

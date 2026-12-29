@@ -601,6 +601,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.303.0': '5989e430de44314faacc2d8b836621519afe1111edf89f696d86ba3fc6d01f7f',
   // MUT-2575 (epic MUT-1747): serverEvents payroll_hours_notice_sent {channel}; moment_shown and moment_answered gain push_payroll_hours_filed, notification_opened payroll_hours_filed. MUT-2576: payroll_hours_viewed {employees band} and payroll_hours_employee_opened (portal), payroll_payslip_uploaded gains after_hours. The phone's fixture follows in its ticket.
   '2.304.0': '18f6d20ac15724d289065200bc62e29e1783356c7f6ee2cc4de79f67b4550c87',
+  // MUT-2706: barmajiyat_bill_opened (portal).
+  '2.305.0': 'c266fc0ad1a2dc973aa3ea39fd17ba4558f2ac19b1daf4565b243613e5091d18',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1246,6 +1248,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       settings_opened: ['portal', 'ios', 'android'],
       setting_info_opened: ['portal', 'ios', 'android'],
       profile_settings_opened: ['portal', 'ios', 'android'],
+      // MUT-2706: an owner opened a business's bill; the phone has no link.
+      barmajiyat_bill_opened: ['portal'],
       more_item_opened: ['portal', 'ios', 'android'],
       quick_entry_completed: ['portal', 'ios', 'android'],
       outbox_settled_by_lookup: ['ios', 'android'],
