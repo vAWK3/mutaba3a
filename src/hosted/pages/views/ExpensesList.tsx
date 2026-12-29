@@ -43,6 +43,7 @@ import { ExpensesNav } from '../expenses/ExpensesNav';
 import { WithoutReceipt } from '../../components/documentFirst/WithoutReceipt';
 import { isDocumentFirst } from '../../data/documentFirst';
 import type { Language } from '../../../lib/i18n/types';
+import { offers } from '../../data/jurisdiction';
 
 /**
  * Expenses (MUT-44): the portal's only write. List is read-only presentation
@@ -344,7 +345,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
         />
       )}
       {/* MUT-574: the ✦ row's Check an allocation number drawer; Add as expense swaps it for the new-expense drawer */}
-      {filters.allocationCheck && writable && (
+      {filters.allocationCheck && writable && offers(profile, 'CLEARANCE') && (
         <AllocationCheckDrawer
           profile={profile}
           onClose={() => setFilters({ ...filters, allocationCheck: undefined })}

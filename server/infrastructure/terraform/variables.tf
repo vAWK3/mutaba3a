@@ -979,6 +979,17 @@ variable "core_invoicing" {
   default     = false
 }
 
+variable "billing_details_due" {
+  description = "MUT-2420 (ADR-785): the last day (YYYY-MM-DD) a business works without confirmed billing details; after it that business is read-only until its owner confirms them (a pilot grant's later end wins). Set only once the portal and the phone (MUT-907) can both confirm. \"\" (default) = no deadline."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.billing_details_due == "" || can(regex("^\\d{4}-\\d{2}-\\d{2}$", var.billing_details_due))
+    error_message = "billing_details_due must be YYYY-MM-DD, or empty."
+  }
+}
+
 variable "money_in" {
   description = "MUT-2622 (epic MUT-2445, ADR-796): sets MONEY_IN=true: `money_in` in /v1/me, personal money in on a person's own You. Needs migration mut2622. false (default) = off."
   type        = bool

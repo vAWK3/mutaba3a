@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLanguage, useT } from '../../lib/i18n/core';
 import { Button } from '../../components/ui/Button';
@@ -9,6 +10,8 @@ import { billingStarterOf } from '../data/planUsage';
 import { formatInstant } from '../format/dates';
 import { useMe } from '../session/me';
 import { useAccountDrawers } from '../shell/AccountDrawers';
+import { useProfileDrawers } from '../shell/ProfileDrawers';
+import { trackPortal } from '../analytics/portalAnalytics';
 import { ErrorIcon, LockIcon } from '../../components/icons/generated';
 import { OfferTopLine } from './OfferTopLine';
 import { ContinueFreeOnStarter } from './StarterPlan';
@@ -51,6 +54,7 @@ export function LapseBanner({ profile }: { profile: HostedProfile }) {
   if (!notice) return null;
   // A LOCKED profile's pages are the locked screen; only the You page gets through it (MUT-425 eng E1), under this
   if (notice.kind === 'locked') return <LockedNote profile={profile} />;
+  if (notice.kind === 'read-only' && notice.detailsDue) return <DetailsDueNote key={profile.id} profile={profile} />;
   return <LapseNote profile={profile} notice={notice} />;
 }
 
@@ -174,6 +178,34 @@ function PlanLimitNote() {
             {t('hosted.billing.starter.changeActive')}
           </Button>
         </div>
+      </div>
+    </section>
+  );
+}
+
+/** MUT-2420 (ADR-785, wireframe 4): read-only until an owner confirms the billing address. Anyone else sees why, with nothing to press. */
+function DetailsDueNote({ profile }: { profile: HostedProfile }) {
+  const t = useT();
+  const drawers = useProfileDrawers();
+  const told = useRef(false);
+  const owner = profile.owned === true;
+  useEffect(() => {
+    if (told.current || !owner) return;
+    told.current = true;
+    void trackPortal('billing_details_prompt_shown', { state: 'read_only' });
+  }, [owner]);
+  return (
+    <section className="hp-banner hp-banner-info hp-lapse-banner" aria-label={t('hosted.billingAddress.title')} data-testid="lapse-details-due">
+      <LockIcon className="hp-banner-icon" />
+      <div className="hp-lapse-banner-body">
+        <p className="hp-lapse-banner-title">{t('hosted.billingAddress.readOnly')}</p>
+        {owner && (
+          <div className="hp-lapse-banner-actions">
+            <Button size="sm" onClick={() => drawers.openBillingAddress(profile.id)}>
+              {t('hosted.billingAddress.confirm')}
+            </Button>
+          </div>
+        )}
       </div>
     </section>
   );

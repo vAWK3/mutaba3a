@@ -35,6 +35,9 @@ export function currencyLockOf(start: CurrencyStart, docType: IssuedDocType): Cu
 /** The currencies a document may be issued in now: ILS alone while the owner's foreign gate is off. */
 export const issuingCurrenciesOf = (rules: IssuingRules | undefined | null): readonly string[] => rules?.rules?.currency.issuing ?? ['ILS'];
 
+/** MUT-2420: the currency documents are issued in unless another is chosen: the rules', shekels until they are read. */
+export const baseCurrencyOf = (rules: IssuingRules | undefined | null): string => rules?.rules?.currency.base ?? 'ILS';
+
 /** Q7/Q8: the control shows on a money document while more than one currency is issuable; never on a delivery note. */
 export const currencyControlShown = (docType: IssuedDocType, issuing: readonly string[]): boolean => issuing.length > 1 && docType !== 'DELIVERY_NOTE';
 
@@ -49,7 +52,7 @@ export function offeredCurrency(input: { lastCurrency: string | null | undefined
 }
 
 /** The contract's way to name a currency without sending it (ADR-090). */
-export const currencyKind = (currency: string): 'base' | 'foreign' => (currency === 'ILS' ? 'base' : 'foreign');
+export const currencyKind = (currency: string, base = 'ILS'): 'base' | 'foreign' => (currency === base ? 'base' : 'foreign');
 
 /** The code with its sign, as the menu and the pill show it (JOD has no sign of its own in use). */
 const SIGNS: Readonly<Record<string, string>> = { ILS: '₪', USD: '$', EUR: '€' };

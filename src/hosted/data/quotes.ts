@@ -1,5 +1,6 @@
 import type { IssuedDocType, IssuingRules, Schemas } from '../api/client';
 import type { Line } from '../components/IssueDocumentDrawer';
+import { carriedRate } from './ownTax';
 
 /**
  * MUT-1975 (ADR-627, option A): the portal's quote rules, pure. A quote is one more type in the issue drawer; converting
@@ -140,6 +141,7 @@ export function startLinesOf(start: Schemas['QuoteConvertStart']): Line[] {
     discount: isZero(l.discount) ? '' : l.discount,
     pricesIncludeVat: l.pricesIncludeVat,
     ...(l.vatExempt ? { vatExempt: true } : {}),
+    ...carriedRate(l.taxRateBasisPoints),
   }));
 }
 

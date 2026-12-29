@@ -1,0 +1,63 @@
+app: portal-selfservice
+area: outside-israel
+title: Businesses outside Israel, on the live API (MUT-2420)
+tier: secondary
+tickets: [MUT-2420]
+# ADR-785. Needs the live API started with QA_CORE_INVOICING=true (support/selfservice-live.mjs): CORE_INVOICING is off in
+# production, and on it asks every new business for its billing address.
+paths:
+  - src/hosted/components/BillingAddress*.tsx
+  - src/hosted/components/OwnTaxFields.tsx
+  - src/hosted/data/{jurisdiction,billingAddressForm,billingDetailsQueries,ownTax}.ts
+  - src/hosted/i18n/CoreTerms.tsx
+  - src/hosted/i18n/core/**
+  - src/hosted/pages/invoicing/CoreDetailsStep.tsx
+  - server/src/jurisdictions/{core,capabilities}.ts
+  - server/src/billing-details/**
+  - server/src/routes/billing-details.ts
+features:
+  - id: uk-invoice
+    title: A business in the United Kingdom issues an invoice with its own 20% tax, beside an Israeli one on the same billing account
+    tier: core
+    paths:
+      - src/hosted/components/ProfileCreateDrawer.tsx
+    steps:
+      - Add a business in the United Kingdom, its billing address first
+      - Set up invoicing with VAT at 20%
+      - Open the 1,200.00 owed in To issue
+      - Issue the invoice
+      - Open the VAT report in both businesses
+      - Open Billing
+    expect:
+      - The setup asks for no country and no business type
+      - The totals show VAT 20%, with no Israeli wording
+      - The VAT report opens in the Israeli business only
+      - Both billing addresses are listed under one billing account
+  - id: estonia-zero-line
+    title: A business in Estonia invoices in euros with one line at 0%
+    tier: secondary
+    steps:
+      - Add a business in Estonia with its tax KM at 24%
+      - Add a second line at 0%
+      - Issue the invoice
+    expect:
+      - The totals show KM 24% and KM 0%
+      - The invoice is in euros with both rates
+  - id: israel-unchanged
+    title: An Israeli business issues its tax invoice as before
+    tier: core
+    steps:
+      - Open the invoice of a confirmed Israeli business
+      - Issue the tax invoice
+    expect:
+      - A tax invoice at 18% VAT, with no rate field
+  - id: confirm-prompt
+    title: A business that never confirmed its billing address is asked on Home until its owner does
+    tier: core
+    steps:
+      - Open Home of a business with no billing address
+      - Choose Confirm, then a country and the address
+      - Open Home again
+    expect:
+      - Home asks to confirm by 1 February 2027 and no country is chosen beforehand
+      - The prompt is gone after confirming

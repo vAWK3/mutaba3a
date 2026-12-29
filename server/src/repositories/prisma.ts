@@ -12,6 +12,7 @@ import { allocationCheckColumns, clearsAllocationCheck } from './allocation-chec
 import { clearanceOf } from '../issuing/clearance.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import { prismaBusinessTeams } from './prisma-business-teams.js';
+import { confirmedAtCreation } from '../billing-details/records.js';
 import { lockBillingCountryTx, prismaBillingDetails } from './prisma-billing-details.js';
 import { prismaBusinessSetup } from './prisma-business-setup.js';
 import type { BarmajiyatIdentityRecord, BarmajiyatIdentityRepository, IdentityProof, PendingIdentityLink } from './ports.js';
@@ -595,7 +596,7 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-731 (ADR-284): `starterPlan` is the server's STARTER_PLAN (BillingRepository.starterPlan). Absent = off. */
   constructor(
     private readonly prisma: PrismaClient,
-    options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting; postWrites?: PostingOptions; billingEngine?: boolean } = {},
+    options: { billingDetailsDue?: Date | null; starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting; postWrites?: PostingOptions; billingEngine?: boolean } = {},
   ) {
     this.planLimitRows = cachedRows(async () => (await this.prisma.planLimitChange.findMany({ orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toPlanLimitRow), options.onPlanLimitsError ? { onError: options.onPlanLimitsError } : {});
     this.posting = options.posting ?? null;
@@ -606,6 +607,7 @@ export class PrismaLedgerStore implements LedgerStore {
     (this.billing as { pilotEnd: boolean }).pilotEnd = options.pilotEnd === true;
     (this.billing as { paidBusinessCaps: boolean }).paidBusinessCaps = options.paidBusinessCaps === true;
     (this.billing as { paidHardCaps: boolean }).paidHardCaps = options.paidHardCaps === true;
+    (this.billingDetails as { due: Date | null }).due = options.billingDetailsDue ?? null;
   }
 
   /** MUT-1281: the ledger's posting rules, for `generalLedger.sync`; null posts nothing. `postWrites` (MUT-1282) makes every money write post. Both are GENERAL_LEDGER's. */
@@ -614,7 +616,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly billingEngine: PrismaEngineStore | null;
   private readonly organizationLines: ReturnType<typeof organizationLines> | null;
 
-  static connect(databaseUrl: string, options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting; postWrites?: PostingOptions; billingEngine?: boolean } = {}): PrismaLedgerStore {
+  static connect(databaseUrl: string, options: { billingDetailsDue?: Date | null; starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting; postWrites?: PostingOptions; billingEngine?: boolean } = {}): PrismaLedgerStore {
     // ADR-091 (MUT-148): a minimal error never prints the query input into a log line or an error report.
     // MUTABA3A-API-4: a read is retried once when Postgres closed an idle connection (P1017).
     return new PrismaLedgerStore(withReadRetry(new PrismaClient({ datasources: { db: { url: databaseUrl } }, errorFormat: SENTRY_RULES.serverPrismaErrorFormat })), options);
@@ -650,9 +652,11 @@ export class PrismaLedgerStore implements LedgerStore {
           await tx.$queryRaw`SELECT id FROM users WHERE id = ${ownerUserId}::uuid FOR NO KEY UPDATE`;
           const count = await tx.organization.count({ where: ownedBy(ownerUserId) });
           if (count >= cap) return { kind: 'limit' as const, count };
-          const { at, address, issuesInvoicesElsewhere, customersPayByTransfer, transferAccount, ...fields } = input;
+          const { at, address, issuesInvoicesElsewhere, customersPayByTransfer, transferAccount, billingDetails, ...fields } = input;
           const organization = await tx.organization.create({ data: { ...fields, ...addressColumnsFor(address), issuesInvoicesElsewhere: issuesInvoicesElsewhere === true, customersPayByTransfer: customersPayByTransfer ?? null, ownerUserId, createdAt: at } });
           const membership = toMembership(await tx.membership.create({ data: { userId: ownerUserId, organizationId: organization.id, createdAt: at } }));
+          // MUT-2420 (ADR-785): so are the confirmed billing details, which pick its rules.
+          if (billingDetails) await tx.organizationBillingDetails.create({ data: confirmedAtCreation(organization.id, billingDetails, ownerUserId, at) });
           // MUT-1606 (ADR-488): the printed receiving account, committed with the profile or not at all.
           if (transferAccount) await createPaymentAccountIn(tx, { ...transferAccount, organizationId: organization.id }, at);
           // qa-reconcile D3: committed with the profile, so a failed audit can never leave a profile behind for a retry to duplicate.

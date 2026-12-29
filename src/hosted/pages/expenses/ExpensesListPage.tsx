@@ -38,6 +38,7 @@ import '../income/incomeList.css';
 import { bucketsShown, composeDocumentRows, type DocumentRow } from './expenseDocumentRows';
 import { ExpensesNav } from './ExpensesNav';
 import { expensesFiltersOf, expensesNarrowed, expensesReads, expensesSearchOf, expensesTotals, type ExpensesFilters } from './expensesPlace';
+import { offers } from '../../data/jurisdiction';
 
 const STATE_WORD: Record<ExpenseDocState, string> = { all: 'all', 'to-pay': 'toPayState', paid: 'paid' };
 
@@ -212,7 +213,7 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
           onMove={canMove ? (moveExpense) => openOver({ moveExpense }) : undefined}
         />
       )}
-      {search.allocationCheck && writable && <AllocationCheckDrawer profile={profile} onClose={closeOver} onAddAsExpense={() => openOver({ newExpense: true })} />}
+      {search.allocationCheck && writable && offers(profile, 'CLEARANCE') && <AllocationCheckDrawer profile={profile} onClose={closeOver} onAddAsExpense={() => openOver({ newExpense: true })} />}
       {search.moveExpense && canMove && (
         <MoveExpenseDrawer
           profile={profile}

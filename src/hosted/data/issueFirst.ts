@@ -1,4 +1,5 @@
 import type { IssuedDocType, IssuingRules, TypeSuggestion } from '../api/client';
+import { taxSetByBusiness } from './ownTax';
 
 /**
  * MUT-2141 (epic MUT-2132, ADR-637, layout A): Issue document leads wherever income is added, on the type suggested for
@@ -32,3 +33,11 @@ export const issuableTypesOf = (rules: IssuingRules | undefined | null, dealerTy
 
 /** The pack's default type for this business type. */
 export const defaultTypeFor = (rules: IssuingRules | undefined | null, dealerType: string | undefined): IssuedDocType | undefined => dealerOf(rules, dealerType)?.defaultType;
+
+export interface EntryTypes {
+  owed: readonly IssuedDocType[];
+  received: readonly IssuedDocType[];
+}
+
+/** MUT-2420: what a recorded Owed or Received may become where no country layer applies (one business type); undefined under a country's own rules, whose lists the screens keep. */
+export const ownEntryTypes = (rules: IssuingRules | undefined | null): EntryTypes | undefined => (taxSetByBusiness(rules) ? rules?.rules?.dealerTypes[0]?.entryTypes : undefined);

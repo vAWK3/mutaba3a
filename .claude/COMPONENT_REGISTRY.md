@@ -1,3 +1,8 @@
+## BillingAddressFields, BillingAddressDrawer, BillingAddressNotice, BillingAddresses, OwnTaxFields, CoreTerms (MUT-2420, ADR-785)
+- `src/hosted/components/`: `BillingAddressFields` (country first, what it brings, the address; New profile, signup and the drawer), `BillingAddressDrawer` (`?billingAddress=<id>`), `BillingAddressNotice` (Home), `BillingAddressRow` / `BillingAddresses` (Billing, Business details), `OwnTaxFields` (No tax / Add tax, name, rate, prices include it).
+- `src/hosted/i18n/CoreTerms.tsx`: the words of a business outside Israel (`i18n/core/{en,ar,he}.json`) over the usual ones. Add a word there, never a country check in a component.
+- `data/jurisdiction.ts`: `offers(profile, capability)` decides whether a screen that only some countries have is shown. `data/ownTax.ts`: rates and totals per rate.
+
 ## ConsentBoxes, EmailFirstSignIn (MUT-2319, ADR-724)
 `src/hosted/components/ConsentBoxes.tsx`: `ConsentBoxes({ termsVersion, terms, marketing, onTerms, onMarketing, termsMissing, disabled, termsRef })`, the sign-up screen's required terms box (Terms of service and Privacy policy linked to the exact version, `TermsEnglishNote` in Hebrew) and optional marketing box (never pre-ticked); used by `EmailLinkForm` (`consentBoxes`) on `/signup` and `/join/$code`. `src/hosted/pages/auth/EmailFirstSignIn.tsx`: the email-first sign-in card (option C), a presentational body `SignInForm` drives; `SignInCodeStep` takes `otherWayLabel` and `autoSubmit` for it. Tests: `SignupConsent.test.tsx`, `EmailFirstSignIn.test.tsx`.
 

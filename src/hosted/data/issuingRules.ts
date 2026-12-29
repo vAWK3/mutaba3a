@@ -28,8 +28,8 @@ export const foreignCurrenciesOf = (rules: IssuingRules | undefined | null): rea
 /** Whether the pack offers 0% export as a VAT treatment (the gate is on). */
 export const offersExport = (rules: IssuingRules | undefined | null): boolean => rules?.rules?.vatTreatments.some((v) => v.value === 'ZERO_RATED_EXPORT') ?? false;
 
-/** An entry in this currency may be issued: the profile's base currency, or one the pack lists. */
-export const issuableCurrency = (currency: string, rules: IssuingRules | undefined | null): boolean => currency === 'ILS' || foreignCurrenciesOf(rules).includes(currency);
+/** An entry in this currency may be issued: the rules' base currency, or one they list. */
+export const issuableCurrency = (currency: string, rules: IssuingRules | undefined | null): boolean => currency === (rules?.rules?.currency.base ?? 'ILS') || foreignCurrenciesOf(rules).includes(currency) || (rules?.rules?.currency.issuing ?? []).includes(currency);
 
 /** The country of the issuer: a client elsewhere is "abroad". */
 export const homeCountryOf = (rules: IssuingRules | undefined | null): string => rules?.country ?? 'IL';

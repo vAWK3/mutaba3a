@@ -84867,7 +84867,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED, details.reason COUNTRY_INVALID, details.field */
+                /** @description VALIDATION_FAILED, details.reason COUNTRY_INVALID | JURISDICTION_NOT_LIVE (a country with no rules of its own, while core issuing is off), details.field */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -96148,6 +96148,11 @@ export interface components {
             reviewer?: {
                 open: number;
             };
+            countryLayers?: {
+                country: string;
+                currency: string;
+                capabilities: ("STATUTORY_VAT" | "CLEARANCE" | "VAT_PERIODS" | "VAT_DETAILED_REPORT" | "STATUTORY_FILE" | "REGISTRATION_NUMBERS" | "WITHHOLDING" | "BANK_LIST" | "PAYROLL" | "ACCOUNTING_EXPORT" | "TAX_FORM_LINES" | "COLLECTIONS")[];
+            }[];
             /** @description MUT-2449: which of `profiles` is You, the person: the built-in Personal profile. Another profile typed PERSONAL is not. Present only with `personal_you` in features. */
             you?: {
                 /** Format: uuid */
@@ -96266,6 +96271,12 @@ export interface components {
             };
             accountantOffice?: boolean;
             taxIdentityState?: components["schemas"]["TaxIdentityState"];
+            jurisdiction?: {
+                country: string | null;
+                confirmed: boolean;
+                confirmBy: string | null;
+                capabilities: ("STATUTORY_VAT" | "CLEARANCE" | "VAT_PERIODS" | "VAT_DETAILED_REPORT" | "STATUTORY_FILE" | "REGISTRATION_NUMBERS" | "WITHHOLDING" | "BANK_LIST" | "PAYROLL" | "ACCOUNTING_EXPORT" | "TAX_FORM_LINES" | "COLLECTIONS")[];
+            };
             billing?: {
                 /** @enum {string} */
                 state: "ACTIVE" | "GRACE" | "READ_ONLY" | "LOCKED";
@@ -96277,6 +96288,7 @@ export interface components {
                 until: string | null;
                 paused?: boolean;
                 planLimit?: boolean;
+                detailsDue?: boolean;
             } | null;
         };
         /** @enum {string} */
@@ -107825,6 +107837,7 @@ export interface components {
                 businessType: components["schemas"]["BusinessType"];
                 incomeTaxTrack?: components["schemas"]["IncomeTaxTrack"];
             };
+            billingDetails?: components["schemas"]["SaveBillingDetailsRequest"];
             customersPayByTransfer?: boolean | null;
             transferAccount?: {
                 /** @description BANK only (BANK_CODE_ONLY_FOR_BANK): the 1 to 3 digit Israeli bank code (BANK_CODE_INVALID). Empty is none. */
@@ -107854,6 +107867,19 @@ export interface components {
         };
         /** @enum {string} */
         IncomeTaxTrack: "REGULAR" | "SMALL_BUSINESS" | "COMPANY";
+        SaveBillingDetailsRequest: {
+            legalName: string;
+            line1: string;
+            city: string;
+            postalCode?: string | null;
+            /**
+             * @description ISO 3166-1 alpha-2
+             * @example GB
+             */
+            country: string;
+            /** @description Kept as typed; no country’s format is checked */
+            taxNumber?: string | null;
+        };
         UpdateProfileResponse: {
             profile: components["schemas"]["HostedProfile"];
             typeChange: {
@@ -114110,6 +114136,7 @@ export interface components {
             until: string | null;
             paused: boolean;
             planLimit?: boolean;
+            detailsDue?: boolean;
         };
         SiteAcquisition: {
             /** @enum {string} */
@@ -117815,19 +117842,6 @@ export interface components {
             /** @description True from the first issued document: the country no longer changes */
             countryLocked: boolean;
             version: number;
-        };
-        SaveBillingDetailsRequest: {
-            legalName: string;
-            line1: string;
-            city: string;
-            postalCode?: string | null;
-            /**
-             * @description ISO 3166-1 alpha-2
-             * @example GB
-             */
-            country: string;
-            /** @description Kept as typed; no country’s format is checked */
-            taxNumber?: string | null;
         };
         /** @description The business profile as one record: Business details, the issuer details’ contacts and letterhead, the images, and the brand. MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
         BusinessBrand: {

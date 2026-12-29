@@ -1,3 +1,14 @@
+## 2026-12-29 - The portal's screens for a business outside Israel, switched off (MUT-2420)
+- Why: core issuing (MUT-2419) had no screens, and the portal showed Israel's screens to every business (ADR-785).
+- Changed, with `CORE_INVOICING` on: adding a business asks for its billing address first (New profile and signup), with no country chosen beforehand. Invoicing setup asks for no country or business type, and takes the business's own tax name and rate. A line may change the rate; the totals show one row per rate.
+- An owner of an existing business is asked on Home to confirm its billing address. With `BILLING_DETAILS_DUE` set, the business is read-only from that day until confirmed (402 `BILLING_DETAILS`); reads and exports stay open.
+- `/v1/me` tells each business's `jurisdiction` (country, confirmed, confirmBy, capabilities), and `countryLayers`. Screens ask for a capability, never a country: allocation numbers, VAT periods and reports, withholding, payroll, Collections, the bank list and cheques show only where the country brings them.
+- Outside Israel: Invoice, not Tax invoice (`i18n/core/*`); the bank's name is typed; documents open in the business's own currency. A first save of the invoicing details takes the rules' default language.
+- Billing lists each business's billing address.
+- API 1.657.0-mut2420, no migration. Flags `CORE_INVOICING`, `BILLING_DETAILS_DUE`, both unset. Analytics 2.305.0.
+- Not here: the phone (MUT-907), pounds sterling (currencies stay USD, EUR, ILS, JOD), a UK sort code field. The Arabic and Hebrew are drafts until Basel approves them.
+- Files: server/src/{billing-details,billing,jurisdictions,routes}/, src/hosted/{components,data,i18n,pages}/, qa/specs/portal-selfservice/outside-israel.spec.ts.
+
 ## 2026-12-29 - The all-at-once Tel Aviv move is marked not to be run (MUT-2739)
 - Why: Basel decided only Israeli businesses move to Tel Aviv; the runbook in server/DEPLOYMENT.md §6i moves everyone.
 - Changed: docs only. A notice on §6i and on before-release.md's move section; ADR-808 amends ADR-433 option A. No script changed.

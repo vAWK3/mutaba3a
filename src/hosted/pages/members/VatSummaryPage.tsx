@@ -22,6 +22,7 @@ import { destinationPath } from '../../shell/destinations';
 import { PageHeader } from '../views/shared';
 import { useFirmTabs } from './firmTabs';
 import { hasNextWindow, lastCompleteWindow, stepWindow, windowOfPeriod, type VatWindow } from './vatSummaryRules';
+import { offers } from '../../data/jurisdiction';
 
 type VatRow = Schemas['VatSummaryRow'];
 
@@ -32,7 +33,7 @@ type VatRow = Schemas['VatSummaryRow'];
  * below, by side; an expense or a bill opens its own drawer. Titled for the accountant: never a return, a filing or "final".
  */
 export function VatSummaryPage({ profile }: { profile: HostedProfile }) {
-  if (!maySeeTeamPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
+  if (!maySeeTeamPage(profile) || !offers(profile, 'VAT_PERIODS')) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
   return <VatSummaryBody profile={profile} />;
 }
 

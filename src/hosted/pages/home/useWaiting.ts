@@ -22,6 +22,7 @@ import { useBooksCheckCount, useBooksCheckEnabled } from '../../data/booksCheckQ
 import { monthNotClosed } from '../../../lib/homeRules';
 import { usePendingExpenses } from '../../data/approvalQueries';
 import { mayApproveExpenses } from '../../data/roleAccess';
+import { offers } from '../../data/jurisdiction';
 
 /**
  * Everything that waits on Home, read once for both pages (MUT-2145): today's Waiting lane (personal profiles,
@@ -46,9 +47,9 @@ export function useWaiting(profile: HostedProfile, availability: ReceiptsAvailab
   const elsewhereInbox = useInboxWhileElsewhere(profile);
   const invoicesToReview = !reviewOn && elsewhereInbox.availability === 'on' ? (elsewhereInbox.toReview ?? 0) : 0;
   // MUT-783: the client's VAT period; nothing while the switch is off.
-  const vat = useCurrentVatPeriod(profile.id, true).data ?? null;
+  const vat = useCurrentVatPeriod(profile.id, offers(profile, 'VAT_PERIODS')).data ?? null;
   // MUT-604 (MUT-601): the owner's period card and rhythm question, where the server has reminders on for a Business profile.
-  const status = usePeriodStatus(profile.id, profile.type === 'BUSINESS' && profile.owned === true).data ?? null;
+  const status = usePeriodStatus(profile.id, profile.type === 'BUSINESS' && profile.owned === true && offers(profile, 'VAT_PERIODS')).data ?? null;
   const periodCard = periodCardOf(status, todayInZone(profile.timezone), new Date(), language);
   const rhythmAsk = rhythmAskDue(status);
   // The period card is the VAT group grown: one or the other, never both.

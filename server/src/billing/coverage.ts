@@ -189,5 +189,6 @@ export function serializeEntitlement(entitlement: Entitlement) {
     paused: entitlement.paused === true,
     // MUT-731: read-only for the plan's business count (the person picks the active one); absent otherwise (additive).
     ...(entitlement.planLimit ? { planLimit: true } : {}),
+    ...(entitlement.detailsDue ? { detailsDue: true } : {}),
   };
 }

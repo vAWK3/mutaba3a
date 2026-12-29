@@ -13,7 +13,7 @@ import { accountantHarness, businessOf, json, person, read } from './helpers/acc
 const UK = { legalName: 'Olive Ltd', line1: '1 High St', city: 'Leeds', postalCode: 'LS1 1AA', country: 'GB', taxNumber: 'GB 12' };
 
 async function setup() {
-  const h = accountantHarness({ clientIdentity: { vault: profileIdVault('profile-pii-test-key-with-at-least-32-characters', PEPPER) }, accountingExport: true });
+  const h = accountantHarness({ invoicingJurisdictions: ['IL', 'CORE'], clientIdentity: { vault: profileIdVault('profile-pii-test-key-with-at-least-32-characters', PEPPER) }, accountingExport: true });
   const owner = await person(h);
   const [uk, before] = [await businessOf(h, owner), await businessOf(h, owner)];
   expect((await h.app.request(`/v1/profiles/${uk}/billing-details`, json(UK, owner.auth, 'PUT'))).status).toBe(200);
@@ -25,7 +25,7 @@ describe('the rules follow the confirmed billing country', () => {
     const { h, owner, uk, before } = await setup();
     const core = await rulesOf(h.store, uk);
     expect({ country: core.country, statutory: core.vat.statutory, filed: core.vat.periods.filed, offers: core.offers, clearance: core.clearance, file: core.statutoryFile }).toEqual({
-      country: 'GB', statutory: false, filed: false, offers: { payroll: false, accountingExport: false, taxFormLines: false }, clearance: undefined, file: undefined,
+      country: 'GB', statutory: false, filed: false, offers: { payroll: false, accountingExport: false, withholding: false, bankList: false, taxFormLines: false }, clearance: undefined, file: undefined,
     });
     expect((await rulesOf(h.store, before)).country).toBe('IL');
     expect((await h.app.request(`/v1/profiles/${before}/billing-details`, json({ ...UK, country: 'IL', taxNumber: null }, owner.auth, 'PUT'))).status).toBe(200);

@@ -1,4 +1,5 @@
 import { ApiError, apiErrorReason, type BusinessType, type HostedProfile, type IncomeTaxTrack, type ProfileActivity, type Me, type TaxIdentity, type UpdateTaxIdentityRequest } from '../api/client';
+import { offers } from './jurisdiction';
 import { isBusinessProfile } from './profileKind';
 
 /**
@@ -195,7 +196,8 @@ export const detailsOpenable = (me: Me, profile: HostedProfile | null | undefine
 
 /** The Home prompt (MUT-1409 AC 3): an owned business profile on a server with the flag, still MISSING. Later and Dismiss set LATER, which ends it. */
 export function typePromptDue(me: Me, profile: HostedProfile | null | undefined): boolean {
-  return taxIdentityApplies(me, profile) && profile !== null && profile !== undefined && taxIdentityStateOf(profile) === 'MISSING';
+  // MUT-2420: a business type is Israel's question; a country without one is never asked.
+  return offers(profile, 'REGISTRATION_NUMBERS') && taxIdentityApplies(me, profile) && profile !== null && profile !== undefined && taxIdentityStateOf(profile) === 'MISSING';
 }
 
 /** The dealer type the invoicing setup keeps for a business type: a partnership issues and files as a licensed dealer (the server's `dealerTypeOf`). */

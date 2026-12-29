@@ -41,6 +41,9 @@ import { customersPayByTransferOf, hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
 import { clientBooksOf, withWriteLevel } from '../accountants/grants.js';
 import { payrollClientsOf } from '../payroll/access.js';
+import { detailsDeadlineOf, withDetailsDeadline } from '../billing-details/deadline.js';
+import { countryLayers, jurisdictionViewOf } from '../billing-details/view.js';
+import { CORE_LIVE } from '../issuing/jurisdictions.js';
 import type { HoursDesk } from '../payroll/hours/desk.js';
 import { officeViewOf } from '../accountants/office.js';
 import { receiptAiViewFor } from '../receipts/ai/view.js';
@@ -370,6 +373,8 @@ export async function buildMe(
   moneyInOn = false,
   /** MUT-2575 (PAYROLL_HOURS): `payroll_hours` in features for whoever opens a client's payroll, and the bell's months. Null = off. */
   hoursDesk: HoursDesk | null = null,
+  /** MUT-2420 (CORE_INVOICING, ADR-785): `core_invoicing` in features, and each business's `jurisdiction`. */
+  coreInvoicingOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -423,13 +428,19 @@ export async function buildMe(
     loaded.map(({ organization, membership }) => ({ organization, membershipRole: membership.role })),
     planAt,
   );
+  // MUT-2420 (ADR-785): what each business's rules offer, in one read.
+  const businessIds = loaded.filter(({ organization }) => isBusinessProfile(organization)).map(({ organization }) => organization.id);
+  const rulesFacts = coreInvoicingOn ? await store.issuing.rulesFactsOf(businessIds) : null;
+  // MUT-2420: read-only past the date for confirming the billing details, as the door has it.
+  const shown = entitlements && billingGate ? await withDetailsDeadline(store, entitlements, planAt) : entitlements;
   const profiles = loaded.map(({ organization: row, membership }) => {
     const organization = teamOrganizations.get(row.id) ?? row;
-    const entitlement = entitlements?.get(organization.id);
+    const entitlement = shown?.get(organization.id);
     const coverage = organization.ownerUserId ? coverageByCreator.get(organization.ownerUserId) : null;
     return {
       ...withOwedVatDefault(hosted.get(organization.id)!, owedVatDefaults.get(organization.id)),
       matters: matters.get(organization.id) ?? null,
+      ...(rulesFacts && isBusinessProfile(organization) ? { jurisdiction: jurisdictionViewOf(rulesFacts.get(organization.id), organization.memberSyncAt === null ? detailsDeadlineOf(store.billingDetails.due, entitlements?.get(organization.id)) : null) } : {}),
       billing: entitlement ? serializeEntitlement(entitlement) : null,
       ...(taxStates && isBusinessProfile(organization) ? { taxIdentityState: taxIdentityStateOf(taxStates.get(organization.id)) } : {}),
       ...(businessDetailsOn ? { customersPayByTransfer: customersPayByTransferOf(organization) } : {}),
@@ -593,6 +604,7 @@ export async function buildMe(
   // MUT-2456 (epic MUT-2446, ADR-750): goals, for everyone at once.
   if (yourYearOn && !features.includes('your_year')) features.push('your_year');
   if (moneyInOn && !features.includes('money_in')) features.push('money_in');
+  if (coreInvoicingOn && !features.includes('core_invoicing')) features.push('core_invoicing');
   if (savingsGoalsOn && !features.includes('savings_goals')) features.push('savings_goals');
   // MUT-2452 (epic MUT-2445, ADR-750): Pay yourself, for everyone at once.
   if (ownWithdrawalsOn && !features.includes('own_withdrawals')) features.push('own_withdrawals');
@@ -693,6 +705,7 @@ export async function buildMe(
     ...(invitations ? { invitations } : {}),
     // MUT-2449: which of `profiles` is the person; other profiles typed PERSONAL are not. Never in a delegated Me.
     ...(you ? { you: { profileId: you.organization.id } } : {}),
+    ...(coreInvoicingOn ? { countryLayers: countryLayers() } : {}),
   };
 }
 
@@ -702,7 +715,7 @@ export async function buildMe(
  * `billingAt` is the caller's own: GET /v1/me reads it only on a billing server.
  */
 const buildMeBase = (c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) =>
-  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'), c.get('issueFirst'), c.get('documentFlow'), c.get('deliveryNotes'), c.get('linkedPapers'), c.get('categorySetup'), c.get('savedItems'), c.get('customerReminders'), c.get('quoteAccept'), c.get('businessPapers'), c.get('repeatDocuments'), c.get('contactImport'), c.get('listExport'), c.get('howToPay'), c.get('pageLayout'), c.get('withholdingTax'), c.get('collections'), c.get('oneProfile'), c.get('now')(), c.get('generalLedger'), c.get('agentReviews'), c.get('documentInquiries'), c.get('budget'), c.get('personalYou'), c.get('savingsGoals'), c.get('ownWithdrawals'), c.get('portalNav'), c.get('phoneNav'), c.get('approvalNoticesOn'), { ...clientNotices((name) => c.req.header(name)), clientRequests: c.get('clientRequests') ?? null }, c.get('yourYear'), c.get('moneyIn'), c.get('payrollHoursDesk'));
+  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'), c.get('issueFirst'), c.get('documentFlow'), c.get('deliveryNotes'), c.get('linkedPapers'), c.get('categorySetup'), c.get('savedItems'), c.get('customerReminders'), c.get('quoteAccept'), c.get('businessPapers'), c.get('repeatDocuments'), c.get('contactImport'), c.get('listExport'), c.get('howToPay'), c.get('pageLayout'), c.get('withholdingTax'), c.get('collections'), c.get('oneProfile'), c.get('now')(), c.get('generalLedger'), c.get('agentReviews'), c.get('documentInquiries'), c.get('budget'), c.get('personalYou'), c.get('savingsGoals'), c.get('ownWithdrawals'), c.get('portalNav'), c.get('phoneNav'), c.get('approvalNoticesOn'), { ...clientNotices((name) => c.req.header(name)), clientRequests: c.get('clientRequests') ?? null }, c.get('yourYear'), c.get('moneyIn'), c.get('payrollHoursDesk'), c.get('invoicingJurisdictions').includes(CORE_LIVE));
 
 /**
  * BAR-77 (ADR-720, ADR-721): for a person with a Barmajiyat link, `identity` says how many Barmajiyat passkeys they hold

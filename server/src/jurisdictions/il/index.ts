@@ -63,7 +63,7 @@ export const IL_PACK: JurisdictionPack = {
     ],
     periods: { filed: true, defaultKind: defaultVatPeriodKind, latestEnded: latestEndedVatPeriod, fromKey: vatPeriodFromKey, dueDate: vatFilingDueDate },
   },
-  offers: { payroll: true, accountingExport: true, taxFormLines: true },
+  offers: { payroll: true, accountingExport: true, withholding: true, bankList: true, taxFormLines: true },
   retention: { years: IL_RETENTION_YEARS },
   datedTables: [
     { name: 'vat.standardRate', starts: ISRAEL_STANDARD_VAT_RATES.map((step) => step.from) },

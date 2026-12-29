@@ -1,0 +1,211 @@
+{
+  "hosted": {
+    "priceList": {
+      "vat": "מס",
+      "vatStandard": "מס",
+      "vatExempt": "ללא מס"
+    },
+    "writeOff": {
+      "taxInvoiceIssued": "הופקה חשבונית {number}"
+    },
+    "client": {
+      "documents": {
+        "choices": {
+          "TAX_INVOICE_FIRST": "קודם חשבונית"
+        },
+        "due": {
+          "TAX_INVOICE_FIRST": "חשבונית כשמתחייב סכום, ואחר כך קבלה לכל תשלום.",
+          "ON_PAYMENT": "קבלה לכל תשלום, כולל תשלומים חלקיים."
+        }
+      },
+      "documentsTab": {
+        "settlement": {
+          "CANCELLED": "בוטל בהודעת זיכוי"
+        }
+      },
+      "business": {
+        "taxId": "מספר מס",
+        "idOrVat": "מספר מס"
+      }
+    },
+    "expenses": {
+      "vat": {
+        "row": "מס",
+        "none": "לא נרשם מס",
+        "summary": "מס {rate}%",
+        "noVat": "ללא מס",
+        "vat": "מס",
+        "remove": "הסרת מס",
+        "errors": {
+          "rateRequired": "הזינו את שיעור המס"
+        }
+      },
+      "move": {
+        "field": {
+          "vat": "מס"
+        }
+      }
+    },
+    "income": {
+      "vatIncluded": "כולל מס",
+      "vatPreview": "{net} לפני מס · מס {vat} · סה״כ {total}"
+    },
+    "nextStep": {
+      "taxInvoiceWaits": "החשבונית ממתינה ב«להפקה»"
+    },
+    "settleClient": {
+      "taxHeading": "עם חשבונית"
+    },
+    "profiles": {
+      "owedVatBefore": "לפני מס",
+      "owedVatIncluded": "כולל מס"
+    },
+    "booksCheck": {
+      "g": {
+        "writtenoff": "נמחק ויש חשבונית"
+      },
+      "cause": {
+        "R14": "חשבונית {number}"
+      }
+    },
+    "receipts": {
+      "kind": {
+        "TAX_INVOICE": "חשבונית",
+        "CREDIT_NOTE": "הודעת זיכוי"
+      },
+      "review": {
+        "vatRead": "המסמך מציג מס בסך {amount}"
+      }
+    },
+    "correct": {
+      "errors": {
+        "hasDocument": "הופקה קבלה לתשלום הזה, ולכן לא ניתן להפוך אותו. יש להפיק קודם הודעת זיכוי."
+      }
+    },
+    "invoicing": {
+      "entrySub": "הגדרת הפקה של חשבוניות וקבלות",
+      "intro": {
+        "whatBody": "הצעות מחיר, חשבוניות, קבלות והודעות זיכוי.",
+        "finalBody": "לא ניתן לבצע עריכה או מחיקה במסמך שהופק. חשבונית מתוקנת על ידי הפקת הודעת זיכוי."
+      },
+      "defaults": {
+        "pricesIncludeVat": "המחירים כוללים מס"
+      },
+      "design": {
+        "sample": {
+          "inv": "חשבונית"
+        }
+      },
+      "docTypes": {
+        "TAX_INVOICE": "חשבונית",
+        "CREDIT_NOTE": "הודעת זיכוי"
+      },
+      "details": {
+        "vatId": "מספר מס"
+      },
+      "progress": "הושלמו {done} מתוך 4",
+      "stepOf": "שלב {n} מתוך 4"
+    },
+    "issue": {
+      "types": {
+        "TAX_INVOICE": "חשבונית",
+        "CREDIT_NOTE": "הודעת זיכוי"
+      },
+      "pricesIncludeVat": "המחירים כוללים מס",
+      "linePriceIncludesVat": "המחיר הזה כולל מס",
+      "lineExempt": "שורה ללא מס",
+      "net": "סה״כ לפני מס",
+      "vat": "מס {rate}%",
+      "final": "מסמך שהופק אינו ניתן לעריכה; מתקנים אותו בהודעת זיכוי.",
+      "refusals": {
+        "EXCEEDS_OUTSTANDING": "הקבלה גבוהה מהסכום שעדיין נותר לתשלום בחשבונית.",
+        "RECEIPT_ALREADY_DOCUMENTED": "חשבונית כבר מכסה את הקבלה הזו.",
+        "DATE_BEFORE_ORIGINAL": "הודעת זיכוי לא יכולה להיות מתוארכת לפני החשבונית שלה.",
+        "RECEIPT_PAYS_INVOICE": "הקבלה הזו כבר משלמת חשבונית.",
+        "VAT_ID": "בדקו את מספר המס."
+      },
+      "creditNote": "הפקת הודעת זיכוי",
+      "offer": {
+        "TAX_INVOICE": "הפקת חשבונית"
+      },
+      "ask": {
+        "hint": {
+          "TAX_INVOICE_FIRST": "חשבונית כשיש סכום לגבייה, ואחריה קבלה לכל תשלום.",
+          "ON_PAYMENT": "קבלה לכל תשלום."
+        }
+      },
+      "state": {
+        "CANCELLED_BY_CREDIT_NOTE": "בוטל בהודעת זיכוי",
+        "CREDIT_NOTE": "הודעת זיכוי"
+      },
+      "history": {
+        "ev": {
+          "credited": "הודעת זיכוי {number} · {amount}"
+        }
+      }
+    },
+    "documentsDue": {
+      "kinds": {
+        "TAX_INVOICE": "חשבונית"
+      },
+      "creditNoteFirst": "לרשומה הזו יש חשבונית. הפיקו קודם הודעת זיכוי, ואז סמנו אותה כלא להפקה."
+    },
+    "ledger": {
+      "due": {
+        "TAX_INVOICE": "חשבונית ממתינה"
+      }
+    },
+    "bills": {
+      "detail": {
+        "vat": "מס"
+      }
+    },
+    "conv": {
+      "files": {
+        "kind": {
+          "invoice": "חשבונית",
+          "credit_note": "הודעת זיכוי"
+        }
+      }
+    },
+    "invoices": {
+      "columns": {
+        "vat": "מס"
+      },
+      "docType": {
+        "TAX_INVOICE": "חשבונית",
+        "CREDIT_NOTE": "הודעת זיכוי"
+      },
+      "daily": {
+        "rate": "מס {rate}%"
+      },
+      "review": {
+        "net": "לפני מס",
+        "vat": "מס",
+        "rate": "שיעור מס (%)"
+      },
+      "refusal": {
+        "AMOUNTS_DONT_ADD_UP": "הסכום לפני מס ועוד המס חייב להיות שווה לסה״כ.",
+        "RATE_UNCONFIRMED": "יש לאשר את שיעור המס.",
+        "MIXED_VAT_RATES": "אשרו כל שיעור מס כסיכום נפרד."
+      }
+    },
+    "notifications": {
+      "money": {
+        "credit": {
+          "full": "הודעת זיכוי מ־{party}: {amount}",
+          "amount": "הודעת זיכוי: {amount}"
+        }
+      }
+    },
+    "review": {
+      "kind": {
+        "TAX_INVOICE": "חשבונית",
+        "CREDIT_NOTE": "הודעת זיכוי"
+      }
+    },
+    "vendorPage": {
+      "taxId": "מספר מס"
+    }
+  }
+}

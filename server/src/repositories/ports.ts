@@ -28,7 +28,7 @@ import type { BooksCheckWindow } from '../books-check/window.js';
 import type { AccountingExportRepository } from '../accounting-export/records.js';
 import type { BackgroundJobRepository } from '../background/records.js';
 import type { GeneralLedgerRepository } from '../general-ledger/records.js';
-import type { BillingDetailsRepository } from '../billing-details/records.js';
+import type { BillingDetailsInput, BillingDetailsRepository } from '../billing-details/records.js';
 import type { TaxIdentityRepository } from '../tax-identity/records.js';
 import type { CaseEvidenceRepository, CollectionCaseRepository, CollectionPolicyRepository, CollectionSequenceRepository, CollectionStage } from '../collections/records.js';
 import type { ClientRecordRepository } from '../client-records/records.js';
@@ -305,6 +305,8 @@ export interface CreateOwnedOrganizationInput {
   customersPayByTransfer?: boolean | null;
   /** MUT-1606 (ADR-488): the printed receiving account, created with the profile in its own transaction (checked by the route). */
   transferAccount?: Omit<CreatePaymentAccountInput, 'organizationId'> | null;
+  /** MUT-2420 (ADR-785): the business's billing details, confirmed as it is made, in its own transaction; BUSINESS only. */
+  billingDetails?: BillingDetailsInput | null;
   at: Date;
 }
 

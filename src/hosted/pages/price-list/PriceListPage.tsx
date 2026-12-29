@@ -15,6 +15,7 @@ import { useSavedItemMutations, useSavedItems } from '../../data/savedItemQuerie
 import { formatDecimal } from '../../format/DecimalAmount';
 import { useBusinessBack } from '../../shell/nav/useBusinessBack';
 import { PageHeader, useBackTo } from '../views/shared';
+import { offers } from '../../data/jurisdiction';
 import { PriceItemDrawer } from './PriceItemDrawer';
 import './priceList.css';
 
@@ -130,7 +131,7 @@ export function PriceListPage({ profile }: { profile: HostedProfile }) {
           </ul>
         )}
       </div>
-      {editing && <PriceItemDrawer profileId={profile.id} item={editing === 'new' ? null : editing} writable={writable} docLanguage={docLanguage} onClose={() => setEditing(null)} onArchive={archive} />}
+      {editing && <PriceItemDrawer profileId={profile.id} {...(offers(profile, 'STATUTORY_VAT') ? {} : { defaultCurrency: profile.defaultCurrency })} item={editing === 'new' ? null : editing} writable={writable} docLanguage={docLanguage} onClose={() => setEditing(null)} onArchive={archive} />}
     </>
   );
 }

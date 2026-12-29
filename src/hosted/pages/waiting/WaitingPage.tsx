@@ -31,6 +31,7 @@ import { useMoneyQuestions } from '../../data/moneyInQueries';
 import { NextOffer, WaitingFilters, WaitingGroupList, WaitingRow, WaitingStates } from './WaitingParts';
 import { clearOpened, noteOpened, useOffer } from './nextOffer';
 import { OWN_PART, chipsOf, doorOf, filterKeyOf, groupPageOf, groupsOf } from './waitingRules';
+import { offers } from '../../data/jurisdiction';
 
 type Raw = Record<string, unknown>;
 const REVIEW = 'review:';
@@ -187,8 +188,8 @@ function groupHolding(groups: readonly WaitingGroup[] | undefined, id: string): 
 /** The VAT period, or what the accountant asked for: Home's own card, with its own buttons. */
 function PeriodPart({ profile, groups }: { profile: HostedProfile; groups: readonly WaitingGroup[] }) {
   const { language } = useLanguage();
-  const status = usePeriodStatus(profile.id, profile.type === 'BUSINESS' && profile.owned === true);
-  const vat = useCurrentVatPeriod(profile.id, true);
+  const status = usePeriodStatus(profile.id, profile.type === 'BUSINESS' && profile.owned === true && offers(profile, 'VAT_PERIODS'));
+  const vat = useCurrentVatPeriod(profile.id, offers(profile, 'VAT_PERIODS'));
   const card = periodCardOf(status.data ?? null, todayInZone(profile.timezone), new Date(), language);
   if (card && status.data) return <PeriodCard profileId={profile.id} view={card} accountant={status.data.accountant.state} firm={profile.managedInMalafat === true} />;
   if (vat.data && clientVatVisible(vat.data, new Date())) return <VatPeriodGroup profileId={profile.id} period={vat.data} />;

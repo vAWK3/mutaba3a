@@ -41,7 +41,7 @@ export function stepStart(doc: Pick<IssuedDocument, 'id' | 'customerId' | 'curre
   return {
     ...base,
     ...(doc.customerId ? { customerId: doc.customerId } : {}),
-    ...(doc.currency !== 'ILS' ? { currency: doc.currency } : {}),
+    currency: doc.currency,
     ...(step.appliesToDocumentId ? { appliesToDocumentId: step.appliesToDocumentId } : {}),
     ...(step.docType === 'TAX_INVOICE' && step.appliesToDocumentId === doc.id && (doc.docType === 'RECEIPT' || doc.docType === 'PAYMENT_REQUEST') ? { appliesToType: doc.docType === 'RECEIPT' ? ('receipt' as const) : ('transaction_invoice' as const) } : {}),
     ...(step.fromEntry ? { fromEntry: { kind: 'received' as const, id: step.fromEntry.received, ...(step.fromEntry.shareOf ? { shareOf: step.fromEntry.shareOf } : {}) } } : {}),
