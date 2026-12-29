@@ -40,7 +40,8 @@ export function delegatedIssuingStepUp(store: Pick<LedgerStore, 'integrations' |
   return async (c, next) => {
     const auth = c.get('auth');
     if (!c.get('malafatFirmIssuing') || !auth || auth.kind !== 'session' || !auth.via) return next();
-    if (matchedRoutes(c).some((r) => requiredScopeOf(r.handler) === 'issuing:write')) await assertDelegatedStepUp(c, store);
+    // Only the route that answers, the first registered with a scope: `{documentId}/pdf` also matches `preview/pdf` (MUT-2732).
+    if (matchedRoutes(c).map((r) => requiredScopeOf(r.handler)).find(Boolean) === 'issuing:write') await assertDelegatedStepUp(c, store);
     return next();
   };
 }
