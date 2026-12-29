@@ -15,6 +15,13 @@ nobody has confirmed that for Israel.
 
 Each step needs Basel's command.
 
+**No country goes on until both of these are done:**
+
+- MUT-2742 is released: the portal shows VAT on its own line for an upgrade, the yearly switch and a launch offer. Today
+  these show one total, or no VAT amount.
+- In the Stripe sandbox, with the country on, Stripe's own checkout page and its invoice were both seen to show the price,
+  the VAT on its own line, and the total.
+
 1. Barmajiyat Ltd is registered for the tax, and its number is on the invoices Stripe issues. No setting of ours holds
    that number; check it in Stripe.
 2. Publish terms that name the rate. The website goes first, then the server; everyone accepts again.
