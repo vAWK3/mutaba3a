@@ -2,7 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { IssuerDetailsInput } from '../../repositories/ports.js';
 import { PrismaLedgerStore } from '../../repositories/prisma.js';
-import { fillEmptyDrafts, needsDecision, prepareDrafts, readBusinesses, withCountryFor } from '../billing-details.js';
+import { fillEmptyDrafts, needsDecision, parseGiven, prepareDrafts, readBusinesses, withCountries } from '../billing-details.js';
 
 /** MUT-2418 (ADR-785): the by-hand report and drafts. The issuer's Israel is a column default, so it is never a source. */
 const url = process.env.MUTABA3A_TEST_DATABASE_URL;
@@ -69,22 +69,27 @@ if (!url) {
     expect(await row(saved)).toMatchObject({ country: 'EE', legalName: 'Mine' });
   });
 
-  it('a country given by hand goes only to businesses with none stored, unconfirmed and unlocked, and the owner can change it', async () => {
+  it('a country given by hand goes only to listed businesses with none stored, unconfirmed and unlocked, and the owner can change it', async () => {
     const none = await business({ issuer: true });
     const earlier = await business({});
+    const unlisted = await business({});
     const elsewhere = await business({ address: 'JO' });
     const split = await business({ stripe: 'GB', engine: 'JO' });
     const saved = await business({});
     await store.billingDetails.save({ organizationId: saved.id, details: { legalName: 'Mine', addressLine1: 'a', city: 'b', postalCode: null, country: 'EE', taxNumber: null }, expectedVersion: 0, userId: saved.id, at });
-    const mine = async () => (await readBusinesses(db)).filter((r) => [none, earlier, elsewhere, split, saved].some((b) => b.id === r.countries.organizationId));
+    const mine = async () => (await readBusinesses(db)).filter((r) => [none, earlier, unlisted, elsewhere, split, saved].some((b) => b.id === r.countries.organizationId));
     expect(await prepareDrafts(db, (await mine()).filter((r) => r.countries.organizationId === earlier.id), at)).toBe(1);
 
-    const given = withCountryFor(await mine(), 'IL');
-    expect(await prepareDrafts(db, given, at)).toBe(3);
-    expect(await fillEmptyDrafts(db, given, 'IL', at)).toBe(1);
-    expect(await fillEmptyDrafts(db, given, 'IL', at)).toBe(0);
+    const list = parseGiven(JSON.stringify({ [none.id]: 'IL', [earlier.id]: 'PS', [elsewhere.id]: 'IL', [saved.id]: 'IL' }));
+    expect(() => parseGiven(JSON.stringify({ [none.id]: 'Israel' }))).toThrow(/ISO country code/);
+    const given = withCountries(await mine(), list);
+    expect(await prepareDrafts(db, given, at)).toBe(4);
+    expect(await fillEmptyDrafts(db, given, list, at)).toBe(1);
+    expect(await fillEmptyDrafts(db, given, list, at)).toBe(0);
     const row = (b: { id: string }) => store.billingDetails.get(b.id);
-    for (const b of [none, earlier]) expect(await row(b)).toMatchObject({ country: 'IL', confirmedAt: null, countryLockedAt: null });
+    expect(await row(none)).toMatchObject({ country: 'IL', confirmedAt: null, countryLockedAt: null });
+    expect(await row(earlier)).toMatchObject({ country: 'PS', confirmedAt: null, countryLockedAt: null });
+    expect(await row(unlisted)).toMatchObject({ country: null, confirmedAt: null });
     expect(await row(elsewhere)).toMatchObject({ country: 'JO' });
     expect(await row(split)).toMatchObject({ country: null });
     expect(await row(saved)).toMatchObject({ country: 'EE' });

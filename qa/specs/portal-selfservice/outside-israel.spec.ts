@@ -47,8 +47,11 @@ async function put(o: Owner, path: string, data: unknown, profileId?: string): P
   expect(res.status(), `${path} ${await res.text()}`).toBe(200);
 }
 const business = async (o: Owner, name: string) => (await post(o, '/v1/profiles', { name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' })).id;
+/** An amount owed by a client who gets the invoice right away, so it waits in To issue (the default waits for the payment). */
 async function owed(o: Owner, profileId: string, amount: string, currency: string, client: object): Promise<void> {
   const customer = await post(o, '/v1/customers', client, profileId);
+  const res = await o.page.request.patch(`${o.origin}/v1/customers/${customer.id}`, { headers: headersOf(o, profileId), data: { documentsPreference: 'TAX_INVOICE_FIRST' } });
+  expect(res.status(), await res.text()).toBe(200);
   await post(o, '/v1/income', { kind: 'owed', amount, currency, occurredOn: today(), customerId: customer.id, title: 'Website work' }, profileId);
 }
 
@@ -86,7 +89,7 @@ async function addBusiness(page: Page, from: string, b: { country: string; name:
 async function setUpInvoicing(o: Owner, profileId: string, tax: { name: string; rate: string }) {
   const { page } = o;
   await page.goto(`/p/${profileId}/you/invoicing`);
-  const start = page.getByRole('button', { name: /^(Start|Set up)/ });
+  const start = page.getByRole('button', { name: 'Begin setup' });
   await expect(start.or(page.getByLabel(/Legal name/)).first()).toBeVisible();
   if (await start.isVisible()) await start.click();
   await expect(page.getByRole('combobox', { name: /Country/ })).toHaveCount(0);
@@ -169,14 +172,23 @@ test('A business in Estonia invoices in euros with one line at 0%', { tag: '@por
     ee = await addBusiness(page, first, { country: 'EE', name: 'Studio OÜ', street: 'Pikk 1', city: 'Tallinn', currency: 'EUR' });
     await setUpInvoicing(o, ee, { name: 'KM', rate: '24' });
   });
-  await step('Open the invoice and add a second line at 0%', async () => {
-    await owed(o, ee, '124.00', 'EUR', { name: 'Harbour Books', kind: 'BUSINESS' });
-    const drawer = await openIssue(page, ee);
-    await drawer.getByRole('button', { name: /Add (a )?line/ }).click();
+  await step('Start an invoice for a client: one line at 24%, one at 0%', async () => {
+    await post(o, '/v1/customers', { name: 'Harbour Books', kind: 'BUSINESS' }, ee);
+    await page.goto(`/p/${ee}/documents`);
+    await page.getByRole('main').getByRole('button', { name: 'Issue document', exact: true }).first().click();
+    const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+    await drawer.getByLabel('Client', { exact: true }).fill('Harbour');
+    await drawer.getByRole('listbox').getByRole('option', { name: 'Harbour Books', exact: true }).click();
+    const invoice = drawer.getByRole('radio', { name: /^(Invoice|Tax invoice)(,|$)/ });
+    await invoice.check({ force: true });
+    const first = drawer.getByTestId('issue-line-0');
+    await first.getByLabel(/^Description/).fill('Website work');
+    await first.getByLabel(/^Price/).fill('100');
+    await drawer.getByRole('button', { name: 'Add a line' }).click();
     const line = drawer.getByTestId('issue-line-1');
-    await line.getByLabel(/Description|What for/).fill('Export hosting');
-    await line.getByLabel(/^(Price|Unit price)/).fill('50');
-    await line.getByRole('button', { name: /options/i }).click();
+    await line.getByLabel(/^Description/).fill('Export hosting');
+    await line.getByLabel(/^Price/).fill('50');
+    await line.getByRole('button', { name: 'Line options' }).click();
     await line.getByLabel(/^Rate %/).fill('0');
     await expect(drawer.getByTestId('issue-tax-2400')).toContainText(/KM\u2069? 24%/);
     await expect(drawer.getByTestId('issue-tax-0')).toContainText(/KM\u2069? 0%/);
