@@ -27,6 +27,7 @@ import type { BooksCheckWindow } from '../books-check/window.js';
 import type { AccountingExportRepository } from '../accounting-export/records.js';
 import type { BackgroundJobRepository } from '../background/records.js';
 import type { GeneralLedgerRepository } from '../general-ledger/records.js';
+import type { BillingDetailsRepository } from '../billing-details/records.js';
 import type { TaxIdentityRepository } from '../tax-identity/records.js';
 import type { CaseEvidenceRepository, CollectionCaseRepository, CollectionPolicyRepository, CollectionSequenceRepository, CollectionStage } from '../collections/records.js';
 import type { ClientRecordRepository } from '../client-records/records.js';
@@ -4355,6 +4356,8 @@ export interface LedgerStore {
   businessTeams: BusinessTeamRepository;
   /** MUT-2505: the shared business setup's own records. */
   businessSetup: BusinessSetupRepository;
+  /** MUT-2418 (ADR-785): each business's own billing address, whose country is its jurisdiction. */
+  billingDetails: BillingDetailsRepository;
   audit: AuditRepository;
   idempotency: IdempotencyRepository;
   customers: CustomerRepository;

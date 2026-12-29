@@ -314,6 +314,7 @@ model Organization {
   businessTeam          BusinessTeam?
   setupPeopleEditors    SetupPeopleEditor[]
   setupWriteLease       SetupWriteLease?
+  billingDetails        OrganizationBillingDetails?
   ownWithdrawals        OwnWithdrawal[]
   expenseReceipts       ExpenseReceipt[]
   conversions           Conversion[]
@@ -8274,4 +8275,28 @@ model SetupWriteLease {
   until          DateTime
 
   @@map("setup_write_leases")
+}
+
+/// MUT-2418 (ADR-785): a business's own billing address (the sold-to of ADR-786). Its country is the business's
+/// jurisdiction once the owner confirmed it. No row, or `confirmedAt` null, means not confirmed: never read as Israel.
+model OrganizationBillingDetails {
+  organizationId    String       @id @db.Uuid
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  legalName         String?      @db.VarChar(200)
+  addressLine1      String?      @db.VarChar(200)
+  city              String?      @db.VarChar(100)
+  postalCode        String?      @db.VarChar(20)
+  /// ISO 3166-1 alpha-2; null = not known.
+  country           String?      @db.VarChar(2)
+  /// As the owner typed it: no country's digits or length are checked.
+  taxNumber         String?      @db.VarChar(32)
+  confirmedAt       DateTime?
+  confirmedByUserId String?      @db.Uuid
+  /// Set with the first issued document, or on confirming where one exists. From then the country does not change.
+  countryLockedAt   DateTime?
+  version           Int          @default(1)
+  createdAt         DateTime
+  updatedAt         DateTime
+
+  @@map("organization_billing_details")
 }

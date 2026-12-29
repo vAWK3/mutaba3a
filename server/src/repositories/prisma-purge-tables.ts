@@ -218,6 +218,8 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-2505: who manages employees there, and the setup's write lease (also ON DELETE CASCADE).
   'setup_people_editors',
   'setup_write_leases',
+  // MUT-2418: the business's billing address (also ON DELETE CASCADE).
+  'organization_billing_details',
   // MUT-2452: what the deleted business's owners took (also ON DELETE CASCADE).
   'own_withdrawals',
   // MUT-1072: receipts-by-email senders pointing to the deleted profile, whoever's (also ON DELETE CASCADE).
@@ -499,6 +501,8 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'usage_events.actorUserId',
   // MUT-782 (ADR-343): who chose a profile's VAT period, said Done, and reviewed a period; plain ids, no foreign key.
   'vat_period_settings.setByUserId',
+  // MUT-2418: who confirmed the billing details; a plain id.
+  'organization_billing_details.confirmedByUserId',
   'vat_period_records.doneByUserId',
   'vat_period_records.reviewedByUserId',
   // MUT-1135: who confirmed a statement; a plain id, no foreign key.

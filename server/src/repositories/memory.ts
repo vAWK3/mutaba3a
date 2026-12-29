@@ -28,6 +28,8 @@ import type { BudgetLineChangeRecord, BudgetLineRecord, BudgetRecord, BudgetRepo
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import { memoryBusinessTeams } from './memory-business-teams.js';
+import type { BillingDetailsRecord } from '../billing-details/records.js';
+import { lockMemoryBillingCountry, memoryBillingDetails } from './memory-billing-details.js';
 import { emptyBusinessSetupRows, memoryBusinessSetup } from './memory-business-setup.js';
 import type { BusinessTeamRecord, BarmajiyatIdentityRecord, IdentityProof, BarmajiyatIdentityRepository, PendingIdentityLink } from './ports.js';
 import type { StatementScheduleReadRecord, ContactImportRepository } from './ports.js';
@@ -4088,6 +4090,7 @@ export class MemoryLedgerStore implements LedgerStore {
       })),
     };
     this.issuedDocMap.set(id, cloneIssued(document));
+    lockMemoryBillingCountry(this.billingDetailsRows, document.organizationId, at);
     // MUT-2568: it has its invoice now, so the "not for invoice" mark goes.
     if (input.deliveryNoteId) this.noteMarks.delete(input.deliveryNoteId);
     const clearance = clearanceOf(document);
@@ -5532,6 +5535,8 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly businessTeams = memoryBusinessTeams(this.businessTeamRows);
   private readonly businessSetupRows = emptyBusinessSetupRows();
   readonly businessSetup = memoryBusinessSetup(this.businessSetupRows);
+  private readonly billingDetailsRows = new Map<string, BillingDetailsRecord>();
+  readonly billingDetails = memoryBillingDetails(this.billingDetailsRows, (organizationId) => [...this.issuedDocMap.values()].some((d) => d.organizationId === organizationId));
   private readonly identityLinks = new Map<string, BarmajiyatIdentityRecord>();
   readonly barmajiyatIdentities: BarmajiyatIdentityRepository = {
     findByUid: async (uid) => [...this.identityLinks.values()].find((r) => r.uid === uid) ?? null,
@@ -10890,6 +10895,7 @@ export class MemoryLedgerStore implements LedgerStore {
     this.quoteDrafts.dropOrganizations(deleted);
     for (const id of deleted) this.businessTeamRows.delete(id);
     for (const id of deleted) this.businessSetupRows.leases.delete(id);
+    for (const id of deleted) this.billingDetailsRows.delete(id);
     for (const [key, editor] of this.businessSetupRows.editors) if (deleted.has(editor.organizationId)) this.businessSetupRows.editors.delete(key);
     this.repeatSchedules.dropOrganizations(deleted);
     // SET NULL, as in Postgres: a subscription is the payer's, and the payer's own are deleted with their account.

@@ -13736,6 +13736,8 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** Israeli businesses must not change at any step: the pack contract fixtures, golden hashes and uniform-file bytes are the proof. Order: store the jurisdiction with nothing reading it (MUT-2418), build core under the pack contract tests, move each default-pack reader area by area (MUT-911, MUT-2639), switch the clients to capabilities and billing-first creation (MUT-2420, MUT-907), then open core issuing (MUT-2419). The value is owned by the billing engine (ADR-786) and read by the other apps through Barmajiyat's door (BAR-218). The suite-wide standard is BAR-217.
 
+**Built (MUT-2418, 2026-12-29), the first step.** The billing address is one row per business in MTB3A (`organization_billing_details`), not yet the engine's: the engine holds one address per payer, not per organization (MUT-2640 moves it). No row, or no `confirmedAt`, means unconfirmed. The country locks when a confirmed business issues; one with documents from before confirms any country once, and then it is locked. Drafts are written by hand (`npm run billing-details`), so the migration changes no data, and they never read the issuer's country, because `IL` there is a column default.
+
 ## ADR-786: Billing has three roles (sold-to, bill-to, payer), and a jurisdiction table names the payment provider, the seller and the invoice issuer, with Stripe as the default (BAR-216, MUT-2640, epics MUT-2183 and MUT-1748; overrides ADR-288 d1 and d4 and ADR-604 d1 in part; amends ADR-784; records the 2026-12-18 Israeli billing decision), 2026-12-25
 
 **Status:** Accepted (Basel, 2026-12-25; the same answers as ADR-785). Not built.
