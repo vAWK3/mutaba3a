@@ -603,6 +603,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.304.0': '18f6d20ac15724d289065200bc62e29e1783356c7f6ee2cc4de79f67b4550c87',
   // MUT-2706: barmajiyat_bill_opened (portal).
   '2.305.0': 'c266fc0ad1a2dc973aa3ea39fd17ba4558f2ac19b1daf4565b243613e5091d18',
+  // MUT-2634: pack_added and pack_removed (server).
+  '2.306.0': 'a9721c42818d5714fcdf6f5d0cf498329b980ce4acc07507b098a5a7eb9b09f5',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
