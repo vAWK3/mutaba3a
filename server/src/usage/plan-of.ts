@@ -1,4 +1,6 @@
 import { entitlementsFor } from '../billing/coverage.js';
+import { SUITE_CATALOG } from '../billing/engine/catalog.js';
+import { PLAN_LIMIT_KEYS } from '../platform/entitlements/catalog.js';
 import type { OrganizationLineFact, PackedLimit } from '../billing/entitlement.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import type { LimitsTable } from '../billing/plan-limits.js';
@@ -87,13 +89,23 @@ export async function ownLineMeterOf(store: PlanStore & Pick<LedgerStore, 'planL
   if (entitlement?.source !== 'ORGANIZATION') return null;
   const plan = planOfTier(entitlement.tier!);
   const table = await limitsOf(store, now);
-  const limits = Object.hasOwn(table, plan) ? withPacks(table, plan as keyof LimitsTable, line.packs) : table;
+  const limits = Object.hasOwn(table, plan) ? lineTable(table, plan as keyof LimitsTable, line.packs) : table;
   const caps = store.billing.paidHardCaps && PAID_HARD_CAP_PLANS.has(plan) ? { paidHardCaps: true, giftMeter: null, giftAvailable: false } : undefined;
   return { subjectKey: `org:${organization.id}`, plan, limits, ...(caps ? { caps } : {}) };
 }
 
-function withPacks(table: LimitsTable, plan: keyof LimitsTable, packs: OrganizationLineFact['packs']): LimitsTable {
+/** What the catalog's Pro line includes (MUT-2634): more than the person-wide Solo row, which stays as it was. */
+const LINE_GRANTS = SUITE_CATALOG.apps.flatMap((a) => a.lines).find((l) => l.line === 'mtb3a.solo')!.grants;
+
+function lineTable(table: LimitsTable, plan: keyof LimitsTable, packs: OrganizationLineFact['packs']): LimitsTable {
   const row = { ...table[plan] };
+  if (plan === 'solo') {
+    for (const [field, key] of Object.entries(PLAN_LIMIT_KEYS) as [keyof typeof PLAN_LIMIT_KEYS, string][]) {
+      const more = LINE_GRANTS.find((g) => g.key === key)?.limits?.max;
+      // `businesses` is the person's cap, and employees are open either way. An operator's higher number stays.
+      if (more !== undefined && field !== 'businesses' && field !== 'employees') row[field] = Math.max(row[field], more);
+    }
+  }
   for (const [field, more] of Object.entries(packs ?? {})) row[field as PackedLimit] += more;
   return { ...table, [plan]: row };
 }

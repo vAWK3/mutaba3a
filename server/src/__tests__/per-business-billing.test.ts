@@ -1,3 +1,4 @@
+import { PLAN_LIMITS } from '../billing/plans.js';
 import { describe, expect, it } from 'vitest';
 import { harness as engineHarness, CARD } from '../billing/engine/__tests__/harness.js';
 import { organizationLines } from '../billing/engine/lines.js';
@@ -146,7 +147,9 @@ describe('a business with its own line is metered on its own', () => {
       aiReadsPerWeek: base.aiReadsPerWeek + 250,
       members: base.members + 2,
     });
-    expect((await stamp(free)).limits!.solo).toEqual(base);
+    // Pro's own row is the business's alone: the person-wide one is as it was.
+    expect(base).toMatchObject({ documentsPerMonth: 100, scansPerMonth: 200, members: 3, partners: 1 });
+    expect((await stamp(free)).limits!.solo).toEqual(PLAN_LIMITS.solo);
   });
 });
 
@@ -163,13 +166,13 @@ describe('Billing by business, and its pack switches (wireframe A)', () => {
     await buy(h, p, paid);
     expect((await bills(h, p)).items).toMatchObject([
       { profileId: free, plan: 'starter', readOnly: false, packs: [] },
-      { profileId: paid, plan: 'solo', billPage: true, line: { interval: 'month', amountMinor: 3900, totalMinor: 4602 }, packs: [{ pack: 'documents', quantity: 0, priceMinor: 1900, many: false }, { pack: 'receipts', quantity: 0 }, { pack: 'seat', quantity: 0, priceMinor: 1500, many: true }] },
+      { profileId: paid, plan: 'solo', billPage: true, line: { interval: 'month', amountMinor: 3900, totalMinor: 4602 }, staffLimit: 3, meters: [{ meter: 'documents', limit: 100 }, { meter: 'receipts', limit: 200 }, { meter: 'aiReads', limit: 200 }], packs: [{ pack: 'documents', quantity: 0, priceMinor: 1900, many: false }, { pack: 'receipts', quantity: 0 }, { pack: 'seat', quantity: 0, priceMinor: 1500, many: true }] },
     ]);
     expect(await read(await packAt(h, p, paid, 'documents', 'POST', {}, '/preview'))).toMatchObject({ amountMinor: 1900, totalMinor: 2242, currency: 'ILS' });
 
     const on = await read(await packAt(h, p, paid, 'seat', 'PUT', { quantity: 2 }));
     expect(on.packs.find((x: { pack: string }) => x.pack === 'seat')).toMatchObject({ quantity: 2 });
-    expect(on.staffLimit).toBeGreaterThanOrEqual(2);
+    expect(on.staffLimit).toBe(5);
     expect(h.engine.collector.bills.at(-1)!.totalMinor).toBe(3540);
     const off = await read(await packAt(h, p, paid, 'seat', 'DELETE'));
     expect(off.packs.find((x: { pack: string }) => x.pack === 'seat')).toMatchObject({ quantity: 2, endsOn: '2027-01-31' });

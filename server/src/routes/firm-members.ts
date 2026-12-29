@@ -32,7 +32,7 @@ import { newCredential, OWN_PASSWORDS, type NewAccountRules } from '../identity/
 import { BarmajiyatIdTokenSchema, ClientReleaseSchema, CurrencySchema, ErrorEnvelopeSchema, NewPasswordSchema, onePasswordOrIdToken, TermsVersionSchema, UserLocaleSchema } from '../schemas.js';
 import { staleTerms, termsAcceptanceOf } from '../terms-acceptance.js';
 import { isValidTimezone } from '../dates.js';
-import { payerPlanOf } from '../usage/plan-of.js';
+import { ownLineMeterOf, payerPlanOf } from '../usage/plan-of.js';
 import { stockLimitOf } from '../usage/caps.js';
 import { PERSON } from './security.js';
 
@@ -186,8 +186,10 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
 
   /** The plan's staff seats for this firm: its payer's `members` limit (Malafat: Firm's, MUT-1722), or null where no plan row applies. */
   async function seatsOf(organization: Organization, now: Date): Promise<{ cap: number | null; plan: Awaited<ReturnType<typeof payerPlanOf>> }> {
-    const plan = await payerPlanOf(store, organization, now);
-    return { plan, cap: stockLimitOf(plan, 'members', await limitsOf(store, now)) };
+    // MUT-2634: a business with a line of its own has its own seats, the seat add-ons included.
+    const own = await ownLineMeterOf(store, organization, now);
+    const plan = own?.plan ?? (await payerPlanOf(store, organization, now));
+    return { plan, cap: stockLimitOf(plan, 'members', own?.limits ?? (await limitsOf(store, now))) };
   }
 
   /** Both budgets are spent by every attempt, a refused one included. */

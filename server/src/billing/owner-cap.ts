@@ -3,7 +3,7 @@ import { enforcedBusinessCapsOf } from './plans.js';
 import { limitsOf } from './plan-limits-store.js';
 import type { LimitsTable } from './plan-limits.js';
 import { ownedProfilesOf } from '../personal-profile.js';
-import { personPlanOf } from '../usage/plan-of.js';
+import { ownLineMeterOf, personPlanOf } from '../usage/plan-of.js';
 import { stockLimitOf } from '../usage/caps.js';
 import type { UsagePlan } from '../usage/kinds.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
@@ -37,7 +37,11 @@ export async function creatorOwnerCap(store: OwnerCapStore, userId: string, now:
  */
 export async function profileOwnerCap(store: OwnerCapStore, organization: Pick<Organization, 'id'>, creatorUserId: string, now: Date): Promise<{ cap: number | null; plan: UsagePlan }> {
   const malafat = (await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT'))?.status === 'CONNECTED';
-  if (!malafat) return creatorOwnerCap(store, creatorUserId, now);
+  if (!malafat) {
+    const business = store.billing.paidBusinessCaps ? await store.organizations.getById(organization.id) : null;
+    const own = business ? await ownLineMeterOf(store, business, now) : null;
+    return own ? { cap: ownerCapForPlan(own.plan, true, own.limits!), plan: own.plan } : creatorOwnerCap(store, creatorUserId, now);
+  }
   return { cap: ownerCapForPlan('malafat', store.billing.paidBusinessCaps, await limitsOf(store, now)), plan: 'malafat' };
 }
 

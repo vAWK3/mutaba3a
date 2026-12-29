@@ -1,3 +1,7 @@
+## 2026-12-29 - A business's own line gets what 39 includes (MUT-2634)
+- Changed: a business with its own Pro line has 100 documents, 200 receipts, 200 AI reads, 100 email receipts, 1 partner and 3 staff, plus its add-ons; the person-wide Solo row is unchanged. Seat add-ons raise the staff invite limit.
+- Files: server/src/{usage/plan-of,billing/owner-cap,routes/firm-members}.ts.
+
 ## 2026-12-29 - A bill per business in the portal; no trial anywhere (MUT-2630)
 - Why: Basel: one paid plan per business with packs, and no trial.
 - Changed: a new business past the free one is created unpaid and opens its bill page; Billing shows a card per business (plan, total, meters, packs with a charge preview). The one-time Solo trial, the trial step and accountant trial offers are gone; sign-up starts no trial while STARTER_PLAN is on. Running trials and grants still work. `soloTrialOffer` is always false, `POST /v1/billing/solo-trial/offered` always 404 (deprecated). API 1.654.0-mut2630.
