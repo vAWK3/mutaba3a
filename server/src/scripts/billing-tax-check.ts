@@ -9,7 +9,7 @@ import { CURRENT_TERMS, TERMS_LOCALES } from '../legal.js';
 
 /**
  * MUT-2740 (ADR-809): READ-ONLY. What is still missing before a country's tax on our own prices can be switched on
- * (BILLING_TAX_JURISDICTIONS; docs/operations/billing-tax.md): its layer, its rate in Stripe, terms that name it, and
+ * (BILLING_TAX_JURISDICTIONS; docs/operations/billing-tax.md): its layer, its rate in Stripe, terms that say VAT is added, and
  * the subscriptions sold there without it, which the switch does not change.
  *
  *   STRIPE_SECRET_KEY=<rk_test_…> npm run billing:tax-check -- IL
@@ -29,6 +29,9 @@ export interface TaxCheckFacts {
   terms: ReadonlyArray<{ locale: string; text: string }>;
 }
 
+/** Terms 2026-12-30 name no country and no rate, so they hold for every layer. */
+const ADDED_ON_TOP: Readonly<Record<string, string>> = { en: 'Where VAT applies, we add it on top', ar: 'وحيث تنطبق، نضيفها إلى السعر' };
+
 export interface TaxCheckRow {
   /** `ask`: nothing here can tell, a person has to. */
   state: 'ok' | 'missing' | 'ask';
@@ -39,12 +42,12 @@ export interface TaxCheckRow {
 export function taxCheck(layer: BillingTaxLayer, facts: TaxCheckFacts): TaxCheckRow[] {
   const { country, percent, name } = layer;
   const rate = facts.rates.find((r) => isRateOf(layer, r));
-  const silent = facts.terms.filter((t) => !t.text.includes(`${percent}%`)).map((t) => t.locale);
+  const silent = facts.terms.filter((t) => !t.text.includes(ADDED_ON_TOP[t.locale] ?? `${percent}%`)).map((t) => t.locale);
   const without = facts.subscriptions.filter((s) => s.country === country && !(rate && s.taxRateIds.includes(rate.id)));
   const accounts = facts.engineAccounts.filter((c) => c === country).length;
   return [
     rate ? { state: 'ok', what: `Stripe has the ${percent}% ${country} rate (${rate.id})` } : { state: 'missing', what: `Stripe has no ${percent}% ${country} rate: npm run billing:plans makes it` },
-    silent.length === 0 ? { state: 'ok', what: `the terms name ${percent}%` } : { state: 'missing', what: `the terms do not name ${percent}% ${name} (${silent.join(', ')})` },
+    silent.length === 0 ? { state: 'ok', what: 'the terms say VAT is added on top' } : { state: 'missing', what: `the terms do not say VAT is added on top (${silent.join(', ')})` },
     without.length === 0
       ? { state: 'ok', what: `no subscription in ${country} was sold without it` }
       : { state: 'missing', what: `${without.length} subscription(s) in ${country} without it, which the switch does not change: ${without.map((s) => s.id).join(', ')}` },

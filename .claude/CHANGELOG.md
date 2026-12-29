@@ -5,8 +5,9 @@
 - The portal writes "+ VAT" and the VAT line only for a country in `vatRates` (new on `GET /v1/billing`; `vatRate` stays).
 - New: `npm run billing:tax-check -- IL` (read only), `docs/operations/billing-tax.md`.
 - The VAT on customers' own invoices is unchanged.
+- Terms version 2026-12-30 (en, ar; Basel approved the wording 2026-12-30): prices don't include VAT; where it applies it is added on top, on its own line. Everyone accepts again. Website first, then the server.
 - API 1.658.0-mut2740, no migration.
-- Files: server/src/{billing,routes,scripts}/, server/src/{app,config,index,schemas}.ts, server/infrastructure/terraform/, src/hosted/{components,data,pages}/.
+- Files: server/src/{billing,routes,scripts}/, server/src/{app,config,index,schemas}.ts, server/infrastructure/terraform/, src/hosted/{components,data,pages}/, src/content/legal/terms/.
 
 ## 2026-12-29 - The portal's screens for a business outside Israel, switched off (MUT-2420)
 - Why: core issuing (MUT-2419) had no screens, and the portal showed Israel's screens to every business (ADR-785).

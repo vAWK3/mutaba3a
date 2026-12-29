@@ -14090,7 +14090,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **ADR-286 d2, ADR-288 d4, ADR-786 d4 (platform D-31):** 18% is added for an Israeli address only while `IL` is switched on. The percent moves from `billing-countries.json` to the layer.
 - **ADR-290 d1:** "Israel with no rate is not sold" holds only while Israel is on. Off, Israel is sold in ILS with Stripe Tax, like any other country without a layer.
 - **ADR-290 d3:** a move is re-taxed when the old country has a layer or the new one's tax is on, not only across Israel's border.
-- **Terms 2026-12-24** still say 18% is added for Israel. Published terms are not edited; new wording is Basel's.
+- **Terms 2026-12-24** say 18% is added for Israel. Version 2026-12-30 replaces that sentence (wording approved by Basel, 2026-12-30): prices don't include VAT, and where it applies it is added on top, on its own line. It names no country and no rate.
 
 **Decision.**
 1. `billing/jurisdictions/<cc>/` holds a country's tax as data: country, percent, name, how the provider's rate is found. It can become the tax part of a jurisdiction-table row (BAR-219). It has no provider or seller field.

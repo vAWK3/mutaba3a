@@ -11,7 +11,7 @@ const READY: TaxCheckFacts = {
   rates: [RATE],
   subscriptions: [{ id: 'sub_1', country: 'IL', taxRateIds: ['txr_il'] }, { id: 'sub_2', country: 'JO', taxRateIds: [] }],
   engineAccounts: ['IL', 'GB', null],
-  terms: [{ locale: 'en', text: 'VAT (currently 18%)' }, { locale: 'ar', text: '(حاليًا 18%)' }],
+  terms: [{ locale: 'en', text: 'Where VAT applies, we add it on top and show it.' }, { locale: 'ar', text: 'وحيث تنطبق، نضيفها إلى السعر ونُظهرها' }],
 };
 const missing = (facts: Partial<TaxCheckFacts>) => taxCheck(IL, { ...READY, ...facts }).filter((r) => r.state === 'missing').map((r) => r.what);
 
@@ -26,8 +26,8 @@ describe('taxCheck', () => {
   it('no rate in Stripe, or one at another percent', () => {
     expect(missing({ rates: [{ ...RATE, percentage: 17 }], subscriptions: [] })).toEqual([expect.stringMatching(/no 18% IL rate/)]);
   });
-  it('terms that do not name it, by language', () => {
-    expect(missing({ terms: [READY.terms[0]!, { locale: 'ar', text: 'الأسعار' }] })).toEqual([expect.stringMatching(/terms do not name 18% VAT \(ar\)/)]);
+  it('terms that do not say VAT is added, by language', () => {
+    expect(missing({ terms: [READY.terms[0]!, { locale: 'ar', text: 'الأسعار' }] })).toEqual([expect.stringMatching(/terms do not say VAT is added on top \(ar\)/)]);
   });
   it('subscriptions there without it, by id', () => {
     expect(missing({ subscriptions: [{ id: 'sub_9', country: 'IL', taxRateIds: [] }, { id: 'sub_8', country: 'JO', taxRateIds: [] }] })).toEqual([expect.stringMatching(/^1 subscription\(s\) in IL .*sub_9$/)]);
@@ -59,7 +59,7 @@ describe('npm run billing:tax-check', () => {
   it('works for a second country', async () => {
     const { code, lines } = await run(['ZZ']);
     expect(code).toBe(1);
-    expect(lines.filter((l) => l.startsWith('MISSING'))).toEqual([expect.stringMatching(/no 7.5% ZZ rate/), expect.stringMatching(/do not name 7.5% GST/)]);
+    expect(lines.filter((l) => l.startsWith('MISSING'))).toEqual([expect.stringMatching(/no 7.5% ZZ rate/)]);
   });
   it('a country with no layer is missing it, and Stripe is not asked', async () => {
     const { code, lines, seen } = await run(['JO']);
@@ -71,5 +71,8 @@ describe('npm run billing:tax-check', () => {
     expect([code, seen.length]).toEqual([2, 0]);
   });
   it('says when Stripe refuses', async () => expect((await run(['IL'], { status: 403 })).code).toBe(2));
-  it('reads the terms of this checkout, every language', () => expect(currentTerms().map((t) => t.locale)).toEqual(['en', 'ar']));
+  it('the terms of this checkout say it, in every language', () => {
+    expect(currentTerms().map((t) => t.locale)).toEqual(['en', 'ar']);
+    expect(missing({ terms: currentTerms() })).toEqual([]);
+  });
 });

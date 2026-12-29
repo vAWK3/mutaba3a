@@ -15,6 +15,7 @@ export function PlanRow({
   plans,
   value,
   country,
+  vatRate,
   onChange,
   offerNote,
 }: {

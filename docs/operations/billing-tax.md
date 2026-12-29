@@ -24,7 +24,8 @@ Each step needs Basel's command.
 
 1. Barmajiyat Ltd is registered for the tax, and its number is on the invoices Stripe issues. No setting of ours holds
    that number; check it in Stripe.
-2. Publish terms that name the rate. The website goes first, then the server; everyone accepts again.
+2. The published terms say VAT is added on top where it applies. Version 2026-12-30 does, for any country and rate, so
+   switching on needs no new terms.
 3. The rate exists in Stripe: from `mini-crm/`, `npm --prefix server run billing:plans` (dry run, `--live` for a live
    key), then with `--apply`. A server that finds no rate refuses to sell in that country (`PRICES_NOT_SET`).
 4. See what is missing. It only reads:
