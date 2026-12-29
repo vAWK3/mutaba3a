@@ -32,7 +32,8 @@
 
 ## MUT-1851 (2026-12-30): confirming a first answer (ADR-801 d13)
 - `routes-own-document-requests.test.ts`: refusal, code, the same key stores once; declining alike; wrong, dead and expired codes; every refusal passed on and none kept that can be put right; `by` from the session only; other owners, staff and offices; the code in no log or trail. `makhzan/__tests__/client.test.ts`: only a masked address comes through.
-- Not covered: Makhzan's own server with MAKH-99, and a real mailbox.
+- By hand, against Makhzan's dev server with MAKH-99 (9f2395e): `makhzan-dev-server.test.ts`, refusal, wrong code, code, the same key.
+- Not covered: a real mailbox.
 
 ## MUT-1851 (2026-12-29): client answers for named offices (ADR-801 d11)
 - `routes-own-document-requests.test.ts`: two offices with one named, 404 on every route for the other and no call to Makhzan, no push or reminder; nobody named. `config.test.ts`; `terraform/tests/client_answers.tftest.hcl`. By hand: `makhzan-dev-server.test.ts` against Makhzan's dev server (send, repeat, decline).

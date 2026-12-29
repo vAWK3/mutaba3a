@@ -103,7 +103,7 @@ describe.skipIf(!url || !org)('a signature through Makhzan’s own dev server', 
     expect([cancelled.status, (await read(cancelled)).status]).toEqual([200, 'CANCELLED']);
   }, 30_000);
 
-  it('takes a document from the client in MTB3A, once for one key, and a decline (MUT-1851, MAKH-87)', async () => {
+  it('takes a document from the client in MTB3A, once for one key, and a decline, after confirming (MUT-1851, MAKH-87, MAKH-99)', async () => {
     const w = await asked();
     const headers = { ...w.owner.auth, 'x-mutaba3a-profile': w.profileId };
     const ask = async () => read(await w.h.app.request(w.base, json({ documents: [{ documentType: 'id_card' }, { name: 'Lease' }], recipient: { name: 'Rami Owner', email: EMAIL }, language: 'en' }, { ...w.who.auth, ...idem() })));
@@ -122,6 +122,19 @@ describe.skipIf(!url || !org)('a signature through Makhzan’s own dev server', 
     const why = async (res: Response) => [res.status, (await read(res)).error?.details?.reason];
 
     const key = idem();
+    // The first answer to this office: MAKH-99's code comes first, and the refused key then stores it once.
+    const refused = await send(id!.id, [photo, pdfBytes], key);
+    const masked = expect.stringMatching(/^[^@]*•[^@]*@example\.test$/);
+    expect([refused.status, (await read(refused)).error.details]).toEqual([409, { reason: 'CONFIRM_FIRST', ways: ['code'], email: masked }]);
+    const at = `/v1/document-requests/${made.id}/confirmation`;
+    const codeSent = await w.h.app.request(`${at}/code`, json({}, headers));
+    expect([codeSent.status, await read(codeSent)]).toEqual([200, { confirmed: false, email: masked, minutes: 10 }]);
+    const { code } = await read(await fetch(`${url}/dev/code?email=${EMAIL}`));
+    const wrong = await w.h.app.request(at, json({ code: code === '111111' ? '222222' : '111111' }, headers));
+    expect([wrong.status, (await read(wrong)).error.details]).toEqual([422, { reason: 'CODE_WRONG', triesLeft: expect.any(Number) }]);
+    const confirmed = await w.h.app.request(at, json({ code }, headers));
+    expect([confirmed.status, await read(confirmed)]).toEqual([200, { confirmed: true }]);
+
     const sent = await send(id!.id, [photo, pdfBytes], key);
     expect([sent.status, (await read(sent)).id]).toEqual([200, made.id]);
     expect((await send(id!.id, [photo, pdfBytes], key)).headers.get('idempotent-replayed')).toBe('true');
