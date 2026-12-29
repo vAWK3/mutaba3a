@@ -30,8 +30,8 @@ export interface AccountView extends BillingAccount {
   /** Everything charged to the account that isn't paid, over all it pays for. */
   unpaid?: { currency: string; since: Day } & Money;
 }
-/** `failed`: a charge for it is open. `until`: `to` is set. `canStopOn`: the last day it would pay for if its owner stopped today. */
-export interface PaidOrg { orgId: string; from: Day; to?: Day; live: boolean; status: 'paying' | 'until' | 'failed'; canStopOn?: Day }
+/** `failed`: a charge for it is open. `until`: `to` is set. `canKeep`, once it is: the end is the owner's stop, which `keepPaying` takes back. `canStopOn`: the last day it would pay for if its owner stopped today. */
+export interface PaidOrg { orgId: string; from: Day; to?: Day; live: boolean; status: 'paying' | 'until' | 'failed'; canStopOn?: Day; canKeep?: boolean }
 
 /** The accounts a person owns that pay for organizations with a line. While there is one, the person can't be deleted. */
 export interface Holds { accounts: { id: string; paysFor: number }[] }
