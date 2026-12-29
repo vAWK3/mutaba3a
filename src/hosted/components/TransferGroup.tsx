@@ -13,6 +13,8 @@ import { useUpdateProfile } from '../data/profileQueries';
 import {
   EMPTY_TRANSFER_FORM,
   OTHER_BANK,
+  TYPED_BANK,
+  transferFormFor,
   answerOf,
   bankLabel,
   formOfAccount,
@@ -150,7 +152,7 @@ function AccountRow({ account, owner, printed, onEdit, onMark }: { account: Paym
         <span className="hp-you-row-label">
           {bankLabel(account, language)}{' '}
           <bdi dir="ltr" className="hp-account-tail">
-            {full ? `${account.branchCode ?? ''} · ${account.accountNumber}` : `••${account.tail}`}
+            {full ? [account.branchCode, account.accountNumber].filter(Boolean).join(' · ') : `••${account.tail}`}
           </bdi>
         </span>
         {printed && <small className="hp-transfer-mark">{t('hosted.businessDetails.printsMark')}</small>}
@@ -174,7 +176,7 @@ function AccountForm({ profile, account, mode, printed, holderDefault, prefill, 
   const create = useCreatePaymentAccount(profile.id);
   const update = useUpdatePaymentAccount(profile.id);
   const attempt = useAttemptKey();
-  const [form, setForm] = useState<TransferForm>(() => prefill ?? (account && mode === 'edit' ? formOfAccount(account, holderDefault) : { ...EMPTY_TRANSFER_FORM, holder: account?.holderName || holderDefault, ...(account ? { bank: account.bankCode ?? OTHER_BANK, bankName: account.bankName ?? '' } : {}) }));
+  const [form, setForm] = useState<TransferForm>(() => transferFormFor(profile, prefill ?? (account && mode === 'edit' ? formOfAccount(account, holderDefault) : { ...EMPTY_TRANSFER_FORM, holder: account?.holderName || holderDefault, ...(account ? { bank: account.bankCode ?? OTHER_BANK, bankName: account.bankName ?? '' } : {}) })));
   const [tail, setTail] = useState('');
   const [showErrors, setShowErrors] = useState(false);
   const [serverField, setServerField] = useState<TransferFieldError | 'generic' | null>(null);
@@ -182,6 +184,7 @@ function AccountForm({ profile, account, mode, printed, holderDefault, prefill, 
   const printsNew = mode === 'add' && printed === null;
   const otherOnly = mode === 'add' && printed !== null;
   const lastFour = account?.tail;
+  const typed = form.bank === OTHER_BANK || form.bank === TYPED_BANK;
   const oldLine = printed && mode !== 'edit' ? t('hosted.businessDetails.clearsOld', { bank: bankLabel(printed, language, false), tail: printed.tail }) : mode === 'edit' && account ? t('hosted.businessDetails.clearsOld', { bank: bankLabel(account, language, false), tail: account.tail }) : null;
 
   const patch = (changes: Partial<TransferForm>) => {
@@ -198,8 +201,8 @@ function AccountForm({ profile, account, mode, printed, holderDefault, prefill, 
   const save = async () => {
     setServerField(null);
     if (otherOnly) {
-      const code = form.bank && form.bank !== OTHER_BANK ? form.bank : '';
-      if (!form.bank || !/^\d{4}$/.test(tail) || (form.bank === OTHER_BANK && !form.bankName.trim())) return setShowErrors(true);
+      const code = form.bank && !typed ? form.bank : '';
+      if (!form.bank || !/^\d{4}$/.test(tail) || (typed && !form.bankName.trim())) return setShowErrors(true);
       try {
         const body = { kind: 'BANK' as const, tail, ...(code ? { bankCode: code } : { bankName: form.bankName.trim() }) };
         const saved = await create.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
@@ -243,7 +246,7 @@ function AccountForm({ profile, account, mode, printed, holderDefault, prefill, 
     <div className="hp-transfer-form" role="group" aria-label={t(mode === 'add' ? 'hosted.businessDetails.add' : 'hosted.businessDetails.printHere')}>
       {otherOnly ? (
         <>
-          <div className="hp-field">
+          {form.bank !== TYPED_BANK && <div className="hp-field">
             <label htmlFor="hp-transfer-add-bank">{t('hosted.businessDetails.bank')}</label>
             <Select id="hp-transfer-add-bank" value={form.bank} invalid={showErrors && !form.bank} onChange={(e) => patch({ bank: e.target.value })}>
               <option value="" />
@@ -254,10 +257,10 @@ function AccountForm({ profile, account, mode, printed, holderDefault, prefill, 
               ))}
               <option value={OTHER_BANK}>{t('hosted.businessDetails.otherBank')}</option>
             </Select>
-          </div>
-          {form.bank === OTHER_BANK && (
+          </div>}
+          {typed && (
             <div className="hp-field">
-              <label htmlFor="hp-transfer-add-bank-name">{t('hosted.businessDetails.otherBank')}</label>
+              <label htmlFor="hp-transfer-add-bank-name">{t(form.bank === TYPED_BANK ? 'hosted.businessDetails.bank' : 'hosted.businessDetails.otherBank')}</label>
               <input id="hp-transfer-add-bank-name" className="input" dir="auto" autoComplete="off" value={form.bankName} onChange={(e) => patch({ bankName: e.target.value })} />
             </div>
           )}

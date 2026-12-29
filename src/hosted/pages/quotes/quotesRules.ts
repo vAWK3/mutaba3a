@@ -1,5 +1,6 @@
 import type { IssuedDocument, Schemas } from '../../api/client';
 import type { IssueStart } from '../../components/IssueDocumentDrawer';
+import { carriedRate } from '../../data/ownTax';
 
 /** MUT-2545 (ADR-764): the Quotes page's address, filters and starts. Pure; every state and count is the server's. */
 export const QUOTE_STATES = ['all', 'draft', 'with_customer', 'changes_asked', 'confirmed', 'closed'] as const;
@@ -61,6 +62,7 @@ export function newRoundStart(doc: IssuedDocument): IssueStart {
       discount: nonZero(l.discount) ? l.discount : '',
       pricesIncludeVat: l.pricesIncludeVat,
       ...(l.vatRateBasisPoints === 0 ? { vatExempt: true } : {}),
+      ...carriedRate(l.vatRateBasisPoints),
     })),
     pricesIncludeVat: doc.pricesIncludeVat,
     ...(nonZero(doc.discount) ? { discount: doc.discount } : {}),
@@ -85,7 +87,7 @@ export function draftStart(draft: Schemas['QuoteDraft'], today: string): IssueSt
     ...(body.replacesQuoteId ? { replaces: { id: body.replacesQuoteId, round: draft.round } } : {}),
     currency: body.currency,
     pricesIncludeVat: body.pricesIncludeVat,
-    lines: body.lines.map((l) => ({ ...l, discount: l.discount ?? '' })),
+    lines: body.lines.map(({ taxRateBasisPoints, ...l }) => ({ ...l, discount: l.discount ?? '', ...carriedRate(taxRateBasisPoints) })),
     ...(body.discount ? { discount: body.discount } : {}),
     ...(body.notes ? { notes: body.notes } : {}),
     ...(body.customerOrderRef ? { customerOrderRef: body.customerOrderRef } : {}),

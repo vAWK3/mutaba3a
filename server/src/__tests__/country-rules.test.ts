@@ -25,7 +25,7 @@ describe('the rules follow the confirmed billing country', () => {
     const { h, owner, uk, before } = await setup();
     const core = await rulesOf(h.store, uk);
     expect({ country: core.country, statutory: core.vat.statutory, filed: core.vat.periods.filed, offers: core.offers, clearance: core.clearance, file: core.statutoryFile }).toEqual({
-      country: 'GB', statutory: false, filed: false, offers: { payroll: false, accountingExport: false, taxFormLines: false }, clearance: undefined, file: undefined,
+      country: 'GB', statutory: false, filed: false, offers: { payroll: false, accountingExport: false, withholding: false, bankList: false, taxFormLines: false }, clearance: undefined, file: undefined,
     });
     expect((await rulesOf(h.store, before)).country).toBe('IL');
     expect((await h.app.request(`/v1/profiles/${before}/billing-details`, json({ ...UK, country: 'IL', taxNumber: null }, owner.auth, 'PUT'))).status).toBe(200);

@@ -44,6 +44,29 @@ export function describeLedgerStoreBillingDetailsContract(name: string, makeStor
       expect(await save(a, { ...UK, country: 'EE', taxNumber: null }, 1, 2)).toMatchObject({ kind: 'saved', record: { country: 'EE', taxNumber: null, version: 2, createdAt: at(1) } });
     });
 
+    it('names the businesses that owe their details, and makes a new one with them confirmed (MUT-2420)', async () => {
+      const { store, a } = await world();
+      const { user } = await store.users.create({
+        email: `o-${unique()}@example.test`,
+        displayName: 'Owner',
+        passwordHash: null,
+        locale: 'en',
+        personal: { name: 'Personal', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
+        at: at(0),
+      });
+      const make = async (profileType: 'BUSINESS' | 'PERSONAL', billingDetails: BillingDetailsInput | null, s: number) => {
+        const made = await store.organizations.createOwned(user.id, { name: 'x', slug: `x-${unique()}`, defaultCurrency: 'USD', timezone: 'UTC', profileType, billingDetails, at: at(s) }, 10, { actorId: user.id, requestId: null });
+        if (made.kind !== 'created') throw new Error(made.kind);
+        return made.organization.id;
+      };
+      const [owes, confirmed, personal] = [await make('BUSINESS', null, 1), await make('BUSINESS', UK, 2), await make('PERSONAL', null, 3)];
+      expect(await store.billingDetails.get(confirmed)).toMatchObject({ ...UK, confirmedAt: at(2), confirmedByUserId: user.id, countryLockedAt: null, version: 1 });
+      // An operator's firm (`a`) has no owner to confirm them.
+      expect(await store.billingDetails.owing([a, owes, confirmed, personal])).toEqual([owes]);
+      expect(await store.billingDetails.owing([])).toEqual([]);
+      expect((await store.issuing.rulesFactsOf([confirmed])).get(confirmed)).toMatchObject({ country: 'GB', confirmed: true });
+    });
+
     it('lets one of two first saves win', async () => {
       const { a, save } = await world();
       const both = await Promise.all([save(a, UK, 0, 1), save(a, { ...UK, country: 'JO' }, 0, 1)]);

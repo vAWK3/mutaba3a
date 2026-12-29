@@ -23,6 +23,7 @@ import { SETTLE_BUTTON_ATTR } from '../../components/IncomeDrawerHost';
 import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
 import { useSetupHint } from '../../components/setupHint';
 import { issueFirstOn } from '../../data/issueFirst';
+import { offers } from '../../data/jurisdiction';
 import { issuesElsewhere, issuingEligible, useIssuer, useIssuingSetup } from '../../data/issuingQueries';
 import { useCustomerDirectory, useProjectDirectory, useReceivables } from '../../data/queries';
 import { CollectionRowActions } from '../../components/collections/CollectionRowActions';
@@ -106,12 +107,12 @@ function shape(items: Receivable[], customers: Map<string, Customer>, projects: 
     // MUT-453: credited in full with nothing paid reads Cancelled, not Paid.
     status: r.writtenOff ? 'WRITTEN_OFF' : isCancelledOwed(r) ? 'CANCELLED' : r.status,
     restCancelled: cancelledRest(r),
-    settleable: isSettleable(r),
+    settleable: isSettleable(r, profile),
     // MUT-453: opens to change its date, to correct it, or to show its payments and credits.
     redatable: canOpenOwed(profile, r, userId, writable),
     issuedHere: r.origin === 'ISSUED_DOCUMENT',
     // The server takes over only an Owed recorded by hand, with nothing paid or credited (review fix).
-    issuable: r.origin === 'ADJUSTMENT' && r.currency === 'ILS' && r.paid === '0.00' && r.credited === '0.00',
+    issuable: r.origin === 'ADJUSTMENT' && (r.currency === 'ILS' || !offers(profile, 'STATUTORY_VAT')) && r.paid === '0.00' && r.credited === '0.00',
     customerId: r.customerId,
     title: r.title,
     bouncedOn: r.bouncedChequeId ? formatDay(r.postingDate, language) : null,

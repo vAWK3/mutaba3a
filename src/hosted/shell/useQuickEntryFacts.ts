@@ -4,6 +4,7 @@ import { useChequesOn } from '../data/chequeQueries';
 import { incomeAffordancesFor } from '../data/incomeAffordances';
 import { inboxMayShow } from '../data/incomeInvoiceQueries';
 import { useCanIssue } from '../data/issuingAccess';
+import { offers } from '../data/jurisdiction';
 import { issuesElsewhere, useInvoicingWorthAsking, useIssuingSetup } from '../data/issuingQueries';
 import { isSubmitter } from '../data/roleAccess';
 import { canWriteStatements } from '../pages/statements/rules';
@@ -25,11 +26,12 @@ export function useQuickEntryFacts(profile: HostedProfile): QuickEntryFacts {
   return {
     submitter: isSubmitter(profile),
     business: profile.business,
+    clearance: offers(profile, 'CLEARANCE'),
     recordsReceived: incomeAffordancesFor(profile, writable).kinds.includes('received'),
     writesExpenses,
     issues: canIssue && !!setup.data && !issuesElsewhere(profile),
     invoiceInbox: inboxMayShow(me, profile),
-    cheques,
+    cheques: cheques && offers(profile, 'BANK_LIST'),
     statements: statements && canWriteStatements(profile, writable),
   };
 }

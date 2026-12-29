@@ -30,6 +30,8 @@ export interface QuickEntryFacts {
   submitter: boolean;
   /** A business profile (the Tax Authority's allocation numbers are a business's). */
   business: boolean;
+  /** The business's country gives allocation numbers (absent: it does). */
+  clearance?: boolean;
   /** The role and the write gate let the person record Received on the profile. */
   recordsReceived: boolean;
   /** The role and the write gate let the person add an expense. */
@@ -67,7 +69,7 @@ function shows(id: QuickEntryId, f: QuickEntryFacts): boolean {
       return f.statements;
     case 'allocation_check':
       // MUT-574: on a business profile, shown not connected too (it opens the Tax Authority step)
-      return f.business;
+      return f.business && f.clearance !== false;
   }
 }
 

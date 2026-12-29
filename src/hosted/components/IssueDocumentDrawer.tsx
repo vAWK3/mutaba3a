@@ -39,16 +39,21 @@ import { useCustomer } from '../data/queries';
 import { ClientCountryAsk, VatTreatmentChip, type Treatment } from './issuing/ClientCountry';
 import { ShekelEquivalent } from './issuing/ShekelEquivalent';
 import { CurrencyPill } from './issuing/CurrencyPill';
-import { currencyControlShown, currencyKind, currencyLockOf, entryCurrencyRefused, issuingCurrenciesOf, offeredCurrency, priceDecimalsOf, priceTooPrecise } from '../data/documentCurrency';
+import { isolate } from '../../lib/utils';
+import { countryName } from '../data/countries';
+import { useBillingDetails } from '../data/billingDetailsQueries';
+import { offers } from '../data/jurisdiction';
+import { TAX_RATE_MAX_LENGTH, basisPointsOf, lineRateText, lineTaxOf, rateText, taxSetByBusiness, taxTotalsOf } from '../data/ownTax';
+import { baseCurrencyOf, currencyControlShown, currencyKind, currencyLockOf, entryCurrencyRefused, issuingCurrenciesOf, offeredCurrency, priceDecimalsOf, priceTooPrecise } from '../data/documentCurrency';
 import type { RateReference } from './issuing/RateOverridePopover';
 import { useCreatePaymentAccount, usePaymentAccounts, useUpdatePaymentAccount } from '../data/paymentAccountQueries';
 import { useUpdateProfile } from '../data/profileQueries';
 import { TRANSFER_LINE_TYPES, formReady, transferLineAsked, printsIban, transferRequestOf, transferStateOf, type TransferChoice } from '../data/transferLineRules';
-import { EMPTY_TRANSFER_FORM, OTHER_BANK, answerOf, businessDetailsOn, isPrinted, transferAccountsOf, transferFields } from '../data/transferRules';
+import { EMPTY_TRANSFER_FORM, OTHER_BANK, answerOf, businessDetailsOn, isPrinted, transferAccountsOf, transferFields, transferFormFor } from '../data/transferRules';
 import { TransferLine } from './TransferLine';
 import { ClientPicker } from './ClientPicker';
 import { SuggestedGlyph } from './DirectionalIcons';
-import { LEARNED_SOURCES, defaultTypeFor, defaultTypeOf, issuableTypesOf, issueFirstOn, sourceOf, typeProp, type IssueFrom, type TypeSource } from '../data/issueFirst';
+import { LEARNED_SOURCES, defaultTypeFor, defaultTypeOf, issuableTypesOf, issueFirstOn, ownEntryTypes, sourceOf, typeProp, type IssueFrom, type TypeSource } from '../data/issueFirst';
 import { AddClientView } from './AddClientView';
 import { issueClientInitial, type CustomerFormValues } from './customerFormValues';
 import { ProjectPicker } from './ProjectPicker';
@@ -169,6 +174,8 @@ export interface Line {
   /** undefined = the document's switch. */
   pricesIncludeVat?: boolean;
   vatExempt?: boolean;
+  /** MUT-2420: this line's own tax rate as typed, where the business sets its tax; undefined = the business's. Ignored where the country sets the rate. */
+  taxRate?: string;
 }
 
 const EMPTY_NOTE_LINE: NoteLine = { description: '', quantity: '', unit: '', unitPrice: '' };
@@ -194,7 +201,8 @@ export function IssueDocumentDrawer(props: { profile: HostedProfile; start?: Iss
   const issuer = useIssuer(props.profile.id);
   // MUT-1975: a conversion's first type is the rules' first quote target, so it waits for the rules too.
   const rules = useIssuingRules(props.profile.id);
-  const waitsForRules = !!props.start?.quote && rules.data === undefined && !rules.error;
+  // MUT-2420: outside a country layer the rules also say the currency and the types.
+  const waitsForRules = (!!props.start?.quote || !offers(props.profile, 'STATUTORY_VAT')) && rules.data === undefined && !rules.error;
   // Review fix: the form starts from the issuer (dealer type, VAT pricing, language), so it waits for it.
   if (!setup.data || issuer.data === undefined || waitsForRules) {
     return (
@@ -227,6 +235,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // MUT-1868 (ADR-544): the pack's rules say whether foreign currencies are on.
   const rules = useIssuingRules(profile.id);
   const foreignOn = foreignCurrenciesOf(rules.data).length > 0;
+  // MUT-2420 (ADR-785): the business sets its own tax, a rate per line at most; no country's treatments, equivalents or types.
+  const ownRules = taxSetByBusiness(rules.data);
+  const baseCurrency = baseCurrencyOf(rules.data);
   // MUT-1975 (ADR-627): converting a quote: its targets come from the rules for this business type, never a list of ours.
   const quote = start.quote ?? null;
   const targets = quote ? quoteTargetsOf(rules.data, issuer.data?.dealerType) : [];
@@ -253,12 +264,12 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   useMalafatReturn(profile.id, managed);
   // Linked to an entry (I1-a): an Owed takes a tax invoice, a Received an invoice-receipt or a receipt (review fix).
   // MUT-662: an Owed may also take a payment request (an exempt dealer's only document for one).
-  const entryTypes: IssuedDocType[] | null = start.fromEntry ? (start.fromEntry.kind === 'owed' ? (exempt ? ['PAYMENT_REQUEST'] : ['TAX_INVOICE', 'PAYMENT_REQUEST']) : start.fromEntry.kind === 'bundle' ? ['RECEIPT'] : exempt ? ['RECEIPT'] : ['TAX_INVOICE_RECEIPT', 'RECEIPT']) : null;
+  const entryTypes: IssuedDocType[] | null = start.fromEntry && ownRules ? [...(ownEntryTypes(rules.data)?.[start.fromEntry.kind === 'owed' ? 'owed' : 'received'] ?? [])] : start.fromEntry ? (start.fromEntry.kind === 'owed' ? (exempt ? ['PAYMENT_REQUEST'] : ['TAX_INVOICE', 'PAYMENT_REQUEST']) : start.fromEntry.kind === 'bundle' ? ['RECEIPT'] : exempt ? ['RECEIPT'] : ['TAX_INVOICE_RECEIPT', 'RECEIPT']) : null;
   // MUT-1975: Quote is one more type while /v1/me names quotes and this business type issues them; a conversion offers its targets only.
   const quoteType: IssuedDocType[] = quotesOn(me?.user.features) && quoteIssuable(rules.data, issuer.data?.dealerType) && !start.originalId && !start.appliesToDocumentId ? ['QUOTE'] : [];
   // MUT-2141: with issue first on, the types are the business type's own (the rules' `issues`), not a list of ours; a credit note only from a document.
   const issueFirst = issueFirstOn(me?.user.features) && !quote;
-  const ruleTypes = issueFirst ? issuableTypesOf(rules.data, issuer.data?.dealerType).filter((type) => type !== 'CREDIT_NOTE' || start.originalId) : [];
+  const ruleTypes = issueFirst || ownRules ? issuableTypesOf(rules.data, issuer.data?.dealerType).filter((type) => type !== 'CREDIT_NOTE' || start.originalId) : [];
   // MUT-2545: a round and a draft stay quotes.
   const quoteOnly = start.replaces !== undefined || start.draft !== undefined;
   const allowedTypes = quote ? targets : quoteOnly ? (['QUOTE'] as IssuedDocType[]) : (entryTypes ?? (ruleTypes.length > 0 ? ruleTypes : [...(exempt ? (['RECEIPT', 'PAYMENT_REQUEST'] as IssuedDocType[]) : TYPES.filter((type) => type !== 'CREDIT_NOTE' || start.originalId)), ...quoteType]));
@@ -276,13 +287,13 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // MUT-1955 (pick B+C): the currency is chosen on the document; the start's (an entry's, an original's, a quote's) locks it.
   // Changing it keeps the typed numbers (Q3); the pill and the offer show only while foreign currencies are on (Q8).
   const issuing = issuingCurrenciesOf(rules.data);
-  const startCurrency = start.currency ?? 'ILS';
+  const startCurrency = start.currency ?? baseCurrency;
   const [chosenCurrency, setChosenCurrency] = useState<string | null>(null);
   const currencyLock = currencyLockOf(start, docType);
   const currency = (currencyLock || chosenCurrency === null || !issuing.includes(chosenCurrency) ? startCurrency : chosenCurrency) as Currency;
-  const foreign = currency !== 'ILS';
+  const foreign = currency !== baseCurrency;
   const exponent = isoExponent(currency) ?? 2;
-  const currencyShown = foreignOn && currencyControlShown(docType, issuing);
+  const currencyShown = (foreignOn || ownRules) && currencyControlShown(docType, issuing);
   const [offerKept, setOfferKept] = useState<string | null>(null);
   const openedSource: TypeSource = start.docType ? (start.typeSource ?? 'preset') : suggestedType && typeSuggestion.data ? sourceOf(typeSuggestion.data) : 'default';
   const suggestedTypeProp = suggestedType && !start.docType ? typeProp(suggestedType) : 'none';
@@ -432,6 +443,11 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const customer = customerQuery.data ?? null;
   const noteAddress = addressTyped ?? customer?.address ?? '';
   const vatBearing = rules.data?.rules?.documentTypes.find((d) => d.type === docType)?.vatBearing ?? false;
+  // MUT-2420: the tax a line may change: the business's own, or a credit note's from its invoice (which may have several).
+  const ownTax = ownRules ? (issuer.data?.tax ?? null) : null;
+  const ratesOnLines = ownRules && vatBearing && (ownTax !== null || docType === 'CREDIT_NOTE');
+  const rateShownOf = (l: Line) => lineRateText(l) ?? (ownTax ? rateText(ownTax.rateBasisPoints) : '0');
+  const taxLabel = (rate: string) => (ownTax ? t('hosted.ownTax.at', { name: isolate(ownTax.name), rate }) : t('hosted.issue.vat', { rate }));
   const treatable = foreignOn && vatBearing && !exempt && docType !== 'CREDIT_NOTE';
   const abroadCountry = customer?.country && customer.country !== home ? customer.country : null;
   // A foreign-currency document meets a client with no country: asked once, the totals wait for the answer.
@@ -443,12 +459,12 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const [rateDraft, setRateDraft] = useState<string | null>(null);
   const [rateOpen, setRateOpen] = useState(false);
   // MUT-1955: a quote carries no shekel figures (the server reads no rate for it), so it takes no rate either.
-  const ratesApply = foreign && !isQuote;
+  const ratesApply = foreign && !isQuote && !ownRules;
   const ownRate = ratesApply && docType !== 'CREDIT_NOTE' ? (rateDraft ?? committedRate) : null;
   // MUT-1955 (Q3, plan §2.3): a change keeps the typed numbers, never converts; the rate and the treatment belonged to the other currency.
   const changeCurrency = (next: string, via: 'menu' | 'offer') => {
     if (next === currency || currencyLock) return;
-    void trackPortal('document_currency_changed', { from_kind: currencyKind(currency), to_kind: currencyKind(next), via, doc_type: docType.toLowerCase() });
+    void trackPortal('document_currency_changed', { from_kind: currencyKind(currency, baseCurrency), to_kind: currencyKind(next, baseCurrency), via, doc_type: docType.toLowerCase() });
     setChosenCurrency(next);
     setCommittedRate(null);
     setRateDraft(null);
@@ -475,7 +491,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const owner = profile.role === 'OWNER' || (profile.role === null && profile.owned === true);
   const lineShown = detailsOn && !!accountsQuery.data && transferLineAsked(profile, docType) && (printedAccount !== null || accounts.length > 0 || owner);
   const [choice, setChoice] = useState<TransferChoice | null>(null);
-  const transferChoice: TransferChoice = choice ?? startChoiceOf(start.transfer, accounts, printedAccount, profile.name);
+  const transferChoice: TransferChoice = choice ?? startChoiceOf(start.transfer, accounts, printedAccount, profile);
   const transferBlocked = lineShown && !formReady(transferChoice, accounts);
   const transferRequest = lineShown ? transferRequestOf(transferChoice, printedAccount, accounts) : undefined;
   const [transferWriteFailed, setTransferWriteFailed] = useState(false);
@@ -485,7 +501,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
 
   const moneyIn = (v: string) => money(v, priceDecimalsOf(currency));
   const discountInvalid = (l: Line) => !!l.discount.trim() && moneyIn(l.discount) === null;
-  const linesValid = isDelivery ? noteValid : lines.length > 0 && lines.every((l) => l.description.trim() && positiveQuantity(l.quantity) && moneyIn(l.unitPrice) !== null && !discountInvalid(l));
+  const rateInvalid = (l: Line) => ratesOnLines && basisPointsOf(rateShownOf(l)) === null;
+  const taxOfLine = (l: Line) => lineTaxOf(l, ownRules, ratesOnLines);
+  const linesValid = isDelivery ? noteValid : lines.length > 0 && lines.every((l) => !rateInvalid(l) && l.description.trim() && positiveQuantity(l.quantity) && moneyIn(l.unitPrice) !== null && !discountInvalid(l));
   const body: IssueDocumentRequest | null =
     linesValid && customerSettled && !asksCountry && startReady && !validInvalid
       ? {
@@ -534,7 +552,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 unitPrice: moneyIn(l.unitPrice)!,
                 ...(l.discount.trim() ? { discount: moneyIn(l.discount)! } : {}),
                 ...(l.pricesIncludeVat !== undefined ? { pricesIncludeVat: l.pricesIncludeVat } : {}),
-                ...(l.vatExempt ? { vatExempt: true } : {}),
+                ...taxOfLine(l),
               })),
         }
       : null;
@@ -548,6 +566,11 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the serialized body is the dependency
   }, [serialized]);
   const preview = useDocumentPreview(profile.id, asked);
+  // MUT-2420: one row per rate on the lines; none while the business charges no tax. Null: the country's one VAT row.
+  const taxTotals = ownRules ? (ratesOnLines ? taxTotalsOf(preview.data?.lines ?? []) : []) : null;
+  // MUT-2420 (wireframe 3A): before the first document, what issuing settles for good.
+  const ownAddress = useBillingDetails(profile.id, ownRules && profile.owned === true).data;
+  const countryStays = ownAddress && !ownAddress.countryLocked && ownAddress.country && !isQuote ? countryName(ownAddress.country, language) : null;
   // MUT-1868: the official rate, kept as the reference while the person types their own (the preview then answers ISSUER).
   const fx = preview.data?.fx ?? null;
   const referenceNow: RateReference | null = fx ? (fx.source === 'BOI' ? { rate: fx.rate, rateDate: fx.rateDate } : fx.proposed ? { rate: fx.proposed.rate, rateDate: fx.proposed.rateDate } : null) : null;
@@ -825,7 +848,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const repeatRowShown = repeatOn(me?.user.features) && (REPEATABLE as readonly string[]).includes(docType) && customerId !== '' && !start.fromRepeat;
   // MUT-2217: the typed lines offered for the price list once the document is issued (and its repeat saved); none → done.
   const finishIssue = (doc: IssuedDocument) => {
-    const offer = priceList && writable && !linked ? saveCandidates(lines, fromList, pricesIncludeVat) : [];
+    const offer = priceList && writable && !linked ? saveCandidates(ownRules ? lines.map((l) => ({ ...l, vatExempt: basisPointsOf(lineRateText(l) ?? '') === 0 })) : lines, fromList, pricesIncludeVat) : [];
     if (offer.length > 0) setSaveOffer({ doc, candidates: offer });
     else onIssued(doc);
   };
@@ -951,7 +974,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
         unitPrice: l.unitPrice.trim(),
         ...(l.discount.trim() ? { discount: l.discount.trim() } : {}),
         ...(l.pricesIncludeVat !== undefined ? { pricesIncludeVat: l.pricesIncludeVat } : {}),
-        ...(l.vatExempt ? { vatExempt: true } : {}),
+        ...taxOfLine(l),
       })),
       ...(docDiscount ? { discount: docDiscount } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
@@ -1494,10 +1517,12 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             <div className="hp-issue-lines-head">
               <h3 id={`${formId}-lines`}>{t('hosted.issue.lines')}</h3>
               {currencyShown && <CurrencyPill place="lines" withLabel currency={currency} options={issuing} lock={currencyLock} onChange={(next) => changeCurrency(next, 'menu')} onLockedTap={lockedShown} />}
-              <label className="hp-issue-switch">
-                <input type="checkbox" checked={pricesIncludeVat} disabled={linked} onChange={(e) => setVatIncluded(e.target.checked)} />
-                <span>{t('hosted.issue.pricesIncludeVat')}</span>
-              </label>
+              {(!ownRules || ratesOnLines) && (
+                <label className="hp-issue-switch">
+                  <input type="checkbox" checked={pricesIncludeVat} disabled={linked} onChange={(e) => setVatIncluded(e.target.checked)} />
+                  <span>{t('hosted.issue.pricesIncludeVat')}</span>
+                </label>
+              )}
             </div>
             {lines.map((line, i) => (
               <div key={i} className="hp-issue-line" data-testid={`issue-line-${i}`}>
@@ -1514,14 +1539,14 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                   linePrice={line.unitPrice}
                   lineKind={line.kind}
                   lineIncludesVat={line.pricesIncludeVat ?? pricesIncludeVat}
-                  lineExempt={line.vatExempt ?? false}
+                  lineExempt={ownRules ? basisPointsOf(lineRateText(line) ?? '') === 0 : (line.vatExempt ?? false)}
                   canSave={writable}
                   onChange={(description) => {
                     setLine(i, { description });
                     if (fromList.has(i)) setFromList(new Set([...fromList].filter((j) => j !== i)));
                   }}
                   onPick={(picked) => {
-                    setLine(i, picked);
+                    setLine(i, ownRules ? { taxRate: undefined, vatExempt: undefined, ...picked } : picked);
                     setFromList(new Set([...fromList, i]));
                   }}
                   error={tried && !line.description.trim() ? t('hosted.issue.descriptionRequired') : undefined}
@@ -1557,6 +1582,11 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                       <EditIcon />
                     </span>
                   )}
+                  {ratesOnLines && ownTax && !rateInvalid(line) && basisPointsOf(rateShownOf(line)) !== ownTax.rateBasisPoints && (
+                    <span className="hp-issue-line-tax" data-testid={`issue-line-tax-${i}`}>
+                      {taxLabel(rateShownOf(line))}
+                    </span>
+                  )}
                   <Button type="button" variant="ghost" size="sm" aria-expanded={openLine === i} onClick={() => setOpenLine(openLine === i ? null : i)}>
                     {t('hosted.issue.lineOptions')}
                   </Button>
@@ -1566,7 +1596,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                     </Button>
                   )}
                 </div>
-                {(openLine === i || discountInvalid(line)) && (
+                {(openLine === i || discountInvalid(line) || rateInvalid(line)) && (
                   <div className="hp-issue-line-options">
                     <Select label={t('hosted.issue.kind')} id={`${formId}-kind-${i}`} value={line.kind} onChange={(e) => setLine(i, { kind: e.target.value as Line['kind'] })}>
                       <option value="SERVICE">{t('hosted.issue.kinds.SERVICE')}</option>
@@ -1581,14 +1611,30 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                       onChange={(e) => setLine(i, { discount: e.target.value })}
                       error={discountInvalid(line) ? t('hosted.issue.numberInvalid') : undefined}
                     />
-                    <label className="hp-issue-switch">
-                      <input type="checkbox" checked={line.pricesIncludeVat ?? pricesIncludeVat} onChange={(e) => setLine(i, { pricesIncludeVat: e.target.checked })} />
-                      <span>{t('hosted.issue.linePriceIncludesVat')}</span>
-                    </label>
-                    <label className="hp-issue-switch">
-                      <input type="checkbox" checked={line.vatExempt ?? false} onChange={(e) => setLine(i, { vatExempt: e.target.checked })} />
-                      <span>{t('hosted.issue.lineExempt')}</span>
-                    </label>
+                    {ratesOnLines && (
+                      <Input
+                        label={t('hosted.ownTax.rate')}
+                        id={`${formId}-tax-${i}`}
+                        value={rateShownOf(line)}
+                        dir="ltr"
+                        inputMode="decimal"
+                        maxLength={TAX_RATE_MAX_LENGTH}
+                        onChange={(e) => setLine(i, { taxRate: e.target.value, vatExempt: undefined })}
+                        error={rateInvalid(line) ? t('hosted.ownTax.errors.rate') : undefined}
+                      />
+                    )}
+                    {(!ownRules || ratesOnLines) && (
+                      <label className="hp-issue-switch">
+                        <input type="checkbox" checked={line.pricesIncludeVat ?? pricesIncludeVat} onChange={(e) => setLine(i, { pricesIncludeVat: e.target.checked })} />
+                        <span>{t('hosted.issue.linePriceIncludesVat')}</span>
+                      </label>
+                    )}
+                    {!ownRules && (
+                      <label className="hp-issue-switch">
+                        <input type="checkbox" checked={line.vatExempt ?? false} onChange={(e) => setLine(i, { vatExempt: e.target.checked })} />
+                        <span>{t('hosted.issue.lineExempt')}</span>
+                      </label>
+                    )}
                   </div>
                 )}
               </div>
@@ -1749,14 +1795,25 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
 
           {!isDelivery && (
           <dl className="hp-issue-totals" data-testid="issue-totals" aria-live="polite">
-            <div>
-              <dt>{t('hosted.issue.net')}</dt>
-              <dd>{preview.data ? formatDecimal(preview.data.net, currency, language) : '—'}</dd>
-            </div>
-            <div>
-              <dt>{t('hosted.issue.vat', { rate: preview.data ? String(preview.data.vatRateBasisPoints / 100) : '' })}</dt>
-              <dd>{preview.data ? formatDecimal(preview.data.vat, currency, language) : '—'}</dd>
-            </div>
+            {(!taxTotals || taxTotals.length > 0) && (
+              <div>
+                <dt>{t('hosted.issue.net')}</dt>
+                <dd>{preview.data ? formatDecimal(preview.data.net, currency, language) : '—'}</dd>
+              </div>
+            )}
+            {taxTotals ? (
+              taxTotals.map((row) => (
+                <div key={row.rateBasisPoints} data-testid={`issue-tax-${row.rateBasisPoints}`}>
+                  <dt>{taxLabel(rateText(row.rateBasisPoints))}</dt>
+                  <dd>{formatDecimal(row.tax, currency, language)}</dd>
+                </div>
+              ))
+            ) : (
+              <div>
+                <dt>{t('hosted.issue.vat', { rate: preview.data ? String(preview.data.vatRateBasisPoints / 100) : '' })}</dt>
+                <dd>{preview.data ? formatDecimal(preview.data.vat, currency, language) : '—'}</dd>
+              </div>
+            )}
             <div className="hp-issue-gross">
               <dt>
                 {foreign ? t('hosted.issue.fx.grossIn', { currency }) : t('hosted.issue.gross')}
@@ -1765,6 +1822,11 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               <dd>{preview.data ? formatDecimal(preview.data.gross, currency, language) : '—'}</dd>
             </div>
           </dl>
+          )}
+          {countryStays && (
+            <p className="hp-muted" data-testid="issue-country-stays">
+              {t('hosted.ownTax.countryStays', { country: countryStays })}
+            </p>
           )}
           {ratesApply && (
             <ShekelEquivalent
@@ -1859,7 +1921,7 @@ function NoteNumberMeta({ next, changeable, value, onChange, tried }: { next: nu
 function lineChanged(line: Line, from: Line | undefined): boolean {
   if (!from) return true;
   const same = (a: string, b: string) => a.trim() === b.trim();
-  return !same(line.description, from.description) || !same(line.quantity, from.quantity) || money(line.unitPrice) !== money(from.unitPrice) || (money(line.discount || '0') ?? line.discount) !== (money(from.discount || '0') ?? from.discount) || line.kind !== from.kind || (line.pricesIncludeVat ?? null) !== (from.pricesIncludeVat ?? null) || (line.vatExempt ?? false) !== (from.vatExempt ?? false);
+  return !same(line.description, from.description) || !same(line.quantity, from.quantity) || money(line.unitPrice) !== money(from.unitPrice) || (money(line.discount || '0') ?? line.discount) !== (money(from.discount || '0') ?? from.discount) || line.kind !== from.kind || (line.pricesIncludeVat ?? null) !== (from.pricesIncludeVat ?? null) || (line.vatExempt ?? false) !== (from.vatExempt ?? false) || basisPointsOf(lineRateText(line) ?? '') !== basisPointsOf(lineRateText(from) ?? '');
 }
 
 /** The preview's one-decimal change as a signed whole percent ("−3%"), the minus a real minus sign. */
@@ -1906,11 +1968,11 @@ function QuoteShareField({ id, value, onChange, currency, invalid, refusal, rema
 }
 
 /** The transfer a similar document starts with (MUT-1584 passes it): the printed account, none, another account with its details typed again, or details alone. */
-function startChoiceOf(start: IssueDocumentRequest['transfer'], accounts: readonly import('../api/client').PaymentAccount[], printed: import('../api/client').PaymentAccount | null, holder: string): TransferChoice {
+function startChoiceOf(start: IssueDocumentRequest['transfer'], accounts: readonly import('../api/client').PaymentAccount[], printed: import('../api/client').PaymentAccount | null, profile: HostedProfile): TransferChoice {
   if (start === undefined) return { kind: 'printed' };
   if (start === null) return { kind: 'none' };
   const details = start.details;
-  const form = (bank: string, bankName: string) => ({ ...EMPTY_TRANSFER_FORM, bank, bankName, branch: details?.branchCode ?? '', account: details?.accountNumber ?? '', holder: details?.holderName ?? holder, iban: details?.iban ?? '' });
+  const form = (bank: string, bankName: string) => transferFormFor(profile, { ...EMPTY_TRANSFER_FORM, bank, bankName, branch: details?.branchCode ?? '', account: details?.accountNumber ?? '', holder: details?.holderName ?? profile.name, iban: details?.iban ?? '' });
   const account = start.paymentAccountId ? accounts.find((a) => a.id === start.paymentAccountId) : undefined;
   if (account && printed && account.id === printed.id) return { kind: 'printed', ...(start.iban !== undefined ? { iban: start.iban } : {}) };
   if (account && details) return { kind: 'other', accountId: account.id, form: form(account.bankCode ?? OTHER_BANK, account.bankName ?? ''), printNext: false };

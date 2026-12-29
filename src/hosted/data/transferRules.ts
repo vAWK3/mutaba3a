@@ -2,6 +2,7 @@ import { ISRAELI_BANKS } from '../../../server/src/banking/israeli-banks';
 import { tailOf, validateTransferDetails, type TransferDetailsField } from '../../../server/src/banking/transfer-details';
 import type { Language } from '../../lib/i18n/types';
 import type { CreatePaymentAccountRequest, HostedProfile, PaymentAccount } from '../api/client';
+import { offers } from './jurisdiction';
 
 /**
  * MUT-1578 (ADR-488, plan mut-1580-1578): the business's transfer details, pure. The form a person types, the checks the
@@ -10,9 +11,16 @@ import type { CreatePaymentAccountRequest, HostedProfile, PaymentAccount } from 
  */
 
 export const OTHER_BANK = 'other';
+/** MUT-2420: a country without a bank list: the bank is typed and there is no branch. */
+export const TYPED_BANK = 'typed';
+
+const nameTyped = (bank: string): boolean => bank === OTHER_BANK || bank === TYPED_BANK;
+
+/** A form as the business's country fills it: from the bank list, or typed. */
+export const transferFormFor = (profile: Parameters<typeof offers>[0], form: TransferForm): TransferForm => (offers(profile, 'BANK_LIST') ? form : { ...form, bank: TYPED_BANK });
 
 export interface TransferForm {
-  /** An Israeli bank code from the list, or `OTHER_BANK` (then `bankName` is typed), or '' (not chosen). */
+  /** An Israeli bank code from the list, or `OTHER_BANK` / `TYPED_BANK` (then `bankName` is typed), or '' (not chosen). */
   bank: string;
   bankName: string;
   branch: string;
@@ -29,7 +37,7 @@ export type TransferErrors = Partial<Record<TransferFieldError, true>>;
 /** The shared check's field, as the form's. */
 const FIELD_OF: Partial<Record<TransferDetailsField, TransferFieldError>> = { bankName: 'bankName', branchCode: 'branch', accountNumber: 'account', holderName: 'holder', iban: 'iban' };
 
-const bankCodeOf = (form: TransferForm) => (form.bank && form.bank !== OTHER_BANK ? form.bank : null);
+const bankCodeOf = (form: TransferForm) => (form.bank && !nameTyped(form.bank) ? form.bank : null);
 
 /**
  * What blocks the form, by field. `tail`: the account number must end in it (a non-printed account's last 4). `required`
@@ -39,13 +47,13 @@ export function transferFormErrors(form: TransferForm, options: { tail?: string;
   const errors: TransferErrors = {};
   const required = options.required ?? true;
   if (required && !form.bank) errors.bank = true;
-  if (required && form.bank === OTHER_BANK && !form.bankName.trim()) errors.bankName = true;
-  const checked = validateTransferDetails({ bankCode: bankCodeOf(form), bankName: form.bank === OTHER_BANK ? form.bankName : null, branchCode: form.branch, accountNumber: form.account, holderName: form.holder, iban: form.iban });
+  if (required && nameTyped(form.bank) && !form.bankName.trim()) errors.bankName = true;
+  const checked = validateTransferDetails({ bankCode: bankCodeOf(form), bankName: nameTyped(form.bank) ? form.bankName : null, branchCode: form.branch, accountNumber: form.account, holderName: form.holder, iban: form.iban });
   if (!checked.ok) {
     const field = FIELD_OF[checked.field];
     if (field) errors[field] = true;
   }
-  if (required && !form.branch.trim()) errors.branch ??= true;
+  if (required && form.bank !== TYPED_BANK && !form.branch.trim()) errors.branch ??= true;
   if (required && !form.account.trim()) errors.account ??= true;
   const digits = form.account.replace(/[\s.-]/g, '');
   if (options.tail && digits && !errors.account && tailOf(digits) !== options.tail) errors.tail = true;
@@ -59,7 +67,7 @@ export function transferFields(form: TransferForm): Pick<CreatePaymentAccountReq
   const code = bankCodeOf(form);
   return {
     bankCode: code,
-    bankName: form.bank === OTHER_BANK ? form.bankName.trim() || null : null,
+    bankName: nameTyped(form.bank) ? form.bankName.trim() || null : null,
     branchCode: form.branch.trim() || null,
     accountNumber: form.account.trim() || null,
     holderName: form.holder.trim() || null,

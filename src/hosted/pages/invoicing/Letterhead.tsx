@@ -13,12 +13,14 @@ const PAPER: Record<
   PaperModel['language'],
   {
     invoice: string;
+    plainInvoice: string;
     receipt: string;
     dealer: Record<PaperModel['dealerType'], string>;
   }
 > = {
   he: {
     invoice: 'חשבונית מס',
+    plainInvoice: 'חשבונית',
     receipt: 'קבלה',
     dealer: {
       LICENSED: 'עוסק מורשה',
@@ -29,6 +31,7 @@ const PAPER: Record<
   },
   ar: {
     invoice: 'فاتورة ضريبية',
+    plainInvoice: 'فاتورة',
     receipt: 'إيصال',
     dealer: {
       LICENSED: 'مشتغل مرخّص',
@@ -39,6 +42,7 @@ const PAPER: Record<
   },
   en: {
     invoice: 'Tax invoice',
+    plainInvoice: 'Invoice',
     receipt: 'Receipt',
     dealer: {
       LICENSED: 'Licensed dealer',
@@ -53,12 +57,13 @@ interface LetterheadProps {
   model: PaperModel;
   current: SetupStep;
   done: ReadonlySet<SetupStep>;
+  steps?: readonly SetupStep[];
   onPick: (step: SetupStep) => void;
   /** MUT-1964: Business details own the identity, so step 1 is named for what it asks (the contacts). */
   identityOn?: boolean;
 }
 
-export function Letterhead({ model, current, done, onPick, identityOn = false }: LetterheadProps) {
+export function Letterhead({ model, current, done, steps = SETUP_STEPS, onPick, identityOn = false }: LetterheadProps) {
   const t = useT();
   const words = PAPER[model.language];
   const blank = (label: string, required: boolean) => (
@@ -69,7 +74,7 @@ export function Letterhead({ model, current, done, onPick, identityOn = false }:
   );
 
   const region = (step: SetupStep, className: string, children: ReactNode) => {
-    const n = SETUP_STEPS.indexOf(step) + 1;
+    const n = steps.indexOf(step) + 1;
     return (
       <button
         type="button"
@@ -110,7 +115,7 @@ export function Letterhead({ model, current, done, onPick, identityOn = false }:
           <span className="hp-paper-issuer-lines">
             <strong className="hp-paper-name">{model.legalName || blank(t('hosted.invoicing.paper.legalName'), true)}</strong>
             <span>
-              {words.dealer[model.dealerType]} <bdi>{model.vatId || blank(t('hosted.invoicing.paper.number'), true)}</bdi>
+              {model.statutory === false ? <bdi>{model.vatId}</bdi> : <>{words.dealer[model.dealerType]} <bdi>{model.vatId || blank(t('hosted.invoicing.paper.number'), true)}</bdi></>}
             </span>
             <span>{place || blank(t('hosted.invoicing.paper.address'), false)}</span>
             {contact && <bdi>{contact}</bdi>}
@@ -122,7 +127,7 @@ export function Letterhead({ model, current, done, onPick, identityOn = false }:
         'numbering',
         'hp-paper-title',
         <span>
-          {model.dealerType === 'EXEMPT' ? words.receipt : words.invoice} <bdi>{model.nextNumber}</bdi>
+          {model.dealerType === 'EXEMPT' ? words.receipt : model.statutory === false ? words.plainInvoice : words.invoice} <bdi>{model.nextNumber}</bdi>
         </span>,
       )}
       <div className="hp-paper-lines" aria-hidden="true">
@@ -139,7 +144,7 @@ export function Letterhead({ model, current, done, onPick, identityOn = false }:
           {model.footerNote && <bdi>{model.footerNote}</bdi>}
         </span>,
       )}
-      {region('taxAuthority', 'hp-paper-allocation', <span>{t('hosted.invoicing.taxAuthority.status')}</span>)}
+      {steps.includes('taxAuthority') && region('taxAuthority', 'hp-paper-allocation', <span>{t('hosted.invoicing.taxAuthority.status')}</span>)}
     </>
   );
   return (

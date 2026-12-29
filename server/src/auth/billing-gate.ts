@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { entitlementsFor, standingOfPerson } from '../billing/coverage.js';
 import type { Entitlement } from '../billing/entitlement.js';
 import { PERSON_LEVEL_GATE, lapsedError, profileGateRefuses, standingOf, standingRefuses, type Standing } from '../billing/gate.js';
+import { withDetailsDeadline } from '../billing-details/deadline.js';
 import type { ApiError } from '../errors.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import type { AppEnv, SessionAuth, SessionIdentity } from './middleware.js';
@@ -11,7 +12,7 @@ import type { AppEnv, SessionAuth, SessionIdentity } from './middleware.js';
  * route work: the facts are read here, the rules are gate.ts's. Only called while the gate is on (BILLING_GATE).
  */
 
-export type GateStore = Pick<LedgerStore, 'memberships' | 'organizations' | 'integrations' | 'billing' | 'planLimits'>;
+export type GateStore = Pick<LedgerStore, 'memberships' | 'organizations' | 'integrations' | 'billing' | 'planLimits' | 'billingDetails'>;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -102,7 +103,7 @@ export async function agentPersonWriteGate(store: GateStore, userId: string, now
 async function entitlementOf(store: GateStore, organization: SessionAuth['organization'], now: Date): Promise<Entitlement> {
   const malafat = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
   const entitlements = await entitlementsFor(store, [{ organization, malafatConnected: malafat?.status === 'CONNECTED' }], now);
-  return entitlements.get(organization.id)!;
+  return (await withDetailsDeadline(store, entitlements, now)).get(organization.id)!;
 }
 
 /** MUT-2687: whether the profile opens nothing for its own people now; always false while the gate is not enforced. */

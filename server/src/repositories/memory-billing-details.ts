@@ -1,8 +1,10 @@
 import { planBillingSave, type BillingDetailsRecord, type BillingDetailsRepository } from '../billing-details/records.js';
 
 /** MUT-2418 (ADR-785): billing details in the store's own map. */
-export function memoryBillingDetails(rows: Map<string, BillingDetailsRecord>, hasIssued: (organizationId: string) => boolean): BillingDetailsRepository {
+export function memoryBillingDetails(rows: Map<string, BillingDetailsRecord>, hasIssued: (organizationId: string) => boolean, owes: (organizationId: string) => boolean): BillingDetailsRepository {
   return {
+    due: null,
+    owing: async (organizationIds) => organizationIds.filter((id) => owes(id) && !rows.get(id)?.confirmedAt),
     get: async (organizationId) => {
       const row = rows.get(organizationId);
       return row ? { ...row } : null;

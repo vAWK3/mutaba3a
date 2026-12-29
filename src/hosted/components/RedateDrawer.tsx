@@ -244,7 +244,7 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
   }
 
   // MUT-1662 (wireframe option B): an open owed item opens with its summary and the two actions; a changed date swaps them for Cancel / Save.
-  const openItem = receivable !== null && onRecordPayment !== undefined && isSettleable(receivable);
+  const openItem = receivable !== null && onRecordPayment !== undefined && isSettleable(receivable, profile);
   const showActions = openItem && date === loadedDate;
   return (
     <Drawer

@@ -18,13 +18,13 @@ const PRICE = /^\d{1,13}(\.\d{1,3})?$/;
  * (18% or exempt) and the unit. New or edit; Archive (never delete) sits at the footer's start. A stale version or a
  * same-named item at the same price says so and keeps what was typed.
  */
-export function PriceItemDrawer({ profileId, item, writable, docLanguage, onClose, onArchive }: { profileId: string; item: SavedItem | null; writable: boolean; docLanguage: DocLanguage; onClose: () => void; onArchive: (item: SavedItem) => void }) {
+export function PriceItemDrawer({ profileId, defaultCurrency = 'ILS', item, writable, docLanguage, onClose, onArchive }: { profileId: string; /** A new item's currency: the business's own. */ defaultCurrency?: Currency; item: SavedItem | null; writable: boolean; docLanguage: DocLanguage; onClose: () => void; onArchive: (item: SavedItem) => void }) {
   const { t } = useLanguage();
   const toast = useToast();
   const mutations = useSavedItemMutations(profileId);
   const [names, setNames] = useState<Record<DocLanguage, string>>({ ar: item?.names.ar ?? '', en: item?.names.en ?? '', he: item?.names.he ?? '' });
   const [price, setPrice] = useState(item?.unitPrice ?? '');
-  const [currency, setCurrency] = useState<Currency>((item?.currency as Currency | undefined) ?? 'ILS');
+  const [currency, setCurrency] = useState<Currency>((item?.currency as Currency | undefined) ?? defaultCurrency);
   const [kind, setKind] = useState<'SERVICE' | 'GOODS'>(item?.kind ?? 'SERVICE');
   const [exempt, setExempt] = useState(item?.vatExempt ?? false);
   const [includesVat, setIncludesVat] = useState(item?.pricesIncludeVat ?? false);

@@ -1,3 +1,10 @@
+## MUT-2420 (2026-12-29): the portal outside Israel, and the billing address (ADR-785)
+- `data/__tests__/{ownTax,countryGates}.test.ts`: a typed rate, the totals per rate; payroll, Collections, the bank list, the Tax Authority step and the allocation check for Israel, the United Kingdom, an unconfirmed business and a server that says nothing.
+- `components/__tests__/{BillingAddress,IssueOwnTax}.test.tsx`, `pages/invoicing/__tests__/CoreDetailsStep.test.tsx`: confirming, the locked country, a refused save, adding a business in and outside Israel, the setup's tax, a line at 0%, no Israeli wording.
+- Server: `billing-country-me.test.ts` (what `/v1/me` says, read-only after the day), `core-invoicing.test.ts` (default language), the billing gate.
+- Recorded: `portal-selfservice.outside-israel` (four flows), on an API started with `QA_CORE_INVOICING=true`.
+- Not covered: the phone (MUT-907); read-only after the day as a recorded flow.
+
 ## MUT-2419, MUT-911, MUT-2639 (2026-12-29): the core rules, and issuing under them (ADR-785)
 - `core-invoicing.test.ts`: the details without a dealer type; an invoice with three rates, its receipt and credit note; no Israeli word on the page in en, ar or he; a mixed quote converted whole and by share; no tax; every refusal; the switch off; a phone; Israeli details stopped once billing is elsewhere; Israel refusing a line's rate; the same figures as Israel's when every line has one rate.
 - `country-rules.test.ts`, `jurisdictions/__tests__/`: what each area answers for a business outside Israel; the golden Israeli documents; the shrinking list of files that name Israel.

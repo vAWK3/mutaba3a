@@ -111,6 +111,10 @@ export interface JurisdictionPack {
     readonly payroll: boolean;
     /** The accountant's cards and the file for this country's bookkeeping software (Israel: חשבשבת, רווחית). */
     readonly accountingExport: boolean;
+    /** MUT-2420: tax the payer holds back and certifies (Israel: withholding at source). */
+    readonly withholding: boolean;
+    /** MUT-2420: the country's list of banks, picked by code. */
+    readonly bankList: boolean;
     /** Ledger accounts carry the line of the country's tax form (Israel: Form 6111). */
     readonly taxFormLines: boolean;
   };

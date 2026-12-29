@@ -39,7 +39,7 @@ describe('issuing under the core rules (MUT-2419)', () => {
   it('saves the details with no dealer type or number asked, and the business’s own tax', async () => {
     const { saved, h, on } = await world();
     expect(saved.status).toBe(200);
-    expect(await read(saved)).toMatchObject({ country: 'GB', vatId: 'GB 12', dealerType: 'COMPANY', tax: { name: 'VAT', rateBasisPoints: 2000 } });
+    expect(await read(saved)).toMatchObject({ country: 'GB', vatId: 'GB 12', dealerType: 'COMPANY', defaultLanguage: 'en', tax: { name: 'VAT', rateBasisPoints: 2000 } });
     const rules = await read(await h.app.request('/v1/issuing/rules', { headers: on }));
     expect(rules).toMatchObject({ country: 'GB', live: true, rulesVersion: 'core-1.0.0', rules: { vat: { setByBusiness: true }, clearance: null } });
     expect(rules.rules.dealerTypes[0].issues.sort()).toEqual(['CREDIT_NOTE', 'QUOTE', 'RECEIPT', 'TAX_INVOICE']);

@@ -404,7 +404,7 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-2505: the setup routes check the person themselves, beneath the guard.
   businessSetup: { takeWriteLease: 'operator', releaseWriteLease: 'operator', listPeopleEditors: 'operator', peopleEditorApps: 'operator', addPeopleEditor: 'operator', removePeopleEditor: 'operator' },
   // MUT-2418: the owner's door (routes/billing-details.ts).
-  billingDetails: { get: 'sessionOnly', save: 'sessionOnly' },
+  billingDetails: { due: 'read', get: 'sessionOnly', owing: 'sessionOnly', save: 'sessionOnly' },
   malafatSignIns: { create: 'operator', claimCallback: 'operator', recordResult: 'operator', claimResult: 'operator', issueTicket: 'operator', findByTicket: 'operator', proveLink: 'operator', claimCompletion: 'operator' },
   integrations: {
     findByOrganizationAndProvider: 'read',

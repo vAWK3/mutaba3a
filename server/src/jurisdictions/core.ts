@@ -105,7 +105,7 @@ export function coreRulesFor(country: string): CountryRules {
       treatments: [{ value: 'STANDARD', legendKey: null }],
       periods: { filed: false, defaultKind: () => 'NONE', latestEnded: () => null, fromKey: () => null, dueDate: () => null },
     },
-    offers: { payroll: false, accountingExport: false, taxFormLines: false },
+    offers: { payroll: false, accountingExport: false, withholding: false, bankList: false, taxFormLines: false },
     retention: { years: CORE_RETENTION_YEARS },
     datedTables: [],
     expense: {

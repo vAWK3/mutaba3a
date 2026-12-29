@@ -569,6 +569,9 @@ export type CreateProfileRequest = Schemas['CreateProfileRequest'];
 /** MUT-1409 (epic MUT-1400, ADR-474): a business profile's tax identity, through the owner's door. */
 export type TaxIdentity = Schemas['TaxIdentity'];
 export type UpdateTaxIdentityRequest = Schemas['UpdateTaxIdentityRequest'];
+/** MUT-2420 (ADR-785): a business's own billing address; its country picks the rules. */
+export type BillingDetails = Schemas['BillingDetails'];
+export type SaveBillingDetailsRequest = Schemas['SaveBillingDetailsRequest'];
 /** MUT-1412: the accountant's door to a client's identity, the client record (number, notes) and the numbering ranges. */
 export type ClientTaxIdentity = Schemas['ClientTaxIdentity'];
 export type ClientRecord = Schemas['ClientRecord'];
@@ -2108,6 +2111,10 @@ export const api = {
   taxIdentity: (profileId: string, signal?: AbortSignal) => request<TaxIdentity>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity`, { signal }),
   updateTaxIdentity: (profileId: string, body: UpdateTaxIdentityRequest, version: number) =>
     request<TaxIdentity>('PUT', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity`, { body, ...(version > 0 ? { ifMatchVersion: String(version) } : {}) }),
+  // MUT-2420: the billing address, owners and co-owners. Open while the business is read-only.
+  billingDetails: (profileId: string, signal?: AbortSignal) => request<BillingDetails>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/billing-details`, { signal }),
+  saveBillingDetails: (profileId: string, body: SaveBillingDetailsRequest, version: number) =>
+    request<BillingDetails>('PUT', `/v1/profiles/${encodeURIComponent(profileId)}/billing-details`, { body, ...(version > 0 ? { ifMatchVersion: String(version) } : {}) }),
   taxIdentityIdNumber: (profileId: string) => request<Schemas['TaxIdentityIdNumber']>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity/id-number`),
   taxIdentityLater: (profileId: string) => request<TaxIdentity>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity/later`),
   taxIdentitySeen: (profileId: string) => request<void>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity/seen`),

@@ -5,6 +5,7 @@ import { useT } from '../../../lib/i18n/core';
 import { ApiError, type HostedProfile, type IssuerDetails, type IssuingSetup } from '../../api/client';
 import { Skeleton } from '../../components/QueryView';
 import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
+import { offers } from '../../data/jurisdiction';
 import { issuesElsewhere, useIntroSeen, useIssuer, useIssuerLogoUrl, useIssuingCounters, useIssuingSetup } from '../../data/issuingQueries';
 import { useMeOrNull, useWritableFor } from '../../session/me';
 import { RowGroup, RowNavLink } from '../../components/YouRows';
@@ -24,7 +25,7 @@ import { documentLookOn, isAccentKey } from './letterheadAccents';
 import { UniformFileExport } from './UniformFileExport';
 import { MalafatInvoicing } from './MalafatInvoicing';
 import { isManagedInMalafat, onMalafatFirm } from '../../data/malafatFirm';
-import { afterTaxAuthority, DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, stepTitleKey, type PaperModel, type SetupStep } from './setupSteps';
+import { afterTaxAuthority, DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, stepsFor, stepTitleKey, type PaperModel, type SetupStep } from './setupSteps';
 
 /**
  * MUT-646: You › Profiles › Invoicing (round 3, variant 2). First visit: three cards on what issuing means, then the
@@ -93,31 +94,31 @@ export function InvoicingSetupPage({ profile, initialStep, embedded = false, onF
         // MUT-727: a firm Malafat manages: read-only, with Fix in Malafat for what is missing.
         <>
           <MalafatInvoicing profile={profile} setup={setup.data} issuer={issuer.data ?? null} />
-          {issuer.data && <UniformFileExport profile={profile} />}
+          {issuer.data && offers(profile, 'STATUTORY_FILE') && <UniformFileExport profile={profile} />}
         </>
       ) : elsewhere ? (
         // MUT-1296: nothing is issued here, so no intro or steps; the uniform file still exports what was issued.
-        issuer.data && <UniformFileExport profile={profile} />
+        issuer.data && offers(profile, 'STATUTORY_FILE') && <UniformFileExport profile={profile} />
       ) : owner && !setup.data.introSeen ? (
-        <Intro profileId={profile.id} />
+        <Intro profile={profile} />
       ) : (
         <>
           <Workspace profile={profile} setup={setup.data} issuer={issuer.data ?? null} owner={owner} initialStep={initialStep} onFinished={onFinished} />
           {/* MUT-569: the uniform file, once the business details it carries exist. */}
-          {issuer.data && <UniformFileExport profile={profile} />}
+          {issuer.data && offers(profile, 'STATUTORY_FILE') && <UniformFileExport profile={profile} />}
         </>
       )}
     </div>
   );
 }
 
-function Intro({ profileId }: { profileId: string }) {
+function Intro({ profile }: { profile: HostedProfile }) {
   const t = useT();
-  const seen = useIntroSeen(profileId);
+  const seen = useIntroSeen(profile.id);
   const cards = [
     ['issue', 'whatTitle', 'whatBody'],
     ['final', 'finalTitle', 'finalBody'],
-    ['allocation', 'allocationTitle', null],
+    ...(offers(profile, 'CLEARANCE') ? ([['allocation', 'allocationTitle', null]] as const) : []),
   ] as const;
   return (
     <section className="hp-setup-intro" aria-labelledby="hp-setup-intro-title">
@@ -167,18 +168,30 @@ function Workspace({ profile, setup, issuer, owner, initialStep, onFinished }: {
   const counters = useIssuingCounters(profile.id);
   const logoUrl = useIssuerLogoUrl(profile.id, setup.hasLogo);
   const done = doneSteps(setup);
+  const steps = stepsFor(profile);
   // Opens on the first step still to do; picking a region (or a step's Next) moves it.
-  const [current, setCurrent] = useState<SetupStep>(() => initialStep ?? (new URLSearchParams(window.location.search).has('taxAuthority') ? 'taxAuthority' : (SETUP_STEPS.find((step) => setup.steps[step] === 'todo') ?? 'details')));
+  const [current, setCurrent] = useState<SetupStep>(() => (initialStep && steps.includes(initialStep) ? initialStep : undefined) ?? (new URLSearchParams(window.location.search).has('taxAuthority') ? 'taxAuthority' : (steps.find((step) => setup.steps[step] === 'todo') ?? 'details')));
   // What the open step's form holds, over what is saved: the letterhead follows the typing (AC3).
   const [draft, setDraft] = useState<Partial<PaperModel>>({});
   const nextNumber = counters.data?.counters.find((c) => c.docType === 'TAX_INVOICE')?.next ?? 1;
-  const model = { ...paperOf(issuer, logoUrl, nextNumber, businessDetailsOn(useMeOrNull())), ...draft, logoUrl };
+  const model = { ...paperOf(issuer, logoUrl, nextNumber, businessDetailsOn(useMeOrNull())), ...draft, logoUrl, statutory: offers(profile, 'STATUTORY_VAT') };
 
   const go = (step: SetupStep) => {
     setDraft({});
     setCurrent(step);
   };
-  const advance = () => go(SETUP_STEPS[SETUP_STEPS.indexOf(current) + 1] ?? 'taxAuthority');
+  // After the last step: a required one still to do, else out of the setup.
+  const finish = () => {
+    const next = afterTaxAuthority(setup.steps);
+    if (next) go(next);
+    else if (onFinished) onFinished();
+    else void navigate({ to: `/p/${profile.id}` });
+  };
+  const advance = () => {
+    const next = steps[steps.indexOf(current) + 1];
+    if (next) go(next);
+    else finish();
+  };
   // MUT-1615 (DOCUMENT_LOOK_V2): on the Defaults step the left column is the real PDF, drawn as the choices change. An
   // empty patch (the logo step's upload) or an image change draws it again with the saved images.
   const lookOn = documentLookOn(useMeOrNull());
@@ -200,12 +213,12 @@ function Workspace({ profile, setup, issuer, owner, initialStep, onFinished }: {
     signLine: draft.signLine ?? issuer?.signLine ?? false,
     signerName: draft.signerName ?? issuer?.signerName ?? '',
   };
-  const n = SETUP_STEPS.indexOf(current) + 1;
+  const n = steps.indexOf(current) + 1;
   const stepProps = { profileId: profile.id, onPreview: preview, onDone: advance };
 
   return (
     <div className={showPdf ? 'hp-setup-columns hp-setup-columns--look' : 'hp-setup-columns'}>
-      {showPdf ? <LetterheadPreview profileId={profile.id} choice={choice} imagesKey={imagesKey} /> : <Letterhead model={model} current={current} done={done} onPick={go} identityOn={setup.identity !== undefined} />}
+      {showPdf ? <LetterheadPreview profileId={profile.id} choice={choice} imagesKey={imagesKey} /> : <Letterhead model={model} current={current} done={done} steps={steps} onPick={go} identityOn={setup.identity !== undefined} />}
       <section className="hp-setup-panel" aria-labelledby="hp-setup-step-title">
         <p className="hp-setup-progress" role="status" data-testid="setup-progress">
           {t('hosted.invoicing.progress', { done: String(done.size) })}
@@ -219,21 +232,15 @@ function Workspace({ profile, setup, issuer, owner, initialStep, onFinished }: {
         {!writable ? (
           <p className="hp-muted">{t('hosted.invoicing.readOnly')}</p>
         ) : current === 'details' ? (
-          <DetailsStep {...stepProps} issuer={issuer} setup={setup} />
+          <DetailsStep {...stepProps} issuer={issuer} setup={setup} jurisdiction={profile.jurisdiction} />
         ) : current === 'logo' ? (
           <LogoStep {...stepProps} hasLogo={setup.hasLogo} />
         ) : current === 'defaults' ? (
-          <DefaultsStep {...stepProps} issuer={issuer} hasSignature={setup.hasSignature} hasStamp={setup.hasStamp} imagesKey={imagesKey} onImagesChanged={bumpImages} />
+          <DefaultsStep {...stepProps} issuer={issuer} jurisdiction={profile.jurisdiction} hasSignature={setup.hasSignature} hasStamp={setup.hasStamp} imagesKey={imagesKey} onImagesChanged={bumpImages} />
         ) : current === 'numbering' ? (
-          <NumberingStep {...stepProps} answered={setup.steps.numbering === 'done'} counters={counters.data} />
+          <NumberingStep {...stepProps} answered={setup.steps.numbering === 'done'} counters={counters.data} jurisdiction={profile.jurisdiction} />
         ) : (
-          <TaxAuthorityStep profileId={profile.id} onDone={() => {
-            const next = afterTaxAuthority(setup.steps);
-            if (next) go(next);
-            else if (onFinished) onFinished();
-            else void navigate({ to: `/p/${profile.id}` });
-          }}
-          />
+          <TaxAuthorityStep profileId={profile.id} onDone={finish} />
         )}
       </section>
     </div>

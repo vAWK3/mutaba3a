@@ -1,0 +1,238 @@
+import { randomUUID } from 'node:crypto';
+import type { Page } from '@playwright/test';
+import { test, expect } from '../../support/qa';
+import { attachScreenshot } from '../../support/brand';
+import { address, appCode, chooseLanguage, enableTwoFactor, grantFeature, grantPlan, liveState, operatorAccount } from '../../support/selfService';
+import { stubTurnstile } from '../../support/turnstile';
+
+/**
+ * MUT-2420 (ADR-785): businesses outside Israel, on the live API. Needs the API started with QA_CORE_INVOICING=true
+ * (support/selfservice-live.mjs). Owners sign in with the second step, as the issuing gate asks.
+ */
+const PASSWORD = 'Qa-outside-israel-2026!';
+const ISRAELI_WORDING = /tax invoice|allocation number|dealer|shekel|₪/i;
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+
+interface Owner {
+  page: Page;
+  origin: string;
+}
+
+async function signedIn(page: Page, label: string): Promise<Owner> {
+  const { origin } = liveState();
+  const email = address(label);
+  const { id } = await operatorAccount(email, 'en', PASSWORD);
+  await grantFeature(id, 'invoicing');
+  await grantPlan(id, 'BUSINESS');
+  const { secret } = await enableTwoFactor(email, PASSWORD, 'totp');
+  const headers = { 'content-type': 'application/json', origin };
+  const first = await fetch(`${origin}/v1/sessions`, { method: 'POST', headers, body: JSON.stringify({ email, password: PASSWORD }) });
+  const { error } = (await first.json()) as { error: { details: { challengeToken: string } } };
+  const second = await fetch(`${origin}/v1/sessions/two-factor`, { method: 'POST', headers, body: JSON.stringify({ challengeToken: error.details.challengeToken, code: appCode(secret!, 1) }) });
+  expect(second.status, await second.clone().text()).toBe(201);
+  const value = /mut_session=([^;]+)/.exec(second.headers.get('set-cookie') ?? '')![1]!;
+  await page.context().addCookies([{ name: 'mut_session', value, url: origin }]);
+  return { page, origin };
+}
+
+const headersOf = (o: Owner, profileId?: string) => ({ origin: o.origin, 'idempotency-key': randomUUID(), ...(profileId ? { 'x-mutaba3a-profile': profileId } : {}) });
+
+async function post<T = { id: string }>(o: Owner, path: string, data: unknown, profileId?: string): Promise<T> {
+  const res = await o.page.request.post(`${o.origin}${path}`, { headers: headersOf(o, profileId), data });
+  expect(res.status(), `${path} ${await res.text()}`).toBe(201);
+  return (await res.json()) as T;
+}
+async function put(o: Owner, path: string, data: unknown, profileId?: string): Promise<void> {
+  const res = await o.page.request.put(`${o.origin}${path}`, { headers: headersOf(o, profileId), data });
+  expect(res.status(), `${path} ${await res.text()}`).toBe(200);
+}
+const business = async (o: Owner, name: string) => (await post(o, '/v1/profiles', { name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' })).id;
+async function owed(o: Owner, profileId: string, amount: string, currency: string, client: object): Promise<void> {
+  const customer = await post(o, '/v1/customers', client, profileId);
+  await post(o, '/v1/income', { kind: 'owed', amount, currency, occurredOn: today(), customerId: customer.id, title: 'Website work' }, profileId);
+}
+
+async function home(page: Page, profileId: string) {
+  await page.goto(`/p/${profileId}`);
+  await page.getByRole('navigation', { name: 'Sections', exact: true }).waitFor();
+  const usage = page.getByRole('button', { name: "Don't share" });
+  if (await usage.isVisible()) await usage.click();
+}
+
+/** New business through the drawer: the billing address, then the business. Returns its id. */
+async function addBusiness(page: Page, from: string, b: { country: string; name: string; street: string; city: string; currency: string }): Promise<string> {
+  await page.goto(`/p/${from}?newProfile=true`);
+  await page.getByRole('radio', { name: /^Business/ }).click();
+  const drawer = page.getByRole('dialog', { name: 'Add a business' });
+  await expect(drawer.getByRole('button', { name: 'Next' })).toBeDisabled();
+  await drawer.getByRole('combobox', { name: /Country/ }).selectOption(b.country);
+  await expect(drawer.getByTestId('country-brings')).toContainText('Your own tax rate');
+  await drawer.getByLabel(/Legal name/).fill(b.name);
+  await drawer.getByLabel(/^Address/).fill(b.street);
+  await drawer.getByLabel(/City/).fill(b.city);
+  await drawer.getByRole('button', { name: 'Next' }).click();
+  await expect(drawer.getByLabel('Name', { exact: true })).toHaveValue(b.name);
+  await drawer.getByRole('combobox', { name: 'Currency' }).selectOption(b.currency);
+  const made = page.waitForResponse((r) => r.url().endsWith('/v1/profiles') && r.request().method() === 'POST');
+  await drawer.getByRole('button', { name: 'Add the business' }).click();
+  const res = await made;
+  expect(res.status(), await res.text()).toBe(201);
+  const { id } = (await res.json()) as { id: string };
+  await expect(page).toHaveURL(new RegExp(`/p/${id}`));
+  return id;
+}
+
+/** Step 1 of the invoicing setup with the business's own tax; the numbering is saved through the API. */
+async function setUpInvoicing(o: Owner, profileId: string, tax: { name: string; rate: string }) {
+  const { page } = o;
+  await page.goto(`/p/${profileId}/you/invoicing`);
+  const start = page.getByRole('button', { name: /^(Start|Set up)/ });
+  await expect(start.or(page.getByLabel(/Legal name/)).first()).toBeVisible();
+  if (await start.isVisible()) await start.click();
+  await expect(page.getByRole('combobox', { name: /Country/ })).toHaveCount(0);
+  await page.getByLabel(/^Email/).fill('hello@business.example');
+  await page.getByText('Add tax', { exact: true }).click();
+  await page.getByLabel(/Tax name/).fill(tax.name);
+  await page.getByLabel(/^Rate %/).fill(tax.rate);
+  const saved = page.waitForResponse((r) => r.url().endsWith('/v1/issuer') && r.request().method() === 'PUT');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  expect((await saved).status()).toBe(200);
+  await put(o, '/v1/issuing/numbering', { alreadyIssuing: false }, profileId);
+}
+
+async function openIssue(page: Page, profileId: string) {
+  await page.goto(`/p/${profileId}/documents/to-issue`);
+  await page.getByTestId(/^due-issue-/).first().click();
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+  await expect(drawer.getByTestId('issue-totals')).toBeVisible();
+  return drawer;
+}
+async function issue(page: Page) {
+  const issued = page.waitForResponse((r) => r.url().endsWith('/v1/issued-documents') && r.request().method() === 'POST');
+  await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
+  const res = await issued;
+  expect(res.status(), await res.text()).toBe(201);
+  return (await res.json()) as Record<string, unknown>;
+}
+
+test.beforeEach(async ({ page }) => {
+  await stubTurnstile(page, 'pass');
+  await chooseLanguage(page, 'en');
+  await page.addLocatorHandler(page.getByTestId('save-for-next-skip'), (skip) => skip.click());
+});
+
+test('A business in the United Kingdom issues an invoice with its own 20% tax, beside an Israeli one on the same billing account', { tag: '@portal-selfservice.outside-israel.uk-invoice' }, async ({ page, step }) => {
+  const o = await signedIn(page, 'uk');
+  const israeli = await business(o, 'Nour Studio');
+  await put(o, `/v1/profiles/${israeli}/billing-details`, { country: 'IL', legalName: 'Nour Studio', line1: 'Main St 1', city: 'Nazareth' });
+  let uk = '';
+  await step('Add a business: the United Kingdom, its address, then its name and currency', async () => {
+    uk = await addBusiness(page, israeli, { country: 'GB', name: 'Northwind Ltd', street: '1 High St', city: 'London', currency: 'EUR' });
+  });
+  await step('Set up invoicing: no country asked, VAT at 20%', async () => {
+    await setUpInvoicing(o, uk, { name: 'VAT', rate: '20' });
+  });
+  await step('Open the 1,200.00 owed in To issue: VAT 20% in the totals and no Israeli wording', async () => {
+    await owed(o, uk, '1200.00', 'EUR', { name: 'Harbour Books', kind: 'BUSINESS' });
+    const drawer = await openIssue(page, uk);
+    await expect(drawer.getByTestId('issue-tax-2000')).toContainText(/VAT\u2069? 20%/);
+    await expect(drawer.getByTestId('issue-country-stays')).toContainText('United Kingdom');
+    expect(await drawer.innerText()).not.toMatch(ISRAELI_WORDING);
+    await attachScreenshot(page, 'outside-israel-uk-issue');
+  });
+  await step('Issue the invoice', async () => {
+    expect(await issue(page)).toMatchObject({ docType: 'TAX_INVOICE', currency: 'EUR', vatRateBasisPoints: 2000, jurisdiction: 'GB', allocationNumber: null });
+  });
+  await step('Reports in the United Kingdom have no VAT periods; in the Israeli business they do', async () => {
+    await page.goto(`/p/${uk}/reports`);
+    await page.getByRole('navigation', { name: 'Sections', exact: true }).waitFor();
+    await expect(page.getByRole('main')).not.toContainText(ISRAELI_WORDING);
+    await page.goto(`/p/${uk}/reports/vat`);
+    await expect(page).not.toHaveURL(/\/reports\/vat/);
+    await page.goto(`/p/${israeli}/reports/vat`);
+    await expect(page).toHaveURL(new RegExp(`/p/${israeli}/reports/vat`));
+  });
+  await step('Billing lists both addresses under one billing account', async () => {
+    await page.goto(`/p/${uk}?billing=true`);
+    const billing = page.getByRole('dialog', { name: /Billing/ });
+    await expect(billing).toContainText('Northwind Ltd');
+    await expect(billing).toContainText('Nour Studio');
+    await attachScreenshot(page, 'outside-israel-billing');
+  });
+});
+
+test('A business in Estonia invoices in euros with one line at 0%', { tag: '@portal-selfservice.outside-israel.estonia-zero-line' }, async ({ page, step }) => {
+  const o = await signedIn(page, 'ee');
+  const first = await business(o, 'Nour Studio');
+  let ee = '';
+  await step('Add a business in Estonia, in euros, with its tax KM at 24%', async () => {
+    ee = await addBusiness(page, first, { country: 'EE', name: 'Studio OÜ', street: 'Pikk 1', city: 'Tallinn', currency: 'EUR' });
+    await setUpInvoicing(o, ee, { name: 'KM', rate: '24' });
+  });
+  await step('Open the invoice and add a second line at 0%', async () => {
+    await owed(o, ee, '124.00', 'EUR', { name: 'Harbour Books', kind: 'BUSINESS' });
+    const drawer = await openIssue(page, ee);
+    await drawer.getByRole('button', { name: /Add (a )?line/ }).click();
+    const line = drawer.getByTestId('issue-line-1');
+    await line.getByLabel(/Description|What for/).fill('Export hosting');
+    await line.getByLabel(/^(Price|Unit price)/).fill('50');
+    await line.getByRole('button', { name: /options/i }).click();
+    await line.getByLabel(/^Rate %/).fill('0');
+    await expect(drawer.getByTestId('issue-tax-2400')).toContainText(/KM\u2069? 24%/);
+    await expect(drawer.getByTestId('issue-tax-0')).toContainText(/KM\u2069? 0%/);
+    await attachScreenshot(page, 'outside-israel-estonia-issue');
+  });
+  await step('Issue the invoice: two rates on one document', async () => {
+    const doc = await issue(page);
+    expect(doc).toMatchObject({ currency: 'EUR', jurisdiction: 'EE' });
+    expect((doc.lines as Array<{ vatRateBasisPoints: number }>).map((l) => l.vatRateBasisPoints)).toEqual([2400, 0]);
+  });
+});
+
+test('An Israeli business issues its tax invoice as before', { tag: '@portal-selfservice.outside-israel.israel-unchanged' }, async ({ page, step }) => {
+  const o = await signedIn(page, 'il');
+  const il = await business(o, 'Nour Studio');
+  await step('An Israeli business with its billing address confirmed and its invoicing set up', async () => {
+    await put(o, `/v1/profiles/${il}/billing-details`, { country: 'IL', legalName: 'Nour Studio Ltd.', line1: 'Main St 1', city: 'Nazareth' });
+    await put(o, '/v1/issuer', { legalName: 'Nour Studio Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' }, il);
+    await put(o, '/v1/issuing/numbering', { alreadyIssuing: false }, il);
+    await owed(o, il, '1180.00', 'ILS', { name: 'Haddad Trading', kind: 'BUSINESS', taxId: '516667276' });
+  });
+  await step('Open the invoice: a tax invoice with Israeli VAT and no rate field', async () => {
+    const drawer = await openIssue(page, il);
+    await expect(drawer.getByRole('radio', { name: 'Tax invoice', exact: true })).toBeVisible();
+    await expect(drawer.getByTestId('issue-totals')).toContainText('18%');
+    await expect(drawer.getByTestId('issue-tax-1800')).toHaveCount(0);
+    await attachScreenshot(page, 'outside-israel-israel-issue');
+  });
+  await step('Issue the tax invoice', async () => {
+    expect(await issue(page)).toMatchObject({ docType: 'TAX_INVOICE', currency: 'ILS', vatRateBasisPoints: 1800, jurisdiction: 'IL' });
+  });
+});
+
+test('A business that never confirmed its billing address is asked on Home until its owner does', { tag: '@portal-selfservice.outside-israel.confirm-prompt' }, async ({ page, step }) => {
+  const o = await signedIn(page, 'confirm');
+  const id = await business(o, 'Nour Studio');
+  await step('Open Home: billing details to confirm by 1 March 2027, everything else as before', async () => {
+    await home(page, id);
+    await expect(page.getByTestId('billing-address-notice')).toContainText('Confirm billing details by');
+    await expect(page.getByTestId('billing-address-notice')).toContainText('2027');
+    await attachScreenshot(page, 'outside-israel-confirm-prompt');
+  });
+  await step('Choose Confirm: no country is chosen for you', async () => {
+    await page.getByTestId('billing-address-notice').getByRole('button', { name: 'Confirm' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Confirm billing details' });
+    await expect(drawer.getByRole('combobox', { name: /Country/ })).toHaveValue('');
+    await drawer.getByRole('combobox', { name: /Country/ }).selectOption('IL');
+    await drawer.getByLabel(/Legal name/).fill('Nour Studio Ltd.');
+    await drawer.getByLabel(/^Address/).fill('Main St 1');
+    await drawer.getByLabel(/City/).fill('Nazareth');
+    await drawer.getByRole('button', { name: 'Confirm' }).click();
+    await expect(drawer).toHaveCount(0);
+  });
+  await step('The prompt is gone, also after opening Home again', async () => {
+    await expect(page.getByTestId('billing-address-notice')).toHaveCount(0);
+    await home(page, id);
+    await expect(page.getByTestId('billing-address-notice')).toHaveCount(0);
+  });
+});

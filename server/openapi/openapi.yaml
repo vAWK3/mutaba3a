@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.655.0-mut2419
+  version: 1.656.0-mut2420
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -932,6 +932,36 @@ components:
               type: integer
           required:
             - open
+        countryLayers:
+          type: array
+          items:
+            type: object
+            properties:
+              country:
+                type: string
+              currency:
+                type: string
+              capabilities:
+                type: array
+                items:
+                  type: string
+                  enum:
+                    - STATUTORY_VAT
+                    - CLEARANCE
+                    - VAT_PERIODS
+                    - VAT_DETAILED_REPORT
+                    - STATUTORY_FILE
+                    - REGISTRATION_NUMBERS
+                    - WITHHOLDING
+                    - BANK_LIST
+                    - PAYROLL
+                    - ACCOUNTING_EXPORT
+                    - TAX_FORM_LINES
+                    - COLLECTIONS
+            required:
+              - country
+              - currency
+              - capabilities
         you:
           type: object
           properties:
@@ -1235,6 +1265,39 @@ components:
           type: boolean
         taxIdentityState:
           $ref: "#/components/schemas/TaxIdentityState"
+        jurisdiction:
+          type: object
+          properties:
+            country:
+              type: string
+              nullable: true
+            confirmed:
+              type: boolean
+            confirmBy:
+              type: string
+              nullable: true
+            capabilities:
+              type: array
+              items:
+                type: string
+                enum:
+                  - STATUTORY_VAT
+                  - CLEARANCE
+                  - VAT_PERIODS
+                  - VAT_DETAILED_REPORT
+                  - STATUTORY_FILE
+                  - REGISTRATION_NUMBERS
+                  - WITHHOLDING
+                  - BANK_LIST
+                  - PAYROLL
+                  - ACCOUNTING_EXPORT
+                  - TAX_FORM_LINES
+                  - COLLECTIONS
+          required:
+            - country
+            - confirmed
+            - confirmBy
+            - capabilities
         billing:
           type: object
           nullable: true
@@ -1273,6 +1336,8 @@ components:
             paused:
               type: boolean
             planLimit:
+              type: boolean
+            detailsDue:
               type: boolean
           required:
             - state
@@ -29903,6 +29968,8 @@ components:
           required:
             - businessType
           additionalProperties: false
+        billingDetails:
+          $ref: "#/components/schemas/SaveBillingDetailsRequest"
         customersPayByTransfer:
           type: boolean
           nullable: true
@@ -29989,6 +30056,42 @@ components:
         - REGULAR
         - SMALL_BUSINESS
         - COMPANY
+    SaveBillingDetailsRequest:
+      type: object
+      properties:
+        legalName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        line1:
+          type: string
+          minLength: 1
+          maxLength: 200
+        city:
+          type: string
+          minLength: 1
+          maxLength: 100
+        postalCode:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 20
+        country:
+          type: string
+          description: ISO 3166-1 alpha-2
+          example: GB
+        taxNumber:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 32
+          description: Kept as typed; no country’s format is checked
+      required:
+        - legalName
+        - line1
+        - city
+        - country
+      additionalProperties: false
     UpdateProfileResponse:
       type: object
       properties:
@@ -45752,6 +45855,8 @@ components:
           type: boolean
         planLimit:
           type: boolean
+        detailsDue:
+          type: boolean
       required:
         - state
         - source
@@ -55330,42 +55435,6 @@ components:
         - confirmedAt
         - countryLocked
         - version
-    SaveBillingDetailsRequest:
-      type: object
-      properties:
-        legalName:
-          type: string
-          minLength: 1
-          maxLength: 200
-        line1:
-          type: string
-          minLength: 1
-          maxLength: 200
-        city:
-          type: string
-          minLength: 1
-          maxLength: 100
-        postalCode:
-          type: string
-          nullable: true
-          minLength: 1
-          maxLength: 20
-        country:
-          type: string
-          description: ISO 3166-1 alpha-2
-          example: GB
-        taxNumber:
-          type: string
-          nullable: true
-          minLength: 1
-          maxLength: 32
-          description: Kept as typed; no country’s format is checked
-      required:
-        - legalName
-        - line1
-        - city
-        - country
-      additionalProperties: false
     BusinessBrand:
       type: object
       properties:

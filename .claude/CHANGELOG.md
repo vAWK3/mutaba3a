@@ -1,3 +1,14 @@
+## 2026-12-29 - The portal's screens for a business outside Israel, switched off (MUT-2420)
+- Why: core issuing (MUT-2419) had no screens, and the portal showed Israel's screens to every business (ADR-785).
+- Changed, with `CORE_INVOICING` on: adding a business asks for its billing address first (New profile and signup), with no country chosen beforehand. Invoicing setup asks for no country or business type, and takes the business's own tax name and rate. A line may change the rate; the totals show one row per rate.
+- An owner of an existing business is asked on Home to confirm its billing address. With `BILLING_DETAILS_DUE` set, the business is read-only from that day until confirmed (402 `BILLING_DETAILS`); reads and exports stay open.
+- `/v1/me` tells each business's `jurisdiction` (country, confirmed, confirmBy, capabilities), and `countryLayers`. Screens ask for a capability, never a country: allocation numbers, VAT periods and reports, withholding, payroll, Collections, the bank list and cheques show only where the country brings them.
+- Outside Israel: Invoice, not Tax invoice (`i18n/core/*`); the bank's name is typed; documents open in the business's own currency. A first save of the invoicing details takes the rules' default language.
+- Billing lists each business's billing address.
+- API 1.656.0-mut2420, no migration. Flags `CORE_INVOICING`, `BILLING_DETAILS_DUE`, both unset. Analytics 2.305.0.
+- Not here: the phone (MUT-907), pounds sterling (currencies stay USD, EUR, ILS, JOD), a UK sort code field. The Arabic and Hebrew are drafts until Basel approves them.
+- Files: server/src/{billing-details,billing,jurisdictions,routes}/, src/hosted/{components,data,i18n,pages}/, qa/specs/portal-selfservice/outside-israel.spec.ts.
+
 ## 2026-12-29 - A business outside Israel can issue documents, switched off (MUT-2419)
 - Why: a business in a country without its own layer could issue nothing (ADR-785, core rules).
 - Changed: with `CORE_INVOICING` on (default off), such a business issues quotes, invoices, receipts and credit notes in USD, EUR, JOD or ILS. It names its own tax and rate, or none (`tax` on `PUT /v1/issuer`), and a line may change the rate (`taxRateBasisPoints`). A credit note keeps its invoice's rates, and a quote turned into an invoice keeps its own.
