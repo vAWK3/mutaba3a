@@ -41,8 +41,8 @@ export async function requestOfClient(store: Store, organizationId: string, id: 
   return office ? { row, officeName: office.name } : null;
 }
 
-/** Still the client's to do: not sent, or needed again; not signed, and not too late to sign (MUT-2688). */
-export const isClientsToDo = (item: Pick<RequestItem, 'kind' | 'status' | 'problem'>): boolean => (item.status === 'PENDING' || item.status === 'REJECTED') && !isTooLate(item);
+/** Still the client's to do: not sent, or needed again; not being checked (MUT-1851), not signed, and not too late to sign (MUT-2688). */
+export const isClientsToDo = (item: Pick<RequestItem, 'kind' | 'status' | 'problem' | 'checking'>): boolean => (item.status === 'PENDING' || item.status === 'REJECTED') && !item.checking && !isTooLate(item);
 /** A document to sign that is not signed yet: the request is answered on Makhzan's page. */
 export const toSign = (row: Pick<DocumentRequestRecord, 'snapshot'>): RequestItem | null => row.snapshot.items.find((i) => i.kind === 'SIGN' && isClientsToDo(i)) ?? null;
 /** When the client was last told of it. */
@@ -50,7 +50,7 @@ export const lastNewsAt = (row: DocumentRequestRecord): Date => (row.snapshot.to
 
 /**
  * The open requests, for Home, Waiting for you and the bell, which run on the guarded store: they get this and nothing
- * else of the requests. Null while CLIENT_ANSWERS is off or Makhzan is not connected.
+ * else of the requests. One whose every document is sent and being checked waits for nobody (MUT-1851). Null while CLIENT_ANSWERS is off or Makhzan is not connected.
  */
 export type OpenRequestsReader = (organizationId: string, now: Date) => Promise<ClientDocumentRequest[]>;
-export const openRequestsReader = (store: Store): OpenRequestsReader => async (organizationId, now) => (await requestsOfClient(store, organizationId, now)).filter(({ row }) => isOpen(row.status) && !row.snapshot.items.some(isTooLate));
+export const openRequestsReader = (store: Store): OpenRequestsReader => async (organizationId, now) => (await requestsOfClient(store, organizationId, now)).filter(({ row }) => isOpen(row.status) && row.snapshot.items.some(isClientsToDo) && !row.snapshot.items.some(isTooLate));

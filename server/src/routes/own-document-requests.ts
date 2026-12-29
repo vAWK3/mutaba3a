@@ -1,15 +1,20 @@
+import { createHash } from 'node:crypto';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
-import { todayFor } from '../agreements/compose.js';
+import { bodyLimit } from 'hono/body-limit';
+import { todayFor, validationError } from '../agreements/compose.js';
+import { matchesDeclaredType } from '../attachments/magic-bytes.js';
 import type { AppEnv } from '../auth/middleware.js';
 import { ownRequestDoor } from '../document-requests/access.js';
 import { nameFor } from '../document-requests/asking.js';
 import { heldOf, makhzanAnswer } from '../document-requests/answers.js';
 import { CLIENT_LIST_LIMIT, CLOSED_FOR_DAYS, requestOfClient, requestsOfClient, toSign, type ClientDocumentRequest } from '../document-requests/client-side.js';
 import { isOpen, isTooLate, type DocumentRequestRecord } from '../document-requests/records.js';
-import type { DocumentRequests } from '../document-requests/service.js';
+import { changeKeyFrom, type DocumentRequests } from '../document-requests/service.js';
 import { ApiError } from '../errors.js';
-import type { Organization } from '../repositories/ports.js';
+import { requestFingerprint, requireKey, runIdempotent, type IdempotentOutcome } from '../idempotency.js';
+import { DECLINE_REASONS, MAX_DECLINE_NOTE, MAX_DOCUMENT_BYTES, MAX_DOCUMENT_FILES, type MakhzanRequest } from '../makhzan/contract.js';
+import type { Organization, UserRecord } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, IsoDateSchema } from '../schemas.js';
 import { signedFile } from './business-papers.js';
 import { PERSON } from './security.js';
@@ -19,17 +24,23 @@ import { PERSON } from './security.js';
  *
  *   GET  /v1/document-requests                                             the open ones, and those closed lately
  *   GET  /v1/document-requests/{requestId}                                 one, read again when it may be old
+ *   POST …/{requestId}/documents/{documentId}/files                        MUT-1851: hand a document in; goes to Makhzan in the same call
+ *   POST …/{requestId}/decline                                             MUT-1851: won't send; ends the request
  *   POST …/{requestId}/sign-link                                           Makhzan's page, to read and sign; kept nowhere
  *   GET  …/{requestId}/documents/{documentId}/signed-copy                  the sealed PDF MTB3A keeps
- *
- * Sending a file and declining wait for Makhzan's door for the client's app (MAKH-87).
  */
 const BASE = '/v1/document-requests';
 const ONE = `${BASE}/{requestId}`;
-export const OWN_DOCUMENT_REQUEST_ENDPOINTS: ReadonlySet<string> = new Set([`GET ${BASE}`, `GET ${BASE}/:requestId`, `POST ${BASE}/:requestId/sign-link`, `GET ${BASE}/:requestId/documents/:documentId/signed-copy`]);
+const FILES_PATH = `${BASE}/:requestId/documents/:documentId/files`;
+export const OWN_DOCUMENT_REQUEST_ENDPOINTS: ReadonlySet<string> = new Set([`GET ${BASE}`, `GET ${BASE}/:requestId`, `POST ${FILES_PATH}`, `POST ${BASE}/:requestId/decline`, `POST ${BASE}/:requestId/sign-link`, `GET ${BASE}/:requestId/documents/:documentId/signed-copy`]);
 
 const TAGS = ['Document requests'];
 const SINCE = ' MUT-2687 (ADR-801). Since 1.641.0-mut2687.';
+const SINCE_SENDING = ' MUT-1851 (ADR-801). Since 1.649.0-mut1851.';
+const KEY = 'Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one.';
+/** The parts' own headers. */
+const MULTIPART_SLACK = 64 * 1024;
+const tooLarge = () => new ApiError('PAYLOAD_TOO_LARGE', 'A document is at most 10 MB');
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const ok = <T extends z.ZodType>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
 const NOT_FOUND = errorResponse('Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server');
@@ -46,6 +57,7 @@ const OwnDocumentSchema = z
     status: z.enum(['PENDING', 'SUBMITTED', 'REJECTED', 'SIGNED']).openapi({ description: 'REJECTED: needed again.' }),
     rejectReason: z.string().nullable().openapi({ description: 'The office’s words.' }),
     problem: z.string().nullable().openapi({ description: 'Why it opened again by itself: `INFECTED` or `UNSCANNED`.' }),
+    checking: z.boolean().openapi({ description: 'Sent, and being scanned: not the office’s yet, and nothing more to send. MUT-1851, since 1.649.0-mut1851.' }),
     tooLate: z.boolean().openapi({ description: 'To sign, and nobody did in time: it can’t be signed any more. MUT-2688.' }),
   })
   .openapi('OwnRequestedDocument');
@@ -66,6 +78,31 @@ const OwnRequestReadSchema = OwnRequestSchema.extend({ fresh: z.boolean().openap
 const SignLinkSchema = z.object({ url: z.string() }).openapi('DocumentRequestSignLink');
 const SignedCopySchema = z.object({ url: z.string(), expiresAt: z.string().datetime() }).openapi('SignedDocumentCopy');
 
+/** Optional to the parser, so that a missing part gets its own reason from `readFiles`. */
+const FilesSchema = z
+  .object({ files: z.any().optional().openapi({ type: 'array', items: { type: 'string', format: 'binary' }, description: 'One part for each page or PDF, in order: 1 to 20, PDF or JPEG by content, 10 MB in all. Names are ignored.' }) })
+  .openapi('RequestedDocumentFiles', { required: ['files'] });
+const DeclineSchema = z
+  .object({ reason: z.enum(DECLINE_REASONS), note: z.string().trim().min(1).max(MAX_DECLINE_NOTE).optional().openapi({ description: 'The office reads it.' }) })
+  .strict()
+  .openapi('DeclineDocumentRequest');
+
+/** The pages in order, checked by content. Whether each opens is Makhzan's to say. */
+async function readFiles(form: FormData): Promise<Uint8Array[]> {
+  const parts = form.getAll('files');
+  const files = parts.filter((p): p is File => p instanceof File);
+  if (files.length === 0 || files.length < parts.length) throw validationError('FILE_REQUIRED', 'Send the document as `files`', { field: 'files' });
+  if (files.length > MAX_DOCUMENT_FILES) throw validationError('TOO_MANY_FILES', 'A document is at most 20 files', { field: 'files' });
+  if (files.reduce((sum, f) => sum + f.size, 0) > MAX_DOCUMENT_BYTES) throw tooLarge();
+  const pages: Uint8Array[] = [];
+  for (const file of files) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!matchesDeclaredType(bytes, 'application/pdf') && !matchesDeclaredType(bytes, 'image/jpeg')) throw validationError('WRONG_KIND', 'Send a PDF or a JPEG', { field: 'files' });
+    pages.push(bytes);
+  }
+  return pages;
+}
+
 const viewOf = ({ row, officeName }: ClientDocumentRequest, today: string): z.infer<typeof OwnRequestSchema> => ({
   id: row.id,
   officeName,
@@ -75,7 +112,7 @@ const viewOf = ({ row, officeName }: ClientDocumentRequest, today: string): z.in
   createdAt: row.createdAt.toISOString(),
   toSign: isOpen(row.status) && toSign(row) !== null,
   signer: row.snapshot.signerName,
-  documents: row.snapshot.items.map((item) => ({ id: item.id, kind: item.kind, documentType: item.documentType, name: item.name, status: item.status, rejectReason: item.rejectReason, problem: item.problem, tooLate: isTooLate(item) })),
+  documents: row.snapshot.items.map((item) => ({ id: item.id, kind: item.kind, documentType: item.documentType, name: item.name, status: item.status, rejectReason: item.rejectReason, problem: item.problem, checking: item.checking ?? false, tooLate: isTooLate(item) })),
 });
 
 /** `requests` null: Makhzan is not configured (or CLIENT_ANSWERS is off), and the dark-launch gate answers 404 first. */
@@ -93,8 +130,8 @@ export function ownDocumentRequestRoutes({ requests: configured }: { requests: D
     return found;
   }
   /** On the client's record only: ids, never the link. */
-  const audit = (c: Context<AppEnv>, organizationId: string, actorId: string, action: 'sign_opened' | 'signed_copy_opened', row: DocumentRequestRecord) =>
-    deps().store.audit.append({ organizationId, actorType: 'USER', actorId, action: `document_request.${action}`, entityType: 'document_request', entityId: row.id, metadata: { officeOrganizationId: row.askingOrganizationId }, requestId: c.get('requestId') ?? null });
+  const audit = (c: Context<AppEnv>, organizationId: string, actorId: string, action: 'client_sent' | 'client_declined' | 'sign_opened' | 'signed_copy_opened', row: DocumentRequestRecord, documentId?: string) =>
+    deps().store.audit.append({ organizationId, actorType: 'USER', actorId, action: `document_request.${action}`, entityType: 'document_request', entityId: row.id, metadata: { officeOrganizationId: row.askingOrganizationId, ...(documentId ? { documentId } : {}) }, requestId: c.get('requestId') ?? null });
 
   app.openapi(
     createRoute({
@@ -132,6 +169,99 @@ export function ownDocumentRequestRoutes({ requests: configured }: { requests: D
       const { request, fresh } = await requests().opened(row);
       c.header('Cache-Control', 'private, no-store');
       return c.json({ ...viewOf({ row: request, officeName }, todayFor(organization, deps().now())), fresh }, 200);
+    },
+  );
+
+  /**
+   * The client's answer, sent on to Makhzan under this person's own key. `print` is what the key goes with, since a
+   * multipart body differs each time it is built. Makhzan decides whether it still can be answered: what is kept here may
+   * be behind, and after a lost answer it knows the key.
+   */
+  async function answer(
+    c: Context<AppEnv>,
+    input: { organization: Organization; user: UserRecord; asked: ClientDocumentRequest; operation: string; print: unknown; audited: 'client_sent' | 'client_declined'; documentId?: string },
+    call: (row: DocumentRequestRecord & { makhzanId: string }, by: { id: string; name: string }, key: string) => Promise<MakhzanRequest>,
+  ) {
+    const { organization, user, operation, audited, documentId } = input;
+    const { row, officeName } = input.asked;
+    const key = requireKey(c, operation);
+    const { userIdempotency } = deps().store;
+    const userId = user.id;
+    const outcome = await runIdempotent(
+      { claim: (args) => userIdempotency.claim({ userId, ...args }), complete: (args) => userIdempotency.complete({ userId, ...args }), fail: (args) => userIdempotency.fail({ userId, ...args }) },
+      { key, operation, fingerprints: [requestFingerprint('POST', c.req.path, JSON.stringify(input.print))], now: deps().now() },
+      async (): Promise<IdempotentOutcome> => {
+        try {
+          if (!row.makhzanId) throw notFound();
+          const sent = call({ ...row, makhzanId: row.makhzanId }, { id: userId, name: nameFor(user.displayName, 'MTB3A') }, changeKeyFrom(userId, `${operation}\n${row.id}\n${documentId ?? ''}`, key));
+          const kept = await requests().keep(row, await makhzanAnswer(requests(), c.get('requestId'), sent, row));
+          await audit(c, organization.id, userId, audited, row, documentId);
+          return { status: 200, body: viewOf({ row: kept, officeName }, todayFor(organization, deps().now())) };
+        } catch (err) {
+          if (!(err instanceof ApiError) || err.status >= 500) throw err;
+          return { status: err.status, body: err.toEnvelope(c.get('requestId')) };
+        }
+      },
+    );
+    if (outcome.replayed) c.header('Idempotent-Replayed', 'true');
+    c.header('Cache-Control', 'private, no-store');
+    return c.json(outcome.body as never, outcome.status as 200);
+  }
+
+  app.use(FILES_PATH, bodyLimit({ maxSize: MAX_DOCUMENT_BYTES + MULTIPART_SLACK, onError: (c) => c.json(tooLarge().toEnvelope(c.get('requestId')), 413) }));
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: `${ONE}/documents/{documentId}/files`,
+      tags: TAGS,
+      summary: 'Send a document that was asked for',
+      description: `The whole document at once; Makhzan has it when this answers 200, and MTB3A’s own copy comes later. The document then says \`checking\` until it is scanned, and SUBMITTED after; if the scan refuses it, it opens again with \`problem\`. 409 CONFLICT reason ALREADY_SENT: a co-owner, or somebody with the link, sent it first. ${KEY} The same key with the same files sends once, also after a lost answer.${SINCE_SENDING}`,
+      security: PERSON,
+      request: { params: DocumentParams, body: { required: true as const, content: { 'multipart/form-data': { schema: FilesSchema } } } },
+      responses: {
+        200: ok('The request, with it', OwnRequestSchema),
+        404: NOT_FOUND,
+        409: errorResponse('CONFLICT, details.reason ALREADY_SENT, REQUEST_CLOSED or NOT_AN_UPLOAD; or OPERATION_IN_PROGRESS'),
+        413: errorResponse('PAYLOAD_TOO_LARGE: over 10 MB'),
+        422: errorResponse('VALIDATION_FAILED, details.reason FILE_REQUIRED, TOO_MANY_FILES, WRONG_KIND, UNREADABLE or REQUEST_REFUSED; or IDEMPOTENCY_KEY_REUSED'),
+        429: errorResponse('RATE_LIMITED'),
+        503: errorResponse('SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE or MAKHZAN_BUSY: try again with the same Idempotency-Key'),
+      },
+    }),
+    async (c) => {
+      const { organization, user } = ownRequestDoor(c);
+      const { requestId, documentId } = c.req.valid('param');
+      const asked = await requestOf(organization, requestId);
+      if (!asked.row.snapshot.items.some((i) => i.id === documentId)) throw notFound();
+      const files = await readFiles(await c.req.formData());
+      const print = files.map((bytes) => createHash('sha256').update(bytes).digest('hex'));
+      return answer(c, { organization, user, asked, operation: 'own_document_requests.send', print, audited: 'client_sent', documentId }, (row, by, key) => deps().client.handIn(row.askingOrganizationId, row.makhzanId, documentId, { by, files }, key));
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: `${ONE}/decline`,
+      tags: TAGS,
+      summary: 'Decline a request',
+      description: `Ends the whole request; what was sent stays with the office. A document to sign is declined on Makhzan’s page only: 409 CONFLICT reason NOT_AN_UPLOAD. ${KEY}${SINCE_SENDING}`,
+      security: PERSON,
+      request: { params: RequestParams, body: { required: true as const, content: { 'application/json': { schema: DeclineSchema } } } },
+      responses: {
+        200: ok('The request, declined', OwnRequestSchema),
+        404: NOT_FOUND,
+        409: errorResponse('CONFLICT, details.reason REQUEST_CLOSED or NOT_AN_UPLOAD; or OPERATION_IN_PROGRESS'),
+        422: errorResponse('VALIDATION_FAILED or IDEMPOTENCY_KEY_REUSED'),
+        429: errorResponse('RATE_LIMITED'),
+        503: errorResponse('SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE or MAKHZAN_BUSY: try again with the same Idempotency-Key'),
+      },
+    }),
+    async (c) => {
+      const { organization, user } = ownRequestDoor(c);
+      const asked = await requestOf(organization, c.req.valid('param').requestId);
+      const { reason, note } = c.req.valid('json');
+      return answer(c, { organization, user, asked, operation: 'own_document_requests.decline', print: { reason, note: note ?? null }, audited: 'client_declined' }, (row, by, key) => deps().client.decline(row.askingOrganizationId, row.makhzanId, { by, reason, ...(note ? { note } : {}) }, key));
     },
   );
 

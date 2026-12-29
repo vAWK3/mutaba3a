@@ -25,6 +25,8 @@ export interface RequestItem {
   rejectReason: string | null;
   problem: string | null;
   receivedAt: string | null;
+  /** MUT-1851: sent by the client and still being scanned. Absent when not. */
+  checking?: true;
 }
 /** Makhzan has this document and it can be fetched. */
 export const isHeld = (item: Pick<RequestItem, 'status'>): boolean => item.status === 'SUBMITTED' || item.status === 'SIGNED';

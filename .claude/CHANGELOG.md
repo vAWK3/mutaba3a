@@ -1,3 +1,8 @@
+## 2026-12-29 - A client sends a requested document, or declines, from MTB3A: the server part (MUT-1851)
+- Why: a client signed in to MTB3A had to answer their accountant through an emailed link and a code.
+- Changed: `POST /v1/document-requests/{requestId}/documents/{documentId}/files` and `…/decline` hand the answer to Makhzan (MAKH-87) and keep nothing; a document says `checking` until it is scanned. Behind `CLIENT_ANSWERS`, still off. ADR-801 d10. API 1.649.0-mut1851, analytics 2.305.0. No migration.
+- Files: server/src/{routes/own-document-requests,makhzan/client,makhzan/contract,document-requests/*,billing/gate}.ts, their tests, docs/analytics/events.json.
+
 ## 2026-12-28 - Terraform can switch on the business setup page (MUT-2505)
 - Why: `BUSINESS_SETUP` and its token had no Terraform variable, so production had no proper way to turn them on.
 - Changed: `business_setup` (default false) sets `BUSINESS_SETUP` and mounts `SETUP_SERVICE_TOKEN` from an existing secret (`setup_service_token_secret`). A plan refuses it without the secret or `identity_project_id`. Nothing applied.
