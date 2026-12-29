@@ -42,6 +42,11 @@ if (!url) {
   }
 
   describe('business setup on Postgres (MUT-2505, MUT-2506)', () => {
+    it('reaches the database through /ready with the setup on', async () => {
+      const { h } = await owned();
+      expect((await h.app.request('/ready')).status).toBe(200);
+    });
+
     it('lets one of two writers on the same version win', async () => {
       const { call } = await owned();
       const { versions } = await read(await call('/business'));
