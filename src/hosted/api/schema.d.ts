@@ -66190,7 +66190,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; DUPLICATE_ACCOUNT, MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running */
+                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; DUPLICATE_ACCOUNT; OPERATION_IN_PROGRESS for a key still running */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -66320,7 +66320,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; ISSUER_DETAILS_REQUIRED, MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running */
+                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; ISSUER_DETAILS_REQUIRED, BRAND_IMPORT_PENDING; OPERATION_IN_PROGRESS for a key still running */
                 409: {
                     headers: {
                         [name: string]: unknown;

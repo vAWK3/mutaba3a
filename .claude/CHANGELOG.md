@@ -1,3 +1,9 @@
+## 2026-12-29 - A firm Malafat manages can change bank, terms and VAT on the setup page (MUT-2735)
+- Why: Malafat shows them read-only and its Edit opens the shared setup page, which refused them, so they could be changed nowhere.
+- Changed: `PUT …/setup/money/bank-account` and `PATCH …/setup/money/terms` no longer answer 409 `MANAGED_IN_MALAFAT` (ADR-513 d5 amendment). Rights and the bank change's passkey or emailed code are unchanged, and so are MTB3A's own screens.
+- API 1.656.0-mut2735 (refusal descriptions only). No migration, no flag.
+- Files: server/src/platform/setup/{money,declare}.ts, app.ts, routes-partner-setup.test.ts, the contract.
+
 ## 2026-12-29 - A business outside Israel can issue documents, switched off (MUT-2419)
 - Why: a business in a country without its own layer could issue nothing (ADR-785, core rules).
 - Changed: with `CORE_INVOICING` on (default off), such a business issues quotes, invoices, receipts and credit notes in USD, EUR, JOD or ILS. It names its own tax and rate, or none (`tax` on `PUT /v1/issuer`), and a line may change the rate (`taxRateBasisPoints`). A credit note keeps its invoice's rates, and a quote turned into an invoice keeps its own.
