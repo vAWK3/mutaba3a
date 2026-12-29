@@ -15,12 +15,19 @@ export interface OrganizationFacts {
 /** What a country decides without the organization in hand: everything but its clock and its money. */
 export type CountryRules = Omit<JurisdictionPack, 'timezone' | 'currency'>;
 
-/** Bump when a core rule changes; stamped on a document as a layer's version is. */
-export const CORE_RULES_VERSION = '1.0.0';
+/** Bump when a core rule changes; stamped on a document as a layer's version is. It names itself, so no layer's version reads as it. */
+const CORE_PREFIX = 'core-';
+export const CORE_RULES_VERSION = `${CORE_PREFIX}1.0.0`;
+
+/** Whether a document was issued under the core rules, from the version frozen on it. */
+export const issuedUnderCore = (rulesVersion: string | null | undefined): boolean => rulesVersion?.startsWith(CORE_PREFIX) ?? false;
 
 /** The scheme of a tax number kept as typed. */
 export const FREE_TAX_NUMBER_SCHEME = 'FREE_TEXT';
 const TAX_NUMBER_MAX = 32;
+
+/** The rules version to name documents by where only the business is in hand (a statement, a case file); null under a layer. */
+export const coreVersionOf = (issuer: { vatIdScheme: string } | null): string | null => (issuer?.vatIdScheme === FREE_TAX_NUMBER_SCHEME ? CORE_RULES_VERSION : null);
 
 /** Seven years (Basel, 2026-12-25): the core's own figure, not a country's. */
 export const CORE_RETENTION_YEARS = 7;

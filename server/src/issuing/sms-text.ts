@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { DOC_TYPE_TITLES, documentNumberLabel, type DocumentLanguage } from './labels.js';
+import { docTypeName, documentNumberLabel, type DocumentLanguage } from './labels.js';
 import type { IssuedDocType } from './types.js';
 
 /**
@@ -21,8 +21,8 @@ export function smsSegments(text: string): number {
   return length <= size.single ? 1 : Math.ceil(length / size.joined);
 }
 
-export function smsDocumentText(input: { language: DocumentLanguage; businessName: string; docType: IssuedDocType; number: number; link: string }): string {
-  const label = `${DOC_TYPE_TITLES[input.language][input.docType]} ${documentNumberLabel(input.docType, input.number)}`;
+export function smsDocumentText(input: { language: DocumentLanguage; businessName: string; docType: IssuedDocType; number: number; rulesVersion?: string; link: string }): string {
+  const label = `${docTypeName(input.language, input.docType, input.rulesVersion)} ${documentNumberLabel(input.docType, input.number)}`;
   const build = (name: string) => `${name}: ${label}\n${input.link}`;
   let name = input.businessName.trim();
   while (name.length > 1 && smsSegments(build(name)) > SMS_MAX_SEGMENTS) name = `${name.replace(/…$/, '').slice(0, -1).trimEnd()}…`;

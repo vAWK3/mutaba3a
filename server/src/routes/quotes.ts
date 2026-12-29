@@ -262,6 +262,7 @@ export function quotesRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         currency,
         documentDate: today,
         dealerType: issuer.dealerType,
+        ...(organizationRules(issuer.country, organization).vat.statutory ? {} : { vatRateBasisPoints: issuer.taxRateBasisPoints ?? 0 }),
         documentDiscountMinor: body.discount?.trim() ? parseAmount(body.discount, currency, 'discount') : 0n,
         pricesIncludeVat: body.pricesIncludeVat,
         lines: lines.map((l) => ({
@@ -272,6 +273,7 @@ export function quotesRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           discountMinor: l.discount?.trim() ? parseAmount(l.discount, currency, 'discount') : 0n,
           ...(l.pricesIncludeVat !== undefined ? { pricesIncludeVat: l.pricesIncludeVat } : {}),
           ...(l.vatExempt ? { vatExempt: true } : {}),
+          ...(l.taxRateBasisPoints !== undefined ? { taxRateBasisPoints: l.taxRateBasisPoints } : {}),
         })),
       }).grossMinor;
     } catch (err) {

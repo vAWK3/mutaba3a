@@ -8,6 +8,7 @@
  * conversion record and what makes a share live come with the convert slice (design brief section 3.1, decisions N1–N8);
  * until then every quote has none, and `quoteFacts` already sums whatever live shares it is given.
  */
+import { issuedUnderCore } from '../jurisdictions/core.js';
 import { roundHalfUpDiv } from '../vat.js';
 import { spread } from './compose.js';
 import { DOCUMENT_LANGUAGES, documentNumberLabel, QUOTE_SHARE_LINE, type DocumentLanguage } from './labels.js';
@@ -136,6 +137,8 @@ export interface ConvertLine {
   discountMinor: bigint;
   pricesIncludeVat: boolean;
   vatExempt: boolean;
+  /** MUT-2419: the line's own rate, on a quote whose business sets its tax itself; absent under a country's rate. */
+  taxRateBasisPoints?: number;
 }
 export interface ConvertStart {
   lines: ConvertLine[];
@@ -152,6 +155,7 @@ export interface QuoteForConvert {
   discountMinor: bigint;
   pricesIncludeVat: boolean;
   vatRateBasisPoints: number;
+  jurisdictionPackVersion?: string;
   lines: ReadonlyArray<{ description: string; kind: string; quantityMilli: bigint; unitPriceMinor: bigint; discountMinor: bigint; netMinor: bigint; pricesIncludeVat: boolean; vatRateBasisPoints: number; vatMinor: bigint }>;
 }
 
@@ -166,9 +170,11 @@ const kindOf = (kind: string): LineKind => (kind === 'GOODS' ? 'GOODS' : 'SERVIC
  *    proportion (largest remainder).
  */
 export function convertStartOf(quote: QuoteForConvert, share: { mode: 'FULL' | 'PERCENT' | 'AMOUNT'; percentBasisPoints?: number | null; coversMinor: bigint; untouched: boolean }): ConvertStart {
-  const exempt = (l: QuoteForConvert['lines'][number]) => quote.vatRateBasisPoints > 0 && l.vatRateBasisPoints === 0;
+  const ownRates = issuedUnderCore(quote.jurisdictionPackVersion);
+  const exempt = (l: QuoteForConvert['lines'][number]) => !ownRates && quote.vatRateBasisPoints > 0 && l.vatRateBasisPoints === 0;
+  const rateOf = (rate: number) => (ownRates ? { taxRateBasisPoints: rate } : {});
   if (share.mode === 'FULL' && share.untouched) {
-    const lines = quote.lines.map((l) => ({ description: l.description, kind: kindOf(l.kind), quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, pricesIncludeVat: l.pricesIncludeVat, vatExempt: exempt(l) }));
+    const lines = quote.lines.map((l) => ({ description: l.description, kind: kindOf(l.kind), quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, pricesIncludeVat: l.pricesIncludeVat, vatExempt: exempt(l), ...rateOf(l.vatRateBasisPoints) }));
     // The discount as typed: in VAT-included terms when every line was (as the PDF shows it), else before VAT.
     const allInclusive = quote.pricesIncludeVat && quote.lines.every((l) => l.pricesIncludeVat || l.vatRateBasisPoints === 0);
     const typed = quote.lines.reduce((sum, l) => sum + roundHalfUpDiv(l.quantityMilli * l.unitPriceMinor, 1000n) - l.discountMinor, 0n);
@@ -177,19 +183,19 @@ export function convertStartOf(quote: QuoteForConvert, share: { mode: 'FULL' | '
   const words = QUOTE_SHARE_LINE[languageOf(quote.language)];
   const label = documentNumberLabel('QUOTE', quote.number);
   const description = share.mode === 'PERCENT' && share.percentBasisPoints ? words.percent(String(share.percentBasisPoints / 100), label) : share.mode === 'AMOUNT' ? words.amount(label) : words.remaining(label);
-  const taxable = quote.lines.filter((l) => !exempt(l));
-  const free = quote.lines.filter(exempt);
-  const groups = [
-    { lines: taxable, gross: taxable.reduce((s, l) => s + l.netMinor + l.vatMinor, 0n), vatExempt: false },
-    { lines: free, gross: free.reduce((s, l) => s + l.netMinor, 0n), vatExempt: true },
-  ].filter((g) => g.lines.length > 0 && g.gross > 0n);
+  // One group per rate on the quote, highest first: under a country's rate that is the taxable lines, then the exempt ones.
+  const groups = [...new Set(quote.lines.map((l) => l.vatRateBasisPoints))]
+    .sort((a, b) => b - a)
+    .map((rate) => ({ rate, lines: quote.lines.filter((l) => l.vatRateBasisPoints === rate) }))
+    .map((g) => ({ ...g, gross: g.lines.reduce((s, l) => s + l.netMinor + l.vatMinor, 0n), vatExempt: exempt(g.lines[0]!) }))
+    .filter((g) => g.gross > 0n);
   const parts = spread(share.coversMinor, groups.map((g) => g.gross));
-  const lines = groups.flatMap((g, i) => (parts[i]! > 0n ? [{ description, kind: g.lines.every((l) => l.kind === 'GOODS') ? ('GOODS' as const) : ('SERVICE' as const), quantityMilli: 1_000n, unitPriceMinor: parts[i]!, discountMinor: 0n, pricesIncludeVat: true, vatExempt: g.vatExempt }] : []));
+  const lines = groups.flatMap((g, i) => (parts[i]! > 0n ? [{ description, kind: g.lines.every((l) => l.kind === 'GOODS') ? ('GOODS' as const) : ('SERVICE' as const), quantityMilli: 1_000n, unitPriceMinor: parts[i]!, discountMinor: 0n, pricesIncludeVat: true, vatExempt: g.vatExempt, ...rateOf(g.rate) }] : []));
   return { lines, discountMinor: 0n, pricesIncludeVat: true };
 }
 
 const sameLine = (a: ConvertLine, b: ConvertLine) =>
-  a.description.trim() === b.description.trim() && a.kind === b.kind && a.quantityMilli === b.quantityMilli && a.unitPriceMinor === b.unitPriceMinor && a.discountMinor === b.discountMinor && a.pricesIncludeVat === b.pricesIncludeVat && a.vatExempt === b.vatExempt;
+  a.description.trim() === b.description.trim() && a.kind === b.kind && a.quantityMilli === b.quantityMilli && a.unitPriceMinor === b.unitPriceMinor && a.discountMinor === b.discountMinor && a.pricesIncludeVat === b.pricesIncludeVat && a.vatExempt === b.vatExempt && a.taxRateBasisPoints === b.taxRateBasisPoints;
 
 /** Half away from zero, to one decimal of a percent: "-5.0", "3.3". */
 function deltaOf(coversMinor: bigint, issuedGrossMinor: bigint): string {

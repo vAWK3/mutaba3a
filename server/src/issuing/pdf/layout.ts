@@ -70,7 +70,7 @@ export function lineRows(k: Kit, opts: { withUnitPrice: boolean; header: Node; c
   ];
   const rows = vm.lines.map((line) => [
     k.num(line.index, { ...opts.cell, alignment: k.start }),
-    { stack: [k.text(line.description, opts.cell), ...(line.exempt ? [k.text(l.vatExemptLine, { ...opts.cell, fontSize: 8 })] : [])] },
+    { stack: [k.text(line.description, opts.cell), ...(line.tax || line.exempt ? [k.text(line.tax ?? l.vatExemptLine, { ...opts.cell, fontSize: 8 })] : [])] },
     k.num(line.quantity, opts.cell),
     ...(unit ? [k.text(line.unit, opts.cell)] : []),
     ...(prices && opts.withUnitPrice ? [k.num(line.unitPrice, opts.cell)] : []),

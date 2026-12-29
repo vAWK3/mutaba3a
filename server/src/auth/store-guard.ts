@@ -2064,6 +2064,8 @@ export const DEVICE_STORE_METHODS: Readonly<Partial<Record<PartnerScope, Readonl
     'audit.append',
     // The issue itself: the setup it needs, the customer and matter it names, a foreign currency's rate, the letterhead's layout.
     'issuing.issue',
+    // MUT-2419: the business's country, which says whose rules the document follows.
+    'issuing.rulesFactsOf',
     'taxIdentities.issuingFactsOf',
     'customers.getById',
     'projects.getById',

@@ -9095,6 +9095,9 @@ export interface IssuerDetailsInput {
   website: string | null;
   /** V1-a: the default for new documents. */
   pricesIncludeVat: boolean;
+  /** MUT-2419 (ADR-785): the tax a business with no country layer charges; both null = none. Absent on a save keeps what is stored. */
+  taxName?: string | null;
+  taxRateBasisPoints?: number | null;
   /** MUT-646: the defaults step. BLACK | BLUE. */
   ink: string;
   /** A key in issuing/pdf/styles. */

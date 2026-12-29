@@ -241,7 +241,7 @@ export function linesTable(k: LookKit, look: TableLook): Node | null {
   const head = [th(l.colIndex, false), th(l.colDescription, false), th(l.colQty, true), ...(unit ? [th(l.colUnit, false)] : []), ...(prices ? [th(l.colUnitPrice, true), th(`${l.colAmount} (₪)`, true)] : [])];
   const body = vm.lines.map((line) => [
     k.num(line.index, { color: p.muted }),
-    { stack: [k.text(line.description), ...(line.exempt ? [k.label(l.vatExemptLine)] : [])] },
+    { stack: [k.text(line.description), ...(line.tax || line.exempt ? [k.label(line.tax ?? l.vatExemptLine)] : [])] },
     k.num(line.quantity, { alignment: 'right' }),
     ...(unit ? [k.text(line.unit)] : []),
     ...(prices ? [k.num(line.unitPrice, { alignment: 'right' }), k.num(line.amount, { alignment: 'right' })] : []),

@@ -27,7 +27,7 @@ import type { RetainerTerms } from './retainers/terms.js';
 import type { MadeIn, StoredCaptureSource } from './schemas.js';
 import { DELEGATED_CAPTURE_SOURCE } from './auth/delegation.js';
 import { allocationStateOf, incomeStatusOf } from './payments/allocation-state.js';
-import { countryRules, type CountryRules } from './jurisdictions/index.js';
+import { countryRules, coreVersionOf, type CountryRules } from './jurisdictions/index.js';
 import { documentNumberLabel } from './issuing/labels.js';
 import type { PaymentRequestFacts } from './issuing/payment-request.js';
 import type { QuoteFacts } from './issuing/quote.js';
@@ -1333,7 +1333,7 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
 }
 
 export function serializeIssuer(r: IssuerDetailsRecord) {
-  return { legalName: r.legalName, vatId: r.vatId, country: r.country, dealerType: r.dealerType, address: r.address, city: r.city, phone: r.phone, email: r.email, website: r.website, ink: r.ink, documentStyle: r.documentStyle, pricesIncludeVat: r.pricesIncludeVat, defaultLanguage: r.defaultLanguage, paymentTermsDays: r.paymentTermsDays, bankDetails: r.bankDetails, footerNote: r.footerNote, offerAfterSave: r.offerAfterSave, defaultDocumentsPreference: r.defaultDocumentsPreference, offerSendAfterIssue: r.offerSendAfterIssue, accent: isAccentKey(r.accent) ? r.accent : null, signLine: r.signLine, signerName: r.signerName, version: r.version };
+  return { legalName: r.legalName, vatId: r.vatId, country: r.country, dealerType: r.dealerType, address: r.address, city: r.city, phone: r.phone, email: r.email, website: r.website, ink: r.ink, documentStyle: r.documentStyle, pricesIncludeVat: r.pricesIncludeVat, tax: coreVersionOf(r) && r.taxName ? { name: r.taxName, rateBasisPoints: r.taxRateBasisPoints ?? 0 } : null, defaultLanguage: r.defaultLanguage, paymentTermsDays: r.paymentTermsDays, bankDetails: r.bankDetails, footerNote: r.footerNote, offerAfterSave: r.offerAfterSave, defaultDocumentsPreference: r.defaultDocumentsPreference, offerSendAfterIssue: r.offerSendAfterIssue, accent: isAccentKey(r.accent) ? r.accent : null, signLine: r.signLine, signerName: r.signerName, version: r.version };
 }
 
 

@@ -6,7 +6,7 @@
 export type { ComposePack, DatedTable, JurisdictionPack } from './pack.js';
 export type { ChequeReturnReason, ChequeReturnReasonList } from './il/cheque-return-reasons.js';
 export { assertPacksFor, countryRules, hasPack, BEFORE_COUNTRY_KNOWN, organizationRules, packFor, registeredCountries, registerPackForTests } from './registry.js';
-export { CORE_RETENTION_YEARS, coreRules, type CountryRules } from './core.js';
+export { CORE_RETENTION_YEARS, coreRules, coreVersionOf, issuedUnderCore, type CountryRules } from './core.js';
 export { rulesOf, rulesOfMany, type OrganizationRulesFacts } from './organization.js';
 export { UNIFORM_FILE_HOUSE_PLACEHOLDER } from './il/uniform-file/export.js';
 export { UNIFORM_FILE_MIME } from './il/uniform-file/zip.js';

@@ -1,3 +1,15 @@
+## 2026-12-29 - A business outside Israel can issue documents, switched off (MUT-2419)
+- Why: a business in a country without its own layer could issue nothing (ADR-785, core rules).
+- Changed: with `CORE_INVOICING` on (default off), such a business issues quotes, invoices, receipts and credit notes in USD, EUR, JOD or ILS. It names its own tax and rate, or none (`tax` on `PUT /v1/issuer`), and a line may change the rate (`taxRateBasisPoints`). A credit note keeps its invoice's rates, and a quote turned into an invoice keeps its own.
+- The PDF, mails, SMS, statements and case files say Invoice, not Tax invoice, with no dealer type, allocation number or legal notes of Israel. The Arabic and Hebrew names are drafts until Basel approves them.
+- Each document records the country and `core-1.0.0`. The tax number is free text or empty.
+- Refusals: 409 `BILLING_COUNTRY_REQUIRED` until the billing address is confirmed; 409 `COUNTRY_FROM_BILLING` when the issuer details still name another country, **with the switch off too**; `APP_UPDATE_REQUIRED` for every phone build until MUT-907 (`CORE_ISSUING_BUILDS`); 422 `TAX_NOT_SET`, `TAX_RATE_REQUIRED`, `TAX_RATE_NOT_ON_ORIGINAL`, and `TAX_RATE_SET_BY_COUNTRY` in Israel.
+- Israeli documents are unchanged: same golden hashes and uniform file.
+- A paired device may read its business's country (`issuing.rulesFactsOf`), which issuing now checks.
+- API 1.655.0-mut2419. Migration `20261229180000_mut2419_issuer_tax` (two empty columns). Flag `CORE_INVOICING`.
+- Not here: the portal's screens (MUT-2420), the phone (MUT-907).
+- Files: server/src/issuing/{own-tax,compose,quote,labels,sample,jurisdictions}.ts, issuing/pdf/, jurisdictions/core.ts, routes/issuing.ts, their tests, the contract.
+
 ## 2026-12-29 - A business outside Israel no longer gets Israel's rules (MUT-911, MUT-2639)
 - Why: shared code read "no country" as Israel, so a business abroad was asked for an Israeli company number, VAT periods and allocation numbers (ADR-785).
 - Changed: the confirmed billing country picks the rules (`rulesOf`, `jurisdictions/organization.ts`). A country without its own layer gets the core rules (`jurisdictions/core.ts`): a free-text tax number, no VAT periods, allocation numbers, uniform file, payroll checklist, accounting export or Form 6111 lines. A business that confirmed nothing, and every Israeli one, is unchanged.

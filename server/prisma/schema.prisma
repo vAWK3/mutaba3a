@@ -4559,6 +4559,9 @@ model IssuerDetails {
   documentStyle              String              @default("PROFESSIONAL") @db.VarChar(32)
   /// V1-a: the default for new documents (each document and line may differ).
   pricesIncludeVat           Boolean             @default(false)
+  /// MUT-2419 (ADR-785): the tax a business with no country layer charges, its name and default rate; both null = none.
+  taxName                    String?             @db.VarChar(40)
+  taxRateBasisPoints         Int?
   /// MUT-646: he | ar | en, the language new documents start in.
   defaultLanguage            String              @default("he") @db.VarChar(2)
   /// MUT-646: printed as the due date's default on a tax invoice (days after the document date).
