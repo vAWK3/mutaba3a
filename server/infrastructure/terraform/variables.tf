@@ -973,6 +973,12 @@ variable "personal_you" {
   default     = false
 }
 
+variable "core_invoicing" {
+  description = "MUT-2419 (epic MUT-2417, ADR-785): sets CORE_INVOICING=true: a business whose confirmed billing country has no rules of its own issues documents. Needs migration mut2419. On only with the portal's screens (MUT-2420). false (default) = off."
+  type        = bool
+  default     = false
+}
+
 variable "money_in" {
   description = "MUT-2622 (epic MUT-2445, ADR-796): sets MONEY_IN=true: `money_in` in /v1/me, personal money in on a person's own You. Needs migration mut2622. false (default) = off."
   type        = bool

@@ -20,8 +20,6 @@ export interface SetupPeopleOptions extends SetupDoorOptions {
 /** MUT-2506 (Basel, 2026-12-27): at most 10 full ID numbers per reader per 10 minutes, one person per call. */
 export const ID_REVEAL_POLICY = { max: 10, windowMs: 10 * 60_000 } as const;
 
-const DEFAULT_JURISDICTION = 'IL';
-
 /** MUT-2505: the employees as the setup page reads and writes them, and the apps' names for who manages them. */
 export function setupPeopleRoutes(app: OpenAPIHono<AppEnv>, options: SetupPeopleOptions): void {
   const { store, pepper } = options;
@@ -56,7 +54,7 @@ export function setupPeopleRoutes(app: OpenAPIHono<AppEnv>, options: SetupPeople
       c,
       { store, pepper, organizationId: profileId, uid: caller.person.claims.uid, operation: 'setup.employee.add', key: c.req.valid('header')['idempotency-key'], request: body, now: request.now },
       async () => {
-        const made = await service.create(request, { ...body, jurisdiction: DEFAULT_JURISDICTION });
+        const made = await service.create(request, body);
         return { status: 201, body: { id: made.id, version: versionOf(made), changed: Object.keys(body).sort() } };
       },
     );

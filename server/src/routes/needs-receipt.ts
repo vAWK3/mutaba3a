@@ -20,6 +20,7 @@ import { dataFingerprint } from '../books-check/fingerprint.js';
 import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, notFoundResponse, validationResponse } from './shared.js';
 import { assertProfileMatches, assertRange, decodeDateCursor, encodeDateCursor, serializeWithoutCurrencies, WithoutBucketCurrencySchema } from './without-bucket.js';
+import { rulesOf } from '../jurisdictions/index.js';
 
 /**
  * MUT-1135 (epic MUT-790): what a statement's Confirm left to finish; MUT-1448 (ADR-480): every paid expense still
@@ -240,7 +241,7 @@ export function needsReceiptRoutes(store: LedgerStore, vatAtRisk: NeedsReceiptVa
         { limit: q.limit ?? 50, cursor },
         { ...(q.vendorId ? { vendorId: q.vendorId } : {}), ...(q.from ? { from: q.from as IsoDate } : {}), ...(q.to ? { to: q.to as IsoDate } : {}) },
       );
-      const context = expenseContextOf(organization);
+      const context = expenseContextOf(organization, await rulesOf(store, organization.id));
       const firstPage = cursor === null;
       // MUT-1296 (Q9): also while the profile issues its invoices in another system: that money needs one from there.
       const listsInvoices = organization.issuesInvoicesElsewhere === true || !(await invoicingOn(store, organization, c.get('invoicingForAll') ?? false, c.get('malafatFirmIssuing') ?? false));
@@ -350,7 +351,7 @@ export function needsReceiptRoutes(store: LedgerStore, vatAtRisk: NeedsReceiptVa
         store.expenses.withoutReceiptSummaries([organization.id], range),
         store.expenses.withoutReceiptItems(organization.id, { limit: q.limit ?? 50, cursor }, range),
       ]);
-      const context = expenseContextOf(organization);
+      const context = expenseContextOf(organization, await rulesOf(store, organization.id));
       return c.json(
         {
           currencies: serializeWithoutCurrencies(summaries.get(organization.id) ?? []),

@@ -1,6 +1,12 @@
+## MUT-2419, MUT-911, MUT-2639 (2026-12-29): the core rules, and issuing under them (ADR-785)
+- `core-invoicing.test.ts`: the details without a dealer type; an invoice with three rates, its receipt and credit note; no Israeli word on the page in en, ar or he; a mixed quote converted whole and by share; no tax; every refusal; the switch off; a phone; Israeli details stopped once billing is elsewhere; Israel refusing a line's rate; the same figures as Israel's when every line has one rate.
+- `country-rules.test.ts`, `jurisdictions/__tests__/`: what each area answers for a business outside Israel; the golden Israeli documents; the shrinking list of files that name Israel.
+- Storage contract, memory and Postgres: the tax kept until a save names it, never half of one; the rules' facts.
+- Not covered: a recorded flow (no screens until MUT-2420), a phone build.
+
 ## MUT-2505 (2026-12-28): setup rights (ADR-806)
 - `platform/setup/__tests__/rights.test.ts`: every person in the table, through every app; an app without a section's permission is refused it even for the owner; only Malafat and Mthool read Money and neither gets the full number; which sign-ins confirm, and for how long.
-- `routes-partner-setup.test.ts` (MUT-2505, MUT-2506): the door's answers; rights per person through each route; employees, business details, money, accountants and the full ID number; no full number in an audit row or an event; the Malafat lock, the pending brand import, a lapsed plan and the accountant limit.
+- `routes-partner-setup.test.ts` (MUT-2505, MUT-2506): the door's answers; rights per person through each route; employees, business details, money, accountants and the full ID number; no full number in an audit row or an event; a Malafat-synced firm changes bank, terms and VAT here but not on MTB3A's own routes (MUT-2735); the pending brand import, a lapsed plan and the accountant limit.
 - `routes-partner-setup-prisma.test.ts` (test:db): the migration's tables, two writers of one version at once, the bank account changed and back, HR managers, the event.
 - Not covered: a real Barmajiyat token and Team service; a flow video (the routes have no screen in MTB3A).
 
@@ -13,6 +19,11 @@
 - `routes-signature-requests.test.ts`: the exact bytes and hash, one request per key whatever the boundary, every refusal before Makhzan is asked, its six reasons and no other, `docs.requests` against `docs.signatures`, who may, the month, the sealed PDF fetched once over two sweeps, too late to sign, the three events.
 - `makhzan-dev-server.test.ts` (passed 2026-12-27 against Makhzan fc0518e): from sending to the sealed PDF, and too late, against Makhzan's own dev server. Skipped without `MAKHZAN_DEV_URL`; run it when either side's contract changes.
 - Not covered: a real mail and the production seal (MAKH-57).
+
+## MUT-2418 (2026-12-29): a business's billing details (ADR-785)
+- Storage contract, memory and Postgres: null until saved, version check, two first saves at once, the lock with the first document, a business that issued before confirming.
+- Routes: owner and co-owner only, personal profile 404, a real country always asked, the issuer details untouched.
+- Script, Postgres: billing account, then address, never the issuer; drafts written once; saved rows left alone.
 
 ## MUT-2689 (2026-12-27): saved document lists and batches (ADR-802)
 - `routes-document-request-batches.test.ts`: lists (one name, 30, a removed type, another office); the check (each way of being reached, no address in the answer, asked already, a read-only client and a stranger); a batch asked once whatever dies half way, the month used up by a colleague, Makhzan down, access ended meanwhile, `askAgain`, the code only through `/link`, the batches a colleague may see.

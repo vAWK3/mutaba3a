@@ -65161,7 +65161,7 @@ export interface paths {
         };
         /**
          * The logo, signature or stamp (MUT-2506)
-         * @description Signature and stamp: owners only. 404 when the slot is empty. View only. 404 while BUSINESS_SETUP is off.
+         * @description Signature and stamp: owners only. 404 when the slot is empty. Only the logo can be changed (PUT `…/images/logo`). 404 while BUSINESS_SETUP is off.
          */
         get: {
             parameters: {
@@ -65245,6 +65245,141 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/{provider}/profiles/{profileId}/setup/images/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the logo (MUT-2731)
+         * @description The raw PNG or JPEG file, at most 256 KB (413 beyond): the cap, checks and storage of PUT /v1/issuer/logo. The type is read from the file itself. Owners and co-owners; no passkey or emailed code. Each upload is kept unchanged, so documents already issued go on printing the logo they were issued with. If-Match: `versions.logo` of the business read. `changed` is `["logo"]`; read the business again for its new `sha256`. Every connected app gets `business_identity.changed`. Since 1.651.0-mut2731. 404 while BUSINESS_SETUP is off.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key. */
+                    "idempotency-key": string;
+                    /** @description The `version` of this group as you read it. A stale one is 409 with the values as they are now. */
+                    "if-match": string;
+                };
+                path: {
+                    /** @description Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app. */
+                    provider: components["schemas"]["SetupProvider"];
+                    /** @description The MTB3A business. It is the Team service’s `orgId` for the same business. */
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SetupChanged"];
+                    };
+                };
+                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; BRAND_IMPORT_PENDING; OPERATION_IN_PROGRESS for a key still running */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PAYLOAD_TOO_LARGE: over 256 KB */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details { fields, reasons }, or { field: body, reason: LOGO_NOT_AN_IMAGE } for a file that is not a PNG or a JPEG; IDEMPOTENCY_KEY_REUSED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -66055,7 +66190,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; DUPLICATE_ACCOUNT, MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running */
+                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; DUPLICATE_ACCOUNT; OPERATION_IN_PROGRESS for a key still running */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -66185,7 +66320,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; ISSUER_DETAILS_REQUIRED, MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running */
+                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; ISSUER_DETAILS_REQUIRED, BRAND_IMPORT_PENDING; OPERATION_IN_PROGRESS for a key still running */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -84620,6 +84755,130 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/billing-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business’s billing details
+         * @description Owners and co-owners. All null with version 0 until something is prepared or saved. MUT-2418 (ADR-785). Additive since 1.653.0-mut2418.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The billing details */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingDetails"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile for you (a personal profile has no billing details) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Save and confirm the business’s billing details
+         * @description Owners and co-owners. If-Match: the version read (absent, or 0, when it was 0). The country can't change after the first issued document. MUT-2418 (ADR-785). Additive since 1.653.0-mut2418.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveBillingDetailsRequest"];
+                };
+            };
+            responses: {
+                /** @description Saved and confirmed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingDetails"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile for you (a personal profile has no billing details) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion) | COUNTRY_LOCKED (details.field country) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason COUNTRY_INVALID, details.field */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -104657,6 +104916,7 @@ export interface components {
             ink: string;
             documentStyle: string;
             pricesIncludeVat: boolean;
+            tax: components["schemas"]["OwnTax"];
             defaultLanguage: string;
             paymentTermsDays: number | null;
             bankDetails: string | null;
@@ -104691,10 +104951,15 @@ export interface components {
          * @enum {string}
          */
         DealerType: "LICENSED" | "EXEMPT" | "COMPANY" | "NONPROFIT";
+        /** @description MUT-2419: the business's own tax; null when it charges none or its country sets the rate. Since 1.655.0-mut2419. */
+        OwnTax: {
+            name: string;
+            rateBasisPoints: number;
+        } | null;
         IssuerDetailsRequest: {
             /** @description The name printed on documents (required). MUT-1740: on a firm managed in Malafat it is the optional registered name: empty or absent, documents print the firm name from Malafat’s brand pack in their language. */
             legalName?: string;
-            /** @description VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.427.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY. */
+            /** @description VAT file number or company number (ח.פ./ע.מ.), 9 digits. MUT-2419: for a business in a country with no rules of its own, any tax number up to 32 characters, unchecked, or '' for none. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.427.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY. */
             vatId?: string;
             /** @description MUT-740: ISO 3166-1 alpha-2, the country whose invoicing rules the profile follows. Absent: the current country, or IL on first save. A country that is not live (see /v1/issuing/setup liveJurisdictions) is 422 JURISDICTION_NOT_LIVE; changing it after the first document is 409 COUNTRY_LOCKED. Additive since 1.147.0-mut740. */
             country?: string;
@@ -104707,6 +104972,11 @@ export interface components {
             website?: string | null;
             /** @description V1-a: the default for new documents (default false) */
             pricesIncludeVat?: boolean;
+            /** @description MUT-2419: null = the business charges no tax; absent keeps what is saved. 422 FIELD_NOT_FOR_COUNTRY where the country sets the rate. Since 1.655.0-mut2419. */
+            tax?: {
+                name: string;
+                rateBasisPoints: number;
+            } | null;
         };
         IssuerDefaultsRequest: {
             /**
@@ -104932,6 +105202,8 @@ export interface components {
                 /** @description Whether one line of a document may be marked VAT-exempt. */
                 vat: {
                     perLineExemption: boolean;
+                    /** @description MUT-2419 (ADR-785): the country sets no rate here: the business names its own tax and rate (`tax` on PUT /v1/issuer) and a line may change it (`taxRateBasisPoints`). Since 1.655.0-mut2419. */
+                    setByBusiness: boolean;
                 };
                 /** @description Each document type and what its form asks of the person. MUT-1975: QUOTE only while the `quotes` feature is on. */
                 documentTypes: {
@@ -105351,6 +105623,8 @@ export interface components {
                 pricesIncludeVat?: boolean;
                 /** @description No VAT on this line */
                 vatExempt?: boolean;
+                /** @description MUT-2419: this line's own rate, 0 included; absent = the business's. 422 TAX_RATE_SET_BY_COUNTRY where the country sets the rate, TAX_NOT_SET while the business charges none. Since 1.655.0-mut2419. */
+                taxRateBasisPoints?: number;
                 /**
                  * Format: uuid
                  * @description MUT-2007: the saved item this line was filled from. The line is a copy; the id only counts the item's use when the document is issued (a preview ignores it).
@@ -105542,6 +105816,8 @@ export interface components {
                 pricesIncludeVat?: boolean;
                 /** @description No VAT on this line */
                 vatExempt?: boolean;
+                /** @description MUT-2419: this line's own rate, 0 included; absent = the business's. 422 TAX_RATE_SET_BY_COUNTRY where the country sets the rate, TAX_NOT_SET while the business charges none. Since 1.655.0-mut2419. */
+                taxRateBasisPoints?: number;
                 /**
                  * Format: uuid
                  * @description MUT-2007: the saved item this line was filled from. The line is a copy; the id only counts the item's use when the document is issued (a preview ignores it).
@@ -105603,6 +105879,7 @@ export interface components {
                 discount: string;
                 pricesIncludeVat: boolean;
                 vatExempt: boolean;
+                taxRateBasisPoints?: number;
             }[];
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             discount: string;
@@ -106358,6 +106635,7 @@ export interface components {
                 discount?: string;
                 pricesIncludeVat?: boolean;
                 vatExempt?: boolean;
+                taxRateBasisPoints?: number;
             }[];
             pricesIncludeVat?: boolean;
             discount?: string;
@@ -108946,6 +109224,7 @@ export interface components {
                 discount?: string;
                 pricesIncludeVat?: boolean;
                 vatExempt?: boolean;
+                taxRateBasisPoints?: number;
             }[];
             discount?: string;
             notes?: string;
@@ -113210,6 +113489,8 @@ export interface components {
                 /** @description Opaque. It changes when the group’s values change. */
                 contact: string;
                 /** @description Opaque. It changes when the group’s values change. */
+                logo: string;
+                /** @description Opaque. It changes when the group’s values change. */
                 ownerId?: string;
             };
         };
@@ -116433,6 +116714,11 @@ export interface components {
                  */
                 kind: "DCR" | "CIMD" | "CONFIDENTIAL";
                 /**
+                 * @description Which partner app this is, from MTB3A’s own registration; null for any app that registered itself, whatever its name. The only field a logo may be chosen from. Since 1.652.0-mut2237.
+                 * @enum {string|null}
+                 */
+                partner: "MALAFAT" | "MTHOOL" | "SONDOK" | "DOCS" | null;
+                /**
                  * @description From the redirect the code goes to, never the client’s own name: VERIFIED = Claude (claude.ai/claude.com), LOOPBACK = an app on this computer (e.g. Claude Code), UNVERIFIED = anyone else
                  * @enum {string}
                  */
@@ -117409,8 +117695,8 @@ export interface components {
             startOn: string;
             /** @example 2026-12-01 */
             endOn?: string | null;
-            /** @default IL */
-            jurisdiction: string;
+            /** @description The country whose payroll rules the employee is under; the business’s own when left out. */
+            jurisdiction?: string;
             /**
              * Format: uuid
              * @description Must be a member of the profile.
@@ -117512,6 +117798,36 @@ export interface components {
             remindedAt: string;
             /** @description true = this call sent the reminder; false = one had gone out in the last 24 hours, nothing sent. */
             sent: boolean;
+        };
+        BillingDetails: {
+            legalName: string | null;
+            line1: string | null;
+            city: string | null;
+            postalCode: string | null;
+            /** @description Null = not known; never read it as a default country */
+            country: string | null;
+            taxNumber: string | null;
+            /**
+             * Format: date-time
+             * @description Null = prepared for the owner to confirm, or nothing saved
+             */
+            confirmedAt: string | null;
+            /** @description True from the first issued document: the country no longer changes */
+            countryLocked: boolean;
+            version: number;
+        };
+        SaveBillingDetailsRequest: {
+            legalName: string;
+            line1: string;
+            city: string;
+            postalCode?: string | null;
+            /**
+             * @description ISO 3166-1 alpha-2
+             * @example GB
+             */
+            country: string;
+            /** @description Kept as typed; no country’s format is checked */
+            taxNumber?: string | null;
         };
         /** @description The business profile as one record: Business details, the issuer details’ contacts and letterhead, the images, and the brand. MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
         BusinessBrand: {

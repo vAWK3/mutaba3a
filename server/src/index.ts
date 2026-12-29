@@ -12,6 +12,7 @@ import { profileIdVault } from './pii/sealed-id.js';
 import { TwoFactorKeys, TWO_FACTOR_POLICY } from './auth/two-factor.js';
 import { assertPacksFor, HttpTaxAuthorityClient, RegistryLookup, TokenBox } from './jurisdictions/index.js';
 import { AGENT_PERSON_REQUESTS_PER_MINUTE, AGENT_REQUESTS_PER_MINUTE, createApp } from './app.js';
+import { CORE_LIVE } from './issuing/jurisdictions.js';
 import { documentSignerFrom, signerStatus } from './issuing/pdf/sign/index.js';
 import { loadConfig, readOidcAudience, registrationNumberWarning, twoFactorSealKeys } from './config.js';
 import { FcmPushSender, parseServiceAccount } from './push/fcm-sender.js';
@@ -674,7 +675,8 @@ const app = createApp({
   invoicingForAll: config.INVOICING_FOR_ALL,
   agentAccessForAll: config.AGENT_ACCESS_FOR_ALL,
   malafatFirmIssuing: config.MALAFAT_FIRM_ISSUING,
-  invoicingJurisdictions: config.INVOICING_JURISDICTIONS,
+  // MUT-2419 (ADR-785): off until the portal's screens (MUT-2420) are out.
+  invoicingJurisdictions: [...config.INVOICING_JURISDICTIONS, ...(config.CORE_INVOICING ? [CORE_LIVE] : [])],
   soloTrialOfferSince: config.SOLO_TRIAL_OFFER_SINCE ?? null,
   // MUT-702 Part B: the plans on sale; a limit refusal offers the upgrade only while they are.
   planSales: config.PLAN_CHECKOUT,

@@ -10,6 +10,7 @@ import { ErrorIcon } from '../../../components/icons/generated';
 import { settingsPath } from '../../shell/youRoutes';
 import { AuthLayout } from '../auth/AuthLayout';
 import { CheckingSession } from '../auth/BootScreens';
+import { MalafatMark } from '../../components/MalafatMark';
 import { RadioCards } from '../../components/RadioCards';
 import { consentNavigation, type ConsentSearch } from './consentSearch';
 import { decisionBody, defaultAccess, needsUnverifiedStep, offersAccessChoice, type ConsentAccess, type ConsentDecisionBody } from './consentRules';
@@ -139,7 +140,7 @@ function ConsentCard({ data, busy, failed, decide, unverified }: StepProps & { u
           {t('hosted.consent.title')}
         </h1>
         <div className="hp-grant-who">
-          <AppMark />
+          <AppMark client={data.client} />
           <p className="hp-grant-client">
             <bdi className="hp-grant-name" dir="auto">
               {data.client.name}
@@ -203,15 +204,14 @@ function StepCount({ step }: { step: 1 | 2 }) {
   );
 }
 
-/** The set has no app or Claude mark yet: a dashed placeholder, as in the wireframe (brief for Claude Design). */
-function AppMark() {
-  return <span className="hp-grant-app-mark" aria-hidden="true" />;
+/** A partner app's mark, chosen from MTB3A's own registration and never from the app's name; without one, the name stands alone. */
+function AppMark({ client }: { client: Schemas['OAuthAuthorizationRequest']['client'] }) {
+  return client.partner === 'MALAFAT' ? <MalafatMark size={40} /> : null;
 }
 
 function AppName({ name }: { name: string }) {
   return (
     <p className="hp-grant-who">
-      <AppMark />
       <bdi className="hp-grant-name" dir="auto">
         {name}
       </bdi>

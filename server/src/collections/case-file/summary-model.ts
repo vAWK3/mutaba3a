@@ -1,6 +1,7 @@
 import { todayIn } from '../../dates.js';
-import { DOC_TYPE_TITLES, type DocumentLanguage } from '../../issuing/labels.js';
+import { docTypeName, type DocumentLanguage } from '../../issuing/labels.js';
 import { documentNumberLabel } from '../../issuing/labels.js';
+import { coreVersionOf } from '../../jurisdictions/core.js';
 import type { Currency } from '../../money.js';
 import type { OverdueItem } from '../../reminders/customer-reminder.js';
 import type { CustomerRecord, CustomerReminderLogRecord, IssuerDetailsRecord } from '../../repositories/ports.js';
@@ -55,7 +56,7 @@ export function caseSummaryModel(input: CaseSummaryInput): CaseSummaryModel {
     currency,
     printed: printedAt(input.printedAt, input.timezone),
     debt: input.overdue.map((i) => ({
-      document: i.document ? `${DOC_TYPE_TITLES[language][i.document.docType]} ${documentNumberLabel(i.document.docType, i.document.number)}` : l.noDocument,
+      document: i.document ? `${docTypeName(language, i.document.docType, coreVersionOf(input.issuer))} ${documentNumberLabel(i.document.docType, i.document.number)}` : l.noDocument,
       due: shortDate(i.receivable.dueDate),
       daysLate: String(i.daysLate),
       outstanding: money(i.outstandingMinor),

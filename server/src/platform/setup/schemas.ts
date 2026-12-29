@@ -107,7 +107,7 @@ export const SetupBusinessSchema = z
     ownerId: z.object({ last4: optionalText }).optional().openapi({ description: 'Only for the main owner. Never the number.' }),
     papers: z.array(z.object({ id: z.string(), name: z.string(), validUntil: isoDay.nullable() })).optional().openapi({ description: 'View only.' }),
     rights: SetupRightsSchema.shape.business,
-    versions: z.object({ name: SetupVersionSchema, legal: SetupVersionSchema, address: SetupVersionSchema, contact: SetupVersionSchema, ownerId: SetupVersionSchema.optional() }),
+    versions: z.object({ name: SetupVersionSchema, legal: SetupVersionSchema, address: SetupVersionSchema, contact: SetupVersionSchema, logo: SetupVersionSchema, ownerId: SetupVersionSchema.optional() }),
   })
   .openapi('SetupBusiness');
 
@@ -184,7 +184,7 @@ export const SetupChangedSchema = z.object({ version: SetupVersionSchema, change
 export const SetupCreatedSchema = SetupChangedSchema.extend({ id: z.string().uuid() }).openapi('SetupCreated');
 export const SetupOwnerIdChangedSchema = SetupChangedSchema.extend({ last4: optionalText }).openapi('SetupOwnerIdChanged');
 
-const refusal = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
+export const refusal = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 export const readRefusals = {
   401: refusal('SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.'),
   403: refusal('ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not'),

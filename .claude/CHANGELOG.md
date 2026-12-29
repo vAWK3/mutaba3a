@@ -1,3 +1,48 @@
+## 2026-12-29 - A firm Malafat manages can change bank, terms and VAT on the setup page (MUT-2735)
+- Why: Malafat shows them read-only and its Edit opens the shared setup page, which refused them, so they could be changed nowhere.
+- Changed: `PUT …/setup/money/bank-account` and `PATCH …/setup/money/terms` no longer answer 409 `MANAGED_IN_MALAFAT` (ADR-513 d5 amendment). Rights and the bank change's passkey or emailed code are unchanged, and so are MTB3A's own screens.
+- API 1.656.0-mut2735 (refusal descriptions only). No migration, no flag.
+- Files: server/src/platform/setup/{money,declare}.ts, app.ts, routes-partner-setup.test.ts, the contract.
+
+## 2026-12-29 - A business outside Israel can issue documents, switched off (MUT-2419)
+- Why: a business in a country without its own layer could issue nothing (ADR-785, core rules).
+- Changed: with `CORE_INVOICING` on (default off), such a business issues quotes, invoices, receipts and credit notes in USD, EUR, JOD or ILS. It names its own tax and rate, or none (`tax` on `PUT /v1/issuer`), and a line may change the rate (`taxRateBasisPoints`). A credit note keeps its invoice's rates, and a quote turned into an invoice keeps its own.
+- The PDF, mails, SMS, statements and case files say Invoice, not Tax invoice, with no dealer type, allocation number or legal notes of Israel. The Arabic and Hebrew names are drafts until Basel approves them.
+- Each document records the country and `core-1.0.0`. The tax number is free text or empty.
+- Refusals: 409 `BILLING_COUNTRY_REQUIRED` until the billing address is confirmed; 409 `COUNTRY_FROM_BILLING` when the issuer details still name another country, **with the switch off too**; `APP_UPDATE_REQUIRED` for every phone build until MUT-907 (`CORE_ISSUING_BUILDS`); 422 `TAX_NOT_SET`, `TAX_RATE_REQUIRED`, `TAX_RATE_NOT_ON_ORIGINAL`, and `TAX_RATE_SET_BY_COUNTRY` in Israel.
+- Israeli documents are unchanged: same golden hashes and uniform file.
+- A paired device may read its business's country (`issuing.rulesFactsOf`), which issuing now checks.
+- API 1.655.0-mut2419. Migration `20261229180000_mut2419_issuer_tax` (two empty columns). Flag `CORE_INVOICING`.
+- Not here: the portal's screens (MUT-2420), the phone (MUT-907).
+- Files: server/src/issuing/{own-tax,compose,quote,labels,sample,jurisdictions}.ts, issuing/pdf/, jurisdictions/core.ts, routes/issuing.ts, their tests, the contract.
+
+## 2026-12-29 - A business outside Israel no longer gets Israel's rules (MUT-911, MUT-2639)
+- Why: shared code read "no country" as Israel, so a business abroad was asked for an Israeli company number, VAT periods and allocation numbers (ADR-785).
+- Changed: the confirmed billing country picks the rules (`rulesOf`, `jurisdictions/organization.ts`). A country without its own layer gets the core rules (`jurisdictions/core.ts`): a free-text tax number, no VAT periods, allocation numbers, uniform file, payroll checklist, accounting export or Form 6111 lines. A business that confirmed nothing, and every Israeli one, is unchanged.
+- `defaultPack()`, `DEFAULT_COUNTRY` and `DEFAULT_PACK_USERS` are gone. The guard now fails on any shared file that names Israel outside a reasoned list (`boundary.test.ts`, 16 files: our own billing, the signing certificate, documents from before countries).
+- New refusals, only for a business with a confirmed country: 409 `COUNTRY_FROM_BILLING` (`PUT /v1/issuer` naming another country), 422 `FIELD_NOT_FOR_COUNTRY` (an Israeli registration field), 422 `PAYROLL_NOT_IN_COUNTRY`. The accounting export is 404 there.
+- `POST /v1/people/employees`: `jurisdiction` left out is the business's own country, not IL. API 1.654.0-mut911. No migration, no flag.
+- Still Israeli in shared code: the standard business papers, the suggested yearly costs, and the usage month's clock.
+
+## 2026-12-29 - Each business has its own billing address, whose country will choose its rules (MUT-2418)
+- Why: a business outside Israel can't be told apart today; a missing country reads as Israel (ADR-785).
+- Changed: `GET` and `PUT /v1/profiles/{profileId}/billing-details`, owners and co-owners, never on a personal profile. The country is always asked and is locked by the first issued document, in the issue's own transaction. A business that issued before confirms its country once.
+- Nothing reads it yet: issuing still follows the issuer details, and `PUT /v1/issuer` is unchanged until MUT-2419.
+- `npm run billing-details` lists the businesses whose billing, Business details and issuer countries differ or are missing; `--prepare --yes` writes unconfirmed drafts. Not run on production.
+- API 1.653.0-mut2418. Migration `20261229120000_mut2418_billing_details` (one empty table). No flag.
+- Files: server/src/{billing-details/records,routes/billing-details,scripts/billing-details}.ts, server/src/repositories/{memory,prisma}-billing-details.ts, their tests, the contract.
+
+## 2026-12-29 - The connect page shows Malafat's logo (follow-up to MUT-2237)
+- Why: `/connect/approve` drew an empty dashed box for every app; the logo was never wired in.
+- Changed: the pending request carries `client.partner` (MALAFAT, MTHOOL, SONDOK, DOCS, or null), from MTB3A's own registration, so an app that only calls itself Malafat gets no logo. Malafat shows its mark; an app without one shows its name alone. API 1.652.0-mut2237. No migration, no flag.
+- Fixed: the mark's files were only in the website's `public/`, so every `MalafatMark` in the portal was a broken image. They now ship in `src/hosted/public/brand/`, and a test checks it.
+- Files: src/hosted/public/brand/, MalafatMark.tsx, server/src/{schemas,app,routes/oauth-consent}.ts, src/hosted/pages/connect/ConsentPage.tsx, hosted.css, their tests, the contract.
+
+## 2026-12-29 - The logo can be set from the shared setup page (MUT-2731)
+- Why: Basel chose to build the upload on Barmajiyat's setup page (BAR-136), and MTB3A's setup routes could only show the logo.
+- Changed: `PUT /partner/v1/{provider}/profiles/{profileId}/setup/images/logo` saves a PNG or JPEG of at most 256 KB with the same checks and storage as MTB3A's own upload. Owners and co-owners, no passkey or code. The business read has `versions.logo`. 404 while `BUSINESS_SETUP` is off. API 1.651.0-mut2731. No migration.
+- Files: server/src/platform/setup/{business,declare,schemas,routes}.ts, app.ts, their tests, the contract.
+
 ## 2026-12-28 - Terraform can switch on the business setup page (MUT-2505)
 - Why: `BUSINESS_SETUP` and its token had no Terraform variable, so production had no proper way to turn them on.
 - Changed: `business_setup` (default false) sets `BUSINESS_SETUP` and mounts `SETUP_SERVICE_TOKEN` from an existing secret (`setup_service_token_secret`). A plan refuses it without the secret or `identity_project_id`. Nothing applied.

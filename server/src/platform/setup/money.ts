@@ -7,7 +7,7 @@ import type { AppEnv } from '../../auth/middleware.js';
 import { brandImageOf } from '../../business-brand/partner.js';
 import { ApiError } from '../../errors.js';
 import { hasFeature } from '../../features.js';
-import { assertUnchanged, brandImportPending, managedByOf, managedInMalafat } from '../../issuing/managed-by.js';
+import { brandImportPending, managedByOf } from '../../issuing/managed-by.js';
 import { checkedBankCode } from '../../payment-accounts/rules.js';
 import { assertBusinessDetailsOn, checkedNewTransfer } from '../../payment-accounts/transfer.js';
 import { UniqueViolation } from '../../repositories/memory.js';
@@ -129,8 +129,6 @@ export function setupMoneyRoutes(app: OpenAPIHono<AppEnv>, options: SetupMoneyOp
     const headers = c.req.valid('header');
     const body = c.req.valid('json');
     const { status, body: answer } = await change(c, { provider, profileId, operation: 'setup.money.bank', key: headers['idempotency-key'], request: { version: headers['if-match'], body }, confirm: true }, async (caller, now) => {
-      // Malafat's lock on what documents print: a firm it manages sets its account there.
-      if (managedByOf(caller.organization, c.get('malafatFirmIssuing'))) throw managedInMalafat('bankAccount');
       assertBusinessDetailsOn(c, true, 'accountNumber');
       const before = await read(c, profileId);
       assertVersion(headers['if-match'], before.versions.bank, { last4: before.printed?.tail ?? null });
@@ -172,11 +170,9 @@ export function setupMoneyRoutes(app: OpenAPIHono<AppEnv>, options: SetupMoneyOp
         ...(body.pricesIncludeVat !== undefined ? { pricesIncludeVat: body.pricesIncludeVat } : {}),
         ...(body.footer !== undefined ? { footerNote: blank(body.footer) } : {}),
       };
-      if (managedByOf(before.organization, c.get('malafatFirmIssuing'))) {
-        // The terms are Malafat's on a managed firm; the footer is the business's branding, edited here (MUT-1883).
-        assertUnchanged({ paymentTermsDays: body.paymentTermsDays, pricesIncludeVat: body.pricesIncludeVat }, issuer, (field) => managedInMalafat(field));
-        if (body.footer !== undefined && (await store.brandPacks.get(profileId))) throw brandImportPending();
-      }
+      // MUT-2735 (ADR-513 d5): a firm Malafat manages changes its terms and VAT here too; Malafat's Edit opens this page.
+      // The footer is branding, so it still waits for the old brand pack's import (MUT-1883).
+      if (body.footer !== undefined && managedByOf(before.organization, c.get('malafatFirmIssuing')) && (await store.brandPacks.get(profileId))) throw brandImportPending();
       const input: Record<string, unknown> = { ...issuer, ...sent };
       for (const key of ['organizationId', 'version', 'createdAt', 'updatedAt']) delete input[key];
       const result = await store.issuing.putIssuer(profileId, input as unknown as IssuerDetailsInput, issuer.version, now);

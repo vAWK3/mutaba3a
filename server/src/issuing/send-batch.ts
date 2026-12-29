@@ -1,8 +1,8 @@
 import { normalizeContact } from './consent.js';
 import { deriveStates } from './derive-states.js';
-import { DEFAULT_COUNTRY } from './jurisdictions.js';
 import type { IssuedDocType } from './types.js';
 import type { IssuedDocumentRecord, LedgerStore, Organization } from '../repositories/ports.js';
+import { rulesOf } from '../jurisdictions/index.js';
 
 /**
  * MUT-1636: bulk send. Classifies a selection of issued documents (who can go out, who is skipped and why, who was
@@ -53,7 +53,7 @@ export async function classifyBatch(store: LedgerStore, organization: Organizati
   const found = requested.flatMap((r) => (r.doc ? [r.doc] : []));
   const derived = new Map((await deriveStates(store, organization.id, found, today)).map((d) => [d.document.id, d]));
   const plan: BatchPlan = { sendable: [], skipped: [], alreadySent: [] };
-  const issuer = await store.issuing.getIssuer(organization.id);
+  const rules = await rulesOf(store, organization.id);
   for (const { id, doc } of requested) {
     if (!doc) {
       plan.skipped.push({ id, reason: 'NOT_FOUND' });
@@ -65,7 +65,7 @@ export async function classifyBatch(store: LedgerStore, organization: Organizati
       continue;
     }
     const email = await emailOf(store, organization.id, doc);
-    const contact = email ? normalizeContact({ email }, issuer?.country ?? DEFAULT_COUNTRY) : null;
+    const contact = email ? normalizeContact({ email }, rules.country) : null;
     if (!contact) {
       plan.skipped.push({ id, reason: 'NO_EMAIL' });
       continue;

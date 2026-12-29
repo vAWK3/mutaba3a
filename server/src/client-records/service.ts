@@ -2,9 +2,8 @@ import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { officeClientGrant } from '../accountants/office.js';
 import { assertClientReadable } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
-import { defaultPack } from '../jurisdictions/index.js';
 import type { AccountantGrantRecord, LedgerStore } from '../repositories/ports.js';
-import { categoryOf, effectiveRanges, nextFree, rangesProblem, type NumberingCategory, type NumberingRanges } from './numbering.js';
+import { CLIENT_NUMBERING_DEFAULTS, categoryOf, effectiveRanges, nextFree, rangesProblem, type NumberingCategory, type NumberingRanges } from './numbering.js';
 import { deskKey, type ClientRecord, type ClientRecordWrite, type DeskKey } from './records.js';
 
 /**
@@ -40,7 +39,7 @@ export async function deskOfPerson(store: LedgerStore, userId: string, officeOn:
 
 /** The ranges in force for the desk: its own per category, else the jurisdiction's default. */
 export async function rangesOf(store: LedgerStore, key: DeskKey): Promise<NumberingRanges> {
-  return effectiveRanges(await store.clientRecords.rangesOf(key), defaultPack().clientNumbering.defaults);
+  return effectiveRanges(await store.clientRecords.rangesOf(key), CLIENT_NUMBERING_DEFAULTS);
 }
 
 /** Saves a partial set of ranges over the ones in force; 422 when a bound is invalid or two categories overlap. */

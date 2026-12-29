@@ -1,5 +1,5 @@
 import type { IsoDate } from '../dates.js';
-import { defaultPack } from '../jurisdictions/index.js';
+import { CORE_RETENTION_YEARS, packFor } from '../jurisdictions/index.js';
 import type { IssuingRetentionEventRecord, JsonObject } from '../repositories/ports.js';
 
 /**
@@ -14,8 +14,11 @@ import type { IssuingRetentionEventRecord, JsonObject } from '../repositories/po
  * "Today" is the UTC day: UTC midnight is already 02:00 or 03:00 in Israel, so nothing is ever deleted before its day
  * there.
  */
-/** MUT-741: the Israel pack's keep period. Document rows carry no jurisdiction until MUT-742, so this is the default pack's. */
-export const ISSUING_RETENTION_YEARS = defaultPack().retention.years;
+/**
+ * MUT-2639 (ADR-785): every document is kept seven years, whatever its country: the core's own figure, which Israel's
+ * equals (`retention.test.ts` holds every pack to it). A layer that asks for another figure needs a sweep by country.
+ */
+export const ISSUING_RETENTION_YEARS = CORE_RETENTION_YEARS;
 
 /**
  * The 7-tax-year keep notice in the archive's README (D6 as amended; version 2 since MUT-1450, archives that told the owner 7 years from the date no longer hand over). An erasure may shorten the 7 years only after an
@@ -47,7 +50,9 @@ export function sweepCutoff(now: Date): IsoDate {
   return `${String(now.getUTCFullYear() - ISSUING_RETENTION_YEARS).padStart(4, '0')}-01-01`;
 }
 
-const ISRAEL_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: defaultPack().timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
+/** Only a payment request is ever cancelled, and only Israel's rules issue one, so a cancellation is dated in its zone. */
+export const CANCELLATION_ZONE = packFor('IL').timezone;
+const ISRAEL_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: CANCELLATION_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
 
 /** A cancellation's date, as the business saw it (its documents are dated in Israel). */
 export function israelDateOf(at: Date): IsoDate {

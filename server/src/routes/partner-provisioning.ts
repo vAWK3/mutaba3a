@@ -23,6 +23,7 @@ import { EMPTY_TAX_IDENTITY, planTaxIdentityWrite, type PlannedTaxIdentityWrite 
 import { serializeIntegration } from '../serializers.js';
 import { slugify } from './admin.js';
 import { emailNotAccepted, signupClosed } from './self-service.js';
+import { countryRules } from '../jurisdictions/index.js';
 
 /**
  * MUT-1881 (ADR-543 d1): the route a partner app's backend calls at its first sign-up. Every business in any app has
@@ -98,7 +99,7 @@ function planDetails(details: BusinessIdentityPatch | undefined, vault: SealedId
   if (!details) return null;
   if (!on || !vault) throw new ApiError('VALIDATION_FAILED', 'Business details are not taken here yet', { reason: 'FEATURE_OFF', field: 'businessIdentity' });
   const { address, ...identity } = details;
-  const plan = Object.keys(identity).length > 0 ? planTaxIdentityWrite(EMPTY_TAX_IDENTITY, identity, { digest: (id) => vault.digest(id), issuerExists: false }) : null;
+  const plan = Object.keys(identity).length > 0 ? planTaxIdentityWrite(EMPTY_TAX_IDENTITY, identity, { digest: (id) => vault.digest(id), issuerExists: false, registrationNumbers: countryRules(null).taxIdentity.registrationNumbers }) : null;
   return { plan, address };
 }
 

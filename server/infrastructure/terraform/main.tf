@@ -1557,6 +1557,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2419 (ADR-785): issuing under the core rules.
+        dynamic "env" {
+          for_each = var.core_invoicing ? { CORE_INVOICING = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2462 (epic MUT-2447, ADR-777): Your year.
         dynamic "env" {
           for_each = var.your_year ? { YOUR_YEAR = "true" } : {}

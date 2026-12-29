@@ -68,6 +68,7 @@ import { receiptChecksOf } from './books-check.js';
 import { liveFindings, loadSubjects } from '../books-check/subjects.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 import { PERSON, PERSON_OR_MALAFAT } from './security.js';
+import { rulesOf } from '../jurisdictions/index.js';
 
 /** MUT-255 decision P3: unfinished library uploads one profile may hold from the last day, before a new one is refused. */
 export { MAX_PENDING_LIBRARY_UPLOADS } from '../expenses/receipts-compose.js';
@@ -163,7 +164,8 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
   async function receiptDetail(c: Context<AppEnv>, receipt: ExpenseReceiptRecord) {
     const { organization } = sessionAuth(c);
     // MUT-557 (D4): the review marks the allocation number as needed, on a firm profile only (as its form shows it).
-    const allocationNumberExpected = expenseContextOf(organization).firm && receipt.suggested !== null && !receipt.suggested.allocationNumber && expectsAllocationNumber(receipt.suggested);
+    const rules = await rulesOf(store, organization.id);
+    const allocationNumberExpected = expenseContextOf(organization, rules).firm && receipt.suggested !== null && !receipt.suggested.allocationNumber && expectsAllocationNumber(receipt.suggested, rules);
     const checks = await checksFor(c, [receipt.id]);
     return { ...serializeExpenseReceipt(receipt), ...reviewSuggestField(organization, receipt), suggested: await withLiveSuggestedCategory(store, organization.id, receipt.suggested), vendorDefaults: await receiptVendorDefaults(store, organization, receipt), suggestedPaymentAccount: await suggestedPaymentAccount(store, organization.id, receipt), allocationNumberExpected, ...(checks ? { checks: checks(receipt.id) } : {}) };
   }
@@ -531,7 +533,7 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
         chequeFor: (expense) => chequeFromBody(c, store, organization.id, expense.paidWith, body.cheque, expense.occurredOn, todayFor(organization, now)),
       });
       if (done.cheque) await auditCheque(store, c, organization.id, user.id, 'cheque.recorded', done.cheque);
-      const context = { ...expenseContextOf(organization), accounts: await accountSummaries(store, organization.id) };
+      const context = { ...expenseContextOf(organization, await rulesOf(store, organization.id)), accounts: await accountSummaries(store, organization.id) };
       return c.json({ expense: { ...serializeExpense(done.expense, context), ...(done.cheque ? { cheque: serializeCheque(done.cheque) } : {}) }, receipt: serializeExpenseReceipt(done.receipt), firstEmailApproval: done.firstEmailApproval, ...(pair ? { filedWith: done.filedWith.map(serializeExpenseReceipt) } : {}) }, 201);
     },
   );
@@ -564,7 +566,7 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       if (result.kind === 'too_many_receipts') throw tooManyReceipts();
       await audit(c, 'expense_receipt.filed', 'expense_receipt', result.receipt.id, { expenseId: result.expense.id, mode: 'existing' });
       const receipts = await store.expenseReceipts.listByExpense(organization.id, result.expense.id);
-      return c.json({ expense: { ...serializeExpense(result.expense, expenseContextOf(organization)), receipts: receipts.map(serializeExpenseReceipt) }, receipt: serializeExpenseReceipt(result.receipt) }, 200);
+      return c.json({ expense: { ...serializeExpense(result.expense, expenseContextOf(organization, await rulesOf(store, organization.id))), receipts: receipts.map(serializeExpenseReceipt) }, receipt: serializeExpenseReceipt(result.receipt) }, 200);
     },
   );
 

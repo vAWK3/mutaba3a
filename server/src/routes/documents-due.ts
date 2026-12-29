@@ -356,7 +356,9 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
   async function payTaxInvoice(c: Context<AppEnv>, organization: Organization, owed: ReceivableRecord, body: z.infer<typeof SettleReceivableRequestSchema>, issue: boolean | undefined, key: string) {
     assertWithholdingAvailable(c.get('withholdingTax'), body.withholding);
     const document = owed.originId ? await store.issuing.getById(organization.id, owed.originId) : null;
-    const base = (await issuerPackOf(store, organization.id)).currency.base as Currency;
+    const { currency, vat } = await issuerPackOf(store, organization.id);
+    // MUT-2419: with no statutory currency, a receipt is in its invoice's own.
+    const base = (vat.statutory ? currency.base : owed.currency) as Currency;
     if (!document || document.docType !== 'TAX_INVOICE' || owed.currency !== base) throw new ApiError('NOT_FOUND', 'No such receivable');
     if (issue === false) throw new ApiError('VALIDATION_FAILED', 'A payment on a tax invoice is recorded by its receipt', { field: 'issue', reason: 'PAYMENT_NEEDS_DOCUMENT' });
     const { user } = sessionAuth(c);

@@ -102,7 +102,7 @@ export function oauthConsentRoutes(options: { store: LedgerStore; service: OAuth
       return c.json(
         {
           id: request.id,
-          client: { name: client.clientName, kind: client.kind, trust: clientTrust(request.redirectUri), redirectHost: hostOf(request.redirectUri) },
+          client: { name: client.clientName, kind: client.kind, partner: client.kind === 'CONFIDENTIAL' ? client.provider : null, trust: clientTrust(request.redirectUri), redirectHost: hostOf(request.redirectUri) },
           scopes: scopesOf(request.scopes),
           expiresAt: request.expiresAt.toISOString(),
           agentAccess: await mayApprove(store, c.get('identity').user.id, request, forAll),

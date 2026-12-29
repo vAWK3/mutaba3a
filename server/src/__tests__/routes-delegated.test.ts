@@ -204,7 +204,7 @@ describe('consent names one firm the person is in (R6)', () => {
       const started = await authorizeDelegated(h, tenant);
       const requestId = new URL(started.headers.get('location') ?? '', ORIGIN).searchParams.get('request') ?? '';
       const described = await read(await h.app.request(`/v1/oauth/requests/${requestId}`, { headers: p.cookie }));
-      expect(described).toMatchObject({ client: { kind: 'CONFIDENTIAL' }, agentAccess: false });
+      expect(described).toMatchObject({ client: { kind: 'CONFIDENTIAL', partner: 'MALAFAT' }, agentAccess: false });
       const decided = await h.app.request(`/v1/oauth/requests/${requestId}/decision`, json({ decision: 'approve' }, p.cookie));
       expect(decided.status).toBe(403);
     }

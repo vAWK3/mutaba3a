@@ -25,12 +25,12 @@ describe('printedNumberOf', () => {
 
 describe('issuerCopyOf', () => {
   it('copies the name, the dealer type, the number and the address', () => {
-    expect(issuerCopyOf(facts({ businessType: 'PARTNERSHIP', companyNumber: '550000005', legalName: '  Haddad & Co  ' }), null, ADDRESS)).toEqual({ legalName: 'Haddad & Co', dealerType: 'LICENSED', vatId: '550000005', address: 'Main St 1', city: 'Nazareth' });
+    expect(issuerCopyOf(facts({ businessType: 'PARTNERSHIP', companyNumber: '550000005', legalName: '  Haddad & Co  ' }), null, ADDRESS, 'IL')).toEqual({ legalName: 'Haddad & Co', dealerType: 'LICENSED', vatId: '550000005', address: 'Main St 1', city: 'Nazareth' });
   });
 
   it('leaves out what the owners do not hold, so the issuer keeps its own', () => {
-    expect(issuerCopyOf(facts({ legalName: null, businessType: null }), null, null)).toEqual({});
-    expect(issuerCopyOf(facts({}), null, { addressLine1: 'Main St 1', city: null })).toEqual({ legalName: 'Haddad Studio', dealerType: 'LICENSED' });
+    expect(issuerCopyOf(facts({ legalName: null, businessType: null }), null, null, 'IL')).toEqual({});
+    expect(issuerCopyOf(facts({}), null, { addressLine1: 'Main St 1', city: null }, 'IL')).toEqual({ legalName: 'Haddad Studio', dealerType: 'LICENSED' });
   });
 
   it('outside Israel the issuer keeps its own number', () => {
@@ -46,7 +46,7 @@ describe('copyChanges', () => {
   });
 
   it('nothing when equal, absent, or there is no issuer yet', () => {
-    expect(copyChanges(issuer, issuerCopyOf(facts({}), '123456782', ADDRESS))).toEqual([]);
+    expect(copyChanges(issuer, issuerCopyOf(facts({}), '123456782', ADDRESS, 'IL'))).toEqual([]);
     expect(copyChanges(issuer, {})).toEqual([]);
     expect(copyChanges(null, { vatId: '300000007' })).toEqual([]);
   });

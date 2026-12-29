@@ -608,7 +608,7 @@ export interface TemplateVars {
    * names the business, the document's type and its display number (an identifier, never an amount or a date) and how long
    * the link works. The mail is in the document's language; Reply-To is the issuer's own address. No amount in the subject or the body.
    */
-  'issued-document': { businessName: string; docType: IssuedDocType; documentNumber: string; link: string; validDays: number };
+  'issued-document': { businessName: string; docType: IssuedDocType; documentNumber: string; link: string; validDays: number; /** MUT-2419: the core rules' version on a document issued under them, so it is named without a country's title. */ rulesVersion?: string };
   /**
    * MUT-1410 (epic MUT-1400, ADR-474 d5): to every owner of a business profile when their accountant saves a change to its
    * business details: who, which profile, and the names of the fields changed (never a value: no ID, company or file

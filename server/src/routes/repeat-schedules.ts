@@ -7,6 +7,7 @@ import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import type { IsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
 import { ifMatch } from '../if-match.js';
+import { copiedRate } from '../issuing/own-tax.js';
 import { dueOccurrences, finished, isOccurrence, LAST_DAY, REPEAT_DOC_TYPES, REPEAT_INTERVALS, timingError, type RepeatEnd, type RepeatTiming } from '../issuing/repeat.js';
 import { formatMoney, type Currency } from '../money.js';
 import type { IssuedDocumentRecord, JsonObject, LedgerStore, Organization, RepeatOccurrenceRecord, RepeatScheduleRecord } from '../repositories/ports.js';
@@ -39,6 +40,7 @@ const LineSchema = z.object({
   discount: z.string().max(24).optional(),
   pricesIncludeVat: z.boolean().optional(),
   vatExempt: z.boolean().optional(),
+  taxRateBasisPoints: z.number().int().min(0).max(10_000).optional(),
 });
 /** The issue body's repeated part, as POST /v1/issued-documents takes it. */
 const RepeatBodySchema = z
@@ -189,7 +191,7 @@ function bodyFromDocument(doc: IssuedDocumentRecord): z.infer<typeof RepeatBodyS
     return fraction ? `${milli / 1000n}.${fraction}` : String(milli / 1000n);
   };
   return {
-    lines: doc.lines.map((l) => ({ description: l.description, kind: l.kind === 'GOODS' ? ('GOODS' as const) : ('SERVICE' as const), quantity: quantity(l.quantityMilli), unitPrice: money(l.unitPriceMinor), ...(l.discountMinor > 0n ? { discount: money(l.discountMinor) } : {}), pricesIncludeVat: l.pricesIncludeVat, ...(doc.vatRateBasisPoints > 0 && l.vatRateBasisPoints === 0 ? { vatExempt: true } : {}) })),
+    lines: doc.lines.map((l) => ({ description: l.description, kind: l.kind === 'GOODS' ? ('GOODS' as const) : ('SERVICE' as const), quantity: quantity(l.quantityMilli), unitPrice: money(l.unitPriceMinor), ...(l.discountMinor > 0n ? { discount: money(l.discountMinor) } : {}), pricesIncludeVat: l.pricesIncludeVat, ...(doc.vatRateBasisPoints > 0 && l.vatRateBasisPoints === 0 ? { vatExempt: true } : {}), ...copiedRate(doc, l) })),
     pricesIncludeVat: doc.pricesIncludeVat,
     ...(doc.discountMinor > 0n ? { discount: money(doc.discountMinor) } : {}),
     notes: doc.notes,

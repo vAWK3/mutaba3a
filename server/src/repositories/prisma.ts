@@ -12,6 +12,7 @@ import { allocationCheckColumns, clearsAllocationCheck } from './allocation-chec
 import { clearanceOf } from '../issuing/clearance.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import { prismaBusinessTeams } from './prisma-business-teams.js';
+import { lockBillingCountryTx, prismaBillingDetails } from './prisma-billing-details.js';
 import { prismaBusinessSetup } from './prisma-business-setup.js';
 import type { BarmajiyatIdentityRecord, BarmajiyatIdentityRepository, IdentityProof, PendingIdentityLink } from './ports.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, watermarkAfterReopen } from '../close/period.js';
@@ -110,7 +111,8 @@ import { prismaDocumentRequestBatches } from './prisma-document-request-batches.
 import { prismaRepeatSchedules, recordRepeatIssueTx } from './prisma-repeat.js';
 import { prismaQuoteDrafts } from './prisma-quote-drafts.js';
 import { PURGE_PROFILE_TABLES, PURGE_UNKEYED_USER_COLUMNS, PURGE_USER_COLUMNS, RETAINED_ISSUING_DOCUMENT_TABLES, RETAINED_ISSUING_PROFILE_TABLES, RETAINED_ISSUING_TABLES } from './prisma-purge-tables.js';
-import { handsOverArchive, retentionSweepMetadata } from '../issuing/retention.js';
+import { rulesOfMany, type OrganizationRulesFacts } from '../jurisdictions/index.js';
+import { CANCELLATION_ZONE, handsOverArchive, retentionSweepMetadata } from '../issuing/retention.js';
 import { GRACE_MS, isDueForPurge } from '../accounts/closure.js';
 import { decidePurge, purgeAuditRows, type PurgeCandidate, type PurgeDecision } from '../accounts/purge-plan.js';
 import { withParty } from '../receipts/unknown.js';
@@ -1940,13 +1942,14 @@ export class PrismaLedgerStore implements LedgerStore {
           this.prisma.profileTaxIdentity.findMany({ where: { organizationId: { in: orgs.map((o) => o.id) }, businessType: { not: null } }, select: { organizationId: true, businessType: true } }),
         ]);
         const issuerOf = new Map(issuers.map((i) => [i.organizationId, i]));
+        const facts = await this.issuing.rulesFactsOf(orgs.map((o) => o.id));
         const typeOf = new Map(identities.map((t) => [t.organizationId, dealerTypeOf(t.businessType!)]));
         for (const o of orgs) {
           cursor = o.id;
           const accountants = o.accountantGrants.flatMap((g) => (g.accountant ? [person(g.accountant)] : []));
           if (o.memberships.length === 0 || (accountants.length === 0 && o.vatPeriodSetting?.setBy !== 'OWNER')) continue;
           const chosenKind = o.vatPeriodSetting && o.vatPeriodSetting.setBy !== 'OWNER_UNSURE' ? (o.vatPeriodSetting.kind as VatPeriodKind) : null;
-          out.push({ organizationId: o.id, name: o.name, timezone: o.timezone, country: issuerOf.get(o.id)?.country ?? null, dealerType: typeOf.get(o.id) ?? (issuerOf.get(o.id)?.dealerType as DealerType | undefined) ?? null, chosenKind, owners: o.memberships.map((m) => person(m.user)), accountants });
+          out.push({ organizationId: o.id, name: o.name, timezone: o.timezone, country: facts.get(o.id)?.country ?? null, dealerType: typeOf.get(o.id) ?? (issuerOf.get(o.id)?.dealerType as DealerType | undefined) ?? null, chosenKind, owners: o.memberships.map((m) => person(m.user)), accountants });
           if (out.length >= limit) break;
         }
         if (orgs.length < batch) break;
@@ -1978,13 +1981,14 @@ export class PrismaLedgerStore implements LedgerStore {
       const out = new Map<string, VatClientView>();
       if (organizationIds.length === 0) return out;
       const ids = [...organizationIds];
-      const [settings, issuers, latest, yearly, identities] = await Promise.all([
+      const [settings, issuers, latest, yearly, identities, facts] = await Promise.all([
         this.prisma.vatPeriodSetting.findMany({ where: { organizationId: { in: ids } }, select: { organizationId: true, kind: true, setBy: true, recordsDueDay: true } }),
         this.prisma.issuerDetails.findMany({ where: { organizationId: { in: ids } }, select: { organizationId: true, dealerType: true, country: true } }),
         this.vatPeriods.latestOf(ids),
         this.vatPeriods.latestOf(ids, { yearly: true }),
         // MUT-1406 (ADR-474 d2): the tax identity's business type first, the issuer's dealer type after.
         this.prisma.profileTaxIdentity.findMany({ where: { organizationId: { in: ids }, businessType: { not: null } }, select: { organizationId: true, businessType: true } }),
+        this.issuing.rulesFactsOf(ids),
       ]);
       const settingOf = new Map(settings.map((r) => [r.organizationId, r]));
       const issuerOf = new Map(issuers.map((r) => [r.organizationId, r]));
@@ -1992,7 +1996,7 @@ export class PrismaLedgerStore implements LedgerStore {
       for (const organizationId of ids) {
         const issuer = issuerOf.get(organizationId);
         const setting = settingOf.get(organizationId);
-        out.set(organizationId, withYearlyLatest({ chosenKind: setting && setting.setBy !== 'OWNER_UNSURE' ? (setting.kind as VatPeriodKind) : null, setBy: setting?.setBy ?? null, recordsDueDay: setting?.recordsDueDay ?? null, dealerType: typeOf.get(organizationId) ?? (issuer?.dealerType as DealerType | undefined) ?? null, country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null }, yearly.get(organizationId)));
+        out.set(organizationId, withYearlyLatest({ chosenKind: setting && setting.setBy !== 'OWNER_UNSURE' ? (setting.kind as VatPeriodKind) : null, setBy: setting?.setBy ?? null, recordsDueDay: setting?.recordsDueDay ?? null, dealerType: typeOf.get(organizationId) ?? (issuer?.dealerType as DealerType | undefined) ?? null, country: facts.get(organizationId)?.country ?? null, latest: latest.get(organizationId) ?? null }, yearly.get(organizationId)));
       }
       return out;
     },
@@ -2511,6 +2515,17 @@ export class PrismaLedgerStore implements LedgerStore {
         return 'applied' as const;
       }),
     getIssuer: (organizationId) => this.prisma.issuerDetails.findUnique({ where: { organizationId } }),
+    rulesFactsOf: async (organizationIds) => {
+      if (organizationIds.length === 0) return new Map();
+      const rows = await this.prisma.$queryRaw<Array<OrganizationRulesFacts & { id: string }>>`
+        SELECT o."id"::text AS "id", o."timezone", o."defaultCurrency", COALESCE(CASE WHEN b."confirmedAt" IS NOT NULL THEN b."country" END, i."country") AS "country",
+          (b."confirmedAt" IS NOT NULL AND b."country" IS NOT NULL) AS "confirmed"
+        FROM "organizations" o
+        LEFT JOIN "organization_billing_details" b ON b."organizationId" = o."id"
+        LEFT JOIN "issuer_details" i ON i."organizationId" = o."id"
+        WHERE o."id" = ANY(${[...organizationIds]}::uuid[])`;
+      return new Map(rows.map(({ id, ...facts }) => [id, facts]));
+    },
     // MUT-1406 (ADR-474 d2): the save and the tax identity's sync (legal name, business type) are one transaction.
     putIssuer: async (organizationId, input, expectedVersion, at) => {
       if (expectedVersion === null) {
@@ -4679,6 +4694,7 @@ export class PrismaLedgerStore implements LedgerStore {
 
   readonly businessTeams = prismaBusinessTeams(() => this.prisma);
   readonly businessSetup = prismaBusinessSetup(() => this.prisma);
+  readonly billingDetails = prismaBillingDetails(() => this.prisma);
   readonly barmajiyatIdentities: BarmajiyatIdentityRepository = {
     findByUid: async (uid) => mapNullable(await this.prisma.barmajiyatIdentity.findUnique({ where: { uid } }), toBarmajiyatIdentity),
     findByUser: async (userId) => mapNullable(await this.prisma.barmajiyatIdentity.findUnique({ where: { userId } }), toBarmajiyatIdentity),
@@ -9440,7 +9456,8 @@ export class PrismaLedgerStore implements LedgerStore {
       const ids = windows.map((w) => w.organizationId);
       const afters = windows.map((w) => w.after ?? '');
       const firms = windows.map((w) => w.firm);
-      const [counts, candidates] = await Promise.all([
+      const [rules, counts, candidates] = await Promise.all([
+        rulesOfMany(this, ids),
         this.prisma.$queryRaw<Array<{ organizationId: string; receipts: bigint; invoices: bigint; writtenOffInvoiced: bigint }>>`
           SELECT w.org::text AS "organizationId",
             (SELECT count(*) FROM "expenses" e
@@ -9469,7 +9486,7 @@ export class PrismaLedgerStore implements LedgerStore {
       for (const row of candidates) byOrg.set(row.organizationId, [...(byOrg.get(row.organizationId) ?? []), row]);
       for (const w of windows) {
         const rows = byOrg.get(w.organizationId) ?? [];
-        out.get(w.organizationId)!.cantClaim = cantClaimCount(rows.map((r) => ({ ...r, vatTreatment: r.vatTreatment as VatTreatment | null })), w.firm);
+        out.get(w.organizationId)!.cantClaim = cantClaimCount(rows.map((r) => ({ ...r, vatTreatment: r.vatTreatment as VatTreatment | null })), w.firm, rules.get(w.organizationId)!);
       }
       return out;
     },
@@ -12074,6 +12091,7 @@ async function releasePaidPartTx(tx: Tx, input: IssueDocumentInput, target: Cred
 async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<IssueResult> {
   const { organizationId } = input;
   const number = await nextIssuedNumberTx(tx, organizationId, input.docType);
+  await lockBillingCountryTx(tx, organizationId, at);
   // MUT-660: an unlocked read says whether the document takes its entry over or is linked to it (posting nothing); the
   // locked read below must agree, so a linked document never takes a ledger number.
   const expected = input.fromEntry ? fromEntryMode(await entryStateTx(tx, organizationId, input.fromEntry), input.docType) : null;
@@ -12496,7 +12514,7 @@ interface RetainedRow {
 }
 
 /** The date a document's 7 years count from (issuing/retention.ts retentionDateOf), for `x` joined to its cancellation `c`. */
-const RETENTION_DATE_SQL = Prisma.sql`GREATEST(x."documentDate", to_char((c."cancelledAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Jerusalem', 'YYYY-MM-DD'))`;
+const RETENTION_DATE_SQL = Prisma.sql`GREATEST(x."documentDate", to_char((c."cancelledAt" AT TIME ZONE 'UTC') AT TIME ZONE ${CANCELLATION_ZONE}, 'YYYY-MM-DD'))`;
 
 /**
  * Every profile id a retained table holds with no organizations row (narrowed by `where` on "organizationId"), with

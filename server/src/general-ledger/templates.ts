@@ -13,7 +13,7 @@ export interface TemplateAccount {
   nameEn: string;
   nameHe: string;
   type: AccountType;
-  form6111Code: string;
+  form6111Code: string | null;
   systemRole: SystemRole | null;
   allowManual: boolean;
 }
@@ -92,6 +92,15 @@ const EXTRAS: Record<DealerType, readonly TemplateAccount[]> = {
   ],
 };
 
-export function templateFor(dealerType: DealerType): TemplateAccount[] {
-  return [...COMMON, ...EXTRAS[dealerType]].sort((a, b) => a.code.localeCompare(b.code));
+/** Under the core rules a tax has no country's name (ADR-785): the two VAT accounts are the business's own tax. */
+const NEUTRAL_NAMES: Readonly<Record<string, Pick<TemplateAccount, 'nameAr' | 'nameEn' | 'nameHe'>>> = {
+  '1400': { nameAr: 'ضريبة المشتريات', nameEn: 'Tax on purchases', nameHe: 'מס על רכישות' },
+  '2200': { nameAr: 'ضريبة المبيعات', nameEn: 'Tax on sales', nameHe: 'מס על מכירות' },
+  '4100': { nameAr: 'إيرادات بلا ضريبة', nameEn: 'Untaxed income', nameHe: 'הכנסות ללא מס' },
+};
+
+/** `taxFormLines` false (the core rules): the same accounts, without Form 6111's lines or VAT's name. */
+export function templateFor(dealerType: DealerType, taxFormLines = true): TemplateAccount[] {
+  const accounts = [...COMMON, ...EXTRAS[dealerType]].sort((a, b) => a.code.localeCompare(b.code));
+  return taxFormLines ? accounts : accounts.map((a) => ({ ...a, ...NEUTRAL_NAMES[a.code], form6111Code: null }));
 }

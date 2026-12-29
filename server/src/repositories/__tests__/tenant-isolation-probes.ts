@@ -371,6 +371,7 @@ write('bankStatementReads.remove', ({ s, org, w }) => s.bankStatementReads.remov
 // Issued documents
 write('issuing.putIssuer', ({ s, org, w }) => s.issuing.putIssuer(org, { ...issuerDetails, legalName: 'Changed' }, org === w.B ? null : 1, at(20)));
 read('issuing.getIssuer', ({ s, org }) => s.issuing.getIssuer(org));
+read('issuing.rulesFactsOf', ({ s, org }) => s.issuing.rulesFactsOf([org]));
 read('issuing.getSetup', ({ s, org }) => s.issuing.getSetup(org));
 read('issuing.counters', ({ s, org }) => s.issuing.counters(org));
 write('issuing.markSetup', ({ s, org }) => s.issuing.markSetup(org, 'defaultsSavedAt', at(20)));

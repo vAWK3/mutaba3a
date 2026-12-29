@@ -6,6 +6,7 @@ import type { AuditEventInput, DirectoryEmployeeRecord, DirectoryPatch, LedgerSt
 import { PEOPLE_EVENT_NAMES } from './events.js';
 import { idNumberTaken } from './id-taken.js';
 import { directoryStatusOf } from './status.js';
+import { rulesOf } from '../../jurisdictions/index.js';
 
 /**
  * MUT-1882 (ADR-543, Mthool ADR 0001): the people directory's one service. Platform code: it reads no money table and
@@ -81,6 +82,12 @@ export class PeopleService {
     return todayIn(req.actor.organization.timezone, req.now);
   }
 
+  /** Digits alone read as an Israeli ID, checked; where the country has no such number they are kept as typed, unchecked. */
+  private async idTypeOf(req: PeopleRequest, type: IdNumberType | undefined): Promise<IdNumberType | undefined> {
+    if (type) return type;
+    return (await rulesOf(this.store, req.actor.organization.id)).taxIdentity.registrationNumbers ? undefined : 'PASSPORT';
+  }
+
   private idColumns(raw: string | null | undefined, type: IdNumberType | undefined) {
     if (raw === undefined) return undefined;
     if (raw === null || raw.trim() === '') return this.options.vault.columns(null);
@@ -108,19 +115,20 @@ export class PeopleService {
     return directoryEmployeeView(employee, this.today(req));
   }
 
-  async create(req: PeopleRequest, body: Fields & { firstName: string; lastName: string; startOn: string; jurisdiction: string }) {
+  async create(req: PeopleRequest, body: Fields & { firstName: string; lastName: string; startOn: string; jurisdiction?: string | undefined }) {
     const startOn = assertIsoDate(body.startOn, 'startOn');
     const endOn = body.endOn ? assertIsoDate(body.endOn, 'endOn') : null;
     if (endOn !== null && endOn < startOn) throw validationError('END_BEFORE_START', 'The end day is before the start day', { field: 'endOn' });
     await this.assertMember(req, body.linkedUserId);
+    const rules = await rulesOf(this.store, req.actor.organization.id);
     const result = await this.store.directory.create({
       organizationId: req.actor.organization.id,
       firstName: body.firstName,
       lastName: body.lastName,
-      ...(this.idColumns(body.idNumber ?? null, body.idNumberType) ?? this.options.vault.columns(null)),
+      ...(this.idColumns(body.idNumber ?? null, await this.idTypeOf(req, body.idNumberType)) ?? this.options.vault.columns(null)),
       startOn,
       endOn,
-      jurisdiction: body.jurisdiction,
+      jurisdiction: body.jurisdiction ?? rules.country,
       linkedUserId: body.linkedUserId ?? null,
       createdByUserId: null,
       at: req.now,
@@ -143,7 +151,7 @@ export class PeopleService {
       await this.assertMember(req, body.linkedUserId);
       patch.linkedUserId = body.linkedUserId;
     }
-    const id = this.idColumns(body.idNumber, body.idNumberType);
+    const id = this.idColumns(body.idNumber, await this.idTypeOf(req, body.idNumberType));
     if (id) Object.assign(patch, id);
     const startOn = patch.startOn ?? employee.startOn;
     const endOn = patch.endOn === undefined ? employee.endOn : patch.endOn;

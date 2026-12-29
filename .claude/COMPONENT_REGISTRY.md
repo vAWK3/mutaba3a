@@ -2773,7 +2773,7 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 
 | Module | Exports | Used by |
 |---|---|---|
-| `server/src/jurisdictions/index.ts` | the door: `packFor`, `defaultPack`, `hasPack`, `assertPacksFor`, `registeredCountries`, `registerPackForTests`, `HttpTaxAuthorityClient`, `TokenBox`, `RegistryLookup`, types `JurisdictionPack`, `ComposePack`, `TaxAuthorityDeps`, `UniformFile`, `UniformFileHouse` | every route, store and the boot (core code imports nothing deeper) |
+| `server/src/jurisdictions/index.ts` | the door: `rulesOf`, `organizationRules`, `coreRules`, `issuedUnderCore`, `packFor`, `hasPack`, `assertPacksFor`, `registeredCountries`, `registerPackForTests`, `HttpTaxAuthorityClient`, `TokenBox`, `RegistryLookup`, types `JurisdictionPack`, `ComposePack`, `TaxAuthorityDeps`, `UniformFile`, `UniformFileHouse` | every route, store and the boot (core code imports nothing deeper) |
 | `server/src/jurisdictions/pack.ts` | `JurisdictionPack`, `ComposePack` | the registry, `il/`, `compose.ts` |
 | `server/src/jurisdictions/il/index.ts` | `IL_PACK` | the registry |
 | `server/src/jurisdictions/il/documents.ts` | `IL_DOCUMENT_TYPES`, `IL_DOC_TYPE_CODES` | the uniform file, tests |
