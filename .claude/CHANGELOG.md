@@ -19,6 +19,23 @@
 - Not here: the phone (MUT-907), pounds sterling (currencies stay USD, EUR, ILS, JOD), a UK sort code field. The Arabic and Hebrew are drafts until Basel approves them.
 - Files: server/src/{billing-details,billing,jurisdictions,routes}/, src/hosted/{components,data,i18n,pages}/, qa/specs/portal-selfservice/outside-israel.spec.ts.
 
+## 2026-12-29 - The all-at-once Tel Aviv move is marked not to be run (MUT-2739)
+- Why: Basel decided only Israeli businesses move to Tel Aviv; the runbook in server/DEPLOYMENT.md §6i moves everyone.
+- Changed: docs only. A notice on §6i and on before-release.md's move section; ADR-808 amends ADR-433 option A. No script changed.
+- Files: server/DEPLOYMENT.md, docs/operations/before-release.md, .claude/DECISIONS.md, .claude/designs/mut-1174/adr-433-israeli-books-in-israel.md.
+
+## 2026-12-29 - A connected firm's logo reaches Malafat again (MUT-2737)
+- Why: the partner business identity named each brand image on the request's own origin. Behind the front door that is `http` on the run.app upstream, and Malafat fetches only from the public address, so it skipped every logo, signature and stamp.
+- Changed: the image links are on `PORTAL_ORIGIN` (`https://app.mtb3a.com` in production). No new setting, no contract change.
+- Not affected, left as they are: the plan-change mail link and the security alert link (`PORTAL_ORIGIN` first) and the invoicing return address (`PORTAL_ORIGIN` is already in its allowed list).
+- Files: server/src/routes/partner-business-identity.ts, server/src/app.ts, server/src/__tests__/routes-partner-business-identity.test.ts.
+
+## 2026-12-29 - A firm Malafat manages can change bank, terms and VAT on the setup page (MUT-2735)
+- Why: Malafat shows them read-only and its Edit opens the shared setup page, which refused them, so they could be changed nowhere.
+- Changed: `PUT …/setup/money/bank-account` and `PATCH …/setup/money/terms` no longer answer 409 `MANAGED_IN_MALAFAT` (ADR-513 d5 amendment). Rights and the bank change's passkey or emailed code are unchanged, and so are MTB3A's own screens.
+- API 1.656.0-mut2735 (refusal descriptions only). No migration, no flag.
+- Files: server/src/platform/setup/{money,declare}.ts, app.ts, routes-partner-setup.test.ts, the contract.
+
 ## 2026-12-29 - A business outside Israel can issue documents, switched off (MUT-2419)
 - Why: a business in a country without its own layer could issue nothing (ADR-785, core rules).
 - Changed: with `CORE_INVOICING` on (default off), such a business issues quotes, invoices, receipts and credit notes in USD, EUR, JOD or ILS. It names its own tax and rate, or none (`tax` on `PUT /v1/issuer`), and a line may change the rate (`taxRateBasisPoints`). A credit note keeps its invoice's rates, and a quote turned into an invoice keeps its own.
@@ -62,6 +79,12 @@
 - Why: `BUSINESS_SETUP` and its token had no Terraform variable, so production had no proper way to turn them on.
 - Changed: `business_setup` (default false) sets `BUSINESS_SETUP` and mounts `SETUP_SERVICE_TOKEN` from an existing secret (`setup_service_token_secret`). A plan refuses it without the secret or `identity_project_id`. Nothing applied.
 - Files: server/infrastructure/terraform/{business_setup,main,variables}.tf, tests/business_setup.tftest.hcl, production.tfvars.example.
+
+## 2026-12-29: MUT-2732: the draft PDF no longer asks Malafat for two-step
+
+- **What:** the delegated step-up gate judges only the route that answers.
+- **Why:** `POST /issued-documents/{documentId}/pdf` also matches `preview/pdf`, so the draft was refused 403.
+- **Files:** `server/src/auth/malafat-step-up-gate.ts` and its test.
 
 ## 2026-12-28 - The main owner of a firm run through Malafat can connect it to another app (MUT-2723)
 - Why: Mthool will list every business a person owns, and MTB3A refused the ones Malafat runs, such as a law firm.

@@ -2,6 +2,7 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { bodyLimit } from 'hono/body-limit';
 import type { DelegatedVia } from '../auth/delegation.js';
 import type { Context } from 'hono';
+import { setupLinkOrigin } from '../auth/account-setup.js';
 import { assertPartnerStepUp } from '../auth/malafat-step-up-gate.js';
 import { partnerBearer, type AppEnv, type PartnerBearerOptions } from '../auth/middleware.js';
 import type { KeyScope } from '../auth/scopes.js';
@@ -62,6 +63,8 @@ export interface PartnerBusinessIdentityOptions {
   vault: SealedIdVault | null;
   tokens: PartnerServiceTokens;
   bearer: PartnerBearerOptions;
+  /** MUT-2737: PORTAL_ORIGIN, the public address the image links name; required on a deployed server. */
+  portalOrigin?: string | undefined;
   /** Whether the PDF engine can draw a logo (checked at upload, as PUT /v1/issuer/logo does); none in tests without one. */
   logoPrints?: ((bytes: Uint8Array) => Promise<boolean>) | null;
   /** MUT-2431: records what changed on the app's filed months before the feed answers. Absent while PAYROLL_HOURS is off. */
@@ -111,8 +114,9 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
     return organization;
   }
 
+  /** MUT-2737: never the request's own origin: behind the front door it is http on the upstream's host, which Malafat refuses. */
   const imageUrlOf = (c: Context<AppEnv>, provider: IntegrationProvider, profileId: string) => (slot: string) =>
-    `${new URL(c.req.url).origin}/partner/v1/${provider}/profiles/${profileId}/business-identity/images/${slot}`;
+    `${setupLinkOrigin(options.portalOrigin, c.req.url).replace(/\/+$/, '')}/partner/v1/${provider}/profiles/${profileId}/business-identity/images/${slot}`;
 
   /** MUT-2304: the owner's door, as the PATCH's: the owner's delegated token, `business:write`, the profile's owner. */
   async function ownerOf(c: Context<AppEnv>, provider: IntegrationProvider, profileId: string): Promise<{ organization: Organization; userId: string }> {
@@ -137,7 +141,7 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
     return logo ? { sha256: logo.sha256, contentType: logo.contentType, url: imageUrlOf(c, provider, organizationId)('logo') } : null;
   }
 
-  /** MUT-1883: the business identity with its `brand` block; image links on this request's origin. */
+  /** MUT-1883: the business identity with its `brand` block and image links. */
   async function identityWithBrand(c: Context<AppEnv>, vault: SealedIdVault, provider: IntegrationProvider, organization: Organization) {
     const imageUrl = imageUrlOf(c, provider, organization.id);
     const [identity, brand] = await Promise.all([partnerBusinessIdentityOf(store, vault, organization), partnerBrandOf(store, organization, c.get('oneBusinessIdentity'), imageUrl)]);
