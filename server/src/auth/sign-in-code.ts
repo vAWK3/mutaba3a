@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import { isAccountGone } from '../accounts/closure.js';
 import type { UserRecord } from '../repositories/ports.js';
 import { sessionDigest } from './sessions.js';
+import { BEFORE_COUNTRY_KNOWN } from '../jurisdictions/index.js';
 
 /**
  * MUT-618 (ADR-256): the pure rules of the emailed sign-in code. The routes (routes/self-service.ts asks,
@@ -82,8 +83,8 @@ export const DEVICE_SIGNUP_POLICY = {
   // sign-ups come from, so it gets half the budget; any other domain a twentieth.
   mailsPerWebmailDomainPerDay: 100,
   mailsPerOtherDomainPerDay: 10,
-  defaultCurrency: 'ILS',
-  defaultTimezone: 'Asia/Jerusalem',
+  defaultCurrency: BEFORE_COUNTRY_KNOWN.currency,
+  defaultTimezone: BEFORE_COUNTRY_KNOWN.timezone,
 } as const;
 
 /**

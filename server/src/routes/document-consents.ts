@@ -4,11 +4,11 @@ import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { idempotent } from '../idempotency.js';
 import { currentConsent, normalizeContact, type NormalizedContact } from '../issuing/consent.js';
-import { DEFAULT_COUNTRY } from '../issuing/jurisdictions.js';
 import type { DigitalConsentInput, DigitalConsentRecord, LedgerStore, Organization } from '../repositories/ports.js';
 import { DigitalConsentQuerySchema, DigitalConsentSchema, DigitalConsentsSchema, RecordDigitalConsentRequestSchema, type InlineConsentSchema } from '../schemas.js';
 import { PERSON_OR_MALAFAT } from './security.js';
 import { errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse } from './shared.js';
+import { rulesOf } from '../jurisdictions/index.js';
 
 /**
  * MUT-1184 (§18ב, ADR-D of epic MUT-1175): the digital-document consent log. One row per statement, never updated or
@@ -25,10 +25,10 @@ const json = <T>(description: string, schema: T) => ({ description, content: { '
 type ContactInput = { phone: string } | { email: string };
 type InlineConsent = z.infer<typeof InlineConsentSchema>;
 
-/** The profile's country decides how a local phone number reads (the issuer's, else the default). */
+/** The profile's country decides how a local phone number reads (its billing country's rules, ADR-785). */
 export async function contactOf(store: LedgerStore, organizationId: string, input: ContactInput): Promise<NormalizedContact> {
-  const issuer = await store.issuing.getIssuer(organizationId);
-  const contact = normalizeContact(input, issuer?.country ?? DEFAULT_COUNTRY);
+  const rules = await rulesOf(store, organizationId);
+  const contact = normalizeContact(input, rules.country);
   if (!contact) throw new ApiError('VALIDATION_FAILED', 'That is not a valid phone number or email', { field: 'recipient', reason: 'CONTACT_INVALID' });
   return contact;
 }

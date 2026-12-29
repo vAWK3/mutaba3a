@@ -644,6 +644,12 @@ const envSchema = z.object({
    */
   DOCUMENT_FLOW: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2419 (ADR-785): businesses whose confirmed billing country has no layer issue quotes, invoices, receipts and credit
+   * notes under the core rules. Off (the default) until the portal's screens for it (MUT-2420) are out: they are refused
+   * 422 JURISDICTION_NOT_LIVE, as before. Israeli businesses are not affected either way.
+   */
+  CORE_INVOICING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-2143 (epic MUT-2133, ADR-639): the delivery note (תעודת משלוח, code 200): the DELIVERY_NOTE type in the rules and
    * the issue route, the document-type switches in GET/PATCH /v1/issuing/settings, `delivery_notes` in /v1/me features.
    * Off (the default) until a phone release that knows the type is in the stores (the quotes precedent): the type is

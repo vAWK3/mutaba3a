@@ -11,7 +11,7 @@ import { setupLinkOrigin } from '../auth/account-setup.js';
 import { assertTwoFactor } from '../auth/two-factor-flow.js';
 import type { SessionSettings } from '../auth/middleware.js';
 import type { Mailer } from '../email/ports.js';
-import { defaultPack, packFor } from '../jurisdictions/index.js';
+import { rulesOf } from '../jurisdictions/index.js';
 import { mainOwnerOf } from '../co-owners.js';
 import { managedByOf, managedInMalafat } from '../issuing/managed-by.js';
 import type { RegistrationField } from '../tax-identity/business-type.js';
@@ -221,8 +221,8 @@ export function taxIdentityRoutes(options: { store: LedgerStore; vault: SealedId
       if (ownsProfile(organization, user.id, membership.role) || membership.role !== 'BOOKKEEPER') {
         throw new ApiError('READ_ONLY_PROFILE', 'Only a bookkeeper reminds the owners; owners fill the details themselves', { reason: 'ROLE', domain: 'tax_identity', role: membership.role });
       }
-      const [facts, issuer] = await Promise.all([store.taxIdentities.issuingFactsOf(organization.id), store.issuing.getIssuer(organization.id)]);
-      const fields = taxIdentityGaps(facts, (issuer ? packFor(issuer.country) : defaultPack()).taxIdentity.requiredForIssuing);
+      const [facts, rules] = await Promise.all([store.taxIdentities.issuingFactsOf(organization.id), rulesOf(store, organization.id)]);
+      const fields = taxIdentityGaps(facts, rules.taxIdentity.requiredForIssuing);
       if (fields.length === 0) throw new ApiError('CONFLICT', 'The tax details are complete', { reason: 'NOTHING_MISSING' });
       const now = c.get('now')();
       const claim = await store.taxIdentities.claimOwnerReminder(organization.id, now, new Date(now.getTime() - OWNER_REMINDER_WINDOW_MS));

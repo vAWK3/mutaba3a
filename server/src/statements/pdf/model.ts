@@ -1,6 +1,7 @@
 import { ARABIC_LOCALE, type IsoDate } from '../../dates.js';
-import { DOC_TYPE_TITLES, type DocumentLanguage } from '../../issuing/labels.js';
-import { PDF_LABELS } from '../../issuing/pdf/labels.js';
+import { docTypeName, type DocumentLanguage } from '../../issuing/labels.js';
+import { coreVersionOf } from '../../jurisdictions/core.js';
+import { coreLabels, PDF_LABELS } from '../../issuing/pdf/labels.js';
 import { countryName, INKS } from '../../issuing/pdf/model.js';
 import { accentOf, ACCENTS } from '../../issuing/types.js';
 import { currencyExponent, type Currency } from '../../money.js';
@@ -167,8 +168,8 @@ function pdfLine(line: StatementLine, tags: StatementLineTags, input: StatementP
     date: shortDate(line.date),
     entryNo: line.number ?? '',
     movement: movementOf(line, l, language, layout, input.cheques?.get(line.id) ?? null),
-    document: doc ? `${DOC_TYPE_TITLES[language][doc.docType]} ${doc.number}` : '—',
-    docType: doc ? DOC_TYPE_TITLES[language][doc.docType] : '—',
+    document: doc ? `${docTypeName(language, doc.docType, coreVersionOf(input.issuer))} ${doc.number}` : '—',
+    docType: doc ? docTypeName(language, doc.docType, coreVersionOf(input.issuer)) : '—',
     docNo: doc ? doc.number : '—',
     due: line.kind === 'CHARGE' && line.receivable ? shortDate(line.receivable.dueDate) : '',
     debit: amount(line.debitMinor),
@@ -177,10 +178,14 @@ function pdfLine(line: StatementLine, tags: StatementLineTags, input: StatementP
   };
 }
 
+/** How a tax number is named on the page: a business under the core rules has no country's name for it. */
+const numberLabels = (issuer: StatementPdfInput['issuer'], language: DocumentLanguage) => (coreVersionOf(issuer) ? coreLabels(language, '') : PDF_LABELS[language]);
+
 export function businessOf(input: Pick<StatementPdfInput, 'issuer' | 'language' | 'organizationName'>): StatementPdfModel['business'] {
   const { issuer, language } = input;
   if (!issuer) return { name: input.organizationName, idLine: null, address: null, contact: [] };
-  const dealer = PDF_LABELS[language].issuerId[issuer.dealerType] ?? PDF_LABELS[language].customerId;
+  const labels = numberLabels(issuer, language);
+  const dealer = labels.issuerId[issuer.dealerType] ?? labels.customerId;
   return {
     name: issuer.legalName.trim() || input.organizationName,
     idLine: issuer.vatId.trim() ? `${dealer} ${issuer.vatId.trim()}` : null,
@@ -220,7 +225,7 @@ export function statementViewModel(input: StatementPdfInput): StatementPdfModel 
     business: businessOf(input),
     logo: input.logo ? Buffer.from(input.logo) : null,
     look: input.lookV2 ? lookOf(input) : null,
-    client: { name: input.customer.name, idLine: customerId ? `${PDF_LABELS[language].customerId} ${customerId}` : null, address: input.customer.address?.trim() || null },
+    client: { name: input.customer.name, idLine: customerId ? `${numberLabels(input.issuer, language).customerId} ${customerId}` : null, address: input.customer.address?.trim() || null },
     period: view.from === null && view.to === null ? `${l.allMovements} · ${longDate(last, language)}` : `${longDate(first, language)} – ${longDate(last, language)}`,
     currencyLine: l.currency(l.currencies[currency]),
     sign: CURRENCY_SIGNS[currency],

@@ -10,6 +10,7 @@ import { ErrorEnvelopeSchema } from '../schemas.js';
 import { openIdNumber } from '../tax-identity/service.js';
 import { planReconcile, RECONCILE_FIELDS, type ReconcileField } from '../business-identity/reconcile.js';
 import { EMPTY_TAX_IDENTITY, planTaxIdentityWrite } from '../tax-identity/plan-write.js';
+import { countryRules } from '../jurisdictions/index.js';
 
 /**
  * MUT-1962 (MUT-1949, ADR-554): the daily drift count. Every business profile with issuer details: does the issuer's
@@ -110,7 +111,7 @@ export async function reconcileBusinessIdentities(store: Pick<LedgerStore, 'issu
       let write;
       try {
         // The identity's own rules decide: a value that does not fit (a 51-number on a dealer) is Basel's to settle.
-        write = Object.keys(plan.patch).length > 0 ? planTaxIdentityWrite(row.identity ?? EMPTY_TAX_IDENTITY, plan.patch, { digest: (id) => vault.digest(id), issuerExists: true }) : null;
+        write = Object.keys(plan.patch).length > 0 ? planTaxIdentityWrite(row.identity ?? EMPTY_TAX_IDENTITY, plan.patch, { digest: (id) => vault.digest(id), issuerExists: true, registrationNumbers: countryRules(row.issuer.country).taxIdentity.registrationNumbers }) : null;
       } catch {
         if (plan.review.length === 0) flag(row.organizationId);
         continue;

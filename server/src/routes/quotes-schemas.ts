@@ -21,7 +21,7 @@ export const QuoteDraftBodySchema = z
     language: DocumentLanguageSchema,
     pricesIncludeVat: z.boolean(),
     lines: z
-      .array(z.object({ description: z.string().max(300), kind: z.enum(['GOODS', 'SERVICE']), quantity: Typed, unitPrice: Typed, discount: Typed.optional(), pricesIncludeVat: z.boolean().optional(), vatExempt: z.boolean().optional() }).strict())
+      .array(z.object({ description: z.string().max(300), kind: z.enum(['GOODS', 'SERVICE']), quantity: Typed, unitPrice: Typed, discount: Typed.optional(), pricesIncludeVat: z.boolean().optional(), vatExempt: z.boolean().optional(), taxRateBasisPoints: z.number().int().min(0).max(10_000).optional() }).strict())
       .max(200),
     discount: Typed.optional(),
     notes: z.string().max(2000).optional(),

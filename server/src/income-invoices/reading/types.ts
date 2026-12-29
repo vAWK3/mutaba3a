@@ -56,5 +56,5 @@ export interface ReadIssuedInvoiceOptions {
   readerVersion: string;
   own: OwnIdentity;
   /** The profile's jurisdiction (its issuer's country), for the standard VAT rate the unusual-rate flag compares with. */
-  pack: JurisdictionPack;
+  pack: Pick<JurisdictionPack, 'vat' | 'datedTables'>;
 }

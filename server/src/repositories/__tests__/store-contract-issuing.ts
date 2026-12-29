@@ -779,6 +779,24 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(await store.issuing.countInRange(w.b.id, '2026-01-01', '2026-12-31', late)).toBe(0);
     });
 
+    it('keeps the business’s own tax until a save names it, and never half of one (MUT-2419)', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const input = { legalName: 'Olive Ltd', vatId: '', vatIdScheme: 'FREE_TEXT', country: 'GB', dealerType: 'COMPANY' as const, address: null, city: null, phone: null, email: null, website: null, ink: 'BLACK', documentStyle: 'PROFESSIONAL', pricesIncludeVat: false, defaultLanguage: 'en', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, offerSendAfterIssue: false, defaultDocumentsPreference: 'ON_PAYMENT' as const, accent: null, signLine: false, signerName: null };
+      await store.issuing.putIssuer(w.a.id, { ...input, taxName: 'VAT', taxRateBasisPoints: 2000 }, null, at(1));
+      expect((await store.issuing.putIssuer(w.a.id, { ...input, city: 'Leeds' }, 1, at(2)))).toMatchObject({ kind: 'updated', record: { taxName: 'VAT', taxRateBasisPoints: 2000 } });
+      expect((await store.issuing.putIssuer(w.a.id, { ...input, taxName: null, taxRateBasisPoints: null }, 2, at(3)))).toMatchObject({ kind: 'updated', record: { taxName: null, taxRateBasisPoints: null } });
+    });
+
+    it('the rules’ facts: the confirmed billing country, else the issuer’s (MUT-2639)', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      expect((await store.issuing.rulesFactsOf([w.a.id])).get(w.a.id)).toEqual({ country: null, confirmed: false, timezone: 'Asia/Jerusalem', defaultCurrency: 'ILS' });
+      await store.billingDetails.save({ organizationId: w.a.id, details: { legalName: 'Olive Ltd', addressLine1: '1 High St', city: 'Leeds', postalCode: null, country: 'GB', taxNumber: null }, expectedVersion: 0, userId: w.user.id, at: at(1) });
+      const facts = await store.issuing.rulesFactsOf([w.a.id, w.b.id]);
+      expect([facts.get(w.a.id), facts.get(w.b.id)]).toMatchObject([{ country: 'GB', confirmed: true }, { country: null, confirmed: false }]);
+    });
+
     it('keeps issuer details with If-Match versions', async () => {
       const store = await makeStore();
       const w = await world(store);

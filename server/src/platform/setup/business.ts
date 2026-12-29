@@ -23,6 +23,7 @@ import type { TaxIdentityPatch } from '../../tax-identity/plan-write.js';
 import * as R from './declare.js';
 import { assertConfirmed, assertMay, assertWritable, setupCaller, type SetupCaller, type SetupDoorOptions } from './door.js';
 import { assertVersion, setupVersion, setupWrite } from './writes.js';
+import { rulesOf } from '../../jurisdictions/index.js';
 
 export interface SetupBusinessOptions extends SetupDoorOptions {
   pepper: string;
@@ -44,15 +45,16 @@ export function setupBusinessRoutes(app: OpenAPIHono<AppEnv>, options: SetupBusi
   /** What the page shows, and each group's values as its version is computed from them. */
   async function read(organizationId: string) {
     const organization = (await store.organizations.getById(organizationId))!;
-    const [identity, issuer, setup, brand, pack] = await Promise.all([
+    const [identity, issuer, setup, brand, pack, rules] = await Promise.all([
       store.taxIdentities.get(organizationId),
       store.issuing.getIssuer(organizationId),
       store.issuing.getSetup(organizationId),
       store.businessBrand.get(organizationId),
       store.brandPacks.get(organizationId),
+      rulesOf(store, organizationId),
     ]);
-    const printed = businessBrandView({ organization, issuer, setup, identity, brand, pack, oneIdentity: true });
-    const block = identityBlockOf(identity, organization, issuer);
+    const printed = businessBrandView({ rules, organization, issuer, setup, identity, brand, pack, oneIdentity: true });
+    const block = identityBlockOf(identity, organization, rules);
     const nameIn = (locale: 'ar' | 'en' | 'he') => brand?.locales.find((l) => l.locale === locale)?.firmName ?? null;
     const social = brand?.socialLinks;
     const name = {
@@ -279,7 +281,7 @@ export function setupBusinessRoutes(app: OpenAPIHono<AppEnv>, options: SetupBusi
         await writeBusinessIdentity(store, identityVault, {
           organization: current.organization,
           userId: caller.person.userId!,
-          patch: { address: { line1: body.line1, city: body.city, postalCode: blank(body.postalCode), country: current.organization.addressCountry ?? current.issuer?.country ?? 'IL' } },
+          patch: { address: { line1: body.line1, city: body.city, postalCode: blank(body.postalCode), country: current.organization.addressCountry ?? current.issuer?.country ?? (await rulesOf(store, profileId)).country } },
           expectedVersion: await store.partnerEvents.businessIdentityVersion(profileId),
           now,
           secondStep: async () => {},

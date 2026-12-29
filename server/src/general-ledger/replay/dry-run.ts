@@ -7,6 +7,7 @@ import { dealerTypeOfProfile } from '../reader.js';
 import { newBooks } from '../service.js';
 import { inReplayOrder, openingEntryOf } from './plan.js';
 import { walk } from './walk.js';
+import { rulesOf } from '../../jurisdictions/index.js';
 
 export interface DryRun {
   template: string;
@@ -30,7 +31,7 @@ export interface DryRun {
  */
 export async function dryRunReplay(store: LedgerStore, organization: Organization, at: Date): Promise<DryRun> {
   if ((await store.generalLedger.read(organization.id)).books) throw new ApiError('CONFLICT', 'This profile’s books are already open', { reason: 'BOOKS_OPEN' });
-  const { books, accounts } = newBooks(organization, organization.defaultCurrency, await dealerTypeOfProfile(store, organization.id), { at, status: 'REPLAYING' });
+  const { books, accounts } = newBooks(organization, organization.defaultCurrency, await dealerTypeOfProfile(store, organization.id), { at, status: 'REPLAYING', taxFormLines: (await rulesOf(store, organization.id)).offers.taxFormLines });
   return store.generalLedger.replay(organization.id, async (real) => {
     const entries: GlEntry[] = [];
     const opening = new Map<string, GlEntry>();

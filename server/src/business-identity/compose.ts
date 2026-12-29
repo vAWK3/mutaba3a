@@ -1,6 +1,7 @@
 import type { DealerType } from '../issuing/types.js';
 import type { OrganizationAddressColumns } from '../organization-address.js';
-import { dealerTypeOf, type BusinessType } from '../tax-identity/business-type.js';
+import type { BusinessType } from '../tax-identity/business-type.js';
+import { countryRules } from '../jurisdictions/index.js';
 
 /**
  * MUT-1962 (MUT-1949, ADR-554): one business identity. The profile's Business details own the legal name, the business
@@ -33,9 +34,6 @@ export interface IdentityFacts {
 /** Where the printed number comes from, by business type (the pack's `taxIdentity.requiredForIssuing.numberByType`). */
 export type PrintedNumberKind = 'companyNumber' | 'vatFileNumber' | 'idNumber';
 
-/** Only Israel's identity rules are written today (ADR-287: IL is the only live jurisdiction); elsewhere the issuer keeps its number. */
-const COPIES_NUMBER_FOR: ReadonlySet<string> = new Set(['IL']);
-
 const COMPANY_NUMBERED: ReadonlySet<BusinessType> = new Set(['COMPANY', 'NONPROFIT', 'PARTNERSHIP']);
 
 /** The number documents print, and where it came from: a company number for a company, nonprofit or partnership; a dealer's VAT file, else their ID. */
@@ -46,13 +44,14 @@ export function printedNumberOf(identity: IdentityFacts | null, idNumber: string
   return idNumber ? { kind: 'idNumber', value: idNumber } : null;
 }
 
-/** The issuer copy of what the owners hold. `issuingCountry` is the issuer's (IL when it has none yet). */
-export function issuerCopyOf(identity: IdentityFacts | null, idNumber: string | null, address: Pick<OrganizationAddressColumns, 'addressLine1' | 'city'> | null, issuingCountry = 'IL'): IssuerIdentityCopy {
+/** The issuer copy of what the owners hold. `issuingCountry` is the issuer's, else the organization's rules'; a country without registration numbers keeps the issuer's own. */
+export function issuerCopyOf(identity: IdentityFacts | null, idNumber: string | null, address: Pick<OrganizationAddressColumns, 'addressLine1' | 'city'> | null, issuingCountry: string): IssuerIdentityCopy {
+  const rules = countryRules(issuingCountry);
   const copy: IssuerIdentityCopy = {};
   const legalName = identity?.legalName?.trim();
   if (legalName) copy.legalName = legalName;
-  if (identity?.businessType) copy.dealerType = dealerTypeOf(identity.businessType);
-  const number = COPIES_NUMBER_FOR.has(issuingCountry) ? printedNumberOf(identity, idNumber) : null;
+  if (identity?.businessType) copy.dealerType = rules.dealer.vatTypeOf(identity.businessType);
+  const number = rules.taxIdentity.registrationNumbers ? printedNumberOf(identity, idNumber) : null;
   if (number) copy.vatId = number.value;
   const line1 = address?.addressLine1?.trim();
   const city = address?.city?.trim();

@@ -26,6 +26,8 @@ export interface ComposeLineInput {
   pricesIncludeVat?: boolean;
   /** No VAT on this line (e.g. a reimbursed fee). */
   vatExempt?: boolean;
+  /** MUT-2419 (ADR-785): this line's own rate, 0 included; only where the business sets its tax itself. Absent: the document's. */
+  taxRateBasisPoints?: number;
   /** MUT-2143 (ADR-639): a delivery-note line's unit of measure (the route allows it on that type only). */
   unit?: string | null;
 }
@@ -40,7 +42,7 @@ export interface ComposeInput {
   /** In the document's terms (`pricesIncludeVat`). */
   documentDiscountMinor: bigint;
   pricesIncludeVat: boolean;
-  /** A credit note credits at its tax invoice's rate (review fix 1), not the rate on its own date. */
+  /** A credit note credits at its tax invoice's rate (review fix 1), not the rate on its own date. MUT-2419: with no statutory rate, the business's own. */
   vatRateBasisPoints?: number;
   lines: ComposeLineInput[];
   /** MUT-667 (ADR-544): a document in a foreign currency: the rate its shekel (base) equivalent is taken at. */
@@ -65,7 +67,7 @@ export interface ComposedFx extends FxRateChoice {
   lines: { netBaseMinor: bigint; vatBaseMinor: bigint }[];
 }
 
-export interface ComposedLine extends ComposeLineInput {
+export interface ComposedLine extends Omit<ComposeLineInput, 'taxRateBasisPoints'> {
   /** 1-based, the order printed. */
   index: number;
   /** Resolved: the document's setting unless the line overrides it; false on an exempt line or a document without VAT. */
@@ -83,6 +85,7 @@ export interface ComposedDocument {
   subtotalMinor: bigint;
   discountMinor: bigint;
   netMinor: bigint;
+  /** MUT-2419: with rates per line, the highest one; the lines say their own. */
   vatRateBasisPoints: number;
   vatMinor: bigint;
   grossMinor: bigint;
@@ -107,34 +110,43 @@ export function composeDocument(input: ComposeInput): ComposedDocument {
   assertWhoMayIssue(input);
   assertLines(input.lines);
   // MUT-662: an exempt dealer's payment request carries no VAT (it is the only VAT-bearing type they may issue).
-  const rate = input.zeroRated !== true && input.pack.documentTypes[input.docType].vatBearing && !input.pack.dealer.exemptFromVat(input.dealerType) ? (input.vatRateBasisPoints ?? input.pack.vat.rateOn(input.documentDate)) : 0;
+  const documentRate = input.zeroRated !== true && input.pack.documentTypes[input.docType].vatBearing && !input.pack.dealer.exemptFromVat(input.dealerType) ? (input.vatRateBasisPoints ?? input.pack.vat.rateOn(input.documentDate)) : 0;
+  const { rate, lineRates } = ratesOf(input, documentRate);
   const documentInclusive = input.pricesIncludeVat && rate > 0;
-  const lines = input.lines.map((line) => {
-    const vatExempt = rate > 0 && line.vatExempt === true;
-    const inclusive = rate > 0 && !vatExempt && (line.pricesIncludeVat ?? input.pricesIncludeVat);
-    return { line, vatExempt, inclusive, amount: lineAmount(line) };
+  const lines = input.lines.map((typed, i) => {
+    const line = { ...typed };
+    delete line.taxRateBasisPoints;
+    const lineRate = lineRates[i]!;
+    const vatExempt = rate > 0 && lineRate === 0;
+    const inclusive = lineRate > 0 && (line.pricesIncludeVat ?? input.pricesIncludeVat);
+    return { line, lineRate, vatExempt, inclusive, amount: lineAmount(line) };
   });
-  const toNet = (gross: bigint) => roundHalfUpDiv(gross * BP, BP + BigInt(rate));
-  const toGross = (net: bigint) => roundHalfUpDiv(net * (BP + BigInt(rate)), BP);
-  const subtotalMinor = lines.reduce((sum, l) => sum + (l.inclusive ? toNet(l.amount) : l.amount), 0n);
+  type Rated = { lineRate: number };
+  const toNet = (gross: bigint, l: Rated) => roundHalfUpDiv(gross * BP, BP + BigInt(l.lineRate));
+  const toGross = (net: bigint, l: Rated) => roundHalfUpDiv(net * (BP + BigInt(l.lineRate)), BP);
+  const subtotalMinor = lines.reduce((sum, l) => sum + (l.inclusive ? toNet(l.amount, l) : l.amount), 0n);
   // The discount is in the document's terms: weigh and check it against the lines in those terms, then convert each
   // line's share back to the line's own terms. Too much is refused, never capped (review fix 6).
   const sameTerms = (l: { vatExempt: boolean; inclusive: boolean }) => l.vatExempt || l.inclusive === documentInclusive;
-  const inDocumentTerms = lines.map((l) => (sameTerms(l) ? l.amount : documentInclusive ? toGross(l.amount) : toNet(l.amount)));
+  const inDocumentTerms = lines.map((l) => (sameTerms(l) ? l.amount : documentInclusive ? toGross(l.amount, l) : toNet(l.amount, l)));
   const discountRefused = () => validationError('DISCOUNT_INVALID', 'the document discount must be between zero and the subtotal', { field: 'discount' });
   if (input.documentDiscountMinor < 0n || input.documentDiscountMinor > inDocumentTerms.reduce((sum, a) => sum + a, 0n)) throw discountRefused();
   const shares = spread(input.documentDiscountMinor, inDocumentTerms);
   const after = lines.map((l, i) => {
     const share = shares[i]!;
-    const own = sameTerms(l) ? share : documentInclusive ? toNet(share) : toGross(share);
+    const own = sameTerms(l) ? share : documentInclusive ? toNet(share, l) : toGross(share, l);
     if (own > l.amount) throw discountRefused();
     return l.amount - own;
   });
-  const nets = lines.map((l, i) => (l.inclusive ? toNet(after[i]!) : after[i]!));
-  const exclusiveIdx = lines.flatMap((l, i) => (!l.inclusive && !l.vatExempt && rate > 0 ? [i] : []));
-  const exclusiveNet = exclusiveIdx.reduce((sum, i) => sum + nets[i]!, 0n);
-  const exclusiveVat = spread(roundHalfUpDiv(exclusiveNet * BigInt(rate), BP), exclusiveIdx.map((i) => nets[i]!));
-  const lineVat = lines.map((l, i) => (l.inclusive ? after[i]! - nets[i]! : l.vatExempt || rate === 0 ? 0n : exclusiveVat[exclusiveIdx.indexOf(i)]!));
+  const nets = lines.map((l, i) => (l.inclusive ? toNet(after[i]!, l) : after[i]!));
+  const lineVat = lines.map((l, i) => (l.inclusive ? after[i]! - nets[i]! : 0n));
+  // The exclusive lines of one rate are taxed together (one group wherever the rate is the country's).
+  for (const groupRate of new Set(lineRates.filter((r) => r > 0))) {
+    const group = lines.flatMap((l, i) => (!l.inclusive && l.lineRate === groupRate ? [i] : []));
+    const groupNet = group.reduce((sum, i) => sum + nets[i]!, 0n);
+    const parts = spread(roundHalfUpDiv(groupNet * BigInt(groupRate), BP), group.map((i) => nets[i]!));
+    group.forEach((i, at) => (lineVat[i] = parts[at]!));
+  }
   const netMinor = nets.reduce((sum, n) => sum + n, 0n);
   // MUT-2143 (ADR-639): a delivery note's prices are optional (the pack's `pricesOptional`): with none it totals zero.
   if (netMinor <= 0n && !(netMinor === 0n && input.pack.documentTypes[input.docType].pricesOptional)) throw validationError('TOTAL_NOT_POSITIVE', 'a document must be for more than zero');
@@ -142,15 +154,15 @@ export function composeDocument(input: ComposeInput): ComposedDocument {
   const vatBearingNet = nets.reduce((sum, n, i) => (lines[i]!.vatExempt || rate === 0 ? sum : sum + n), 0n);
   // MUT-1975: nothing is reported from a quote, so it freezes no base-currency figures (its conversions take their own rate).
   // MUT-2143: nor from a delivery note (no money).
-  const fx = input.fx && !isNoMoneyDocType(input.docType) ? baseFigures(input.fx, input.currency, rate, { subtotalMinor, netMinor, vatBearingNet, lineNets: lines.map((l) => (l.inclusive ? toNet(l.amount) : l.amount)), lineVat }) : null;
+  const fx = input.fx && !isNoMoneyDocType(input.docType) ? baseFigures(input.fx, input.currency, rate, { subtotalMinor, netMinor, vatBearingNet, lineNets: lines.map((l) => (l.inclusive ? toNet(l.amount, l) : l.amount)), lineVat }) : null;
   return {
     lines: lines.map((l, i) => ({
       ...l.line,
       index: i + 1,
       pricesIncludeVat: l.inclusive,
       vatExempt: l.vatExempt,
-      netMinor: l.inclusive ? toNet(l.amount) : l.amount,
-      vatRateBasisPoints: l.vatExempt ? 0 : rate,
+      netMinor: l.inclusive ? toNet(l.amount, l) : l.amount,
+      vatRateBasisPoints: l.lineRate,
       vatMinor: lineVat[i]!,
     })),
     subtotalMinor,
@@ -162,6 +174,20 @@ export function composeDocument(input: ComposeInput): ComposedDocument {
     pricesIncludeVat: documentInclusive,
     ...(fx ? { fx } : {}),
   };
+}
+
+/**
+ * MUT-2419 (ADR-785): each line's rate and the document's. Where the country sets the rate every line takes it or none, and
+ * a rate typed on a line is refused; where it doesn't, a line may name its own and the document shows the highest.
+ */
+function ratesOf(input: ComposeInput, documentRate: number): { rate: number; lineRates: number[] } {
+  if (input.pack.vat.statutory) {
+    if (input.lines.some((l) => l.taxRateBasisPoints !== undefined)) throw validationError('TAX_RATE_SET_BY_COUNTRY', 'The tax rate is set by the country’s rules', { field: 'taxRateBasisPoints' });
+    return { rate: documentRate, lineRates: input.lines.map((l) => (l.vatExempt === true ? 0 : documentRate)) };
+  }
+  const bearing = input.pack.documentTypes[input.docType].vatBearing;
+  const lineRates = input.lines.map((l) => (!bearing || l.vatExempt === true ? 0 : (l.taxRateBasisPoints ?? documentRate)));
+  return { rate: Math.max(0, ...lineRates), lineRates };
 }
 
 /** T5: the shekel (base) figures of a composed document (see `ComposedFx`). */

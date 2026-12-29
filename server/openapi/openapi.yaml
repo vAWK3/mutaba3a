@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.653.0-mut2418
+  version: 1.655.0-mut2419
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -22884,6 +22884,8 @@ components:
           type: string
         pricesIncludeVat:
           type: boolean
+        tax:
+          $ref: "#/components/schemas/OwnTax"
         defaultLanguage:
           type: string
         paymentTermsDays:
@@ -22952,6 +22954,7 @@ components:
         - ink
         - documentStyle
         - pricesIncludeVat
+        - tax
         - defaultLanguage
         - paymentTermsDays
         - bankDetails
@@ -22971,6 +22974,22 @@ components:
         - COMPANY
         - NONPROFIT
       description: עוסק מורשה, עוסק פטור (receipts only), חברה, עמותה
+    OwnTax:
+      type: object
+      nullable: true
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        rateBasisPoints:
+          type: integer
+          minimum: 0
+          maximum: 10000
+      required:
+        - name
+        - rateBasisPoints
+      description: "MUT-2419: the business's own tax; null when it charges none or its country sets the rate. Since 1.655.0-mut2419."
     IssuerDetailsRequest:
       type: object
       properties:
@@ -22980,8 +22999,8 @@ components:
           description: "The name printed on documents (required). MUT-1740: on a firm managed in Malafat it is the optional registered name: empty or absent, documents print the firm name from Malafat’s brand pack in their language."
         vatId:
           type: string
-          pattern: ^\d{9}$
-          description: "VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.427.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY."
+          maxLength: 32
+          description: "VAT file number or company number (ח.פ./ע.מ.), 9 digits. MUT-2419: for a business in a country with no rules of its own, any tax number up to 32 characters, unchecked, or '' for none. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.427.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY."
         country:
           type: string
           pattern: ^[A-Z]{2}$
@@ -23014,6 +23033,22 @@ components:
         pricesIncludeVat:
           type: boolean
           description: "V1-a: the default for new documents (default false)"
+        tax:
+          type: object
+          nullable: true
+          properties:
+            name:
+              type: string
+              minLength: 1
+              maxLength: 40
+            rateBasisPoints:
+              type: integer
+              minimum: 0
+              maximum: 10000
+          required:
+            - name
+            - rateBasisPoints
+          description: "MUT-2419: null = the business charges no tax; absent keeps what is saved. 422 FIELD_NOT_FOR_COUNTRY where the country sets the rate. Since 1.655.0-mut2419."
     IssuerDefaultsRequest:
       type: object
       properties:
@@ -23534,8 +23569,12 @@ components:
               properties:
                 perLineExemption:
                   type: boolean
+                setByBusiness:
+                  type: boolean
+                  description: "MUT-2419 (ADR-785): the country sets no rate here: the business names its own tax and rate (`tax` on PUT /v1/issuer) and a line may change it (`taxRateBasisPoints`). Since 1.655.0-mut2419."
               required:
                 - perLineExemption
+                - setByBusiness
               description: Whether one line of a document may be marked VAT-exempt.
             documentTypes:
               type: array
@@ -24426,6 +24465,11 @@ components:
               vatExempt:
                 type: boolean
                 description: No VAT on this line
+              taxRateBasisPoints:
+                type: integer
+                minimum: 0
+                maximum: 10000
+                description: "MUT-2419: this line's own rate, 0 included; absent = the business's. 422 TAX_RATE_SET_BY_COUNTRY where the country sets the rate, TAX_NOT_SET while the business charges none. Since 1.655.0-mut2419."
               savedItemId:
                 type: string
                 format: uuid
@@ -24814,6 +24858,11 @@ components:
               vatExempt:
                 type: boolean
                 description: No VAT on this line
+              taxRateBasisPoints:
+                type: integer
+                minimum: 0
+                maximum: 10000
+                description: "MUT-2419: this line's own rate, 0 included; absent = the business's. 422 TAX_RATE_SET_BY_COUNTRY where the country sets the rate, TAX_NOT_SET while the business charges none. Since 1.655.0-mut2419."
               savedItemId:
                 type: string
                 format: uuid
@@ -24964,6 +25013,10 @@ components:
                 type: boolean
               vatExempt:
                 type: boolean
+              taxRateBasisPoints:
+                type: integer
+                minimum: 0
+                maximum: 10000
             required:
               - description
               - kind
@@ -26764,6 +26817,10 @@ components:
                 type: boolean
               vatExempt:
                 type: boolean
+              taxRateBasisPoints:
+                type: integer
+                minimum: 0
+                maximum: 10000
             required:
               - description
               - kind
@@ -33357,6 +33414,10 @@ components:
                 type: boolean
               vatExempt:
                 type: boolean
+              taxRateBasisPoints:
+                type: integer
+                minimum: 0
+                maximum: 10000
             required:
               - description
               - kind
@@ -54974,7 +55035,7 @@ components:
         jurisdiction:
           type: string
           pattern: ^[A-Z]{2}$
-          default: IL
+          description: The country whose payroll rules the employee is under; the business’s own when left out.
         linkedUserId:
           type: string
           nullable: true

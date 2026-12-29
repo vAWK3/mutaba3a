@@ -1,3 +1,9 @@
+## MUT-2419, MUT-911, MUT-2639 (2026-12-29): the core rules, and issuing under them (ADR-785)
+- `core-invoicing.test.ts`: the details without a dealer type; an invoice with three rates, its receipt and credit note; no Israeli word on the page in en, ar or he; a mixed quote converted whole and by share; no tax; every refusal; the switch off; a phone; Israeli details stopped once billing is elsewhere; Israel refusing a line's rate; the same figures as Israel's when every line has one rate.
+- `country-rules.test.ts`, `jurisdictions/__tests__/`: what each area answers for a business outside Israel; the golden Israeli documents; the shrinking list of files that name Israel.
+- Storage contract, memory and Postgres: the tax kept until a save names it, never half of one; the rules' facts.
+- Not covered: a recorded flow (no screens until MUT-2420), a phone build.
+
 ## MUT-2505 (2026-12-28): setup rights (ADR-806)
 - `platform/setup/__tests__/rights.test.ts`: every person in the table, through every app; an app without a section's permission is refused it even for the owner; only Malafat and Mthool read Money and neither gets the full number; which sign-ins confirm, and for how long.
 - `routes-partner-setup.test.ts` (MUT-2505, MUT-2506): the door's answers; rights per person through each route; employees, business details, money, accountants and the full ID number; no full number in an audit row or an event; the Malafat lock, the pending brand import, a lapsed plan and the accountant limit.

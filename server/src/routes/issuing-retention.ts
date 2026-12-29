@@ -7,7 +7,7 @@ import type { AppEnv } from '../auth/middleware.js';
 import { ApiError, signingFailureCause } from '../errors.js';
 import { documentNumberLabel } from '../issuing/labels.js';
 import { ARCHIVE_KEEP_NOTICE_VERSION } from '../issuing/retention.js';
-import { defaultPack, packFor, type UniformFileHouse } from '../jurisdictions/index.js';
+import { countryRules, hasPack, packFor, type UniformFileHouse } from '../jurisdictions/index.js';
 import type { Logger } from '../logger.js';
 import type { IssuedDocumentRecord, LedgerStore, RetainedIssuingProfile } from '../repositories/ports.js';
 import {
@@ -51,8 +51,10 @@ const EARLIEST = '2000-01-01';
 
 const withRetention = (p: RetainedIssuingProfile) => ({ ...p, ...retentionDatesOf(p) });
 /** `305-1042.pdf`; MUT-1975: a type with no code (a quote) by its shown number, `QT-0007.pdf`. */
-const fileName = (doc: Pick<IssuedDocumentRecord, 'docType' | 'number'>) => {
-  const code = defaultPack().documentTypes[doc.docType].code;
+/** A closed profile's time zone is gone: outside a layer a quote counts as expired once its day is over everywhere. */
+const quoteZoneOf = (doc: Pick<IssuedDocumentRecord, 'jurisdiction'>) => (hasPack(doc.jurisdiction) ? packFor(doc.jurisdiction).timezone : 'Etc/GMT+12');
+const fileName = (doc: Pick<IssuedDocumentRecord, 'docType' | 'number' | 'jurisdiction'>) => {
+  const code = countryRules(doc.jurisdiction).documentTypes[doc.docType].code;
   return code === null ? `${documentNumberLabel(doc.docType, doc.number)}.pdf` : `${code}-${doc.number}.pdf`;
 };
 
@@ -217,7 +219,7 @@ export function issuingRetentionRoutes(options: IssuingRetentionRouteOptions): O
         mark: 'COPY',
         originalNumber: original ? documentNumberLabel(original.docType, original.number) : null,
         cancelledAs: facts.get(doc.id)?.cancellation?.number ?? quotes.get(doc.id)?.cancellation?.number ?? null,
-        expired: doc.docType === 'QUOTE' && !!doc.validUntil && isExpired(doc.validUntil, todayIn(packFor(doc.jurisdiction).timezone, now)),
+        expired: doc.docType === 'QUOTE' && !!doc.validUntil && isExpired(doc.validUntil, todayIn(quoteZoneOf(doc), now)),
         fromQuote: fromQuotes.has(doc.id) ? fromQuoteMeta(fromQuotes.get(doc.id)!) : null,
       });
       try {

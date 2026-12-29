@@ -1,5 +1,4 @@
 import type { JurisdictionPack } from '../pack.js';
-import { IL_CLIENT_NUMBERING_DEFAULTS } from './client-numbering.js';
 import { IL_COLLECTIONS } from './collections.js';
 import { IL_CHEQUE_RETURN_REASONS } from './cheque-return-reasons.js';
 import { IL_DEALER } from './dealers.js';
@@ -42,18 +41,19 @@ export const IL_PACK: JurisdictionPack = {
   taxId: { normalize: normalizeTaxId, scheme: 'IL_TAX_ID', pattern: '^\\d{9}$', maxLength: 9 },
   documentTypes: IL_DOCUMENT_TYPES,
   dealer: IL_DEALER,
-  clientNumbering: { defaults: IL_CLIENT_NUMBERING_DEFAULTS },
   // MUT-1853 (ADR-541, Basel Q2): a business customer's number is required on the tax documents only; receipts and
   // payment requests print it when saved and never ask.
   issuing: { customerTaxIdRequiredFor: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE'] },
   // MUT-1853 (ADR-541, Basel Q3): the type, the legal name and the type's number; never the income-tax track.
   taxIdentity: {
+    registrationNumbers: true,
     requiredForIssuing: {
       fields: ['businessType', 'legalName'],
       numberByType: { COMPANY: 'companyNumber', NONPROFIT: 'companyNumber', PARTNERSHIP: 'companyNumber', LICENSED: 'idNumber', EXEMPT: 'idNumber' },
     },
   },
   vat: {
+    statutory: true,
     rateOn: standardVatRateOn,
     perLineExemption: true,
     // MUT-1866: export of services at 0% (VAT Law section 30(a)(5)); the legend's copy lives in the clients and the PDF labels.
@@ -61,8 +61,9 @@ export const IL_PACK: JurisdictionPack = {
       { value: 'STANDARD', legendKey: null },
       { value: 'ZERO_RATED_EXPORT', legendKey: 'IL.ZERO_RATED_EXPORT' },
     ],
-    periods: { defaultKind: defaultVatPeriodKind, latestEnded: latestEndedVatPeriod, fromKey: vatPeriodFromKey, dueDate: vatFilingDueDate },
+    periods: { filed: true, defaultKind: defaultVatPeriodKind, latestEnded: latestEndedVatPeriod, fromKey: vatPeriodFromKey, dueDate: vatFilingDueDate },
   },
+  offers: { payroll: true, accountingExport: true, taxFormLines: true },
   retention: { years: IL_RETENTION_YEARS },
   datedTables: [
     { name: 'vat.standardRate', starts: ISRAEL_STANDARD_VAT_RATES.map((step) => step.from) },

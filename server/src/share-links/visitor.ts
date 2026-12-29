@@ -1,4 +1,5 @@
 import type { ExpenseSummaryBlock } from '../expenses/summary.js';
+import { countryRules } from '../jurisdictions/index.js';
 import type { EntryRow } from '../repositories/ports.js';
 import { paymentOriginWire, serializeExpense, serializeIncomeEntry } from '../serializers.js';
 
@@ -33,7 +34,7 @@ export function visitorEntry(row: VisitorRow, ctx: VisitorContext) {
   switch (row.kind) {
     case 'expense': {
       // MUT-557: the allocation number and its flag are not among the fields a visitor sees, so no profile is needed.
-      const e = serializeExpense(row.record, { firm: false });
+      const e = serializeExpense(row.record, { firm: false, rules: countryRules(null) });
       return {
         kind: 'expense' as const,
         createdAt,

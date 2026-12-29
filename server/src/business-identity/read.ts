@@ -1,6 +1,6 @@
-import { defaultPack, packFor } from '../jurisdictions/index.js';
+import { rulesOf, type CountryRules } from '../jurisdictions/index.js';
 import type { SealedIdVault } from '../pii/sealed-id.js';
-import type { IssuerDetailsRecord, LedgerStore, Organization } from '../repositories/ports.js';
+import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { issuingFactsOf, taxIdentityGaps } from '../tax-identity/required.js';
 import type { TaxIdentityRecord } from '../tax-identity/records.js';
 import { openIdNumber } from '../tax-identity/service.js';
@@ -11,9 +11,8 @@ import { printedNumberOf } from './compose.js';
  * `identity`). The ID number is never here: a dealer's printed ID shows as its last 4.
  * MUT-1970 (ADR-557): one builder for the setup read and the partner read, so both say the same thing.
  */
-export function identityBlockOf(record: TaxIdentityRecord | null, organization: Organization, issuer: Pick<IssuerDetailsRecord, 'country'> | null) {
-  const pack = issuer ? packFor(issuer.country) : defaultPack();
-  const gaps = taxIdentityGaps(issuingFactsOf(record), pack.taxIdentity.requiredForIssuing);
+export function identityBlockOf(record: TaxIdentityRecord | null, organization: Organization, rules: Pick<CountryRules, 'taxIdentity'>) {
+  const gaps = taxIdentityGaps(issuingFactsOf(record), rules.taxIdentity.requiredForIssuing);
   const number = printedNumberOf(record, record?.idNumberSealed ? (record.idNumberLast4 ?? '') : null);
   const address = organization.addressLine1 && organization.city ? { line1: organization.addressLine1, city: organization.city } : null;
   return {
@@ -34,8 +33,8 @@ export function identityBlockOf(record: TaxIdentityRecord | null, organization: 
  * app prints documents. The ID number itself is never given apart from that.
  */
 export async function partnerBusinessIdentityOf(store: Pick<LedgerStore, 'taxIdentities' | 'issuing' | 'partnerEvents'>, vault: SealedIdVault, organization: Organization) {
-  const [record, issuer, version] = await Promise.all([store.taxIdentities.get(organization.id), store.issuing.getIssuer(organization.id), store.partnerEvents.businessIdentityVersion(organization.id)]);
-  const block = identityBlockOf(record, organization, issuer);
+  const [record, rules, version] = await Promise.all([store.taxIdentities.get(organization.id), rulesOf(store, organization.id), store.partnerEvents.businessIdentityVersion(organization.id)]);
+  const block = identityBlockOf(record, organization, rules);
   const printed = block.number?.kind === 'idNumber' ? openIdNumber(vault, record) : (block.number?.value ?? null);
   return {
     profileId: organization.id,

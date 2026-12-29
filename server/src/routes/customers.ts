@@ -21,7 +21,7 @@ import type { StatementLine } from '../statements/build.js';
 import { documentsDueOf } from '../issuing/issuer-pack.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { ApiError } from '../errors.js';
-import { defaultPack } from '../jurisdictions/index.js';
+import { rulesOf, type CountryRules } from '../jurisdictions/index.js';
 import { customerTaxIdGap, type CustomerTaxFacts } from '../tax-identity/required.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
@@ -61,9 +61,9 @@ const customerJson = { content: { 'application/json': { schema: CustomerSchema }
 
 /** /v1/customers — the party money is owed by (M2 brief §2.2). */
 
-/** MUT-642: a customer's VAT, company or ID number, normalised to 9 digits, or 422 TAX_ID_INVALID. */
-function validTaxId(raw: string): string {
-  const taxId = defaultPack().taxId.normalize(raw);
+/** MUT-642: a customer's VAT, company or ID number as the business's rules store it (Israel: 9 digits), or 422 TAX_ID_INVALID. */
+function validTaxId(raw: string, rules: CountryRules): string {
+  const taxId = rules.taxId.normalize(raw);
   if (!taxId) throw new ApiError('VALIDATION_FAILED', 'Not a valid VAT, company or ID number (9 digits with the check digit)', { field: 'taxId', reason: 'TAX_ID_INVALID' });
   return taxId;
 }
@@ -76,16 +76,16 @@ function validCountry(raw: string | null | undefined): string | null {
   return code;
 }
 
-/** MUT-1866 (ADR-262 for the home country only): a client abroad keeps their tax number as typed; at home it is the checked Israeli one. */
-function taxIdFor(raw: string | null | undefined, country: string | null): string | null {
+/** MUT-1866 (ADR-262 for the home country only): a client abroad keeps their tax number as typed; at home it is read by the business's own rules. */
+function taxIdFor(raw: string | null | undefined, country: string | null, rules: CountryRules): string | null {
   const text = raw?.trim() ?? '';
   if (!text) return null;
-  return isForeignCustomer({ country }) ? text : validTaxId(text);
+  return isForeignCustomer({ country }, rules.country) ? text : validTaxId(text, rules);
 }
 
-function countryAndTaxId(rawCountry: string | undefined, rawTaxId: string | undefined): { country: string | null; taxId: string | null } {
+function countryAndTaxId(rawCountry: string | undefined, rawTaxId: string | undefined, rules: CountryRules): { country: string | null; taxId: string | null } {
   const country = validCountry(rawCountry);
-  return { country, taxId: taxIdFor(rawTaxId, country) };
+  return { country, taxId: taxIdFor(rawTaxId, country, rules) };
 }
 
 /**
@@ -93,9 +93,9 @@ function countryAndTaxId(rawCountry: string | undefined, rawTaxId: string | unde
  * records) saves a BUSINESS customer at home only with its number when this write creates it or changes its kind, number
  * or country. 422 VALIDATION_FAILED `{ field: 'taxId', reason: 'TAX_ID_REQUIRED' }`.
  */
-function assertCustomerTaxId(c: Context<AppEnv>, result: CustomerTaxFacts, touched: boolean): void {
+function assertCustomerTaxId(c: Context<AppEnv>, result: CustomerTaxFacts, touched: boolean, rules: CountryRules): void {
   if (!c.get('taxDetailsRequired') || c.get('auth').kind !== 'session') return;
-  if (customerTaxIdGap(result, touched, defaultPack().country)) throw new ApiError('VALIDATION_FAILED', 'A business customer needs its VAT file or company number', { field: 'taxId', reason: 'TAX_ID_REQUIRED' });
+  if (rules.issuing.customerTaxIdRequiredFor.length > 0 && customerTaxIdGap(result, touched, rules.country)) throw new ApiError('VALIDATION_FAILED', 'A business customer needs its VAT file or company number', { field: 'taxId', reason: 'TAX_ID_REQUIRED' });
 }
 
 /** MUT-1621: a contact name belongs to a business only (422 FIELD_NOT_FOR_KIND). */
@@ -149,7 +149,8 @@ export function customerRoutes(store: LedgerStore, events?: ServerEvents): OpenA
       }
       if (body.linkTo && !reference) throw validationError('LINK_NEEDS_REFERENCE', '`linkTo` needs an `externalReference`', { field: 'linkTo' });
 
-      const { country, taxId } = countryAndTaxId(body.country, body.taxId);
+      const rules = await rulesOf(store, organization.id);
+      const { country, taxId } = countryAndTaxId(body.country, body.taxId, rules);
       if (reference) {
         await requireConnectedIntegration(store, organization.id, reference.provider);
         const existing = await findByReference(store, organization.id, reference);
@@ -164,7 +165,7 @@ export function customerRoutes(store: LedgerStore, events?: ServerEvents): OpenA
       }
 
       const kindFields = customerKindFields(body.kind ?? 'PERSON', body.contactName);
-      assertCustomerTaxId(c, { kind: kindFields.kind, taxId, country }, true);
+      assertCustomerTaxId(c, { kind: kindFields.kind, taxId, country }, true, rules);
       let customer: CustomerRecord;
       try {
         customer = await store.customers.create(
@@ -272,21 +273,22 @@ export function customerRoutes(store: LedgerStore, events?: ServerEvents): OpenA
       // customer when any of them changes. A missing customer falls through to the update's 404.
       const touchesTax = body.taxId !== undefined || body.kind !== undefined || body.country !== undefined;
       const current = touchesTax || body.contactName !== undefined ? await store.customers.getById(organization.id, c.req.valid('param').customerId) : null;
+      const rules = await rulesOf(store, organization.id);
       // MUT-1866: the tax number is read by the country the client has after this update; a client moving home keeps a
       // number only if it is a valid Israeli one.
       const countryAfter = body.country !== undefined ? validCountry(body.country) : (current?.country ?? null);
       if (body.country !== undefined) patch.country = countryAfter;
-      if (body.taxId !== undefined) patch.taxId = taxIdFor(body.taxId, countryAfter);
+      if (body.taxId !== undefined) patch.taxId = taxIdFor(body.taxId, countryAfter, rules);
       else if (current?.taxId && body.country !== undefined) {
         // MUT-1958: re-read against the new country (a move home with a foreign number is 422), but write it only when it changes.
-        const reread = taxIdFor(current.taxId, countryAfter);
+        const reread = taxIdFor(current.taxId, countryAfter, rules);
         if (reread !== current.taxId) patch.taxId = reread;
       }
       if (current && touchesTax) {
         // Q6: only a real change is held to the rule (a switch to Business, a number cleared or a move home); a form that
         // sends the same kind back while editing the phone saves as before.
         const changed = (body.kind !== undefined && body.kind !== current.kind) || (patch.taxId !== undefined && patch.taxId !== current.taxId) || countryAfter !== (current.country ?? null);
-        assertCustomerTaxId(c, { kind: body.kind ?? current.kind, taxId: patch.taxId !== undefined ? patch.taxId : current.taxId, country: countryAfter }, changed);
+        assertCustomerTaxId(c, { kind: body.kind ?? current.kind, taxId: patch.taxId !== undefined ? patch.taxId : current.taxId, country: countryAfter }, changed, rules);
       }
       // MUT-1621: the kind and the contact name; the result must be valid (a contact name only on a business), and a
       // switch to PERSON clears it.

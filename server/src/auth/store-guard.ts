@@ -880,6 +880,8 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1963 (ADR-554 d7): the one-off reconcile job's write, beneath the guard.
     reconcileIdentity: 'operator',
     getIssuer: { read: 'issuing' },
+    // MUT-2639: a country code, a time zone and a currency, asked wherever a rule is (a submitter's expense too).
+    rulesFactsOf: 'read',
     putIssuer: { write: 'issuing' },
     // MUT-646: the invoicing setup.
     getSetup: { read: 'issuing' },
@@ -2062,6 +2064,8 @@ export const DEVICE_STORE_METHODS: Readonly<Partial<Record<PartnerScope, Readonl
     'audit.append',
     // The issue itself: the setup it needs, the customer and matter it names, a foreign currency's rate, the letterhead's layout.
     'issuing.issue',
+    // MUT-2419: the business's country, which says whose rules the document follows.
+    'issuing.rulesFactsOf',
     'taxIdentities.issuingFactsOf',
     'customers.getById',
     'projects.getById',

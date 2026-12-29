@@ -1,5 +1,6 @@
 import type { IssuedDocumentRecord, IssuerDetailsRecord, JsonObject } from '../repositories/ports.js';
-import { packFor } from '../jurisdictions/index.js';
+import type { JurisdictionPack } from '../jurisdictions/index.js';
+import { ownTaxOf } from './own-tax.js';
 import type { DocumentLanguage } from './labels.js';
 import { ISSUING_CORE_VERSION } from './version.js';
 import type { IssuedDocType } from './types.js';
@@ -24,7 +25,6 @@ const LINES: ReadonlyArray<readonly [bigint, bigint]> = [
   [1_000n, 180_000n],
   [500_000n, 60n],
 ];
-const VAT_BASIS_POINTS = 1800;
 
 export interface SampleInput {
   docType: SampleDocType;
@@ -35,6 +35,8 @@ export interface SampleInput {
   signLine: boolean;
   signerName: string | null;
   issuer: IssuerDetailsRecord | null;
+  /** The business's rules: its country's, or the core ones. */
+  rules: JurisdictionPack;
   /** The ids of the images the sample prints ('current' choices that exist); bytes are handed to the renderer apart. */
   logoId: string | null;
   signatureId: string | null;
@@ -45,10 +47,12 @@ export interface SampleInput {
 
 export function sampleDocument(input: SampleInput): IssuedDocumentRecord {
   const w = WORDS[input.language];
-  const issuer = input.issuer;
+  const { issuer, rules } = input;
+  const ownTax = issuer ? ownTaxOf(rules, issuer, null) : null;
+  const rate = rules.vat.statutory ? rules.vat.rateOn(input.now.toISOString().slice(0, 10)) : (ownTax?.rateBasisPoints ?? 0);
   const lines = LINES.map(([quantityMilli, unitPriceMinor], i) => {
     const netMinor = (quantityMilli * unitPriceMinor) / 1000n;
-    return { index: i + 1, description: w.lines[i] as string, kind: 'SERVICE' as const, quantityMilli, unitPriceMinor, discountMinor: 0n, netMinor, pricesIncludeVat: false, vatRateBasisPoints: VAT_BASIS_POINTS, vatMinor: (netMinor * BigInt(VAT_BASIS_POINTS)) / 10_000n };
+    return { index: i + 1, description: w.lines[i] as string, kind: 'SERVICE' as const, quantityMilli, unitPriceMinor, discountMinor: 0n, netMinor, pricesIncludeVat: false, vatRateBasisPoints: rate, vatMinor: (netMinor * BigInt(rate)) / 10_000n };
   });
   const net = lines.reduce((sum, l) => sum + l.netMinor, 0n);
   const vat = lines.reduce((sum, l) => sum + l.vatMinor, 0n);
@@ -56,8 +60,9 @@ export function sampleDocument(input: SampleInput): IssuedDocumentRecord {
   const snapshot: JsonObject = {
     legalName: issuer?.legalName ?? w.business,
     vatId: issuer?.vatId ?? '123456782',
-    country: issuer?.country ?? 'IL',
-    dealerType: issuer?.dealerType ?? 'LICENSED',
+    country: issuer?.country ?? rules.country,
+    dealerType: issuer?.dealerType ?? rules.dealer.types[0]!.value,
+    ...(ownTax && input.docType !== 'RECEIPT' ? { taxName: ownTax.name } : {}),
     address: issuer?.address ?? w.address,
     city: issuer?.city ?? w.city,
     phone: issuer?.phone ?? '050-1234567',
@@ -78,11 +83,11 @@ export function sampleDocument(input: SampleInput): IssuedDocumentRecord {
     number: 1,
     documentDate: today,
     issuedAt: input.now,
-    currency: 'ILS',
+    currency: rules.currency.base,
     subtotalMinor: net,
     discountMinor: 0n,
     netMinor: net,
-    vatRateBasisPoints: receipt ? 0 : VAT_BASIS_POINTS,
+    vatRateBasisPoints: receipt ? 0 : rate,
     vatMinor: receipt ? 0n : vat,
     grossMinor: receipt ? net : net + vat,
     pricesIncludeVat: false,
@@ -106,8 +111,8 @@ export function sampleDocument(input: SampleInput): IssuedDocumentRecord {
     refundId: null,
     projectId: null,
     coreVersion: ISSUING_CORE_VERSION,
-    jurisdiction: issuer?.country ?? 'IL',
-    jurisdictionPackVersion: packFor(issuer?.country ?? 'IL').version,
+    jurisdiction: rules.country,
+    jurisdictionPackVersion: rules.version,
     createdByUserId: '00000000-0000-0000-0000-000000000000',
     requestKey: '',
     dueDate: receipt ? null : today,

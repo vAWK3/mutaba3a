@@ -8,24 +8,25 @@ import { keyShapeOk } from './mappings.js';
 import { dealerTypeOfProfile } from './reader.js';
 import type { BooksStatus, GlAccount, GlBooks, GlMapping, MappingKind } from './records.js';
 import { templateFor } from './templates.js';
+import { rulesOf } from '../jurisdictions/index.js';
 
 /** MUT-1280: the one service behind both route families and the operator's CLI. */
 export async function openBooks(store: LedgerStore, organization: Organization, options: { at: Date; status: BooksStatus }): Promise<GlBooks> {
-  const template = await dealerTypeOfProfile(store, organization.id);
+  const [template, rules] = await Promise.all([dealerTypeOfProfile(store, organization.id), rulesOf(store, organization.id)]);
   return store.generalLedger.change(organization.id, (snapshot) => {
     if (snapshot.books) throw new ApiError('CONFLICT', 'This profile’s books are already open', { reason: 'BOOKS_OPEN' });
     if (snapshot.defaultCurrency === null) throw new ApiError('NOT_FOUND', 'Not found');
-    const { books, accounts } = newBooks(organization, snapshot.defaultCurrency, template, options);
+    const { books, accounts } = newBooks(organization, snapshot.defaultCurrency, template, { ...options, taxFormLines: rules.offers.taxFormLines });
     return { change: { openBooks: books, putAccounts: accounts }, result: books };
   });
 }
 
 /** The books and chart a profile starts from. Waiting for the replay, they open on the first day of this year: earlier years go into one entry. */
-export function newBooks(organization: Pick<Organization, 'id' | 'timezone'>, homeCurrency: string, template: DealerType, options: { at: Date; status: BooksStatus }): { books: GlBooks; accounts: GlAccount[] } {
+export function newBooks(organization: Pick<Organization, 'id' | 'timezone'>, homeCurrency: string, template: DealerType, options: { at: Date; status: BooksStatus; taxFormLines: boolean }): { books: GlBooks; accounts: GlAccount[] } {
   const active = options.status === 'ACTIVE';
   return {
     books: { organizationId: organization.id, status: options.status, homeCurrency, template, activatedAt: active ? options.at : null, createdAt: options.at, openingDate: active ? null : `${todayIn(organization.timezone, options.at).slice(0, 4)}-01-01` },
-    accounts: templateFor(template).map((t): GlAccount => ({ ...t, id: randomUUID(), organizationId: organization.id, parentId: null, archivedAt: null, version: 1 })),
+    accounts: templateFor(template, options.taxFormLines).map((t): GlAccount => ({ ...t, id: randomUUID(), organizationId: organization.id, parentId: null, archivedAt: null, version: 1 })),
   };
 }
 

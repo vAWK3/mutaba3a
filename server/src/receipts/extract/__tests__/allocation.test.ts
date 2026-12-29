@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { packFor } from '../../../jurisdictions/index.js';
 import type { ReceiptSuggestion } from '../../../repositories/ports.js';
 import { extractReceipt } from '../extract.js';
 import { expectsAllocationNumber, fillAbsent, isCompleteSuggestion } from '../merge.js';
@@ -111,7 +112,7 @@ const big: ReceiptSuggestion = {
 
 describe('completeness (D3)', () => {
   it('a big ILS invoice with VAT and no number is not complete: the server reads it for the number', () => {
-    expect(expectsAllocationNumber(big)).toBe(true);
+    expect(expectsAllocationNumber(big, packFor('IL'))).toBe(true);
     expect(isCompleteSuggestion(big)).toBe(false);
   });
   it('with the number it is complete', () => {

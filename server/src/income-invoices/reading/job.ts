@@ -80,10 +80,10 @@ export function invoiceReaderVersion(engine: string): string {
 
 /** Whom the document was issued by when it is this business: its issuer details' VAT id, its legal name, the profile's name. */
 async function ownIdentityOf(store: LedgerStore, organizationId: string): Promise<{ own: OwnIdentity; country: string | null; organization: Awaited<ReturnType<LedgerStore['organizations']['getById']>> }> {
-  const [organization, issuer] = await Promise.all([store.organizations.getById(organizationId), store.issuing.getIssuer(organizationId)]);
+  const [organization, issuer, facts] = await Promise.all([store.organizations.getById(organizationId), store.issuing.getIssuer(organizationId), store.issuing.rulesFactsOf([organizationId])]);
   const names = [issuer?.legalName, organization?.name].filter((name): name is string => Boolean(name?.trim()));
   const registrationNumbers = issuer?.vatId ? [issuer.vatId] : [];
-  return { own: { registrationNumbers, names: [...new Set(names)] }, country: issuer?.country ?? null, organization };
+  return { own: { registrationNumbers, names: [...new Set(names)] }, country: facts.get(organizationId)?.country ?? null, organization };
 }
 
 async function bytesOf(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {

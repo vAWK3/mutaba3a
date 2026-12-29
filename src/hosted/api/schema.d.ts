@@ -104916,6 +104916,7 @@ export interface components {
             ink: string;
             documentStyle: string;
             pricesIncludeVat: boolean;
+            tax: components["schemas"]["OwnTax"];
             defaultLanguage: string;
             paymentTermsDays: number | null;
             bankDetails: string | null;
@@ -104950,10 +104951,15 @@ export interface components {
          * @enum {string}
          */
         DealerType: "LICENSED" | "EXEMPT" | "COMPANY" | "NONPROFIT";
+        /** @description MUT-2419: the business's own tax; null when it charges none or its country sets the rate. Since 1.655.0-mut2419. */
+        OwnTax: {
+            name: string;
+            rateBasisPoints: number;
+        } | null;
         IssuerDetailsRequest: {
             /** @description The name printed on documents (required). MUT-1740: on a firm managed in Malafat it is the optional registered name: empty or absent, documents print the firm name from Malafat’s brand pack in their language. */
             legalName?: string;
-            /** @description VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.427.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY. */
+            /** @description VAT file number or company number (ח.פ./ע.מ.), 9 digits. MUT-2419: for a business in a country with no rules of its own, any tax number up to 32 characters, unchecked, or '' for none. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.427.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY. */
             vatId?: string;
             /** @description MUT-740: ISO 3166-1 alpha-2, the country whose invoicing rules the profile follows. Absent: the current country, or IL on first save. A country that is not live (see /v1/issuing/setup liveJurisdictions) is 422 JURISDICTION_NOT_LIVE; changing it after the first document is 409 COUNTRY_LOCKED. Additive since 1.147.0-mut740. */
             country?: string;
@@ -104966,6 +104972,11 @@ export interface components {
             website?: string | null;
             /** @description V1-a: the default for new documents (default false) */
             pricesIncludeVat?: boolean;
+            /** @description MUT-2419: null = the business charges no tax; absent keeps what is saved. 422 FIELD_NOT_FOR_COUNTRY where the country sets the rate. Since 1.655.0-mut2419. */
+            tax?: {
+                name: string;
+                rateBasisPoints: number;
+            } | null;
         };
         IssuerDefaultsRequest: {
             /**
@@ -105191,6 +105202,8 @@ export interface components {
                 /** @description Whether one line of a document may be marked VAT-exempt. */
                 vat: {
                     perLineExemption: boolean;
+                    /** @description MUT-2419 (ADR-785): the country sets no rate here: the business names its own tax and rate (`tax` on PUT /v1/issuer) and a line may change it (`taxRateBasisPoints`). Since 1.655.0-mut2419. */
+                    setByBusiness: boolean;
                 };
                 /** @description Each document type and what its form asks of the person. MUT-1975: QUOTE only while the `quotes` feature is on. */
                 documentTypes: {
@@ -105610,6 +105623,8 @@ export interface components {
                 pricesIncludeVat?: boolean;
                 /** @description No VAT on this line */
                 vatExempt?: boolean;
+                /** @description MUT-2419: this line's own rate, 0 included; absent = the business's. 422 TAX_RATE_SET_BY_COUNTRY where the country sets the rate, TAX_NOT_SET while the business charges none. Since 1.655.0-mut2419. */
+                taxRateBasisPoints?: number;
                 /**
                  * Format: uuid
                  * @description MUT-2007: the saved item this line was filled from. The line is a copy; the id only counts the item's use when the document is issued (a preview ignores it).
@@ -105801,6 +105816,8 @@ export interface components {
                 pricesIncludeVat?: boolean;
                 /** @description No VAT on this line */
                 vatExempt?: boolean;
+                /** @description MUT-2419: this line's own rate, 0 included; absent = the business's. 422 TAX_RATE_SET_BY_COUNTRY where the country sets the rate, TAX_NOT_SET while the business charges none. Since 1.655.0-mut2419. */
+                taxRateBasisPoints?: number;
                 /**
                  * Format: uuid
                  * @description MUT-2007: the saved item this line was filled from. The line is a copy; the id only counts the item's use when the document is issued (a preview ignores it).
@@ -105862,6 +105879,7 @@ export interface components {
                 discount: string;
                 pricesIncludeVat: boolean;
                 vatExempt: boolean;
+                taxRateBasisPoints?: number;
             }[];
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             discount: string;
@@ -106617,6 +106635,7 @@ export interface components {
                 discount?: string;
                 pricesIncludeVat?: boolean;
                 vatExempt?: boolean;
+                taxRateBasisPoints?: number;
             }[];
             pricesIncludeVat?: boolean;
             discount?: string;
@@ -109205,6 +109224,7 @@ export interface components {
                 discount?: string;
                 pricesIncludeVat?: boolean;
                 vatExempt?: boolean;
+                taxRateBasisPoints?: number;
             }[];
             discount?: string;
             notes?: string;
@@ -117675,8 +117695,8 @@ export interface components {
             startOn: string;
             /** @example 2026-12-01 */
             endOn?: string | null;
-            /** @default IL */
-            jurisdiction: string;
+            /** @description The country whose payroll rules the employee is under; the business’s own when left out. */
+            jurisdiction?: string;
             /**
              * Format: uuid
              * @description Must be a member of the profile.

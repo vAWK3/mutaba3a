@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { closureDeadline, GRACE_MS } from '../../accounts/closure.js';
-import type { NumberingRanges } from '../../client-records/numbering.js';
-import { IL_CLIENT_NUMBERING_DEFAULTS } from '../../jurisdictions/il/client-numbering.js';
+import { CLIENT_NUMBERING_DEFAULTS, type NumberingRanges } from '../../client-records/numbering.js';
 import { deskKey, type DeskKey } from '../../client-records/records.js';
 import type { CreateUserInput, LedgerStore } from '../ports.js';
 
@@ -95,7 +94,7 @@ export function describeLedgerStoreClientRecordContract(name: string, makeStore:
       const { user } = await setup(store, 0);
       const { user: colleague } = await store.users.create(userInput());
       expect((await store.clientRecords.rangesOf(by(user.id))).size).toBe(0);
-      const mine: NumberingRanges = { ...IL_CLIENT_NUMBERING_DEFAULTS, COMPANY: { start: 1000, end: 1999 } };
+      const mine: NumberingRanges = { ...CLIENT_NUMBERING_DEFAULTS, COMPANY: { start: 1000, end: 1999 } };
       await store.clientRecords.setRanges(by(user.id), mine, T0);
       const got = await store.clientRecords.rangesOf(by(user.id));
       expect(got.size).toBe(6);
@@ -110,7 +109,7 @@ export function describeLedgerStoreClientRecordContract(name: string, makeStore:
       const { user, other, ids } = await setup(store, 2);
       await store.clientRecords.put(by(user.id), ids[0]!, { clientNumber: 111, notes: 'secret' }, null, T0);
       await store.clientRecords.put(by(user.id), ids[1]!, { clientNumber: 112 }, null, T0);
-      await store.clientRecords.setRanges(by(user.id), IL_CLIENT_NUMBERING_DEFAULTS, T0);
+      await store.clientRecords.setRanges(by(user.id), CLIENT_NUMBERING_DEFAULTS, T0);
       const close = async (userId: string, at: Date) => {
         const session = await store.sessions.create({ userId, tokenDigest: `${unique()}${unique()}`.padEnd(64, '0'), kind: 'cookie', at, idleExpiresAt: plus(86_400_000), absoluteExpiresAt: plus(86_400_000), userAgent: null });
         await store.users.requestClosure({ userId, at, deleteAfter: closureDeadline(at), endedSubscriptionIds: [], exceptSessionId: session.id, audit: [] });
@@ -198,7 +197,7 @@ export function describeLedgerStoreClientRecordContract(name: string, makeStore:
         const store = await makeStore();
         const { user, ids } = await setup(store);
         await store.clientRecords.put(by(user.id), ids[0]!, { clientNumber: 101, notes: 'kept' }, null, T0);
-        await store.clientRecords.setRanges(by(user.id), IL_CLIENT_NUMBERING_DEFAULTS, T0);
+        await store.clientRecords.setRanges(by(user.id), CLIENT_NUMBERING_DEFAULTS, T0);
         const officeId = await office(store, user.id);
         expect(await store.accountantGrants.officeOf(user.id)).toBeNull();
         expect(await store.accountantGrants.adoptOffice({ accountantUserId: user.id, organizationId: officeId, at: T0 })).toBe(true);
@@ -234,7 +233,7 @@ export function describeLedgerStoreClientRecordContract(name: string, makeStore:
         expect(await store.clientRecords.get(byOffice, ids[1]!)).toMatchObject({ notes: 'flag off', officeOrganizationId: officeId });
         await store.clientRecords.markIdentitySeen(byOffice, ids[2]!, plus(1000));
         expect(await store.clientRecords.get(byPerson, ids[2]!)).toMatchObject({ identitySeenAt: plus(1000), officeOrganizationId: officeId });
-        await store.clientRecords.setRanges(byOffice, { ...IL_CLIENT_NUMBERING_DEFAULTS, COMPANY: { start: 900, end: 999 } }, T0);
+        await store.clientRecords.setRanges(byOffice, { ...CLIENT_NUMBERING_DEFAULTS, COMPANY: { start: 900, end: 999 } }, T0);
         expect((await store.clientRecords.rangesOf(byPerson)).get('COMPANY')).toEqual({ start: 900, end: 999 });
         expect((await store.clientRecords.listFor(byOffice)).map((r) => r.organizationId).sort()).toEqual([...ids].sort());
       });

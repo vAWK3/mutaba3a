@@ -9,6 +9,7 @@ import { createdAtCursorOf, encodeFeedCursor, isBeforeCursor, isBeforeMoneyDateC
 import { expenseBackingFor } from '../expenses/backing-load.js';
 import type { OfficeEntryType } from '../office-writes/entries.js';
 import { officeWritersOfRows } from '../office-writes/writers.js';
+import { rulesOfMany } from '../jurisdictions/index.js';
 
 const OFFICE_TYPE_OF: Record<'expense' | 'payment' | 'receivable', OfficeEntryType> = { expense: 'expense', payment: 'payment', receivable: 'receivable' };
 
@@ -79,14 +80,15 @@ async function serializeRows(store: LedgerStore, organizationIds: readonly strin
   const expenseProfileIds = [...new Set(page.items.flatMap((row) => (row.kind === 'expense' ? [row.record.organizationId] : [])))];
   // MUT-1725 (ADR-512 d5): which of the page's entries an office wrote, for "Added by ‹office›" (one read per profile and kind).
   const officeRows = page.items.flatMap((row) => (row.kind === 'conversion' ? [] : [{ organizationId: row.record.organizationId, type: OFFICE_TYPE_OF[row.kind], id: row.record.id }]));
-  const [receiptCounts, settledOwed, expenseProfiles, writers, backings] = await Promise.all([
+  const [receiptCounts, settledOwed, expenseProfiles, writers, backings, expenseRules] = await Promise.all([
     store.expenseReceipts.countReadyByExpenseIds(organizationIds, expenseIds),
     store.entries.settledOwedIds(organizationIds, settleCandidates),
     Promise.all(expenseProfileIds.map((id) => store.organizations.getById(id))),
     officeWritersOfRows(store, officeRows),
     backingsOf(store, page.items, now),
+    rulesOfMany(store, expenseProfileIds),
   ]);
-  const expenseContexts = new Map(expenseProfiles.flatMap((org) => (org ? [[org.id, expenseContextOf(org)] as const] : [])));
+  const expenseContexts = new Map(expenseProfiles.flatMap((org) => (org ? [[org.id, expenseContextOf(org, expenseRules.get(org.id)!)] as const] : [])));
   // MUT-2029: the page's expenses' supplier documents, proof and deductible VAT, per business profile (one read each).
   const expenseBackings = new Map(
     await Promise.all(expenseProfiles.flatMap((org) => (org ? [org] : [])).map(async (org) => [org.id, await expenseBackingFor(store, org, { expenses: page.items.flatMap((row) => (row.kind === 'expense' && row.record.organizationId === org.id ? [row.record] : [])) })] as const)),
