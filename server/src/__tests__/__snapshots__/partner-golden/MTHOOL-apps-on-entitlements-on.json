@@ -169,6 +169,12 @@
      "sources": []
     },
     {
+     "key": "mtb3a.extra_seats",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
      "key": "hr.work_hours",
      "on": false,
      "limits": {},
@@ -350,6 +356,12 @@
      "sources": []
     },
     {
+     "key": "mtb3a.extra_seats",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
      "key": "hr.work_hours",
      "on": false,
      "limits": {},
@@ -518,6 +530,12 @@
     },
     {
      "key": "mtb3a.budget_years",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.extra_seats",
      "on": false,
      "limits": {},
      "sources": []
@@ -696,6 +714,12 @@
      "sources": []
     },
     {
+     "key": "mtb3a.extra_seats",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
      "key": "hr.work_hours",
      "on": false,
      "limits": {},
@@ -864,6 +888,12 @@
     },
     {
      "key": "mtb3a.budget_years",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.extra_seats",
      "on": false,
      "limits": {},
      "sources": []
@@ -1042,6 +1072,12 @@
      "sources": []
     },
     {
+     "key": "mtb3a.extra_seats",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
      "key": "hr.work_hours",
      "on": false,
      "limits": {},
@@ -1215,6 +1251,12 @@
      "sources": []
     },
     {
+     "key": "mtb3a.extra_seats",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
      "key": "hr.work_hours",
      "on": false,
      "limits": {},
@@ -1377,6 +1419,12 @@
     },
     {
      "key": "mtb3a.budget_years",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.extra_seats",
      "on": false,
      "limits": {},
      "sources": []
@@ -1552,6 +1600,12 @@
     },
     {
      "key": "mtb3a.budget_years",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.extra_seats",
      "on": false,
      "limits": {},
      "sources": []
@@ -1755,6 +1809,12 @@
     },
     {
      "key": "mtb3a.budget_years",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.extra_seats",
      "on": false,
      "limits": {},
      "sources": []

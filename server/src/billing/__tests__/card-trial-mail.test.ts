@@ -181,7 +181,7 @@ describe('runCardTrialMail (MUT-1356 reminders)', () => {
     expect(mail!.template).toBe('card-trial-7-days');
     expect(mail!.subject).toBe('Your MTB3A free trial ends on Monday, December 21, 2026');
     expect(mail!.text).toContain('Your free trial ends in 7 days');
-    expect(mail!.text).toContain('Plan: Solo, monthly');
+    expect(mail!.text).toContain('Plan: Pro, monthly');
     expect(mail!.text).toContain('Charged on: Tuesday, December 22, 2026');
     expect(mail!.text).toContain('Price: ₪29 a month, plus VAT where it applies');
     expect(mail!.text).toContain('Card: Ending in 4242');
@@ -227,7 +227,7 @@ describe('runCardTrialMail (MUT-1356 reminders)', () => {
     const [mail] = h.outbox.list({ to: user.email });
     expect(mail!.subject).toBe('تنتهي تجربتك المجانية في متابعة يوم الاثنين، 21 كانون الأول 2026');
     expect(mail!.text).toContain('يوم الخصم: الثلاثاء، 22 كانون الأول 2026');
-    expect(mail!.text).toContain('برنامج الاشتراك: «مستقل»، شهريًا');
+    expect(mail!.text).toContain('برنامج الاشتراك: «احترافي»، شهريًا');
     expect(mail!.text).toContain('البطاقة: تنتهي بالأرقام 4242');
     expect(h.events).toEqual([{ stage: 'seven_days', locale: 'ar' }]);
   });
@@ -238,7 +238,7 @@ describe('runCardTrialMail (MUT-1356 reminders)', () => {
     h.stripe.set(subscriptionId, { ...(h.stripe.get(subscriptionId) as CardTrialFacts), interval: 'year', unitAmount: 29000, lookupKey: 'solo_list_yearly_ils' });
     await h.run();
     const [mail] = h.outbox.list({ to: user.email });
-    expect(mail!.text).toContain('Plan: Solo, yearly');
+    expect(mail!.text).toContain('Plan: Pro, yearly');
     expect(mail!.text).toContain('Price: ₪290 a year, plus VAT where it applies');
   });
 
@@ -315,7 +315,7 @@ describe('sendCardTrialCharged (MUT-1356, invoice.paid)', () => {
     expect(await h.charged(inv)).toBe('sent');
     const [mail] = h.outbox.list({ to: user.email });
     expect(mail!.template).toBe('card-trial-charged');
-    expect(mail!.subject).toBe('Your MTB3A Solo plan has started');
+    expect(mail!.subject).toBe('Your MTB3A Pro plan has started');
     expect(mail!.html).toContain('We charged ₪33.93 to your card ending in 4242.');
     expect(mail!.text).toContain('Amount: ₪33.93');
     expect(mail!.text).toContain('Date: Tuesday, December 22, 2026');
@@ -352,7 +352,7 @@ describe('sendCardTrialCharged (MUT-1356, invoice.paid)', () => {
     const { user, customer, subscriptionId } = await h.subscriber({ locale: 'ar' });
     expect(await h.charged(h.invoice(customer, subscriptionId, { hosted_invoice_url: null }))).toBe('sent');
     const [mail] = h.outbox.list({ to: user.email });
-    expect(mail!.subject).toBe('بدأ اشتراكك في برنامج «مستقل» في متابعة');
+    expect(mail!.subject).toBe('بدأ اشتراكك في برنامج «احترافي» في متابعة');
     expect(mail!.text).toContain('الدفعة التالية: الجمعة، 22 كانون الثاني 2027');
     expect(mail!.text).not.toContain('invoice.stripe.com');
     expect(mail!.text).not.toContain('الفاتورة');

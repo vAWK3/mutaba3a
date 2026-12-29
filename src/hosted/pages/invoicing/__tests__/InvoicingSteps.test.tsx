@@ -400,7 +400,7 @@ describe('the Tax Authority step on a plan without the connection (MUT-736)', ()
     await waitFor(() => expect(screen.getByTestId('tax-authority-step')).toHaveAttribute('data-plan-allowed', 'false'));
     expect(screen.queryByTestId('tax-authority-connect')).toBeNull();
     expect(screen.queryByText(/Solo and above/)).toBeNull();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Upgrade to Solo' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Upgrade to Pro' }));
     expect(drawers.openBilling).toHaveBeenCalledWith();
   });
 
@@ -416,7 +416,7 @@ describe('the Tax Authority step on a plan without the connection (MUT-736)', ()
   it('in Arabic the button names «مستقل»', async () => {
     api.taxStatus.mockResolvedValue({ state: 'none', connectedAt: null, until: null, environment: null, plan: NOT_ON_PLAN });
     wrap(<TaxAuthorityStep profileId="p1" onDone={() => undefined} />, 'ar');
-    expect(await screen.findByRole('button', { name: 'الترقية إلى «مستقل»' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'الترقية إلى «احترافي»' })).toBeVisible();
   });
 
   it('back from a connect the plan no longer allowed: says nothing was connected', async () => {
@@ -431,7 +431,7 @@ describe('the Tax Authority step on a plan without the connection (MUT-736)', ()
     api.taxConnect.mockRejectedValue(new ApiError(409, 'PLAN_LIMIT', 'The Tax Authority connection is on Solo and above', { limit: 'taxAuthority', plan: 'starter', nextPlan: 'solo', canUpgrade: true }));
     wrap(<TaxAuthorityStep profileId="p1" onDone={() => undefined} />);
     await userEvent.setup().click(await screen.findByTestId('tax-authority-connect'));
-    expect(await screen.findByRole('button', { name: 'Upgrade to Solo' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Upgrade to Pro' })).toBeVisible();
     expect(screen.queryByText('The changes could not be saved. Please try again.')).toBeNull();
   });
 
@@ -481,7 +481,7 @@ describe('the Tax Authority step opens its guide (MUT-679)', () => {
   it('is not offered on a plan without the connection', async () => {
     api.taxStatus.mockResolvedValue({ ...NONE, plan: { allowed: false, nextPlan: 'solo' } });
     wrap(<TaxAuthorityStep profileId="p1" onDone={() => undefined} />);
-    await screen.findByRole('button', { name: 'Upgrade to Solo' });
+    await screen.findByRole('button', { name: 'Upgrade to Pro' });
     expect(screen.queryByRole('button', { name: 'How to connect' })).toBeNull();
   });
 

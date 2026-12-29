@@ -20,7 +20,6 @@ import { AccountDrawers } from './AccountDrawers';
 import { destinationOf, destinationPath } from './destinations';
 import { destinationsFor } from '../data/roleAccess';
 import { ProfileDrawers } from './ProfileDrawers';
-import { TrialWelcomeOpener } from './TrialWelcomeOpener';
 import { PilotWelcomeOpener } from './PilotWelcomeOpener';
 import { SaveMomentHost } from '../components/SaveMoment/SaveMoment';
 import { TipSaveCardHost } from '../moments/TipCard';
@@ -64,7 +63,7 @@ const CLIENT_BOOKS_PATH = '/client-books';
 export function HostedShell(props: { profile: HostedProfile | null; children: ReactNode; pill?: ReactNode }) {
   // MUT-1226: the moments arbiter's client wraps the whole shell, so the asks inside it (and the pages' own) can ask it.
   return (
-    <MomentsProvider hasProfile={props.profile !== null}>
+    <MomentsProvider>
       <Frame {...props} />
     </MomentsProvider>
   );
@@ -221,8 +220,6 @@ function ShellLayers({ profile, askUsage, sheet }: { profile: HostedProfile | nu
       {sheet}
       {/* MUT-237: Change password and the other account drawers, opened by URL from You › Account. */}
       <AccountDrawers />
-      {/* MUT-418: the first-run trial step for a first sign-in that didn't come through /setup. */}
-      {profile && <TrialWelcomeOpener />}
       {/* MUT-755: the pilot Welcome, once per account. */}
       {profile && <PilotWelcomeOpener />}
       {/* Pilot milestones: the first scan and the first invoice. */}

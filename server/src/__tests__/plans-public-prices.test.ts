@@ -26,7 +26,7 @@ function launchCoupon(over: Partial<CouponFact> = {}): CouponFact {
   return { id: LAUNCH, valid: true, percentOff: 50, amountOff: null, amountOffIn: { ILS: null, USD: null }, duration: 'once', durationInMonths: null, redeemBy: REDEEM_BY, appliesToProducts: PLAN_PRODUCTS, ...over };
 }
 
-function harness({ sales = true, stripe = true, launch = true }: { sales?: boolean; stripe?: boolean; launch?: boolean } = {}) {
+function harness({ sales = true, stripe = true, launch = true, now = NOW }: { sales?: boolean; stripe?: boolean; launch?: boolean; now?: Date } = {}) {
   const checkout = new FakeCheckoutGateway().withGaPrices().withPlanPrices();
   if (launch) checkout.coupons.set(LAUNCH, launchCoupon());
   const webhooks = new FakeStripeGateway(() => NOW);
@@ -37,7 +37,7 @@ function harness({ sales = true, stripe = true, launch = true }: { sales?: boole
     adminToken: 'test-admin-token-with-at-least-32-characters',
     keyEnvironment: 'test',
     version: '0.1.0-test',
-    now: () => NOW,
+    now: () => now,
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60, absoluteHours: 24, secureCookie: true, trustedProxyHops: 1 },
     ...(stripe ? { stripe: { webhookGateway: webhooks, reconcileGateway: webhooks, checkoutGateway: checkout } } : {}),
     billingCountries: COUNTRIES,
@@ -64,10 +64,15 @@ describe('MUT-365 GET /v1/plans prices', () => {
     for (const p of plans) expect(p.launch).toBeNull();
   });
 
-  it('reads the catalog, so a changed Stripe price shows (the page never holds an amount)', async () => {
-    const h = harness();
+  it('MUT-2630: the plan on sale carries the vendored catalog’s price in force, whatever Stripe holds', async () => {
+    const h = harness({ now: new Date('2026-12-29T09:00:00Z') });
     h.checkout.prices.set('solo_list_monthly_ils', { ...h.checkout.prices.get('solo_list_monthly_ils')!, unitAmount: 4900 });
-    expect(planOf(await plansOf(h), 'solo').prices.ILS.month).toBe(4900);
+    expect(planOf(await plansOf(h), 'solo').prices).toEqual({ ILS: { month: 3900, year: 42900 }, USD: { month: 1200, year: 13200 } });
+  });
+
+  it('MUT-2630: only Starter and the per-business plan are on sale', async () => {
+    const plans = await plansOf(harness());
+    expect(plans.map((p) => [p.plan, p.onSale])).toEqual([['starter', true], ['solo', true], ['business', false], ['firm', false]]);
   });
 
   it('a currency without both prices is null for that plan', async () => {
@@ -83,11 +88,11 @@ describe('MUT-365 GET /v1/plans prices', () => {
     const res = await failing.app.request('/v1/plans');
     expect(res.status).toBe(200);
     for (const p of (await read(res)).plans) {
-      expect(p.prices).toBeNull();
+      if (p.plan !== 'solo') expect(p.prices).toBeNull();
       expect(p.launch).toBeNull();
     }
     for (const p of await plansOf(harness({ stripe: false }))) {
-      expect(p.prices).toBeNull();
+      if (p.plan !== 'solo') expect(p.prices).toBeNull();
       expect(p.launch).toBeNull();
     }
   });
@@ -101,7 +106,7 @@ describe('MUT-365 GET /v1/plans prices', () => {
   it('the ETag covers the prices', async () => {
     const h = harness();
     const etag = (await h.app.request('/v1/plans')).headers.get('etag')!;
-    h.checkout.prices.set('solo_list_monthly_ils', { ...h.checkout.prices.get('solo_list_monthly_ils')!, unitAmount: 4900 });
+    h.checkout.prices.set('business_list_monthly_ils', { ...h.checkout.prices.get('business_list_monthly_ils')!, unitAmount: 4900 });
     const again = await h.app.request('/v1/plans', { headers: { 'if-none-match': etag } });
     expect(again.status).toBe(200);
   });

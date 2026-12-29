@@ -10,7 +10,8 @@ export interface ChoosePlanSearch {
   period?: PlanPeriod;
 }
 
-const PAID: readonly PaidPlanName[] = ['solo', 'business', 'firm'];
+/** MUT-2630: only the plan on sale; an old link naming a closed one chooses nothing. */
+const PAID: readonly PaidPlanName[] = ['solo'];
 
 export function parseChoosePlan(raw: Record<string, unknown>): ChoosePlanSearch {
   const plan = PAID.find((p) => p === raw.plan);

@@ -13,9 +13,9 @@ import type { CustomerMailBody } from './layout.js';
  */
 export type CardTrialReminderStage = '7-days' | '3-days' | 'last-day';
 
-const PLAN_EN = { freelancer: 'Freelancer', solo: 'Solo', business: 'Business', firm: 'Firm' } as const;
-const PLAN_AR = { freelancer: 'المستقل', solo: 'مستقل', business: 'تجاري', firm: 'مؤسسة' } as const;
-const PLAN_HE = { freelancer: 'Freelancer', solo: 'Solo', business: 'Business', firm: 'Firm' } as const;
+const PLAN_EN = { freelancer: 'Freelancer', solo: 'Pro', business: 'Business', firm: 'Firm' } as const;
+const PLAN_AR = { freelancer: 'المستقل', solo: 'احترافي', business: 'تجاري', firm: 'مؤسسة' } as const;
+const PLAN_HE = { freelancer: 'Freelancer', solo: 'מקצועי', business: 'Business', firm: 'Firm' } as const;
 
 export function planName(plan: OfferMailPlan, locale: UserLocale): string {
   return locale === 'ar' ? PLAN_AR[plan] : locale === 'he' ? PLAN_HE[plan] : PLAN_EN[plan];

@@ -286,7 +286,7 @@ features:
     expect:
       - The hero's "Request an account" scrolls to the request form; nothing says "Create an account"
   - id: pricing
-    title: 'The plans and their prices show from the catalog: Yearly first with the saving, the launch offer while it runs, Solo recommended, one VAT line (MUT-365)'
+    title: 'The plans and their prices show from the catalog: Starter and Pro per business, Yearly first, the launch offer while it runs, one VAT line (MUT-365, MUT-2630)'
     tier: secondary
     tickets: [MUT-365]
     paths:
@@ -299,9 +299,9 @@ features:
       - Switch to Monthly, then back to Yearly; switch the currency
       - With the launch offer ended, open it in English; then at 375 px in Arabic
     expect:
-      - Starter is free; Solo, Business and Firm show monthly × 12 struck through, the saving and the price; with the offer, the band with its date, the first-year price and "Then … a year"
-      - Monthly shows the monthly prices and no saving; the currency switch flips ₪ and $
-      - Solo is Recommended; the only VAT wording is «هذه الأسعار لا تشمل ضريبة القيمة المضافة» / "These prices do not include VAT"
+      - Only Starter (free, one business per owner) and Pro (per business) show; Pro reads ₪429 a year with one month free; with the offer, the band with its date, the first-year price and "Then … a year"
+      - Monthly shows ₪39 a month; the currency switch flips ₪ and $
+      - The only VAT wording is «هذه الأسعار لا تشمل ضريبة القيمة المضافة» / "These prices do not include VAT"
       - Nothing scrolls sideways at 375 px
   - id: pricing-currency
     title: 'The prices open in shekels in Israel’s time zone and in dollars elsewhere (MUT-365)'
@@ -331,6 +331,6 @@ features:
     paths:
       - src/pages/landing/components/PricingSection.tsx
     steps:
-      - With signup open, press Choose Solo with Yearly on, then Start free
+      - With signup open, press Choose Pro with Yearly on, then Start free
     expect:
       - A new tab opens /choose-plan?plan=solo&period=year&lang=en, then /signup?lang=en

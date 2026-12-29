@@ -1,3 +1,28 @@
+## 2026-12-29 - A business's own line gets what 39 includes (MUT-2634)
+- Changed: a business with its own Pro line has 100 documents, 200 receipts, 200 AI reads, 100 email receipts, 1 partner and 3 staff, plus its add-ons; the person-wide Solo row is unchanged. Seat add-ons raise the staff invite limit.
+- Files: server/src/{usage/plan-of,billing/owner-cap,routes/firm-members}.ts.
+
+## 2026-12-29 - A bill per business in the portal; no trial anywhere (MUT-2630)
+- Why: Basel: one paid plan per business with packs, and no trial.
+- Changed: a new business past the free one is created unpaid and opens its bill page; Billing shows a card per business (plan, total, meters, packs with a charge preview). The one-time Solo trial, the trial step and accountant trial offers are gone; sign-up starts no trial while STARTER_PLAN is on. Running trials and grants still work. `soloTrialOffer` is always false, `POST /v1/billing/solo-trial/offered` always 404 (deprecated). API 1.654.0-mut2630.
+- Files: src/hosted, server/src/{routes,auth,billing,accountants,identity}, qa/.
+
+## 2026-12-29 - One paid price per business: Starter and Pro (MUT-2630)
+- Why: Basel: 39 ILS a month / 429 a year per business before VAT, no trial; Starter free; plan `solo` is now Pro / احترافي / מקצועי.
+- Changed: `/v1/plans` and `/v1/billing` plans carry `onSale` (only Starter and `solo`); `solo` prices on `/v1/plans` come from the vendored catalog; landing shows two cards; portal offers no closed plan; Stripe catalog script makes `solo` yearly ₪429 / $132. Limits unchanged (MUT-2634).
+- Release: run the Stripe catalog script (`billing:plans`) before this ships, or Checkout still charges the old yearly price.
+- Files: server/src/{billing,routes/plans,routes/billing,scripts/stripe-plans,email/templates}, src/{lib/pricing,pages/landing,hosted}, qa/.
+
+## 2026-12-29 - A business's bill, linked from the portal (MUT-2706)
+- Why: a business's Barmajiyat bill is on business.brmajiyat.com and MTB3A had no way to it.
+- Changed: `/v1/me` marks a business with `barmajiyatBill` for its owner who has a linked Barmajiyat account and a Barmajiyat team (API 1.649.0-mut2706). The portal shows one link, on the Business page and the profile's settings. Event `barmajiyat_bill_opened` (contract 2.305.0). The phone is left out until Basel decides on store rules.
+- Files: server/src/{identity/bill-page,routes/me,schemas,auth/store-guard}.ts, src/hosted/pages/{business,profile}, i18n, docs/{analytics/events.json,surface-parity.md}.
+
+## 2026-12-29 - The billing engine says when a stop can be taken back (MUT-2727)
+- Why: the Barmajiyat page offered "Keep paying" on a business ending through a claim or a change of payer, where it fails with NOTHING_TO_KEEP.
+- Changed: an account's `paysFor` row with an end carries `canKeep`, true only for the owner's own stop. Engine port 0.11.0 vendored (adds the BAR-230 grace case). No migration, no flag.
+- Files: server/src/billing/engine/{ledger.ts,contract/*}, its service test.
+
 ## 2026-12-29 - The portal's screens for a business outside Israel, switched off (MUT-2420)
 - Why: core issuing (MUT-2419) had no screens, and the portal showed Israel's screens to every business (ADR-785).
 - Changed, with `CORE_INVOICING` on: adding a business asks for its billing address first (New profile and signup), with no country chosen beforehand. Invoicing setup asks for no country or business type, and takes the business's own tax name and rate. A line may change the rate; the totals show one row per rate.

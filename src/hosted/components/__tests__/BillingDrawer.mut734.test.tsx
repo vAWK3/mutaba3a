@@ -57,39 +57,12 @@ beforeEach(() => {
 });
 
 describe('Change plan: up now (AC1, AC2)', () => {
-  it('Billing offers Change plan; picking Business previews the amount charged now and Pay charges it; the done pane names the plan', async () => {
-    let upgraded = false;
-    const { user, api, router } = portal(`/p/${ORG_B}?billing=true`, () => (upgraded ? billingOn('business') : billingOn('solo')), {
-      'POST /v1/billing/plan-change/preview': () => ok(upgrade('business')),
-      'POST /v1/billing/plan-change': () => ((upgraded = true), ok({ state: 'applied', change: change('UPGRADE', 'SOLO', 'BUSINESS'), hostedInvoiceUrl: null })),
-    });
-    const billing = await screen.findByRole('dialog', { name: 'Billing' });
-    await user.click(await within(billing).findByRole('button', { name: 'Change plan' }));
+  it('MUT-2630: a closed plan is never offered to a Pro subscriber', async () => {
+    portal(`/p/${ORG_B}?billing=true&step=change`, () => billingOn('solo'));
     const pane = await screen.findByRole('dialog', { name: 'Change plan' });
-    expect(locationOf(router)).toBe(`/p/${ORG_B}?billing=true&step=change`);
-    expect(within(pane).getByTestId('change-row-solo')).toHaveTextContent('Current');
-    expect(within(pane).getByRole('radio', { name: /^Solo/ })).toBeDisabled();
-    await user.click(within(pane).getByRole('radio', { name: /^Business/ }));
-    const preview = await within(pane).findByTestId('change-preview');
-    expect(preview).toHaveTextContent('Charged now');
-    expect(preview).toHaveTextContent('₪31.40');
-    await user.click(within(pane).getByRole('button', { name: 'Pay ₪31.40' }));
-    expect(api.calls.find((c) => c.url.pathname === '/v1/billing/plan-change')?.body).toEqual({ plan: 'business', prorationAt: '2026-11-27T10:00:00.000Z', expectedAmountDue: 3140 });
-    const done = await within(pane).findByTestId('plan-upgraded');
-    expect(within(done).getByRole('heading', { name: "You're on Business" })).toBeInTheDocument();
-    expect(done.querySelector('[data-scene="plan-upgraded"]')).toHaveClass('hp-scene--plan-upgraded');
-  });
-
-  it('a declined card leaves the plan and offers another card', async () => {
-    const { user } = portal(`/p/${ORG_B}?billing=true&step=change&billingPlan=business`, () => billingOn('solo'), {
-      'POST /v1/billing/plan-change/preview': () => ok(upgrade('business')),
-      'POST /v1/billing/plan-change': () => fail(409, 'CONFLICT', { reason: 'PAYMENT_FAILED' }),
-    });
-    const pane = await screen.findByRole('dialog', { name: 'Change plan' });
-    expect(await within(pane).findByRole('radio', { name: /^Business/ })).toBeChecked();
-    await user.click(await within(pane).findByRole('button', { name: 'Pay ₪31.40' }));
-    expect(await within(pane).findByText('Card declined')).toBeInTheDocument();
-    expect(within(pane).getByRole('button', { name: 'Pay with another card' })).toBeInTheDocument();
+    expect(await within(pane).findByTestId('change-row-solo')).toHaveTextContent('Current');
+    expect(within(pane).queryByTestId('change-row-business')).not.toBeInTheDocument();
+    expect(within(pane).queryByTestId('change-row-firm')).not.toBeInTheDocument();
   });
 
   it('a payment the bank holds waits, with Stripe’s page', async () => {
@@ -130,8 +103,8 @@ describe('Change plan: down at the period end (AC3, AC5)', () => {
       'business',
     );
     const pane = await screen.findByRole('dialog', { name: 'Change plan' });
-    await user.click(await within(pane).findByRole('radio', { name: /^Solo/ }));
-    expect(await within(pane).findByTestId('change-preview')).toHaveTextContent(/^Solo from /);
+    await user.click(await within(pane).findByRole('radio', { name: /^Pro/ }));
+    expect(await within(pane).findByTestId('change-preview')).toHaveTextContent(/^Pro from /);
     const list = within(pane).getByTestId('business-checklist');
     expect(list).toHaveTextContent('0 of 1');
     expect(within(pane).getByRole('button', { name: 'Confirm' })).toBeDisabled();
@@ -143,10 +116,10 @@ describe('Change plan: down at the period end (AC3, AC5)', () => {
     const billing = await screen.findByRole('dialog', { name: 'Billing' });
     const line = await within(billing).findByTestId('scheduled-change');
     expect(line).toHaveTextContent('Scheduled');
-    expect(line).toHaveTextContent(/Solo from /);
+    expect(line).toHaveTextContent(/Pro from /);
     expect(line.querySelector('[data-scene="change-scheduled"]')).not.toBeNull();
     const toast = await screen.findByTestId('toast-live');
-    expect(toast).toHaveTextContent(/Solo from /);
+    expect(toast).toHaveTextContent(/Pro from /);
     expect(toast).toHaveClass('hp-toast--rise');
     expect(within(toast).getByRole('button', { name: 'Undo' })).toBeInTheDocument();
   });
@@ -193,9 +166,9 @@ describe('BAR-76: a change down below the businesses owned', () => {
       'POST /v1/billing/plan-change/preview': () => fail(409, 'PLAN_LIMIT', { limit: 'businesses', plan: 'solo', used: 2, cap: 1, nextPlan: null, canUpgrade: false }),
     }, 'business');
     const pane = await screen.findByRole('dialog', { name: 'Change plan' });
-    await user.click(await within(pane).findByRole('radio', { name: /^Solo/ }));
+    await user.click(await within(pane).findByRole('radio', { name: /^Pro/ }));
     const over = await within(pane).findByTestId('change-businesses-over');
-    expect(over).toHaveTextContent('Solo includes 1 business · You have 2 businesses');
+    expect(over).toHaveTextContent('Pro includes 1 business · You have 2 businesses');
     expect(within(pane).getByTestId('change-confirm')).toBeDisabled();
   });
 });

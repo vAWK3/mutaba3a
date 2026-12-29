@@ -1,6 +1,6 @@
 import type { BillingPlanChangeRecord, BillingSubscriptionRecord } from '../repositories/ports.js';
 import type { LimitsTable } from './plan-limits.js';
-import { changeTimingOf, FREE_PLAN, PLAN_LIMITS, PLAN_NAMES, TIER_OF, type FreePlanName, type PlanName, type ProfilePlanTier } from './plans.js';
+import { changeTimingOf, FREE_PLAN, PLAN_LIMITS, PLAN_NAMES, PLANS_ON_SALE, TIER_OF, type FreePlanName, type PlanName, type ProfilePlanTier } from './plans.js';
 
 /**
  * MUT-734 (ADR-291): what changing a profile plan does. Pure: the route reads Stripe's live subscription and the
@@ -97,7 +97,8 @@ export function planChangeOptionsOf(current: PlanChangeCurrent | null): { canUpg
   const tier = current.tier as ProfilePlanTier;
   const up: PlanName[] = [];
   const down: PlanChangeTarget[] = [];
-  for (const plan of ['solo', 'business', 'firm'] as const) {
+  // MUT-2630: a closed plan is never offered as a target.
+  for (const plan of PLANS_ON_SALE) {
     const timing = changeTimingOf(tier, plan);
     if (timing === 'now') up.push(plan);
     else if (timing === 'period_end') down.push(plan);

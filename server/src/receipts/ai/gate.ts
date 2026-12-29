@@ -4,7 +4,7 @@ import { hardCapOf, weekCapOf } from '../../usage/caps.js';
 import type { UsagePlan } from '../../usage/kinds.js';
 import { usageMonthOf } from '../../usage/month.js';
 import { usageWeekOf } from '../../usage/week.js';
-import { payerPlanOf } from '../../usage/plan-of.js';
+import { ownLineMeterOf, payerPlanOf } from '../../usage/plan-of.js';
 import { subjectKeyOf } from '../../usage/subject.js';
 import { RECEIPT_AI_CONSENT_VERSION, receiptAiOn, type ReceiptAiState } from './consent.js';
 
@@ -71,12 +71,14 @@ export interface LoadedReceiptAiGate extends ReceiptAiGateContext {
  * books, the client's (ux.md §3.14); the opt-in is the uploader's.
  */
 export async function loadReceiptAiGate(store: ReceiptAiGateStore, input: { organization: Organization; uploaderUserId: string | null }, now: Date, flagOn: boolean): Promise<LoadedReceiptAiGate> {
-  const subjectKey = subjectKeyOf(input.organization);
-  if (!flagOn) return { flagOn, uploader: null, plan: 'none', used: 0, limit: null, weekUsed: 0, weekLimit: null, subjectKey };
+  if (!flagOn) return { flagOn, uploader: null, plan: 'none', used: 0, limit: null, weekUsed: 0, weekLimit: null, subjectKey: subjectKeyOf(input.organization) };
+  // MUT-2630: a business with its own line reads against its own meter and limits.
+  const own = await ownLineMeterOf(store, input.organization, now);
+  const subjectKey = own?.subjectKey ?? subjectKeyOf(input.organization);
   const [uploader, plan, limits, counters, weekUsed] = await Promise.all([
     input.uploaderUserId ? store.users.receiptAiOf(input.uploaderUserId) : null,
-    payerPlanOf(store, input.organization, now),
-    limitsOf(store, now),
+    own ? own.plan : payerPlanOf(store, input.organization, now),
+    own ? own.limits! : limitsOf(store, now),
     store.usage.countersFor(subjectKey, [usageMonthOf(now)]),
     store.usage.weekCountOf(subjectKey, usageWeekOf(now), 'AI_READS'),
   ]);

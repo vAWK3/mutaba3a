@@ -169,7 +169,7 @@ describe('Add client with a trial (after the pilot)', () => {
     expect(within(dialog).getByText('Choose a plan')).toBeInTheDocument();
     expect(posts).toHaveLength(0);
 
-    await user.click(within(plans).getByRole('radio', { name: /Solo/ }));
+    await user.click(within(plans).getByRole('radio', { name: /Pro/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Add' }));
     await within(dialog).findByTestId('desk-trial-given');
     expect(posts[0]).toMatchObject({ trial: { days: 30, plan: 'SOLO' } });

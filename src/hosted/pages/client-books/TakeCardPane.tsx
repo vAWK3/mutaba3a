@@ -99,7 +99,7 @@ export function TakeCardPane({ userId, onBack, defaultCountry = '' }: { userId: 
           {t('hosted.desk.takeCard.plan')}
         </label>
         <Select id={`${FORM_ID}-plan`} {...register('plan')}>
-          {(['solo', 'business', 'firm'] as const).map((plan) => (
+          {(['solo'] as const).map((plan) => (
             <option key={plan} value={plan}>
               {t(`hosted.desk.takeCard.plans.${plan}`)}
             </option>

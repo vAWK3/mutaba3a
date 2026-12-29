@@ -776,6 +776,7 @@ export const BillingAddressSchema = z
 export const BillingPlanSchema = z
   .object({
     plan: z.enum(['solo', 'business', 'firm']),
+    onSale: z.boolean().openapi({ description: 'MUT-2630: false for a closed plan (Business, Firm), listed so an old holder reads it.' }),
     catalog: z.object({ ILS: CatalogPairSchema, USD: CatalogPairSchema }),
     limits: PlanLimitsSchema,
     /**
@@ -1773,6 +1774,8 @@ export const HostedProfileSchema = z
     address: z.object({ line1: z.string(), city: z.string(), postalCode: z.string().nullable(), country: z.string() }).nullable(),
     /** The profile's issuer logo is set (MUT-646, invoicing setup); fetch it with GET /v1/issuer/logo. Additive since 1.146.0. */
     hasLogo: z.boolean(),
+    /** MUT-2706: present where you can open this business's bill on business.brmajiyat.com: you are its owner, your Barmajiyat account is linked and the business has a Barmajiyat organization. Only on GET /v1/me and the sign-in answers. Additive since 1.649.0-mut2706. */
+    barmajiyatBill: z.literal(true).optional(),
     /**
      * MUT-1296 (ADR-457): the business issues its invoices in another system (POS/ERP). Always false off a BUSINESS
      * profile. While true, documents due is empty (no To issue) and clients hide the Issue offers and actions; issuing
@@ -2350,6 +2353,7 @@ export const MeSchema = z
             owned: z.number().int().min(0).openapi({ description: 'The businesses the caller created that the plan counts: never a co-owned one, the personal profile or a Malafat-covered business. Past `cap` when the person already had more (kept, none added).' }),
             cap: z.number().int().min(0).openapi({ description: 'The plan’s business count (PLAN_LIMITS.businesses).' }),
             plan: z.string().openapi({ description: 'The plan whose count it is (starter, solo, business, firm).' }),
+            payPerBusiness: z.literal(true).optional().openapi({ description: 'MUT-2630: at the cap, one more business may be made with `billedSeparately` and bought on its bill page. Additive since 1.653.0.' }),
           })
           .optional()
           .openapi({ description: 'BAR-76: present only where a plan caps the caller’s businesses (Starter; the paid plans with PAID_BUSINESS_CAPS on). Additive since 1.506.0-bar76.' }),
@@ -2421,8 +2425,8 @@ export const MeSchema = z
      * MUT-731 (ADR-284): the person's plan as the portal's first screens need it. `current` is `currentPlan` (GET
      * /v1/billing). `businesses` is set while the person is on Starter and owns more businesses than it keeps active:
      * with `mustChoose` the portal opens the blocking "Choose your active business" dialog before anything else (Basel
-     * Q5: no default; every business is read-only until they pick). `soloTrialOffer`: show the one-time Solo trial step
-     * now (a new account's first web visit; Basel Q7). Absent where billing is off. Additive since 1.145.0-mut731.
+     * Q5: no default; every business is read-only until they pick). `soloTrialOffer`: always false (MUT-2630: there is no
+     * trial). Absent where billing is off. Additive since 1.145.0-mut731.
      */
     plan: z
       .object({
@@ -2569,6 +2573,11 @@ export const CreateProfileRequestSchema = z
      * Additive since 1.145.0-mut731.
      */
     carriedOver: z.boolean().optional(),
+    /**
+     * MUT-2630: a business past the free one, paid for on its own bill page. Honoured where `/v1/me`
+     * `limits.businesses.payPerBusiness` is true; it starts read-only until its line is bought. Additive since 1.653.0.
+     */
+    billedSeparately: z.literal(true).optional(),
     /** MUT-788: a BUSINESS profile's full address. Refused on a PERSONAL profile. */
     address: OrganizationAddressSchema.optional(),
     /** MUT-1296: the business issues its invoices in another system. True only with `type: 'BUSINESS'`. Additive since 1.316.0-mut1296. */
@@ -4432,6 +4441,8 @@ export const CONFLICT_REASONS = [
   'NOTHING_TO_COVER',
   'COVERED_BY_MALAFAT',
   'COVERED_BY_GRANT',
+  // MUT-2630: this person's businesses are each paid for on their own bill page.
+  'BILLED_PER_BUSINESS',
   'NO_BILLING_ACCOUNT',
   'BILLING_ACCOUNT_NEEDS_HELP',
   // MUT-115: this credential is already registered (to anyone).

@@ -3,6 +3,8 @@ import { assertTwoFactor } from '../auth/two-factor-flow.js';
 import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
 import { addressColumnsFor } from '../organization-address.js';
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
+import { billedPerBusiness, keepBusinessesOpen, maySellAnother } from '../billing/per-business.js';
+import type { RegisterBusinessTeam } from '../identity/team-register.js';
 import { randomUUID } from 'node:crypto';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
@@ -65,7 +67,7 @@ const forbiddenResponse = { 403: { description: 'READ_ONLY_PROFILE with details.
  * Malafat or shared (ownedProfileConflict keeps every such door shut). Its
  * type only picks its expense categories; changing it replaces them.
  */
-export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
+export function profileRoutes(store: LedgerStore, options: { registerTeam?: RegisterBusinessTeam | null } = {}): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
   /**
@@ -164,8 +166,11 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const planCount = body.carriedOver ? null : await planBusinessCountOf(store, user.id, now);
       const refusePlan = (used: number, count: PlanBusinessCount) =>
         planLimitError({ limit: 'businesses', plan: count.plan, nextPlan: nextPlanFor(count.plan), canUpgrade: c.get('planCheckout'), used, cap: count.cap });
-      if (planCount && planCount.owned >= planCount.cap) throw refusePlan(planCount.owned, planCount);
-      const cap = planCount ? planCount.storeCap : ownedProfileCap(c);
+      // MUT-2630: past the free one, a business can be made to be bought on its own bill page.
+      const buyer = body.billedSeparately && body.type === 'BUSINESS' && planCount && maySellAnother(planCount) ? await billedPerBusiness(store, user.id) : null;
+      if (planCount && planCount.owned >= planCount.cap && !buyer) throw refusePlan(planCount.owned, planCount);
+      if (buyer) await keepBusinessesOpen(store, user.id, planCount!.cap, c.get('requestId'), now);
+      const cap = planCount ? planCount.storeCap + (buyer ? 1 : 0) : ownedProfileCap(c);
       const result = await store.organizations.createOwned(
         user.id,
         {
@@ -194,6 +199,8 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-787 (ADR-363): a business profile gives its creator the business role (the first time is kept).
       if (body.type === 'BUSINESS') await store.users.markBusiness(user.id, now);
       if (billingDetails) await store.audit.append({ organizationId: result.organization.id, actorType: 'USER', actorId: user.id, action: 'billing_details.confirmed', entityType: 'billing_details', entityId: result.organization.id, metadata: { country: billingDetails.country }, requestId: c.get('requestId') });
+      // The bill page lets in the Team service's owner, so it has the business before the person gets there.
+      if (buyer) await options.registerTeam?.({ organizationId: result.organization.id, uid: buyer.uid, name: result.organization.name });
       // MUT-1406 (ADR-474): setup's business type and, when chosen there, the income-tax track; ignored while CLIENT_IDENTITY is off.
       if (setupAnswer) await answerAtSetup(store, result.organization.id, user.id, setupAnswer, now);
       return c.json(await profileView(result.organization, user, result.membership, c.get('ownerInvites') ? c.get('now')() : null, c.get('businessDetails')), 201);

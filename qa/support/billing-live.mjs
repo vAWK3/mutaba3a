@@ -71,6 +71,8 @@ const PLAN_AMOUNTS = {
   firm: { ils: 24900, usd: 7500 },
 };
 /** The QA sandbox's own product per plan (a plan's `mtb3a_plan` metadata, as billing:plans tags the live ones). */
+/** MUT-2630: `solo`, sold per business, costs eleven months a year. */
+const SOLO_YEAR = { ils: 42900, usd: 13200 };
 export const PLAN_PRODUCT_IDS = { solo: 'mutaba3a_qa_solo', business: 'mutaba3a_qa_business', firm: 'mutaba3a_qa_firm' };
 /** LEGACY (MUT-707 retires it): the single Freelancer product, still bought by the Freelancer-flow specs. */
 const LEGACY_PRODUCT_ID = 'mutaba3a_qa_freelancer';
@@ -79,7 +81,7 @@ export const PRICES = [
   ...Object.entries(PLAN_AMOUNTS).flatMap(([plan, amounts]) =>
     ['ils', 'usd'].flatMap((currency) => [
       { lookup_key: `${plan}_list_monthly_${currency}`, currency, unit_amount: amounts[currency], interval: 'month', product: PLAN_PRODUCT_IDS[plan], plan },
-      { lookup_key: `${plan}_list_yearly_${currency}`, currency, unit_amount: amounts[currency] * 10, interval: 'year', product: PLAN_PRODUCT_IDS[plan], plan },
+      { lookup_key: `${plan}_list_yearly_${currency}`, currency, unit_amount: plan === 'solo' ? SOLO_YEAR[currency] : amounts[currency] * 10, interval: 'year', product: PLAN_PRODUCT_IDS[plan], plan },
     ]),
   ),
   // LEGACY Freelancer list (₪29 / $9, MUT-529, ADR-235): kept until MUT-707 has moved every subscription.

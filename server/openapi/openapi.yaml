@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.657.0-mut2420
+  version: 1.658.0-mut2630
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -202,7 +202,7 @@ info:
 
     Maintenance (MUT-551): while the server's maintenance switch is on, every request carrying `X-App-Platform` answers 503 MAINTENANCE, sign-in included, before the minimum-build check. The portal and API keys are untouched.
 
-    409 CONFLICT responses carry details.reason, one of: VERSION_MISMATCH, CURRENCY_LOCKED, CUSTOMER_MISMATCH, HAS_ACTIVE_PROJECTS, PREVIEW_STALE, INTEGRATION_NOT_CONNECTED, RATE_ALREADY_SET, AGREEMENT_HAS_POSTED_RECEIVABLES, AGREEMENT_CANCELLED, PROJECT_HAS_OUTSTANDING, ALREADY_REVERSED, PROPOSAL_OPEN, PROPOSAL_NOT_OPEN, CATEGORY_NAME_TAKEN, ALREADY_SETTLED, ALREADY_ALLOCATED, REVERSED_BY_MALAFAT, ENTRY_KIND_MISMATCH, RECEIPT_ALREADY_FILED, OUTCOME_ALREADY_RECORDED, OUTCOME_NOT_RECORDED, OUTCOME_HAS_PAYMENTS, ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, COVERED_BY_MALAFAT, COVERED_BY_GRANT, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP, PASSKEY_EXISTS, INSTALLMENT_VOIDED, PAYMENT_NOT_POSTED, ALREADY_INVITED, ACCOUNTANT_LIMIT, ALREADY_HAS_ACCESS, ACCOUNT_EXISTS, HAS_DOCUMENT, NOT_A_FIRM, NOT_A_BUSINESS, BILL_HAS_PAYMENTS, POSTED_BY_BILL, RECEIPT_NOT_READY, STATEMENT_NOT_READY, ALREADY_CONFIRMED, STATEMENT_NOT_CONFIRMED, UNDO_TOO_LATE, NO_ACCOUNTANT, ACCOUNTANT_CHANGED, VERSION_OLD, VERSION_REUSED.
+    409 CONFLICT responses carry details.reason, one of: VERSION_MISMATCH, CURRENCY_LOCKED, CUSTOMER_MISMATCH, HAS_ACTIVE_PROJECTS, PREVIEW_STALE, INTEGRATION_NOT_CONNECTED, RATE_ALREADY_SET, AGREEMENT_HAS_POSTED_RECEIVABLES, AGREEMENT_CANCELLED, PROJECT_HAS_OUTSTANDING, ALREADY_REVERSED, PROPOSAL_OPEN, PROPOSAL_NOT_OPEN, CATEGORY_NAME_TAKEN, ALREADY_SETTLED, ALREADY_ALLOCATED, REVERSED_BY_MALAFAT, ENTRY_KIND_MISMATCH, RECEIPT_ALREADY_FILED, OUTCOME_ALREADY_RECORDED, OUTCOME_NOT_RECORDED, OUTCOME_HAS_PAYMENTS, ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, COVERED_BY_MALAFAT, COVERED_BY_GRANT, BILLED_PER_BUSINESS, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP, PASSKEY_EXISTS, INSTALLMENT_VOIDED, PAYMENT_NOT_POSTED, ALREADY_INVITED, ACCOUNTANT_LIMIT, ALREADY_HAS_ACCESS, ACCOUNT_EXISTS, HAS_DOCUMENT, NOT_A_FIRM, NOT_A_BUSINESS, BILL_HAS_PAYMENTS, POSTED_BY_BILL, RECEIPT_NOT_READY, STATEMENT_NOT_READY, ALREADY_CONFIRMED, STATEMENT_NOT_CONFIRMED, UNDO_TOO_LATE, NO_ACCOUNTANT, ACCOUNTANT_CHANGED, VERSION_OLD, VERSION_REUSED.
 
     422 VALIDATION_FAILED responses raised by business rules carry details.reason, one of: EMPLOYEE_UNKNOWN, DAY_TOO_LONG, PASSWORD_COMMON, AMOUNT_INVALID, VAT_RATE_MISSING, INSTALLMENTS_DO_NOT_SUM, PERCENTS_DO_NOT_SUM, MIXED_INSTALLMENT_BASIS, NO_INSTALLMENTS, TOO_MANY_INSTALLMENTS, NON_POSITIVE_INSTALLMENT, CURRENCY_MISMATCH, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOT_MANUAL, NOT_FIXED, NOT_RECURRING, SUPPLEMENT_EXCEEDS_UNPOSTED, NEW_INSTALLMENT_REQUIRED, NEGATIVE_NEW_INSTALLMENT, BILLING_DAY_INVALID, START_MONTH_INVALID, END_MONTH_INVALID, END_BEFORE_START, DATE_INVALID, TRIGGER_DATE_REQUIRED, ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_EXCEEDS_OUTSTANDING, ALLOCATION_DUPLICATE, RECEIVABLE_NOT_FOUND, RECEIVABLE_NOT_OPEN, RECEIVABLE_CUSTOMER_MISMATCH, PAYMENT_NOT_POSTED, NO_UNALLOCATED_FUNDS, CREDIT_EXCEEDS_OUTSTANDING, REPLACES_NOT_REVERSED, REPLACES_CUSTOMER_MISMATCH, NO_ELIGIBLE_RECEIVABLES, CUSTOMER_NOT_FOUND, CHANGE_EFFECTIVE_INVALID, CHANGE_NOTHING_CHANGED, FINAL_MONTH_INVALID, PREVIEW_TOKEN_REQUIRED, UPLOAD_INCOMPLETE, UPLOAD_MISMATCH, ATTACHMENT_TARGET_REQUIRED, ATTACHMENT_TARGET_AMBIGUOUS, MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, ATTACHMENT_NOT_READY, PROJECT_NOT_FOUND, PROFILE_REQUIRED, PROJECT_CUSTOMER_MISMATCH, CATEGORY_NOT_FOUND, CATEGORY_ARCHIVED, TOO_MANY_RECEIPTS, CUSTOMER_REQUIRED_FOR_OWED, CUSTOMER_REQUIRED, CUSTOMER_NOT_LINKED, CUSTOMER_OR_SKIP_REQUIRED, REASON_RESERVED, EXTERNAL_REFERENCE_NOT_ALLOWED, PAYMENT_HAS_NO_CUSTOMER, COMMISSION_RATE_INVALID, NOT_CONTINGENCY, OUTCOME_DATE_INVALID, COMMISSION_LABEL_REQUIRED, SCHEDULE_REQUIRED, NAME_REQUIRED, GROUP_RANGE_TOO_LONG, GROUP_LIMIT, GROUP_ID_REQUIRED, AMOUNT_REQUIRED, SAME_CURRENCY, COUNTRY_NEEDS_BUSINESS, PASSKEY_NOT_VERIFIED, PERIOD_INVALID, RECEIPT_NUMBER_INVALID, RECEIPT_NUMBER_NOT_ALLOWED, REDUCTION_EXCEEDS_OPEN, USE_CANCEL, REASON_REQUIRED, DRAFT_CONFLICT, DRAFT_REQUIRED, AGREEMENT_TYPE_MISMATCH, PRICING_BASIS_MISMATCH, PAYMENT_NOT_CORRECTABLE, NOTHING_TO_CORRECT, POSTED_INSTALLMENT_CHANGED, SELF_INVITE, INVITE_ADDRESS_REFUSED, VENDOR_REQUIRED, DUE_BEFORE_ISSUE, ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH (schema failures carry the zod issues in details instead).
     A DATE_INVALID on a range check also carries details.bound: past when the date is more than ten years (3660 days) before the organization's today (the floor on every money date, MUT-227), future when it is later than allowed.
@@ -1236,6 +1236,10 @@ components:
             - country
         hasLogo:
           type: boolean
+        barmajiyatBill:
+          type: boolean
+          enum:
+            - true
         issuesInvoicesElsewhere:
           type: boolean
         billTermDays:
@@ -1514,6 +1518,11 @@ components:
             plan:
               type: string
               description: The plan whose count it is (starter, solo, business, firm).
+            payPerBusiness:
+              type: boolean
+              enum:
+                - true
+              description: "MUT-2630: at the cap, one more business may be made with `billedSeparately` and bought on its bill page. Additive since 1.653.0."
           required:
             - owned
             - cap
@@ -29954,6 +29963,10 @@ components:
           minLength: 1
         carriedOver:
           type: boolean
+        billedSeparately:
+          type: boolean
+          enum:
+            - true
         address:
           $ref: "#/components/schemas/OrganizationAddress"
         issuesInvoicesElsewhere:
@@ -35100,6 +35113,9 @@ components:
             - solo
             - business
             - firm
+        onSale:
+          type: boolean
+          description: "MUT-2630: false for a closed plan (Business, Firm), listed so an old holder reads it."
         catalog:
           type: object
           properties:
@@ -35148,6 +35164,7 @@ components:
           $ref: "#/components/schemas/BillingPlanPilotOffer"
       required:
         - plan
+        - onSale
         - catalog
         - limits
     PlanLimits:
@@ -36286,6 +36303,167 @@ components:
           format: date-time
       required:
         - offeredAt
+    BusinessBills:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BusinessBill"
+      required:
+        - items
+    BusinessBill:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        plan:
+          type: string
+          enum:
+            - starter
+            - solo
+            - business
+            - firm
+        readOnly:
+          type: boolean
+        billPage:
+          type: boolean
+          description: Its bill page on business.brmajiyat.com opens.
+        line:
+          type: object
+          properties:
+            interval:
+              type: string
+              enum:
+                - month
+                - year
+            amountMinor:
+              type: integer
+            totalMinor:
+              type: integer
+            currency:
+              type: string
+            renewsOn:
+              type: string
+            endsOn:
+              type: string
+          required:
+            - interval
+            - amountMinor
+            - totalMinor
+            - currency
+        meters:
+          type: array
+          items:
+            type: object
+            properties:
+              meter:
+                type: string
+                enum:
+                  - documents
+                  - receipts
+                  - aiReads
+              used:
+                type: integer
+              limit:
+                type: integer
+                nullable: true
+            required:
+              - meter
+              - used
+              - limit
+        staffLimit:
+          type: integer
+          nullable: true
+        packs:
+          type: array
+          items:
+            $ref: "#/components/schemas/BusinessPack"
+      required:
+        - profileId
+        - name
+        - plan
+        - readOnly
+        - billPage
+        - meters
+        - staffLimit
+        - packs
+    BusinessPack:
+      type: object
+      properties:
+        pack:
+          type: string
+          enum:
+            - documents
+            - receipts
+            - seat
+        quantity:
+          type: integer
+          minimum: 0
+        nextQuantity:
+          type: integer
+          description: Fewer from next month.
+        endsOn:
+          type: string
+          description: "Removed: on until this day."
+        priceMinor:
+          type: integer
+          description: For one, before VAT, by the plan’s interval.
+        currency:
+          type: string
+        interval:
+          type: string
+          enum:
+            - month
+            - year
+        many:
+          type: boolean
+          description: Can be bought more than once.
+      required:
+        - pack
+        - quantity
+        - priceMinor
+        - currency
+        - interval
+        - many
+    BusinessPackPreview:
+      type: object
+      properties:
+        chargedOn:
+          type: string
+        amountMinor:
+          type: integer
+        totalMinor:
+          type: integer
+        currency:
+          type: string
+        next:
+          type: object
+          properties:
+            on:
+              type: string
+            totalMinor:
+              type: integer
+          required:
+            - on
+            - totalMinor
+      required:
+        - chargedOn
+        - amountMinor
+        - totalMinor
+        - currency
+        - next
+    BusinessPackRequest:
+      type: object
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100
+      additionalProperties: false
     PublicPlans:
       type: object
       properties:
@@ -36301,6 +36479,9 @@ components:
                   - solo
                   - business
                   - firm
+              onSale:
+                type: boolean
+                description: "MUT-2630: whether a person can start on this plan today (Starter, and `solo`, sold per business). The others are closed."
               limits:
                 $ref: "#/components/schemas/PlanLimits"
               scheduled:
@@ -36341,6 +36522,7 @@ components:
                 $ref: "#/components/schemas/PublicPlanLaunch"
             required:
               - plan
+              - onSale
               - limits
               - scheduled
               - prices
@@ -95123,7 +95305,7 @@ paths:
       tags:
         - Billing
       summary: Open Stripe Checkout for a plan
-      description: "Creates a subscription Checkout Session on the person's own Stripe customer (the linked one, else one found or made with their id in its metadata) and returns its URL. ILS for Israel, USD elsewhere; a person (no tax ID) in any country open to consumers (every country while billing-countries.json says \"*\"); a business proves it is one. Stripe itself is asked for the customer's subscriptions first (ALREADY_SUBSCRIBED even before the webhook lands), and the customer's other open Checkouts are expired. During the free trial the subscription starts with the rest of it. The subscription reaches the account through the Stripe webhook. Audited `billing.checkout_started` on each profile the person owns. MUT-525: a yearly Checkout by someone who never had a subscription (the mirror and Stripe agree) carries the launch coupon while it runs; a coupon that is gone or can’t be read means full price. `expectedOffer`, the offer the drawer showed: if it no longer applies, 409 OFFER_ENDED and no Checkout. MUT-702 Part B (ADR-288, PLAN_CHECKOUT): `plan` solo, business or firm sells that plan through the provider port (Stripe, sold by Barmajiyat). It needs `address`, whose country must be `country`: it is saved on the customer first, sets the currency and Stripe Tax computes the tax from it (18% VAT on top in Israel); Stripe’s page shows it and can’t change it. The person’s other open profile-plan Checkouts are expired. `trial: true` (Solo only) carries the one-time 14-day Solo trial with a card required, for an account web onboarding offered it to that never used it. MUT-703: a yearly plan Checkout by someone who never had a subscription that took money carries the plans’ launch coupon while it runs; otherwise a monthly one by someone the come-back is open to carries the plans’ come-back coupon. `expectedOffer` and OFFER_ENDED as above. No offer on the Solo trial or on an accountant’s activation. MUT-1138 (PILOT_END on): a tester who subscribes while their own pilot runs, 48 h or more before its end, is not charged until it ends (the subscription’s `trial_end` is the pilot’s end); closer than that, billing starts now."
+      description: "Creates a subscription Checkout Session on the person's own Stripe customer (the linked one, else one found or made with their id in its metadata) and returns its URL. ILS for Israel, USD elsewhere; a person (no tax ID) in any country open to consumers (every country while billing-countries.json says \"*\"); a business proves it is one. Stripe itself is asked for the customer's subscriptions first (ALREADY_SUBSCRIBED even before the webhook lands), and the customer's other open Checkouts are expired. During the free trial the subscription starts with the rest of it. The subscription reaches the account through the Stripe webhook. Audited `billing.checkout_started` on each profile the person owns. MUT-525: a yearly Checkout by someone who never had a subscription (the mirror and Stripe agree) carries the launch coupon while it runs; a coupon that is gone or can’t be read means full price. `expectedOffer`, the offer the drawer showed: if it no longer applies, 409 OFFER_ENDED and no Checkout. MUT-702 Part B (ADR-288, PLAN_CHECKOUT): `plan` solo, business or firm sells that plan through the provider port (Stripe, sold by Barmajiyat). It needs `address`, whose country must be `country`: it is saved on the customer first, sets the currency and Stripe Tax computes the tax from it (18% VAT on top in Israel); Stripe’s page shows it and can’t change it. The person’s other open profile-plan Checkouts are expired. `trial` is always 409 TRIAL_NOT_OFFERED (MUT-2630: there is no trial). MUT-703: a yearly plan Checkout by someone who never had a subscription that took money carries the plans’ launch coupon while it runs; otherwise a monthly one by someone the come-back is open to carries the plans’ come-back coupon. `expectedOffer` and OFFER_ENDED as above. No offer on an accountant’s activation. MUT-1138 (PILOT_END on): a tester who subscribes while their own pilot runs, 48 h or more before its end, is not charged until it ends (the subscription’s `trial_end` is the pilot’s end); closer than that, billing starts now."
       security:
         - session: []
         - deviceSession: []
@@ -96264,20 +96446,234 @@ paths:
     post:
       tags:
         - Billing
-      summary: The one-time Solo trial step was shown
-      description: "MUT-731 (ADR-284, Basel Q7 and 13554 #2): the portal calls this when web onboarding shows the 14-day Solo trial. It is offered once: from here `GET /v1/me` `plan.soloTrialOffer` is false, whatever the person chose. Idempotent (the first date is kept). 404 with STARTER_PLAN off. Additive since 1.145.0-mut731."
+      summary: "Gone: there is no trial to show"
+      description: "MUT-2630: nothing offers a trial. Kept for a portal loaded before the change; always 404."
+      deprecated: true
       security:
         - session: []
         - deviceSession: []
       responses:
         "200":
-          description: Recorded
+          description: Never answered
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/SoloTrialOffer"
         "404":
-          description: "NOT_FOUND: Starter is off on this server"
+          description: "NOT_FOUND: always"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/billing/businesses:
+    get:
+      tags:
+        - Billing
+      summary: Each business’s plan, meters and packs
+      description: "MUT-2630 (wireframe A): one entry for each business the person created. 404 where businesses aren’t billed one by one. Additive since 1.653.0."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The businesses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessBills"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/billing/businesses/{profileId}/packs/{pack}/preview:
+    post:
+      tags:
+        - Billing
+      summary: What switching a pack on charges now
+      description: "MUT-2634: charged in full, whatever the day. `quantity` is how many are on after it (seats only). Additive since 1.653.0."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - documents
+              - receipts
+              - seat
+          required: true
+          name: pack
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessPackRequest"
+      responses:
+        "200":
+          description: The charge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPackPreview"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/billing/businesses/{profileId}/packs/{pack}:
+    put:
+      tags:
+        - Billing
+      summary: Switch a pack on, or change how many seats
+      description: "MUT-2634: more starts now and is charged now in full; fewer applies from next month. Event `pack_added` or `pack_removed`. Additive since 1.653.0."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - documents
+              - receipts
+              - seat
+          required: true
+          name: pack
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessPackRequest"
+      responses:
+        "200":
+          description: The business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessBill"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Billing
+      summary: Remove a pack
+      description: "MUT-2634: it stays until the end of the month; nothing is refunded, on a yearly plan either. Event `pack_removed`. Additive since 1.653.0."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - documents
+              - receipts
+              - seat
+          required: true
+          name: pack
+          in: path
+      responses:
+        "200":
+          description: The business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessBill"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
           content:
             application/json:
               schema:

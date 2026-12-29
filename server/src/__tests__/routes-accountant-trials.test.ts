@@ -1,3 +1,4 @@
+import { newTrialOf, trialPolicyOf } from '../accountants/trials.js';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { trialPilotEndsAtOf } from '../billing/accountant-trial.js';
@@ -282,5 +283,13 @@ describe('GET /v1/billing shows an after-pilot trial (MUT-1352)', () => {
     const billing = await read(await h.app.request('/v1/billing', { headers: client.auth }));
     expect(billing.accountantTrial).toBeNull();
     expect(billing.pilot).toMatchObject({ cohort: 'accountant' });
+  });
+});
+
+describe('MUT-2630: no trial is given any more', () => {
+  const off = { pilotEndsAt: new Date('2027-03-01T00:00:00Z'), cohort: 'c', givingOff: true };
+  it('a set-up with a trial is refused and the desk offers none', () => {
+    expect(trialPolicyOf(off, new Date('2027-01-10T09:00:00Z'))).toBeNull();
+    expect(() => newTrialOf(off, { days: 30 }, 'accountant', new Date('2027-01-10T09:00:00Z'))).toThrow(expect.objectContaining({ code: 'VALIDATION_FAILED' }));
   });
 });

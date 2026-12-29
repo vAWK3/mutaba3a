@@ -21,7 +21,6 @@ features:
       - src/hosted/components/FeaturePromptBanner.tsx
       - src/hosted/components/PasskeySuggestion.tsx
       - src/hosted/shell/PilotMilestones.tsx
-      - src/hosted/shell/TrialWelcomeOpener.tsx
       - src/hosted/data/dailyCheckinQueries.ts
       - src/hosted/data/featurePromptQueries.ts
       - src/hosted/pages/home/CheckinOfferCard.tsx

@@ -1,8 +1,9 @@
+import { businessesWithOwnLine } from './per-business.js';
 import { enforcedBusinessCapsOf } from './plans.js';
 import { limitsOf } from './plan-limits-store.js';
 import type { LimitsTable } from './plan-limits.js';
 import { ownedProfilesOf } from '../personal-profile.js';
-import { personPlanOf } from '../usage/plan-of.js';
+import { ownLineMeterOf, personPlanOf } from '../usage/plan-of.js';
 import { stockLimitOf } from '../usage/caps.js';
 import type { UsagePlan } from '../usage/kinds.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
@@ -36,7 +37,11 @@ export async function creatorOwnerCap(store: OwnerCapStore, userId: string, now:
  */
 export async function profileOwnerCap(store: OwnerCapStore, organization: Pick<Organization, 'id'>, creatorUserId: string, now: Date): Promise<{ cap: number | null; plan: UsagePlan }> {
   const malafat = (await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT'))?.status === 'CONNECTED';
-  if (!malafat) return creatorOwnerCap(store, creatorUserId, now);
+  if (!malafat) {
+    const business = store.billing.paidBusinessCaps ? await store.organizations.getById(organization.id) : null;
+    const own = business ? await ownLineMeterOf(store, business, now) : null;
+    return own ? { cap: ownerCapForPlan(own.plan, true, own.limits!), plan: own.plan } : creatorOwnerCap(store, creatorUserId, now);
+  }
   return { cap: ownerCapForPlan('malafat', store.billing.paidBusinessCaps, await limitsOf(store, now)), plan: 'malafat' };
 }
 
@@ -55,7 +60,7 @@ export async function businessCapFor(
   const plan = await personPlanOf(store, userId, now);
   const cap = stockLimitOf(plan, 'businesses', await limitsOf(store, now));
   if (!(plan && cap !== null && enforcedBusinessCapsOf(store.billing.paidBusinessCaps).has(plan))) return null;
-  return { plan, cap, uncounted: await malafatBusinessesOf(store, userId) };
+  return { plan, cap, uncounted: (await uncountedBusinessesOf(store, userId, now)).size };
 }
 
 /**
@@ -81,11 +86,14 @@ export async function planBusinessCountOf(store: Parameters<typeof businessCapFo
   return { plan: cap.plan, cap: cap.cap, owned: Math.max(0, all.length - uncounted), storeCap: cap.cap + uncounted };
 }
 
-/** MUT-1722: the businesses `userId` created that Malafat covers (a CONNECTED integration); never their personal profile. */
-export async function malafatBusinessesOf(store: Pick<LedgerStore, 'memberships' | 'organizations' | 'integrations'>, userId: string): Promise<number> {
-  const businesses = (await ownedProfilesOf(store, userId)).filter((p) => p.personalOwnerUserId === null);
-  const connected = await Promise.all(businesses.map(async (p) => (await store.integrations.findByOrganizationAndProvider(p.id, 'MALAFAT'))?.status === 'CONNECTED'));
-  return connected.filter(Boolean).length;
+/**
+ * The businesses `userId` created that don't count against their plan: Malafat covers them (MUT-1722, a CONNECTED
+ * integration) or they pay with a line of their own (MUT-2630). Never their personal profile.
+ */
+export async function uncountedBusinessesOf(store: Pick<LedgerStore, 'memberships' | 'organizations' | 'integrations' | 'billing'>, userId: string, now: Date): Promise<Set<string>> {
+  const ids = (await ownedProfilesOf(store, userId)).filter((p) => p.personalOwnerUserId === null).map((p) => p.id);
+  const connected = await Promise.all(ids.map(async (id) => (await store.integrations.findByOrganizationAndProvider(id, 'MALAFAT'))?.status === 'CONNECTED'));
+  return new Set([...ids.filter((_, i) => connected[i]), ...(await businessesWithOwnLine(store, userId, ids, now))]);
 }
 
 /** MUT-1722: the cap a store-side count of owned businesses is checked against (a handover): Malafat's are added back. */

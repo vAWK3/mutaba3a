@@ -79,7 +79,7 @@ describe('MUT-733 paid hard caps and the over-cap gift', () => {
     await seed(h, w.who.userId, 'DOCUMENTS', 50);
     const refused = await issue(h, w);
     expect(refused.status).toBe(409);
-    expect((await read(refused)).error).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'documents', plan: 'solo', used: 50, cap: 50, nextPlan: 'business', gift: 'available' } });
+    expect((await read(refused)).error).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'documents', plan: 'solo', used: 50, cap: 50, nextPlan: null, gift: 'available' } });
     const taken = await takeGift(h, w.who, { meter: 'documents' });
     expect(taken.status).toBe(200);
     expect(await read(taken)).toEqual({ meter: 'documents', until: '2026-11-30T22:00:00.000Z' });

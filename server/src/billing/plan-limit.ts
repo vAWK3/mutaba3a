@@ -1,6 +1,6 @@
 import { ApiError } from '../errors.js';
 import type { UsagePlan } from '../usage/kinds.js';
-import { nextPlanAbove, TIER_OF, type PlanName } from './plans.js';
+import { nextPlanAbove, PLAN_LIMITS, TIER_OF, type PlanName } from './plans.js';
 
 /**
  * MUT-731 (ADR-284) / MUT-736 (ADR-282): the one shape of a plan's refusal, 409 PLAN_LIMIT (never 402: that is the lapse
@@ -40,7 +40,7 @@ const MESSAGES: Readonly<Record<PlanLimitKind, string>> = {
   scans: 'This month’s scans on your plan are used up',
   businesses: 'Your plan includes no more businesses',
   partners: 'Your plan includes no partners',
-  taxAuthority: 'The Tax Authority connection is on Solo and above',
+  taxAuthority: 'The Tax Authority connection is on the Pro plan',
   members: 'Your plan includes no more staff',
   // MUT-981: client books an accountant's messages reach a month (monthly, with used, cap, resetsOn; never a gift).
   accountantMessages: 'This month’s messages on your plan are used up',
@@ -55,7 +55,9 @@ const MESSAGES: Readonly<Record<PlanLimitKind, string>> = {
 };
 
 export function planLimitError(details: PlanLimitDetails): ApiError {
-  return new ApiError('PLAN_LIMIT', MESSAGES[details.limit], { ...details });
+  // MUT-2630: the paid plan is per business, so it never adds one: no upgrade is named for the business count.
+  const next = details.limit === 'businesses' && details.nextPlan && PLAN_LIMITS[details.nextPlan].businesses <= (details.cap ?? 1) ? null : details.nextPlan;
+  return new ApiError('PLAN_LIMIT', MESSAGES[details.limit], { ...details, ...(next === details.nextPlan ? {} : { nextPlan: next }) });
 }
 
 /** The plan a refusal offers: the cheapest plan on sale above the payer's. */

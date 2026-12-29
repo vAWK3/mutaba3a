@@ -1,5 +1,4 @@
 import type { Me, PasskeyPrompt } from '../api/client';
-import { trialWelcomeDue } from './trialPrompt';
 
 /**
  * MUT-370: the Home card "Add a passkey: the more secure way to sign in". The server decides whether it is due (no
@@ -32,12 +31,9 @@ export function passkeyOfferable(me: Me, { supported }: Pick<SuggestionContext, 
   return supported && Boolean(prompt?.due) && !me.user.closure && me.user.ownSignIn !== false && barmajiyatPasskeyKnownNone;
 }
 
-/**
- * Show the card: a passkey is offerable, and MUT-418's first-run trial step has been answered (D4: the trial step
- * comes first; the card then sits under the trial banner).
- */
-export function passkeySuggestionShows(me: Me, { supported, now }: SuggestionContext): boolean {
-  return passkeyOfferable(me, { supported }) && !trialWelcomeDue(me, now);
+/** Show the card: a passkey is offerable. */
+export function passkeySuggestionShows(me: Me, { supported }: SuggestionContext): boolean {
+  return passkeyOfferable(me, { supported });
 }
 
 /**

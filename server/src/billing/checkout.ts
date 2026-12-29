@@ -2,7 +2,7 @@ import type Stripe from 'stripe';
 import countriesFile from './billing-countries.json' with { type: 'json' };
 import { grantIsLive, periodOver, type BillingTier, type Entitlement, type GrantFact } from './entitlement.js';
 import { formatMinor } from './money.js';
-import { FREE_PLAN, listLookupKey, PLAN_NAMES, planOfLookupKey, type PlanName } from './plans.js';
+import { listLookupKey, PLAN_NAMES, planOfLookupKey, type PlanName } from './plans.js';
 import { ARABIC_LOCALE, HEBREW_LOCALE } from '../dates.js';
 
 /**
@@ -85,8 +85,6 @@ export function taxRatesFor(country: string | null, israelVatRateId: string | nu
   return { taxRates: [], automaticTax: true };
 }
 
-/** MUT-731 (Basel Q7): the Solo trial's length; a card up front. */
-export const SOLO_TRIAL_DAYS = 14;
 
 /** The billing address the person gives on the pay path only (never at sign-up, never on Starter). Free text. */
 export interface BillingAddress {
@@ -182,7 +180,8 @@ export type CheckoutRefusal =
   | 'VALIDATION_FAILED'
   | 'ADDRESS_INVALID'
   | 'TRIAL_NOT_OFFERED'
-  | 'PLAN_CHECKOUT_OFF';
+  | 'PLAN_CHECKOUT_OFF'
+  | 'BILLED_PER_BUSINESS';
 
 export interface CheckoutInput {
   userId: string;
@@ -200,8 +199,6 @@ export interface CheckoutInput {
   plan?: PlanName | null;
   /** MUT-702 Part B: saved on the customer before the session, so Stripe's page shows it and can't change it. */
   address?: BillingAddress | null;
-  /** MUT-731 (Basel Q7): the one-time Solo trial (the route checked `soloTrialOpen`). */
-  soloTrial?: boolean;
   /**
    * MUT-702 Part B: Stripe's Israeli VAT rate at the configured percent (ISRAEL_VAT, made by the catalog script). Stripe
    * Tax takes no Israel registration, so an Israeli address is taxed with this rate instead; null: Israel can't be sold yet.
@@ -270,15 +267,6 @@ export function addressRefusalOf(address: BillingAddress): 'ADDRESS_INVALID' | n
   if (!COUNTRY.test(address.country)) return 'ADDRESS_INVALID';
   const lines = [address.line1, address.city, address.postalCode];
   return lines.every((line) => line.trim() !== '' && line.length <= ADDRESS_LINE_MAX) ? null : 'ADDRESS_INVALID';
-}
-
-/**
- * MUT-731 (Basel Q7, ADR-284) and Part B: Checkout may carry the one-time Solo trial only for an account created from
- * SOLO_TRIAL_OFFER_SINCE, on Starter, that web onboarding offered it to and that never used it.
- */
-export function soloTrialOpen(facts: { since: Date | null; starterPlan: boolean; currentPlan: string | null; createdAt: Date; trial: { offeredAt: Date | null; usedAt: Date | null } | null }): boolean {
-  if (!facts.since || !facts.starterPlan || facts.currentPlan !== FREE_PLAN || facts.createdAt < facts.since) return false;
-  return facts.trial !== null && facts.trial.offeredAt !== null && facts.trial.usedAt === null;
 }
 
 /**
@@ -407,12 +395,10 @@ function paramsOf(input: CheckoutInput, currency: BillingCurrency, price: Catalo
   const offer = input.offer ?? null;
   // Only a plan on sale: a caller's wider body (the Accountant Checkout's carries `plan: accountant`) is never one.
   const plan = input.plan && (PLAN_NAMES as readonly string[]).includes(input.plan) ? input.plan : null;
-  const soloTrial = plan === 'solo' && input.soloTrial === true;
-  const trial = soloTrial ? {} : trialCarriedOver(input);
+  const trial = trialCarriedOver(input);
   // MUT-702 Part B: a plan Checkout names its plan and seller; the address was saved on the customer first, so
   // Stripe's page shows it and can't change it (the currency was already chosen from it).
   const planMetadata = plan ? { [CHECKOUT_PLAN_METADATA_KEY]: plan, [SELLER_METADATA_KEY]: SELLER } : null;
-  const trialData = soloTrial ? { trial_period_days: SOLO_TRIAL_DAYS, trial_settings: { end_behavior: { missing_payment_method: 'cancel' as const } } } : {};
   // MUT-750: the legacy Freelancer Checkout keeps Stripe Tax (plan Q2: today's payers stay as they are until MUT-707).
   const israeliVat = plan !== null ? (taxRatesFor(input.country, input.israelVatRateId ?? null)?.taxRates[0] ?? null) : null;
   return {
@@ -421,11 +407,9 @@ function paramsOf(input: CheckoutInput, currency: BillingCurrency, price: Catalo
     client_reference_id: input.userId,
     ...(planMetadata ? { metadata: planMetadata } : {}),
     ...(offer ? { discounts: [{ coupon: offer.couponId }] } : {}),
-    ...(soloTrial ? { payment_method_collection: 'always' as const } : {}),
     subscription_data: {
-      metadata: { mutaba3a_user_id: input.userId, ...(planMetadata ?? {}), ...(soloTrial ? { [TRIAL_METADATA_KEY]: 'solo' } : {}), ...(offer ? { [OFFER_METADATA_KEY]: offer.id } : {}) },
+      metadata: { mutaba3a_user_id: input.userId, ...(planMetadata ?? {}), ...(offer ? { [OFFER_METADATA_KEY]: offer.id } : {}) },
       ...trial,
-      ...trialData,
     },
     customer_update: { address: plan ? 'never' : 'auto', name: 'auto' },
     automatic_tax: { enabled: israeliVat === null },

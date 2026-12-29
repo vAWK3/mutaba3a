@@ -8,7 +8,7 @@ import { useLanguage, useT } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import type { Language } from '../../lib/i18n/types';
 import { pilotCohortOf, trackPilotEvent, trackPortal } from '../analytics/portalAnalytics';
-import { ApiError, apiErrorReason, type BillingOverview, type BillingYearlySwitch, type PauseEndResult, type PlanChangeResult, type YearlySwitchResult } from '../api/client';
+import { ApiError, apiErrorReason, type BillingOverview, type BusinessBill, type BillingYearlySwitch, type PauseEndResult, type PlanChangeResult, type YearlySwitchResult } from '../api/client';
 import {
   assertStripeUrl,
   billingQuery,
@@ -28,7 +28,6 @@ import {
   canKeepOf,
   checkoutRouteOf,
   currencyOfCountry,
-  daysLeft,
   comebackOfferOf,
   eligibleOfferOf,
   planComebackOf,
@@ -52,12 +51,7 @@ import {
 } from '../data/billingView';
 import { countryName, countryOptions } from '../data/countries';
 import { formatInstant, formatLongDay } from '../format/dates';
-import { trialWelcomeApplies } from '../data/trialPrompt';
-import { useAnswerTrialPrompt } from '../data/trialPromptQueries';
 import { ME_KEY, useMe } from '../session/me';
-import { takeTrialWelcomeOffer } from '../session/trialWelcomeOffer';
-import { useMomentRendered } from '../moments/momentGate';
-import { answerMoment } from '../moments/momentLedger';
 import { SUPPORT_EMAIL } from '../terms';
 import { Amount, Banner, BuyerChoice } from './billingParts';
 import { formatMinor, sentence } from './billingText';
@@ -72,6 +66,8 @@ import { AccountantPlanBilling, accountantCheckoutPending, accountantPlanCovers,
 import { activeBusinessesOf, billingStarterOf, planUsageOf, recommendedPlanOf, starterUsageOf } from '../data/planUsage';
 import { PickActiveBusinesses, ReadOnlyBusinesses } from './BusinessChecklist';
 import { PlanMeters } from './PlanMeters';
+import { BusinessBills } from './BusinessBills';
+import { businessBillsQuery } from '../data/businessBillQueries';
 import { ChangeDoneBody, ChangePlanBody, ChangePlanFooter, ScheduledChangeLine } from './ChangePlan';
 import { changeTargetsOf, useChangePlan, useScheduledToast } from '../data/planChangeQueries';
 import { billingProfilesOf, planMoveOf, type PlanMove } from '../data/planMove';
@@ -94,14 +90,9 @@ import { Scene } from './Scene';
  * order (DR1): a chip, where you stand, the one action, then the price and the rules. Subscribe is a second step in
  * the same drawer (DR2, `?step=subscribe`); Stripe's English pages come only after our own explanation (AC4, DR6).
  * Coming back from Checkout or the Customer Portal, it polls until the webhook lands (eng review D4).
- * MUT-418: `?step=welcome` is the first-run "Your 14-day free trial has started" step, with adding a card recommended
- * and skippable; adding one goes to Subscribe, which carries the rest of the trial into Stripe (ADR-170 R-D2).
  */
 
-export type BillingStep = 'subscribe' | 'welcome' | 'switch' | 'cancel' | 'change';
-
-/** ADR-160 D3, MUT-1721: the free trial's length, for the welcome's "has started" wording (the server's TRIAL_DAYS). */
-const TRIAL_LENGTH_DAYS = 30;
+export type BillingStep = 'subscribe' | 'switch' | 'cancel' | 'change';
 
 export interface BillingDrawerProps {
   step: BillingStep | undefined;
@@ -116,7 +107,7 @@ export interface BillingDrawerProps {
   cardUpdated?: boolean;
   /** MUT-1106: the pilot-end mail (or the operator's WhatsApp link) that opened the portal, `?pilot_mail=<stage>`. */
   pilotMail?: string;
-  /** `replace`: the new step takes this one's history entry (the welcome never comes back on Back). */
+  /** `replace`: the new step takes this one's history entry (a finished step never comes back on Back). */
   onStep: (step: 'subscribe' | 'switch' | 'cancel' | 'change' | undefined, replace?: boolean) => void;
   onClose: () => void;
 }
@@ -131,6 +122,9 @@ type Awaiting = 'pause' | 'noPause' | 'cancel' | 'noCancel';
 export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, portalReturned = false, cardUpdated = false, pilotMail, onStep, onClose }: BillingDrawerProps) {
   const t = useT();
   const billing = useQuery(billingQuery);
+  // MUT-2630: where businesses are billed one by one, each has its card and no plan is bought for the person.
+  const bills = useQuery(businessBillsQuery);
+  const perBusiness = !!bills.data;
   const phase = useCheckoutReturn(checkout, billing.data);
   const me = useMe();
   usePortalReturn(portalReturned, billing.data);
@@ -142,8 +136,6 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
   // MUT-1106: a pilot tester's mail or button opens the plan they were granted, not the smallest that fits.
   const pilotPlan = billing.data && billingPilotOf(billing.data) ? pilotTierOf(billing.data) : billing.data && billingPilotEndedOf(billing.data) ? pilotTierOf(billing.data) : null;
   const subscribe = useSubscribeForm(billing.data, wantedPlan ?? pilotPlan ?? undefined, wantedInterval);
-  const welcome = useTrialWelcome(step === 'welcome', billing.data, onStep, onClose);
-  const welcomeTitle = step === 'welcome' && (billing.isPending || welcome.open);
   // MUT-531: the switch to yearly is its own step; once it went through, the status view says so and waits for the
   // webhook to mirror the yearly plan.
   const [switched, setSwitched] = useState<YearlySwitchResult | null>(null);
@@ -190,7 +182,8 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
   );
   // MUT-2607: the plan step on screen: what the URL asks for, unless the person can't use it (every way in ends here).
   const move = billing.data ? planMoveOf(billing.data, me, new Date()) : null;
-  const shownStep = usableStepOf(step, move, billing.data?.subscription != null, !changeFlow.confirm.isIdle);
+  const usable = usableStepOf(step, move, billing.data?.subscription != null, !changeFlow.confirm.isIdle);
+  const shownStep = perBusiness && (usable === 'subscribe' || usable === 'change') ? undefined : usable;
   const subscribing = shownStep === 'subscribe' && billing.data !== undefined;
   const switching = shownStep === 'switch' && billing.data !== undefined;
   const cancelling = shownStep === 'cancel' && billing.data !== undefined;
@@ -202,12 +195,7 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
   const drawers = useAccountDrawers();
   const activeBusinesses = activeBusinessesOf(billing.data);
   const pickable = activeBusinesses ? me.profiles.filter((p) => activeBusinesses.active.includes(p.id) || activeBusinesses.readOnly.includes(p.id)) : [];
-  const onStarter = billing.data?.currentPlan === 'starter' && shownStep === undefined && !picking;
-  // Review: the step is on screen (loading included), so the shell's one offer is spent: closing it while billing
-  // loads never has the shell open it again on this page.
-  useEffect(() => {
-    if (step === 'welcome') takeTrialWelcomeOffer();
-  }, [step]);
+  const onStarter = !perBusiness && billing.data?.currentPlan === 'starter' && shownStep === undefined && !picking;
   const title =
     shownStep === 'subscribe'
       ? t(subscribe.plan ? 'hosted.billing.plans.title' : 'hosted.billing.subscribe.title')
@@ -217,12 +205,10 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
           ? t('hosted.billing.cancel.action')
           : shownStep === 'change'
             ? t('hosted.billing.change.title')
-          : welcomeTitle
-            ? t('hosted.billing.welcome.title')
-            : t('hosted.billing.title');
+          : t('hosted.billing.title');
 
   let body;
-  if (billing.isPending) {
+  if (billing.isPending || bills.isPending) {
     body = (
       <div className="hp-billing" aria-busy="true">
         <div className="hp-billing-skeleton" style={{ inlineSize: '30%' }} />
@@ -231,19 +217,17 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
         <div className="hp-billing-skeleton hp-billing-skeleton-button" />
       </div>
     );
-  } else if (billing.isError) {
+  } else if (billing.isError || bills.isError) {
     body = (
       <div className="hp-billing">
         <Banner tone="error" text={t('hosted.billing.states.loadFailed')} />
         <div>
-          <Button variant="secondary" onClick={() => void billing.refetch()}>
+          <Button variant="secondary" onClick={() => void Promise.all([billing.refetch(), bills.refetch()])}>
             {t('hosted.billing.states.retry')}
           </Button>
         </div>
       </div>
     );
-  } else if (welcome.open) {
-    body = <WelcomeBody welcome={welcome} />;
   } else if (switching) {
     body = <SwitchBody step={switchStep} />;
   } else if (changeDone) {
@@ -279,6 +263,7 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
     body = (
       <StatusView
         billing={billing.data}
+        businesses={bills.data?.items ?? null}
         phase={phase}
         pilotKept={pilotKept}
         cancelled={checkout === 'cancelled'}
@@ -300,12 +285,10 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
   return (
     <Drawer
       title={title}
-      onClose={welcome.open ? welcome.skip : onClose}
+      onClose={onClose}
       closeLabel={t('common.close')}
       footer={
-        welcome.open ? (
-          <WelcomeFooter welcome={welcome} />
-        ) : subscribing ? (
+        subscribing ? (
           <SubscribeFooter form={subscribe} />
         ) : changeDone ? (
           <div className="drawer-footer-right">
@@ -333,7 +316,7 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
  * change already asked for keeps its pane until it answers.
  */
 function usableStepOf(step: BillingStep | undefined, move: PlanMove | null, subscribed: boolean, confirming: boolean): BillingStep | undefined {
-  if (step === undefined || step === 'welcome' || move === null) return step;
+  if (step === undefined || move === null) return step;
   if (move === 'included') return undefined;
   if (step === 'change') return move === 'change' || confirming ? step : move === 'subscribe' ? 'subscribe' : undefined;
   if (step === 'switch' || step === 'cancel') return subscribed ? step : undefined;
@@ -472,6 +455,7 @@ function usePortalReturn(returned: boolean, billing: BillingOverview | undefined
 
 function StatusView({
   billing,
+  businesses,
   phase,
   pilotKept,
   cancelled,
@@ -485,6 +469,8 @@ function StatusView({
   onChangePlan,
 }: {
   billing: BillingOverview;
+  /** MUT-2630: the cards per business, or null where the person's plan is what is billed. */
+  businesses: BusinessBill[] | null;
   phase: Phase;
   /** The confirmed return of a pilot tester's Checkout: the paid moment (MUT-1699). */
   pilotKept: boolean;
@@ -525,6 +511,9 @@ function StatusView({
     trialSeen.current = true;
     void trackPortal('billing_accountant_trial_viewed', { days_left: trialDaysLeft });
   }, [trialDaysLeft]);
+  const perBusiness = businesses !== null;
+  // The person's own standing still shows while something of theirs stands there: a subscription, a pilot, a gift.
+  const personStanding = !perBusiness || businesses.length === 0 || billing.subscription != null || !['starter', 'lapsed', 'none', 'ownedByOthers', 'trialEnded'].includes(view.panel.kind);
   const onStarter = view.panel.kind === 'starter' || (view.panel.kind === 'pilotEnded' && view.panel.onStarter);
   // MUT-705: a paid plan's month (Solo, Business, Firm); Starter and the pilot keep their own bodies below.
   const paidUsage = planUsageOf(billing);
@@ -573,22 +562,22 @@ function StatusView({
             {t('hosted.billing.states.confirming')}
           </h3>
         </div>
-      ) : (
+      ) : personStanding && (
         <PanelStatus panel={view.panel} plan={billing.currentPlan} renewal={renewalPriceOf(billing)} language={language} headlineRef={headline} />
       )}
       {/* MUT-734 (wireframe "sched" A): a scheduled change under the plan, with Undo; or an upgrade waiting for the bank. */}
       {settled && <ScheduledChangeLine billing={billing} />}
 
       {/* MUT-525 DD10c: the offer line in the context, right above Subscribe. */}
-      {settled && !coOwnedNote && view.action === 'subscribe' && !view.openSoon && offer && <OfferTopLine offer={offer} place="drawer" />}
-      {settled && !coOwnedNote && (
+      {settled && !perBusiness && !coOwnedNote && view.action === 'subscribe' && !view.openSoon && offer && <OfferTopLine offer={offer} place="drawer" />}
+      {settled && !coOwnedNote && !(perBusiness && view.action === 'subscribe') && (
         <Action view={view} busy={portal.isPending} failure={failure} onSubscribe={onSubscribe} onPortal={(flow) => portal.mutate({ returnPath: billingReturnPath(pathname), ...(flow ? { flow } : {}) })} />
       )}
 
       {/* MUT-531 (AC2): the switch line under Manage billing, from the 2nd paid invoice of a monthly list price. */}
       {settled && !switched && switchLine && <SwitchLine yearlySwitch={switchLine} language={language} onSwitch={onSwitch} />}
       {/* MUT-734: Change plan, while the server offers a move (none while one is scheduled, paused or past due). */}
-      {settled && changeTargetsOf(billing).length > 0 && (
+      {settled && !perBusiness && changeTargetsOf(billing).length > 0 && (
         <div>
           <Button variant="secondary" onClick={onChangePlan}>
             {t('hosted.billing.change.title')}
@@ -610,19 +599,20 @@ function StatusView({
       {/* MUT-1106 (layout A): the recap card, from the server's own counts. */}
       {(view.panel.kind === 'pilot' || view.panel.kind === 'pilotEnded') && recap && <PilotRecapCard billing={billing} recap={recap} ended={view.panel.kind === 'pilotEnded'} />}
       {view.panel.kind === 'pilot' && pilot && <PilotBilling billing={billing} pilot={pilot} usage={usageLinesOf(billing)} />}
-      {onStarter && starterUsage && (
+      {!perBusiness && onStarter && starterUsage && (
         <StarterBilling usage={starterUsage} activeBusinesses={activeBusinessesOf(billing)} canUpgrade={isSellable(billing)} onChangeActive={onChangeActive} />
       )}
-      {paid && <PlanMeters usage={paid} billing={billing} canUpgrade={isSellable(billing) && planMoveOf(billing, me, new Date()) !== 'included'} />}
-      {paid && paidActive && paidActive.readOnly.length > 0 && (
+      {!perBusiness && paid && <PlanMeters usage={paid} billing={billing} canUpgrade={isSellable(billing) && planMoveOf(billing, me, new Date()) !== 'included'} />}
+      {!perBusiness && paid && paidActive && paidActive.readOnly.length > 0 && (
         <ReadOnlyBusinesses
           names={paidActive.readOnly.map((id) => me.profiles.find((p) => p.id === id)?.name ?? '')}
           planLine={t('hosted.planLimit.includes', { plan: t(`hosted.plan.name.${paid.plan}`), items: tp('hosted.billing.plans.businesses', paidActive.cap) })}
           onChoose={onChangeActive}
         />
       )}
-      {view.action === 'subscribe' && !view.openSoon && phase === null && view.panel.kind !== 'pilot' && !(view.panel.kind === 'pilotEnded' && view.panel.grace) && <PlanLines catalog={billing.catalog} offer={offer} language={language} />}
-      {list.length > 0 && !onStarter && view.panel.kind !== 'pilot' && <ProfilesList profiles={list} />}
+      {!perBusiness && view.action === 'subscribe' && !view.openSoon && phase === null && view.panel.kind !== 'pilot' && !(view.panel.kind === 'pilotEnded' && view.panel.grace) && <PlanLines catalog={billing.catalog} offer={offer} language={language} />}
+      {!perBusiness && list.length > 0 && !onStarter && view.panel.kind !== 'pilot' && <ProfilesList profiles={list} />}
+      {businesses && <BusinessBills items={businesses} />}
       {/* MUT-2420 (wireframe 5): each business's billing address, and the account that pays. */}
       {settled && <BillingAddresses />}
       {/* MUT-1724: the Accountant plan's line while it covers, or its offer to an approved accountant. */}
@@ -1405,94 +1395,6 @@ function SubscribeBody({ billing, title, form, onBack }: { billing: BillingOverv
       )}
       <p className="hp-billing-fine">{t('hosted.billing.subscribe.headsUp')}</p>
       {billing.catalog.ILS === null && billing.catalog.USD === null && <Banner tone="info" text={t('hosted.billing.openSoon')} />}
-    </div>
-  );
-}
-
-/**
- * MUT-418: the first-run step's state. Open only once billing has loaded (the trial end and whether a card can be
- * taken both come from it). Every way out but "Add a card now" is "Not now" (D13); each answer is stored once, on
- * the server, so the step never comes back on any device (D1).
- */
-function useTrialWelcome(active: boolean, billing: BillingOverview | undefined, onStep: BillingDrawerProps['onStep'], onClose: () => void) {
-  const me = useMe();
-  const answer = useAnswerTrialPrompt();
-  // Review: a hand-typed or stale `?step=welcome` with no running trial (or under 48 h of one) shows the status view,
-  // never "Your 14-day free trial has started".
-  const open = active && billing !== undefined && trialWelcomeApplies(me, new Date());
-  const sellable = billing ? isSellable(billing) : false;
-  const endsAt = billing?.trial?.endsAt ?? me.profiles.find((p) => p.isPersonalDefault)?.billing?.until ?? null;
-  const accept = () => {
-    answer.mutate('welcome-accepted');
-    void answerMoment('notice.trial', 'accept');
-    void trackPortal('trial_card_prompt_accepted', { prompt: 'first_run' });
-    onStep('subscribe', true);
-  };
-  const skip = () => {
-    if (active) {
-      answer.mutate('welcome-skipped');
-      void answerMoment('notice.trial', 'later');
-      void trackPortal('trial_card_prompt_skipped', { prompt: 'first_run' });
-    }
-    onClose();
-  };
-  return { open, sellable, endsAt, accept, skip };
-}
-
-type TrialWelcome = ReturnType<typeof useTrialWelcome>;
-
-function WelcomeBody({ welcome }: { welcome: TrialWelcome }) {
-  const t = useT();
-  const { language } = useLanguage();
-  const headline = useRef<HTMLHeadingElement>(null);
-  const shown = useRef(false);
-  // MUT-1226: the first-run step is the arbiter's `notice.trial` moment when it opened it; it counts as shown after 1 s here.
-  useMomentRendered('notice.trial');
-  const tp = useTp();
-  const date = welcome.endsAt ? formatInstant(welcome.endsAt, language) : '';
-  // Review: someone first signing in days into the trial (an approval that waited) reads the days left, not "has started".
-  const left = welcome.endsAt ? daysLeft(welcome.endsAt, new Date()) : TRIAL_LENGTH_DAYS;
-  const heading = left >= TRIAL_LENGTH_DAYS - 1 ? t('hosted.billing.welcome.headline') : tp('hosted.billing.headline.trialDaysLeft', left);
-  useEffect(() => {
-    headline.current?.focus();
-    if (shown.current) return;
-    shown.current = true;
-    void trackPortal('trial_card_prompt_shown', { prompt: 'first_run' });
-  }, []);
-  return (
-    <div className="hp-billing hp-billing-welcome">
-      <div className="hp-billing-status">
-        <Chip tone="butter" label={t('hosted.billing.chip.trial')} />
-        <h3 ref={headline} tabIndex={-1} className="hp-billing-headline">
-          {heading}
-        </h3>
-        {date && <p>{t('hosted.billing.welcome.endsOn', { date })}</p>}
-      </div>
-      {/* AC4: no price pair, no card action, and nothing that pretends otherwise (D5). */}
-      {welcome.sellable ? <p className="hp-billing-welcome-pitch">{t('hosted.billing.welcome.pitch', { date })}</p> : <Banner tone="info" text={t('hosted.billing.openSoon')} />}
-    </div>
-  );
-}
-
-function WelcomeFooter({ welcome }: { welcome: TrialWelcome }) {
-  const t = useT();
-  if (!welcome.sellable) {
-    return (
-      <div className="hp-billing-footer">
-        <Button className="hp-billing-continue" onClick={welcome.skip}>
-          {t('hosted.billing.welcome.continue')}
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <div className="hp-billing-footer">
-      <Button className="hp-billing-continue" onClick={welcome.accept}>
-        {t('hosted.billing.welcome.addCard')}
-      </Button>
-      <Button className="hp-billing-continue" variant="secondary" onClick={welcome.skip}>
-        {t('hosted.billing.welcome.notNow')}
-      </Button>
     </div>
   );
 }

@@ -488,7 +488,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'security-alert': { en: 'New sign-in to your MTB3A account', ar: 'تسجيل دخول جديد إلى حسابك في متابعة' },
   'tax-authority-reconnect': { en: 'Your MTB3A connection to the Tax Authority ends within 6 days', ar: 'ينتهي ربط متابعة بسلطة الضرائب خلال 6 أيام' },
   'form101-decision': { en: 'Studio Haddad: your Form 101 for 2027 was accepted', ar: 'Studio Haddad: نموذج 101 لسنة 2027 قُبل' },
-  'plan-change-scheduled': { en: 'Your MTB3A plan changes to Solo on December 15, 2026', ar: 'يتغيّر برنامج اشتراكك في متابعة إلى «مستقل» يوم 15 كانون الأول 2026' },
+  'plan-change-scheduled': { en: 'Your MTB3A plan changes to Pro on December 15, 2026', ar: 'يتغيّر برنامج اشتراكك في متابعة إلى «احترافي» يوم 15 كانون الأول 2026' },
   'customer-setup': { en: 'Hadi Khatib set up “Café Nour” for you on MTB3A', ar: 'Hadi Khatib أعدّ لك «Café Nour» في متابعة' },
   'customer-setup-cancelled': { en: 'Your MTB3A setup link no longer works', ar: 'رابط إعداد حسابك في متابعة لم يعد يعمل' },
   'period-ready': { en: 'Sader Studio sent September – October 2026', ar: 'Sader Studio أرسل أيلول – تشرين الأول 2026' },
@@ -533,7 +533,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'earlier-setup': { en: 'Continue setting up your MTB3A account', ar: 'أكمل إعداد حسابك في متابعة' },
   // MUT-1852: the welcome carries a feature, so it is an advertisement (s.30A): the label opens its subject, like the product news.
   'earlier-welcome': { en: 'Welcome to MTB3A', ar: 'أهلًا بك في متابعة' },
-  'card-trial-charged': { en: 'Your MTB3A Solo plan has started', ar: 'بدأ اشتراكك في برنامج «مستقل» في متابعة' },
+  'card-trial-charged': { en: 'Your MTB3A Pro plan has started', ar: 'بدأ اشتراكك في برنامج «احترافي» في متابعة' },
   'review-open': { en: '3 to review from MTB3A', ar: '3 للمراجعة من متابعة' },
   'accountant-message': { en: 'A message from Hadi Khatib', ar: 'رسالة من \u2068Hadi Khatib\u2069' },
   'document-inquiry': { en: 'A question from Khoury Accounting about an expense', ar: 'سؤال من \u2068Khoury Accounting\u2069 عن مصروف' },

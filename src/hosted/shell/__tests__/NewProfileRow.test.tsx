@@ -53,7 +53,7 @@ describe('New profile row by plan', () => {
     expect(locationOf(router)).toContain('newProfile=true');
   });
 
-  it('3 of 3: inert, with Change plan beside it that opens Billing’s Change plan on Firm', async () => {
+  it('3 of 3 on a closed plan: inert, and MUT-2630 offers no plan to change to', async () => {
     const { user, router } = open(account(3, 3, 'business'));
     const dialog = await sheetOf(user);
     const row = within(dialog).getByRole('button', { name: /New profile/ });
@@ -61,9 +61,7 @@ describe('New profile row by plan', () => {
     expect(row).toHaveAttribute('aria-disabled', 'true');
     await user.click(row);
     expect(locationOf(router)).not.toContain('newProfile');
-    await user.click(within(dialog).getByTestId('new-profile-change-plan'));
-    expect(locationOf(router)).toContain('step=change');
-    expect(locationOf(router)).toContain('billingPlan=firm');
+    expect(within(dialog).queryByTestId('new-profile-change-plan')).not.toBeInTheDocument();
   });
 
   it('past the count (kept from before): still inert, the count as it is', async () => {
@@ -89,9 +87,9 @@ describe('New profile row by plan', () => {
 
   it('Arabic: the count and Change plan in Arabic', async () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
-    const { user } = open(account(3, 3, 'business', 'ar'));
+    const { user } = open(account(1, 1, 'starter', 'ar'));
     const dialog = await sheetOf(user);
-    expect(dialog).toHaveTextContent('المصالح: 3 من 3');
+    expect(dialog).toHaveTextContent('المصالح: 1 من 1');
     expect(within(dialog).getByTestId('new-profile-change-plan')).toHaveTextContent('تغيير برنامج الاشتراك');
   });
 

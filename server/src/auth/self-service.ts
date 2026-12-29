@@ -58,15 +58,14 @@ export interface SignupAccountOutcome {
 }
 
 /**
- * The account a redeemed SIGNUP link opens (MUT-366 D1, MUT-367). A BUSINESS domain opens at once and its trial
- * starts now. Anything else (webmail, relay, a young or unverifiable domain, or a link issued before the screen
- * existed, D19) waits for the operator as PENDING_REVIEW with no trial: approval starts it. MUT-1721 (ADR-512, B8): the
- * trial starts with Starter on too, and Starter takes over when it ends (billing/entitlement.ts), so the outcome no
- * longer depends on the plan switch. MUT-737 (ADR-289): with `openSignup` no branch waits for review.
+ * The account a redeemed SIGNUP link opens (MUT-366 D1, MUT-367). A BUSINESS domain opens at once; its trial
+ * starts now only where there is no free plan to start on (MUT-2630, Basel: no trial). Anything else (webmail, relay, a
+ * young or unverifiable domain, or a link issued before the screen existed, D19) waits for the operator as
+ * PENDING_REVIEW: approval opens it, on the same rule. MUT-737 (ADR-289): with `openSignup` no branch waits for review.
  */
-export function signupAccountOutcome(link: SignupLinkRecord, at: Date, options: { openSignup?: boolean } = {}): SignupAccountOutcome {
+export function signupAccountOutcome(link: SignupLinkRecord, at: Date, options: { openSignup?: boolean; starterPlan?: boolean } = {}): SignupAccountOutcome {
   // MUT-737 (ADR-289): with OPEN_SIGNUP every address the screen let through opens at once; the class is a signal only.
-  if (link.domainClass === 'BUSINESS' || options.openSignup) return { status: 'ACTIVE', trialStartsAt: at, review: null };
+  if (link.domainClass === 'BUSINESS' || options.openSignup) return { status: 'ACTIVE', trialStartsAt: options.starterPlan ? null : at, review: null };
   const domain = domainOf(link.email);
   const review = link.domainClass
     ? { domain, classification: link.domainClass, reasons: [...link.domainReasons] }

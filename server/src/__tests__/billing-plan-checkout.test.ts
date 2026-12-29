@@ -66,9 +66,9 @@ describe('GET /v1/billing plans (MUT-702 Part B)', () => {
     const u = await person(h);
     const billing = await read(await u.get());
     expect(billing.plans).toEqual([
-      { plan: 'solo', catalog: { ILS: { month: 3900, year: 39000 }, USD: { month: 1200, year: 12000 } }, limits: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, aiReadsPerWeek: 100, accountantMessagesPerMonth: 300, emailReceiptsPerMonth: 50, documentSmsPerMonth: 0, members: 0, employees: 1_000_000, savedItemsMax: 500, budgetLinesMax: 100, budgetYears: 2 }, launch: null, comeback: null },
-      { plan: 'business', catalog: { ILS: { month: 8900, year: 89000 }, USD: { month: 2700, year: 27000 } }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, aiReadsPerWeek: 500, accountantMessagesPerMonth: 1000, emailReceiptsPerMonth: 200, documentSmsPerMonth: 50, members: 2, employees: 1_000_000, savedItemsMax: 500, budgetLinesMax: 1000000, budgetYears: 2 }, launch: null, comeback: null },
-      { plan: 'firm', catalog: { ILS: { month: 24900, year: 249000 }, USD: { month: 7500, year: 75000 } }, limits: { businesses: 6, partners: 3, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, aiReadsPerWeek: 2000, accountantMessagesPerMonth: 3000, emailReceiptsPerMonth: 1000, documentSmsPerMonth: 200, members: 5, employees: 1_000_000, savedItemsMax: 500, budgetLinesMax: 1000000, budgetYears: 2 }, launch: null, comeback: null },
+      { plan: 'solo', onSale: true, catalog: { ILS: { month: 3900, year: 39000 }, USD: { month: 1200, year: 12000 } }, limits: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, aiReadsPerWeek: 100, accountantMessagesPerMonth: 300, emailReceiptsPerMonth: 50, documentSmsPerMonth: 0, members: 0, employees: 1_000_000, savedItemsMax: 500, budgetLinesMax: 100, budgetYears: 2 }, launch: null, comeback: null },
+      { plan: 'business', onSale: false, catalog: { ILS: { month: 8900, year: 89000 }, USD: { month: 2700, year: 27000 } }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, aiReadsPerWeek: 500, accountantMessagesPerMonth: 1000, emailReceiptsPerMonth: 200, documentSmsPerMonth: 50, members: 2, employees: 1_000_000, savedItemsMax: 500, budgetLinesMax: 1000000, budgetYears: 2 }, launch: null, comeback: null },
+      { plan: 'firm', onSale: false, catalog: { ILS: { month: 24900, year: 249000 }, USD: { month: 7500, year: 75000 } }, limits: { businesses: 6, partners: 3, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, aiReadsPerWeek: 2000, accountantMessagesPerMonth: 3000, emailReceiptsPerMonth: 1000, documentSmsPerMonth: 200, members: 5, employees: 1_000_000, savedItemsMax: 500, budgetLinesMax: 1000000, budgetYears: 2 }, launch: null, comeback: null },
     ]);
     expect(billing.billingAddress).toBeNull();
     expect(billing.currentPlan).toBe('starter');
@@ -177,40 +177,15 @@ describe('POST /v1/billing/checkout-session for a plan (MUT-702 Part B)', () => 
   });
 });
 
-describe('the one-time Solo trial at Checkout (MUT-702 Part B, MUT-731 Q7)', () => {
-  const SINCE = new Date('2026-11-01T00:00:00Z');
-
-  it('once offered on the web, Try Solo opens a 14-day trial with a card required', async () => {
-    const h = harness({ soloTrialOfferSince: SINCE });
+describe('there is no trial at Checkout (MUT-2630)', () => {
+  it('`trial: true` is always refused 409 TRIAL_NOT_OFFERED, and no Checkout is made', async () => {
+    const h = harness();
     const u = await person(h);
-    await u.post('/v1/billing/solo-trial/offered', {});
-    const res = await u.post(CHECKOUT, body({ trial: true }));
-    expect(res.status).toBe(200);
-    const session = h.checkout.checkoutSessions.at(-1)!;
-    expect(session.payment_method_collection).toBe('always');
-    expect(session.subscription_data).toMatchObject({ trial_period_days: 14, metadata: { mutaba3a_trial: 'solo' } });
-  });
-
-  it('is refused 409 TRIAL_NOT_OFFERED before it was offered, for another plan, or with the switch unset', async () => {
-    const offered = harness({ soloTrialOfferSince: SINCE });
-    const u = await person(offered);
-    const before = await u.post(CHECKOUT, body({ trial: true }));
-    expect(before.status).toBe(409);
-    expect((await read(before)).error.details).toMatchObject({ reason: 'TRIAL_NOT_OFFERED' });
-    await u.post('/v1/billing/solo-trial/offered', {});
-    const business = await u.post(CHECKOUT, body({ plan: 'business', trial: true }));
-    expect(business.status).toBe(409);
-    const off = harness();
-    const v = await person(off);
-    expect((await v.post(CHECKOUT, body({ trial: true }))).status).toBe(409);
-    expect(offered.checkout.checkoutSessions).toHaveLength(0);
-  });
-
-  it('is refused once used', async () => {
-    const h = harness({ soloTrialOfferSince: SINCE });
-    const u = await person(h);
-    await u.post('/v1/billing/solo-trial/offered', {});
-    await h.store.billing.markPaidTrialUsed(u.userId, NOW);
-    expect((await u.post(CHECKOUT, body({ trial: true }))).status).toBe(409);
+    for (const plan of ['solo', 'business']) {
+      const res = await u.post(CHECKOUT, body({ plan, trial: true }));
+      expect(res.status).toBe(409);
+      expect((await read(res)).error.details).toMatchObject({ reason: 'TRIAL_NOT_OFFERED' });
+    }
+    expect(h.checkout.checkoutSessions).toHaveLength(0);
   });
 });

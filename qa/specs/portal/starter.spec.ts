@@ -2,7 +2,7 @@ import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A, OFFICE_B, office, type StubProfile } from '../../support/portal';
 import { FakeApi } from '../../support/portalApi';
-import { openYou, youRow } from '../../support/you';
+import { openYou } from '../../support/you';
 
 /**
  * MUT-731 (ADR-284): the free Starter plan «البداية» in the portal, on the FakeApi (`starter` seed: the server's
@@ -15,7 +15,6 @@ const CARRIED = '55555555-5555-4555-8555-555555555555';
 async function openBilling(page: import('@playwright/test').Page, language: 'en' | 'ar' = 'en') {
   const name = language === 'ar' ? 'الاشتراك' : 'Billing';
   await openYou(page, 'plan');
-  await youRow(page, name).click();
   return page.getByRole('dialog', { name });
 }
 
@@ -30,9 +29,9 @@ test('On Starter, Billing is a normal state with this month’s documents and sc
     await expect(drawer.getByText(/^Resets on /)).toBeVisible();
     await expect(drawer.getByText('1 business and your personal profile')).toBeVisible();
     await expect(drawer.getByText('3 documents and 12 scans a month')).toBeVisible();
-    await expect(drawer.getByText('Tax Authority connection: Solo and above')).toBeVisible();
+    await expect(drawer.getByText('Tax Authority connection: Pro')).toBeVisible();
     await expect(page.getByRole('button', { name: 'See plans' })).toBeVisible();
-    await expect(drawer.getByRole('button', { name: 'Upgrade to Solo' })).toHaveCount(0);
+    await expect(drawer.getByRole('button', { name: 'Upgrade to Pro' })).toHaveCount(0);
   });
 
   await step('With 2 of 3 documents and 11 of 12 scans, open Billing again', async () => {
@@ -41,7 +40,7 @@ test('On Starter, Billing is a normal state with this month’s documents and sc
     const drawer = await openBilling(page);
     await expect(drawer.getByText('1 document left this month')).toBeVisible();
     await expect(drawer.getByText('1 scan left this month')).toBeVisible();
-    await expect(drawer.getByRole('button', { name: 'Upgrade to Solo' })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Upgrade to Pro' })).toBeVisible();
   });
 
   await step('Open Billing in Arabic', async () => {
@@ -54,7 +53,7 @@ test('On Starter, Billing is a normal state with this month’s documents and sc
   });
 });
 
-test('At 3 of 3 the Issue drawer opens refused with the reset day and Upgrade to Solo; a 4th document is refused by the server too', { tag: '@portal.starter.starter-invoice-cap' }, async ({ page, step }) => {
+test('At 3 of 3 the Issue drawer opens refused with the reset day and Upgrade to Pro; a 4th document is refused by the server too', { tag: '@portal.starter.starter-invoice-cap' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], clients: 1, invoicing: 'ready', starter: { documents: 2 } });
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
 
@@ -70,8 +69,6 @@ test('At 3 of 3 the Issue drawer opens refused with the reset day and Upgrade to
     await drawer.getByLabel('Description').fill('Sprint 3');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1000');
     await page.getByTestId('issue-submit').click();
-    // the price list offers to keep a typed line before it shows the document
-    await page.getByRole('button', { name: 'Not now' }).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice 1');
   });
 
@@ -82,7 +79,7 @@ test('At 3 of 3 the Issue drawer opens refused with the reset day and Upgrade to
     await expect(notice.getByText("You've issued Starter's 3 documents this month")).toBeVisible();
     await expect(notice.getByText(/^You can issue more on /)).toBeVisible();
     await expect(page.getByTestId('issue-submit')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Upgrade to Solo' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Upgrade to Pro' })).toBeVisible();
   });
 });
 
@@ -95,7 +92,7 @@ test('At 12 of 12 a scan is refused before the upload, with Add the expense by h
     const notice = page.getByTestId('plan-limit-notice');
     await expect(notice.getByText("You've used Starter's 12 scans this month")).toBeVisible();
     await expect(notice.getByText(/^You can scan again on /)).toBeVisible();
-    await expect(notice.getByRole('button', { name: 'Upgrade to Solo' })).toBeVisible();
+    await expect(notice.getByRole('button', { name: 'Upgrade to Pro' })).toBeVisible();
     expect(api.calls('POST', /^\/v1\/receipts\/uploads$/)).toHaveLength(0);
   });
 
@@ -105,14 +102,14 @@ test('At 12 of 12 a scan is refused before the upload, with Add the expense by h
   });
 });
 
-test('On Starter a second business is refused in New profile with Upgrade to Solo', { tag: '@portal.starter.starter-second-business' }, async ({ page, step }) => {
+test('On Starter a second business is refused in New profile with Upgrade to Pro', { tag: '@portal.starter.starter-second-business' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: {} });
 
   await step('As a Starter person with one business, open New profile', async () => {
     await api.open(page, `/p/${OFFICE_A}?newProfile=true`);
     const drawer = page.getByRole('dialog', { name: 'New profile' });
     await expect(drawer.getByTestId('plan-limit-notice').getByText('Starter includes one business')).toBeVisible();
-    await expect(drawer.getByRole('button', { name: 'Upgrade to Solo' })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Upgrade to Pro' })).toBeVisible();
   });
 });
 
@@ -179,7 +176,7 @@ test('Home’s 80% line, the 90% nudge that can be hidden, and the limit line th
     await api.open(page, `/p/${OFFICE_A}`);
     const nudge = page.getByTestId('usage-nudge');
     await expect(nudge.getByText('1 scan left this month')).toBeVisible();
-    await expect(nudge.getByRole('button', { name: 'Upgrade to Solo' })).toBeVisible();
+    await expect(nudge.getByRole('button', { name: 'Upgrade to Pro' })).toBeVisible();
     await nudge.getByRole('button', { name: 'Hide' }).click();
     await expect(nudge).toHaveCount(0);
   });
@@ -189,7 +186,40 @@ test('Home’s 80% line, the 90% nudge that can be hidden, and the limit line th
     await api.open(page, `/p/${OFFICE_A}`);
     const line = page.getByTestId('usage-at_cap');
     await expect(line).toContainText(/No documents left this month · Resets on/);
-    await expect(line.getByRole('button', { name: 'Upgrade to Solo' })).toBeVisible();
+    await expect(line.getByRole('button', { name: 'Upgrade to Pro' })).toBeVisible();
     await expect(line.getByRole('button', { name: 'Hide' })).toHaveCount(0);
+  });
+});
+
+test('Billed per business, Billing has a card per business and a pack is charged only after its amount is confirmed', { tag: '@portal.starter.per-business-bill' }, async ({ page, step }) => {
+  const studio = {
+    profileId: OFFICE_A,
+    name: 'Nour Studio',
+    plan: 'solo' as const,
+    readOnly: false,
+    billPage: true,
+    line: { interval: 'month' as const, amountMinor: 3900, totalMinor: 4602, currency: 'ILS' as const, renewsOn: '2027-02-01' },
+    meters: [{ meter: 'documents' as const, used: 42, limit: 100 }],
+    staffLimit: 3,
+    packs: [{ pack: 'documents' as const, quantity: 0, priceMinor: 1900, currency: 'ILS' as const, interval: 'month' as const, many: false }],
+  };
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { businessBills: [studio] } });
+
+  await step('Open You › Account › Billing: Nour Studio has its own card, with no plan sold to the person', async () => {
+    await api.open(page, `/p/${OFFICE_A}`);
+    const drawer = await openBilling(page);
+    const card = drawer.getByRole('region', { name: 'Nour Studio' });
+    await expect(card.getByText(/Renews on/)).toBeVisible();
+    await expect(card.getByText('Staff: up to 3')).toBeVisible();
+    await expect(card.getByRole('link', { name: 'Change plan' })).toHaveAttribute('href', new RegExp(`business=${OFFICE_A}&section=subscription`));
+    await expect(drawer.getByRole('button', { name: /Subscribe|See plans/ })).toHaveCount(0);
+  });
+
+  await step('Switch on the documents pack: the charge is shown first, and confirming it turns the pack on', async () => {
+    const card = page.getByRole('dialog', { name: 'Billing' }).getByRole('region', { name: 'Nour Studio' });
+    await card.getByRole('switch').click();
+    await expect(card.getByText(/^Charged now: .*22\.42\./)).toBeVisible();
+    await card.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(card.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
   });
 });

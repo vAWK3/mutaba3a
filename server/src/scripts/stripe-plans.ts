@@ -38,9 +38,9 @@ export interface PlanSpecRow {
 }
 
 const yearOf = (month: number) => month * 10;
-/** Basel, 2026-11-22 (₪39 / ₪89 / ₪249) and 2026-11-26 Q6 ($12 / $27 / $75); a year costs ten months. */
+/** Basel, 2026-11-22 (₪39 / ₪89 / ₪249) and 2026-11-26 Q6 ($12 / $27 / $75); a year costs ten months, `solo` eleven (MUT-2630, 2026-12-25: ₪429 / $132). */
 export const PLAN_SPEC: readonly PlanSpecRow[] = [
-  { plan: 'solo', name: 'MTB3A Solo · متابعة مستقل', prices: { ILS: { month: 3900, year: yearOf(3900) }, USD: { month: 1200, year: yearOf(1200) } } },
+  { plan: 'solo', name: 'MTB3A Solo · متابعة مستقل', prices: { ILS: { month: 3900, year: 42900 }, USD: { month: 1200, year: 13200 } } },
   { plan: 'business', name: 'MTB3A Business · متابعة تجاري', prices: { ILS: { month: 8900, year: yearOf(8900) }, USD: { month: 2700, year: yearOf(2700) } } },
   { plan: 'firm', name: 'MTB3A Firm · متابعة مؤسسة', prices: { ILS: { month: 24900, year: yearOf(24900) }, USD: { month: 7500, year: yearOf(7500) } } },
 ];

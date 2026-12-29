@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shouldAsk, type ConsentRuleEntry } from '../../server/src/consent/rules';
 import type { Page, Request, Route } from '@playwright/test';
-import type { Verdict } from '../../src/hosted/api/client';
+import type { BusinessBill, Verdict } from '../../src/hosted/api/client';
 import { QA_TERMS_VERSION, QA_USER_ID, customer, meBody, openSignedInPortal, type StubProfile } from './portal';
 import { FakeBills, type StubBill } from './billsApi';
 import { entriesFromLedger, fullIncome, type IncomeEntrySeed } from './incomeListApi';
@@ -1214,6 +1214,8 @@ export interface StarterSeed {
   businesses?: { active: string[]; readOnly: string[] };
   /** Whether a paid plan can be bought here (Upgrade to Solo shows). Default true. */
   sellable?: boolean;
+  /** MUT-2630: billed per business. GET /v1/billing/businesses answers these cards, and /v1/me says `payPerBusiness`. */
+  businessBills?: BusinessBill[];
   /**
    * MUT-702 Part B: Solo, Business and Firm on sale (PLAN_CHECKOUT on): GET /v1/billing lists them, with this saved
    * billing address for the prefill, and Checkout answers a Stripe URL. Absent: none on sale (the Freelancer step).
@@ -1252,21 +1254,20 @@ const PAID_CAPS = {
   business: { documents: 250, scans: 500, businesses: 3 },
   firm: { documents: 1000, scans: 2000, businesses: 6 },
 } as const;
-const NEXT_PLAN = { solo: 'business', business: 'firm', firm: null } as const;
 /** The billing period's end the fake subscription renews on: 20 days from now. */
 const PAID_PERIOD_END = () => new Date(Date.now() + 20 * 24 * 60 * 60 * 1000).toISOString();
 
 /** MUT-702 Part B: the catalog script's prices (minor units, before tax) and each plan's limits. */
 const QA_PLANS = [
-  { plan: 'solo', catalog: { ILS: { month: 3900, year: 39000 }, USD: { month: 1200, year: 12000 } }, limits: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100 } },
-  { plan: 'business', catalog: { ILS: { month: 8900, year: 89000 }, USD: { month: 2700, year: 27000 } }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500 } },
-  { plan: 'firm', catalog: { ILS: { month: 24900, year: 249000 }, USD: { month: 7500, year: 75000 } }, limits: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000 } },
+  { plan: 'solo', onSale: true, catalog: { ILS: { month: 3900, year: 42900 }, USD: { month: 1200, year: 13200 } }, limits: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100 } },
+  { plan: 'business', onSale: false, catalog: { ILS: { month: 8900, year: 89000 }, USD: { month: 2700, year: 27000 } }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500 } },
+  { plan: 'firm', onSale: false, catalog: { ILS: { month: 24900, year: 249000 }, USD: { month: 7500, year: 75000 } }, limits: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000 } },
 ];
 
 /** MUT-703: GET /v1/billing `offer` and `plans[].launch` for the plans' launch, half the yearly list in the first year. */
 const QA_LAUNCH_ID = 'launch-plans-2026';
 const QA_PLANS_LAUNCH = QA_PLANS.map((p) => ({ ...p, launch: { id: QA_LAUNCH_ID, firstYear: { ILS: p.catalog.ILS.year / 2, USD: p.catalog.USD.year / 2 } } }));
-const QA_LAUNCH_OFFER = { id: QA_LAUNCH_ID, percentOff: 50, endsAt: '2027-02-21T22:59:00.000Z', interval: 'year', eligible: true, firstYear: { ILS: 19500, USD: 6000 } };
+const QA_LAUNCH_OFFER = { id: QA_LAUNCH_ID, percentOff: 50, endsAt: '2027-02-21T22:59:00.000Z', interval: 'year', eligible: true, firstYear: { ILS: 21450, USD: 6600 } };
 
 const STARTER_CAPS = { documents: 3, scans: 12 } as const;
 /** MUT-750 slice A: `billing-countries.json` `vatRates.IL`, as GET /v1/billing `vatRate` sends it. */
@@ -1946,7 +1947,7 @@ export class FakeApi {
       ...(this.starter ? { plan: this.starterPlan() } : {}),
       ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1, ...(this.paid.businessCaps ? { businesses: { owned: this.ownedBusinesses().length, cap: PAID_CAPS[this.paid.plan].businesses, plan: this.paid.plan } } : {}) } } : {}),
       // MUT-731: the server publishes Starter's one business plus the personal profile as the owned-profile cap (me.ts).
-      ...(this.starter && !this.starter.cancelled ? { limits: { ...body.limits, maxOwnedProfiles: Math.min(body.limits.maxOwnedProfiles, 2) } } : {}),
+      ...(this.starter && !this.starter.cancelled ? { limits: { ...body.limits, maxOwnedProfiles: Math.min(body.limits.maxOwnedProfiles, 2), ...(this.starter.businessBills ? { businesses: { owned: this.ownedBusinesses().length, cap: 1, plan: 'starter', payPerBusiness: true } } : {}) } } : {}),
       profiles: body.profiles.map((p) => {
         const state = this.profiles.find((s) => s.stub.id === p.id);
         const base = state ? { ...p, defaultCurrency: state.defaultCurrency, version: state.version, ...(this.oneIdentity && this.addresses.has(p.id) ? { address: this.addresses.get(p.id) } : {}) } : p;
@@ -2171,7 +2172,7 @@ export class FakeApi {
   }
 
   /** MUT-731: GET /v1/billing, Continue free and the active business, for a Starter person. */
-  private starterAnswer(e: Logged, id?: string, sub?: string) {
+  private starterAnswer(e: Logged, id?: string) {
     const s = this.starter!;
     if (e.method === 'GET' && !id) {
       const meters = (['documents', 'scans'] as const).map((meter) => ({ meter, used: s[meter], limit: STARTER_CAPS[meter], level: starterLevel(s[meter], STARTER_CAPS[meter]) }));
@@ -2202,7 +2203,6 @@ export class FakeApi {
       s.businesses = { active: [chosen], readOnly: all.filter((x) => x !== chosen) };
       return json({ cap: 1, active: s.businesses.active, readOnly: s.businesses.readOnly, mustChoose: false });
     }
-    if (e.method === 'POST' && id === 'solo-trial' && sub === 'offered') return json({ offeredAt: new Date().toISOString() });
     return null;
   }
 
@@ -2342,7 +2342,8 @@ export class FakeApi {
   private paidRefusal(e: Logged, resource?: string, id?: string) {
     const p = this.paid!;
     const caps = PAID_CAPS[p.plan];
-    const next = NEXT_PLAN[p.plan];
+    // MUT-2630: one plan is sold, so a paid plan's refusal names no next one.
+    const next = null;
     const limit = (kind: 'documents' | 'scans' | 'businesses') => {
       const monthly = kind !== 'businesses';
       const gift = monthly && !p.gift?.used && !p.gift?.running && p.plan !== 'firm' ? { gift: 'available' } : {};
@@ -2692,8 +2693,22 @@ export class FakeApi {
     if (resource === 'me' && id === 'closure' && method === 'POST') return this.closeAnswer(e.body as { password?: string } | null);
     // Unseeded, the real API's shape with Stripe off: no subscription, no trial, nothing sellable. (Falling through
     // answered something without `subscription`, which Billing reads as a plan and crashed on, MUT-532.)
+    if (resource === 'billing' && this.starter?.businessBills && id === 'businesses') {
+      const [, , , , profileId, , pack, action] = e.path.split('?')[0]!.split('/');
+      const bill = this.starter.businessBills.find((b) => b.profileId === profileId);
+      if (!profileId) return json({ items: this.starter.businessBills });
+      const offered = bill?.packs.find((p) => p.pack === pack);
+      if (bill && offered && action === 'preview') {
+        const totalMinor = Math.round(offered.priceMinor * 1.18);
+        return json({ chargedOn: '2027-01-15', amountMinor: offered.priceMinor, totalMinor, currency: offered.currency, next: { on: bill.line!.renewsOn, totalMinor: bill.line!.totalMinor! + totalMinor } });
+      }
+      if (bill && offered) {
+        offered.quantity = e.method === 'DELETE' ? 0 : (e.body as { quantity: number }).quantity;
+        return json(bill);
+      }
+    }
     if (resource === 'billing' && this.starter) {
-      const answered = this.starterAnswer(e, id, sub);
+      const answered = this.starterAnswer(e, id);
       if (answered) return answered;
     }
     if (resource === 'billing' && this.paid) {

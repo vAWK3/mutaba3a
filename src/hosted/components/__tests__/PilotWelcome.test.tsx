@@ -5,7 +5,6 @@ import type { BillingEntitlement, BillingOverview } from '../../api/client';
 import type { BillingPilot } from '../../data/pilot';
 import { mayBeOnPilot, pilotWelcomeDue } from '../../data/pilot';
 import { resetPilotWelcomeOffer } from '../../session/pilotWelcomeOffer';
-import { resetTrialWelcomeOffer } from '../../session/trialWelcomeOffer';
 
 /**
  * MUT-755 (plan T4, design review 3B): the pilot Welcome through the real portal (shell opener, account drawers, query
@@ -43,7 +42,6 @@ function portal(path: string, opts: { pilot?: BillingPilot | null; entitlement?:
 
 beforeEach(() => {
   resetPilotWelcomeOffer();
-  resetTrialWelcomeOffer();
 });
 
 describe('the pilot Welcome (MUT-755)', () => {

@@ -7,7 +7,6 @@
 import { test, expect } from '../../support/qa';
 import {
   advanceClock,
-  ageMomentLedger,
   createOfferCoupon,
   customerOnClock,
   declinedRenewal,
@@ -160,33 +159,23 @@ test('After the cancelled period ends the account is read-only and Subscribe com
 const PORTAL_LANGUAGE_KEY = 'mutaba3a-portal-language';
 
 
-test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last 3 days, then gone once a card is on file', { tag: '@portal-live.billing.trial-banner' }, async ({ page, step }) => {
+test('The Home trial banner in Arabic on a 375 px phone: hide, the last 3 days, then gone once a card is on file', { tag: '@portal-live.billing.trial-banner' }, async ({ page, step }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.addInitScript((key) => localStorage.setItem(key, 'ar'), PORTAL_LANGUAGE_KEY);
   const signup = await requestSignup('ar', 'banner');
   const person = await step('Finish creating the account from the signup mail, in Arabic', async () => finishSignupInPage(page, signup, 'ar'));
   const noOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  const welcome = page.getByRole('dialog', { name: 'تجربتك المجانية' });
-  await step('Go to Home: the trial step opens in Arabic, right to left, and nothing overflows', async () => {
-    // Sign-up's AI-reading ask spent today's one moment (the arbiter's day cap): this is Home on a later visit.
-    ageMomentLedger(person.userId);
+  const banner = page.getByRole('region', { name: 'تجربتك المجانية' });
+  await step('An account with a trial already running opens Home, right to left: the days left and Add a card', async () => {
+    // MUT-2630: sign-up starts no trial any more; this is one given before.
+    setTrialStartedDaysAgo(person.userId, 0);
     await page.goto(`/p/${person.personalId}`);
-    await expect(welcome.getByRole('heading', { name: 'بدأت تجربتك المجانية لمدة 30 يومًا' })).toBeVisible({ timeout: 30_000 });
-    await expect(welcome.getByRole('button', { name: 'إضافة بطاقة الآن (موصى به)' })).toBeVisible();
+    await expect(banner.getByText(/30/).first()).toBeVisible({ timeout: 30_000 });
+    await expect(banner.getByRole('button', { name: 'إضافة بطاقة' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');
     await noOverflow();
   });
-  const banner = page.getByRole('region', { name: 'تجربتك المجانية' });
-  await step('Press Not now: Home, with the days left in the trial and Add a card', async () => {
-    // The usage question (MUT-155) has its own "ليس الآن" on the page: this is the step's.
-    await welcome.getByRole('button', { name: 'ليس الآن' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page).toHaveURL(new RegExp(`/p/${person.personalId}$`));
-    await expect(banner.getByText(/30/).first()).toBeVisible();
-    await expect(banner.getByRole('button', { name: 'إضافة بطاقة' })).toBeVisible();
-    await noOverflow();
-  });
-  await step('Hide it for 3 days: gone, and still gone after a reload (the step doesn’t return either)', async () => {
+  await step('Hide it for 3 days: gone, and still gone after a reload', async () => {
     await banner.getByRole('button', { name: 'إخفاء لمدة 3 أيام' }).click();
     await expect(banner).toHaveCount(0);
     await page.reload();
@@ -218,19 +207,12 @@ test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last
 
 // ---- MUT-525: the launch offer (ADR-237). This run's coupon exists only inside these tests (R3, R6) ----------------
 
-/** A new signup in English who pressed Not now on the trial step: on Home, trial running, no card. */
+/** A new signup in English with a free trial running (given before MUT-2630): on Home, no card. */
 async function trialist(page: import('@playwright/test').Page, label: string) {
   await page.addInitScript((key) => localStorage.setItem(key, 'en'), PORTAL_LANGUAGE_KEY);
   const person = await finishSignupInPage(page, await requestSignup('en', label), 'en');
-  // The signup tour ends on capture (MUT-788), the page the shell first lands on, so the moments arbiter keeps it clear
-  // (MUT-1226 AC2, no moment over a landing page's first render); the trial step (notice.trial) comes on Home, on a
-  // later visit: sign-up's AI-reading ask spent today's one moment.
-  ageMomentLedger(person.userId);
+  setTrialStartedDaysAgo(person.userId, 0);
   await page.goto(`/p/${person.personalId}`);
-  const welcome = page.getByRole('dialog', { name: 'Your free trial' });
-  await expect(welcome.getByRole('button', { name: 'Not now' })).toBeVisible({ timeout: 30_000 });
-  await welcome.getByRole('button', { name: 'Not now' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
   return person;
 }
 
@@ -245,7 +227,7 @@ test.describe('the launch offer (MUT-525)', () => {
 
   test('Launch offer - Monthly shows no offer price and Stripe charges the full monthly price', { tag: '@portal-live.billing.launch-offer-monthly' }, async ({ page, step }) => {
     await step('The launch coupon runs in Stripe', async () => createOfferCoupon());
-    const person = await step('Sign up and press Not now', async () => trialist(page, 'offer-monthly'));
+    const person = await step('Sign up, with a trial running', async () => trialist(page, 'offer-monthly'));
     const form = subscribeForm(page);
     await step('Open Billing and press Subscribe: it opens on Yearly while the offer applies', async () => {
       await page.goto(`/p/${person.personalId}?billing=true&step=subscribe`);
@@ -270,7 +252,7 @@ test.describe('the launch offer (MUT-525)', () => {
 
   test('Launch offer - ended early mid-Subscribe, the drawer says so before any charge; the next Checkout is at full price', { tag: '@portal-live.billing.launch-offer-ended' }, async ({ page, step }) => {
     await step('The launch coupon runs in Stripe', async () => createOfferCoupon());
-    const person = await step('Sign up and press Not now', async () => trialist(page, 'offer-ended'));
+    const person = await step('Sign up, with a trial running', async () => trialist(page, 'offer-ended'));
     const form = subscribeForm(page);
     await step('Open Subscribe: Yearly with the offer; choose Israel', async () => {
       await page.goto(`/p/${person.personalId}?billing=true&step=subscribe`);
@@ -302,7 +284,7 @@ test.describe('the launch offer (MUT-525)', () => {
 
   test('Launch offer - with more than 48 hours of trial left the trial carries over and the first paid invoice is ₪195', { tag: '@portal-live.billing.launch-offer-trial-carry' }, async ({ page, step }) => {
     await step('The launch coupon runs in Stripe', async () => createOfferCoupon());
-    const person = await step('Sign up (30 days of trial) and press Not now', async () => trialist(page, 'offer-carry'));
+    const person = await step('Sign up, with 30 days of trial running', async () => trialist(page, 'offer-carry'));
     const billing = await (await page.request.get('/v1/billing')).json();
     const trialEnd = Math.floor(Date.parse(billing.trial.endsAt) / 1000);
     const form = subscribeForm(page);

@@ -13,8 +13,12 @@ import { BillingEngine } from './service.js';
 import { createStripeCollector } from './stripe-collector.js';
 
 const APP_NAMES: Record<string, string> = { mtb3a: 'MTB3A', malafat: 'Malafat', mthool: 'Mthool', makhzan: 'Makhzan' };
+/** Where the line's id is not what the plan is called. */
+const LINE_NAMES: Record<string, string> = { 'mtb3a.solo': 'MTB3A Pro', 'mtb3a.pack_documents': 'MTB3A Documents add-on', 'mtb3a.pack_receipts': 'MTB3A Receipts add-on', 'mtb3a.pack_seat': 'MTB3A Seat add-on' };
 /** What a line is called on the invoice: `makhzan.plus` is "Makhzan Plus". */
 export function lineName(line: string): string {
+  const own = LINE_NAMES[line];
+  if (own) return own;
   const [app = '', ...rest] = line.split('.');
   const plan = rest.join(' ').replaceAll('_', ' ');
   return `${APP_NAMES[app] ?? app} ${plan.charAt(0).toUpperCase()}${plan.slice(1)}`.trim();
@@ -23,6 +27,8 @@ export function lineName(line: string): string {
 /** What the app needs of a running engine: its routes, its job and the end of a card page. */
 export interface RunningBillingEngine {
   routes: Pick<Hono, 'fetch'>;
+  /** MTB3A's own Billing switches packs through it (routes/billing-businesses.ts). */
+  engine?: BillingEngine;
   cardPageDone(sessionId: string): Promise<boolean>;
   job(): Promise<{ finished: number; tried: number; busy: number; sent: number; failed: number }>;
 }
@@ -60,6 +66,7 @@ export function startBillingEngine(o: {
     alert: (paymentId) => o.reporter.captureMessage('warning', 'billing_engine_payment_held', { paymentId }),
   });
   return {
+    engine,
     routes: engineRoutes({ engine, token: o.token, ...(o.operatorToken !== undefined ? { operatorToken: o.operatorToken } : {}), verifier: o.verifier, logger: o.logger }),
     cardPageDone: (sessionId) => engine.cardPageDone(sessionId),
     job: async () => ({ ...(await engine.job()), ...(await send()) }),
