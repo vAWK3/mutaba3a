@@ -27,6 +27,8 @@ export function lineName(line: string): string {
 /** What the app needs of a running engine: its routes, its job and the end of a card page. */
 export interface RunningBillingEngine {
   routes: Pick<Hono, 'fetch'>;
+  /** MTB3A's own Billing switches packs through it (routes/billing-businesses.ts). */
+  engine?: BillingEngine;
   cardPageDone(sessionId: string): Promise<boolean>;
   job(): Promise<{ finished: number; tried: number; busy: number; sent: number; failed: number }>;
 }
@@ -64,6 +66,7 @@ export function startBillingEngine(o: {
     alert: (paymentId) => o.reporter.captureMessage('warning', 'billing_engine_payment_held', { paymentId }),
   });
   return {
+    engine,
     routes: engineRoutes({ engine, token: o.token, ...(o.operatorToken !== undefined ? { operatorToken: o.operatorToken } : {}), verifier: o.verifier, logger: o.logger }),
     cardPageDone: (sessionId) => engine.cardPageDone(sessionId),
     job: async () => ({ ...(await engine.job()), ...(await send()) }),

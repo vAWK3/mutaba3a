@@ -26,6 +26,7 @@ function setup(options: { engine?: boolean } = {}) {
   }
   const registered: { organizationId: string; uid: string }[] = [];
   const h = accountantHarness({
+    billingEngine: { engine: engine.engine, routes: { fetch: () => new Response(null, { status: 404 }) }, cardPageDone: async () => false, job: async () => ({ finished: 0, tried: 0, busy: 0, sent: 0, failed: 0 }) },
     store,
     planCheckout: true,
     planSales: true,
@@ -146,5 +147,44 @@ describe('a business with its own line is metered on its own', () => {
       members: base.members + 2,
     });
     expect((await stamp(free)).limits!.solo).toEqual(base);
+  });
+});
+
+describe('Billing by business, and its pack switches (wireframe A)', () => {
+  const bills = async (h: Setup, p: Person) => read(await h.app.request('/v1/billing/businesses', { headers: p.auth }));
+  const packAt = (h: Setup, p: Person, id: string, pack: string, method: string, body?: unknown, suffix = '') =>
+    h.app.request(`/v1/billing/businesses/${id}/packs/${pack}${suffix}`, { method, headers: { ...p.auth, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
+
+  it('shows each business, previews a pack, switches it on in full and off from next month', async () => {
+    const h = setup();
+    const p = await owner(h);
+    const free = await created(h, p, 'Free studio');
+    const paid = await created(h, p, 'Second', { billedSeparately: true });
+    await buy(h, p, paid);
+    expect((await bills(h, p)).items).toMatchObject([
+      { profileId: free, plan: 'starter', readOnly: false, packs: [] },
+      { profileId: paid, plan: 'solo', billPage: true, line: { interval: 'month', amountMinor: 3900, totalMinor: 4602 }, packs: [{ pack: 'documents', quantity: 0, priceMinor: 1900, many: false }, { pack: 'receipts', quantity: 0 }, { pack: 'seat', quantity: 0, priceMinor: 1500, many: true }] },
+    ]);
+    expect(await read(await packAt(h, p, paid, 'documents', 'POST', {}, '/preview'))).toMatchObject({ amountMinor: 1900, totalMinor: 2242, currency: 'ILS' });
+
+    const on = await read(await packAt(h, p, paid, 'seat', 'PUT', { quantity: 2 }));
+    expect(on.packs.find((x: { pack: string }) => x.pack === 'seat')).toMatchObject({ quantity: 2 });
+    expect(on.staffLimit).toBeGreaterThanOrEqual(2);
+    expect(h.engine.collector.bills.at(-1)!.totalMinor).toBe(3540);
+    const off = await read(await packAt(h, p, paid, 'seat', 'DELETE'));
+    expect(off.packs.find((x: { pack: string }) => x.pack === 'seat')).toMatchObject({ quantity: 2, endsOn: '2027-01-31' });
+  });
+
+  it('a pack needs the business’s plan, another’s business isn’t found, and with the engine off there is nothing', async () => {
+    const h = setup();
+    const p = await owner(h);
+    const free = await created(h, p, 'Free studio');
+    const refused = await packAt(h, p, free, 'documents', 'PUT', {});
+    expect(refused.status).toBe(409);
+    const other = await owner(h);
+    expect((await packAt(h, other, free, 'documents', 'PUT', {})).status).toBe(404);
+    const off = setup({ engine: false });
+    const q = await owner(off);
+    expect((await off.app.request('/v1/billing/businesses', { headers: q.auth })).status).toBe(404);
   });
 });
