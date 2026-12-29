@@ -206,6 +206,8 @@ Back: set it to `false` and apply.
 
 ### The me-west1 move (MUT-1212, server/DEPLOYMENT.md §6i), in order
 
+**Do not run C0 to C6 or MUT-1214's clean-up: only Israeli businesses move (Basel, 2026-12-29); replaced by MUT-2739 (ADR-808).**
+
 - [ ] C0: `mtb3a-production-il` created on Barmajiyat Ltd's billing account, its state bucket in me-west1; then
       `server/scripts/move-config.sh c0 --write`, committed through the merge lock.
 - [ ] C1: MUT-1119's stack applied beside the live one (tfvars, front-door state, `secrets`, images,
