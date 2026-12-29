@@ -52,6 +52,7 @@ import { CATEGORY_GROUP_KEYS } from './expenses/category-groups.js';
 import { TEMPLATE_KEYS } from './expenses/templates.js';
 import { GET_STARTED_STEP_IDS } from './get-started/steps.js';
 import { SITE_AI_SOURCES, SITE_CAMPAIGNS, SITE_FROM, SITE_LANGS, SITE_REF_KINDS, SITE_TOOLS } from './analytics/site-acquisition.js';
+import { BEFORE_COUNTRY_KNOWN } from './jurisdictions/index.js';
 
 /**
  * Wire schemas. These are the OpenAPI components; every route references
@@ -8230,8 +8231,8 @@ export const ProvisionPartnerProfileBaseSchema = z.object({
   profileId: z.string().uuid().optional().openapi({ description: 'MUT-2554: connect this business instead of making one. It must be one the person created (GET /partner/v1/{provider}/businesses); its name and details are kept. Since 1.638.0-mut2554.' }),
   locale: z.enum(['ar', 'en', 'he']).optional().openapi({ description: 'MUT-2554: the language of the MTB3A account made for a person who has none; ar when left out. Since 1.638.0-mut2554.' }),
   displayName: z.string().trim().min(1).max(200).openapi({ description: 'The business name, used only when a profile is created.' }),
-  defaultCurrency: CurrencySchema.default('ILS'),
-  timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).default('Asia/Jerusalem'),
+  defaultCurrency: CurrencySchema.default(BEFORE_COUNTRY_KNOWN.currency as z.infer<typeof CurrencySchema>),
+  timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).default(BEFORE_COUNTRY_KNOWN.timezone),
 });
 
 /** MUT-1899 (ADR-662 d7, since 1.477.0-mut1899): the operator's per-profile switch "MTB3A owns the money". */

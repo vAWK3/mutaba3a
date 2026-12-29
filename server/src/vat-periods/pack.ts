@@ -1,20 +1,21 @@
-import { defaultPack, hasPack, packFor, type JurisdictionPack } from '../jurisdictions/index.js';
+import { countryRules, type CountryRules } from '../jurisdictions/index.js';
 import type { VatClientView, VatPeriodRecord } from '../repositories/ports.js';
 import type { VatPeriodKind } from './types.js';
 
 /**
- * MUT-782 (ADR-343): the pack that reads a profile's VAT periods: the one for the country on its issuer details. A
- * profile with no issuer details carries no country yet (the accountant's chosen period still needs rules), so it falls
- * back to the default pack, like every caller on `boundary.test.ts`'s list; a country with no pack falls back too.
+ * MUT-782 (ADR-343), MUT-911 (ADR-785): the rules that read a profile's VAT periods, by the country that picks its rules
+ * (`rulesFactsOf`). A country with no layer files none; null (nothing confirmed, no issuer details) works as before.
  */
-export function vatPackFor(country: string | null): JurisdictionPack {
-  return country !== null && hasPack(country) ? packFor(country) : defaultPack();
+export function vatPackFor(country: string | null): CountryRules {
+  return countryRules(country);
 }
 
 /** What a client files: the accountant's choice, else its business type's default, else none. */
 export function effectiveKind(view: Pick<VatClientView, 'chosenKind' | 'dealerType' | 'country'>): VatPeriodKind {
+  const { filed, defaultKind } = vatPackFor(view.country).vat.periods;
+  if (!filed) return 'NONE';
   if (view.chosenKind !== null) return view.chosenKind;
-  return view.dealerType === null ? 'NONE' : vatPackFor(view.country).vat.periods.defaultKind(view.dealerType);
+  return view.dealerType === null ? 'NONE' : defaultKind(view.dealerType);
 }
 
 /** MUT-2519: how every yearly period's key ends (`2026-Y`), so a store can ask for a profile's yearly periods alone. */

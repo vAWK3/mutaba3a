@@ -1,9 +1,9 @@
 import { todayIn, type IsoDate } from '../dates.js';
-import type { JurisdictionPack } from '../jurisdictions/index.js';
+import { organizationRules, type JurisdictionPack } from '../jurisdictions/index.js';
 import type { DealerType } from '../issuing/types.js';
 import { isBusinessProfile } from '../personal-profile.js';
 import type { ExpenseRecord, LedgerStore, NeedsReceiptCursor, Organization } from '../repositories/ports.js';
-import { effectiveKind, vatPackFor } from '../vat-periods/pack.js';
+import { effectiveKind } from '../vat-periods/pack.js';
 import { categoryNameKey } from './names.js';
 import { presetNameKeys } from './presets.js';
 import { fxKey, periodDue, vatAtRisk, type VatAtRisk, type VatAtRiskExpense, type VatAtRiskInput } from './vat-at-risk.js';
@@ -50,7 +50,7 @@ async function salaryCategoryIds(store: VatAtRiskStore, organizationId: string):
 
 export async function loadVatAtRisk(store: VatAtRiskStore, rates: VatAtRiskRates, organization: Organization, now: Date): Promise<VatAtRisk> {
   const view = (await store.vatPeriods.viewsOf([organization.id])).get(organization.id);
-  const pack = vatPackFor(view?.country ?? null);
+  const pack = organizationRules(view?.country ?? null, organization);
   const registered = isBusinessProfile(organization) && !(view?.dealerType && NOT_REGISTERED_DEALERS.has(view.dealerType));
   const today = todayIn(organization.timezone, now);
   const period = registered && view ? periodDue(effectiveKind(view), today, pack.vat.periods) : null;

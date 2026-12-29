@@ -1,5 +1,4 @@
 import { ISSUED_DOC_TYPES, type DealerType, type IssuedDocType } from '../issuing/types.js';
-import type { NumberingRanges } from '../client-records/numbering.js';
 import type { BusinessType } from '../tax-identity/business-type.js';
 import type { IssuerDetailsRecord } from '../repositories/ports.js';
 import type { aboveAllocationThreshold, allocationNumberRequired, normalizeAllocationNumber } from './il/allocation-number.js';
@@ -75,6 +74,8 @@ export interface JurisdictionPack {
     readonly customerTaxIdRequiredFor: readonly IssuedDocType[];
   };
   readonly taxIdentity: {
+    /** MUT-2639: whether Israel's registration fields (company, VAT file, ID and withholding numbers, tax track) exist for this business. */
+    readonly registrationNumbers: boolean;
     /**
      * What a business profile's tax identity must hold before it issues: the `fields` always, and the registration number
      * its business type carries (`numberByType`: `idNumber` is met by the sealed ID or the VAT file number). The income-tax
@@ -82,9 +83,9 @@ export interface JurisdictionPack {
      */
     readonly requiredForIssuing: TaxIdentityIssuingRule;
   };
-  /** MUT-1407: the client numbers an accountant starts with, per business category; each accountant may edit their own. */
-  readonly clientNumbering: { readonly defaults: NumberingRanges };
   readonly vat: {
+    /** MUT-2639: the country sets the standard rate (`rateOn`); false under the core rules, where the business sets its own. */
+    readonly statutory: boolean;
     /** The standard rate in basis points on a document date (YYYY-MM-DD). */
     readonly rateOn: (date: string) => number;
     /** Whether a single line of a document may be marked VAT-exempt (MUT-743). */
@@ -96,11 +97,22 @@ export interface JurisdictionPack {
     readonly treatments: readonly { readonly value: 'STANDARD' | 'ZERO_RATED_EXPORT'; readonly legendKey: string | null }[];
     /** MUT-782: the periods a client files VAT for (Israel: monthly, 2-monthly, yearly) and what each business type starts with. */
     readonly periods: {
+      /** False under the core rules: nobody files a VAT period, whatever was chosen before. */
+      readonly filed: boolean;
       readonly defaultKind: typeof defaultVatPeriodKind;
       readonly latestEnded: typeof latestEndedVatPeriod;
       readonly fromKey: typeof vatPeriodFromKey;
       readonly dueDate: typeof vatFilingDueDate;
     };
+  };
+  /** MUT-911 (ADR-785): what exists only where a country's own law or software made it. All false under the core rules. */
+  readonly offers: {
+    /** The payroll file: this country's hiring and leaving checklist and forms (Israel: Form 101, the 102 month). */
+    readonly payroll: boolean;
+    /** The accountant's cards and the file for this country's bookkeeping software (Israel: חשבשבת, רווחית). */
+    readonly accountingExport: boolean;
+    /** Ledger accounts carry the line of the country's tax form (Israel: Form 6111). */
+    readonly taxFormLines: boolean;
   };
   readonly retention: {
     /** Years an issued document is kept from its date. */
@@ -118,7 +130,8 @@ export interface JurisdictionPack {
   readonly expense: {
     readonly allocationNumberRequired: typeof allocationNumberRequired;
     readonly aboveAllocationThreshold: typeof aboveAllocationThreshold;
-    readonly normalizeAllocationNumber: typeof normalizeAllocationNumber;
+    /** What a write stores; null where the country has no such number. */
+    readonly normalizeAllocationNumber: (raw: string) => ReturnType<typeof normalizeAllocationNumber> | null;
   };
   /**
    * The tax authority's pre-issue clearance (Israel: the allocation number, ADR-264). Absent where the country has none.
@@ -190,7 +203,7 @@ export type TaxIdentityIssuingField = 'businessType' | 'legalName' | 'companyNum
 /** MUT-1853 (ADR-541): the tax identity a business profile needs to issue, per the pack. */
 export interface TaxIdentityIssuingRule {
   readonly fields: readonly Extract<TaxIdentityIssuingField, 'businessType' | 'legalName'>[];
-  readonly numberByType: Readonly<Record<BusinessType, Extract<TaxIdentityIssuingField, 'companyNumber' | 'idNumber'>>>;
+  readonly numberByType: Readonly<Record<BusinessType, Extract<TaxIdentityIssuingField, 'companyNumber' | 'idNumber'> | null>>;
 }
 
 /** One core document type under a country's law (MUT-741), and what its form asks of the person (MUT-743). */

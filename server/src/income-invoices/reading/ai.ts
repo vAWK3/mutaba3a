@@ -8,7 +8,7 @@ import type { OcrClient } from '../../receipts/ocr-client.js';
 import type { ReadDispatcher } from '../../receipts/reading/dispatcher.js';
 import type { ReadJobStatus, SweepSummary } from '../../receipts/reading/reader.js';
 import type { IncomeInvoiceRecord, JsonObject, LedgerStore, ReceiptSuggestion, SuggestedField } from '../../repositories/ports.js';
-import { vatPackFor } from '../../vat-periods/pack.js';
+import { rulesOf } from '../../jurisdictions/index.js';
 import { effectiveFieldsOf, type EditableField } from '../fields.js';
 import { standardVatRates } from './read-issued-invoice.js';
 
@@ -158,8 +158,7 @@ export function createInvoiceAiReader(options: InvoiceAiReaderOptions): InvoiceA
 
   /** The profile's jurisdiction's standard VAT rates on the document's date, for the unusual-rate flag. */
   async function standardRatesOf(organizationId: string, documentDate: string | null): Promise<number[]> {
-    const issuer = await store.issuing.getIssuer(organizationId);
-    return standardVatRates(vatPackFor(issuer?.country ?? null), documentDate);
+    return standardVatRates(await rulesOf(store, organizationId), documentDate);
   }
 
   /** The AI's read merged onto the item as it is now (a person may have corrected a field meanwhile). */

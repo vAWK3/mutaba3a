@@ -117675,8 +117675,8 @@ export interface components {
             startOn: string;
             /** @example 2026-12-01 */
             endOn?: string | null;
-            /** @default IL */
-            jurisdiction: string;
+            /** @description The country whose payroll rules the employee is under; the business’s own when left out. */
+            jurisdiction?: string;
             /**
              * Format: uuid
              * @description Must be a member of the profile.

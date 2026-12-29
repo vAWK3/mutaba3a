@@ -1,3 +1,11 @@
+## 2026-12-29 - A business outside Israel no longer gets Israel's rules (MUT-911, MUT-2639)
+- Why: shared code read "no country" as Israel, so a business abroad was asked for an Israeli company number, VAT periods and allocation numbers (ADR-785).
+- Changed: the confirmed billing country picks the rules (`rulesOf`, `jurisdictions/organization.ts`). A country without its own layer gets the core rules (`jurisdictions/core.ts`): a free-text tax number, no VAT periods, allocation numbers, uniform file, payroll checklist, accounting export or Form 6111 lines. A business that confirmed nothing, and every Israeli one, is unchanged.
+- `defaultPack()`, `DEFAULT_COUNTRY` and `DEFAULT_PACK_USERS` are gone. The guard now fails on any shared file that names Israel outside a reasoned list (`boundary.test.ts`, 16 files: our own billing, the signing certificate, documents from before countries).
+- New refusals, only for a business with a confirmed country: 409 `COUNTRY_FROM_BILLING` (`PUT /v1/issuer` naming another country), 422 `FIELD_NOT_FOR_COUNTRY` (an Israeli registration field), 422 `PAYROLL_NOT_IN_COUNTRY`. The accounting export is 404 there.
+- `POST /v1/people/employees`: `jurisdiction` left out is the business's own country, not IL. API 1.654.0-mut911. No migration, no flag.
+- Still Israeli in shared code: the standard business papers, the suggested yearly costs, and the usage month's clock.
+
 ## 2026-12-29 - Each business has its own billing address, whose country will choose its rules (MUT-2418)
 - Why: a business outside Israel can't be told apart today; a missing country reads as Israel (ADR-785).
 - Changed: `GET` and `PUT /v1/profiles/{profileId}/billing-details`, owners and co-owners, never on a personal profile. The country is always asked and is locked by the first issued document, in the issue's own transaction. A business that issued before confirms its country once.

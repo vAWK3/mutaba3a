@@ -8,9 +8,6 @@ import { validationError } from '../agreements/compose.js';
  */
 export const DEFAULT_LIVE_JURISDICTIONS: readonly string[] = ['IL'];
 
-/** What an issuer saved before MUT-740 (and a request that names no country) is: Israel, the only pack there is. */
-export const DEFAULT_COUNTRY = 'IL';
-
 const COUNTRY_CODE = /^[A-Z]{2}$/;
 
 /** The live list from the env value: upper-cased, trimmed, de-duplicated; null when it holds anything that isn't a code. */

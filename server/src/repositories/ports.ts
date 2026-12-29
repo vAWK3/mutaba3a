@@ -1,4 +1,5 @@
 import type { DocumentRequestRepository } from '../document-requests/records.js';
+import type { OrganizationRulesFacts } from '../jurisdictions/organization.js';
 import type { DocumentRequestBatchRepository } from '../document-requests/batches.js';
 import type { OrganizationLineFact } from '../billing/entitlement.js';
 import type { DeliveryNoteRefusal } from '../issuing/delivery-note-invoice.js';
@@ -10074,6 +10075,11 @@ export interface IssuingRepository {
   /** MUT-1953: grants made before `before` that no issued document carries (same profile and request key), oldest first. A job's read (operator). */
   orphanedAllocationGrants(before: Date, limit: number): Promise<AllocationGrantRecord[]>;
   getIssuer(organizationId: string): Promise<IssuerDetailsRecord | null>;
+  /**
+   * MUT-2639 (ADR-785): what picks each organization's rules, in one read: its confirmed billing country, else its issuer
+   * details' country, else null; with its own time zone and currency. An organization that is gone is absent.
+   */
+  rulesFactsOf(organizationIds: readonly string[]): Promise<Map<string, OrganizationRulesFacts>>;
   /** Creates the details (expectedVersion null) or updates them (If-Match); `stale` on a version mismatch. */
   putIssuer(organizationId: string, input: IssuerDetailsInput, expectedVersion: number | null, at: Date): Promise<UpdateResult<IssuerDetailsRecord> | { kind: 'created'; record: IssuerDetailsRecord }>;
   /** MUT-646: the setup's progress; null before any step was taken. */

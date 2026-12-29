@@ -27,7 +27,7 @@ import type { RetainerTerms } from './retainers/terms.js';
 import type { MadeIn, StoredCaptureSource } from './schemas.js';
 import { DELEGATED_CAPTURE_SOURCE } from './auth/delegation.js';
 import { allocationStateOf, incomeStatusOf } from './payments/allocation-state.js';
-import { defaultPack } from './jurisdictions/index.js';
+import { countryRules, type CountryRules } from './jurisdictions/index.js';
 import { documentNumberLabel } from './issuing/labels.js';
 import type { PaymentRequestFacts } from './issuing/payment-request.js';
 import type { QuoteFacts } from './issuing/quote.js';
@@ -743,12 +743,14 @@ export interface ExpenseContext {
    * are theirs. Named `firm` from when the firm flag decided it.
    */
   firm: boolean;
+  /** MUT-911 (ADR-785): the profile's rules, for the allocation-number flag. Read only where `firm` is true. */
+  rules: Pick<CountryRules, 'expense'>;
   /** MUT-1472: the profile's payment accounts (archived too); when present, each expense carries its account's summary. */
   accounts?: ReadonlyMap<string, PaymentAccountSummary>;
 }
 
-export function expenseContextOf(organization: Pick<Organization, 'personalOwnerUserId' | 'profileType'>): ExpenseContext {
-  return { firm: isBusinessProfile(organization) };
+export function expenseContextOf(organization: Pick<Organization, 'personalOwnerUserId' | 'profileType'>, rules: ExpenseContext['rules']): ExpenseContext {
+  return { firm: isBusinessProfile(organization), rules };
 }
 
 /** MUT-42: the original amount, formatted in its own currency — never converted. */
@@ -771,7 +773,7 @@ export function serializeExpense(e: ExpenseRecord, context: ExpenseContext) {
     captureSource: (e.captureSource ?? null) as StoredCaptureSource | null,
     vat: serializeExpenseVat(e),
     allocationNumber: e.allocationNumber ?? null,
-    allocationNumberMissing: defaultPack().expense.allocationNumberRequired({ ...e, firm: context.firm }) && !e.allocationNumber,
+    allocationNumberMissing: context.rules.expense.allocationNumberRequired({ ...e, firm: context.firm }) && !e.allocationNumber,
     // MUT-574 phase 2 (ADR-629): the last check; a device's records never carry one.
     allocationCheck: storedAllocationCheck(e),
     // MUT-307: a device's record (and every row from before approval) is APPROVED.
@@ -1005,7 +1007,7 @@ export interface EntryContext {
 }
 
 /** A profile the feed did not resolve flags nothing (it never happens: the route resolves every expense's profile). */
-const UNRESOLVED_CONTEXT: ExpenseContext = { firm: false };
+const UNRESOLVED_CONTEXT: ExpenseContext = { firm: false, rules: countryRules(null) };
 
 export function serializeEntry(row: EntryRow, context: EntryContext) {
   const envelope = { profileId: row.record.organizationId, createdAt: row.record.createdAt.toISOString() };

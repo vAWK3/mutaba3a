@@ -6,6 +6,7 @@ import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { REGISTRATION_FIELDS, type BusinessType, type IncomeTaxTrack, type FieldChange, type FieldChangeBy, type FieldChanges, type RegistrationField } from './business-type.js';
 import { EMPTY_TAX_IDENTITY, planTaxIdentityWrite, type PlannedTaxIdentityWrite, type TaxIdentityPatch, type TaxIdentityWarning } from './plan-write.js';
 import type { TaxIdentityRecord, TaxIdentityState } from './records.js';
+import { countryRules, rulesOf } from '../jurisdictions/index.js';
 
 /**
  * MUT-1406 (epic MUT-1400, ADR-474): reading and writing a business profile's tax identity. The owner's door here; the
@@ -101,17 +102,17 @@ function versionMismatch(currentVersion: number): ApiError {
 
 export async function writeTaxIdentity(store: LedgerStore, vault: SealedIdVault, input: TaxIdentityWriteInput): Promise<TaxIdentityWritten> {
   const { organization, now } = input;
-  const [current, issuer] = await Promise.all([store.taxIdentities.get(organization.id), store.issuing.getIssuer(organization.id)]);
+  const [current, issuer, rules] = await Promise.all([store.taxIdentities.get(organization.id), store.issuing.getIssuer(organization.id), rulesOf(store, organization.id)]);
   if (input.expectedVersion === null && current) throw versionMismatch(current.version);
   if (input.expectedVersion !== null && (current?.version ?? 0) !== input.expectedVersion) throw versionMismatch(current?.version ?? 0);
-  const plan = planTaxIdentityWrite(current ?? EMPTY_TAX_IDENTITY, input.patch, { digest: (id) => vault.digest(id), issuerExists: issuer !== null });
+  const plan = planTaxIdentityWrite(current ?? EMPTY_TAX_IDENTITY, input.patch, { digest: (id) => vault.digest(id), issuerExists: issuer !== null, registrationNumbers: rules.taxIdentity.registrationNumbers });
   input.guard?.(plan.changed);
   const fieldChanges: FieldChanges = { ...(current?.fieldChanges ?? {}) };
   for (const field of plan.changed) fieldChanges[field] = { at: now.toISOString(), by: input.by };
   let issuerCopy: IssuerIdentityCopy | undefined;
   if (input.copy) {
     const idNumber = plan.idNumber === undefined ? openIdNumber(vault, current) : (plan.idNumber?.value ?? null);
-    issuerCopy = issuerCopyOf(plan.values, idNumber, organization, issuer?.country ?? 'IL');
+    issuerCopy = issuerCopyOf(plan.values, idNumber, organization, issuer?.country ?? rules.country);
     if (copyChanges(issuer, issuerCopy).length > 0) await input.copy.secondStep?.();
   }
   const result = await store.taxIdentities.put(
@@ -148,7 +149,7 @@ export function backfillColumns(vault: SealedIdVault, vatId: string) {
  * FIELD_NOT_FOR_TYPE) with nothing made. A company's track is COMPANY; an unasked track stays null.
  */
 export function planSetupAnswer(answer: { businessType: BusinessType; incomeTaxTrack?: IncomeTaxTrack | undefined }): PlannedTaxIdentityWrite {
-  return planTaxIdentityWrite(EMPTY_TAX_IDENTITY, { businessType: answer.businessType, incomeTaxTrack: answer.incomeTaxTrack }, { digest: () => '', issuerExists: false });
+  return planTaxIdentityWrite(EMPTY_TAX_IDENTITY, { businessType: answer.businessType, incomeTaxTrack: answer.incomeTaxTrack }, { digest: () => '', issuerExists: false, registrationNumbers: countryRules(null).taxIdentity.registrationNumbers });
 }
 
 /** Writes setup's planned answer right after the profile is created. Nothing when a row exists already (a retried create). */

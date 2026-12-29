@@ -12,10 +12,10 @@ import { hardCapOf } from '../usage/caps.js';
 import { usageEvent } from '../usage/event.js';
 import { resetsOn, usageMonthOf } from '../usage/month.js';
 import { isMobilePhone, normalizeContact } from './consent.js';
-import { DEFAULT_COUNTRY } from './jurisdictions.js';
 import { documentNumberLabel } from './labels.js';
 import { documentLinkUrl, DOCUMENT_LINK_TTL_DAYS, DOCUMENT_SEND_POLICY, linkExpiryOf } from './send.js';
 import { smsDocumentText, shortLinkToken } from './sms-text.js';
+import { rulesOf } from '../jurisdictions/index.js';
 
 /**
  * MUT-1641 (M4): the one action that sends an issued document, and the only writer of a SEND copy. The single send
@@ -112,8 +112,8 @@ async function sendBySms(ctx: SendActionContext, input: SendActionInput, body: E
   const documentId = doc.id;
   const sms = send.sms;
   if (!sms) throw new ApiError('NOT_FOUND', 'Not found');
-  const issuer = await store.issuing.getIssuer(organization.id);
-  const phone = normalizeContact({ phone: body.to.phone }, issuer?.country ?? DEFAULT_COUNTRY);
+  const rules = await rulesOf(store, organization.id);
+  const phone = normalizeContact({ phone: body.to.phone }, rules.country);
   if (!phone) throw new ApiError('VALIDATION_FAILED', 'That is not a valid phone number', { field: 'to', reason: 'PHONE_INVALID' });
   if (!isMobilePhone(phone.contact)) throw new ApiError('VALIDATION_FAILED', 'Texts go to a mobile number', { field: 'to', reason: 'PHONE_NOT_MOBILE' });
   // The monthly allowance of the payer's plan: checked before anything is recorded or sent (the count moves on a send that went out).

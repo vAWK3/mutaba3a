@@ -1,4 +1,4 @@
-import { defaultPack } from '../jurisdictions/index.js';
+import type { CountryRules } from '../jurisdictions/index.js';
 import type { VatTreatment } from '../vat.js';
 
 /**
@@ -16,9 +16,9 @@ export interface DeskExpenseFacts {
 }
 
 /** How many of a profile's receipted expenses need an allocation number and have none. Zero for a profile without firm features. */
-export function cantClaimCount(expenses: readonly DeskExpenseFacts[], firm: boolean): number {
+export function cantClaimCount(expenses: readonly DeskExpenseFacts[], firm: boolean, rules: Pick<CountryRules, 'expense'>): number {
   if (!firm) return 0;
-  const { allocationNumberRequired } = defaultPack().expense;
+  const { allocationNumberRequired } = rules.expense;
   return expenses.filter((e) => !e.allocationNumber && allocationNumberRequired({ ...e, firm })).length;
 }
 

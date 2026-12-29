@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.653.0-mut2418
+  version: 1.654.0-mut911
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -54974,7 +54974,7 @@ components:
         jurisdiction:
           type: string
           pattern: ^[A-Z]{2}$
-          default: IL
+          description: The country whose payroll rules the employee is under; the business’s own when left out.
         linkedUserId:
           type: string
           nullable: true

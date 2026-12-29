@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IL_CLIENT_NUMBERING_DEFAULTS } from '../../jurisdictions/il/client-numbering.js';
-import { categoryOf, effectiveRanges, nextFree, numberOutOfRange, rangesProblem, type NumberingRanges } from '../numbering.js';
+import { CLIENT_NUMBERING_DEFAULTS, categoryOf, effectiveRanges, nextFree, numberOutOfRange, rangesProblem, type NumberingRanges } from '../numbering.js';
 
 describe('nextFree', () => {
   const range = { start: 100, end: 199 };
@@ -19,24 +18,24 @@ describe('categories and ranges', () => {
   });
 
   it('the defaults are the meeting’s ranges with 5xx for nonprofits and 700 and above free', () => {
-    expect(IL_CLIENT_NUMBERING_DEFAULTS.COMPANY).toEqual({ start: 100, end: 199 });
-    expect(IL_CLIENT_NUMBERING_DEFAULTS.LICENSED).toEqual({ start: 200, end: 299 });
-    expect(IL_CLIENT_NUMBERING_DEFAULTS.EXEMPT).toEqual({ start: 300, end: 399 });
-    expect(IL_CLIENT_NUMBERING_DEFAULTS.PARTNERSHIP).toEqual({ start: 400, end: 499 });
-    expect(IL_CLIENT_NUMBERING_DEFAULTS.NONPROFIT).toEqual({ start: 500, end: 599 });
-    expect(IL_CLIENT_NUMBERING_DEFAULTS.OTHER).toEqual({ start: 600, end: 699 });
-    expect(Math.max(...Object.values(IL_CLIENT_NUMBERING_DEFAULTS).map((r) => r.end))).toBeLessThan(700);
-    expect(rangesProblem(IL_CLIENT_NUMBERING_DEFAULTS)).toBeNull();
+    expect(CLIENT_NUMBERING_DEFAULTS.COMPANY).toEqual({ start: 100, end: 199 });
+    expect(CLIENT_NUMBERING_DEFAULTS.LICENSED).toEqual({ start: 200, end: 299 });
+    expect(CLIENT_NUMBERING_DEFAULTS.EXEMPT).toEqual({ start: 300, end: 399 });
+    expect(CLIENT_NUMBERING_DEFAULTS.PARTNERSHIP).toEqual({ start: 400, end: 499 });
+    expect(CLIENT_NUMBERING_DEFAULTS.NONPROFIT).toEqual({ start: 500, end: 599 });
+    expect(CLIENT_NUMBERING_DEFAULTS.OTHER).toEqual({ start: 600, end: 699 });
+    expect(Math.max(...Object.values(CLIENT_NUMBERING_DEFAULTS).map((r) => r.end))).toBeLessThan(700);
+    expect(rangesProblem(CLIENT_NUMBERING_DEFAULTS)).toBeNull();
   });
 
   it('an accountant’s override replaces one category; the rest stay default', () => {
-    const ranges = effectiveRanges(new Map([['COMPANY', { start: 1000, end: 1999 }]]), IL_CLIENT_NUMBERING_DEFAULTS);
+    const ranges = effectiveRanges(new Map([['COMPANY', { start: 1000, end: 1999 }]]), CLIENT_NUMBERING_DEFAULTS);
     expect(ranges.COMPANY).toEqual({ start: 1000, end: 1999 });
     expect(ranges.LICENSED).toEqual({ start: 200, end: 299 });
   });
 
   it('flags an overlap or an invalid bound, and nothing else', () => {
-    const base: NumberingRanges = { ...IL_CLIENT_NUMBERING_DEFAULTS };
+    const base: NumberingRanges = { ...CLIENT_NUMBERING_DEFAULTS };
     expect(rangesProblem({ ...base, COMPANY: { start: 100, end: 250 } })).toMatchObject({ reason: 'OVERLAP', category: 'COMPANY', other: 'LICENSED' });
     expect(rangesProblem({ ...base, COMPANY: { start: 0, end: 10 } })).toMatchObject({ reason: 'INVALID', category: 'COMPANY' });
     expect(rangesProblem({ ...base, COMPANY: { start: 50, end: 40 } })).toMatchObject({ reason: 'INVALID' });
@@ -45,9 +44,9 @@ describe('categories and ranges', () => {
   });
 
   it('numberOutOfRange: none is never out; a number outside its category’s range is', () => {
-    expect(numberOutOfRange(null, 'COMPANY', IL_CLIENT_NUMBERING_DEFAULTS)).toBe(false);
-    expect(numberOutOfRange(150, 'COMPANY', IL_CLIENT_NUMBERING_DEFAULTS)).toBe(false);
-    expect(numberOutOfRange(150, 'LICENSED', IL_CLIENT_NUMBERING_DEFAULTS)).toBe(true);
-    expect(numberOutOfRange(750, 'OTHER', IL_CLIENT_NUMBERING_DEFAULTS)).toBe(true);
+    expect(numberOutOfRange(null, 'COMPANY', CLIENT_NUMBERING_DEFAULTS)).toBe(false);
+    expect(numberOutOfRange(150, 'COMPANY', CLIENT_NUMBERING_DEFAULTS)).toBe(false);
+    expect(numberOutOfRange(150, 'LICENSED', CLIENT_NUMBERING_DEFAULTS)).toBe(true);
+    expect(numberOutOfRange(750, 'OTHER', CLIENT_NUMBERING_DEFAULTS)).toBe(true);
   });
 });

@@ -1,7 +1,6 @@
-import { packFor, type JurisdictionPack } from '../jurisdictions/index.js';
+import { rulesOf, type JurisdictionPack } from '../jurisdictions/index.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { documentsDue, type DocumentsDueInput, type DueItem } from './documents-due.js';
-import { DEFAULT_COUNTRY } from './jurisdictions.js';
 import { foreignCurrencyOn, withIssuingCurrencies } from './foreign-currency.js';
 
 type DueStore = Pick<LedgerStore, 'issuing' | 'features'>;
@@ -13,10 +12,9 @@ export async function duePackOf(store: DueStore, organization: DueProfile): Prom
   return withIssuingCurrencies(pack, foreignOn);
 }
 
-/** MUT-741 (ADR-287): the jurisdiction pack of a profile's issuer (an issuer saved before MUT-740 is Israel's). */
-export async function issuerPackOf(store: Pick<LedgerStore, 'issuing'>, organizationId: string): Promise<JurisdictionPack> {
-  const issuer = await store.issuing.getIssuer(organizationId);
-  return packFor(issuer?.country ?? DEFAULT_COUNTRY);
+/** MUT-741 (ADR-287), MUT-2639 (ADR-785): the profile's rules, picked by its confirmed billing country (else its issuer's). */
+export function issuerPackOf(store: Pick<LedgerStore, 'issuing'>, organizationId: string): Promise<JurisdictionPack> {
+  return rulesOf(store, organizationId);
 }
 
 /**

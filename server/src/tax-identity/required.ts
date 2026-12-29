@@ -69,6 +69,7 @@ export function taxIdentityGaps(facts: TaxIdentityIssuingFacts | null, rule: Jur
   const type = facts?.businessType ?? null;
   if (type === null) return gaps;
   const number = rule.numberByType[type];
+  if (number === null) return gaps;
   const has = number === 'companyNumber' ? filled(facts?.companyNumber) : !!facts?.hasIdNumber || filled(facts?.vatFileNumber);
   if (!has) gaps.push(number);
   return gaps;

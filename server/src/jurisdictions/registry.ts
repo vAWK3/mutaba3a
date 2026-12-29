@@ -1,4 +1,4 @@
-import { DEFAULT_COUNTRY } from '../issuing/jurisdictions.js';
+import { coreRules, coreRulesFor, type CountryRules, type OrganizationFacts } from './core.js';
 import { IL_PACK } from './il/index.js';
 import type { JurisdictionPack } from './pack.js';
 
@@ -30,11 +30,19 @@ export function packFor(country: string): JurisdictionPack {
 }
 
 /**
- * The pack for code that has no issuer in hand: the expense flags, a customer's tax number, retention of a document row.
- * That is Israel while it is the only pack; `boundary.test.ts` names every caller, and MUT-742/743 give each its country.
+ * MUT-2639, MUT-911 (ADR-785): an organization's rules. Its country's layer; the core rules where its country has none.
+ * `null` is not a country: it is an organization whose owner has not confirmed a billing address and that has no issuer
+ * details. It works as it did before billing addresses existed, which was under the first pack, until it confirms.
  */
-export function defaultPack(): JurisdictionPack {
-  return packFor(DEFAULT_COUNTRY);
+export function organizationRules(country: string | null, organization: OrganizationFacts): JurisdictionPack {
+  if (country === null) return IL_PACK;
+  return PACKS.get(country) ?? coreRules(country, organization);
+}
+
+/** The same, for a caller that reads neither the clock nor the currency. */
+export function countryRules(country: string | null): CountryRules {
+  if (country === null) return IL_PACK;
+  return PACKS.get(country) ?? coreRulesFor(country);
 }
 
 /** Boot check (MUT-741): a country the server says is live must have rules, or it would be live for nothing. */
@@ -42,3 +50,9 @@ export function assertPacksFor(live: readonly string[]): void {
   const missing = live.filter((country) => !hasPack(country));
   if (missing.length > 0) throw new Error(`INVOICING_JURISDICTIONS lists ${missing.join(', ')}: no jurisdiction pack for ${missing.length > 1 ? 'them' : 'it'}`);
 }
+
+/**
+ * What a new account or business starts with when the request names neither and no country is known yet, as before
+ * ADR-785. The owner's own currency and time zone replace them; nothing here is read once a country is confirmed.
+ */
+export const BEFORE_COUNTRY_KNOWN = { currency: IL_PACK.currency.base, timezone: IL_PACK.timezone } as const;

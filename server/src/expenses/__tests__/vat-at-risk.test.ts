@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { IsoDate } from '../../dates.js';
-import { defaultPack } from '../../jurisdictions/index.js';
+import { packFor } from '../../jurisdictions/index.js';
 import { fxKey, periodDue, vatAtRisk, type VatAtRiskExpense, type VatAtRiskInput } from '../vat-at-risk.js';
 
 /** MUT-1795 (ADR-635): the VAT that might be lost on expenses still needing a receipt, per VAT period. */
 
-const pack = defaultPack();
+const pack = packFor('IL');
 const rules = pack.vat.periods;
 const NOV = rules.fromKey('2026-M11')!;
 const B6 = rules.fromKey('2026-B6')!;

@@ -5,7 +5,12 @@
  */
 export type { ComposePack, DatedTable, JurisdictionPack } from './pack.js';
 export type { ChequeReturnReason, ChequeReturnReasonList } from './il/cheque-return-reasons.js';
-export { assertPacksFor, defaultPack, hasPack, packFor, registeredCountries, registerPackForTests } from './registry.js';
+export { assertPacksFor, countryRules, hasPack, BEFORE_COUNTRY_KNOWN, organizationRules, packFor, registeredCountries, registerPackForTests } from './registry.js';
+export { CORE_RETENTION_YEARS, coreRules, type CountryRules } from './core.js';
+export { rulesOf, rulesOfMany, type OrganizationRulesFacts } from './organization.js';
+export { UNIFORM_FILE_HOUSE_PLACEHOLDER } from './il/uniform-file/export.js';
+export { UNIFORM_FILE_MIME } from './il/uniform-file/zip.js';
+export { normalizeTaxId as normalizeRegistryNumber } from './il/tax-id.js';
 export { HttpTaxAuthorityClient } from './il/tax-authority/client.js';
 export { TokenBox } from './il/tax-authority/token-box.js';
 export { WALK_IN_NAME } from './il/uniform-file/accounts.js';
