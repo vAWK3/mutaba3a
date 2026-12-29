@@ -85054,6 +85054,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profileId}/billing-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business’s billing details
+         * @description Owners and co-owners. All null with version 0 until something is prepared or saved. MUT-2418 (ADR-785). Additive since 1.653.0-mut2418.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The billing details */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingDetails"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile for you (a personal profile has no billing details) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Save and confirm the business’s billing details
+         * @description Owners and co-owners. If-Match: the version read (absent, or 0, when it was 0). The country can't change after the first issued document. MUT-2418 (ADR-785). Additive since 1.653.0-mut2418.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveBillingDetailsRequest"];
+                };
+            };
+            responses: {
+                /** @description Saved and confirmed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingDetails"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile for you (a personal profile has no billing details) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion) | COUNTRY_LOCKED (details.field country) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason COUNTRY_INVALID, details.field */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-brand": {
         parameters: {
             query?: never;
@@ -118019,6 +118143,36 @@ export interface components {
             remindedAt: string;
             /** @description true = this call sent the reminder; false = one had gone out in the last 24 hours, nothing sent. */
             sent: boolean;
+        };
+        BillingDetails: {
+            legalName: string | null;
+            line1: string | null;
+            city: string | null;
+            postalCode: string | null;
+            /** @description Null = not known; never read it as a default country */
+            country: string | null;
+            taxNumber: string | null;
+            /**
+             * Format: date-time
+             * @description Null = prepared for the owner to confirm, or nothing saved
+             */
+            confirmedAt: string | null;
+            /** @description True from the first issued document: the country no longer changes */
+            countryLocked: boolean;
+            version: number;
+        };
+        SaveBillingDetailsRequest: {
+            legalName: string;
+            line1: string;
+            city: string;
+            postalCode?: string | null;
+            /**
+             * @description ISO 3166-1 alpha-2
+             * @example GB
+             */
+            country: string;
+            /** @description Kept as typed; no country’s format is checked */
+            taxNumber?: string | null;
         };
         /** @description The business profile as one record: Business details, the issuer details’ contacts and letterhead, the images, and the brand. MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
         BusinessBrand: {

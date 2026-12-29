@@ -23,6 +23,14 @@
 - Changed: an account's `paysFor` row with an end carries `canKeep`, true only for the owner's own stop. Engine port 0.11.0 vendored (adds the BAR-230 grace case). No migration, no flag.
 - Files: server/src/billing/engine/{ledger.ts,contract/*}, its service test.
 
+## 2026-12-29 - Each business has its own billing address, whose country will choose its rules (MUT-2418)
+- Why: a business outside Israel can't be told apart today; a missing country reads as Israel (ADR-785).
+- Changed: `GET` and `PUT /v1/profiles/{profileId}/billing-details`, owners and co-owners, never on a personal profile. The country is always asked and is locked by the first issued document, in the issue's own transaction. A business that issued before confirms its country once.
+- Nothing reads it yet: issuing still follows the issuer details, and `PUT /v1/issuer` is unchanged until MUT-2419.
+- `npm run billing-details` lists the businesses whose billing, Business details and issuer countries differ or are missing; `--prepare --yes` writes unconfirmed drafts. Not run on production.
+- API 1.653.0-mut2418. Migration `20261229120000_mut2418_billing_details` (one empty table). No flag.
+- Files: server/src/{billing-details/records,routes/billing-details,scripts/billing-details}.ts, server/src/repositories/{memory,prisma}-billing-details.ts, their tests, the contract.
+
 ## 2026-12-29 - The connect page shows Malafat's logo (follow-up to MUT-2237)
 - Why: `/connect/approve` drew an empty dashed box for every app; the logo was never wired in.
 - Changed: the pending request carries `client.partner` (MALAFAT, MTHOOL, SONDOK, DOCS, or null), from MTB3A's own registration, so an app that only calls itself Malafat gets no logo. Malafat shows its mark; an app without one shows its name alone. API 1.652.0-mut2237. No migration, no flag.

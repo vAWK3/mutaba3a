@@ -360,6 +360,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Profile settings | Manage and hide profiles (hide Personal) | ?manageProfiles (with `portal_nav` on, You can't be hidden; MUT-2455) | Hide Personal switch | both |  | |
 | Profile settings | Set the default profile | Logging starts in (LoggingStartsInRows, WhereLoggingStartsDialog) | Account > Ways (setDefaultProfile) | both | Portal components/LoggingStartsInRows.tsx calls api.updateProfilePreferences({defaultProfileId}); phone providers/profile_preference_providers.dart setDefaultProfile (Account > Ways). |  |
 | Profile settings | Edit profile details (name, logo, currency, type) | P/profiles/$id | Profile > Details | both |  | |
+| Profile settings | See, save and confirm a business's billing details | API only (MUT-2418); screens in MUT-2420 | none (MUT-907) | not built | GET, PUT /v1/profiles/{profileId}/billing-details. Nothing reads them yet. | MUT-2420, MUT-907 |
 | Profile settings | Edit business details and tax identity | BusinessDetailsDrawer | Business details | both |  | |
 | Profile settings | Choose a business type | BusinessTypeChoice | Business type choice | both |  | |
 | Profile settings | Choose where logging starts | WhereLoggingStartsDialog | Where logging starts sheet | both |  | |

@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.654.0-mut2630
+  version: 1.655.0-mut2630
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -55409,6 +55409,84 @@ components:
         - remindedAt
         - sent
       description: MUT-1853 (ADR-541). Since 1.419.0-mut1853.
+    BillingDetails:
+      type: object
+      properties:
+        legalName:
+          type: string
+          nullable: true
+        line1:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        postalCode:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+          description: Null = not known; never read it as a default country
+        taxNumber:
+          type: string
+          nullable: true
+        confirmedAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: Null = prepared for the owner to confirm, or nothing saved
+        countryLocked:
+          type: boolean
+          description: "True from the first issued document: the country no longer changes"
+        version:
+          type: integer
+      required:
+        - legalName
+        - line1
+        - city
+        - postalCode
+        - country
+        - taxNumber
+        - confirmedAt
+        - countryLocked
+        - version
+    SaveBillingDetailsRequest:
+      type: object
+      properties:
+        legalName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        line1:
+          type: string
+          minLength: 1
+          maxLength: 200
+        city:
+          type: string
+          minLength: 1
+          maxLength: 100
+        postalCode:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 20
+        country:
+          type: string
+          description: ISO 3166-1 alpha-2
+          example: GB
+        taxNumber:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 32
+          description: Kept as typed; no country’s format is checked
+      required:
+        - legalName
+        - line1
+        - city
+        - country
+      additionalProperties: false
     BusinessBrand:
       type: object
       properties:
@@ -118390,6 +118468,93 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: CONFLICT, details.reason NOTHING_MISSING
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/billing-details:
+    get:
+      tags:
+        - Billing details
+      security:
+        - session: []
+        - deviceSession: []
+      summary: The business’s billing details
+      description: Owners and co-owners. All null with version 0 until something is prepared or saved. MUT-2418 (ADR-785). Additive since 1.653.0-mut2418.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The billing details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingDetails"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile for you (a personal profile has no billing details)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Billing details
+      security:
+        - session: []
+        - deviceSession: []
+      summary: Save and confirm the business’s billing details
+      description: "Owners and co-owners. If-Match: the version read (absent, or 0, when it was 0). The country can't change after the first issued document. MUT-2418 (ADR-785). Additive since 1.653.0-mut2418."
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveBillingDetailsRequest"
+      responses:
+        "200":
+          description: Saved and confirmed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingDetails"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile for you (a personal profile has no billing details)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion) | COUNTRY_LOCKED (details.field country)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details.reason COUNTRY_INVALID, details.field
           content:
             application/json:
               schema:

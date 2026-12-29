@@ -12,6 +12,7 @@ import { allocationCheckColumns, clearsAllocationCheck } from './allocation-chec
 import { clearanceOf } from '../issuing/clearance.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import { prismaBusinessTeams } from './prisma-business-teams.js';
+import { lockBillingCountryTx, prismaBillingDetails } from './prisma-billing-details.js';
 import { prismaBusinessSetup } from './prisma-business-setup.js';
 import type { BarmajiyatIdentityRecord, BarmajiyatIdentityRepository, IdentityProof, PendingIdentityLink } from './ports.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, watermarkAfterReopen } from '../close/period.js';
@@ -4679,6 +4680,7 @@ export class PrismaLedgerStore implements LedgerStore {
 
   readonly businessTeams = prismaBusinessTeams(() => this.prisma);
   readonly businessSetup = prismaBusinessSetup(() => this.prisma);
+  readonly billingDetails = prismaBillingDetails(() => this.prisma);
   readonly barmajiyatIdentities: BarmajiyatIdentityRepository = {
     findByUid: async (uid) => mapNullable(await this.prisma.barmajiyatIdentity.findUnique({ where: { uid } }), toBarmajiyatIdentity),
     findByUser: async (userId) => mapNullable(await this.prisma.barmajiyatIdentity.findUnique({ where: { userId } }), toBarmajiyatIdentity),
@@ -12074,6 +12076,7 @@ async function releasePaidPartTx(tx: Tx, input: IssueDocumentInput, target: Cred
 async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<IssueResult> {
   const { organizationId } = input;
   const number = await nextIssuedNumberTx(tx, organizationId, input.docType);
+  await lockBillingCountryTx(tx, organizationId, at);
   // MUT-660: an unlocked read says whether the document takes its entry over or is linked to it (posting nothing); the
   // locked read below must agree, so a linked document never takes a ledger number.
   const expected = input.fromEntry ? fromEntryMode(await entryStateTx(tx, organizationId, input.fromEntry), input.docType) : null;

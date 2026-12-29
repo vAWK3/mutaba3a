@@ -14,6 +14,11 @@
 - `makhzan-dev-server.test.ts` (passed 2026-12-27 against Makhzan fc0518e): from sending to the sealed PDF, and too late, against Makhzan's own dev server. Skipped without `MAKHZAN_DEV_URL`; run it when either side's contract changes.
 - Not covered: a real mail and the production seal (MAKH-57).
 
+## MUT-2418 (2026-12-29): a business's billing details (ADR-785)
+- Storage contract, memory and Postgres: null until saved, version check, two first saves at once, the lock with the first document, a business that issued before confirming.
+- Routes: owner and co-owner only, personal profile 404, a real country always asked, the issuer details untouched.
+- Script, Postgres: billing account, then address, never the issuer; drafts written once; saved rows left alone.
+
 ## MUT-2689 (2026-12-27): saved document lists and batches (ADR-802)
 - `routes-document-request-batches.test.ts`: lists (one name, 30, a removed type, another office); the check (each way of being reached, no address in the answer, asked already, a read-only client and a stranger); a batch asked once whatever dies half way, the month used up by a colleague, Makhzan down, access ended meanwhile, `askAgain`, the code only through `/link`, the batches a colleague may see.
 - Store contract, memory and Postgres. A locked business: `client-news.ts`' own rule.
