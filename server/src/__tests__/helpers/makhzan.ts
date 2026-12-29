@@ -10,6 +10,7 @@ export const MAKHZAN_KEY = 'mtb3a.not-a-real-key-for-tests';
 export const HOOK_SECRET = 'not-a-real-webhook-secret-for-tests';
 export const LINK = 'https://makhzan.example.test/r#SECRET-LINK-PART';
 export const CODE = '482913';
+export const MASKED = 'q•••@example.test';
 export const NEXT_MONTH = '2026-12-01';
 export const PDF = new TextEncoder().encode('%PDF-1.4 a made-up document');
 
@@ -37,6 +38,14 @@ export class FakeMakhzan {
   loseNextAnswer = false;
   /** A page of what is handed in does not open. */
   unreadable = false;
+  /** MAKH-99: whether a person confirms before their first answer at an office. `forbidden`: this app has no right to answers. */
+  confirm: 'off' | 'first' | 'cannot' | 'forbidden' = 'off';
+  /** Who confirmed, by office and person. */
+  readonly confirmed = new Set<string>();
+  /** Codes that went out. */
+  mailed = 0;
+  /** The next call to a confirmation route is refused this way. */
+  refuseConfirming: [status: number, code: string, extra?: Loose] | null = null;
 
   readonly client = createMakhzanClient({ baseUrl: MAKHZAN_URL, serviceKey: MAKHZAN_KEY, timeoutMs: 50, fileTimeoutMs: 50, fetch: (input, init) => this.fetch(String(input), init) });
 
@@ -101,9 +110,31 @@ export class FakeMakhzan {
       if (view.remindedAt) return no(409, 'REMINDED', { retryAfterSeconds: 3600 });
       return yes(this.change(id!, { remindedAt: '2026-11-06T10:00:00.000Z' }));
     }
+    if (action === 'confirmation') {
+      if (this.confirm === 'forbidden') return no(403, 'FORBIDDEN');
+      if (this.refuseConfirming) {
+        const [status, code, extra] = this.refuseConfirming;
+        this.refuseConfirming = null;
+        return no(status, code, extra);
+      }
+      if (!open) return no(409, 'REQUEST_CLOSED');
+      if (this.confirm === 'cannot') return no(403, 'CANNOT_CONFIRM', { ways: [] });
+      const who = `${orgId}\n${body.by.id}`;
+      if (this.confirmed.has(who)) return yes({ confirmed: true });
+      if (itemId === 'code') {
+        this.mailed += 1;
+        return yes({ confirmed: false, email: MASKED, minutes: 10 });
+      }
+      if (!this.mailed) return no(403, 'CODE_EXPIRED');
+      if (body.code !== CODE) return no(403, 'CODE_WRONG', { triesLeft: 4 });
+      this.confirmed.add(who);
+      return yes({ confirmed: true });
+    }
     if (action === 'decline') {
       if (!open) return no(409, 'REQUEST_CLOSED');
       if (view.items.some((i: Loose) => i.kind === 'SIGN')) return no(409, 'NOT_AN_UPLOAD');
+      const refused = this.#unconfirmed(orgId!, body.by.id);
+      if (refused) return refused;
       return yes(this.change(id!, { status: 'DECLINED', declineReason: body.reason, declineNote: body.note ?? null }));
     }
     const item = view.items.find((i: Loose) => i.id === itemId);
@@ -117,6 +148,8 @@ export class FakeMakhzan {
       if (item.kind !== 'UPLOAD') return no(409, 'NOT_AN_UPLOAD');
       if (!open) return no(409, 'REQUEST_CLOSED');
       if (item.status === 'SUBMITTED' || item.checking) return no(409, 'ALREADY_SENT');
+      const refused = this.#unconfirmed(orgId!, body.by.id);
+      if (refused) return refused;
       if (this.unreadable) return no(422, 'UNREADABLE');
       // Taken and being scanned: no version, as no event goes out yet. `upload` is the scan's yes.
       Object.assign(item, { checking: true, status: 'PENDING', rejectReason: null, problem: null });
@@ -125,6 +158,12 @@ export class FakeMakhzan {
     if (item.status !== 'SUBMITTED' || item.submission !== body.submission) return no(409, 'DOCUMENT_CHANGED');
     Object.assign(item, { status: 'REJECTED', rejectReason: body.reason });
     return yes(this.change(id!, { status: 'IN_PROGRESS' }));
+  }
+
+  #unconfirmed(orgId: string, person: string): Response | null {
+    if (this.confirm === 'forbidden') return no(403, 'FORBIDDEN');
+    if (this.confirm === 'off' || this.confirmed.has(`${orgId}\n${person}`)) return null;
+    return this.confirm === 'cannot' ? no(403, 'CANNOT_CONFIRM', { ways: [] }) : no(403, 'CONFIRM_FIRST', { ways: ['code'], email: MASKED });
   }
 
   #create(orgId: string, body: Loose): Response {

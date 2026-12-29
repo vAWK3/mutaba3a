@@ -10,7 +10,7 @@ import { createPushService } from '../push/service.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { businessOf, DAY, idem, issuingHarness, JOB, json, person, read, shared, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
 import { reroleMember } from './helpers/roles.js';
-import { delivery, FakeMakhzan, HOOK_SECRET, LINK, PDF } from './helpers/makhzan.js';
+import { CODE, delivery, FakeMakhzan, HOOK_SECRET, LINK, MASKED, PDF } from './helpers/makhzan.js';
 
 /** MUT-2687 (ADR-801): the owners of a profile read what accountants' offices ask of it, are told of it, and sign. */
 
@@ -406,6 +406,129 @@ describe('sending and declining (MUT-1851)', () => {
   });
 });
 
+describe('confirming the first answer to an office (MUT-1851, MAKH-99)', () => {
+  const at = (id: string, path: string) => `/v1/document-requests/${id}${path}`;
+  const post = (w: World, path: string, body?: Loose, who: Person = w.owner) => w.h.app.request(path, json(body ?? {}, who.on(w.profileId)));
+  const askCode = (w: World, id: string, who?: Person) => post(w, at(id, '/confirmation/code'), undefined, who);
+  const typeCode = (w: World, id: string, code = CODE, who?: Person) => post(w, at(id, '/confirmation'), { code }, who);
+  const details = async (res: Response) => [res.status, (await read(res)).error.details];
+  const calls = (w: World, end: string) => w.makhzan.calls.filter((c) => c.path.endsWith(end));
+  async function asked(confirm: FakeMakhzan['confirm'] = 'first') {
+    const w = await world();
+    const id = await ask(w);
+    w.makhzan.confirm = confirm;
+    const [first] = (await read(await mine(w, `/${id}`))).documents as Loose[];
+    const send = (key: Record<string, string> = idem(), who: Person = w.owner) => w.h.app.request(at(id, `/documents/${first.id}/files`), { method: 'POST', body: pagesOf(PDF), headers: { ...who.on(w.profileId), ...key } });
+    const decline = (key: Record<string, string> = idem()) => w.h.app.request(at(id, '/decline'), json({ reason: 'NOT_FOR_ME' }, { ...w.owner.on(w.profileId), ...key }));
+    return { w, id, first, send, decline };
+  }
+
+  it('refuses the first document, takes the code, and the same key then stores it once', async () => {
+    const { w, id, send } = await asked();
+    const key = idem();
+    // As often as it is tried: the refusal is not kept under the key.
+    for (let i = 0; i < 2; i += 1) {
+      const res = await send(key);
+      expect(res.headers.get('idempotent-replayed')).toBeNull();
+      expect(await details(res)).toEqual([409, { reason: 'CONFIRM_FIRST', ways: ['code'], email: MASKED }]);
+    }
+    expect(w.makhzan.mailed).toBe(0);
+    const code = await askCode(w, id);
+    expect([code.status, code.headers.get('cache-control'), await read(code)]).toEqual([200, 'private, no-store', { confirmed: false, email: MASKED, minutes: 10 }]);
+    expect([w.makhzan.mailed, (await read(await typeCode(w, id)))]).toEqual([1, { confirmed: true }]);
+    const sent = await send(key);
+    expect([sent.status, (await read(sent)).documents[0].checking]).toEqual([200, true]);
+    expect((await send(key)).headers.get('idempotent-replayed')).toBe('true');
+    expect(new Set(calls(w, '/submission').map((c) => c.key)).size).toBe(1);
+    expect((await w.store.audit.listByOrganization(w.profileId, 100)).filter((e) => e.action === 'document_request.client_sent')).toHaveLength(1);
+    // A code that is no longer needed: nothing is sent.
+    expect([await read(await askCode(w, id)), w.makhzan.mailed]).toEqual([{ confirmed: true, email: null, minutes: null }, 1]);
+  });
+
+  it('declines first the same way', async () => {
+    const { w, id, decline } = await asked();
+    const key = idem();
+    expect(await reason(await decline(key))).toEqual([409, 'CONFIRM_FIRST']);
+    expect((await read(await mine(w, `/${id}`))).status).toBe('PENDING');
+    await askCode(w, id);
+    await typeCode(w, id);
+    const res = await decline(key);
+    expect([res.status, (await read(res)).status]).toEqual([200, 'DECLINED']);
+  });
+
+  it('says which way a code was refused, and passes no other', async () => {
+    const { w, id } = await asked();
+    expect(await details(await typeCode(w, id))).toEqual([422, { reason: 'CODE_EXPIRED' }]);
+    await askCode(w, id);
+    expect(await details(await typeCode(w, id, '000000'))).toEqual([422, { reason: 'CODE_WRONG', triesLeft: 4 }]);
+    for (const [refusal, answer] of [
+      [[403, 'CODE_WRONG', { triesLeft: 0 }], [422, { reason: 'CODE_WRONG', triesLeft: 0 }]],
+      [[409, 'WAY_NOT_OFFERED', { ways: ['code'] }], [409, { reason: 'WAY_NOT_OFFERED', ways: ['code'] }]],
+      [[403, 'CANNOT_CONFIRM', { ways: [] }], [409, { reason: 'CANNOT_CONFIRM', ways: [] }]],
+      [[403, 'BUSINESS_STOPPED'], [503, { reason: 'BUSINESS_STOPPED' }]],
+      [[403, 'FORBIDDEN'], [503, { reason: 'FORBIDDEN' }]],
+      [[409, 'REQUEST_CLOSED'], [409, { reason: 'REQUEST_CLOSED' }]],
+    ] as Array<[[number, string, Loose?], unknown[]]>) {
+      w.makhzan.refuseConfirming = refusal;
+      expect(await details(await typeCode(w, id))).toEqual(answer);
+    }
+    w.makhzan.refuseConfirming = [502, 'MAIL_FAILED'];
+    expect(await details(await askCode(w, id))).toEqual([503, { reason: 'MAIL_FAILED' }]);
+    w.makhzan.refuseConfirming = [429, 'RATE_LIMITED', { retryAfterSeconds: 42 }];
+    const limited = await askCode(w, id);
+    expect([limited.headers.get('retry-after'), ...(await details(limited))]).toEqual(['42', 429, { retryAfterSeconds: 42 }]);
+  });
+
+  it('keeps no refusal that the person or we can put right: no way to confirm, no right to answers, a stopped office', async () => {
+    const { w, send, decline } = await asked('cannot');
+    const [key, other] = [idem(), idem()];
+    expect(await details(await send(key))).toEqual([409, { reason: 'CANNOT_CONFIRM', ways: [] }]);
+    w.makhzan.confirm = 'forbidden';
+    expect(await reason(await send(key))).toEqual([503, 'FORBIDDEN']);
+    expect(await reason(await decline(other))).toEqual([503, 'FORBIDDEN']);
+    w.makhzan.confirm = 'off';
+    expect((await send(key)).status).toBe(200);
+    expect((await decline(other)).status).toBe(200);
+  });
+
+  it('names the signed-in person only, and nobody can name an address', async () => {
+    const { w, id, send } = await asked();
+    const by = { id: w.owner.userId, name: 'Owner Person' };
+    expect((await post(w, at(id, '/confirmation/code'), { by: { id: 'someone', name: 'Else' }, email: 'mine@example.test' })).status).toBe(200);
+    for (const body of [{ code: CODE, by }, { code: CODE, email: 'mine@example.test' }, { code: '12345' }, { code: 482913 }, { passkey: 'x' }, {}]) expect((await post(w, at(id, '/confirmation'), body)).status, JSON.stringify(body)).toBe(422);
+    expect(calls(w, '/confirmation')).toEqual([]);
+    expect((await typeCode(w, id)).status).toBe(200);
+    expect([...calls(w, '/confirmation/code'), ...calls(w, '/confirmation')].map((c) => c.body)).toEqual([{ by }, { by, code: CODE }]);
+    // The co-owner is another person: theirs to confirm.
+    const coOwner = await memberOf(w, 'OWNER');
+    expect(await reason(await send(idem(), coOwner))).toEqual([409, 'CONFIRM_FIRST']);
+    expect((await send()).status).toBe(200);
+  });
+
+  it('is for the owners of that request, and Makhzan hears of nobody else', async () => {
+    const { w, id } = await asked();
+    for (const who of [await memberOf(w, 'BOOKKEEPER'), await memberOf(w, 'SUBMITTER')]) {
+      expect((await askCode(w, id, who)).status).toBe(404);
+      expect((await typeCode(w, id, CODE, who)).status).toBe(404);
+    }
+    expect((await askCode(w, randomUUID())).status).toBe(404);
+    expect((await typeCode(w, randomUUID())).status).toBe(404);
+    expect(w.makhzan.calls.filter((c) => c.path.includes('/confirmation'))).toEqual([]);
+  });
+
+  it('keeps the code nowhere: not in a log, the trail or the request', async () => {
+    const { w, id } = await asked();
+    await askCode(w, id);
+    for (const code of ['739164', CODE]) await typeCode(w, id, code);
+    w.makhzan.down = 500;
+    expect((await typeCode(w, id, '739164')).status).toBe(503);
+    const row = await w.store.documentRequests.getForClient(w.profileId, id);
+    const kept = w.lines.join('') + JSON.stringify([await w.store.audit.listByOrganization(w.profileId, 100), row]);
+    expect(kept).toContain('/confirmation');
+    for (const secret of ['739164', CODE, MASKED]) expect(kept).not.toContain(secret);
+  });
+});
+
 describe('telling the owners (MUT-2687)', () => {
   it('pushes the office’s name to every owner once: asked, and a document needed again', async () => {
     const w = await world();
@@ -589,6 +712,8 @@ describe('CLIENT_ANSWERS_OFFICES: only the offices named (MUT-1851)', () => {
       await signLink(w, id),
       await mine(w, `/${id}/documents/${documentId}/signed-copy`),
       await w.h.app.request(`${at}/decline`, json({ reason: 'OTHER' }, { ...headers, ...idem() })),
+      await w.h.app.request(`${at}/confirmation/code`, json({}, headers)),
+      await w.h.app.request(`${at}/confirmation`, json({ code: CODE }, headers)),
       await w.h.app.request(`${at}/documents/${documentId}/files`, { method: 'POST', body: pagesOf(PDF), headers: { ...headers, ...idem() } }),
     ]) expect(res.status).toBe(404);
     expect(w.makhzan.calls).toHaveLength(calls);

@@ -1,3 +1,8 @@
+## 2026-12-30 - A client's first answer to an office is confirmed with an emailed code (MUT-1851)
+- Why: an office must know that the person answering in MTB3A reads the mailbox it wrote to (Makhzan's MAKH-99).
+- Changed: `POST /v1/document-requests/{requestId}/confirmation/code` and `…/confirmation` carry Makhzan's code; sending and declining may answer 409 CONFIRM_FIRST or CANNOT_CONFIRM, which keep nothing under the Idempotency-Key. ADR-801 d13. API 1.657.0-mut1851. No migration. Still off.
+- Files: server/src/document-requests/confirming.ts (new), routes/own-document-requests.ts, makhzan/{client,contract}.ts, their tests.
+
 ## 2026-12-29 - Clients answer document requests in MTB3A for named offices only (MUT-1851)
 - Why: Basel wants it on for one pilot accountant first; `CLIENT_ANSWERS` was for everyone or nobody.
 - Changed: `CLIENT_ANSWERS_OFFICES` (Terraform `client_answers_offices`) names the offices by organization id, or `all`; none named is nobody. Another office's request stays invisible to the client. The client's link to sign is asked for with `side: RECIPIENT` (Makhzan 0.25.0). ADR-801 d11, d12. API 1.657.0-mut1851 (descriptions only). No migration. Still off.

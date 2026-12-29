@@ -8,6 +8,7 @@ import type { AppEnv } from '../auth/middleware.js';
 import { ownRequestDoor } from '../document-requests/access.js';
 import { nameFor } from '../document-requests/asking.js';
 import { heldOf, makhzanAnswer } from '../document-requests/answers.js';
+import { clientAnswer, waitsForPerson } from '../document-requests/confirming.js';
 import { CLIENT_LIST_LIMIT, CLOSED_FOR_DAYS, requestOfClient, requestsOfClient, toSign, type AnsweredOffices, type ClientDocumentRequest } from '../document-requests/client-side.js';
 import { isOpen, isTooLate, type DocumentRequestRecord } from '../document-requests/records.js';
 import { changeKeyFrom, type DocumentRequests } from '../document-requests/service.js';
@@ -26,18 +27,20 @@ import { PERSON } from './security.js';
  *   GET  /v1/document-requests/{requestId}                                 one, read again when it may be old
  *   POST …/{requestId}/documents/{documentId}/files                        MUT-1851: hand a document in; goes to Makhzan in the same call
  *   POST …/{requestId}/decline                                             MUT-1851: won't send; ends the request
+ *   POST …/{requestId}/confirmation/code, …/confirmation                   MUT-1851 (MAKH-99): the code before a first answer to an office
  *   POST …/{requestId}/sign-link                                           Makhzan's page, to read and sign; kept nowhere
  *   GET  …/{requestId}/documents/{documentId}/signed-copy                  the sealed PDF MTB3A keeps
  */
 const BASE = '/v1/document-requests';
 const ONE = `${BASE}/{requestId}`;
 const FILES_PATH = `${BASE}/:requestId/documents/:documentId/files`;
-export const OWN_DOCUMENT_REQUEST_ENDPOINTS: ReadonlySet<string> = new Set([`GET ${BASE}`, `GET ${BASE}/:requestId`, `POST ${FILES_PATH}`, `POST ${BASE}/:requestId/decline`, `POST ${BASE}/:requestId/sign-link`, `GET ${BASE}/:requestId/documents/:documentId/signed-copy`]);
+export const OWN_DOCUMENT_REQUEST_ENDPOINTS: ReadonlySet<string> = new Set([`GET ${BASE}`, `GET ${BASE}/:requestId`, `POST ${FILES_PATH}`, `POST ${BASE}/:requestId/decline`, `POST ${BASE}/:requestId/confirmation/code`, `POST ${BASE}/:requestId/confirmation`, `POST ${BASE}/:requestId/sign-link`, `GET ${BASE}/:requestId/documents/:documentId/signed-copy`]);
 
 const TAGS = ['Document requests'];
 const SINCE = ' MUT-2687 (ADR-801). Since 1.641.0-mut2687.';
 const SINCE_SENDING = ' MUT-1851 (ADR-801). Since 1.657.0-mut1851.';
 const KEY = 'Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one.';
+const CONFIRM = ' 409 CONFLICT reason CONFIRM_FIRST (`details.ways`, a list that may grow, and the masked `details.email`): this person’s first answer to this office. Nothing was stored; confirm at `…/confirmation`, then send the same again under the same Idempotency-Key. CANNOT_CONFIRM: only the office’s link is left.';
 /** The parts' own headers. */
 const MULTIPART_SLACK = 64 * 1024;
 const tooLarge = () => new ApiError('PAYLOAD_TOO_LARGE', 'A document is at most 10 MB');
@@ -86,6 +89,16 @@ const DeclineSchema = z
   .object({ reason: z.enum(DECLINE_REASONS), note: z.string().trim().min(1).max(MAX_DECLINE_NOTE).optional().openapi({ description: 'The office reads it.' }) })
   .strict()
   .openapi('DeclineDocumentRequest');
+
+const CodeSentSchema = z
+  .object({
+    confirmed: z.boolean().openapi({ description: 'True: this person confirmed already, and no code was sent.' }),
+    email: z.string().nullable().openapi({ description: 'Where the code went, masked. Null when none was sent.' }),
+    minutes: z.number().int().nullable().openapi({ description: 'How long the code works.' }),
+  })
+  .openapi('DocumentRequestCodeSent');
+const ConfirmSchema = z.object({ code: z.string().regex(/^\d{6}$/) }).strict().openapi('ConfirmDocumentRequestAnswer');
+const ConfirmedSchema = z.object({ confirmed: z.literal(true) }).openapi('DocumentRequestAnswerConfirmed');
 
 /** The pages in order, checked by content. Whether each opens is Makhzan's to say. */
 async function readFiles(form: FormData): Promise<Uint8Array[]> {
@@ -194,11 +207,12 @@ export function ownDocumentRequestRoutes({ requests: configured, offices }: { re
         try {
           if (!row.makhzanId) throw notFound();
           const sent = call({ ...row, makhzanId: row.makhzanId }, { id: userId, name: nameFor(user.displayName, 'MTB3A') }, changeKeyFrom(userId, `${operation}\n${row.id}\n${documentId ?? ''}`, key));
-          const kept = await requests().keep(row, await makhzanAnswer(requests(), c.get('requestId'), sent, row));
+          const kept = await requests().keep(row, await clientAnswer(c, requests(), row, sent));
           await audit(c, organization.id, userId, audited, row, documentId);
           return { status: 200, body: viewOf({ row: kept, officeName }, todayFor(organization, deps().now())) };
         } catch (err) {
-          if (!(err instanceof ApiError) || err.status >= 500) throw err;
+          // Thrown, the key is free again: once the person confirmed, the same request goes through under it.
+          if (!(err instanceof ApiError) || err.status >= 500 || waitsForPerson(err)) throw err;
           return { status: err.status, body: err.toEnvelope(c.get('requestId')) };
         }
       },
@@ -215,17 +229,17 @@ export function ownDocumentRequestRoutes({ requests: configured, offices }: { re
       path: `${ONE}/documents/{documentId}/files`,
       tags: TAGS,
       summary: 'Send a document that was asked for',
-      description: `The whole document at once; Makhzan has it when this answers 200, and MTB3A’s own copy comes later. A read-only profile is refused (402 SUBSCRIPTION_LAPSED): its owner uses Makhzan’s link. The document then says \`checking\` until it is scanned, and SUBMITTED after; if the scan refuses it, it opens again with \`problem\`. 409 CONFLICT reason ALREADY_SENT: a co-owner, or somebody with the link, sent it first. ${KEY} The same key with the same files sends once, also after a lost answer.${SINCE_SENDING}`,
+      description: `The whole document at once; Makhzan has it when this answers 200, and MTB3A’s own copy comes later. A read-only profile is refused (402 SUBSCRIPTION_LAPSED): its owner uses Makhzan’s link. The document then says \`checking\` until it is scanned, and SUBMITTED after; if the scan refuses it, it opens again with \`problem\`. 409 CONFLICT reason ALREADY_SENT: a co-owner, or somebody with the link, sent it first. ${KEY} The same key with the same files sends once, also after a lost answer.${CONFIRM}${SINCE_SENDING}`,
       security: PERSON,
       request: { params: DocumentParams, body: { required: true as const, content: { 'multipart/form-data': { schema: FilesSchema } } } },
       responses: {
         200: ok('The request, with it', OwnRequestSchema),
         404: NOT_FOUND,
-        409: errorResponse('CONFLICT, details.reason ALREADY_SENT, REQUEST_CLOSED or NOT_AN_UPLOAD; or OPERATION_IN_PROGRESS'),
+        409: errorResponse('CONFLICT, details.reason ALREADY_SENT, REQUEST_CLOSED, NOT_AN_UPLOAD, CONFIRM_FIRST or CANNOT_CONFIRM; or OPERATION_IN_PROGRESS'),
         413: errorResponse('PAYLOAD_TOO_LARGE: over 10 MB'),
         422: errorResponse('VALIDATION_FAILED, details.reason FILE_REQUIRED, TOO_MANY_FILES, WRONG_KIND, UNREADABLE or REQUEST_REFUSED; or IDEMPOTENCY_KEY_REUSED'),
         429: errorResponse('RATE_LIMITED'),
-        503: errorResponse('SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE or MAKHZAN_BUSY: try again with the same Idempotency-Key'),
+        503: errorResponse('SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE, MAKHZAN_BUSY, FORBIDDEN (Makhzan does not take answers from MTB3A yet) or BUSINESS_STOPPED: try again with the same Idempotency-Key'),
       },
     }),
     async (c) => {
@@ -245,16 +259,16 @@ export function ownDocumentRequestRoutes({ requests: configured, offices }: { re
       path: `${ONE}/decline`,
       tags: TAGS,
       summary: 'Decline a request',
-      description: `Ends the whole request; what was sent stays with the office. A document to sign is declined on Makhzan’s page only: 409 CONFLICT reason NOT_AN_UPLOAD. ${KEY}${SINCE_SENDING}`,
+      description: `Ends the whole request; what was sent stays with the office. A document to sign is declined on Makhzan’s page only: 409 CONFLICT reason NOT_AN_UPLOAD. ${KEY}${CONFIRM}${SINCE_SENDING}`,
       security: PERSON,
       request: { params: RequestParams, body: { required: true as const, content: { 'application/json': { schema: DeclineSchema } } } },
       responses: {
         200: ok('The request, declined', OwnRequestSchema),
         404: NOT_FOUND,
-        409: errorResponse('CONFLICT, details.reason REQUEST_CLOSED or NOT_AN_UPLOAD; or OPERATION_IN_PROGRESS'),
+        409: errorResponse('CONFLICT, details.reason REQUEST_CLOSED, NOT_AN_UPLOAD, CONFIRM_FIRST or CANNOT_CONFIRM; or OPERATION_IN_PROGRESS'),
         422: errorResponse('VALIDATION_FAILED or IDEMPOTENCY_KEY_REUSED'),
         429: errorResponse('RATE_LIMITED'),
-        503: errorResponse('SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE or MAKHZAN_BUSY: try again with the same Idempotency-Key'),
+        503: errorResponse('SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE, MAKHZAN_BUSY, FORBIDDEN (Makhzan does not take answers from MTB3A yet) or BUSINESS_STOPPED: try again with the same Idempotency-Key'),
       },
     }),
     async (c) => {
@@ -262,6 +276,62 @@ export function ownDocumentRequestRoutes({ requests: configured, offices }: { re
       const asked = await requestOf(organization, c.req.valid('param').requestId);
       const { reason, note } = c.req.valid('json');
       return answer(c, { organization, user, asked, operation: 'own_document_requests.decline', print: { reason, note: note ?? null }, audited: 'client_declined' }, (row, by, key) => deps().client.decline(row.askingOrganizationId, row.makhzanId, { by, reason, ...(note ? { note } : {}) }, key));
+    },
+  );
+
+  /** Who confirms is the signed-in person, never what a body says. */
+  async function confirming<T>(c: Context<AppEnv>, requestId: string, call: (officeId: string, makhzanId: string, by: { id: string; name: string }) => Promise<T>): Promise<T> {
+    const { organization, user } = ownRequestDoor(c);
+    const { row } = await requestOf(organization, requestId);
+    if (!row.makhzanId) throw notFound();
+    c.header('Cache-Control', 'private, no-store');
+    return clientAnswer(c, requests(), row, call(row.askingOrganizationId, row.makhzanId, { id: user.id, name: nameFor(user.displayName, 'MTB3A') }));
+  }
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: `${ONE}/confirmation/code`,
+      tags: TAGS,
+      summary: 'Send the code that confirms a first answer',
+      description: `Makhzan emails a code to the address the office gave for this request; nobody can name another. Only when the person asks for it. After 429 the code sent before still works.${SINCE_SENDING}`,
+      security: PERSON,
+      request: { params: RequestParams },
+      responses: {
+        200: ok('Sent, or not needed', CodeSentSchema),
+        404: NOT_FOUND,
+        409: errorResponse('CONFLICT, details.reason CANNOT_CONFIRM, REQUEST_CLOSED or NOT_AN_UPLOAD'),
+        429: errorResponse('RATE_LIMITED, with Retry-After'),
+        503: errorResponse('SERVICE_UNAVAILABLE, details.reason MAIL_FAILED, FORBIDDEN, BUSINESS_STOPPED or MAKHZAN_UNAVAILABLE'),
+      },
+    }),
+    async (c) => {
+      const sent = await confirming(c, c.req.valid('param').requestId, (officeId, id, by) => deps().client.confirmationCode(officeId, id, by));
+      return c.json({ confirmed: sent.confirmed, email: sent.email, minutes: sent.minutes }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: `${ONE}/confirmation`,
+      tags: TAGS,
+      summary: 'Confirm a first answer with the code',
+      description: `Then send the same answer again under its own Idempotency-Key. MTB3A keeps and logs the code nowhere.${SINCE_SENDING}`,
+      security: PERSON,
+      request: { params: RequestParams, body: { required: true as const, content: { 'application/json': { schema: ConfirmSchema } } } },
+      responses: {
+        200: ok('Confirmed', ConfirmedSchema),
+        404: NOT_FOUND,
+        409: errorResponse('CONFLICT, details.reason CANNOT_CONFIRM, WAY_NOT_OFFERED (`details.ways`), REQUEST_CLOSED or NOT_AN_UPLOAD'),
+        422: errorResponse('VALIDATION_FAILED, details.reason CODE_WRONG (`details.triesLeft`; 0: the code is dead) or CODE_EXPIRED'),
+        429: errorResponse('RATE_LIMITED, with Retry-After'),
+        503: errorResponse('SERVICE_UNAVAILABLE, details.reason FORBIDDEN, BUSINESS_STOPPED or MAKHZAN_UNAVAILABLE'),
+      },
+    }),
+    async (c) => {
+      const { code } = c.req.valid('json');
+      return c.json(await confirming(c, c.req.valid('param').requestId, (officeId, id, by) => deps().client.confirm(officeId, id, { by, code })), 200);
     },
   );
 

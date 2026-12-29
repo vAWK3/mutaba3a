@@ -112,4 +112,19 @@ describe('the Makhzan client (MUT-2398)', () => {
     expect((await types('https://makhzan.example.test/app/o/1/document-types')).manageUrl).toContain('/document-types');
     for (const bad of ['javascript:alert(1)', 'http://makhzan.example.test/', null]) expect((await types(bad)).manageUrl).toBeNull();
   });
+
+  it('confirming (MAKH-99): only a masked address and the ways come through; a mail that failed is not an outage', async () => {
+    const refusal = async (body: unknown, status = 403) => (await failure(client(() => json({ error: body }, status)).api.confirmationCode(ORG, ID, BY))) as MakhzanRefused;
+    expect((await refusal({ code: 'CONFIRM_FIRST', ways: ['code', 'passkey', 7, 'x'.repeat(200)], email: 'r•••@example.test' })).details).toEqual({ ways: ['code', 'passkey'], email: 'r•••@example.test' });
+    expect((await refusal({ code: 'CONFIRM_FIRST', ways: ['code'], email: 'rami@example.test' })).details).toEqual({ ways: ['code'] });
+    expect((await refusal({ code: 'CODE_WRONG', triesLeft: 0 })).details).toEqual({ triesLeft: 0 });
+    const failed = await refusal({ code: 'MAIL_FAILED' }, 502);
+    expect([failed.constructor, failed.code]).toEqual([MakhzanRefused, 'MAIL_FAILED']);
+    expect(await refusal({ code: 'INTERNAL' }, 502)).toBeInstanceOf(MakhzanUnavailable);
+    const { api, fetch } = client(() => json({ confirmed: true }));
+    expect(await api.confirm(ORG, ID, { by: BY, code: '482913' })).toEqual({ confirmed: true });
+    expect(fetch.mock.calls[0]![0]).toBe(`https://api.makhzan.example.test/v1/orgs/${ORG}/requests/${ID}/confirmation`);
+    expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toEqual({ by: BY, code: '482913' });
+    expect(await client(() => json({ confirmed: false, email: 'rami@example.test', minutes: 10 })).api.confirmationCode(ORG, ID, BY)).toEqual({ confirmed: false, email: null, minutes: 10 });
+  });
 });

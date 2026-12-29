@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { z } from 'zod';
-import { DOCUMENT_REFUSALS, MakhzanLinkSchema, MakhzanRequestSchema, MakhzanTypeSchema, MakhzanTypesSchema, MakhzanUsageSchema, type DeclineReason, type DocumentRefusal, type MakhzanActor, type MakhzanLink, type MakhzanRequest, type MakhzanUsage, type NewRequest } from './contract.js';
+import { DOCUMENT_REFUSALS, MakhzanCodeSentSchema, MakhzanConfirmedSchema, MakhzanLinkSchema, MakhzanRequestSchema, MakhzanTypeSchema, MakhzanTypesSchema, MakhzanUsageSchema, MASKED_EMAIL, type DeclineReason, type DocumentRefusal, type MakhzanActor, type MakhzanCodeSent, type MakhzanLink, type MakhzanRequest, type MakhzanUsage, type NewRequest } from './contract.js';
 
 /**
  * MUT-2398: MTB3A's client for Makhzan, server to server, acting for the business that asks (`orgId`, an office's profile
@@ -13,7 +13,7 @@ export class MakhzanRefused extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
-    readonly details: { retryAfterSeconds?: number; max?: number; used?: number; limit?: number; nextMonthStartsOn?: string; document?: DocumentRefusal } = {},
+    readonly details: { retryAfterSeconds?: number; max?: number; used?: number; limit?: number; nextMonthStartsOn?: string; document?: DocumentRefusal; ways?: string[]; email?: string; triesLeft?: number } = {},
   ) {
     super(`Makhzan refused: ${code}`);
     this.name = 'MakhzanRefused';
@@ -45,6 +45,10 @@ export interface MakhzanClient {
   handIn(orgId: string, id: string, itemId: string, input: { by: MakhzanActor; files: readonly Uint8Array[] }, idempotencyKey: string): Promise<MakhzanRequest>;
   /** MAKH-87: that client won't send what was asked for. It ends the request; never one with a document to sign. */
   decline(orgId: string, id: string, input: { by: MakhzanActor; reason: DeclineReason; note?: string }, idempotencyKey: string): Promise<MakhzanRequest>;
+  /** MAKH-99: a code to the address the office gave for this request, when the person asks for it. */
+  confirmationCode(orgId: string, id: string, by: MakhzanActor): Promise<MakhzanCodeSent>;
+  /** MAKH-99: the code they typed. Hand it on once: never keep or log it. */
+  confirm(orgId: string, id: string, input: { by: MakhzanActor; code: string }): Promise<{ confirmed: true }>;
   /**
    * The link, and the code when the recipient has no email. Hand them on once: never keep or log either. `side` RECIPIENT
    * (MAKH-87, Makhzan 0.25.0): the client asks, so its record doesn't say that the office saw the link, and no code comes.
@@ -152,8 +156,10 @@ export function createMakhzanClient(config: MakhzanConfig): MakhzanClient {
 
   function refusalOf(res: Response, bytes: Uint8Array | null): Error {
     // A redirect, our key refused, or a server error: nothing a person can act on.
-    if (res.status < 400 || res.status >= 500 || res.status === 401) return new MakhzanUnavailable(`status_${res.status}`);
     const error = (jsonOf(bytes) as { error?: Record<string, unknown> } | null)?.error;
+    // MAKH-99: Makhzan is there, and only its mail failed.
+    const mailFailed = res.status === 502 && error?.code === 'MAIL_FAILED';
+    if (!mailFailed && (res.status < 400 || res.status >= 500 || res.status === 401)) return new MakhzanUnavailable(`status_${res.status}`);
     const code = typeof error?.code === 'string' && /^[A-Z][A-Z_]{1,39}$/.test(error.code) ? error.code : null;
     if (!error || !code) return new MakhzanUnavailable(`status_${res.status}`);
     const nested = (typeof error.details === 'object' && error.details !== null ? error.details : {}) as Record<string, unknown>;
@@ -163,7 +169,13 @@ export function createMakhzanClient(config: MakhzanConfig): MakhzanClient {
     const limit = count(error.limit) ?? count(nested.limit);
     const nextMonthStartsOn = day(error.nextMonthStartsOn) ?? day(nested.nextMonthStartsOn);
     const document = code === 'DOCUMENT_REFUSED' ? DOCUMENT_REFUSALS.find((r) => r === (error.reason ?? nested.reason)) : undefined;
+    const ways = Array.isArray(error.ways) ? error.ways.filter((w): w is string => typeof w === 'string' && /^[a-z_]{1,30}$/.test(w)).slice(0, 10) : undefined;
+    const email = typeof error.email === 'string' && MASKED_EMAIL.test(error.email) ? error.email : undefined;
+    const triesLeft = count(error.triesLeft);
     return new MakhzanRefused(res.status, code, {
+      ...(ways ? { ways } : {}),
+      ...(email ? { email } : {}),
+      ...(triesLeft === undefined ? {} : { triesLeft }),
       ...(document ? { document } : {}),
       ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
       ...(max ? { max } : {}),
@@ -212,6 +224,8 @@ export function createMakhzanClient(config: MakhzanConfig): MakhzanClient {
       return json(MakhzanRequestSchema, `${one(orgId, id)}/items/${idOf(itemId)}/submission`, { method: 'POST', form, idempotencyKey, timeoutMs: config.fileTimeoutMs ?? FILE_TIMEOUT_MS });
     },
     decline: async (orgId, id, input, idempotencyKey) => json(MakhzanRequestSchema, `${one(orgId, id)}/decline`, { method: 'POST', body: input, idempotencyKey }),
+    confirmationCode: async (orgId, id, by) => json(MakhzanCodeSentSchema, `${one(orgId, id)}/confirmation/code`, { method: 'POST', body: { by } }),
+    confirm: async (orgId, id, { by, code }) => json(MakhzanConfirmedSchema, `${one(orgId, id)}/confirmation`, { method: 'POST', body: { by, code } }),
     async link(orgId, id, requestedBy, renew, side) {
       const link = await json(MakhzanLinkSchema, `${one(orgId, id)}/link`, { method: 'POST', body: { requestedBy, renew, ...(side ? { side } : {}) } });
       if (!openable(link.url)) throw new MakhzanUnavailable('unexpected_answer');

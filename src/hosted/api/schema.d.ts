@@ -87930,7 +87930,7 @@ export interface paths {
         put?: never;
         /**
          * Send a document that was asked for
-         * @description The whole document at once; Makhzan has it when this answers 200, and MTB3A’s own copy comes later. A read-only profile is refused (402 SUBSCRIPTION_LAPSED): its owner uses Makhzan’s link. The document then says `checking` until it is scanned, and SUBMITTED after; if the scan refuses it, it opens again with `problem`. 409 CONFLICT reason ALREADY_SENT: a co-owner, or somebody with the link, sent it first. Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one. The same key with the same files sends once, also after a lost answer. MUT-1851 (ADR-801). Since 1.657.0-mut1851.
+         * @description The whole document at once; Makhzan has it when this answers 200, and MTB3A’s own copy comes later. A read-only profile is refused (402 SUBSCRIPTION_LAPSED): its owner uses Makhzan’s link. The document then says `checking` until it is scanned, and SUBMITTED after; if the scan refuses it, it opens again with `problem`. 409 CONFLICT reason ALREADY_SENT: a co-owner, or somebody with the link, sent it first. Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one. The same key with the same files sends once, also after a lost answer. 409 CONFLICT reason CONFIRM_FIRST (`details.ways`, a list that may grow, and the masked `details.email`): this person’s first answer to this office. Nothing was stored; confirm at `…/confirmation`, then send the same again under the same Idempotency-Key. CANNOT_CONFIRM: only the office’s link is left. MUT-1851 (ADR-801). Since 1.657.0-mut1851.
          */
         post: {
             parameters: {
@@ -87966,7 +87966,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason ALREADY_SENT, REQUEST_CLOSED or NOT_AN_UPLOAD; or OPERATION_IN_PROGRESS */
+                /** @description CONFLICT, details.reason ALREADY_SENT, REQUEST_CLOSED, NOT_AN_UPLOAD, CONFIRM_FIRST or CANNOT_CONFIRM; or OPERATION_IN_PROGRESS */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -88002,7 +88002,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE or MAKHZAN_BUSY: try again with the same Idempotency-Key */
+                /** @description SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE, MAKHZAN_BUSY, FORBIDDEN (Makhzan does not take answers from MTB3A yet) or BUSINESS_STOPPED: try again with the same Idempotency-Key */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -88030,7 +88030,7 @@ export interface paths {
         put?: never;
         /**
          * Decline a request
-         * @description Ends the whole request; what was sent stays with the office. A document to sign is declined on Makhzan’s page only: 409 CONFLICT reason NOT_AN_UPLOAD. Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one. MUT-1851 (ADR-801). Since 1.657.0-mut1851.
+         * @description Ends the whole request; what was sent stays with the office. A document to sign is declined on Makhzan’s page only: 409 CONFLICT reason NOT_AN_UPLOAD. Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one. 409 CONFLICT reason CONFIRM_FIRST (`details.ways`, a list that may grow, and the masked `details.email`): this person’s first answer to this office. Nothing was stored; confirm at `…/confirmation`, then send the same again under the same Idempotency-Key. CANNOT_CONFIRM: only the office’s link is left. MUT-1851 (ADR-801). Since 1.657.0-mut1851.
          */
         post: {
             parameters: {
@@ -88065,7 +88065,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason REQUEST_CLOSED or NOT_AN_UPLOAD; or OPERATION_IN_PROGRESS */
+                /** @description CONFLICT, details.reason REQUEST_CLOSED, NOT_AN_UPLOAD, CONFIRM_FIRST or CANNOT_CONFIRM; or OPERATION_IN_PROGRESS */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -88092,7 +88092,174 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE or MAKHZAN_BUSY: try again with the same Idempotency-Key */
+                /** @description SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE, MAKHZAN_BUSY, FORBIDDEN (Makhzan does not take answers from MTB3A yet) or BUSINESS_STOPPED: try again with the same Idempotency-Key */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/document-requests/{requestId}/confirmation/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the code that confirms a first answer
+         * @description Makhzan emails a code to the address the office gave for this request; nobody can name another. Only when the person asks for it. After 429 the code sent before still works. MUT-1851 (ADR-801). Since 1.657.0-mut1851.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sent, or not needed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentRequestCodeSent"];
+                    };
+                };
+                /** @description Not an owner of this profile, no such request to it from an office that still has access and is answered in MTB3A (CLIENT_ANSWERS_OFFICES), or CLIENT_ANSWERS or Makhzan is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason CANNOT_CONFIRM, REQUEST_CLOSED or NOT_AN_UPLOAD */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED, with Retry-After */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE, details.reason MAIL_FAILED, FORBIDDEN, BUSINESS_STOPPED or MAKHZAN_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/document-requests/{requestId}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a first answer with the code
+         * @description Then send the same answer again under its own Idempotency-Key. MTB3A keeps and logs the code nowhere. MUT-1851 (ADR-801). Since 1.657.0-mut1851.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmDocumentRequestAnswer"];
+                };
+            };
+            responses: {
+                /** @description Confirmed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentRequestAnswerConfirmed"];
+                    };
+                };
+                /** @description Not an owner of this profile, no such request to it from an office that still has access and is answered in MTB3A (CLIENT_ANSWERS_OFFICES), or CLIENT_ANSWERS or Makhzan is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason CANNOT_CONFIRM, WAY_NOT_OFFERED (`details.ways`), REQUEST_CLOSED or NOT_AN_UPLOAD */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason CODE_WRONG (`details.triesLeft`; 0: the code is dead) or CODE_EXPIRED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED, with Retry-After */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE, details.reason FORBIDDEN, BUSINESS_STOPPED or MAKHZAN_UNAVAILABLE */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -118997,6 +119164,21 @@ export interface components {
             reason: "NOT_AVAILABLE" | "NOT_FOR_ME" | "NOT_AGREED" | "OTHER";
             /** @description The office reads it. */
             note?: string;
+        };
+        DocumentRequestCodeSent: {
+            /** @description True: this person confirmed already, and no code was sent. */
+            confirmed: boolean;
+            /** @description Where the code went, masked. Null when none was sent. */
+            email: string | null;
+            /** @description How long the code works. */
+            minutes: number | null;
+        };
+        DocumentRequestAnswerConfirmed: {
+            /** @enum {boolean} */
+            confirmed: true;
+        };
+        ConfirmDocumentRequestAnswer: {
+            code: string;
         };
         DocumentRequestSignLink: {
             url: string;

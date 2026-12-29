@@ -81,6 +81,15 @@ export const MAX_DECLINE_NOTE = 500;
 export const MAX_DOCUMENT_FILES = 20;
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 
+/** MAKH-99: a code went out to the masked address, or none was needed. Anything unmasked is dropped. */
+export const MASKED_EMAIL = /^[^@\s]{0,64}•[^@\s]{0,64}@[^@\s]{1,255}$/;
+export const MakhzanCodeSentSchema = z.union([
+  z.object({ confirmed: z.literal(true) }).transform(() => ({ confirmed: true as const, email: null, minutes: null })),
+  z.object({ confirmed: z.literal(false), email: z.string().regex(MASKED_EMAIL).nullish().catch(null), minutes: z.number().int().positive().nullish().catch(null) }).transform((v) => ({ confirmed: false as const, email: v.email ?? null, minutes: v.minutes ?? null })),
+]);
+export type MakhzanCodeSent = z.infer<typeof MakhzanCodeSentSchema>;
+export const MakhzanConfirmedSchema = z.object({ confirmed: z.literal(true) });
+
 export const MakhzanLinkSchema = z.object({ url: z.string().url().max(2000), expiresAt: z.string().datetime({ offset: true }), code: z.string().regex(/^\d{6}$/).optional() });
 export type MakhzanLink = z.infer<typeof MakhzanLinkSchema>;
 

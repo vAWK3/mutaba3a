@@ -14022,6 +14022,11 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
     - A setting and not a grant: `feature-grants.ts` grants to people, and this belongs to an office. The entitlement keys are Makhzan's sold catalog, which other apps read.
     - The rule is in `document-requests/client-side.ts` (every read) and `client-news.ts` (every push and reminder), nowhere else.
 12. **Added by MUT-1851 (2026-12-29): the client's own link to sign is asked for with `side: RECIPIENT`** (Makhzan 0.25.0), or Makhzan's record would say that the office saw it.
+13. **Added by MUT-1851 (2026-12-30): a person's first answer to an office is confirmed with an emailed code**, which is Makhzan's rule and Makhzan's code (MAKH-99, its `docs/build/makh-99-confirm-contract.md`).
+   - MTB3A only carries it: `…/confirmation/code` and `…/confirmation`. Who confirms is the signed-in person; nobody can name an address; the code is in no log, trail or event.
+   - `CONFIRM_FIRST` and `CANNOT_CONFIRM` release our Idempotency-Key, so the same pages go through under it afterwards. Makhzan's `FORBIDDEN` and `BUSINESS_STOPPED` are 503 here for the same reason.
+   - The code goes to the address the office gave, so a co-owner who can't read that mailbox can't confirm. No address: only the office's link.
+   - Open: a passkey as a second way (`ways` may grow), and `POST /confirmations/end` when an owner leaves; neither is called yet.
 
 ## ADR-802: An office's saved document lists, and one ask sent to many clients (MUT-2689, epic MUT-1840; extends ADR-774, ADR-742), 2026-12-27
 
