@@ -21,6 +21,11 @@ export function lineName(line: string): string {
   return `${APP_NAMES[app] ?? app} ${plan.charAt(0).toUpperCase()}${plan.slice(1)}`.trim();
 }
 
+/** The percent the engine adds for each country that is on. Every app's lines are taxed by this one table. */
+export function engineVat(taxes: BillingTaxes): Record<string, number> {
+  return Object.fromEntries(taxes.list().map((l) => [l.country, l.percent]));
+}
+
 /** What the app needs of a running engine: its routes, its job and the end of a card page. */
 export interface RunningBillingEngine {
   routes: Pick<Hono, 'fetch'>;
@@ -59,7 +64,7 @@ export function startBillingEngine(o: {
   const engine = new BillingEngine({
     store: o.engineStore, catalog: SUITE_CATALOG, logger: o.logger, written: news,
     collector: o.collector ?? createStripeCollector({ secretKey: o.stripeKey, ...CHECKOUT_BUDGET, nameOf: lineName, taxes: o.taxes }),
-    rules: { vat: Object.fromEntries(o.taxes.list().map((l) => [l.country, l.percent])) },
+    rules: { vat: engineVat(o.taxes) },
     facts: personFacts({ store: o.store, catalog: SUITE_CATALOG, idsAfter: (cursor, limit) => o.engineStore.planOrgIdsAfter(cursor, limit) }),
     alert: (paymentId) => o.reporter.captureMessage('warning', 'billing_engine_payment_held', { paymentId }),
   });

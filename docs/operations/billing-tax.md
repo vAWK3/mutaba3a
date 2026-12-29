@@ -59,6 +59,17 @@ Each step needs Basel's command.
 | An account the billing engine charges | **Every charge written after the change follows the setting.** The engine keeps no tax per subscription |
 | An engine charge already written, still unpaid | Keeps its tax, unless its payer changes |
 
+This covers every line the engine sells: Makhzan, Mthool, Malafat and MTB3A. `server/src/billing/engine/__tests__/tax-off.test.ts`
+runs each way to start or change one, with the tax off and on.
+
+**The first release with this change is itself a switch**: the engine in `api-v0.44.7` adds 18% for
+Israel, always, and stops with it off. Two cases to know:
+
+- A yearly plan paid with VAT before, then upgraded after: the credit for its unused days is worked out before VAT, so the
+  VAT already paid for those days is not given back.
+- A card asked during the deploy whose answer was lost: if it had paid, the engine sees another total, turns nothing on,
+  holds the payment and reports `billing_engine_payment_held`. Look for that report after the deploy, and after any switch.
+
 ## Add a country
 
 1. `server/src/billing/jurisdictions/<cc>/index.ts`: country, percent, name, and how its Stripe rate is found.
