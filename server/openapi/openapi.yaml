@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.648.0-mut2723
+  version: 1.649.0-mut1851
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -57790,6 +57790,9 @@ components:
           type: string
           nullable: true
           description: "Why it opened again by itself: `INFECTED` or `UNSCANNED`."
+        checking:
+          type: boolean
+          description: "Sent, and being scanned: not the office’s yet, and nothing more to send. MUT-1851, since 1.649.0-mut1851."
         tooLate:
           type: boolean
           description: "To sign, and nobody did in time: it can’t be signed any more. MUT-2688."
@@ -57801,6 +57804,7 @@ components:
         - status
         - rejectReason
         - problem
+        - checking
         - tooLate
     OwnDocumentRequestRead:
       allOf:
@@ -57812,6 +57816,35 @@ components:
               description: "False: Makhzan did not answer just now, and this is what was last known."
           required:
             - fresh
+    RequestedDocumentFiles:
+      type: object
+      properties:
+        files:
+          type: array
+          items:
+            type: string
+            format: binary
+          description: "One part for each page or PDF, in order: 1 to 20, PDF or JPEG by content, 10 MB in all. Names are ignored."
+      required:
+        - files
+    DeclineDocumentRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          enum:
+            - NOT_AVAILABLE
+            - NOT_FOR_ME
+            - NOT_AGREED
+            - OTHER
+        note:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: The office reads it.
+      required:
+        - reason
+      additionalProperties: false
     DocumentRequestSignLink:
       type: object
       properties:
@@ -119799,6 +119832,136 @@ paths:
                 $ref: "#/components/schemas/OwnDocumentRequestRead"
         "404":
           description: Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/document-requests/{requestId}/documents/{documentId}/files:
+    post:
+      tags:
+        - Document requests
+      summary: Send a document that was asked for
+      description: "The whole document at once; Makhzan has it when this answers 200, and MTB3A’s own copy comes later. A read-only profile is refused (402 SUBSCRIPTION_LAPSED): its owner uses Makhzan’s link. The document then says `checking` until it is scanned, and SUBMITTED after; if the scan refuses it, it opens again with `problem`. 409 CONFLICT reason ALREADY_SENT: a co-owner, or somebody with the link, sent it first. Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one. The same key with the same files sends once, also after a lost answer. MUT-1851 (ADR-801). Since 1.649.0-mut1851."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: requestId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/RequestedDocumentFiles"
+      responses:
+        "200":
+          description: The request, with it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnDocumentRequest"
+        "404":
+          description: Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason ALREADY_SENT, REQUEST_CLOSED or NOT_AN_UPLOAD; or OPERATION_IN_PROGRESS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: "PAYLOAD_TOO_LARGE: over 10 MB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details.reason FILE_REQUIRED, TOO_MANY_FILES, WRONG_KIND, UNREADABLE or REQUEST_REFUSED; or IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE or MAKHZAN_BUSY: try again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/document-requests/{requestId}/decline:
+    post:
+      tags:
+        - Document requests
+      summary: Decline a request
+      description: "Ends the whole request; what was sent stays with the office. A document to sign is declined on Makhzan’s page only: 409 CONFLICT reason NOT_AN_UPLOAD. Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one. MUT-1851 (ADR-801). Since 1.649.0-mut1851."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: requestId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeclineDocumentRequest"
+      responses:
+        "200":
+          description: The request, declined
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnDocumentRequest"
+        "404":
+          description: Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason REQUEST_CLOSED or NOT_AN_UPLOAD; or OPERATION_IN_PROGRESS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE or MAKHZAN_BUSY: try again with the same Idempotency-Key"
           content:
             application/json:
               schema:

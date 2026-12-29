@@ -87660,6 +87660,196 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/document-requests/{requestId}/documents/{documentId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a document that was asked for
+         * @description The whole document at once; Makhzan has it when this answers 200, and MTB3A’s own copy comes later. A read-only profile is refused (402 SUBSCRIPTION_LAPSED): its owner uses Makhzan’s link. The document then says `checking` until it is scanned, and SUBMITTED after; if the scan refuses it, it opens again with `problem`. 409 CONFLICT reason ALREADY_SENT: a co-owner, or somebody with the link, sent it first. Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one. The same key with the same files sends once, also after a lost answer. MUT-1851 (ADR-801). Since 1.649.0-mut1851.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    requestId: string;
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": components["schemas"]["RequestedDocumentFiles"];
+                };
+            };
+            responses: {
+                /** @description The request, with it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnDocumentRequest"];
+                    };
+                };
+                /** @description Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason ALREADY_SENT, REQUEST_CLOSED or NOT_AN_UPLOAD; or OPERATION_IN_PROGRESS */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PAYLOAD_TOO_LARGE: over 10 MB */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason FILE_REQUIRED, TOO_MANY_FILES, WRONG_KIND, UNREADABLE or REQUEST_REFUSED; or IDEMPOTENCY_KEY_REUSED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE or MAKHZAN_BUSY: try again with the same Idempotency-Key */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/document-requests/{requestId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a request
+         * @description Ends the whole request; what was sent stays with the office. A document to sign is declined on Makhzan’s page only: 409 CONFLICT reason NOT_AN_UPLOAD. Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one. MUT-1851 (ADR-801). Since 1.649.0-mut1851.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DeclineDocumentRequest"];
+                };
+            };
+            responses: {
+                /** @description The request, declined */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnDocumentRequest"];
+                    };
+                };
+                /** @description Not an owner of this profile, no such request to it from an office that still has access, or CLIENT_ANSWERS or Makhzan is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason REQUEST_CLOSED or NOT_AN_UPLOAD; or OPERATION_IN_PROGRESS */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED or IDEMPOTENCY_KEY_REUSED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE or MAKHZAN_BUSY: try again with the same Idempotency-Key */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/document-requests/{requestId}/sign-link": {
         parameters: {
             query?: never;
@@ -118473,12 +118663,24 @@ export interface components {
             rejectReason: string | null;
             /** @description Why it opened again by itself: `INFECTED` or `UNSCANNED`. */
             problem: string | null;
+            /** @description Sent, and being scanned: not the office’s yet, and nothing more to send. MUT-1851, since 1.649.0-mut1851. */
+            checking: boolean;
             /** @description To sign, and nobody did in time: it can’t be signed any more. MUT-2688. */
             tooLate: boolean;
         };
         OwnDocumentRequestRead: components["schemas"]["OwnDocumentRequest"] & {
             /** @description False: Makhzan did not answer just now, and this is what was last known. */
             fresh: boolean;
+        };
+        RequestedDocumentFiles: {
+            /** @description One part for each page or PDF, in order: 1 to 20, PDF or JPEG by content, 10 MB in all. Names are ignored. */
+            files: string[];
+        };
+        DeclineDocumentRequest: {
+            /** @enum {string} */
+            reason: "NOT_AVAILABLE" | "NOT_FOR_ME" | "NOT_AGREED" | "OTHER";
+            /** @description The office reads it. */
+            note?: string;
         };
         DocumentRequestSignLink: {
             url: string;

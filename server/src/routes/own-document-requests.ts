@@ -90,7 +90,7 @@ const DeclineSchema = z
 /** The pages in order, checked by content. Whether each opens is Makhzan's to say. */
 async function readFiles(form: FormData): Promise<Uint8Array[]> {
   const parts = form.getAll('files');
-  const files = parts.filter((p): p is File => p instanceof File);
+  const files = parts.flatMap((p) => (typeof p === 'string' ? [] : [p]));
   if (files.length === 0 || files.length < parts.length) throw validationError('FILE_REQUIRED', 'Send the document as `files`', { field: 'files' });
   if (files.length > MAX_DOCUMENT_FILES) throw validationError('TOO_MANY_FILES', 'A document is at most 20 files', { field: 'files' });
   if (files.reduce((sum, f) => sum + f.size, 0) > MAX_DOCUMENT_BYTES) throw tooLarge();
