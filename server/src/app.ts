@@ -1512,10 +1512,9 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   app.openAPIRegistry.register('TermsStatus', TermsStatusSchema);
   app.route('/', healthRoutes(store, deps.version, reporter.enabled));
   // MUT-1151 (ADR-420): attack alerts to the person, burst counting and incident records, on the base store.
-  const securityAlertsOn = (over: LedgerStore) =>
+  const securityAlerts =
     deps.securityAlerts ??
-    new SecurityAlerts({ store: over, mailer, logger: deps.logger, pepper: sessions.pepper, settings: sessions, portalOrigin: sessions.portalOrigin ?? null, ...(deps.attackThresholds ? { thresholds: deps.attackThresholds } : {}) });
-  const securityAlerts = securityAlertsOn(store);
+    new SecurityAlerts({ store: deps.store, mailer, logger: deps.logger, pepper: sessions.pepper, settings: sessions, portalOrigin: sessions.portalOrigin ?? null, ...(deps.attackThresholds ? { thresholds: deps.attackThresholds } : {}) });
   // MUT-710 (ADR-274): the second step, shared by every sign-in route and setup links.
   const twoFactor = new TwoFactorFlow({
     keys: deps.twoFactorKeys ?? new TwoFactorKeys(`pepper:${sessions.pepper}`),
@@ -1595,8 +1594,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
     const offVerifier: IdentityVerifier = { verify: async () => { throw new ApiError('NOT_FOUND', 'Not found'); } };
     app.route('/', identitySignInRoutes({
       store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, twoFactor, verifier: deps.identityVerifier ?? offVerifier, emailCode: deps.emailCode ?? null, partnerProgram,
-      // The door's link runs inside a session: its alerts use the store beneath it.
-      ownLinkAlerts: securityAlertsOn(deps.store),
+      ownLinkAlerts: securityAlerts,
       linkLimiter: limiterFor('identityLink', IDENTITY_LINK_TRIES_PER_HOUR, 3_600_000),
       logger: deps.logger,
       signup: accountStart,

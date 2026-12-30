@@ -75,7 +75,7 @@ export interface IdentitySignInRouteOptions {
   linkLimiter: RateLimiter;
   logger: Logger;
   signup: AccountStartSettings;
-  /** Tells the person about a link made from their open session (on the store beneath the session's guard). */
+  /** Tells the person about a link made from their open session. */
   ownLinkAlerts: Pick<SecurityAlerts, 'identityLinked'>;
 }
 

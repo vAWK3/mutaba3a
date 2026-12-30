@@ -1,3 +1,5 @@
+## 2026-12-30 - Security alerts are sent reliably (MUT-1151)
+- Files: server/src/app.ts, server/src/__tests__/routes-security-alerts-session.test.ts (new).
 ## 2026-12-30 - The compulsory Barmajiyat step at the door, off (ADR-810)
 - Why: Basel's rule of 30 December 2026: nobody uses MTB3A without a Barmajiyat account, people who already have an account included.
 - Changed: `BARMAJIYAT_REQUIRED` with a build per phone platform; 403 `BARMAJIYAT_LINK_REQUIRED`; `/v1/me` `barmajiyatRequired`; `POST /v1/me/barmajiyat-link` links the open account; the Team owner moves at a new link, also with the switch off, and a sign-in waits at most 0.4 s for it; the portal's Content-Security-Policy names the Barmajiyat page; the Barmajiyat address is confirmed before the password; the portal's full screen, in place of an open portal and of the invitation pages. API 1.662.0-bar55. No migration.
