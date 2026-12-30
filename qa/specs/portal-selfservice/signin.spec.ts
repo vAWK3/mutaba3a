@@ -73,3 +73,26 @@ for (const language of ['en', 'ar'] as const) {
     });
   });
 }
+
+test('leaving to read the emailed code (the page reloads) comes back on the code step, with no second mail', { tag: '@portal-selfservice.signin.email-code-resume' }, async ({ page, step }) => {
+  const copy = COPY.en;
+  const email = address('code-resume');
+  await operatorAccount(email, 'en', PASSWORD);
+  await chooseLanguage(page, 'en');
+  let code = '';
+
+  await step('On sign-in type your email and press Email code', async () => {
+    await askForCode(page, email, 'en');
+    code = codeIn(await mailTo(email, 'sign-in-code'));
+  });
+  await step('The browser reloads the page while you read the mail: still Check your email, no second mail', async () => {
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: copy.title })).toBeVisible();
+    await expect(page.getByLabel(copy.code)).toHaveValue('');
+    expect((await outbox(email)).filter((m) => m.template === 'sign-in-code')).toHaveLength(1);
+  });
+  await step('The code from the mail signs you in on Home', async () => {
+    await typeCode(page, code, 'en');
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
+  });
+});

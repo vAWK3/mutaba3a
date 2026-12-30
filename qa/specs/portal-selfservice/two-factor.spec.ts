@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '../../support/qa';
-import { address, appCode, chooseLanguage, codeFromMail, enableTwoFactor, mailTo, operatorAccount, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
+import { address, appCode, chooseLanguage, codeFromMail, enableTwoFactor, mailTo, operatorAccount, outbox, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 import { openYou, youRow } from '../../support/you';
 
@@ -235,5 +235,68 @@ test('a password reset asks for the second step before the new password is set',
     await page.getByRole('button', { name: text('en', 'continue') }).click();
     await skipSetupPasskey(page);
     await expect(page).toHaveURL(HOME);
+  });
+});
+
+test('the sign-in’s second step comes back after the page reloads', { tag: '@portal-selfservice.two-factor.sign-in-resume' }, async ({ page, step }) => {
+  const email = address('tf-in-resume');
+  await operatorAccount(email, 'en', PASSWORD);
+  const { secret } = await enableTwoFactor(email, PASSWORD, 'totp');
+  await chooseLanguage(page, 'en');
+
+  await step('Sign in with the password of an account that has two-step on', async () => {
+    await signInThroughForm(page, email, PASSWORD);
+    await expect(page.getByRole('heading', { level: 1, name: text('en', 'title') })).toBeVisible();
+  });
+  await step('The browser reloads the page while you open the authenticator app: still the second step', async () => {
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: text('en', 'title') })).toBeVisible();
+    await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0);
+    await expect(page).not.toHaveURL(HOME);
+  });
+  await step('The app’s code signs you in on Home', async () => {
+    await page.getByLabel(text('en', 'code'), { exact: true }).fill(appCode(secret!, 1));
+    await page.getByRole('button', { name: text('en', 'continue') }).click();
+    await expect(page).toHaveURL(HOME);
+  });
+});
+
+test('turning two-step off comes back after the page reloads, with no second mail', { tag: '@portal-selfservice.two-factor.change-resume' }, async ({ page, step }) => {
+  const email = address('tf-change-resume');
+  await operatorAccount(email, 'en', PASSWORD);
+  await enableTwoFactor(email, PASSWORD, 'email');
+  await chooseLanguage(page, 'en');
+  const codeMails = async () => (await outbox(email)).filter((m) => m.template === 'two-factor-code');
+  const off = () => page.getByRole('dialog').getByRole('button', { name: text('en', 'turnOff'), exact: true });
+  let sent = 0;
+  let code = '';
+
+  await step('Sign in, open You › Account › Two-step sign-in and press Turn off two-step sign-in', async () => {
+    const before = (await codeMails()).length;
+    await signInThroughForm(page, email, PASSWORD);
+    await expect.poll(async () => (await codeMails()).length).toBe(before + 1);
+    await page.getByLabel(text('en', 'code'), { exact: true }).fill(codeFromMail((await codeMails()).at(-1)!));
+    await page.getByRole('button', { name: text('en', 'continue') }).click();
+    await expect(page).toHaveURL(HOME);
+    await openYou(page, 'account');
+    await youRow(page, 'Two-step sign-in').click();
+    await off().click();
+    await expect.poll(async () => (await codeMails()).length).toBe(before + 2);
+    sent = before + 2;
+    code = codeFromMail((await codeMails()).at(-1)!);
+  });
+  await step('The browser reloads the page while you read the mail: the drawer is back on Turn off, fields empty, no second mail', async () => {
+    await page.reload();
+    await expect(off()).toBeVisible();
+    await expect(page.getByLabel('Current password')).toHaveValue('');
+    await expect(page.getByRole('dialog').getByLabel(text('en', 'emailCodeLabel'))).toHaveValue('');
+    expect((await codeMails()).length).toBe(sent);
+  });
+  await step('Type the current password and the mail’s code and press Turn off: two-step sign-in is off', async () => {
+    await page.getByLabel('Current password').fill(PASSWORD);
+    await page.getByRole('dialog').getByLabel(text('en', 'emailCodeLabel')).fill(code);
+    await off().click();
+    await expect(page.getByText(text('en', 'offToast'))).toBeVisible();
+    await expect(youRow(page, 'Two-step sign-in')).toContainText(text('en', 'rowOff'));
   });
 });
