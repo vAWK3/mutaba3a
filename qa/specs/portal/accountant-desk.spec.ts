@@ -486,9 +486,9 @@ test('The accountant gives a free trial while adding a client (pilot, then after
     await expect(dialog.getByText('These prices do not include VAT')).toBeVisible();
     await dialog.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(dialog.getByText('Choose a plan')).toBeVisible();
-    await plans.getByRole('radio', { name: /Solo/ }).check();
+    await plans.getByRole('radio', { name: /^Pro/ }).check();
     await dialog.getByRole('button', { name: 'Add', exact: true }).click();
-    await expect(dialog.getByTestId('desk-trial-given')).toContainText('Free Solo trial until');
+    await expect(dialog.getByTestId('desk-trial-given')).toContainText('Free Pro trial until');
     expect(after.calls('POST', '/v1/accountant/customers')[0]?.body).toMatchObject({ trial: { days: 30, plan: 'SOLO' } });
   });
 });

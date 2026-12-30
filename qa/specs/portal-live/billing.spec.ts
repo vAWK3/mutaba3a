@@ -65,19 +65,19 @@ async function fillAddress(form: import('@playwright/test').Locator, country: st
   await form.getByRole('textbox', { name: 'Postal code' }).fill(postal);
 }
 
-test('Subscribe to Solo in shekels from Israel on Starter, pay with a test card, and come back subscribed', { tag: '@portal-live.billing.subscribe' }, async ({ page, step }) => {
+test('Subscribe to Pro in shekels from Israel on Starter, pay with a test card, and come back subscribed', { tag: '@portal-live.billing.subscribe' }, async ({ page, step }) => {
   const person = await provisionPerson('en', 'ils');
   await signIn(page, person);
 
-  const plans = await step('Open Billing on Starter and choose See plans: Solo is picked', async () => {
+  const plans = await step('Open Billing on Starter and choose See plans: Pro is picked', async () => {
     const form = await seePlans(page, person.personalId);
-    await expect(form.getByRole('radio', { name: /^Solo/ })).toBeChecked();
+    await expect(form.getByRole('radio', { name: /^Pro/ })).toBeChecked();
     return form;
   });
   // MUT-2740: this server has BILLING_TAX_JURISDICTIONS unset, as production does.
-  await step('Give an Israeli address: Solo reads ₪39.00 a month', async () => {
+  await step('Give an Israeli address: Pro reads ₪39.00 a month', async () => {
     await fillAddress(plans, 'Israel', 'Az-Zahra St. 18', 'Jerusalem', '9100000');
-    await expect(plans.getByRole('radio', { name: /^Solo · ₪39\.00 a month/ })).toBeChecked();
+    await expect(plans.getByRole('radio', { name: /^Pro · ₪39\.00 a month/ })).toBeChecked();
     await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeEnabled();
   });
   await step('Continue to Stripe’s payment page', async () => {
@@ -102,14 +102,14 @@ test('Subscribe to Solo in shekels from Israel on Starter, pay with a test card,
   });
 });
 
-test('Subscribe to Solo yearly in dollars from the Emirates on Starter', { tag: '@portal-live.billing.subscribe-usd' }, async ({ page, step }) => {
+test('Subscribe to Pro yearly in dollars from the Emirates on Starter', { tag: '@portal-live.billing.subscribe-usd' }, async ({ page, step }) => {
   const person = await provisionPerson('en', 'usd');
   await signIn(page, person);
   const plans = await step('Open Billing on Starter and choose See plans', async () => seePlans(page, person.personalId));
-  await step('Give an address in the Emirates and choose Yearly: Solo in dollars', async () => {
+  await step('Give an address in the Emirates and choose Yearly: Pro in dollars', async () => {
     await fillAddress(plans, 'United Arab Emirates', 'Sheikh Zayed Rd 1', 'Dubai', '00000');
     await plans.getByRole('radio', { name: /^Yearly/ }).check();
-    await expect(plans.getByRole('radio', { name: /^Solo · \$/ })).toBeChecked();
+    await expect(plans.getByRole('radio', { name: /^Pro · \$/ })).toBeChecked();
     await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeEnabled();
   });
   await step('Continue to Stripe’s page: it sells MTB3A Solo, yearly, in dollars', async () => {
@@ -781,7 +781,7 @@ test('A card trial is told 7 and 3 days before its last day, on it, and after th
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
     return Math.floor(Date.parse(`${today}T10:00:00Z`) / 1000) + days * DAY_S;
   };
-  const people = await step('Three Solo trials with a test card, ending 8, 4 and 1 days from today', async () => {
+  const people = await step('Three Pro trials with a test card, ending 8, 4 and 1 days from today', async () => {
     const made = [];
     for (const [label, days] of [['ct7', 8], ['ct3', 4], ['ct0', 1]] as const) {
       const person = await provisionPerson('en', label);
@@ -793,14 +793,14 @@ test('A card trial is told 7 and 3 days before its last day, on it, and after th
     await expect.poll(async () => ((await runMailJob('trial-mail', true)) as { cardTrialRows: unknown[] }).cardTrialRows.length, { timeout: 60_000, intervals: [2_000] }).toBeGreaterThanOrEqual(3);
     return made;
   });
-  await step('The daily job runs: one mail each, naming Solo, the price before VAT, the charge day and the card', async () => {
+  await step('The daily job runs: one mail each, naming Pro, the price before VAT, the charge day and the card', async () => {
     await runMailJob('trial-mail');
     const [seven, three, last] = await Promise.all(people.map(async (p) => (await outboxOf(p.email)).filter((m) => m.template.startsWith('card-trial'))));
     expect(seven!.map((m) => m.template)).toEqual(['card-trial-7-days']);
     expect(three!.map((m) => m.template)).toEqual(['card-trial-3-days']);
     expect(last!.map((m) => m.template)).toEqual(['card-trial-last-day']);
     expect(seven![0]!.text).toContain('Your free trial ends in 7 days');
-    expect(seven![0]!.text).toContain('Plan: Solo, monthly');
+    expect(seven![0]!.text).toContain('Plan: Pro, monthly');
     expect(seven![0]!.text).toMatch(/Price: ₪\d+ a month, plus VAT where it applies/);
     expect(seven![0]!.text).toContain('Card: Ending in 4242');
     expect(seven![0]!.text).toMatch(/Charged on: (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), /);
@@ -818,7 +818,7 @@ test('A card trial is told 7 and 3 days before its last day, on it, and after th
     await advanceClock(clockId, trialEnd + 2 * 60 * 60);
     await expect.poll(async () => (await outboxOf(person.email)).map((m) => m.template), { timeout: 120_000, intervals: [2_000] }).toContain('card-trial-charged');
     const mail = (await outboxOf(person.email)).find((m) => m.template === 'card-trial-charged')!;
-    expect(mail.subject).toBe('Your MTB3A Solo plan has started');
+    expect(mail.subject).toBe('Your MTB3A Pro plan has started');
     expect(mail.text).toContain('Your free trial ended, and we took the first payment.');
     expect(mail.text).toMatch(/Amount: ₪[\d.,]+/);
     expect(mail.text).toContain('Card: Ending in 4242');

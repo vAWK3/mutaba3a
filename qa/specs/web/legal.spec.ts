@@ -128,17 +128,22 @@ test('the terms are linked from the privacy policy footer and the /hosted form',
 });
 
 test('the website publishes the list of released terms versions', { tag: '@web.legal.terms-manifest' }, async ({ page, step }) => {
-  await step('Fetch /legal/terms-versions.json: 2026-10-19, 2026-10-26 and 2026-12-07, each with an English and an Arabic sha256', async () => {
+  await step('Fetch /legal/terms-versions.json: 2026-10-19, 2026-10-26, 2026-12-07 and 2026-12-30, each with an English and an Arabic sha256', async () => {
     const res = await page.request.get('/legal/terms-versions.json');
     expect(res.ok()).toBe(true);
     const manifest = (await res.json()) as { versions: Array<{ version: string; sha256: Record<string, string> }> };
-    for (const version of ['2026-10-19', '2026-10-26', '2026-12-07']) {
+    for (const version of ['2026-10-19', '2026-10-26', '2026-12-07', '2026-12-30']) {
       const entry = manifest.versions.find((v) => v.version === version);
       expect(entry?.sha256.en, version).toMatch(/^[0-9a-f]{64}$/);
       expect(entry?.sha256.ar, version).toMatch(/^[0-9a-f]{64}$/);
     }
   });
 });
+
+/** MUT-1065: the partner terms' text (the hashed file) and the site's status lines, read from disk like the terms above. */
+const partnerText = (language: 'en' | 'ar') =>
+  JSON.parse(readFileSync(new URL(`../../../src/content/legal/partner-terms/2026-12-08.${language}.json`, import.meta.url), 'utf8')) as { title: string; sections: Array<{ title: string }> };
+const partnerCopy = { en: enCopy.landing.partnerTerms, ar: arCopy.landing.partnerTerms };
 
 test('/partner-terms shows the draft line until the operator makes the terms final, then "In force from <date>" (MUT-1065)', { tag: '@web.legal.partner-terms-status' }, async ({ page, step, partnerTermsStatus }) => {
   await step('Open /partner-terms in Arabic while the terms are a draft: every section and the draft line', async () => {

@@ -72,7 +72,7 @@ features:
     steps:
       - Fetch /legal/terms-versions.json from the website
     expect:
-      - It lists 2026-10-19 with a sha256 for the English and the Arabic text
+      - It lists 2026-10-19 and 2026-12-30 with a sha256 for the English and the Arabic text
   - id: partner-terms-status
     title: /partner-terms shows the draft line until the operator makes the terms final, then "In force from <date>" with Levantine months in Arabic (MUT-1065)
     tier: secondary

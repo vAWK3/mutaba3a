@@ -64,7 +64,7 @@ async function openBilling(page: Page, language: 'en' | 'ar') {
 }
 
 test('With plans on sale, the Pilot panel shows each plan’s price with "a month + VAT where it applies" and no Expected', { tag: '@portal.pilot.pilot-final-prices' }, async ({ page, step }) => {
-  await step('A pilot tester, with Solo, Business and Firm on sale, opens You › Account › Billing', async () => {
+  await step('A pilot tester, with Pro, Business and Firm on sale, opens You › Account › Billing', async () => {
     const plans = await openBilling(page, 'en');
     await expect(plans.getByTestId('pilot-plan-solo').locator('.hp-pilot-plan-price')).toHaveText('₪39.00 a month + VAT where it applies');
     await expect(plans.getByTestId('pilot-plan-business').locator('.hp-pilot-plan-price')).toHaveText('₪99.00 a month + VAT where it applies');

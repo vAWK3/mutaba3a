@@ -16,10 +16,10 @@ features:
     paths:
       - src/hosted/components/PilotBilling.tsx
     steps:
-      - A pilot tester, with Solo, Business and Firm on sale, opens You › Account › Billing
+      - A pilot tester, with Pro, Business and Firm on sale, opens You › Account › Billing
       - Open it at 375 px in Arabic
     expect:
-      - Plans lists Solo ₪39, Business ₪99 and Firm ₪249, each "a month + VAT where it applies", and no Expected
+      - Plans lists Pro ₪39, Business ₪99 and Firm ₪249, each "a month + VAT where it applies", and no Expected
       - «شهريًا + الضريبة حيث تنطبق» beside each price, no «متوقّع», right to left, no horizontal scroll
   - id: pilot-end-banner
     title: The Home line counts a pilot down — calm from 30 days, butter from 7, no Hide in the last 3

@@ -235,7 +235,7 @@ test('With no country’s VAT on, an Israeli address shows the shekel price alon
     await api.open(page, `/p/${OFFICE_A}`);
     const plans = await seePlans(page);
     await plans.getByRole('combobox', { name: 'Country' }).fill('Israel');
-    await expect(plans.getByRole('radio', { name: /^Solo · ₪39\.00 a month/ })).toBeVisible();
+    await expect(plans.getByRole('radio', { name: /^Pro · ₪39\.00 a month/ })).toBeVisible();
     const lines = plans.getByTestId('price-lines');
     await expect(lines).toContainText('Price a month₪39.00');
     await expect(plans.getByText(/\+ VAT/)).toHaveCount(0);
