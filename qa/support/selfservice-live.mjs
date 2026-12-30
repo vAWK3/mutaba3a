@@ -256,6 +256,8 @@ async function main() {
       STARTER_PLAN: 'true',
       OPEN_SIGNUP: 'true',
       PLAN_CHECKOUT: 'true',
+      // ADR-811: closed in production until Basel opens it; the payment flows here need it open.
+      PAYMENTS_OPEN: process.env.QA_PAYMENTS_OPEN ?? 'true',
       PAID_BUSINESS_CAPS: 'true',
       PAID_HARD_CAPS: 'true',
       // MUT-1606/1578: on in production (business_details = true): Your business asks the transfer question.

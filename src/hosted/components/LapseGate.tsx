@@ -6,7 +6,8 @@ import type { BillingOffer, HostedProfile } from '../api/client';
 import { billingQuery } from '../data/billingQueries';
 import { businessBillsQuery } from '../data/businessBillQueries';
 import { billPageUrl, buyPlanUrl, trackBillOpened } from '../pages/profile/billPage';
-import { eligibleOfferOf, isSellable } from '../data/billingView';
+import { eligibleOfferOf, isSellable, paymentsClosedOf } from '../data/billingView';
+import { usePaymentsClosed } from '../data/usePaymentsClosed';
 import { lapseNoticeOf, type LapseNotice } from '../data/trialPrompt';
 import { billingStarterOf } from '../data/planUsage';
 import { formatInstant } from '../format/dates';
@@ -27,7 +28,7 @@ import { ContinueFreeOnStarter } from './StarterPlan';
  * ask the profile's creator. Every action opens a drawer the shell already has: Billing, or Your data.
  */
 
-type Coverage = { covered: boolean; sellable: boolean; offer: BillingOffer | null; continueFree: boolean };
+type Coverage = { covered: boolean; sellable: boolean; /** ADR-811: nobody can pay now, so nothing here says "subscribe". */ closed: boolean; offer: BillingOffer | null; continueFree: boolean };
 
 /**
  * Whether this person's payment would cover the profile, whether a price can be bought, and the launch offer they'd
@@ -40,6 +41,7 @@ function useCoverage(profileId: string): Coverage | null {
   return {
     covered: (billing.data.coveredProfileIds ?? []).includes(profileId),
     sellable: isSellable(billing.data),
+    closed: paymentsClosedOf(billing.data),
     offer: eligibleOfferOf(billing.data),
     // MUT-731: a server older than 1.145.0, or Starter off, sends no `starter`: no Continue free.
     continueFree: billingStarterOf(billing.data)?.canContinueFree === true,
@@ -70,8 +72,8 @@ function LockedNote({ profile }: { profile: HostedProfile }) {
     <section className="hp-banner hp-banner-info hp-lapse-banner" aria-label={t('hosted.billing.gate.label')}>
       <LockIcon className="hp-banner-icon" />
       <div className="hp-lapse-banner-body">
-        <p className="hp-lapse-banner-title">{t('hosted.billing.gate.lockedTitle')}</p>
-        <p>{t(theirs ? 'hosted.billing.gate.lockedNotYours' : 'hosted.billing.gate.lockedBody')}</p>
+        <p className="hp-lapse-banner-title">{t(coverage?.closed ? 'hosted.billing.gate.readOnlyEndedTitle' : 'hosted.billing.gate.lockedTitle')}</p>
+        {!coverage?.closed && <p>{t(theirs ? 'hosted.billing.gate.lockedNotYours' : 'hosted.billing.gate.lockedBody')}</p>}
         <OfferAboveSubscribe coverage={coverage} />
         <div className="hp-lapse-banner-actions">
           <SubscribeAction coverage={coverage} size="sm" />
@@ -113,7 +115,7 @@ function LapseNote({ profile, notice }: { profile: HostedProfile; notice: Exclud
     );
   }
 
-  if (notice.kind === 'paused') return <PausedNote notice={notice} resumable={coverage?.covered !== false} />;
+  if (notice.kind === 'paused') return <PausedNote notice={notice} resumable={coverage?.covered !== false && !coverage?.closed} />;
   // MUT-731 (Basel Q5): read-only because the person keeps another business active on Starter; Change is in Billing.
   if (notice.planLimit) return <PlanLimitNote />;
   // MUT-731 (wireframe 4, 13540 Q3): read-only after a cancel offers the free plan beside Subscribe.
@@ -128,7 +130,7 @@ function LapseNote({ profile, notice }: { profile: HostedProfile; notice: Exclud
       <LockIcon className="hp-banner-icon" />
       <div className="hp-lapse-banner-body">
         <p className="hp-lapse-banner-title">{t('hosted.billing.gate.readOnlyTitle')}</p>
-        <p>{coverage && !coverage.covered ? t('hosted.billing.gate.notYours') : body}</p>
+        {!coverage?.closed && <p>{coverage && !coverage.covered ? t('hosted.billing.gate.notYours') : body}</p>}
         <OfferAboveSubscribe coverage={coverage} />
         <div className="hp-lapse-banner-actions">
           <SubscribeAction coverage={coverage} size="sm" />
@@ -154,7 +156,7 @@ function CancelledNote({ coverage }: { coverage: Coverage }) {
       <LockIcon className="hp-banner-icon" />
       <div className="hp-lapse-banner-body">
         <p className="hp-lapse-banner-title">{t('hosted.billing.gate.readOnlyEndedTitle')}</p>
-        <p>{t('hosted.billing.gate.readOnlyPaidStarter')}</p>
+        {!coverage.closed && <p>{t('hosted.billing.gate.readOnlyPaidStarter')}</p>}
         <p className="hp-starter-fine">{t('hosted.billing.gate.starterLimits')}</p>
         <OfferAboveSubscribe coverage={coverage} />
         <div className="hp-lapse-banner-actions">
@@ -172,16 +174,19 @@ function CancelledNote({ coverage }: { coverage: Coverage }) {
 /** MUT-2630: the way back to the business's bill page, where its plan is bought or its card fixed. */
 function BillPageNote({ profileId, bought }: { profileId: string; bought: boolean }) {
   const t = useT();
+  const closed = usePaymentsClosed();
   return (
     <section className="hp-banner hp-banner-info hp-lapse-banner" aria-label={t('hosted.billing.gate.label')} data-testid="lapse-bill-page">
       <LockIcon className="hp-banner-icon" />
       <div className="hp-lapse-banner-body">
         <p className="hp-lapse-banner-title">{t('hosted.billing.gate.readOnlyTitle')}</p>
-        <div className="hp-lapse-banner-actions">
-          <a className="hp-link-button" href={bought ? billPageUrl(profileId) : buyPlanUrl(profileId, 'month')} onClick={trackBillOpened}>
-            {t(bought ? 'hosted.billing.action.manage' : 'hosted.billing.business.buy')}
-          </a>
-        </div>
+        {(bought || !closed) && (
+          <div className="hp-lapse-banner-actions">
+            <a className="hp-link-button" href={bought ? billPageUrl(profileId) : buyPlanUrl(profileId, 'month')} onClick={trackBillOpened}>
+              {t(bought ? 'hosted.billing.action.manage' : 'hosted.billing.business.buy')}
+            </a>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -293,8 +298,8 @@ export function LockedScreen({ profile }: { profile: HostedProfile }) {
       <span className="hp-locked-icon" aria-hidden="true">
         <LockIcon className="hp-banner-icon" />
       </span>
-      <h2 id="hp-locked-title">{t('hosted.billing.gate.lockedTitle')}</h2>
-      <p>{t(theirs ? 'hosted.billing.gate.lockedNotYours' : 'hosted.billing.gate.lockedBody')}</p>
+      <h2 id="hp-locked-title">{t(coverage?.closed ? 'hosted.billing.gate.readOnlyEndedTitle' : 'hosted.billing.gate.lockedTitle')}</h2>
+      {!coverage?.closed && <p>{t(theirs ? 'hosted.billing.gate.lockedNotYours' : 'hosted.billing.gate.lockedBody')}</p>}
       <OfferAboveSubscribe coverage={coverage} />
       <div className="hp-locked-actions">
         <SubscribeAction coverage={coverage} />

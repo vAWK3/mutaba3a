@@ -28,7 +28,7 @@ function setup() {
   const push = createPushService({ store: h.store, sender, logger });
   const run = (at: string, over: Partial<PilotEndMailRunOptions> = {}) => {
     h.clock.now = new Date(at);
-    return runPilotEnd({ store: h.store, mailer, logger, now: h.clock.now, origin: 'https://app.example.test', pepper: 'session-pepper-with-at-least-32-chars!!', mailCap: { daily: 500, securityReserve: 50 }, budget: 30, headroom: 20, dryRun: false, push, ...over });
+    return runPilotEnd({ store: h.store, mailer, logger, now: h.clock.now, origin: 'https://app.example.test', pepper: 'session-pepper-with-at-least-32-chars!!', mailCap: { daily: 500, securityReserve: 50 }, budget: 30, headroom: 20, dryRun: false, paymentsOpen: true, push, ...over });
   };
   return { h, transport, sender, run };
 }

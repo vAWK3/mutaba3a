@@ -20,6 +20,7 @@ function harness(options: { paidHardCaps?: boolean } = {}) {
     store: new MemoryLedgerStore({ starterPlan: true, paidHardCaps: options.paidHardCaps ?? true }),
     invoicingForAll: true,
     planCheckout: true,
+    paymentsOpen: true,
     attachments: storage,
     attachmentUrlTtlSeconds: 600,
     receiptUploadLimiter: new SlidingWindowRateLimiter(1_000),

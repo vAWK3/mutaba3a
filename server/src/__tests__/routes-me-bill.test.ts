@@ -5,7 +5,7 @@ import { accountantHarness, businessOf, person, read, type AccountantHarness, ty
 /** MUT-2706: /v1/me marks the businesses whose bill on business.brmajiyat.com this person can open. */
 const setup = async () => {
   const store = new MemoryLedgerStore();
-  const h = accountantHarness({ store });
+  const h = accountantHarness({ store, paymentsOpen: true });
   const p = await person(h);
   const first = await businessOf(h, p);
   return { store, h, p, first };

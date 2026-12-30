@@ -3508,7 +3508,7 @@
         "vat": "Prices exclude VAT; VAT is added where the law requires it.",
         "cancelRule": "Cancel any time; you keep access until the end of the period you paid for."
       },
-      "openSoon": "Subscriptions open soon. We'll let you know before your trial ends.",
+      "openSoon": "Subscriptions aren't open yet.",
       "profilesTitle": "Covers your profiles",
       "subscribe": {
         "title": "Subscribe to Freelancer",

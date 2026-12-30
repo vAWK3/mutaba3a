@@ -11,7 +11,7 @@ import { attachScreenshot } from '../../support/brand';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-test('Before Stripe or the GA prices are set, Billing says subscriptions open soon and offers no Subscribe', { tag: '@portal.billing.open-soon' }, async ({ page, step }) => {
+test('Before Stripe or the GA prices are set, Billing says subscriptions aren’t open yet and offers no Subscribe', { tag: '@portal.billing.open-soon' }, async ({ page, step }) => {
   const trialEnds = new Date(Date.now() + 9 * DAY).toISOString();
   const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), billing: { state: 'ACTIVE', source: 'TRIAL', tier: 'SOLO', until: trialEnds } }] });
   await api.open(page, `/p/${OFFICE_A}`);
@@ -36,9 +36,9 @@ test('Before Stripe or the GA prices are set, Billing says subscriptions open so
     await openYou(page, 'plan');
     return page.getByRole('dialog', { name: 'Billing' });
   });
-  await step('See the trial first, and that subscriptions open soon', async () => {
+  await step('See the trial first, and that subscriptions aren’t open yet', async () => {
     await expect(drawer.getByRole('heading', { name: '9 days left in your free trial' })).toBeVisible();
-    await expect(drawer.getByText("Subscriptions open soon. We'll let you know before your trial ends.")).toBeVisible();
+    await expect(drawer.getByText("Subscriptions aren't open yet.")).toBeVisible();
     await expect(drawer.getByRole('button', { name: 'Subscribe' })).toHaveCount(0);
     await expect(drawer.getByText(/₪|\$/)).toHaveCount(0);
   });

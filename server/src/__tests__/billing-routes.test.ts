@@ -39,6 +39,7 @@ function harness({ plan, ...overrides }: Partial<AppDependencies> & { stripeOff?
     version: '0.1.0-test',
     now: () => NOW,
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60 * 24 * 400, absoluteHours: 24 * 400, secureCookie: true, trustedProxyHops: 1 },
+    paymentsOpen: true,
     stripe: overrides.stripeOff ? null : { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: checkout, ...(plan ? { planGateway: plan } : {}) },
     billingCountries: COUNTRIES,
     ...overrides,
@@ -100,6 +101,7 @@ describe('GET /v1/billing (MUT-362)', () => {
     expect(res.status).toBe(200);
     expect(await read(res)).toEqual({
       configured: true,
+      paymentsOpen: true,
       subscription: null,
       canManage: false,
       trial: null,

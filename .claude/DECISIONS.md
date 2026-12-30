@@ -590,6 +590,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-808 | Only Israeli businesses move to Tel Aviv; everyone else stays in europe-west1 (MUT-2739; amends ADR-433 option A), 2026-12-29 | Accepted (Basel, 2026-12-29). Nothing is built or applied. | 2026-12-29 |
 | ADR-809 | The tax on our own price is a layer per country, off until a setting switches it on (MUT-2740; amends ADR-286 d2, ADR-288 d4, ADR-290 d1, d3 and d4, ADR-160 point 1, ADR-786 d4), 2026-12-29 | Accepted (Basel, 2026-12-29). Built, off. Number re-checked at merge. | 2026-12-29 |
 | ADR-810 | No MTB3A without a Barmajiyat account: one compulsory step at the door, behind a switch, phones from a build (amends ADR-720, ADR-782, ADR-800), 2026-12-30 | Accepted (Basel, 2026-12-30: "nobody should have access to any malafat/mtb3a/mthool/makhzan service unless they are prompted to create a barmajiyat identity fi… | 2026-12-30 |
+| ADR-811 | Payments are closed by one switch, in front of every other one (amends ADR-288), 2026-12-30 | Accepted (Basel, 2026-12-30: "no cards and no payment until we have a stable release for good"). Built, closed. Number re-checked at merge. | 2026-12-30 |
 <!-- index:end -->
 
 ---
@@ -14137,6 +14138,23 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 10. `billing:tax-remove` takes our rate off subscriptions sold with it where the country is off, from the next charge. A schedule is sent back whole or not touched. It changes only the exact list somebody read (`--list`), and only when its setting is the server's.
 
 **Consequences.** Decision 5 means an engine account in Israel gains the tax on its next charge after switch-on; `docs/operations/billing-tax.md` says to tell them first. Keeping the old tax there would need a tax field on the engine's subscriptions. A country where Barmajiyat registers later needs a layer: Stripe Tax won't pick it up. Subscriptions sold with automatic tax on keep it until a change of plan; the script counts them.
+
+## ADR-811: Payments are closed by one switch, in front of every other one (amends ADR-288), 2026-12-30
+
+**Status:** Accepted (Basel, 2026-12-30: "no cards and no payment until we have a stable release for good"). Built, closed. Number re-checked at merge.
+
+**Context.** Selling hung on `PLAN_CHECKOUT`, `BILLING_ENGINE`, Stripe's keys and the bill page, each opening a part. Turning those off also stops what must go on: reading a bill, ending a plan, Stripe's webhooks, an operator's grant.
+
+**Decision.**
+1. `PAYMENTS_OPEN` opens payments, and only the exact word `true`. Missing is closed, in the setting and in every module that takes it. The other switches keep their meaning and are ANDed with it.
+2. The server refuses, whoever calls. App routes: 409 `CONFLICT`, `details.reason: PLAN_CHECKOUT_OFF`. The billing engine: 409 `NO_PRICE`, which the bill page live today (0.13.0) already understands.
+3. The engine refuses opening an account, a card session, setting, asking, approving or keeping a payer, a line, a setup fee, and their previews. An answer already given under the same idempotency key is given again.
+4. What goes on: reading, entitlements, operator grants, ending a line or a payer, removing a pack, cancelling and keeping a plan, a pause that hasn't started, Stripe's webhooks. Refunds are made in Stripe.
+5. Nothing is collected. The month closes: seats are counted and recorded as not charged, for good. A bill already due waits and is collected after opening. The collection job answers zeros.
+6. `GET /v1/billing` says `paymentsOpen`. The portal hides every way to a plan when it is `false`; a missing field is an older server and reads as open.
+7. No mail invites anyone to buy: the comeback, trial and accountant-trial runs look at nobody; the pilot's mails say when it ends and open Billing; other mails lose their link to the plans.
+
+**Consequences.** Tests and QA open it by name. A payment left pending by a crash before closing answers 503 until payments open. A rollback to a server from before the switch sells again.
 
 ## ADR-810: No MTB3A without a Barmajiyat account: one compulsory step at the door, behind a switch, phones from a build (amends ADR-720, ADR-782, ADR-800), 2026-12-30
 

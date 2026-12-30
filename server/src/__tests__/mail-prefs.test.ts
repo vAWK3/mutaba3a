@@ -45,6 +45,7 @@ async function harness(opts: { stripeOff?: boolean } = {}) {
     version: '0.1.0-test',
     now: () => NOW,
     mailer,
+    paymentsOpen: true,
     stripe: opts.stripeOff ? null : { webhookGateway: gateway, reconcileGateway: gateway, checkoutGateway: new FakeCheckoutGateway().withGaPrices(), planGateway: new FakePlanGateway() },
     jobToken: JOB_TOKEN,
     serverEvents: events,

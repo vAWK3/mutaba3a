@@ -110382,6 +110382,7 @@ export interface components {
         };
         BillingOverview: {
             configured: boolean;
+            paymentsOpen?: boolean;
             subscription: {
                 /** @enum {string} */
                 tier: "FREELANCER" | "SOLO" | "BUSINESS" | "FIRM";

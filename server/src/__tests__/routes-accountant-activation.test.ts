@@ -28,6 +28,7 @@ function harness(over: { billingLimiter?: SlidingWindowRateLimiter } = {}) {
     planSales: true,
     billingCountries: COUNTRIES,
     billingTaxes: IL_ON,
+    paymentsOpen: true,
     stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: checkout },
     ...(over.billingLimiter ? { billingSessionLimiter: over.billingLimiter } : {}),
   });

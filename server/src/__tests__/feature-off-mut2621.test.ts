@@ -116,6 +116,7 @@ describe('turned off for one person, the server refuses (MUT-2621)', () => {
       receiptReadVerifier: { verify: async () => true },
       receiptUploadLimiter: new SlidingWindowRateLimiter(1_000),
       planCheckout: true,
+      paymentsOpen: true,
       invoiceInbox: { dispatcher: new InlineDispatcher(), forAll: true },
     });
     const owner = await person(h);

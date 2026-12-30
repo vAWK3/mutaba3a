@@ -38,6 +38,8 @@ export interface PilotEndMailRouteOptions {
   offers?: readonly OfferEntry[];
   /** MUT-1215: the phone push for d7 and d1; absent = no push. */
   push?: PushService;
+  /** ADR-811 (PAYMENTS_OPEN): absent = closed: the mails say the dates and offer nothing. */
+  paymentsOpen?: boolean;
 }
 
 const LOOPBACK = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
@@ -67,7 +69,7 @@ export function pilotEndMailRoutes(options: PilotEndMailRouteOptions): OpenAPIHo
       const offer = await pilotOfferOrNothing(options.checkout, options.offers ?? OFFERS, plan, 'year', catalogs, { endsAt }, now, false, options.logger, 'pilot-end-mail');
       return offer ? mailOfferOf(offer) : null;
     };
-    return runPilotEnd({ store: options.store, mailer: options.mailer, logger: options.logger, now, origin, pepper: options.pepper, mailCap: options.mailCap, budget: options.budget, headroom: options.headroom, dryRun, offerFor, ...(options.push ? { push: options.push } : {}) });
+    return runPilotEnd({ store: options.store, mailer: options.mailer, logger: options.logger, now, origin, pepper: options.pepper, mailCap: options.mailCap, budget: options.budget, headroom: options.headroom, dryRun, paymentsOpen: options.paymentsOpen === true, offerFor, ...(options.push ? { push: options.push } : {}) });
   };
 
   app.openapi(

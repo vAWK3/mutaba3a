@@ -1,3 +1,8 @@
+## 2026-12-30 - Payments are closed until Basel opens them (ADR-811)
+- Why: Basel, 30 December 2026: no cards and no payment until there is a stable release.
+- Changed: `PAYMENTS_OPEN` (Terraform `payments_open`), off unless exactly `true`. Closed: Checkout, Stripe's card form, yearly, plan changes, packs, a business made to be paid for and the billing engine's selling calls are refused; nothing is collected; the comeback, trial and accountant-trial mails aren't sent and the other mails lose their "Plans" links; `GET /v1/billing` has `paymentsOpen`, and the portal hides every way to a plan. Reading, ending, Stripe's webhooks and operator grants go on. The 0.27.0 notes no longer mention Pro or bills.
+- Files: server/src/config.ts, app.ts, billing/engine/{service,ledger,routes,start}.ts, billing/{comeback,trial,accountant-trial}-mail.ts, billing/pilot-end-job.ts, routes/{billing,billing-plan,billing-businesses,plans,me,profiles}.ts, email/, Terraform; src/hosted/data/{billingView,usePaymentsClosed}.ts and the components that led to a plan; release-notes.json.
+
 ## 2026-12-30 - Security alerts are sent reliably (MUT-1151)
 - Files: server/src/app.ts, server/src/__tests__/routes-security-alerts-session.test.ts (new).
 

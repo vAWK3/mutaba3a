@@ -41,6 +41,7 @@ import {
   offerAnalyticsName,
   offerDay,
   offerFor,
+  paymentsClosedOf,
   profilesListOf,
   renewalPriceOf,
   yearlySavingOf,
@@ -186,7 +187,9 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
   const usable = usableStepOf(step, move, billing.data?.subscription != null, !changeFlow.confirm.isIdle);
   // MUT-2630: nor for someone with no Barmajiyat account yet, who connects one first.
   const connectFirst = billing.data?.planRefusal === 'CONNECT_BARMAJIYAT_FIRST';
-  const shownStep = (perBusiness && (usable === 'subscribe' || usable === 'change')) || (connectFirst && usable === 'subscribe') ? undefined : usable;
+  // ADR-811: nor for anyone while payments are closed, whatever address or button asked for it.
+  const closed = paymentsClosedOf(billing.data) && usable !== 'cancel';
+  const shownStep = closed || (perBusiness && (usable === 'subscribe' || usable === 'change')) || (connectFirst && usable === 'subscribe') ? undefined : usable;
   const subscribing = shownStep === 'subscribe' && billing.data !== undefined;
   const switching = shownStep === 'switch' && billing.data !== undefined;
   const cancelling = shownStep === 'cancel' && billing.data !== undefined;
@@ -904,6 +907,7 @@ function PlanChanges({ billing, panel, onCancelPlan, onAwait }: { billing: Billi
         </div>
       )}
       {panel.kind === 'paused' &&
+        !paymentsClosedOf(billing) &&
         (open && month ? (
           <InPlaceConfirm
             variant="primary"

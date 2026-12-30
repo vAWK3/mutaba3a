@@ -38,6 +38,7 @@ function harness(opts: { stripeOff?: boolean; gate?: boolean; windowDays?: numbe
     version: '0.1.0-test',
     now: () => NOW,
     mailer,
+    paymentsOpen: true,
     stripe: opts.stripeOff ? null : { webhookGateway: gateway, reconcileGateway: gateway, checkoutGateway: new FakeCheckoutGateway(), planGateway: plan },
     jobToken: JOB_TOKEN,
     billingGate: opts.gate ?? true,

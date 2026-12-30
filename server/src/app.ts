@@ -554,6 +554,8 @@ export interface AppDependencies {
   cardTrialMailEvents?: CardTrialMailEvents;
   /** MUT-702 Part B (ADR-288): PLAN_CHECKOUT, Solo, Business and Firm on sale through Checkout. Absent = off. */
   planSales?: boolean;
+  /** ADR-811 (PAYMENTS_OPEN): whether anyone can pay. Absent = closed: nothing sells and no mail invites to buy. */
+  paymentsOpen?: boolean;
   /** MUT-474: a dev server's owned-profile cap (QA_MAX_OWNED_PROFILES, refused in production). Absent = the product limit. */
   maxOwnedProfiles?: number | undefined;
   /** MUT-1104 (ADR-388): the pilot-end mail run's mail cap, budget and headroom (MAIL_DAILY_CAP, MAIL_SECURITY_RESERVE, PILOT_END_MAIL_*). Absent = the defaults (cap 500, reserve 50, budget 30, headroom 20). */
@@ -1169,7 +1171,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.662.0-bar55';
+export const API_VERSION = '1.663.0-mut2630';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1211,7 +1213,11 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-2575: what the bell and Waiting for you may say of filed months; null while PAYROLL_HOURS is off.
   const payrollHoursOn = Boolean(deps.payroll && deps.payrollHours);
   const payrollHoursDesk = payrollHoursOn ? createHoursDesk({ store: deps.store, officeOn: Boolean(deps.accountantOffice), scanning: scanOn }) : null;
-  const { app } = createApiShell({ now, ...(deps.barmajiyatDoor ? { barmajiyatDoor: deps.barmajiyatDoor } : {}), moveOwnedTeams: deps.moveOwnedTeams ?? null, payrollHoursDesk, agentReviews: agentReviewsOn, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, agentAccessForAll: deps.agentAccessForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), passkeyService: deps.passkeyService ?? null, serverEventSink: deps.serverEvents ?? loggedServerEvents(deps.logger), teamProfiles: deps.teamProfiles ?? null, maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), form101: Boolean(deps.payroll?.form101), form101SignInApp: Boolean(deps.payroll?.form101) && deps.payroll?.form101Signing?.kind === 'inApp', clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentInquiries: inquiriesOn, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, quotes: deps.quotes ?? false, writeOff: deps.writeOff ?? true, paymentLines: deps.paymentLines ?? false, documentLook: deps.documentLookV2 ?? false, pageLayout: Boolean(deps.pageLayout && deps.documentLookV2), accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, accountantRequests: accountantRequestsOn, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, taxDetailsRequired: deps.taxDetailsRequired ?? false, sectionTools: deps.sectionTools ?? false, businessTerms: deps.businessTerms ?? false, withholdingTax: deps.withholdingTax ?? false, customerFirstStrict: deps.customerFirstStrict ?? false, businessHome: deps.businessHome ?? false, statements: statementsOn, issueFirst: deps.issueFirst ?? false, documentFlow: deps.documentFlow ?? false, deliveryNotes: deps.deliveryNotes ?? false, linkedPapers: deps.linkedPapers ?? false, categorySetup: deps.categorySetup ?? false, savedItems: deps.savedItems ?? false, customerReminders: deps.customerReminders ?? false, quoteAccept: deps.quoteAccept ?? false, businessPapers: deps.businessPapers ?? false, repeatDocuments: deps.repeatDocuments ?? false, contactImport: deps.contactImport ?? false, listExport: deps.listExport ?? false, issuedIqr: deps.issuedIqr ?? false, howToPay: deps.howToPay ?? false, collections: deps.collections ?? false, oneProfile: deps.oneProfile ?? false, personalYou: deps.personalYou ?? false, savingsGoals: deps.savingsGoals ?? false, yourYear: deps.yourYear ?? false, moneyIn: deps.moneyIn ?? false, ownWithdrawals: deps.ownWithdrawals ?? false, generalLedger: deps.generalLedger !== undefined, partnerApps: deps.partnerApps ?? false, reviewDesk: deps.reviewDesk ?? false, oneBusinessIdentity: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), accountantPlan, partnerProgram: partnerProgram.on, budget: deps.budget ?? false, portalNav: deps.portalNav ?? false, phoneNav: deps.phoneNav ?? false, approvalNotices: deps.approvalNotices ?? false });
+  // ADR-811: closed, nothing sells, whatever else is on. Every door below reads these three, never the deps.
+  const paymentsOpen = deps.paymentsOpen ?? false;
+  const planSales = paymentsOpen && (deps.planSales ?? false);
+  const canBuyPlan = paymentsOpen && (deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway));
+  const { app } = createApiShell({ now, ...(deps.barmajiyatDoor ? { barmajiyatDoor: deps.barmajiyatDoor } : {}), moveOwnedTeams: deps.moveOwnedTeams ?? null, payrollHoursDesk, agentReviews: agentReviewsOn, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, agentAccessForAll: deps.agentAccessForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: canBuyPlan, paymentsOpen, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), passkeyService: deps.passkeyService ?? null, serverEventSink: deps.serverEvents ?? loggedServerEvents(deps.logger), teamProfiles: deps.teamProfiles ?? null, maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), form101: Boolean(deps.payroll?.form101), form101SignInApp: Boolean(deps.payroll?.form101) && deps.payroll?.form101Signing?.kind === 'inApp', clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentInquiries: inquiriesOn, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, quotes: deps.quotes ?? false, writeOff: deps.writeOff ?? true, paymentLines: deps.paymentLines ?? false, documentLook: deps.documentLookV2 ?? false, pageLayout: Boolean(deps.pageLayout && deps.documentLookV2), accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, accountantRequests: accountantRequestsOn, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, taxDetailsRequired: deps.taxDetailsRequired ?? false, sectionTools: deps.sectionTools ?? false, businessTerms: deps.businessTerms ?? false, withholdingTax: deps.withholdingTax ?? false, customerFirstStrict: deps.customerFirstStrict ?? false, businessHome: deps.businessHome ?? false, statements: statementsOn, issueFirst: deps.issueFirst ?? false, documentFlow: deps.documentFlow ?? false, deliveryNotes: deps.deliveryNotes ?? false, linkedPapers: deps.linkedPapers ?? false, categorySetup: deps.categorySetup ?? false, savedItems: deps.savedItems ?? false, customerReminders: deps.customerReminders ?? false, quoteAccept: deps.quoteAccept ?? false, businessPapers: deps.businessPapers ?? false, repeatDocuments: deps.repeatDocuments ?? false, contactImport: deps.contactImport ?? false, listExport: deps.listExport ?? false, issuedIqr: deps.issuedIqr ?? false, howToPay: deps.howToPay ?? false, collections: deps.collections ?? false, oneProfile: deps.oneProfile ?? false, personalYou: deps.personalYou ?? false, savingsGoals: deps.savingsGoals ?? false, yourYear: deps.yourYear ?? false, moneyIn: deps.moneyIn ?? false, ownWithdrawals: deps.ownWithdrawals ?? false, generalLedger: deps.generalLedger !== undefined, partnerApps: deps.partnerApps ?? false, reviewDesk: deps.reviewDesk ?? false, oneBusinessIdentity: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), accountantPlan, partnerProgram: partnerProgram.on, budget: deps.budget ?? false, portalNav: deps.portalNav ?? false, phoneNav: deps.phoneNav ?? false, approvalNotices: deps.approvalNotices ?? false });
   // MUT-1224: one switch cache per instance, shared by the arbiter and the operator's switch (a change here is seen at once).
   const momentSettings = deps.moments ?? MOMENTS_OFF;
   const supportEvents = deps.supportEvents ?? supportServerEvents(deps.serverEvents ?? loggedServerEvents(deps.logger));
@@ -1697,7 +1703,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
       baseStore: deps.store,
       taxAuthority: deps.taxAuthority ? { ...deps.taxAuthority, store: deps.store, alerts: securityAlerts } : null,
       accountantPlan,
-      canUpgrade: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway),
+      canUpgrade: canBuyPlan,
       // The owner is told of the accountant's decision in their conversation, with a push, while the conversations are on.
       ...(accountantThreadsOn ? { notify: { deps: { store, resolver: { store: deps.store, accountantPlan, pushEnabled: (deps.push ?? DISABLED_PUSH).enabled }, limiters: threadLimiters, events: threadEvents, logger: deps.logger }, dispatchSoon: dispatchThreadsSoon } } : {}),
     }),
@@ -1807,7 +1813,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
     taxAuthority: deps.taxAuthority ? { ...deps.taxAuthority, store, alerts: securityAlerts } : null,
     manualAllocationUrl: deps.manualAllocationUrl ?? null,
     // MUT-736: whether a paid plan can be bought here (the Upgrade on a PLAN_LIMIT refusal).
-    planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway),
+    planCheckout: canBuyPlan,
     portalOrigin: sessions.portalOrigin ?? null,
     servesPortal: Boolean(deps.portal),
     // MUT-647: the receipts reader fills an invoice issued elsewhere, where it is configured.
@@ -1964,7 +1970,8 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
       ...(deps.offers ? { offers: deps.offers } : {}),
       plan: deps.stripe?.planGateway ?? null,
       accountantAccess,
-      planSales: deps.planSales ?? false,
+      paymentsOpen,
+      planSales,
     }),
   );
   // MUT-531/532: changing one's own plan (switch, pause, cancel, the stay offer), person-level like the rest of Billing.
@@ -1974,6 +1981,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
     billingPlanRoutes(store, {
       checkout: deps.stripe?.checkoutGateway ?? null,
       plan: deps.stripe?.planGateway ?? null,
+      paymentsOpen,
       limiter: billingLimiter,
       logger: deps.logger,
       ...(deps.offers ? { offers: deps.offers } : {}),
@@ -1985,7 +1993,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
     billingPlanChangeRoutes(store, {
       checkout: deps.stripe?.checkoutGateway ?? null,
       plan: deps.stripe?.planGateway ?? null,
-      planSales: deps.planSales ?? false,
+      planSales,
       limiter: billingLimiter,
       logger: deps.logger,
       mailer,
@@ -1998,11 +2006,11 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-731 (ADR-284): the person's Starter choices (continue free, the active business, the trial step shown).
   app.route('/', billingStarterRoutes(store));
   // MUT-2630 / MUT-2634: Billing by business, and its pack switches.
-  app.route('/', billingBusinessesRoutes(store, { engine: deps.billingEngine?.engine ?? null }));
+  app.route('/', billingBusinessesRoutes(store, { engine: deps.billingEngine?.engine ?? null, paymentsOpen }));
   // MUT-950: the plans' limits (public) and the person's "seen" cursor for their changes. MUT-365: with their prices and launch offer.
   app.route(
     '/',
-    plansRoutes(store, { checkout: deps.stripe?.checkoutGateway ?? null, planSales: deps.planSales ?? false, logger: deps.logger, taxes: billingTaxes, ...(deps.offers ? { offers: deps.offers } : {}) }),
+    plansRoutes(store, { checkout: deps.stripe?.checkoutGateway ?? null, paymentsOpen, planSales, logger: deps.logger, taxes: billingTaxes, ...(deps.offers ? { offers: deps.offers } : {}) }),
   );
   // MUT-441: the server's reader, on the unguarded store (a job, and the uploader's grant, act for no principal).
   // MUT-1009: the AI fallback's phase of the same job, only where RECEIPT_AI is on and a model is configured.
@@ -2073,6 +2081,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
     reading: receiptReader,
     mailer,
     plansLink: inbound.plansLink ?? (sessions.portalOrigin ? `${sessions.portalOrigin.replace(/\/+$/, '')}/plans` : null),
+    paymentsOpen,
     logger: deps.logger,
     reportError: (err) => reporter.captureException(err),
     now,
@@ -2093,6 +2102,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
     mailer,
     arrived: createArrivalNotice({ store: deps.store, eventPush, logger: deps.logger }),
     plansLink: inboundPipeline.plansLink,
+    paymentsOpen,
     logger: deps.logger,
     reportError: inboundPipeline.reportError,
     now,
@@ -2417,12 +2427,13 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
       refuseLoopbackLinks: deps.trialMail?.refuseLoopbackLinks ?? false,
       checkout: deps.stripe?.checkoutGateway ?? null,
       ...(deps.offers ? { offers: deps.offers } : {}),
-      planSales: deps.planSales ?? false,
+      paymentsOpen,
+      planSales,
       cardTrialMailEvents,
     }),
   );
   // MUT-1355 (ADR-469): the daily end-of-trial notices for accountant trials, dark unless ACCOUNTANT_TRIALS.
-  app.route('/', accountantTrialMailRoutes({ store: deps.store, mailer, logger: deps.logger, push: deps.push ?? DISABLED_PUSH, portalOrigin: sessions.portalOrigin, enabled: Boolean(deps.accountantTrials) }));
+  app.route('/', accountantTrialMailRoutes({ paymentsOpen, store: deps.store, mailer, logger: deps.logger, push: deps.push ?? DISABLED_PUSH, portalOrigin: sessions.portalOrigin, enabled: Boolean(deps.accountantTrials) }));
   // MUT-1104: the daily pilot-end mails (job + operator), on the unguarded store like the trial mails.
   app.route(
     '/',
@@ -2439,6 +2450,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
       checkout: deps.stripe?.checkoutGateway ?? null,
       ...(deps.offers ? { offers: deps.offers } : {}),
       push: deps.push ?? DISABLED_PUSH,
+      paymentsOpen,
     }),
   );
   // MUT-525 (DD8): the daily launch-offer renewal notices (job + operator), on the unguarded store like the trial mails.
@@ -2481,7 +2493,8 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
       plan: deps.stripe?.planGateway ?? null,
       refuseLoopbackLinks: deps.trialMail?.refuseLoopbackLinks ?? false,
       ...(deps.offers ? { offers: deps.offers } : {}),
-      planSales: deps.planSales ?? false,
+      paymentsOpen,
+      planSales,
     }),
   );
   // MUT-535: the monthly summary mails (job + operator) and their switch (You › Account, the opt-out page). The job and
@@ -2497,6 +2510,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
       ipLimiter: signInIpLimiter,
       checkout: deps.stripe?.checkoutGateway ?? null,
       plan: deps.stripe?.planGateway ?? null,
+      paymentsOpen,
       ...(deps.monthlySummaryDailySends ? { sendBudget: deps.monthlySummaryDailySends } : {}),
       refuseLoopbackLinks: deps.trialMail?.refuseLoopbackLinks ?? false,
       serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger),

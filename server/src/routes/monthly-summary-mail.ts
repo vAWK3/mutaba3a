@@ -50,6 +50,8 @@ export interface MonthlySummaryMailRouteOptions {
   ipLimiter: RateLimiter;
   checkout: CheckoutGateway | null;
   plan: PlanGateway | null;
+  /** ADR-811 (PAYMENTS_OPEN): absent = closed: no yearly line. */
+  paymentsOpen?: boolean;
   /** MONTHLY_SUMMARY_DAILY_SENDS (D12). */
   sendBudget?: number;
   /** Production: refuse a real operator run whose links would point at a loopback origin (the trial mail's R11). */
@@ -83,7 +85,7 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
       now,
       portalOrigin: origin,
       pepper: settings.pepper,
-      stripe: checkout && plan ? { catalog: () => offerCatalogsOf(checkout), plan } : null,
+      stripe: options.paymentsOpen && checkout && plan ? { catalog: () => offerCatalogsOf(checkout), plan } : null,
       dryRun,
       invoicingForAll,
       malafatFirmIssuing,

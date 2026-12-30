@@ -42,7 +42,7 @@ export class FakeCollector implements Collector {
 export const CARD = { brand: 'visa', last4: '4242', expMonth: 12, expYear: 2030 };
 
 /** MUT-2740: the contract's suite expects Israel's 18%, so its tax is on unless a test gives other rates. */
-export function harness(start: string, o: { store?: EngineStore; newOrg?: () => string; vat?: Record<string, number> } = {}) {
+export function harness(start: string, o: { store?: EngineStore; newOrg?: () => string; vat?: Record<string, number>; paymentsOpen?: boolean } = {}) {
   let now = noon(start);
   let n = 0;
   const people = new Map<string, { uid: string; email: string }>();
@@ -68,6 +68,7 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
   const options = {
     store, collector, catalog: SUITE_CATALOG, logger, now: () => now,
     facts, rules: { vat: o.vat ?? { IL: 18 } }, knownVat: engineTaxes(NO_BILLING_TAXES).knownVat,
+    paymentsOpen: o.paymentsOpen ?? true,
   };
   const engine = new BillingEngine(options);
   const verifier = { verify: async (t: string) => { const p = people.get(t); return p ? { uid: p.uid, email: p.email, emailVerified: true, authTime: null } : null; } };

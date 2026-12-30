@@ -12,6 +12,7 @@ import { formatDay } from '../format/dates';
 import { ME_KEY, useMe } from '../session/me';
 import { useAccountDrawers } from '../shell/AccountDrawers';
 import { MeterRow } from './MeterRow';
+import { usePaymentsClosed } from '../data/usePaymentsClosed';
 import { UpgradeToSolo } from './PlanLimitNotice';
 import { useToast } from './Toast';
 
@@ -168,6 +169,7 @@ export function PickActiveBusiness({ businesses, onDone, titleId }: { businesses
 function SeePlans() {
   const t = useT();
   const drawers = useAccountDrawers();
+  if (usePaymentsClosed()) return null;
   return (
     <button type="button" className="hp-link-button" onClick={() => drawers.openBilling('subscribe')}>
       {t('hosted.billing.starter.seePlans')}

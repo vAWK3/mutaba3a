@@ -132,7 +132,7 @@ export function engineRoutes(o: EngineRoutesOptions): Hono {
   ofOrg('delete', '/setup-fees/:app', false, null, ({ p }, id) => ({ op: 'dropSetupFee', args: [id, feeApp(p.app)] }));
   read('/orgs/:orgId/payer', false, orgScope, (l, call) => l.payer(org(call)));
   ofOrg('put', '/payer', true, payerBody, ({ who, body }, id) => ('email' in body ? { op: 'askPayer', args: [id, who.uid, body], status: 202 } : { op: 'setPayer', args: [id, who.uid, body], accountId: body.accountId }));
-  route('post', '/orgs/:orgId/payer/preview', true, ownAccount, async (call, c) => c.json(await engine.look({ ...orgScope(call), accountIds: [call.body.accountId] }, (l) => l.previewPayer(org(call), call.who.uid, call.body))));
+  route('post', '/orgs/:orgId/payer/preview', true, ownAccount, async (call, c) => c.json(await engine.offer({ ...orgScope(call), accountIds: [call.body.accountId] }, (l) => l.previewPayer(org(call), call.who.uid, call.body))));
   ofOrg('delete', '/payer', true, null, ({ who }, id) => ({ op: 'stopPaying', args: [id, who.uid] }));
   ofOrg('put', '/payer/keep', true, null, ({ who }, id) => ({ op: 'keepPaying', args: [id, who.uid] }));
   ofOrg('post', '/payer/requests/:id/approve', true, z.strictObject({ accountId: z.string().min(1).max(128) }), ({ p, who, body }, id) => ({ op: 'approve', args: [id, p.id, who, body.accountId], accountId: body.accountId }));
@@ -145,7 +145,7 @@ export function engineRoutes(o: EngineRoutesOptions): Hono {
   ofOrg('delete', '/subscription/next/:line', true, null, ({ p }, id) => ({ op: 'endPlanned', args: [id, p.line] }));
   ofOrg('put', '/lines/:line', true, lineChoice, ({ p, body }, id) => ({ op: 'putLine', args: [id, { line: p.line, ...body }] }));
   ofOrg('delete', '/lines/:line', true, null, ({ p }, id) => ({ op: 'endLine', args: [id, p.line] }));
-  route('post', '/orgs/:orgId/lines/:line/preview', true, previewBody, async (call, c) => { const { currency, ...choice } = call.body; return c.json(await engine.look(orgScope(call), (l) => l.preview(org(call), { line: call.p.line!, ...choice } as Parameters<Ledger['preview']>[1], currency))); });
+  route('post', '/orgs/:orgId/lines/:line/preview', true, previewBody, async (call, c) => { const { currency, ...choice } = call.body; return c.json(await engine.offer(orgScope(call), (l) => l.preview(org(call), { line: call.p.line!, ...choice } as Parameters<Ledger['preview']>[1], currency))); });
   route('get', '/lines', false, null, async ({ q }, c) => c.json(await engine.countedLines(q.unit, month(q.month, '/query/month'))));
   ofOrg('put', '/lines/:line/quantity/:month', false, quantityBody, ({ p, body }, id) => ({ op: 'setQuantity', args: [id, p.line, month(p.month, '/path/month'), body] }));
   route('get', '/orgs/:orgId/entitlements', false, null, async (call, c) => c.json(await engine.entitlements(org(call))));

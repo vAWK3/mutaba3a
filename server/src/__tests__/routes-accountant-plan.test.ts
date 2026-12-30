@@ -42,7 +42,7 @@ function planHarness(options: { on?: boolean; maxClients?: number; checkout?: Fa
     accountantPlan: { ...PLAN_ON, on: options.on ?? true, maxClients: options.maxClients ?? 100 },
     billingCountries: COUNTRIES,
     ...(options.checkout || options.plan
-      ? { stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: options.checkout ?? new FakeCheckoutGateway(), ...(options.plan ? { planGateway: options.plan } : {}) } }
+      ? { paymentsOpen: true, stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: options.checkout ?? new FakeCheckoutGateway(), ...(options.plan ? { planGateway: options.plan } : {}) } }
       : {}),
   });
 }

@@ -72,6 +72,8 @@ export interface PlansRouteOptions {
   taxes?: BillingTaxes;
   /** PLAN_CHECKOUT: the launch offer shows only while someone could take it. */
   planSales: boolean;
+  /** ADR-811 (PAYMENTS_OPEN): absent, no paid plan has a price here, so the website shows no price section. */
+  paymentsOpen?: boolean;
   offers?: readonly OfferEntry[];
   logger: Pick<Logger, 'warn' | 'error'>;
 }
@@ -100,7 +102,7 @@ function catalogPricesOf(plan: PlanName, now: Date): PublicPrices | null {
 
 /** MUT-365: the paid plans' prices and launch offers; a Stripe failure hides them, never the read. */
 async function pricesAndLaunches(options: PlansRouteOptions | undefined, now: Date, requestId: string): Promise<typeof NO_PRICES> {
-  if (!options?.checkout) return NO_PRICES;
+  if (!options?.checkout || !options.paymentsOpen) return NO_PRICES;
   const plans = await planCatalogsOrNothing(options.checkout, options.logger, requestId);
   if (!plans) return NO_PRICES;
   const catalogs: OfferCatalogs = { legacy: NO_CATALOG, plans };
@@ -151,10 +153,10 @@ export function plansRoutes(store: Pick<LedgerStore, 'planLimits'>, options?: Pl
       const body = {
         plans: PUBLIC_PLANS.map((plan) => ({
           plan,
-          onSale: plan === FREE_PLAN || (PLANS_ON_SALE as readonly string[]).includes(plan),
+          onSale: plan === FREE_PLAN || (options?.paymentsOpen === true && (PLANS_ON_SALE as readonly string[]).includes(plan)),
           limits: { ...limits[plan] },
           scheduled: scheduled.filter((s) => s.plan === plan).map((s) => ({ field: s.field, value: s.value, effectiveFrom: s.effectiveFrom.toISOString() })),
-          prices: plan === 'starter' ? null : (PLANS_ON_SALE as readonly string[]).includes(plan) ? catalogPricesOf(plan, now) : sold.prices[plan],
+          prices: plan === 'starter' || !options?.paymentsOpen ? null : (PLANS_ON_SALE as readonly string[]).includes(plan) ? catalogPricesOf(plan, now) : sold.prices[plan],
           launch: plan === 'starter' ? null : sold.launches[plan],
         })),
         vatRates: (options?.taxes ?? NO_BILLING_TAXES).list().map(({ country, percent }) => ({ country, percent })),

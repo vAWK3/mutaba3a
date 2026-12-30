@@ -71,6 +71,8 @@ export interface AccountantTrialMailOptions {
   now: Date;
   /** Billing's Subscribe step on the portal. */
   subscribeLink: string;
+  /** ADR-811 (PAYMENTS_OPEN): absent = closed: the run looks at nobody. */
+  paymentsOpen?: boolean;
   dryRun: boolean;
   elapsedMs?: () => number;
   budgetMs?: number;
@@ -90,7 +92,7 @@ export async function runAccountantTrialMail(options: AccountantTrialMailOptions
   const budget = options.budgetMs ?? ACCOUNTANT_TRIAL_MAIL_TIME_BUDGET_MS;
   // A day of slack on each side of the windows; the stage is decided on Jerusalem days below.
   const span = (ACCOUNTANT_TRIAL_WINDOW_DAYS + 1) * DAY_MS;
-  const candidates = await store.billing.accountantTrialCandidates({ endsAfter: new Date(now.getTime() - span), endsUpTo: new Date(now.getTime() + span) });
+  const candidates = !options.paymentsOpen ? [] : await store.billing.accountantTrialCandidates({ endsAfter: new Date(now.getTime() - span), endsUpTo: new Date(now.getTime() + span) });
 
   const rows: AccountantTrialMailRow[] = [];
   let incomplete = false;

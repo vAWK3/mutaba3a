@@ -187,6 +187,8 @@ export interface ApiShellDependencies {
   invoicingJurisdictions?: readonly string[];
   /** MUT-731: a paid plan can be bought here (Checkout configured): PLAN_LIMIT's `canUpgrade`. Absent = false. */
   planCheckout?: boolean;
+  /** ADR-811 (PAYMENTS_OPEN): anyone can pay. Absent = closed. */
+  paymentsOpen?: boolean;
   /** MUT-1013 (epic MUT-1006, RECEIPT_AI): AI receipt reading runs on this server. Absent = off. */
   receiptAi?: boolean;
   /** MUT-580 (PARTNER_PROGRAM): the partner program runs on this server; /v1/me's `partner` reads it. Absent = off. */
@@ -238,6 +240,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('malafatFirmIssuing', deps.malafatFirmIssuing ?? false);
     c.set('invoicingJurisdictions', deps.invoicingJurisdictions ?? DEFAULT_LIVE_JURISDICTIONS);
     c.set('planCheckout', deps.planCheckout ?? false);
+    c.set('paymentsOpen', deps.paymentsOpen ?? false);
     c.set('receiptAi', deps.receiptAi ?? false);
     c.set('partnerProgram', deps.partnerProgram ?? false);
     c.set('maxOwnedProfiles', deps.maxOwnedProfiles);

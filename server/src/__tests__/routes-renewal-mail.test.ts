@@ -37,6 +37,7 @@ function harness(opts: { stripeOff?: boolean } = {}) {
     version: '0.1.0-test',
     now: () => NOW,
     mailer,
+    paymentsOpen: true,
     stripe: opts.stripeOff ? null : { webhookGateway: gateway, reconcileGateway: gateway, checkoutGateway: checkout },
     jobToken: JOB_TOKEN,
   });

@@ -146,6 +146,8 @@ export type AppEnv = {
     invoicingJurisdictions: readonly string[];
     /** MUT-731: a paid plan can be bought on this server now (Checkout configured): PLAN_LIMIT's `canUpgrade`. */
     planCheckout: boolean;
+    /** ADR-811 (PAYMENTS_OPEN): anyone can pay here; off = a business is never made to be bought. */
+    paymentsOpen: boolean;
     /** MUT-731 (Basel Q7): accounts created from this instant are offered the one-time Solo trial; null = the step is off. */
     /** MUT-1013 (RECEIPT_AI): AI receipt reading runs on this server; /v1/me's `receiptAi` and its switch read it. */
     receiptAi: boolean;

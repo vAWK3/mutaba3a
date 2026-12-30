@@ -278,6 +278,8 @@ export interface PilotEndMailVars {
   recap: { transactions: number; allocationNumbers: number; minutesSaved: number } | null;
   /** The per-tester offer (creator, days 7 to the end) as the button names it; null otherwise. */
   offer: MailOffer | null;
+  /** ADR-811: false while payments are closed: the button says "View the plan". Absent = true. */
+  canChoose?: boolean;
   link: string;
   offLink: string;
 }
@@ -573,9 +575,10 @@ export interface TemplateVars {
    * MUT-1073 (copy deck §9.4): to the account email of the profile's payer, at most once a month, when a forwarded
    * email is held over the month's cap: how many of how many, and the day held mail files itself (the 1st of next month).
    */
-  'receipt-email-cap-reached': { used: number; cap: number; month: { year: number; month: number }; until: CalendarDay; plansLink: string };
+  'receipt-email-cap-reached': { used: number; cap: number; month: { year: number; month: number }; until: CalendarDay; plansLink: string | null };
   /** MUT-1073 (copy deck §9.5): to the account email of a sender whose payer has no paid plan, at most once a month. */
-  'receipt-email-no-plan': { plansLink: string };
+  /** `plansLink` null (ADR-811, payments closed): no button. */
+  'receipt-email-no-plan': { plansLink: string | null };
   /** MUT-1144 (copy deck §9.6): to the payer when a plan upgrade lands: the account's receipts address as text. */
   'upgrade-confirmed': { address: string };
   /**
@@ -587,7 +590,7 @@ export interface TemplateVars {
    * MUT-1297 (ADR-458 decision 10): to the account email of the profile's payer, at most once a month, when emailed
    * invoice copies wait over the month's scans: how many wait, and the day they file themselves (the 1st of next month).
    */
-  'invoice-copies-held': { held: number; until: CalendarDay; plansLink: string };
+  'invoice-copies-held': { held: number; until: CalendarDay; plansLink: string | null };
   /**
    * MUT-981 (epic MUT-977, ADR draft A): a message the person's accountant wrote, already filled for them, as plain-text
    * lines (escaped by the frame; no HTML from the accountant). Never an amount (the send refuses one, ADR-159 §5); a VAT

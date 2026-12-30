@@ -87,15 +87,27 @@ export function firstChargeOf(billing: BillingOverview, now: Date): string | nul
   return endsAt;
 }
 
+/** ADR-811 (PAYMENTS_OPEN): the server says nobody can pay now. One older than the setting says nothing: open, as it was. */
+export function paymentsClosedOf(billing: Partial<Pick<BillingOverview, 'paymentsOpen'>> | null | undefined): boolean {
+  return billing?.paymentsOpen === false;
+}
+
 /** Subscribe can open: Stripe is configured on this server and at least one currency has its price pair (DR4/DR5). */
-export function isSellable(billing: Pick<BillingOverview, 'configured' | 'catalog'>): boolean {
-  return billing.configured && (billing.catalog.ILS !== null || billing.catalog.USD !== null);
+export function isSellable(billing: Pick<BillingOverview, 'configured' | 'catalog'> & Partial<Pick<BillingOverview, 'paymentsOpen'>>): boolean {
+  return billing.configured && !paymentsClosedOf(billing) && (billing.catalog.ILS !== null || billing.catalog.USD !== null);
 }
 
 export function billingViewOf(billing: BillingOverview, profiles: readonly BillingProfile[], now: Date): BillingView {
   const fromSubscription = billing.subscription ? subscriptionPanel(billing.subscription, now) : null;
   const { panel, action } = fromSubscription ?? pilotPanel(billing, now) ?? accountantTrialPanel(billing, now) ?? pilotEndedPanel(billing, profilePanel(profiles, billing, now));
+  if (paymentsClosedOf(billing)) return { panel, action: closedActionOf(panel, action), openSoon: action === 'subscribe' && panel.kind !== 'pilot' };
   return { panel, action, openSoon: action === 'subscribe' && !isSellable(billing) };
+}
+
+/** ADR-811: closed, a running pilot has nothing to choose, and Stripe's page opens as a whole: its card form is shut. */
+function closedActionOf(panel: BillingPanel, action: BillingAction | null): BillingAction | null {
+  if (action === 'updateCard' || action === 'payInPortal') return 'manage';
+  return action === 'subscribe' && panel.kind === 'pilot' ? null : action;
 }
 
 /** MUT-753: a running pilot is the panel, with no action (no Subscribe inside the pilot: design review, NOT in scope). */

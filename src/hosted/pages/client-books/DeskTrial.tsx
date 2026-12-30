@@ -67,7 +67,7 @@ export function TrialFields({ idPrefix, policy, value, error, country, onChange 
                   </label>
                 );
               })}
-              <p className="hp-muted">{t('hosted.signup.plans.vat')}</p>
+              {PLANS.some((plan) => priceOf(plan)) && <p className="hp-muted">{t('hosted.signup.plans.vat')}</p>}
               {error?.field === 'plan' && (
                 <p className="form-error" id={`${idPrefix}-trial-plan-error`}>
                   {t('hosted.desk.trial.errors.plan')}

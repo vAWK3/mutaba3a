@@ -74,7 +74,7 @@ describe('Billing drawer: the status view (DR1)', () => {
   it('says "open soon" in place of Subscribe on a server without Stripe (DR5)', async () => {
     portal(`/p/${ORG_B}?billing=true`, { billing: () => ok(overview({ configured: false, catalog: { ILS: null, USD: null } })) });
     const dialog = await screen.findByRole('dialog', { name: 'Billing' });
-    expect(await within(dialog).findByText(/Subscriptions open soon/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Subscriptions aren't open yet/)).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Subscribe' })).not.toBeInTheDocument();
     expect(within(dialog).queryByText('₪39.00')).not.toBeInTheDocument();
   });

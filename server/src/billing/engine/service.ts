@@ -28,6 +28,8 @@ export interface EngineServiceOptions {
   logger: Pick<Logger, 'info' | 'warn' | 'error'>;
   now?: () => Date;
   rules?: Partial<EngineRules>;
+  /** PAYMENTS_OPEN (ADR-811). Only `true` sells: absent, nothing is sold and no card is asked. */
+  paymentsOpen?: boolean;
   /** MUT-2740: a country's tax in percent, switched on or off: for a taxed payment that doesn't say its own. */
   knownVat?: (country: string) => number | undefined;
   /** Something needs the operator: a payment is held. */
@@ -63,6 +65,8 @@ export interface Write {
   status?: number;
 }
 const STEP_OPS = ['createAccount', 'editAccount', 'setManager', 'inviteManager', 'withdrawManagerInvite', 'takeUpManagerInvites', 'giveAccount', 'setPayer', 'askPayer', 'approve', 'deny', 'withdraw', 'stopPaying', 'keepPaying', 'handover', 'putLine', 'endLine', 'endPlanned', 'moveCover', 'undoMove', 'putSetupFee', 'dropSetupFee'] as const;
+/** Steps that sell, or bring a payer or a price. Closed, they are refused as a price that doesn't exist: the live door knows it. */
+const SELLING: ReadonlySet<string> = new Set<(typeof STEP_OPS)[number]>(['createAccount', 'setPayer', 'askPayer', 'keepPaying', 'approve', 'putLine', 'putSetupFee']);
 type StepOp = (typeof STEP_OPS)[number] | 'setQuantity';
 
 const hashOf = (request: unknown) => createHash('sha256').update(canonical(request)).digest('hex');
@@ -84,6 +88,10 @@ export class BillingEngine {
     this.o = options;
     this.now = options.now ?? (() => new Date());
   }
+
+  private get closed(): boolean { return this.o.paymentsOpen !== true; }
+  /** Refuses whatever sells while payments are closed. */
+  private selling(): void { if (this.closed) throw new EngineError('NO_PRICE'); }
 
   private async commit<T>(fn: (tx: EngineTx) => Promise<T>): Promise<T> {
     const out = await this.o.store.write(fn);
@@ -118,6 +126,12 @@ export class BillingEngine {
     return ask(this.ledger(state, facts, now));
   }
 
+  /** A price somebody asks for before buying. */
+  async offer<T>(scope: Scope, ask: (ledger: Ledger) => T): Promise<T> {
+    this.selling();
+    return this.look(scope, ask);
+  }
+
   /** What is on. A change nobody wrote here (a person's plan began or ended) gets its version and event now. */
   async entitlements(orgId: string) {
     const versionOf = (l: Ledger) => { const before = l.entitlements(orgId); l.notice(); return { before, after: l.entitlements(orgId) }; };
@@ -147,9 +161,11 @@ export class BillingEngine {
     // Three rounds: finish somebody else's payment, collect what is due, then this one.
     for (let round = 0; round < 4; round++) {
       // Whoever pays or whatever is on changes only after this month's document has been tried.
-      if (w.orgId !== undefined && w.op !== 'setQuantity') for (const d of await this.o.store.toCollect(dayOf(this.now()), w.orgId)) if (d.status === 'due') await this.collectDocument(d.id);
+      if (!this.closed && w.orgId !== undefined && w.op !== 'setQuantity') for (const d of await this.o.store.toCollect(dayOf(this.now()), w.orgId)) if (d.status === 'due') await this.collectDocument(d.id);
       const r = await this.tryWrite(w, hash);
       if ('answer' in r) return r.answer;
+      // Left behind before payments closed: whether its money was taken shows only by asking the card again.
+      if (this.closed) throw new EngineBusy();
       let own: Answer | null = null;
       for (const p of r.finish) own = (await this.finish(p)) ?? own;
       if (own) return own;
@@ -165,6 +181,7 @@ export class BillingEngine {
       const kept = await tx.answer(w.key);
       if (kept && kept.hash !== hash) throw new EngineError('IDEMPOTENCY_CONFLICT');
       if (kept) return { answer: { status: kept.status, body: kept.body } };
+      if (SELLING.has(w.op)) this.selling();
       const before = await tx.load({ ...this.scopeOf(w), ...(w.op === 'moveCover' ? this.giverOf(w, facts) : {}) });
       const waiting = w.op === 'setQuantity' ? [] : await tx.waiting({ orgIds, accountIds: w.accountId !== undefined ? [w.accountId] : [] });
       // Money may have been taken for a held one: nothing more is charged here until the operator has looked.
@@ -172,10 +189,12 @@ export class BillingEngine {
       if (waiting.length) return { finish: waiting };
       const state = structuredClone(before);
       const ledger = this.ledger(state, facts, now);
+      ledger.free = this.closed;
       const command: StoredCommand = { op: w.op, args: w.args, person: w.person, key: w.key, hash, status: w.status ?? 200, vat: { ...(this.o.rules?.vat ?? RULES.vat) } };
       const answer = this.run(ledger, command);
       const bill = this.billOf(ledger);
       if (bill) {
+        this.selling();
         const payment: Payment = { id: `pay_${randomUUID().replaceAll('-', '')}`, kind: 'step', orgIds, documentId: null, command, ...bill, status: 'pending', stripeInvoiceId: null, createdAt: now, finishedAt: null };
         await tx.putPayment(payment);
         return { finish: [payment] };
@@ -289,6 +308,7 @@ export class BillingEngine {
 
   /** Tries the account's card for one document. */
   private async collectDocument(id: string): Promise<void> {
+    if (this.closed) return;
     const payment = await this.commit(async (tx) => {
       const before = await tx.load({ documentIds: [id] });
       const state = structuredClone(before);
@@ -319,6 +339,7 @@ export class BillingEngine {
 
   /** The hosted page for a card. */
   async cardSession(accountId: string, uid: string, returnTo: string) {
+    this.selling();
     const { currency } = await this.look({ accountIds: [accountId] }, (l) => l.forCard(accountId, uid));
     return this.o.collector.cardPage({ accountId, customer: await this.customerOf(accountId), currency, returnTo });
   }
@@ -328,7 +349,8 @@ export class BillingEngine {
     if (!saved) return false;
     const account = (await this.o.store.read({ accountIds: [saved.accountId] })).accounts[saved.accountId];
     if (!account || account.stripeCustomerId !== saved.customer) return false;
-    await this.saveCard(saved.accountId, saved.method);
+    // Closed since the page was opened: Stripe gets its answer, and no card is kept.
+    if (!this.closed) await this.saveCard(saved.accountId, saved.method);
     return true;
   }
   /** Another card, and what is unpaid is tried on it at once. */
@@ -363,6 +385,7 @@ export class BillingEngine {
 
   /** Tries the card for every document whose time has come; for one account's at once. One failing document stops no other. */
   async collect(accountId?: string): Promise<{ tried: number; busy: number }> {
+    if (this.closed) return { tried: 0, busy: 0 };
     const day = dayOf(this.now());
     let tried = 0, busy = 0;
     for (const d of await this.o.store.toCollect(day)) {
@@ -383,7 +406,7 @@ export class BillingEngine {
     const now = this.now();
     let finished = 0;
     this.passed = '';
-    for (const p of await this.o.store.waitingPayments(new Date(now.getTime() - LEFT_BEHIND_MS))) {
+    if (!this.closed) for (const p of await this.o.store.waitingPayments(new Date(now.getTime() - LEFT_BEHIND_MS))) {
       await this.finish(p).then(() => { finished++; }, (err: unknown) => { if (err instanceof EngineError) finished++; });
     }
     await this.passDays();

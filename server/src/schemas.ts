@@ -917,6 +917,8 @@ export const BillingOverviewSchema = z
   .object({
     /** False on a server without Stripe keys: the portal shows "Subscriptions open soon" (design review DR5). */
     configured: z.boolean(),
+    /** ADR-811 (PAYMENTS_OPEN): false while nobody can pay: no prices, and no door here takes a card. Absent = a server from before the setting. Additive since 1.663.0-mut2630. */
+    paymentsOpen: z.boolean().optional(),
     /** The subscription Billing shows: the most current open one (live first), else the latest that ended; null if none. */
     subscription: z
       .object({

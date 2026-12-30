@@ -54,6 +54,8 @@ export interface InvoiceCopiesDeps {
   arrived?: ArrivalNotice;
   /** The portal's plans page, the held notice's button; null (no PORTAL_ORIGIN) sends no notice. */
   plansLink: string | null;
+  /** ADR-811 (PAYMENTS_OPEN): absent = closed: the notice carries no way to the plans. */
+  paymentsOpen?: boolean;
   logger: Logger;
   reportError: (err: unknown) => void;
   now: () => Date;
@@ -172,7 +174,7 @@ async function heldNoticeOnce(deps: InvoiceCopiesDeps, organization: Organizatio
     const held = (await deps.store.invoiceCopies.listHeld({ subjectKey: subjectKeyOf(organization) }, now, 500)).length;
     const [y, m] = month.split('-').map(Number) as [number, number];
     const until = m === 12 ? { year: y + 1, month: 1, day: 1 } : { year: y, month: m + 1, day: 1 };
-    await deps.mailer.send({ to: payer.email, template: 'invoice-copies-held', locale: payer.locale, vars: { held: Math.max(held, 1), until, plansLink: deps.plansLink }, idempotencyKey: `invoice-copies-held:${payerId}:${month}` });
+    await deps.mailer.send({ to: payer.email, template: 'invoice-copies-held', locale: payer.locale, vars: { held: Math.max(held, 1), until, plansLink: deps.paymentsOpen ? deps.plansLink : null }, idempotencyKey: `invoice-copies-held:${payerId}:${month}` });
   } catch (err) {
     deps.reportError(err);
   }

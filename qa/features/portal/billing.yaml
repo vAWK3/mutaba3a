@@ -17,7 +17,7 @@ paths:
   - src/hosted/components/useSwitchStep.ts
 features:
   - id: open-soon
-    title: Before Stripe or the GA prices are set, Billing says subscriptions open soon and offers no Subscribe
+    title: Before Stripe or the GA prices are set, Billing says subscriptions aren’t open yet and offers no Subscribe
     tier: secondary
     paths:
       - src/hosted/pages/settings/SettingsPanes.tsx
@@ -29,7 +29,7 @@ features:
       - Open Billing from You › Account
     expect:
       - The drawer shows the trial status first ("9 days left in your free trial")
-      - In place of Subscribe it says "Subscriptions open soon. We'll let you know before your trial ends." and shows no price
+      - In place of Subscribe it says "Subscriptions aren't open yet." and shows no price
   # MUT-361 (ADR-181): the lapse gate. The states come from /v1/me (each profile's billing and billingStanding); the
   # server's own refusals run live in portal-live (billing.lapse-gate).
   - id: read-only

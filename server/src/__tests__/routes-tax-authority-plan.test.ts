@@ -70,7 +70,7 @@ describe('the Tax Authority connection on Starter (MUT-736)', () => {
   });
 
   it('canUpgrade is true where a paid plan can be bought on this server (Checkout configured)', async () => {
-    const { h } = harness({ planCheckout: true });
+    const { h } = harness({ planCheckout: true, paymentsOpen: true });
     const w = await profile(h);
     expect((await planLimit(await h.app.request('/v1/issuing/tax-authority/connect', { method: 'POST', headers: w.on }))).canUpgrade).toBe(true);
   });

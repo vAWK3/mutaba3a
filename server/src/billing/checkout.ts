@@ -291,6 +291,11 @@ export function currentSubscription<T extends SubscriptionState>(subscriptions: 
   return [...subscriptions].filter((s) => !OPEN_RANK.has(s.status)).sort(byEnd)[0];
 }
 
+/** ADR-811: whether anything there can still be ended: a subscription Stripe hasn't closed. */
+export function hasOpenSubscription(subscriptions: readonly SubscriptionState[]): boolean {
+  return subscriptions.some((s) => OPEN_RANK.has(s.status));
+}
+
 export function planCheckout(input: CheckoutInput, person: PersonBilling, countries: BillingCountries, catalog: Catalog): CheckoutPlan {
   const onSale = input.plan && (PLAN_NAMES as readonly string[]).includes(input.plan);
   const refusal = checkoutRefusalOf(input, person, countries) ?? (onSale ? (input.address ? addressRefusalOf(input.address) : 'ADDRESS_INVALID') : null);
