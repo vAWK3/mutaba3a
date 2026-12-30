@@ -1232,6 +1232,8 @@ export interface StarterSeed {
 /** MUT-705: a paying person's plan and month, as the fake server holds them. */
 export interface PaidSeed {
   plan: 'solo' | 'business' | 'firm';
+  /** ADR-811: payments closed, as production is: nothing is priced or sold. */
+  paymentsClosed?: boolean;
   /** Documents issued and scans finished this month. */
   documents?: number;
   scans?: number;
@@ -2265,6 +2267,7 @@ export class FakeApi {
         scheduledChange: p.scheduled ? { plan: p.scheduled.plan, at: p.periodEnd, kind: p.scheduled.kind } : null,
         pendingChange: null,
         ...(p.included ? { subscription: null, canManage: false } : {}),
+        ...(p.paymentsClosed ? { paymentsOpen: false, catalog: { ILS: null, USD: null }, plans: undefined } : {}),
         planChange: p.scheduled || p.included
           ? { canUpgradeTo: [], canDowngradeTo: [] }
           : {
