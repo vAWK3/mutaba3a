@@ -5,6 +5,7 @@ import { useAttemptKey } from '../data/attemptKey';
 import { moveErrorOf, useMoveReceipt, useReceipt } from '../data/receiptQueries';
 import { formatDay } from '../format/dates';
 import { InfoIcon } from '../../components/icons/generated';
+import { useMoveRefusalText } from './pausedRefusal';
 import { MoveToProfileDrawer } from './MoveToProfileDrawer';
 
 /**
@@ -39,6 +40,7 @@ export function MoveReceiptDrawerHost({ profile, receiptId, onClose, onMoved }: 
 export function MoveReceiptDrawer({ profile, receipt, onClose, onMoved }: MoveReceiptDrawerProps) {
   const { t, language } = useLanguage();
   const move = useMoveReceipt(profile.id);
+  const refusalText = useMoveRefusalText('hosted.receipts.move.errors');
   const attempt = useAttemptKey();
   const [chosen, setChosen] = useState<HostedProfile | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
@@ -50,7 +52,7 @@ export function MoveReceiptDrawer({ profile, receipt, onClose, onMoved }: MoveRe
       attempt.succeeded();
       onMoved(target);
     } catch (error) {
-      setBanner(t(`hosted.receipts.move.errors.${moveErrorOf(error)}`, { name: target.name }));
+      setBanner(refusalText(moveErrorOf(error), target.name));
     }
   };
 

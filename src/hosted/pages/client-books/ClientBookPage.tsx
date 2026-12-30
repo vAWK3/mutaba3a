@@ -6,7 +6,7 @@ import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import { api, type AccountantClientWithStats, type ClientRowWithPlan } from '../../api/client';
-import { AccountantPlanOffer } from '../../components/AccountantPlanOffer';
+import { AccountantPlanLead, AccountantPlanOffer } from '../../components/AccountantPlanOffer';
 import { Scene } from '../../components/Scene';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { useDocumentsZipJob } from '../../data/documentsZipJob';
@@ -128,7 +128,7 @@ function NeedsPlan({ client }: { client: AccountantClientWithStats }) {
   return (
     <section className="hp-empty hp-client-gone" role="status">
       <h1>{t('hosted.clientBooks.needsPlanTitle', { profile: client.name })}</h1>
-      <p>{t('hosted.clientBooks.planPrompt', { count: 3 })}</p>
+      <AccountantPlanLead text={t('hosted.clientBooks.planPrompt', { count: 3 })} />
       <AccountantPlanOffer returnPath={`/client-books/${client.profileId}`} place="client_books" />
       <Link to="/client-books" className="btn btn-secondary btn-md">
         {t('hosted.clientBooks.gone.back')}
