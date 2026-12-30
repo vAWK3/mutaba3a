@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A, OFFICE_B, office, type StubProfile } from '../../support/portal';
-import { FakeApi, category, expense, libraryReceipt } from '../../support/portalApi';
+import { FakeApi, apiError, category, expense, libraryReceipt } from '../../support/portalApi';
 import { booksCheckWorld } from '../../support/booksCheckStub';
 import { ReceiptEmailApi, PROFILE } from '../../support/receiptEmailApi';
 import { ClientBooksApi, INVITE_TOKEN } from '../../support/clientBooksApi';
@@ -422,11 +422,7 @@ test('Payments closed, a trial ends while a form is open: saving is refused and 
 
   await step('The trial ends and Save is refused: the profile is read-only and the words stay', async () => {
     profile.billing = { state: 'READ_ONLY', source: 'TRIAL', tier: 'SOLO', until: iso(30) };
-    await page.route('**/v1/expenses', (route) =>
-      route.request().method() === 'POST'
-        ? route.fulfill({ status: 402, contentType: 'application/json', body: JSON.stringify({ error: { code: 'SUBSCRIPTION_LAPSED', message: 'Lapsed', details: { profileId: OFFICE_A, state: 'READ_ONLY', source: 'TRIAL', until: iso(30) } } }) })
-        : route.fallback(),
-    );
+    api.once('POST', /^\/v1\/expenses$/, apiError(402, 'SUBSCRIPTION_LAPSED', { profileId: OFFICE_A, state: 'READ_ONLY', source: 'TRIAL', until: iso(30) }));
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer.getByText('This profile is read-only.').first()).toBeVisible();
     await expect(drawer.getByLabel('Amount')).toHaveValue('45.50');
