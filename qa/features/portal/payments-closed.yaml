@@ -140,3 +140,14 @@ features:
     expect:
       - No plans and no price
       - The same plain sign-up, which reaches "Check your email"
+  - id: accountant-books
+    title: Payments closed, a fourth client book; the invite says subscriptions aren't open and can be left for later
+    paths:
+      - src/hosted/components/AccountantPlanOffer.tsx
+      - src/hosted/pages/accountant-invite/AcceptInvitePage.tsx
+    steps:
+      - As an accountant with the three free client books used, open an invite
+      - Choose Not now
+    expect:
+      - It says subscriptions aren't open yet, with no country form, price or Subscribe
+      - The page is left and nothing was accepted

@@ -5,6 +5,7 @@ import { OFFICE_A, OFFICE_B, office, type StubProfile } from '../../support/port
 import { FakeApi, category, expense, libraryReceipt } from '../../support/portalApi';
 import { booksCheckWorld } from '../../support/booksCheckStub';
 import { ReceiptEmailApi, PROFILE } from '../../support/receiptEmailApi';
+import { ClientBooksApi, INVITE_TOKEN } from '../../support/clientBooksApi';
 import { plansBody } from '../../support/signupDoor';
 import { stubTurnstile } from '../../support/turnstile';
 import { openProfileSheet, openYou, youRow } from '../../support/you';
@@ -429,6 +430,27 @@ test('Payments closed, a trial ends while a form is open: saving is refused and 
     await expect(drawer.getByLabel('Amount')).toHaveValue('45.50');
     await expect(drawer.getByLabel('Title')).toHaveValue('Printer paper');
     await nothingToBuy(page);
+  });
+});
+
+// ---- The accountant ----
+
+test('Payments closed, a fourth client book: the invite says subscriptions aren’t open and can be left for later', { tag: '@portal.payments-closed.accountant-books' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [], freeBooksUsed: true, paymentsClosed: true });
+
+  await step('With the three free client books used, open an invite: no country form, no price and no Subscribe', async () => {
+    await api.open(page, `/accountant-invite#${INVITE_TOKEN}`);
+    const card = page.locator('[data-state="needs-plan"]');
+    await expect(card.getByText(OPEN_SOON)).toBeVisible();
+    await expect(card.getByRole('combobox')).toHaveCount(0);
+    await nothingToBuy(page);
+  });
+
+  await step('Not now leaves the invite for later', async () => {
+    await page.getByRole('link', { name: /^Not now/ }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('[data-state="needs-plan"]')).toHaveCount(0);
+    expect(api.calls('POST', '/v1/accountant-invites/accept')).toHaveLength(0);
   });
 });
 

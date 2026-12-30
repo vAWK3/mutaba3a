@@ -224,6 +224,8 @@ export interface ClientBooksOptions {
   trialPolicy?: { phase: 'pilot' | 'after'; maxDays: number };
   /** MUT-565: the person already reads the three free client books (/v1/me carries `clientBooks`, billing is configured). */
   freeBooksUsed?: boolean;
+  /** ADR-811: GET /v1/billing says nobody can pay now. */
+  paymentsClosed?: boolean;
   /** MUT-314: the Documents zip ticket answers too large. */
   zipTooLarge?: boolean;
   /** MUT-1173: the Documents zip ticket says `background: true`; the job answers preparing with numbers, then ready (set `documentsJobPolls` to ask for more preparing answers first). */
@@ -401,7 +403,7 @@ export class ClientBooksApi {
     if (key === 'GET /v1/billing') {
       const priced = this.options.prices ? { plans: PLANS, vatRate: { country: 'IL', percent: 18 }, vatRates: [{ country: 'IL', percent: 18 }] } : {};
       if (!this.options.freeBooksUsed) return json({ ...(this.options.prices ? { configured: true, ...priced } : { configured: false }), ...(this.options.perBusiness ? { planRefusal: 'BILLED_PER_BUSINESS' } : {}) });
-      return json({ configured: true, ...priced, countries: { consumer: ['IL'], consumerEverywhere: false, customTaxId: [] }, accountantPlan: { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false, interval: null, currency: null, catalog: { ILS: { month: 9900 }, USD: { month: 2900 } } } });
+      return json({ configured: true, ...(this.options.paymentsClosed ? { paymentsOpen: false } : {}), ...priced, countries: { consumer: ['IL'], consumerEverywhere: false, customTaxId: [] }, accountantPlan: { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false, interval: null, currency: null, catalog: { ILS: { month: 9900 }, USD: { month: 2900 } } } });
     }
     if (key === 'POST /v1/billing/checkout-session') {
       // Stripe's side is not driven here: the spec opens the success return itself
