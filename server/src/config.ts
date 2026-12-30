@@ -1,3 +1,4 @@
+import { parseBillingTaxJurisdictions } from './billing/jurisdictions/index.js';
 import { parseLiveJurisdictions } from './issuing/jurisdictions.js';
 import { BOI_RATES_DEFAULT_URL } from './jurisdictions/index.js';
 import { unreviewedCollectionCountries } from './collections/review.js';
@@ -199,6 +200,23 @@ const envSchema = z.object({
         return z.NEVER;
       }
       return live;
+    }),
+  /**
+   * MUT-2740 (ADR-809): the countries whose tax we add to OUR OWN subscription prices, a comma list of ISO 3166-1
+   * alpha-2 codes. Default none: we add no tax of our own. A code that isn't one, or a country with no layer in
+   * `billing/jurisdictions`, refuses the boot. Not about customers' documents (INVOICING_JURISDICTIONS). Only
+   * `billingTaxes` answers which are live; nothing else reads this. How to switch: docs/operations/billing-tax.md.
+   */
+  BILLING_TAX_JURISDICTIONS: z
+    .string()
+    .default('')
+    .transform((value, ctx) => {
+      try {
+        return parseBillingTaxJurisdictions(value);
+      } catch (err) {
+        ctx.addIssue({ code: 'custom', message: (err as Error).message });
+        return z.NEVER;
+      }
     }),
   /**
    * MUT-731 (ADR-284): the free Starter plan. Only exactly "true" turns it on: anyone with nothing else covering them is

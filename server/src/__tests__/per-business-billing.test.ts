@@ -4,7 +4,7 @@ import { harness as engineHarness, CARD } from '../billing/engine/__tests__/harn
 import { organizationLines } from '../billing/engine/lines.js';
 import { MemoryEngineStore } from '../billing/engine/store.js';
 import { entitlementsFor } from '../billing/coverage.js';
-import { FakeCheckoutGateway } from '../billing/stripe/__tests__/fake.js';
+import { FakeCheckoutGateway, FakeStripeGateway } from '../billing/stripe/__tests__/fake.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { usageStampFor } from '../usage/plan-of.js';
 import { accountantHarness, idem, json, person, read, type AccountantHarness, type Person } from './helpers/accountants.js';
@@ -26,12 +26,13 @@ function setup(options: { engine?: boolean } = {}) {
     store.organizationLines = organizationLines(engineStore, () => NOW);
   }
   const registered: { organizationId: string; uid: string }[] = [];
+  const stripe = new FakeStripeGateway(() => NOW);
   const h = accountantHarness({
     billingEngine: { engine: engine.engine, routes: { fetch: () => new Response(null, { status: 404 }) }, cardPageDone: async () => false, job: async () => ({ finished: 0, tried: 0, busy: 0, sent: 0, failed: 0 }) },
     store,
     planCheckout: true,
     planSales: true,
-    stripe: { checkoutGateway: new FakeCheckoutGateway(() => NOW) },
+    stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: new FakeCheckoutGateway() },
     registerBusinessTeam: async ({ organizationId, uid }) => {
       registered.push({ organizationId, uid });
       await store.businessTeams.record({ organizationId, source: 'MIRROR', mirroredMemberIds: [uid], at: NOW });

@@ -2,6 +2,7 @@ import pino from 'pino';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { parseBillingCountries } from '../billing/checkout.js';
+import { IL_ON } from '../billing/jurisdictions/__tests__/fake-layer.js';
 import type { CouponFact } from '../billing/offer.js';
 import { FakeCheckoutGateway, FakePlanGateway, FakeStripeGateway } from '../billing/stripe/__tests__/fake.js';
 import { createMailer } from '../email/mailer.js';
@@ -26,7 +27,7 @@ const NOW = new Date('2026-11-27T09:00:00Z');
 const DAY = 86_400_000;
 const END = new Date(NOW.getTime() + 20 * DAY);
 const REDEEM_BY = new Date('2027-02-21T22:59:00.000Z');
-const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'], vatRates: { IL: 18 } });
+const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'] });
 const CHECKOUT = '/v1/billing/checkout-session';
 const IL = { country: 'IL', line1: 'Az-Zahra St. 18', city: 'Jerusalem', postalCode: '9100000' };
 const JO = { country: 'JO', line1: 'Rainbow St. 12', city: 'Amman', postalCode: '11181' };
@@ -66,6 +67,7 @@ function harness(options: { sales?: boolean } = {}) {
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60 * 24 * 400, absoluteHours: 24 * 400, secureCookie: true, trustedProxyHops: 1 },
     stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: checkout, planGateway: plan },
     billingCountries: COUNTRIES,
+    billingTaxes: IL_ON,
     planSales: options.sales ?? true,
     billingSessionLimiter: new SlidingWindowRateLimiter(1_000_000),
   });

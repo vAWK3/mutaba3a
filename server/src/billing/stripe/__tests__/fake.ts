@@ -1,4 +1,5 @@
 import Stripe from 'stripe';
+import type { BillingTaxLayer } from '../../jurisdictions/index.js';
 import type { LiveSubscription } from '../../../accounts/closure.js';
 import type { AccountStripeGateway } from '../account-gateway.js';
 import type { CouponFact } from '../../offer.js';
@@ -182,13 +183,16 @@ export class FakeCheckoutGateway implements CheckoutGateway {
   /** MUT-702 Part B: the Israeli VAT rate (withPlanPrices makes one). */
   vatRateId: string | null = null;
 
+  /** MUT-2740: another country's rate, by country. */
+  readonly taxRateIds = new Map<string, string>();
+
   /** The percent each lookup asked for. */
   readonly vatPercents: number[] = [];
 
-  async israelVatRateId(percentage: number): Promise<string | null> {
+  async taxRateId(layer: BillingTaxLayer): Promise<string | null> {
     this.calls.push('vatRate');
-    this.vatPercents.push(percentage);
-    return this.vatRateId;
+    this.vatPercents.push(layer.percent);
+    return layer.country === 'IL' ? this.vatRateId : (this.taxRateIds.get(layer.country) ?? null);
   }
 
   /** MUT-702 Part B: billing addresses saved on customers. */
@@ -644,6 +648,6 @@ export class FakePlanGateway implements PlanGateway {
     this.failing();
     this.retaxes.push(input);
     const plan = this.plans.get(input.subscriptionId);
-    if (plan) this.plans.set(input.subscriptionId, { ...plan, taxRateIds: [...input.taxRates], automaticTax: input.automaticTax });
+    if (plan) this.plans.set(input.subscriptionId, { ...plan, taxRateIds: [...input.taxRates], automaticTax: false });
   }
 }

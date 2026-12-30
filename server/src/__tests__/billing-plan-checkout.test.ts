@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import pino from 'pino';
 import { createApp, type AppDependencies } from '../app.js';
 import { parseBillingCountries } from '../billing/checkout.js';
+import { NO_BILLING_TAXES } from '../billing/jurisdictions/index.js';
+import { IL_ON, ZZ_ON } from '../billing/jurisdictions/__tests__/fake-layer.js';
 import { FakeCheckoutGateway, FakeStripeGateway } from '../billing/stripe/__tests__/fake.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
@@ -19,7 +21,7 @@ let seq = 0;
 const COOKIE = '__Host-mut_session';
 const SAME_ORIGIN = { origin: 'http://localhost' };
 const NOW = new Date('2026-11-26T09:00:00Z');
-const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'], vatRates: { IL: 18 } });
+const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'] });
 const CHECKOUT = '/v1/billing/checkout-session';
 const IL = { country: 'IL', line1: 'Az-Zahra St. 18', city: 'Jerusalem', postalCode: '9100000' };
 const JO = { country: 'JO', line1: 'Rainbow St. 12', city: 'Amman', postalCode: '11181' };
@@ -40,6 +42,7 @@ function harness(over: Partial<AppDependencies> & { sales?: boolean } = {}) {
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60 * 24 * 400, absoluteHours: 24 * 400, secureCookie: true, trustedProxyHops: 1 },
     stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: checkout },
     billingCountries: COUNTRIES,
+    billingTaxes: IL_ON,
     planSales: sales,
     ...rest,
   });
@@ -72,8 +75,9 @@ describe('GET /v1/billing plans (MUT-702 Part B)', () => {
     ]);
     expect(billing.billingAddress).toBeNull();
     expect(billing.currentPlan).toBe('starter');
-    // MUT-750: the Israeli VAT the picker shows, from billing-countries.json.
+    // MUT-750, MUT-2740: the VAT the picker shows, from the live layers.
     expect(billing.vatRate).toEqual({ country: 'IL', percent: 18 });
+    expect(billing.vatRates).toEqual([{ country: 'IL', percent: 18 }]);
   });
 
   it('is empty with PLAN_CHECKOUT off', async () => {
@@ -117,7 +121,37 @@ describe('POST /v1/billing/checkout-session for a plan (MUT-702 Part B)', () => 
     const u = await person(h);
     expect((await u.post(CHECKOUT, body({ plan: 'business', interval: 'year', country: 'JO', address: JO }))).status).toBe(200);
     expect(h.checkout.checkoutSessions.at(-1)!.line_items).toEqual([{ price: 'price_business_y_usd', quantity: 1 }]);
-    expect(h.checkout.checkoutSessions.at(-1)!.automatic_tax).toEqual({ enabled: true });
+    expect(h.checkout.checkoutSessions.at(-1)!.automatic_tax).toEqual({ enabled: false });
+  });
+
+  it('MUT-2740: with no country’s tax on (the default), Israel is sold in shekels with no VAT, even with no rate in Stripe', async () => {
+    const h = harness({ billingTaxes: NO_BILLING_TAXES });
+    h.checkout.vatRateId = null;
+    const u = await person(h);
+    expect((await u.post(CHECKOUT, body())).status).toBe(200);
+    const session = h.checkout.checkoutSessions.at(-1)!;
+    expect(session.line_items).toEqual([{ price: 'price_solo_m_ils', quantity: 1 }]);
+    expect(session.automatic_tax).toEqual({ enabled: false });
+    expect(h.checkout.vatPercents).toEqual([]);
+    expect(await read(await u.get())).toMatchObject({ vatRate: null, vatRates: [] });
+  });
+
+  it('MUT-2740: with no country’s tax on, missing shekel prices still refuse', async () => {
+    const h = harness({ billingTaxes: NO_BILLING_TAXES });
+    h.checkout.prices.delete('solo_list_monthly_ils');
+    const u = await person(h);
+    const res = await u.post(CHECKOUT, body());
+    expect(res.status).toBe(503);
+    expect((await read(res)).error.details).toMatchObject({ reason: 'PRICES_NOT_SET' });
+  });
+
+  it('MUT-2740: a made-up second country is sold with its own rate and named in the API, with no change in core', async () => {
+    const h = harness({ billingTaxes: ZZ_ON });
+    h.checkout.taxRateIds.set('ZZ', 'txr_zz');
+    const u = await person(h);
+    expect((await u.post(CHECKOUT, body({ country: 'ZZ', address: { ...JO, country: 'ZZ' } }))).status).toBe(200);
+    expect(h.checkout.checkoutSessions.at(-1)!).toMatchObject({ line_items: [{ price: 'price_solo_m_usd', quantity: 1, tax_rates: ['txr_zz'] }], automatic_tax: { enabled: false } });
+    expect(await read(await u.get())).toMatchObject({ vatRate: null, vatRates: [{ country: 'ZZ', percent: 7.5 }] });
   });
 
   it('Israel is not sold while Stripe has no VAT rate: 503 PRICES_NOT_SET, nothing opened', async () => {

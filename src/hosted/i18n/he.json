@@ -2573,8 +2573,8 @@
     "profiles": {
       "createAndPay": "יצירה ותשלום {price}",
       "freeBusiness": "העסק החינמי שלך: {name}",
-      "anotherPriceMonth": "עסק נוסף: {price} בחודש + מע״מ",
-      "anotherPriceYear": "עסק נוסף: {price} בשנה + מע״מ",
+      "anotherPriceMonth": "עסק נוסף: {price} בחודש",
+      "anotherPriceYear": "עסק נוסף: {price} בשנה",
       "newTitle": "פרופיל חדש",
       "manageTitle": "פרופילים",
       "used": {
@@ -3725,7 +3725,7 @@
         "action": "מעבר לשנתי",
         "title": "מעבר לשנתי",
         "body": "סכום החיוב: {yearly} בשנה, והמינוי יתחדש ב-{date}.",
-        "dueToday": "לחיוב היום: {due}, כולל מע״מ במקום שבו הוא חל",
+        "dueToday": "לחיוב היום: {due}",
         "confirm": "תשלום {due} ומעבר",
         "notNow": "לא עכשיו",
         "done": "המסלול השנתי פעיל. מתחדש ב-{date} ב-{yearly}.",

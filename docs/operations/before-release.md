@@ -1396,3 +1396,35 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
 - [ ] **2026-12-29, MUT-2419 (API 1.655.0-mut2419, ADR-785): issuing outside Israel, dark.** ⚠️ MIGRATION, additive, **not** safe to run twice (no guard on the column or the constraint; `prisma migrate deploy` applies it once): `20261229180000_mut2419_issuer_tax` (two empty columns on `issuer_details` and one check). Flag `CORE_INVOICING` (`var.core_invoicing`, default false): leave it off until the portal's screens (MUT-2420) are out, Basel approves the Arabic and Hebrew document names, and QA has run (`qa-owed`). Phones are refused until MUT-907 names a build in `CORE_ISSUING_BUILDS`.
 - [ ] **2026-12-29, MUT-2420 (API 1.657.0-mut2420, ADR-785): the portal's screens for a business outside Israel, dark.** No migration. API first, then the portal. They show only with `CORE_INVOICING` on. Before turning it on: Basel approves the Arabic and Hebrew wording (`hosted.billingAddress.*`, `hosted.ownTax.*`, `i18n/core/*`), and `portal-selfservice.outside-israel` has passed. New `BILLING_DETAILS_DUE` (`var.billing_details_due`, empty): Basel's day (2026-12-25) is 2027-02-01, or a business's pilot end when that is later; leave it empty until the phone can confirm (MUT-907), or phone-only owners are locked with no way to confirm. Analytics 2.305.0 goes to the phone's fixture (MUT-907).
 - [ ] **2026-12-29, MUT-2735 (API 1.656.0-mut2735, ADR-513 d5 amendment): a firm Malafat manages changes bank, payment terms and prices with VAT on the setup page.** No migration, no new flag. After this release, Malafat may set `BUSINESS_SETUP_PAGE_URL` in production (MAL-1766).
+- [ ] **2026-12-29, MUT-2740 (API 1.659.0-mut2740, ADR-809): the tax on our own prices is a setting per country, and it is off.** No migration. ⚠️ This release stops adding 18% for Israeli addresses, on Checkout and in the billing engine. That is intended while Barmajiyat Ltd is not registered for Israeli VAT. Leave `billing_tax_jurisdictions` empty. API and portal in any order: an old portal still writes "+ VAT" for Israel until it is reloaded. Stripe's automatic tax also goes off, for every country. Switching Israel on: `docs/operations/billing-tax.md`.
+  ⚠️ ORDER, on Basel's command, with MUT-2630's prices and the terms below:
+  1. Days before: the checks under "Check once" in that file. **The read-only look at live Stripe (its Tax registrations, and who was charged VAT) needs Basel's own yes.** Then the sandbox checks at its end.
+  2. `STRIPE_SECRET_KEY=<rk_live_…> npm --prefix server run billing:plans -- --live`: a dry run. Basel sees the amounts (`solo` yearly becomes ₪429 / $132).
+  3. On Basel's go: the same with `--apply --live`, then the dry run again says nothing to do. ⚠️ From this moment the server still running sells at ₪429 too, with 18% on top for Israel, so do the next steps the same day.
+  4. The website with the terms (`make release web`).
+  5. Right before the server: no billing engine payment may be waiting or unfinished. **This reads production, so it needs Basel's own yes.** It changes nothing:
+     ```bash
+     cd server && PGOPTIONS='-c default_transaction_read_only=on' TF_STATE_BUCKET=<bucket> npm run db:psql
+     ```
+     ```sql
+     SHOW default_transaction_read_only; -- must say on
+     SELECT "id", "kind", "status", "createdAt" FROM "suite_payments" WHERE "status" IN ('pending', 'held') ORDER BY "createdAt";
+     ```
+     - No rows: go on at once.
+     - `pending`: wait and look again. The engine's job tries it again every 5 minutes. Still there after 30 minutes: stop and tell Basel.
+     - `held`: stop. It doesn't clear by itself (MUT-2748).
+     - Why: Makhzan's prices change on 2027-01-01 and api 0.44.7 doesn't have the new ones. A Makhzan purchase it writes from that day and leaves unfinished is charged the old price, and this server then holds it: the money is taken and the plan isn't turned on. In shekels before VAT, old (first year, then after) → new: Basic 39.20, then 49 a month → 39; 470, then 490 a year → 429. Plus 76, then 95 → 79; 912, then 950 → 869. Pro 151.20, then 189 → 149; 1,814, then 1,890 → 1,639.
+  6. The server (`make release server`).
+  7. Look for `billing_engine_payment_held` in Sentry, and again the next day: a purchase can still start while the server is being replaced. No command settles one yet (MUT-2748): "A held payment" in that file.
+  8. The same day, an hour or more after the server: the dry run of `billing:tax-remove` (the exact command is in that file). The count and the list are for Basel.
+  9. On Basel's own go for that list: the same with `--yes --list=…` as printed, then the dry run again. Nobody runs `--yes` without having shown him the list.
+  - Going back to api 0.44.7 brings 18% back for new Israeli sales, on Checkout and in the engine.
+  - During the rollout and after a rollback: an instance of 0.44.7 that finishes an Israeli payment this server wrote without VAT holds it. Look for held payments after either one.
+  - Open invoices of past-due subscriptions, and engine charges a card refused, keep their VAT.
+  - Automatic tax stays on for subscriptions that have it. That is harmless only while live Stripe has no tax registration.
+- [ ] **2026-12-30, MUT-2740: terms version `2026-12-30` (en, ar): prices don't include VAT, which is added on its own line where it applies (Basel approved the wording 2026-12-30).** Everyone accepts again, on the portal and the phone; Hebrew readers get the English. Publish only on Basel's go for this release.
+  0. Its place in the order: step 4 of the item above.
+  1. `make release web` first. It serves `/terms/2026-12-30` and lists it in `/legal/terms-versions.json`.
+  2. `make release server` next (steps 5 and 6 above). Its preflight and `deploy.sh` refuse until the live site lists that version with the same sha256.
+  3. The phone needs no release: every tagged build has the "Updated terms" step and opens the version the server names.
+  4. If the release is on another day, before the website is deployed: rename the two `src/content/legal/terms/2026-12-30.*.json` files and change their `version` and `updated`; put the new date and new sha256 (`shasum -a 256`) in `server/src/legal.ts` and `scripts/__tests__/legal-terms.test.ts`; change the date in `src/pages/landing/__tests__/TermsPage.test.tsx`, `qa/specs/web/legal.spec.ts`, `docs/operations/billing-tax.md` and the comment in `server/src/scripts/billing-tax-check.ts`; run `npx vitest run scripts/__tests__/legal-terms.test.ts`. Once it is live the text is frozen.

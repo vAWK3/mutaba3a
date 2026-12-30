@@ -35,7 +35,11 @@ export interface Payment {
   createdAt: Date;
   finishedAt: Date | null;
 }
-export interface StoredCommand { op: string; args: unknown[]; person: EnginePerson; key: string; hash: string; status: number }
+export interface StoredCommand {
+  op: string; args: unknown[]; person: EnginePerson; key: string; hash: string; status: number;
+  /** MUT-2740: the taxes that were on when the payment was written, by country. Not there on one written up to api 0.44.7. */
+  vat?: Record<string, number>;
+}
 export type QueuedEvent = EngineEvent & { tries: number };
 
 /** Inside one write. Nobody else writes to the engine until it ends. */

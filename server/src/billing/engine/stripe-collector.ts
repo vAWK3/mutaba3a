@@ -3,7 +3,7 @@ import { STRIPE_API_VERSION, StripeGatewayError, toGatewayError } from '../strip
 import { ENGINE_ACCOUNT_KEY, ENGINE_PAYMENT_KEY } from '../stripe/engine-keys.js';
 import { INVOICE_TAX_NUMBER_FIELD } from '../stripe/checkout-gateway.js';
 import { BillHeld, type Bill, type Collected, type Collector } from './collector.js';
-import { RULES } from './ledger.js';
+import type { BillingTaxes } from '../jurisdictions/index.js';
 import type { BillTo } from './contract/engine/types.js';
 
 const LINES_A_CALL = 100;
@@ -14,6 +14,8 @@ export interface StripeCollectorOptions {
   maxNetworkRetries: number;
   /** What a line is called on the invoice. */
   nameOf: (line: string) => string;
+  /** What a country's tax is called and its percent, on or off: a charge written with it is collected with it. */
+  taxes: Pick<BillingTaxes, 'known'>;
   httpClient?: Stripe.HttpClient;
 }
 
@@ -64,10 +66,11 @@ export function createStripeCollector(o: StripeCollectorOptions): Collector {
       after = page.data.at(-1)?.id;
       if (!page.has_more || after === undefined) break;
     }
-    const country = bill.billTo.address.country, percentage = RULES.vat[country];
+    // MUT-2740: the charge says whether it is taxed, never today's switch, so a tax switched on or off in between changes no total.
+    const country = bill.billTo.address.country, layer = o.taxes.known(country);
     const lines = bill.lines.map((l, n) => ({
       amount: l.amountMinor, description: `${o.nameOf(l.line)} · ${l.month}${l.quantity !== undefined ? ` · ${l.quantity}` : ''}${l.minimumMinor !== undefined ? ' · minimum' : ''}`, discountable: false, metadata: { n: String(n) },
-      ...(percentage !== undefined ? { tax_amounts: [{ amount: l.taxMinor, taxable_amount: l.amountMinor, tax_rate_data: { display_name: 'VAT', inclusive: false, percentage, country, tax_type: 'vat' as const } }] } : {}),
+      ...(layer && l.taxMinor > 0 ? { tax_amounts: [{ amount: l.taxMinor, taxable_amount: l.amountMinor, tax_rate_data: { display_name: layer.name, inclusive: false, percentage: layer.percent, country, tax_type: layer.providerRate.taxType } }] } : {}),
     })).filter((l) => !has.has(l.metadata.n));
     let filled = invoice;
     for (let i = 0; i < lines.length; i += LINES_A_CALL) {

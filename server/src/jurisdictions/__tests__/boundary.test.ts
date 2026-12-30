@@ -70,6 +70,14 @@ export function importsOf(sources: ReadonlyMap<string, string>): Map<string, str
   return graph;
 }
 
+/** MUT-2740 (ADR-809): files outside `billing/jurisdictions/` that import a country's tax on our own price past its door. */
+export function directBillingLayerImporters(graph: ReadonlyMap<string, string[]>): string[] {
+  return [...graph]
+    .filter(([file, targets]) => !file.startsWith('billing/jurisdictions/') && targets.some((t) => /^billing\/jurisdictions\/[a-z]{2}(\/|$)/.test(t)))
+    .map(([file]) => file)
+    .sort();
+}
+
 /** A pack's own directory, `jurisdictions/<cc>` (MUT-745: every pack, not only Israel's). */
 const PACK_DIR = /^jurisdictions\/[a-z]{2}(\/|$)/;
 
@@ -111,10 +119,10 @@ export function cycleThroughJurisdictions(graph: ReadonlyMap<string, string[]>):
 const real = new Map(sourceFiles(SRC).map((f) => [posix(f), readFileSync(f, 'utf8')] as const));
 const graph = importsOf(real);
 
-/** Files outside `jurisdictions/` (and the scripts) whose code names Israel as a value. */
+/** Files outside `jurisdictions/`, `billing/jurisdictions/<cc>/` and the scripts whose code names Israel as a value. */
 export function filesNamingIsrael(sources: ReadonlyMap<string, string>): string[] {
   return [...sources]
-    .filter(([file, text]) => !/^(jurisdictions|scripts)\//.test(file) && /(?<!example: )'IL'/.test(text.replace(/^\s*(?:\/?\*|\/\/).*$/gm, '')))
+    .filter(([file, text]) => !/^(jurisdictions|scripts|billing\/jurisdictions\/[a-z]{2})\//.test(file) && /(?<!example: )'IL'/.test(text.replace(/^\s*(?:\/?\*|\/\/).*$/gm, '')))
     .map(([file]) => file)
     .sort();
 }
@@ -134,6 +142,10 @@ describe('jurisdiction boundary (MUT-741)', () => {
     const files = filesNamingIsrael(real);
     expect(files.filter((f) => !(f in NAMES_ISRAEL)), 'ask the organization\'s rules (rulesOf) instead of naming a country').toEqual([]);
     expect(Object.keys(NAMES_ISRAEL).filter((f) => !files.includes(f)), 'delete these entries').toEqual([]);
+  });
+
+  it('MUT-2740: core reaches a country\'s tax on our own price only through billing/jurisdictions/index.ts', () => {
+    expect(directBillingLayerImporters(graph)).toEqual([]);
   });
 
   it('the issuing core and its routes name no currency (the pack does)', () => {
@@ -164,6 +176,13 @@ describe('jurisdiction boundary (MUT-741)', () => {
     });
     it('flags a country named in code, not in a comment or a pack', () => {
       expect(filesNamingIsrael(new Map([['issuing/compose.ts', "const c = country ?? 'IL';"], ['jurisdictions/registry.ts', "'IL'"], ['routes/x.ts', "// 'IL'"]]))).toEqual(['issuing/compose.ts']);
+    });
+    it('MUT-2740: flags core that imports a billing tax layer directly, and lets the door', () => {
+      const g = fake({ 'billing/checkout.ts': "import { x } from './jurisdictions/il/index.js';", 'billing/jurisdictions/index.ts': "import { x } from './il/index.js';", 'routes/billing.ts': "import { y } from '../billing/jurisdictions/index.js';" });
+      expect(directBillingLayerImporters(g)).toEqual(['billing/checkout.ts']);
+    });
+    it('MUT-2740: Israel may be named in its billing tax layer, not in the door beside it', () => {
+      expect(filesNamingIsrael(new Map([['billing/jurisdictions/il/index.ts', "'IL'"], ['billing/jurisdictions/index.ts', "'IL'"]]))).toEqual(['billing/jurisdictions/index.ts']);
     });
     it('finds a cycle through jurisdictions', () => {
       const g = fake({ 'jurisdictions/il/a.ts': "import { b } from '../../issuing/b.js';", 'issuing/b.ts': "import { a } from '../jurisdictions/il/a.js';" });

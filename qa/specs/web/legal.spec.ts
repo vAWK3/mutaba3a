@@ -15,7 +15,7 @@ const text = (language: 'en' | 'ar', version = '2026-10-19'): TermsText =>
 const en = text('en');
 const ar = text('ar');
 /** The latest version, which /terms shows (MUT-382); 2026-10-19 stays published at its own address. */
-const latest = { en: text('en', '2026-12-24'), ar: text('ar', '2026-12-24') };
+const latest = { en: text('en', '2026-12-30'), ar: text('ar', '2026-12-30') };
 /** The privacy policy's copy, from the app's own translation files, so a copy change needs no spec change. */
 const privacy = { en: enCopy.landing.privacyPolicy, ar: arCopy.landing.privacyPolicy };
 

@@ -2,7 +2,7 @@ import { EntityTypeahead } from '../../components/ui/EntityTypeahead';
 import { Input } from '../../components/ui/Input';
 import { useLanguage, useT } from '../../lib/i18n/core';
 import { countrySuggestions, matchCountry } from '../data/countries';
-import { useLimitsLine, usePlanPrice, type AddressDraft, type BillingPlan, type PlanName } from '../data/billingPlans';
+import { useLimitsLine, usePlanPrice, type AddressDraft, type BillingPlan, type PlanName, type VatRate } from '../data/billingPlans';
 import { RadioCards } from './RadioCards';
 
 /**
@@ -15,6 +15,7 @@ export function PlanRow({
   plans,
   value,
   country,
+  vatRate,
   onChange,
   offerNote,
 }: {
@@ -22,6 +23,8 @@ export function PlanRow({
   plans: BillingPlan[];
   value: PlanName;
   country: string | null;
+  /** MUT-2740: the tax the server adds for `country` (`vatRateOf`). */
+  vatRate: VatRate | null;
   onChange: (plan: PlanName) => void;
   /** MUT-703's seam (offers plan §11.2): a first-year line under a plan's limits line; none today. */
   offerNote?: (plan: BillingPlan) => string | null;
@@ -40,7 +43,7 @@ export function PlanRow({
         value={value}
         onChange={onChange}
         options={plans.map((plan) => {
-          const line = price(plan, country);
+          const line = price(plan, country, vatRate);
           // MUT-705: Firm says its staff seats are coming (MUT-305/306).
           const base = plan.plan === 'firm' ? `${limits(plan.limits)} · ${t('hosted.billing.plans.staffSoon')}` : limits(plan.limits);
           const offer = offerNote?.(plan) ?? null;

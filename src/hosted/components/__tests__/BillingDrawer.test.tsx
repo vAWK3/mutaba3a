@@ -680,7 +680,7 @@ describe('MUT-531: switch to yearly in the drawer (AC1–AC3, D1, R2)', () => {
     await user.click(await within(dialog).findByRole('button', { name: 'Switch to yearly' }));
     expect(locationOf(router)).toBe(`/p/${ORG_B}?billing=true&step=switch`);
     const step = await screen.findByRole('dialog', { name: 'Switch to yearly' });
-    expect(await within(step).findByText(/You pay/)).toHaveTextContent('You pay ₪271.00 today, including VAT where it applies');
+    expect(await within(step).findByText(/You pay/)).toHaveTextContent(/^You pay ₪271\.00 today$/);
     expect(within(step).getByText(/a year, renewing on/)).toHaveTextContent(/₪390.00 a year, renewing on/);
     await user.click(within(step).getByRole('button', { name: 'Pay ₪271.00 and switch' }));
     expect(api.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/billing/yearly-switch')?.body).toEqual({ prorationDate: PREVIEW.prorationDate, expectedAmountDue: 27100 });

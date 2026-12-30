@@ -2527,8 +2527,8 @@
     "profiles": {
       "createAndPay": "Create and pay {price}",
       "freeBusiness": "Your free business: {name}",
-      "anotherPriceMonth": "Another business: {price} a month + VAT",
-      "anotherPriceYear": "Another business: {price} a year + VAT",
+      "anotherPriceMonth": "Another business: {price} a month",
+      "anotherPriceYear": "Another business: {price} a year",
       "newTitle": "New profile",
       "manageTitle": "Profiles",
       "used": {
@@ -3632,7 +3632,7 @@
         "action": "Switch to yearly",
         "title": "Switch to yearly",
         "body": "You'll pay {yearly} a year, renewing on {date}.",
-        "dueToday": "You pay {due} today, including VAT where it applies",
+        "dueToday": "You pay {due} today",
         "confirm": "Pay {due} and switch",
         "notNow": "Not now",
         "done": "You're on the yearly plan. It renews on {date} at {yearly}.",

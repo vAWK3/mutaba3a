@@ -1220,7 +1220,7 @@ export interface StarterSeed {
    * MUT-702 Part B: Solo, Business and Firm on sale (PLAN_CHECKOUT on): GET /v1/billing lists them, with this saved
    * billing address for the prefill, and Checkout answers a Stripe URL. Absent: none on sale (the Freelancer step).
    */
-  plans?: { billingAddress?: { country: string; line1: string; city: string; postalCode: string } | null; /** MUT-703: the launch offer is open on every plan (50% off the first year). */ launch?: boolean };
+  plans?: { billingAddress?: { country: string; line1: string; city: string; postalCode: string } | null; /** MUT-703: the launch offer is open on every plan (50% off the first year). */ launch?: boolean; /** MUT-2740: no country's tax is on (the server's default). */ taxOff?: boolean };
 }
 
 /** MUT-705: a paying person's plan and month, as the fake server holds them. */
@@ -1270,8 +1270,8 @@ const QA_PLANS_LAUNCH = QA_PLANS.map((p) => ({ ...p, launch: { id: QA_LAUNCH_ID,
 const QA_LAUNCH_OFFER = { id: QA_LAUNCH_ID, percentOff: 50, endsAt: '2027-02-21T22:59:00.000Z', interval: 'year', eligible: true, firstYear: { ILS: 21450, USD: 6600 } };
 
 const STARTER_CAPS = { documents: 3, scans: 12 } as const;
-/** MUT-750 slice A: `billing-countries.json` `vatRates.IL`, as GET /v1/billing `vatRate` sends it. */
-const QA_VAT_RATE = { country: 'IL', percent: 18 } as const;
+/** MUT-750 slice A, MUT-2740: Israel's billing tax switched on, as GET /v1/billing sends it. */
+const QA_VAT = { vatRate: { country: 'IL', percent: 18 }, vatRates: [{ country: 'IL', percent: 18 }] } as const;
 
 /** The server's levelOf (usage/caps.ts): at least two steps and one step before the cap, else 80% and 90%. */
 function starterLevel(used: number, cap: number): 'ok' | 'near' | 'nudge' | 'at_cap' {
@@ -2187,7 +2187,7 @@ export class FakeApi {
         starter: { chosenAt: null, canContinueFree: s.cancelled === true },
         activeBusinesses: plan.businesses,
         countries: { consumer: [], consumerEverywhere: true, customTaxId: ['IL', 'JO'] },
-        ...(s.plans ? { plans: s.plans.launch ? QA_PLANS_LAUNCH : QA_PLANS, ...(s.plans.launch ? { offer: QA_LAUNCH_OFFER } : {}), billingAddress: s.plans.billingAddress ?? null, vatRate: QA_VAT_RATE } : {}),
+        ...(s.plans ? { plans: s.plans.launch ? QA_PLANS_LAUNCH : QA_PLANS, ...(s.plans.launch ? { offer: QA_LAUNCH_OFFER } : {}), billingAddress: s.plans.billingAddress ?? null, ...(s.plans.taxOff ? { vatRate: null, vatRates: [] } : QA_VAT) } : {}),
       });
     }
     // MUT-702 Part B: Stripe's side is not driven here; the spec stubs checkout.stripe.com.
@@ -2252,7 +2252,7 @@ export class FakeApi {
         activeBusinesses: plan.businesses,
         countries: { consumer: [], consumerEverywhere: true, customTaxId: ['IL', 'JO'] },
         plans: QA_PLANS,
-        vatRate: QA_VAT_RATE,
+        ...QA_VAT,
         billingAddress: { country: 'IL', line1: 'Az-Zahra St. 18', city: 'Jerusalem', postalCode: '9100000' },
         scheduledChange: p.scheduled ? { plan: p.scheduled.plan, at: p.periodEnd, kind: p.scheduled.kind } : null,
         pendingChange: null,

@@ -68,6 +68,41 @@ describe('a second business is made to be bought (MUT-2630)', () => {
   });
 });
 
+describe('VAT on a business’s prices (MUT-2740)', () => {
+  const inIsrael = { ...overview, billingAddress: { country: 'IL', line1: '1 Allenby', city: 'Haifa', postalCode: '3100000' } } as unknown as BillingOverview;
+  const IL18 = [{ country: 'IL', percent: 18 }];
+
+  it.each([
+    ['off, an Israeli address reads the price alone', { ...inIsrael, vatRates: [] }, 'Another business: ₪39.00 a month'],
+    ['on, it reads + VAT', { ...inIsrael, vatRates: IL18 }, 'Another business: ₪39.00 + VAT a month'],
+    ['on, but with no address yet, the price alone', { ...overview, vatRates: IL18 }, 'Another business: ₪39.00 a month'],
+  ])('another business’s price: %s', async (_, billing, line) => {
+    const { user } = portal(`/p/${ORG_A}`, person(true), { 'GET /v1/billing': () => ok(billing as BillingOverview) });
+    await openProfileSheet(user);
+    await user.click(await screen.findByRole('button', { name: /(New profile|Add business)$/ }));
+    const price = await within(await screen.findByRole('dialog', { name: 'New profile' })).findByText(/^Another business: /);
+    expect(price.textContent!.replace(/[\u200e\u200f\u2066-\u2069]/g, '')).toBe(line);
+  });
+
+  it.each([
+    ['off: no VAT anywhere, the total and the charge are the prices', 0],
+    ['on: the plan reads + VAT', 702],
+  ])('a business’s card %s', async (_, tax) => {
+    const bill = { ...studio, line: { ...studio.line!, totalMinor: 3900 + tax } };
+    const { user } = portal(`/p/${ORG_A}?billing=true`, person(false), {
+      'GET /v1/billing/businesses': () => ok({ items: [bill] }),
+      [`POST /v1/billing/businesses/${ORG_A}/packs/documents/preview`]: () => ok({ chargedOn: '2027-01-10', amountMinor: 1900, totalMinor: 1900, currency: 'ILS', next: { on: '2027-02-01', totalMinor: 1900 } }),
+    });
+    const drawer = await screen.findByRole('dialog', { name: 'Billing' });
+    const card = await within(drawer).findByRole('region', { name: 'Rana Studio' });
+    expect(card.textContent!.includes('+ VAT')).toBe(tax > 0);
+    if (tax > 0) return;
+    await user.click(within(card).getByRole('switch', { name: /^Documents/ }));
+    expect(await within(card).findByText(/^Charged now: .*19\.00\. Then .*19\.00/)).toBeInTheDocument();
+    expect(card).not.toHaveTextContent(/VAT|tax/i);
+  });
+});
+
 describe('Billing by business (MUT-2630, MUT-2634)', () => {
   it('shows a card per business and sells no plan to the person', async () => {
     portal(`/p/${ORG_A}?billing=true&step=subscribe`, person(false), { 'GET /v1/billing/businesses': () => ok({ items: [studio] }) });

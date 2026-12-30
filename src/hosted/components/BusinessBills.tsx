@@ -37,6 +37,8 @@ function BusinessCard({ bill }: { bill: BusinessBill }) {
   const { language } = useLanguage();
   const { line } = bill;
   const total = line ? money(totalOf(bill), line.currency, language) : null;
+  // MUT-2740: "+ VAT" only where the engine adds it for this payer's country, whatever the currency.
+  const taxed = line !== undefined && line.totalMinor > line.amountMinor;
   return (
     <section className="hp-billing-status" aria-label={bill.name} data-testid={`business-bill-${bill.profileId}`}>
       <h3 className="hp-billing-headline">
@@ -48,7 +50,7 @@ function BusinessCard({ bill }: { bill: BusinessBill }) {
       </p>
       {line && total && (
         <p>
-          {t(line.interval === 'year' ? 'hosted.billing.business.aYear' : 'hosted.billing.business.aMonth', { price: line.currency === 'ILS' ? `${total} ${t('hosted.billing.plans.plusVat')}` : total })}
+          {t(line.interval === 'year' ? 'hosted.billing.business.aYear' : 'hosted.billing.business.aMonth', { price: taxed ? `${total} ${t('hosted.billing.plans.plusVat')}` : total })}
           {line.endsOn ? ` · ${t('hosted.billing.business.endsOn', { date: formatDay(line.endsOn, language) })}` : line.renewsOn ? ` · ${t('hosted.billing.business.renewsOn', { date: formatDay(line.renewsOn, language) })}` : ''}
         </p>
       )}

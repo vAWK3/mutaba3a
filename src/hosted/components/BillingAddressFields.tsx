@@ -1,3 +1,4 @@
+import type { ChangeEvent } from 'react';
 import { Input, Select } from '../../components/ui/Input';
 import { useLanguage, useT } from '../../lib/i18n/core';
 import type { Me } from '../api/client';
@@ -23,12 +24,13 @@ export interface BillingAddressFieldsProps {
   countryInvalid?: boolean;
 }
 
-const TEXT_FIELDS: ReadonlyArray<{ field: Exclude<BillingAddressField, 'country'>; autoComplete: string; dir: 'auto' | 'ltr'; required: boolean }> = [
-  { field: 'legalName', autoComplete: 'organization', dir: 'auto', required: true },
-  { field: 'line1', autoComplete: 'address-line1', dir: 'auto', required: true },
-  { field: 'city', autoComplete: 'address-level2', dir: 'auto', required: true },
-  { field: 'postalCode', autoComplete: 'postal-code', dir: 'ltr', required: false },
-  { field: 'taxNumber', autoComplete: 'off', dir: 'ltr', required: false },
+/** `code`: digits and codes, left to right in every language; the rest follows what is typed. */
+const TEXT_FIELDS: ReadonlyArray<{ field: Exclude<BillingAddressField, 'country'>; autoComplete: string; code?: true; required: boolean }> = [
+  { field: 'legalName', autoComplete: 'organization', required: true },
+  { field: 'line1', autoComplete: 'address-line1', required: true },
+  { field: 'city', autoComplete: 'address-level2', required: true },
+  { field: 'postalCode', autoComplete: 'postal-code', code: true, required: false },
+  { field: 'taxNumber', autoComplete: 'off', code: true, required: false },
 ];
 
 export function BillingAddressFields({ id, me, draft, onChange, missing, disabled = false, countryLocked = false, countryInvalid = false }: BillingAddressFieldsProps) {
@@ -78,23 +80,25 @@ export function BillingAddressFields({ id, me, draft, onChange, missing, disable
           {!countryLocked && <p>{t('hosted.billingAddress.fixedLater')}</p>}
         </section>
       )}
-      {TEXT_FIELDS.map(({ field, autoComplete, dir, required }) => (
-        <div className="form-group" key={field}>
-          <Input
-            id={`${id}-${field}`}
-            label={t(`hosted.billingAddress.${field}`)}
-            name={`billing-${field}`}
-            autoComplete={autoComplete}
-            dir={dir}
-            value={draft[field]}
-            disabled={disabled}
-            required={required}
-            maxLength={BILLING_ADDRESS_MAX[field]}
-            error={missing.has(field) ? t(`hosted.billingAddress.errors.${field}`) : undefined}
-            onChange={(event) => onChange({ [field]: event.target.value })}
-          />
-        </div>
-      ))}
+      {TEXT_FIELDS.map(({ field, autoComplete, code, required }) => {
+        const input = {
+          id: `${id}-${field}`,
+          label: t(`hosted.billingAddress.${field}`),
+          name: `billing-${field}`,
+          autoComplete,
+          value: draft[field],
+          disabled,
+          required,
+          maxLength: BILLING_ADDRESS_MAX[field],
+          error: missing.has(field) ? t(`hosted.billingAddress.errors.${field}`) : undefined,
+          onChange: (event: ChangeEvent<HTMLInputElement>) => onChange({ [field]: event.target.value }),
+        };
+        return (
+          <div className="form-group" key={field}>
+            {code ? <Input {...input} dir="ltr" /> : <Input {...input} dir="auto" />}
+          </div>
+        );
+      })}
     </>
   );
 }

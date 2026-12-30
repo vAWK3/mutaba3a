@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import Stripe from 'stripe';
-import { CHECKOUT_PLAN_METADATA_KEY, expectedTierOfLookupKey, ISRAEL_VAT, OFFER_METADATA_KEY, type BillingAddress, type CheckoutPlanName, type ProductTier, type SubscriptionState } from '../checkout.js';
+import { CHECKOUT_PLAN_METADATA_KEY, expectedTierOfLookupKey, OFFER_METADATA_KEY, type BillingAddress, type CheckoutPlanName, type ProductTier, type SubscriptionState } from '../checkout.js';
+import { isRateOf, type BillingTaxLayer } from '../jurisdictions/index.js';
 import type { CouponFact } from '../offer.js';
 import type { CardTrialFacts } from '../card-trial-mail.js';
 import type { RenewalFacts } from '../renewal-mail.js';
@@ -69,12 +70,12 @@ export interface CheckoutGateway {
   renewalOf(subscriptionId: string): Promise<RenewalFacts | null>;
   /** MUT-1356: what a card trial's mails need of a subscription (its trial, price and card); null when Stripe no longer has it. */
   cardTrialOf(subscriptionId: string): Promise<CardTrialFacts | null>;
-  /** MUT-702 Part B: the billing address the person gave, saved on the customer before Checkout (Stripe Tax reads it). */
+  /** MUT-702 Part B: the billing address the person gave, saved on the customer before Checkout (the invoice prints it). */
   setCustomerAddress(customer: string, address: BillingAddress): Promise<void>;
   /** MUT-702 Part B: the customer's saved address, to prefill the form; null when it has no full one. */
   customerAddress(customer: string): Promise<BillingAddress | null>;
-  /** MUT-702 Part B: the active Israeli VAT rate at `percentage` the catalog script made (ISRAEL_VAT); null with none. Cached like the catalog. */
-  israelVatRateId(percentage: number): Promise<string | null>;
+  /** MUT-702 Part B, MUT-2740: the active rate the catalog script made for a country's tax; null with none. Cached like the catalog. */
+  taxRateId(layer: BillingTaxLayer): Promise<string | null>;
 }
 
 /** A person is waiting: one retry, which the SDK makes safe with the same idempotency key. */
@@ -114,7 +115,7 @@ export function createCheckoutGateway(options: CheckoutGatewayOptions): Checkout
   const coupons = new Map<string, CouponEntry>();
   const couponTtl = options.couponTtlMs ?? CATALOG_TTL_MS;
 
-  let vatRate: { at: number; percentage: number; id: string | null } | null = null;
+  const taxRates = new Map<string, { at: number; percent: number; id: string | null }>();
   const productCache = new Map<string, { at: number; product: Stripe.Product | null }>();
   /** A product by id, cached for CATALOG_TTL_MS; null when Stripe has none (deleted). */
   async function productById(id: string): Promise<Stripe.Product | null> {
@@ -285,12 +286,13 @@ export function createCheckoutGateway(options: CheckoutGatewayOptions): Checkout
       const a = (found as Stripe.Customer).address;
       return a?.country && a.line1 && a.city && a.postal_code ? { country: a.country, line1: a.line1, city: a.city, postalCode: a.postal_code } : null;
     },
-    async israelVatRateId(percentage) {
-      if (vatRate && vatRate.percentage === percentage && options.now().getTime() - vatRate.at < CATALOG_TTL_MS) return vatRate.id;
+    async taxRateId(layer) {
+      const hit = taxRates.get(layer.country);
+      if (hit && hit.percent === layer.percent && options.now().getTime() - hit.at < CATALOG_TTL_MS) return hit.id;
       const page = await wrapped(() => stripe.taxRates.list({ active: true, inclusive: false, limit: 100 }));
-      const found = page.data.find((r) => r.metadata?.[ISRAEL_VAT.metadataKey] === ISRAEL_VAT.country && r.country === ISRAEL_VAT.country && r.percentage === percentage);
-      vatRate = { at: options.now().getTime(), percentage, id: found?.id ?? null };
-      return vatRate.id;
+      const id = page.data.find((r) => isRateOf(layer, r))?.id ?? null;
+      taxRates.set(layer.country, { at: options.now().getTime(), percent: layer.percent, id });
+      return id;
     },
     async couponById(id, { fresh = false } = {}) {
       const hit = fresh ? undefined : coupons.get(id);

@@ -1,11 +1,13 @@
 import { addDays, startOfDay } from '../contract/calendar.js';
 import type { App } from '../contract/catalog.schema.js';
 import type { EngineAdapter } from '../contract/__tests__/conformance.js';
+import { NO_BILLING_TAXES } from '../../jurisdictions/index.js';
 import { SUITE_CATALOG } from '../catalog.js';
 import type { Bill, Collected, Collector, SavedCard } from '../collector.js';
 import { Ledger, type OrgState } from '../ledger.js';
 import { engineRoutes } from '../routes.js';
 import { BillingEngine, type FactsReader } from '../service.js';
+import { engineTaxes } from '../start.js';
 import { MemoryEngineStore, type EngineStore } from '../store.js';
 
 export const TOKEN = 'engine-door-key-for-tests';
@@ -39,7 +41,8 @@ export class FakeCollector implements Collector {
 }
 export const CARD = { brand: 'visa', last4: '4242', expMonth: 12, expYear: 2030 };
 
-export function harness(start: string, o: { store?: EngineStore; newOrg?: () => string } = {}) {
+/** MUT-2740: the contract's suite expects Israel's 18%, so its tax is on unless a test gives other rates. */
+export function harness(start: string, o: { store?: EngineStore; newOrg?: () => string; vat?: Record<string, number> } = {}) {
   let now = noon(start);
   let n = 0;
   const people = new Map<string, { uid: string; email: string }>();
@@ -64,7 +67,7 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
   };
   const options = {
     store, collector, catalog: SUITE_CATALOG, logger, now: () => now,
-    facts,
+    facts, rules: { vat: o.vat ?? { IL: 18 } }, knownVat: engineTaxes(NO_BILLING_TAXES).knownVat,
   };
   const engine = new BillingEngine(options);
   const verifier = { verify: async (t: string) => { const p = people.get(t); return p ? { uid: p.uid, email: p.email, emailVerified: true, authTime: null } : null; } };
@@ -99,7 +102,7 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
     async planLine(orgId, line) {
       await store.write(async (tx) => {
         const before = await tx.load({ orgIds: [orgId] });
-        const ledger = new Ledger({ state: structuredClone(before), now, catalog: SUITE_CATALOG, newId: (p) => `${p}-${++n}` });
+        const ledger = new Ledger({ state: structuredClone(before), now, catalog: SUITE_CATALOG, newId: (p) => `${p}-${++n}`, rules: options.rules });
         ledger.planLine(orgId, line);
         await tx.save(before, ledger.state, now);
       });

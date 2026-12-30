@@ -54,8 +54,8 @@ export function plansOnOffer(billing: BillingOverview | undefined): BillingPlan[
   return (billing?.plans ?? []).filter((p) => (granted || trialling || p.plan !== billing?.currentPlan) && p.onSale !== false && (p.catalog.ILS !== null || p.catalog.USD !== null));
 }
 
-/** A plan's monthly price: both currencies before a country is known; after, its currency, with "+ VAT" in Israel. */
-export function monthlyPriceOf(plan: BillingPlan, country: string | null, language: Language, t: (key: string, vars?: Record<string, string>) => string): string | null {
+/** A plan's monthly price: both currencies before a country is known; after, its currency, with "+ VAT" where the server adds one (`rate`). */
+export function monthlyPriceOf(plan: BillingPlan, country: string | null, rate: VatRate | null, language: Language, t: (key: string, vars?: Record<string, string>) => string): string | null {
   if (!country) {
     const { ILS, USD } = plan.catalog;
     if (ILS && USD) return `${formatMinor(ILS.month, 'ILS', language)} ${t('hosted.billing.plan.or')} ${formatMinor(USD.month, 'USD', language)}`;
@@ -65,15 +65,15 @@ export function monthlyPriceOf(plan: BillingPlan, country: string | null, langua
   const pair = plan.catalog[currency];
   if (!pair) return null;
   const price = formatMinor(pair.month, currency, language);
-  return country === ISRAEL ? `${price} ${t('hosted.billing.plans.plusVat')}` : price;
+  return rate?.country === country ? `${price} ${t('hosted.billing.plans.plusVat')}` : price;
 }
 
 /** The plan row's price line ("₪39.00 or $12.00 a month", "₪89.00 + VAT a month"). */
-export function usePlanPrice(): (plan: BillingPlan, country: string | null) => string | null {
+export function usePlanPrice(): (plan: BillingPlan, country: string | null, rate: VatRate | null) => string | null {
   const t = useT();
   const { language } = useLanguage();
-  return (plan, country) => {
-    const price = monthlyPriceOf(plan, country, language, t);
+  return (plan, country, rate) => {
+    const price = monthlyPriceOf(plan, country, rate, language, t);
     return price ? t('hosted.billing.plans.perMonth', { price }) : null;
   };
 }
@@ -111,15 +111,17 @@ export function useLimitsLine(): (limits: BillingPlan['limits']) => string {
     });
 }
 
-/** MUT-750 slice A: GET /v1/billing `vatRate` (a nullable union the generator types loosely). */
+/** MUT-750 slice A, MUT-2740: a country's tax on our price, as GET /v1/billing `vatRates` lists it. */
 export interface VatRate {
-  country: 'IL';
+  country: string;
   percent: number;
 }
 
-export function vatRateOf(billing: Pick<BillingOverview, 'vatRate'> | undefined): VatRate | null {
-  const rate = billing?.vatRate as VatRate | null | undefined;
-  return rate && typeof rate.percent === 'number' ? rate : null;
+/** The rate added for `country`, or null: none is, or no country is given. An older server sends only Israel's `vatRate`. */
+export function vatRateOf(billing: Pick<BillingOverview, 'vatRate' | 'vatRates'> | undefined, country: string | null): VatRate | null {
+  const israel = billing?.vatRate as VatRate | null | undefined;
+  const rates = billing?.vatRates ?? (israel ? [israel] : []);
+  return rates.find((rate) => rate.country === country) ?? null;
 }
 
 /** The lines before Checkout (wireframe mut-750a A): the price, and for the VAT country its VAT and the total. */

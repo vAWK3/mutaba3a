@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { StripeGatewayError } from '../../stripe/errors.js';
 import { BillHeld } from '../collector.js';
 import { SUITE_CATALOG } from '../catalog.js';
+import { RULES } from '../ledger.js';
 import { engineRoutes } from '../routes.js';
 import { lineName } from '../start.js';
 import type { MemoryEngineStore } from '../store.js';
@@ -9,13 +10,13 @@ import { CARD, harness, OPERATOR, TOKEN } from './harness.js';
 
 const ACCOUNT = { name: 'Olive', currency: 'ILS', billTo: { legalName: 'Olive Studio', email: 'pay@olive.example.test', address: { country: 'IL' } } };
 
-async function paying() {
-  const h = harness('2027-03-10');
+async function paying(vat?: Record<string, number>, country = 'IL') {
+  const h = harness('2027-03-10', vat ? { vat } : {});
   // The trial is behind them, so a plan is paid for at once.
   h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a'] }]));
   const p = await h.adapter.seedPerson();
   const orgId = await h.adapter.seedOrg(p.uid);
-  const account = await h.call('POST', '/engine/v1/accounts', { uid: p.uid, body: ACCOUNT });
+  const account = await h.call('POST', '/engine/v1/accounts', { uid: p.uid, body: { ...ACCOUNT, billTo: { ...ACCOUNT.billTo, address: { country } } } });
   const accountId = (account.body as { id: string }).id;
   await h.engine.saveCard(accountId, CARD);
   expect((await h.call('PUT', `/engine/v1/orgs/${orgId}/payer`, { uid: p.uid, body: { accountId } })).status).toBe(200);
@@ -60,6 +61,25 @@ describe('when the money and the answer come apart', () => {
     expect(await buy('k1')).toMatchObject({ status: 409, body: { error: { code: 'PAYMENT_FAILED' } } });
     expect((await h.engine.entitlements(orgId)).items).toEqual([]);
   });
+});
+
+describe('MUT-2740: the tax on our price is the live countries’', () => {
+  const taxOf = async (vat: Record<string, number>, country: string) => {
+    const { h, buy } = await paying(vat, country);
+    expect((await buy('k1')).status).toBeLessThan(300);
+    const [bill] = h.collector.bills;
+    return { price: bill!.totalMinor - bill!.taxMinor, tax: bill!.taxMinor };
+  };
+  it('off: an Israeli bill is the price alone', async () => expect(await taxOf({}, 'IL')).toMatchObject({ tax: 0 }));
+  it('on: 18% on top, as before', async () => {
+    const { price, tax } = await taxOf({ IL: 18 }, 'IL');
+    expect(tax).toBe(Math.round(price * 0.18));
+  });
+  it('a second country needs only its rate', async () => {
+    const { price, tax } = await taxOf({ ZZ: 7.5 }, 'ZZ');
+    expect(tax).toBe(Math.round(price * 0.075));
+  });
+  it('the engine has no rate of its own', () => expect(RULES.vat).toEqual({}));
 });
 
 describe('“Keep paying” is offered only where there is a stop to take back (MUT-2727)', () => {

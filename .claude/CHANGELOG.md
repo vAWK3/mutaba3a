@@ -1,3 +1,20 @@
+## 2026-12-29 - The tax on our own prices is a setting per country, and it is off (MUT-2740)
+- Why: Barmajiyat Ltd is not registered for Israeli VAT, so billing must not add 18%, and must be able to again with a setting (ADR-809).
+- Changed: `BILLING_TAX_JURISDICTIONS` (empty by default) names the countries whose tax checkout, address changes and the billing engine add. With it empty, an Israeli address is sold in shekels at the price alone and no longer needs the Stripe rate. Israel's 18% is the first layer, `server/src/billing/jurisdictions/il/`.
+- Stripe's automatic tax is off on every Checkout, change of plan, yearly switch and resumed month. Addresses and tax numbers are still asked for.
+- An engine purchase left unfinished when the setting changes is finished with the tax it was written with (it was held before).
+- New: `npm run billing:tax-remove` lists the subscriptions that still carry our rate in a country that is off, later parts of a schedule included; `--yes --list=…` takes it off, only while the list is the one that was read and the setting is the server's.
+- `GET /v1/plans` has `vatRates`. Billing says "You pay {due} today", without a VAT remark.
+- An unknown code or a country without a layer stops the server from starting. Checkout subscriptions keep the tax they were sold with.
+- The portal writes "+ VAT" and the VAT line only for a country in `vatRates` (new on `GET /v1/billing`; `vatRate` stays).
+- A bill per business and a second business's price (MUT-2630) follow the same rule: "+ VAT" only where a country is on.
+- MUT-2420's screens: the exempt line's tag uses the design tokens; the billing address has no computed direction, and its new fields are classified in the direction test.
+- New: `npm run billing:tax-check -- IL` (read only), `docs/operations/billing-tax.md`.
+- The VAT on customers' own invoices is unchanged.
+- Terms version 2026-12-30 (en, ar; Basel approved the wording 2026-12-30): prices don't include VAT; where it applies it is added on top, on its own line. Everyone accepts again. Website first, then the server.
+- API 1.659.0-mut2740, no migration.
+- Files: server/src/{billing,routes,scripts}/, server/src/{app,config,index,schemas}.ts, server/infrastructure/terraform/, src/hosted/{components,data,pages}/, src/content/legal/terms/.
+
 ## 2026-12-29 - A business's own line gets what 39 includes (MUT-2634)
 - Changed: a business with its own Pro line has 100 documents, 200 receipts, 200 AI reads, 100 email receipts, 1 partner and 3 staff, plus its add-ons; the person-wide Solo row is unchanged. Seat add-ons raise the staff invite limit.
 - Files: server/src/{usage/plan-of,billing/owner-cap,routes/firm-members}.ts.

@@ -66,7 +66,7 @@ describe('Subscribe with plans on sale (MUT-702 Part B)', () => {
   });
 
   it('an Israeli address prices in shekels with + VAT, and Continue sends the plan and the address', async () => {
-    const { user, api } = portal(() => ok(overview()), { 'POST /v1/billing/checkout-session': () => ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_9' }) });
+    const { user, api } = portal(() => ok(overview({ vatRates: [{ country: 'IL', percent: 18 }] })), { 'POST /v1/billing/checkout-session': () => ok({ url: 'https://checkout.stripe.com/c/pay/cs_test_9' }) });
     const step = await screen.findByRole('dialog', { name: 'Subscribe' });
     await user.click(within(step).getByRole('radio', { name: /^Business/ }));
     await user.type(within(step).getByRole('combobox', { name: 'Country' }), 'Israel');
@@ -97,6 +97,17 @@ describe('Subscribe with plans on sale (MUT-702 Part B)', () => {
     await user.click(within(step).getByRole('radio', { name: /^Yearly/ }));
     expect(lines).toHaveTextContent('VAT 18%₪70.20');
     expect(lines).toHaveTextContent('Total a year₪460.20');
+  });
+
+  it('MUT-2740: with Israel’s tax off, an Israeli address shows the shekel price alone', async () => {
+    const { user } = portal(() => ok(overview({ vatRate: null, vatRates: [] })));
+    const step = await screen.findByRole('dialog', { name: 'Subscribe' });
+    await user.type(within(step).getByRole('combobox', { name: 'Country' }), 'Israel');
+    expect(within(step).getByRole('radio', { name: /^Pro · ₪39\.00 a month/ })).toBeInTheDocument();
+    expect(within(step).queryByText(/\+ VAT/)).not.toBeInTheDocument();
+    const lines = within(step).getByTestId('price-lines');
+    expect(lines).toHaveTextContent('Price a month₪39.00');
+    expect(lines).not.toHaveTextContent('VAT');
   });
 
   it('MUT-750 slice A: a Jordanian address shows the price alone', async () => {

@@ -104,7 +104,6 @@ export interface RetaxInput {
   /** The billing address's new country (null: none); names the idempotency key. */
   country: string | null;
   taxRates: string[];
-  automaticTax: boolean;
 }
 
 export type CardRetryResult = { outcome: 'paid' | 'declined' | 'needs-action'; hostedInvoiceUrl: string | null };
@@ -145,7 +144,7 @@ export interface LivePlan {
   /** MUT-532: the pause Stripe holds, as the mirror reads it. Null with none set. */
   pause: { from: Date | null; resumesAt: Date | null } | null;
   automaticTax: boolean;
-  /** MUT-750: the fixed tax rates on the item (the Israeli VAT rate for an Israeli address); empty under Stripe Tax. */
+  /** MUT-750: the fixed tax rates on the item (the Israeli VAT rate for an Israeli address); empty: no tax of ours. */
   taxRateIds: string[];
   /** A founder price runs on a subscription schedule, which refuses direct cancel changes (the probe). */
   managedBySchedule: boolean;
@@ -161,6 +160,8 @@ export interface SwitchInput {
   prorationDate: Date;
   /** MUT-750 (ADR-290): the item's tax rates, sent explicitly with the new price so an Israeli plan keeps its VAT. */
   taxRates?: string[];
+  /** MUT-2740: whether Stripe's automatic tax is on now (`LivePlan.automaticTax`): the change turns it off first. */
+  automaticTax: boolean;
   /**
    * MUT-703 (§3.7, §13 Q7): an upgrade removes the running discounts in the same call (and its preview prices without
    * them): a coupon on all three plans' products would otherwise follow the person onto the higher plan (spike S1b).
@@ -262,6 +263,7 @@ export function createPlanGateway(options: PlanGatewayOptions): PlanGateway {
         stripe.invoices.createPreview({
           customer: input.customer,
           subscription: input.subscriptionId,
+          automatic_tax: { enabled: false },
           subscription_details: {
             items: [{ id: input.itemId, price: input.yearlyPriceId, ...taxRatesOf(input) }],
             proration_behavior: 'always_invoice',
@@ -274,6 +276,7 @@ export function createPlanGateway(options: PlanGatewayOptions): PlanGateway {
       return { amountDue: preview.amount_due, currency: preview.currency.toUpperCase(), renewsOn: ends.length > 0 ? new Date(Math.max(...ends) * 1000) : null };
     },
     async switchToYearly(input) {
+      await automaticTaxOff(input);
       // D4: no `discounts` here, ever: the switch carries no coupon, the launch offer's included.
       const sub = await wrapped(() =>
         stripe.subscriptions.update(
@@ -293,6 +296,7 @@ export function createPlanGateway(options: PlanGatewayOptions): PlanGateway {
       return unpaidOutcome(typeof invoice === 'string' ? invoice : (invoice?.id ?? null));
     },
     async changePlan(input) {
+      await automaticTaxOff(input);
       const sub = await wrapped(() =>
         stripe.subscriptions.update(
           input.subscriptionId,
@@ -316,6 +320,7 @@ export function createPlanGateway(options: PlanGatewayOptions): PlanGateway {
       const created = await wrapped(() => stripe.subscriptionSchedules.create({ from_subscription: input.subscriptionId }, { idempotencyKey: `${key}-create` }));
       const first = created.phases[0];
       const taxes = input.taxRates.length > 0 ? { tax_rates: input.taxRates } : {};
+      const automatic_tax = { enabled: false };
       const discounts = input.discountIds && input.discountIds.length > 0 ? { discounts: input.discountIds.map((discount) => ({ discount })) } : {};
       await wrapped(() =>
         stripe.subscriptionSchedules.update(
@@ -323,8 +328,8 @@ export function createPlanGateway(options: PlanGatewayOptions): PlanGateway {
           {
             end_behavior: 'release',
             phases: [
-              { items: [{ price: input.currentPriceId, quantity: 1, ...taxes }], ...(first ? { start_date: first.start_date } : {}), end_date: seconds(input.periodEnd), proration_behavior: 'none', ...discounts },
-              { items: [{ price: input.targetPriceId, quantity: 1, ...taxes }], duration: { interval: input.interval, interval_count: 1 }, proration_behavior: 'none', metadata: { mutaba3a_plan: input.plan }, ...discounts },
+              { items: [{ price: input.currentPriceId, quantity: 1, ...taxes }], ...(first ? { start_date: first.start_date } : {}), end_date: seconds(input.periodEnd), proration_behavior: 'none', automatic_tax, ...discounts },
+              { items: [{ price: input.targetPriceId, quantity: 1, ...taxes }], duration: { interval: input.interval, interval_count: 1 }, proration_behavior: 'none', automatic_tax, metadata: { mutaba3a_plan: input.plan }, ...discounts },
             ],
           },
           { idempotencyKey: `${key}-phases` },
@@ -335,11 +340,11 @@ export function createPlanGateway(options: PlanGatewayOptions): PlanGateway {
     async releaseSchedule(scheduleId) {
       await wrapped(() => stripe.subscriptionSchedules.release(scheduleId, {}, { idempotencyKey: `mut734-release-${scheduleId}-${minuteOf(options.now())}` }));
     },
-    async retax({ subscriptionId, itemId, country, taxRates, automaticTax }) {
+    async retax({ subscriptionId, itemId, country, taxRates }) {
       await wrapped(() =>
         stripe.subscriptions.update(
           subscriptionId,
-          { items: [{ id: itemId, tax_rates: taxRates.length > 0 ? taxRates : '' }], automatic_tax: { enabled: automaticTax }, proration_behavior: 'none' },
+          { items: [{ id: itemId, tax_rates: taxRates.length > 0 ? taxRates : '' }], automatic_tax: { enabled: false }, proration_behavior: 'none' },
           { idempotencyKey: `mut750-retax-${subscriptionId}-${country ?? 'none'}-${minuteOf(options.now())}` },
         ),
       );
@@ -428,6 +433,17 @@ export function createPlanGateway(options: PlanGatewayOptions): PlanGateway {
     },
   };
 
+  /**
+   * MUT-2740: Stripe's automatic tax off before a change that charges. A call of its own: a change sent with
+   * `pending_if_incomplete` may not carry it. It charges nothing, so it may stay done when the change then fails.
+   */
+  async function automaticTaxOff({ subscriptionId, automaticTax }: Pick<SwitchInput, 'subscriptionId' | 'automaticTax'>): Promise<void> {
+    if (!automaticTax) return;
+    await wrapped(() =>
+      stripe.subscriptions.update(subscriptionId, { automatic_tax: { enabled: false }, proration_behavior: 'none' }, { idempotencyKey: `mut2740-autotax-off-${subscriptionId}-${minuteOf(options.now())}` }),
+    );
+  }
+
   /** D7: the month Resume now charges, the subscription's own price for its new period, collected at once. */
   async function chargeMonth(sub: Stripe.Subscription, key: string): Promise<EndPauseResult> {
     const item = sub.items.data[0];
@@ -447,7 +463,7 @@ export function createPlanGateway(options: PlanGatewayOptions): PlanGateway {
     );
     const draft = await wrapped(() =>
       stripe.invoices.create(
-        { customer, subscription: sub.id, auto_advance: true, automatic_tax: { enabled: sub.automatic_tax?.enabled === true } },
+        { customer, subscription: sub.id, auto_advance: true, automatic_tax: { enabled: false } },
         { idempotencyKey: key.replace('resume', 'resume-invoice') },
       ),
     );

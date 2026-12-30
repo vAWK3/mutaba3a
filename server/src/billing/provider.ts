@@ -1,4 +1,5 @@
 import type { BillingAddress, CheckoutParams, PlanCatalogs, SELLER } from './checkout.js';
+import type { BillingTaxLayer } from './jurisdictions/index.js';
 
 /**
  * MUT-702 Part B (ADR-288): the provider-neutral door the plan Checkout goes through. Barmajiyat sells every
@@ -23,8 +24,8 @@ export interface BillingProvider {
   readonly seller: Seller;
   /** Every plan on sale's list prices (cached by the adapter). */
   catalogs(): Promise<PlanCatalogs>;
-  /** The Israeli VAT rate at `percentage` an Israeli address is taxed with (ISRAEL_VAT); null when the provider has none. */
-  israelVatRate(percentage: number): Promise<string | null>;
+  /** MUT-2740: the provider's own rate for a country's tax on our price; null when it has none. */
+  taxRateId(layer: BillingTaxLayer): Promise<string | null>;
   /** The address saved for the customer, to prefill the form; null with none. */
   billingAddress(customer: string): Promise<BillingAddress | null>;
   /** Saves the address, expires the customer's other open profile-plan Checkouts, and opens this one. */

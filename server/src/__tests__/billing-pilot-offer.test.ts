@@ -3,6 +3,7 @@ import pino from 'pino';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { parseBillingCountries } from '../billing/checkout.js';
+import { IL_ON } from '../billing/jurisdictions/__tests__/fake-layer.js';
 import type { CouponFact } from '../billing/offer.js';
 import { FakeCheckoutGateway, FakePlanGateway, FakeStripeGateway } from '../billing/stripe/__tests__/fake.js';
 import { createMailer } from '../email/mailer.js';
@@ -26,7 +27,7 @@ const SAME_ORIGIN = { origin: 'http://localhost' };
 const ADMIN = { 'x-admin-token': 'test-admin-token-with-at-least-32-characters' };
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'], vatRates: { IL: 18 } });
+const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'] });
 const CHECKOUT = '/v1/billing/checkout-session';
 const IL = { country: 'IL', line1: 'Az-Zahra St. 18', city: 'Jerusalem', postalCode: '9100000' };
 const PLAN_PRODUCTS = ['prod_solo', 'prod_business', 'prod_firm'];
@@ -71,6 +72,7 @@ function harness(options: { pilotEnd?: boolean } = {}) {
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60 * 24 * 400, absoluteHours: 24 * 400, secureCookie: true, trustedProxyHops: 1 },
     stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: checkout, planGateway: new FakePlanGateway() },
     billingCountries: COUNTRIES,
+    billingTaxes: IL_ON,
     planSales: true,
     billingSessionLimiter: new SlidingWindowRateLimiter(1_000_000),
   });

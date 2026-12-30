@@ -996,11 +996,16 @@ export const BillingOverviewSchema = z
     /** MUT-702 Part B: the address saved on the person's billing account, to prefill the form; null with none. Additive since 1.146.0-mut702b. */
     billingAddress: z.union([BillingAddressSchema, z.null()]).optional(),
     /**
-     * MUT-750 (ADR-290): the VAT added on top for an Israeli billing address (billing-countries.json `vatRates.IL`), so
-     * the plan picker shows price, VAT and total before Continue with no rate written in a client; Stripe rounds per
-     * line half-up in minor units (3900 → 702). Null when none is configured (Israel is then not sold). Additive since 1.156.0-mut750.
+     * MUT-750 (ADR-290): Israel's entry of `vatRates`, or null while Israel's tax is off (Israel is then sold with no
+     * VAT added). Kept for portals opened before `vatRates`. Additive since 1.156.0-mut750.
      */
     vatRate: z.union([z.object({ country: z.literal('IL'), percent: z.number() }), z.null()]).optional(),
+    /**
+     * MUT-2740 (ADR-809): the tax we add on top of the list price, by billing-address country, so the plan picker shows
+     * price, VAT and total with no rate written in a client; Stripe rounds per line half-up in minor units (3900 at 18%
+     * → 702). Empty when no country's tax is on. A country not listed: show the price alone. Additive since 1.659.0-mut2740.
+     */
+    vatRates: z.array(z.object({ country: z.string().length(2), percent: z.number() })).optional(),
     /**
      * MUT-734 (ADR-291): a downgrade or move to Starter waiting for the period end (Undo: DELETE /v1/billing/plan-change),
      * else null. Additive since 1.157.0-mut734.

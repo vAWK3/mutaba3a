@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COUPON_SPEC, couponActions, describeAction, PLAN_SPEC, planActions, RETIRED_COUPON_IDS, type CatalogState, type CouponState } from '../stripe-plans.js';
+import { BILLING_TAX_LAYERS } from '../../billing/jurisdictions/index.js';
+import { WITH_ZZ, ZZ_TAX } from '../../billing/jurisdictions/__tests__/fake-layer.js';
 import { OFFERS } from '../../billing/offer.js';
 
 /** MUT-702 Part B (ADR-288): the catalog script's pure core, the one place the plans' amounts are written. */
@@ -59,14 +61,16 @@ describe('planActions', () => {
     expect(prices.find((a) => a.kind === 'create-price' && a.lookupKey === 'firm_list_yearly_ils')).toMatchObject({ unitAmount: 249000, currency: 'ILS', interval: 'year', transfer: false });
   });
 
-  it('makes the Israeli VAT rate at the configured percent once (Stripe Tax has no Israel registration)', () => {
-    expect(planActions(EMPTY)[0]).toEqual({ kind: 'create-vat-rate', percentage: 18 });
+  it('makes each country’s tax rate at its layer’s percent once, switched on or not (Stripe Tax has no Israel registration)', () => {
+    const [IL] = BILLING_TAX_LAYERS;
+    expect(planActions(EMPTY)[0]).toEqual({ kind: 'create-vat-rate', layer: IL });
     const state = complete();
     state.taxRates = [{ ...VAT, percentage: 17 }];
-    expect(planActions(state)).toEqual([{ kind: 'create-vat-rate', percentage: 18 }]);
-    // The rate is billing-countries.json's: a new percent makes a new rate; none configured makes none.
-    expect(planActions(complete(), undefined, 17)).toEqual([{ kind: 'create-vat-rate', percentage: 17 }]);
-    expect(planActions(EMPTY, undefined, null).some((a) => a.kind === 'create-vat-rate')).toBe(false);
+    expect(planActions(state)).toEqual([{ kind: 'create-vat-rate', layer: IL }]);
+    // MUT-2740: a new country's layer makes its rate; no layers, none.
+    expect(planActions(complete(), undefined, WITH_ZZ)).toEqual([{ kind: 'create-vat-rate', layer: ZZ_TAX }]);
+    expect(describeAction({ kind: 'create-vat-rate', layer: ZZ_TAX })).toBe('create the 7.5% ZZ GST tax rate (exclusive)');
+    expect(planActions(EMPTY, undefined, []).some((a) => a.kind === 'create-vat-rate')).toBe(false);
   });
 
   it('a complete catalog has nothing to do', () => {

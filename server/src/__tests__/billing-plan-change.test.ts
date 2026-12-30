@@ -26,7 +26,7 @@ const SAME_ORIGIN = { origin: 'http://localhost' };
 const NOW = new Date('2026-11-27T09:00:00Z');
 const DAY = 86_400_000;
 const END = new Date(NOW.getTime() + 20 * DAY);
-const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'], vatRates: { IL: 18 } });
+const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'] });
 
 function harness(options: { sales?: boolean; paidBusinessCaps?: boolean } = {}) {
   const store = new MemoryLedgerStore({ starterPlan: true, paidBusinessCaps: options.paidBusinessCaps ?? false });
@@ -136,12 +136,13 @@ describe('POST /v1/billing/plan-change', () => {
   it('upgrade: charged at the previewed date with the item’s tax rates, recorded APPLIED, audited', async () => {
     const h = harness();
     const u = await person(h);
+    // MUT-2740: no country's tax is on here, and the item keeps the rate it was sold with.
     const { id } = await subscribed(h, u.userId, 'SOLO', { taxRateIds: ['txr_il_vat'] });
     const res = await u.send('POST', '/v1/billing/plan-change', { plan: 'business', prorationAt: NOW.toISOString(), expectedAmountDue: 27100 });
     expect(res.status).toBe(200);
     const body = await read(res);
     expect(body).toMatchObject({ state: 'applied', change: { kind: 'UPGRADE', state: 'APPLIED', fromPlan: 'solo', toPlan: 'business', amountMinor: 27100, currency: 'ILS' }, hostedInvoiceUrl: null });
-    expect(h.plan.planChanges).toEqual([{ subscriptionId: id, customer: expect.any(String), itemId: `si_${id}`, yearlyPriceId: 'price_business_m_ils', prorationDate: NOW, taxRates: ['txr_il_vat'], plan: 'business', dropDiscounts: false }]);
+    expect(h.plan.planChanges).toEqual([{ subscriptionId: id, customer: expect.any(String), itemId: `si_${id}`, yearlyPriceId: 'price_business_m_ils', prorationDate: NOW, taxRates: ['txr_il_vat'], automaticTax: true, plan: 'business', dropDiscounts: false }]);
     expect((await h.store.billing.planChangesOf(u.userId))[0]).toMatchObject({ kind: 'UPGRADE', state: 'APPLIED', fromTier: 'SOLO', toTier: 'BUSINESS' });
   });
 

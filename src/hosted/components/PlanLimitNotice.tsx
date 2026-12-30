@@ -6,7 +6,7 @@ import { useTp } from '../../lib/i18n/plural';
 import { trackPlanEvent } from '../analytics/portalAnalytics';
 import { billingQuery } from '../data/billingQueries';
 import { useIncludedAccount } from '../data/useIncludedAccount';
-import { usePlanPrice } from '../data/billingPlans';
+import { usePlanPrice, vatRateOf } from '../data/billingPlans';
 import { sellablePlanOf, upgradeOffered, type PlanLimit, type SellablePlan } from '../data/planUsage';
 import { formatDay } from '../format/dates';
 import { useMeOrNull } from '../session/me';
@@ -158,7 +158,8 @@ function NextPlanLine({ plan }: { plan: SellablePlan }) {
   const billing = useQuery(billingQuery);
   const price = usePlanPrice();
   const offered = billing.data?.plans?.find((p) => p.plan === plan);
-  const line = offered ? price(offered, savedCountryOf(billing.data)) : null;
+  const country = savedCountryOf(billing.data);
+  const line = offered ? price(offered, country, vatRateOf(billing.data, country)) : null;
   if (!line) return null;
   return (
     <p className="hp-starter-fine" data-testid="next-plan-line">

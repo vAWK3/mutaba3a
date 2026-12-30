@@ -4,7 +4,7 @@ import type { Catalog } from './contract/catalog.schema.js';
 import { dayOf, startOfDay, type Month } from './contract/calendar.js';
 import type { PaymentMethod, PersonMovePlan } from './contract/engine/types.js';
 import { BillHeld, type Collected, type Collector } from './collector.js';
-import { emptyOrg, EngineError, Ledger, type EnginePerson, type EngineRules, type GivenGrant, type OrgState, type OwnDocument, type State } from './ledger.js';
+import { emptyOrg, EngineError, Ledger, RULES, type EnginePerson, type EngineRules, type GivenGrant, type OrgState, type OwnDocument, type State } from './ledger.js';
 import type { Answer, EngineStore, EngineTx, Payment, PaymentLine, Scope, StoredCommand } from './store.js';
 
 /** What a person's own plan and MTB3A's grants already give an organization, read from today's facts. */
@@ -28,6 +28,8 @@ export interface EngineServiceOptions {
   logger: Pick<Logger, 'info' | 'warn' | 'error'>;
   now?: () => Date;
   rules?: Partial<EngineRules>;
+  /** MUT-2740: a country's tax in percent, switched on or off: for a taxed payment that doesn't say its own. */
+  knownVat?: (country: string) => number | undefined;
   /** Something needs the operator: a payment is held. */
   alert?: (paymentId: string) => void;
   /** Something was written, so there may be news for the billing service. It must not throw. */
@@ -91,7 +93,7 @@ export class BillingEngine {
 
   // ─── State and rules ──────────────────────────────────────────────────────
 
-  private ledger(state: State, facts: ReadonlyMap<string, PersonFacts>, now: Date): Ledger {
+  private ledger(state: State, facts: ReadonlyMap<string, PersonFacts>, now: Date, rules: Partial<EngineRules> = this.o.rules ?? {}): Ledger {
     for (const [id, f] of facts) {
       const has = f.covered.length > 0 || f.granted.length > 0 || !!f.given?.length || !!f.trialled?.length;
       if (!state.orgs[id] && has) state.orgs[id] = emptyOrg(dayOf(now));
@@ -105,7 +107,7 @@ export class BillingEngine {
         if (!org.planGrants.some((x) => x.grantRef === grantRef)) given.orgs.push(id);
       }
     }
-    return new Ledger({ state, now, catalog: this.o.catalog, newId: (prefix) => `${prefix}_${randomUUID().replaceAll('-', '')}`, known: new Set(facts.keys()), ...(this.o.rules ? { rules: this.o.rules } : {}) });
+    return new Ledger({ state, now, catalog: this.o.catalog, newId: (prefix) => `${prefix}_${randomUUID().replaceAll('-', '')}`, known: new Set(facts.keys()), rules });
   }
 
   /** What one call sees. It changes nothing. */
@@ -170,7 +172,7 @@ export class BillingEngine {
       if (waiting.length) return { finish: waiting };
       const state = structuredClone(before);
       const ledger = this.ledger(state, facts, now);
-      const command: StoredCommand = { op: w.op, args: w.args, person: w.person, key: w.key, hash, status: w.status ?? 200 };
+      const command: StoredCommand = { op: w.op, args: w.args, person: w.person, key: w.key, hash, status: w.status ?? 200, vat: { ...(this.o.rules?.vat ?? RULES.vat) } };
       const answer = this.run(ledger, command);
       const bill = this.billOf(ledger);
       if (bill) {
@@ -251,8 +253,8 @@ export class BillingEngine {
       const [orgId] = p.orgIds;
       const before = await tx.load(this.scopeOf({ ...(orgId !== undefined ? { orgId } : {}), accountId: p.accountId, person: c.person }));
       const state = structuredClone(before);
-      // The same moment as the first time, so the same rules give the same amounts.
-      const ledger = this.ledger(state, facts, p.createdAt);
+      // The same moment and the same taxes as the first time, so the same rules give the same amounts.
+      const ledger = this.ledger(state, facts, p.createdAt, { ...this.o.rules, vat: this.vatOf(p, state) });
       const answer = this.run(ledger, c);
       const bill = this.billOf(ledger);
       if (bill?.totalMinor !== p.totalMinor || bill.accountId !== p.accountId) throw new Error('the step changed after it was paid');
@@ -265,6 +267,14 @@ export class BillingEngine {
     this.passed = '';
     if (out === 'declined') throw new EngineError('PAYMENT_FAILED');
     return out && { status: out.status, body: out.body };
+  }
+
+  /** The taxes a step's payment was written with, never today's setting: the customer was shown that total, and may have paid it. */
+  private vatOf(p: Payment, state: State): Record<string, number> {
+    if (p.command?.vat) return p.command.vat;
+    const country = state.accounts[p.accountId]?.billTo.address.country;
+    const percent = p.taxMinor > 0 && country !== undefined ? this.o.knownVat?.(country) : undefined;
+    return percent === undefined ? {} : { [country!]: percent };
   }
 
   private async finishDocument(p: Payment, result: Collected): Promise<null> {
