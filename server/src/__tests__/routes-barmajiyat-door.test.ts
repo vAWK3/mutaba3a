@@ -116,7 +116,7 @@ describe('the portal', () => {
           if (code === 'BARMAJIYAT_LINK_REQUIRED') continue;
           // A 404 is fine only where the feature's own switch is off here, which answers before anyone is asked who they are: a
           // stranger gets it too. A 404 that only a signed-in person gets would mean the route was reached.
-          const { cookie: _c, authorization: _a, ...stranger } = sent as Headers;
+          const stranger: Headers = Object.fromEntries(Object.entries(sent as Headers).filter(([name]) => name !== 'cookie' && name !== 'authorization'));
           if (res.status === 404 && (await call(stranger)).status === 404) hidden++;
           else passed[`${scheme} ${endpoint}`] = { status: res.status, code };
         }
