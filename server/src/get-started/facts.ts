@@ -1,7 +1,7 @@
 import { agentAccessOf, holdsFeature } from '../features.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { taxAuthorityPlanOf } from '../issuing/tax-authority-plan.js';
-import { rulesOf } from '../jurisdictions/index.js';
+import { confirmedCountryOf, rulesOf } from '../jurisdictions/index.js';
 import { ownedOrCoOwnedProfilesOf, ownedProfilesOf } from '../personal-profile.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { setupMissing } from '../routes/issuing.js';
@@ -108,16 +108,17 @@ async function issuingProfilesOf(input: GetStartedInput, owned: readonly Organiz
   const eligible = (await Promise.all(owned.filter(issuesHere).map(async (organization) => ((await invoicingOn(store, organization, input.invoicingForAll)) ? organization : null)))).filter((o): o is Organization => o !== null);
   return Promise.all(
     eligible.map(async (organization) => {
-      const [issuer, setup, connection, plan, rules] = await Promise.all([
+      const [issuer, setup, connection, plan, rules, confirmedCountry] = await Promise.all([
         store.issuing.getIssuer(organization.id),
         store.issuing.getSetup(organization.id),
         input.taxEnvironment === null ? null : store.issuing.getTaxConnection(organization.id),
         taxAuthorityPlanOf(store, organization, now),
         rulesOf(store, organization.id),
+        confirmedCountryOf(store, organization.id),
       ]);
       const { clearance } = rules;
       const connected = input.taxEnvironment !== null && !!clearance && clearance.statusOf(connection, input.taxEnvironment, now).state === 'connected';
-      return { canIssue: setupMissing(issuer, setup).length === 0, taxPlanAllowed: plan.allowed && !!clearance, taxConnected: connected && plan.allowed };
+      return { canIssue: setupMissing(issuer, setup, confirmedCountry).length === 0, taxPlanAllowed: plan.allowed && !!clearance, taxConnected: connected && plan.allowed };
     }),
   );
 }

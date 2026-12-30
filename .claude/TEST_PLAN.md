@@ -7465,6 +7465,12 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - Not covered: the live Team service, a real page confirm, release-QA (no screen).
 - MUT-2706, the bill link (`routes-me-bill`, `profileSections`, `BusinessPage` tests; QA `portal.business-bill.bill-link`): owner, several businesses, no link, no team; ar, en, he. The bill page itself (pilot's MTB3A as given) is barmajiyat-platform's.
 
+## MUT-2743 (2026-12-30): issuing outside Israel, the gaps before the switch
+- `issuing-israel-unchanged.test.ts`: Israel with CORE_INVOICING off: issuing, whole and part credit notes, VAT and exempt lines on one document, allocation numbers. It also passes on the commit before MUT-2743.
+- `core-invoicing.test.ts`, `store-contract-billing-details.ts` (memory; Postgres with a database), `issuing/__tests__/credit-rates.test.ts`, `routes-list-exports.test.ts`, `config.test.ts`; Terraform `billing_details_due.tftest.hcl`.
+- Portal: `i18n/__tests__/coreTerms.test.ts` (an Israeli term outside the overlay fails until it is replaced or named), `ownTax.test.ts`, `BillingAddress.test.tsx`.
+- Not covered: two transactions racing on Postgres unless the database tests run; the recorded flows `outside-israel.*`, `credit-note-paid-keep`, `credit-note-paid-refund`, `credit-note-cap`, `issue-invoice`.
+
 ## MUT-2754 (2026-12-30): Israel-only surfaces, by the business's country
 - `server/src/__tests__/israel-only.test.ts`: one table over Palestine, Jordan, the United Kingdom, Israel confirmed and unconfirmed, for every Tax Authority route, withholding, the papers, the get-started step and the reminder; one person with businesses in two countries.
 - Portal: `data/__tests__/countryGates.test.ts` (the same countries, and a server that says nothing), `StarterPlan.test.tsx`. Phone: `test/israel_only_test.dart`, the same table.

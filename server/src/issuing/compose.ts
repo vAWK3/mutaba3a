@@ -237,7 +237,7 @@ function assertLines(lines: ComposeLineInput[]): void {
 }
 
 /** Quantity × price less the line's own discount, in the line's own terms (VAT included or not). */
-function lineAmount(line: ComposeLineInput): bigint {
+export function lineAmount(line: Pick<ComposeLineInput, 'quantityMilli' | 'unitPriceMinor' | 'discountMinor'>): bigint {
   const gross = roundHalfUpDiv(line.quantityMilli * line.unitPriceMinor, MILLI);
   if (line.discountMinor < 0n || line.discountMinor > gross) {
     throw validationError('DISCOUNT_INVALID', 'a line discount must be between zero and the line amount', { field: 'discount' });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { basisPointsOf, carriedRate, lineTaxOf, ownTaxOf, ownTaxProblems, rateText, taxTotalsOf } from '../ownTax';
+import { basisPointsOf, carriedRate, creditRateOf, lineTaxOf, ownTaxOf, ownTaxProblems, rateText, taxTotalsOf } from '../ownTax';
 
 /** MUT-2420 (ADR-785): the business's own tax, read digit by digit. */
 describe('a typed rate', () => {
@@ -36,6 +36,14 @@ describe('a line', () => {
     expect(carriedRate(2200)).toEqual({ taxRate: '22' });
     expect(carriedRate(undefined)).toEqual({});
   });
+});
+
+it('MUT-2743: part of a document is credited at its one rate; with several the person says which', () => {
+  expect(creditRateOf([{ vatRateBasisPoints: 2000 }, { vatRateBasisPoints: 2000 }])).toEqual({ taxRate: '20' });
+  expect(creditRateOf([{ vatRateBasisPoints: 2000 }, { vatRateBasisPoints: 0 }])).toEqual({ taxRate: '' });
+  // Empty is a rate still to type under the business's own rules, and nothing at all where the country sets it.
+  expect(basisPointsOf('')).toBeNull();
+  expect(lineTaxOf({ taxRate: '' }, false, false)).toEqual({});
 });
 
 it('the totals print one row per rate, highest first, exactly', () => {

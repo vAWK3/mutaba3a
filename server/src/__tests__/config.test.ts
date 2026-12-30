@@ -78,6 +78,14 @@ describe('loadConfig — sessions (MUT-38)', () => {
   });
 });
 
+describe('loadConfig: the billing details deadline (MUT-2743)', () => {
+  it('needs core issuing on, which opens the form that ends it', () => {
+    expect(() => loadConfig({ ...base, BILLING_DETAILS_DUE: '2027-02-01' })).toThrow('BILLING_DETAILS_DUE');
+    expect(loadConfig({ ...base, BILLING_DETAILS_DUE: '2027-02-01', CORE_INVOICING: 'true' })).toMatchObject({ CORE_INVOICING: true });
+    expect(loadConfig(base).BILLING_DETAILS_DUE).toBeNull();
+  });
+});
+
 describe('loadConfig — placeholder secrets (MUT-472, ADR-211)', () => {
   const PLACEHOLDER = 'replace-with-32-plus-random-characters-from-secret-manager';
 

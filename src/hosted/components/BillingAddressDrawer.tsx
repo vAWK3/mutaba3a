@@ -1,14 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { Button } from '../../components/ui/Button';
 import { useT } from '../../lib/i18n/core';
 import { trackPortal } from '../analytics/portalAnalytics';
 import type { BillingDetails } from '../api/client';
 import { billingDetailsBody, billingDraftOf, billingSaveProblemOf, missingBillingFields, type BillingAddressDraft, type BillingAddressField, type BillingSaveProblem } from '../data/billingAddressForm';
+import { clearOverlay } from '../data/filters';
 import { billingDetailsKey, useBillingDetails, useSaveBillingDetails } from '../data/billingDetailsQueries';
 import { rulesOfCountry } from '../data/jurisdiction';
 import { useOnline } from '../data/useOnline';
-import { useMe } from '../session/me';
+import { useMe, usePersonWritable } from '../session/me';
 import { BillingAccountRow, BillingAddressFields } from './BillingAddressFields';
 import { Drawer } from './Drawer';
 import { QueryView } from './QueryView';
@@ -59,6 +61,9 @@ function Form({ profileId, details, save, onSaved }: { profileId: string; detail
   const me = useMe();
   const queryClient = useQueryClient();
   const showToast = useToast();
+  const mayAdd = usePersonWritable();
+  const navigate = useNavigate();
+  const addBusiness = () => void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...clearOverlay(prev), newProfile: true }) } as never);
   const [draft, setDraft] = useState<BillingAddressDraft>(() => billingDraftOf(details));
   const [missing, setMissing] = useState<ReadonlySet<BillingAddressField>>(new Set());
   const problem = save.error ? billingSaveProblemOf(save.error) : null;
@@ -106,6 +111,12 @@ function Form({ profileId, details, save, onSaved }: { profileId: string; detail
       {problem && problem !== 'conflict' && problem !== 'countryInvalid' && (
         <div className="hp-banner hp-banner-error" role="alert">
           <span>{t(PROBLEM_KEYS[problem])}</span>
+          {/* MUT-2743: this business stays with its documents; the other country is a business of its own. */}
+          {problem === 'countryLocked' && mayAdd && (
+            <Button type="button" variant="secondary" size="sm" onClick={addBusiness}>
+              {t('hosted.billingAddress.addBusiness')}
+            </Button>
+          )}
         </div>
       )}
       <BillingAddressFields id={FORM_ID} me={me} draft={draft} onChange={change} missing={missing} disabled={save.isPending} countryLocked={details.countryLocked} countryInvalid={problem === 'countryInvalid'} />

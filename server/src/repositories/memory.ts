@@ -30,7 +30,7 @@ import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import { memoryBusinessTeams } from './memory-business-teams.js';
 import type { BillingDetailsRecord } from '../billing-details/records.js';
 import { confirmedAtCreation } from '../billing-details/records.js';
-import { lockMemoryBillingCountry, memoryBillingDetails } from './memory-billing-details.js';
+import { lockMemoryBillingCountry, memoryBillingDetails, otherConfirmedCountry } from './memory-billing-details.js';
 import { emptyBusinessSetupRows, memoryBusinessSetup } from './memory-business-setup.js';
 import type { BusinessTeamRecord, BarmajiyatIdentityRecord, IdentityProof, BarmajiyatIdentityRepository, PendingIdentityLink } from './ports.js';
 import type { StatementScheduleReadRecord, ContactImportRepository } from './ports.js';
@@ -475,7 +475,8 @@ import { memberSyncRoleChangeAudit, membershipRoleOf, SYSTEM_ACTOR } from '../ma
 import { resolveClaim } from './idempotency-claim.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
 import { assertExpenseVatColumns } from '../expenses/vat.js';
-import { organizationRules } from '../jurisdictions/index.js';
+import { issuedUnderCore, organizationRules } from '../jurisdictions/index.js';
+import { ratesLeft } from '../issuing/credit-rates.js';
 import { assertAllocationNumberColumn } from '../jurisdictions/il/allocation-number.js';
 import { billPaymentCounterKey, billPaymentNumber, ledgerYear, paymentNumber, receivableCounterKey, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment, splitPlan } from '../bills/allocate.js';
@@ -3755,6 +3756,8 @@ export class MemoryLedgerStore implements LedgerStore {
     const docs = [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId);
     const replay = docs.find((d) => d.requestKey === input.requestKey);
     if (replay) return { kind: 'issued', document: cloneIssued(replay), created: false };
+    const confirmed = otherConfirmedCountry(this.billingDetailsRows, organizationId, input.jurisdiction);
+    if (confirmed) return { kind: 'country_changed', country: confirmed };
     const lastDate = docs.filter((d) => d.docType === input.docType).reduce<string | null>((max, d) => (max === null || d.documentDate > max ? d.documentDate : max), null);
     if (lastDate !== null && lastDate > input.documentDate) return { kind: 'date_before_last', lastDate };
     if (input.customerId && this.custs.get(input.customerId)?.organizationId !== organizationId) return { kind: 'customer_not_found' };
@@ -3823,8 +3826,10 @@ export class MemoryLedgerStore implements LedgerStore {
       if (linked) return this.issueLinked(input, at, entry!);
       const outstandingMinor = r.status === 'OPEN' ? outstanding(r) : 0n;
       if (input.docType === 'CREDIT_NOTE') {
-        const noted = docs.filter((c) => c.docType === 'CREDIT_NOTE' && c.originalId === original.id).reduce((sum, c) => sum + c.grossMinor, 0n);
-        const refusal = creditNoteRefusal({ original, owed: r, creditedByNotesMinor: noted, outstandingMinor }, input);
+        const notes = docs.filter((c) => c.docType === 'CREDIT_NOTE' && c.originalId === original.id);
+        const noted = notes.reduce((sum, c) => sum + c.grossMinor, 0n);
+        const rates = issuedUnderCore(original.jurisdictionPackVersion) ? ratesLeft(original, notes) : null;
+        const refusal = creditNoteRefusal({ original, owed: r, creditedByNotesMinor: noted, outstandingMinor, rates }, input);
         if (refusal) return refusal;
       } else if (input.composed.grossMinor > outstandingMinor) {
         return { kind: 'exceeds_outstanding', outstandingMinor };
@@ -5553,7 +5558,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly billingDetailsRows = new Map<string, BillingDetailsRecord>();
   readonly billingDetails = memoryBillingDetails(
     this.billingDetailsRows,
-    (organizationId) => [...this.issuedDocMap.values()].some((d) => d.organizationId === organizationId),
+    (organizationId) => [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId).at(-1)?.jurisdiction ?? null,
     (organizationId) => {
       const o = this.orgs.get(organizationId);
       return o != null && o.ownerUserId !== null && isBusinessProfile(o) && o.memberSyncAt === null;

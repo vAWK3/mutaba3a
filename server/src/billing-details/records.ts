@@ -24,7 +24,8 @@ export type SaveBillingDetailsResult =
   | { kind: 'saved'; record: BillingDetailsRecord }
   /** `record` is null when an If-Match was sent and nothing is saved yet. */
   | { kind: 'stale'; record: BillingDetailsRecord | null }
-  | { kind: 'country_locked'; record: BillingDetailsRecord };
+  /** `record` is null when nothing was saved yet: documents went out under another country first (MUT-2743). */
+  | { kind: 'country_locked'; record: BillingDetailsRecord | null };
 
 export interface BillingDetailsRepository {
   /** MUT-2420: the server's BILLING_DETAILS_DUE, its last day at 00:00 UTC; null = no deadline. A value, not a call. */
@@ -34,7 +35,7 @@ export interface BillingDetailsRepository {
   owing(organizationIds: readonly string[]): Promise<string[]>;
   /**
    * Saves and confirms. `expectedVersion` 0 creates. The country of confirmed details can't change once the business has
-   * an issued document; `issuing.issue` stamps the lock in its own transaction.
+   * an issued document, and a first confirmation names the country of its documents (MUT-2743); `issuing.issue` stamps the lock in its own transaction.
    */
   save(input: { organizationId: string; details: BillingDetailsInput; expectedVersion: number; userId: string; at: Date }): Promise<SaveBillingDetailsResult>;
 }
@@ -42,9 +43,10 @@ export interface BillingDetailsRepository {
 /** MUT-2420: a new business's row, confirmed as it is made (`organizations.createOwned`). */
 export const confirmedAtCreation = (organizationId: string, details: BillingDetailsInput, userId: string, at: Date): BillingDetailsRecord => ({ ...details, organizationId, confirmedAt: at, confirmedByUserId: userId, countryLockedAt: null, version: 1, createdAt: at, updatedAt: at });
 
-/** One rule for both stores: what a save becomes, given the row as locked and whether a document was issued. */
-export function planBillingSave(current: BillingDetailsRecord | null, details: BillingDetailsInput, expectedVersion: number, hasIssued: boolean, at: Date): { kind: 'write'; countryLockedAt: Date | null } | Exclude<SaveBillingDetailsResult, { kind: 'saved' }> {
+/** One rule for both stores: what a save becomes, given the row as locked and the country of the last document issued (null: none). */
+export function planBillingSave(current: BillingDetailsRecord | null, details: BillingDetailsInput, expectedVersion: number, issuedCountry: string | null, at: Date): { kind: 'write'; countryLockedAt: Date | null } | Exclude<SaveBillingDetailsResult, { kind: 'saved' }> {
   if ((current?.version ?? 0) !== expectedVersion) return { kind: 'stale', record: current };
-  if (current?.confirmedAt && current.country !== details.country && (current.countryLockedAt || hasIssued)) return { kind: 'country_locked', record: current };
-  return { kind: 'write', countryLockedAt: current?.countryLockedAt ?? (hasIssued ? at : null) };
+  const lockedTo = current?.confirmedAt ? (current.countryLockedAt || issuedCountry !== null ? current.country : null) : issuedCountry;
+  if (lockedTo !== null && lockedTo !== details.country) return { kind: 'country_locked', record: current };
+  return { kind: 'write', countryLockedAt: current?.countryLockedAt ?? (issuedCountry !== null ? at : null) };
 }

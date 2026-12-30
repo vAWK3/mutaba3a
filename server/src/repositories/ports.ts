@@ -9834,7 +9834,14 @@ export type IssueResult =
    */
   | { kind: 'original_paid'; outstandingMinor: bigint; paidMinor?: bigint }
   /** MUT-643 (D1, AC2): the credit notes on one original may not add up to more than its gross. */
-  | { kind: 'credit_exceeds_original'; maximumMinor: bigint }
+  | {
+      kind: 'credit_exceeds_original';
+      maximumMinor: bigint;
+      /** MUT-2743: the limit is what is left at this rate (a document with the business's own rates). */
+      rateBasisPoints?: number;
+    }
+  /** MUT-2743: the owner confirmed another country since the document was composed; nothing written, no number taken. */
+  | { kind: 'country_changed'; country: string }
   /** MUT-643 (D4): the payments paying the original changed while the credit note was being issued; nothing written. */
   | { kind: 'original_changed' }
   /** 400 against a 305: more than it still owes. */

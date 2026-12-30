@@ -16,10 +16,9 @@ export function describeLedgerStoreBillingDetailsContract(name: string, makeStor
     const org = async (label: string) => (await store.organizations.create({ name: label, slug: `${label}-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' })).id;
     const [a, b] = [await org('a'), await org('b')];
     const save = (organizationId: string, details: BillingDetailsInput, expectedVersion: number, s: number) => store.billingDetails.save({ organizationId, details, expectedVersion, userId: USER, at: at(s) });
-    const issue = async (organizationId: string, s: number) => {
+    const issue = async (organizationId: string, s: number, jurisdiction = 'IL') => {
       const customer = await store.customers.create({ organizationId, name: 'Acme', email: null, phone: null, notes: null, vatTreatment: 'STANDARD_RATED' }, at(s));
-      const result = await store.issuing.issue(document(organizationId, customer.id), at(s));
-      expect(result.kind).toBe('issued');
+      return store.issuing.issue({ ...document(organizationId, customer.id), jurisdiction }, at(s));
     };
     return { store, a, b, save, issue };
   }
@@ -77,20 +76,40 @@ export function describeLedgerStoreBillingDetailsContract(name: string, makeStor
       const { store, a, b, save, issue } = await world();
       await save(a, UK, 0, 1);
       await save(b, UK, 0, 1);
-      await issue(a, 2);
-      await issue(a, 3);
+      expect((await issue(a, 2, 'GB')).kind).toBe('issued');
+      expect((await issue(a, 3, 'GB')).kind).toBe('issued');
       expect(await store.billingDetails.get(a)).toMatchObject({ countryLockedAt: at(2), version: 1 });
       expect(await store.billingDetails.get(b)).toMatchObject({ countryLockedAt: null });
       expect(await save(a, { ...UK, country: 'IL' }, 1, 4)).toMatchObject({ kind: 'country_locked', record: { country: 'GB' } });
       expect(await save(a, { ...UK, city: 'York' }, 1, 5)).toMatchObject({ kind: 'saved', record: { city: 'York', country: 'GB', countryLockedAt: at(2), version: 2 } });
     });
 
-    it('a business that already issued confirms its country once, then it is locked', async () => {
+    it('MUT-2743: a business that already issued confirms the country of its documents, no other, and it is locked', async () => {
       const { store, a, save, issue } = await world();
-      await issue(a, 1);
+      expect((await issue(a, 1)).kind).toBe('issued');
+      expect(await store.billingDetails.get(a)).toBeNull();
+      expect(await save(a, UK, 0, 2)).toEqual({ kind: 'country_locked', record: null });
       expect(await store.billingDetails.get(a)).toBeNull();
       expect(await save(a, { ...UK, country: 'IL' }, 0, 2)).toMatchObject({ kind: 'saved', record: { country: 'IL', countryLockedAt: at(2) } });
       expect(await save(a, UK, 1, 3)).toMatchObject({ kind: 'country_locked' });
+    });
+
+    it('MUT-2743: a document composed for another country than the one confirmed meanwhile is refused, no number taken', async () => {
+      const { store, a, save, issue } = await world();
+      await save(a, UK, 0, 1);
+      expect(await issue(a, 2)).toEqual({ kind: 'country_changed', country: 'GB' });
+      expect(await store.billingDetails.get(a)).toMatchObject({ countryLockedAt: null });
+      const done = await issue(a, 3, 'GB');
+      expect(done).toMatchObject({ kind: 'issued', document: { number: 1, jurisdiction: 'GB' } });
+    });
+
+    it('MUT-2743: confirming a country while a document goes out never leaves the two apart', async () => {
+      for (let round = 0; round < 5; round += 1) {
+        const { store, a, save, issue } = await world();
+        const [saved, issued] = await Promise.all([save(a, UK, 0, 1), issue(a, 1)]);
+        expect([saved.kind, issued.kind]).toSatisfy((kinds: string[]) => ['saved,country_changed', 'country_locked,issued'].includes(kinds.join()));
+        expect((await store.billingDetails.get(a))?.country ?? 'IL').toBe(issued.kind === 'issued' ? 'IL' : 'GB');
+      }
     });
   });
 }

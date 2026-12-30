@@ -26,6 +26,12 @@ export async function rulesOf(store: RulesStore, organizationId: string): Promis
   return rulesFrom((await store.issuing.rulesFactsOf([organizationId])).get(organizationId));
 }
 
+/** MUT-2743: the owner's confirmed billing country, null while none is confirmed. */
+export async function confirmedCountryOf(store: RulesStore, organizationId: string): Promise<string | null> {
+  const facts = (await store.issuing.rulesFactsOf([organizationId])).get(organizationId);
+  return facts?.confirmed ? facts.country : null;
+}
+
 export function rulesFrom(facts: OrganizationRulesFacts | undefined): JurisdictionPack {
   const known = facts ?? GONE;
   return organizationRules(known.country, known);

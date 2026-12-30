@@ -65,6 +65,9 @@ describe('confirming (wireframe 4)', () => {
     await user.click(await dialog.findByRole('button', { name: 'Confirm' }));
     expect(await dialog.findByText("The country can't be changed after the first document.")).toBeInTheDocument();
     expect(dialog.getByLabelText(/City/)).toHaveValue('London');
+    // MUT-2743: the way on is a business of its own for that country.
+    await user.click(dialog.getByRole('button', { name: 'Add a business' }));
+    expect(await screen.findByRole('radio', { name: /^Business/ })).toBeInTheDocument();
   });
 });
 

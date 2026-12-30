@@ -66,6 +66,15 @@ export const lineRateText = (line: TaxedLine): string | undefined => line.taxRat
 /** A document line's rate, carried into a form that starts from it. The form ignores it where the country sets the rate. */
 export const carriedRate = (basisPoints: number | undefined): Pick<TaxedLine, 'taxRate'> => (basisPoints === undefined ? {} : { taxRate: rateText(basisPoints) });
 
+/**
+ * MUT-2743: the rate a credit note's one line starts at, for part of a document. With several rates on the document only
+ * the person knows which one is given back: empty, so the form asks.
+ */
+export function creditRateOf(lines: readonly { vatRateBasisPoints: number }[]): Pick<TaxedLine, 'taxRate'> {
+  const rates = new Set(lines.map((l) => l.vatRateBasisPoints));
+  return rates.size > 1 ? { taxRate: '' } : carriedRate(lines[0]?.vatRateBasisPoints);
+}
+
 /** What a line sends: "exempt" where the country sets the rate, else its own rate (none while the business charges no tax). */
 export function lineTaxOf(line: TaxedLine, ownRules: boolean, ratesOnLines: boolean): { vatExempt?: true; taxRateBasisPoints?: number } {
   if (!ownRules) return line.vatExempt ? { vatExempt: true } : {};

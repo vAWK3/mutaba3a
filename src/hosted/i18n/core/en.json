@@ -9,12 +9,14 @@
       "taxInvoiceIssued": "Invoice {number} issued"
     },
     "vendorPage": {
-      "taxId": "Tax number"
+      "taxId": "Tax number",
+      "noTaxId": "No tax number"
     },
     "client": {
       "business": {
         "taxId": "Tax number",
-        "idOrVat": "Tax number"
+        "idOrVat": "Tax number",
+        "noTaxId": "No tax number"
       },
       "documents": {
         "choices": {
@@ -63,12 +65,17 @@
         "writtenoff": "Written off with an invoice"
       },
       "cause": {
-        "R14": "Invoice {number}"
+        "R14": "Invoice {number}",
+        "R7vat": "Tax on receipt only"
+      },
+      "act": {
+        "R7vat": "Add tax"
       }
     },
     "receipts": {
       "kind": {
-        "TAX_INVOICE": "Invoice"
+        "TAX_INVOICE": "Invoice",
+        "TAX_INVOICE_RECEIPT": "Invoice/receipt"
       },
       "review": {
         "vatRead": "The document shows tax of {amount}"
@@ -121,6 +128,9 @@
           "TAX_INVOICE_FIRST": "An invoice when an amount is owed, then a receipt for each payment.",
           "ON_PAYMENT": "A receipt for each payment."
         }
+      },
+      "fx": {
+        "rateOfOriginal": "Rate of invoice {number} · {rate} · {date}"
       }
     },
     "documentsDue": {
@@ -151,7 +161,8 @@
         "vat": "Tax"
       },
       "docType": {
-        "TAX_INVOICE": "Invoice"
+        "TAX_INVOICE": "Invoice",
+        "INVOICE_RECEIPT": "Invoice/receipt"
       },
       "daily": {
         "rate": "Tax {rate}%"
@@ -170,6 +181,28 @@
     "review": {
       "kind": {
         "TAX_INVOICE": "Invoice"
+      }
+    },
+    "transfer": {
+      "import": {
+        "field": {
+          "taxId": "Tax number"
+        }
+      }
+    },
+    "home": {
+      "noTaxId": {
+        "title": "Clients without a tax number",
+        "seeAll": "Show clients without a tax number",
+        "count": {
+          "one": "{count} client without a tax number",
+          "other": "{count} clients without a tax number"
+        }
+      }
+    },
+    "expenseDocuments": {
+      "columns": {
+        "deductibleVat": "Deductible tax"
       }
     }
   }
