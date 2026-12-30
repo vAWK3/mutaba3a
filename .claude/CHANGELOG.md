@@ -1,3 +1,8 @@
+## 2026-12-30 - Stripe's product for the paid plan is called Pro (MUT-2631)
+- Why: the app says Pro / «احترافي», and Stripe's payment page would still have said Solo.
+- Changed: `PLAN_SPEC` names it "MTB3A Pro · متابعة احترافي"; the plan code, keys, metadata and amounts stay `solo`. `billing:plans` lists a plan's product under another name as a rename (Business and Firm too) and does it with `--apply`.
+- Files: server/src/scripts/stripe-plans.ts, its test, docs/operations/before-release.md.
+
 ## 2026-12-30 - Document requests in the phone app: what the review asked for (MUT-1851)
 - Why: this phone version reaches the stores before the switch-on, so it has to be right first.
 - Changed: `signerIsYou` on a request; `?latest=true` reads Makhzan now; a send left behind by a dead process frees its key after 5 minutes, that operation only; `document_requests` in `/v1/me`; the portal's bell, dot and Waiting for you leave requests out until MUT-2690. ADR-801 d14. API 1.660.0-mut1851. No migration. Still off.
