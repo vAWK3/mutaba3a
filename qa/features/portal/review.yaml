@@ -103,20 +103,6 @@ features:
     expect:
       - The row's chip reads Credit note and its action is Open; there is no Confirm and no bulk-select box
       - With Receipt picked the row offers Confirm; with Credit note picked it is gone again
-  - id: credit-note-not-proof
-    title: A credit note attached to an expense never clears its Needs receipt (MUT-1799)
-    tier: secondary
-    tickets: [MUT-1799]
-    manual: true
-    paths:
-      - server/src/repositories/prisma.ts
-      - server/src/repositories/memory.ts
-      - server/src/books-check/subjects.ts
-    steps:
-      - File a credit note on an expense that is in Needs receipt
-      - Open Needs receipt
-    expect:
-      - The expense is still in Needs receipt (proved by server tests routes-credit-note.test.ts; recorded by hand in the release pass)
   - id: suggestion-method
     title: The statement's method sits as one line under Paid with on a To review item, with its fix (MUT-2117)
     tier: secondary

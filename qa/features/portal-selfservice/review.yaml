@@ -1,0 +1,17 @@
+app: portal-selfservice
+area: review
+title: "Needs receipt and the documents that prove payment, on the live API"
+tier: secondary
+features:
+  - id: credit-note-not-proof
+    title: A credit note attached to an expense never clears its Needs receipt (MUT-1799)
+    tier: secondary
+    tickets: [MUT-1799]
+    paths:
+      - server/src/repositories/prisma.ts
+      - server/src/books-check/subjects.ts
+    steps:
+      - File a credit note on an expense that is in Needs receipt
+      - Open Needs receipt
+    expect:
+      - The expense is still in Needs receipt 

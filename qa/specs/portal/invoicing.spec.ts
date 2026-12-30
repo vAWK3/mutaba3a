@@ -1932,3 +1932,196 @@ test('A company: the done rows carry the company number in full and the letterhe
     await expect(page.getByTestId('letterhead')).toContainText('516123452');
   });
 });
+
+/** MUT-1582 (DOCUMENT_SEND) and MUT-1591 (DOCUMENT_ACTIONS): tried for the release, 30 Dec. The server's consent and send routes are answered here. */
+const readyWorld = () => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, customerSummaries: [customerSummary(C1, { currency: 'ILS', outstanding: '0.00', overdue: '0.00', lastPaymentOn: null, status: 'UP_TO_DATE', matters: [] })], today: '2026-12-11', invoicing: 'ready', documentFeatures: { send: true, actions: true }, registry: [{ taxId: '516123452', kind: 'company', name: 'Nour Studio Ltd', nameEn: 'Nour Studio Ltd', status: 'Active', active: true, address: '12 Hermon St, Nazareth' }] });
+type FakeState = { issuer: { offerSendAfterIssue?: boolean } | null; docs: Array<Record<string, unknown>> };
+const stateOf = (api: FakeApi) => (api as unknown as { issuing: Map<string, FakeState> }).issuing.get(OFFICE_A);
+const EMAIL = 'accounts@client1.example';
+
+/** The client has an email and has agreed to digital documents; /v1/me carries the profile's saved send setting; a send marks the document. */
+async function sendWorld() {
+  const api = readyWorld();
+  const sends: Array<Record<string, unknown>> = [];
+  api.stub('**/v1/me', (route) => {
+    const me = api.me();
+    return route.fulfill({ json: { ...me, profiles: me.profiles.map((p) => ({ ...p, offerSendAfterIssue: stateOf(api)?.issuer?.offerSendAfterIssue === true })) } });
+  });
+  api.stub(`**/v1/customers/${C1}`, (route) => route.fulfill({ json: { ...customer(0), email: EMAIL, version: 1, lastCurrency: null } }));
+  api.stub('**/v1/issuing/document-consents*', (route) => route.fulfill({ json: { contacts: [{ current: { state: 'GIVEN' } }] } }));
+  api.stub('**/v1/issued-documents/*/send', (route) => {
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    sends.push(body);
+    const id = new URL(route.request().url()).pathname.split('/').at(-2)!;
+    const doc = stateOf(api)!.docs.find((d) => d.id === id)!;
+    doc.delivery = { state: 'SENT', at: '2026-12-11T09:00:00.000Z', channel: 'EMAIL', to: EMAIL, emailState: null, sendCount: 1 };
+    return route.fulfill({ json: { copyIndex: 1, channel: 'EMAIL', to: EMAIL } });
+  });
+  return { api, sends };
+}
+
+async function setOfferToSend(page: Page, api: FakeApi) {
+  await api.open(page, setupPath);
+  await page.getByTestId('letterhead').getByRole('button', { name: /^Step 3:/ }).click();
+  await page.getByRole('radiogroup', { name: /email.*after issuing/i }).getByRole('radio', { name: /^Yes/ }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect.poll(() => stateOf(api)?.issuer?.offerSendAfterIssue).toBe(true);
+}
+
+async function issueTaxInvoice(page: Page, api: FakeApi, amount: string) {
+  await api.open(page, `/p/${OFFICE_A}/owed?view=documents`);
+  await page.getByTestId('issue-open').first().click();
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+  await drawer.getByRole('radio', { name: 'Tax invoice', exact: true }).click();
+  await drawer.getByRole('combobox', { name: 'Client' }).fill('Client 1');
+  await drawer.getByRole('option', { name: /Client 1/ }).first().click();
+  await drawer.getByLabel('Description').fill('Design day');
+  await drawer.getByLabel('Price', { exact: true }).fill(amount);
+  await drawer.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
+  await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice');
+}
+
+/** The issued page's main button is Send; Record payment sits in its Actions menu. */
+async function chooseRecordPayment(page: Page) {
+  await page.getByRole('button', { name: 'Actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Record payment' }).or(page.getByRole('button', { name: 'Record payment' })).first().click();
+}
+
+test('Add a Business customer with a company number, contact name and email; its card shows the business name and the contact', { tag: '@portal.invoicing.customer-business-form' }, async ({ page, step }) => {
+  const api = readyWorld();
+  const form = page.getByRole('dialog');
+  await step('Open Add a client, choose Business, type a company number the registry knows, a contact name and an email', async () => {
+    await api.open(page, `/p/${OFFICE_A}/clients`);
+    await page.getByRole('button', { name: /^Add client/ }).first().click();
+    await form.getByRole('radio', { name: 'Business' }).click();
+    await form.getByLabel('VAT file or company number').fill('516123452');
+    await expect(form.getByLabel('Business name')).toHaveValue('Nour Studio Ltd');
+    await expect(form.getByLabel('Address')).toHaveValue('12 Hermon St, Nazareth');
+    await form.getByLabel('Contact name').fill('Dana Levi');
+    await form.getByLabel('Email').fill('dana@nour.example');
+  });
+  await step('Switch to Person and back to Business: what was typed stays; Add', async () => {
+    await form.getByRole('radio', { name: 'Person' }).click();
+    await form.getByRole('radio', { name: 'Business' }).click();
+    await expect(form.getByLabel('Contact name')).toHaveValue('Dana Levi');
+    await expect(form.getByLabel('Email')).toHaveValue('dana@nour.example');
+    await form.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect.poll(() => api.last('POST', /^\/v1\/customers$/)?.body).toMatchObject({ kind: 'BUSINESS', contactName: 'Dana Levi', taxId: '516123452', email: 'dana@nour.example' });
+  });
+  await step('Open the client’s page: the head reads Contact: and the name; Details shows the business name and the contact', async () => {
+    await api.open(page, `/p/${OFFICE_A}/clients`);
+    await page.getByRole('link', { name: /Nour Studio Ltd/ }).first().click();
+    await expect(page.getByText(/Contact: .{0,2}Dana Levi/).first()).toBeVisible();
+    await page.getByRole('tab', { name: 'Details' }).or(page.getByRole('link', { name: 'Details' })).first().click();
+    await expect(page.getByTestId('client-business-name')).toHaveText('Nour Studio Ltd');
+    await expect(page.getByTestId('client-contact')).toHaveText('Dana Levi');
+  });
+});
+
+test('A number with a wrong check digit reads as not valid and Save stays off', { tag: '@portal.invoicing.customer-number-invalid' }, async ({ page, step }) => {
+  const api = readyWorld();
+  // The live server checks the digit and answers 422 TAX_ID_INVALID (server/src/routes/customers.ts); the fake registry only knows "not found".
+  api.stub('**/v1/business-lookup?number=516123453*', (route) => route.fulfill({ status: 422, json: { error: { code: 'VALIDATION_FAILED', message: 'Not a valid number', details: { reason: 'TAX_ID_INVALID' } } } }));
+  await step('Open a client’s Details, Edit, and type a 9-digit number with a wrong check digit', async () => {
+    await api.open(page, `/p/${OFFICE_A}/clients/${C1}?tab=details`);
+    await page.locator('.hp-business').getByRole('button').first().click();
+    await page.locator('.hp-business').getByRole('radio', { name: 'Business' }).click();
+    await page.locator('.hp-business').getByLabel('VAT file or company number').fill('516123453');
+  });
+  await step('The field says the number is not valid and Save is disabled', async () => {
+    await expect(page.locator('.hp-business').getByText('This number is not valid. Check the digits.')).toBeVisible();
+    await expect(page.locator('.hp-business').getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(api.calls('PATCH', /^\/v1\/customers\//)).toHaveLength(0);
+  });
+});
+
+test('Record payment from the issued document opens the drawer prefilled and the status line updates', { tag: '@portal.invoicing.issued-record-payment' }, async ({ page, step }) => {
+  const api = readyWorld();
+  const settle = page.getByRole('dialog', { name: /Record payment/ });
+  await step('Issue a tax invoice of 1,000 and, on its page, choose Record payment: the amount holds what is owed', async () => {
+    await issueTaxInvoice(page, api, '1000');
+    await chooseRecordPayment(page);
+    await expect(settle.getByRole('textbox', { name: /^Amount/ })).toHaveValue(/^1,?180(\.00)?$/);
+  });
+  await step('Record part of it: the drawer closes and the status reads Partly paid', async () => {
+    await settle.getByRole('textbox', { name: /^Amount/ }).fill('500');
+    await settle.getByRole('button', { name: 'Record payment' }).click();
+    await expect(settle).toHaveCount(0);
+    await expect(page.locator('article')).toContainText('Partly');
+  });
+  await step('Record the rest: the status reads Collected and a toast names the receipt document', async () => {
+    await chooseRecordPayment(page);
+    await expect(settle.getByRole('textbox', { name: /^Amount/ })).toHaveValue(/^680(\.00)?$/);
+    await settle.getByRole('button', { name: 'Record payment' }).click();
+    await expect(settle).toHaveCount(0);
+    await expect(page.getByTestId('toast-live')).toContainText(/Payment recorded.*Document .*2.* issued/);
+    await expect(page.locator('article').getByRole('status').filter({ hasText: 'Collected' })).toBeVisible();
+  });
+  await step('Issue a payment request, record its payment from its page: an invoice-receipt that refers to it is issued', async () => {
+    await api.open(page, `/p/${OFFICE_A}/owed?view=documents`);
+    await page.getByTestId('issue-open').first().click();
+    const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+    await drawer.getByRole('combobox', { name: 'Client' }).fill('Client 1');
+    await drawer.getByRole('option', { name: /Client 1/ }).first().click();
+    await drawer.getByRole('radio', { name: 'Transaction invoice' }).click();
+    await drawer.getByLabel('Description').fill('Second design day');
+    await drawer.getByLabel('Price', { exact: true }).fill('300');
+    await drawer.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
+    await expect(page.getByTestId('issued-doc-title')).toContainText('Transaction invoice PR-');
+    await chooseRecordPayment(page);
+    await settle.getByRole('button', { name: 'Record payment' }).click();
+    await expect(settle).toHaveCount(0);
+    await expect(page.getByTestId('toast-live')).toContainText(/Payment recorded.*issued/);
+    await expect.poll(() => stateOf(api)?.docs.filter((d) => d.docType === 'TAX_INVOICE_RECEIPT').length).toBe(1);
+  });
+});
+
+test('With Offer to email after issuing off, issuing leaves the issued page with its main Send and no drawer', { tag: '@portal.invoicing.send-after-issue-off' }, async ({ page, step }) => {
+  const { api, sends } = await sendWorld();
+  await step('With the setting off, issue a tax invoice for a customer with an email', async () => {
+    await issueTaxInvoice(page, api, '1000');
+  });
+  await step('The issued page shows the issued moment and the main button Send; no drawer opens', async () => {
+    await expect(page.getByTestId('issued-moment')).toBeVisible();
+    await expect(page.getByTestId('issued-main-action')).toHaveText('Send');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(sends).toHaveLength(0);
+  });
+});
+
+test('With the setting on, issuing opens the Send drawer by itself; Send reads Sent with the address and time', { tag: '@portal.invoicing.send-after-issue-email' }, async ({ page, step }) => {
+  const { api, sends } = await sendWorld();
+  const drawer = page.getByRole('dialog').filter({ hasText: EMAIL });
+  await step('Turn Offer to email after issuing on under Invoicing', async () => {
+    await setOfferToSend(page, api);
+  });
+  await step('Issue a tax invoice: the Send drawer opens by itself with the customer’s email', async () => {
+    await issueTaxInvoice(page, api, '1000');
+    await expect(drawer).toBeVisible();
+  });
+  await step('Click Send: the drawer closes and the status line reads Sent with the address and the time', async () => {
+    await drawer.getByRole('button', { name: /^Send/ }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('issued-delivery')).toContainText('Sent');
+    await expect(page.getByTestId('issued-delivery')).toContainText(EMAIL);
+    expect(sends).toHaveLength(1);
+  });
+});
+
+test('Closing the auto-opened drawer sends nothing, keeps the main Send, and a reload does not reopen it', { tag: '@portal.invoicing.send-after-issue-close' }, async ({ page, step }) => {
+  const { api, sends } = await sendWorld();
+  const drawer = page.getByRole('dialog').filter({ hasText: EMAIL });
+  await step('With the setting on, issue a document and close the drawer', async () => {
+    await setOfferToSend(page, api);
+    await issueTaxInvoice(page, api, '1000');
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+  await step('Reload: nothing was sent, the main button is Send and the drawer does not open again', async () => {
+    await page.reload();
+    await expect(page.getByTestId('issued-main-action')).toHaveText('Send');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(sends).toHaveLength(0);
+  });
+});

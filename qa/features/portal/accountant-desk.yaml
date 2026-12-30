@@ -266,21 +266,6 @@ features:
       - Save sends PUT /v1/clients/{id}/tax-identity with If-Match
       - The owner's Business details marks the changed fields "Changed by your accountant"
       - A stale version asks to reload
-  - id: client-changed-by-client
-    title: A registration value the client changed shows a dot on the desk and is cleared once the accountant opens the client (MUT-1412)
-    tier: secondary
-    tickets: [MUT-1412]
-    manual: true
-    paths:
-      - src/hosted/pages/client-books/ClientBooksPage.tsx
-      - src/hosted/pages/client-books/ClientDrawer.tsx
-    steps:
-      - As the owner, change the withholding file number
-      - As the accountant, open the desk, then the client's drawer, then the desk again
-    expect:
-      - The withholding cell carries a dot labelled "Changed by client"
-      - The drawer shows the same label beside the field
-      - The next time the desk loads the dot is gone
   - id: client-number-propose
     title: An empty client number offers the next free one and saves it; a number another client holds names that client (MUT-1412)
     tier: secondary
@@ -334,7 +319,6 @@ features:
     title: The identity desk shows No., Client, Type, ID / Company no., Withholding file and Phone only (MUT-1631)
     tier: secondary
     tickets: [MUT-1631]
-    manual: true
     paths:
       - src/hosted/pages/client-books/ClientBooksPage.tsx
     steps:

@@ -621,8 +621,6 @@ features:
     title: Record payment from the issued document opens the money pages' drawer, prefilled, and the status line updates (MUT-1591, epic MUT-1584)
     tier: secondary
     tickets: [MUT-1591]
-    # Behind the DOCUMENT_ACTIONS switch. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
-    manual: true
     paths:
       - src/hosted/components/RecordPaymentDrawer.tsx
     steps:
@@ -630,8 +628,8 @@ features:
       - Record a partial amount, then the rest
       - Open an unpaid payment request and record its payment
     expect:
-      - The drawer opens with what is owed in the amount; saving closes it and the status line reads Partly paid, then Paid
-      - A toast names the receipt with Show, which opens it
+      - The drawer opens with what is owed in the amount; saving closes it and the status line reads Partly paid, then Collected
+      - A toast names the receipt document with Show, which opens it
       - The payment request gets the invoice-receipt that refers to it
   - id: document-send-email
     title: Send an issued document to the customer's email in one action; the document shows it sent and then delivered (MUT-1411, MUT-1435)
@@ -861,8 +859,6 @@ features:
     title: "Add a Business customer with a company number, contact name and email; its card shows the business name and the contact (MUT-1582)"
     tier: secondary
     tickets: [MUT-1582]
-    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
-    manual: true
     paths:
       - src/hosted/components/CustomerForm.tsx
       - src/hosted/components/AddClientDrawer.tsx
@@ -878,8 +874,6 @@ features:
     title: "A number with a wrong check digit reads as not valid and Save stays off (MUT-1582)"
     tier: secondary
     tickets: [MUT-1582]
-    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
-    manual: true
     paths:
       - src/hosted/components/CustomerForm.tsx
     steps:
@@ -890,8 +884,6 @@ features:
     title: "With Offer to email after issuing off, issuing leaves the issued page with its main Send and no drawer (MUT-1582)"
     tier: secondary
     tickets: [MUT-1582]
-    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
-    manual: true
     paths:
       - src/hosted/pages/views/IssuedDocuments.tsx
     steps:
@@ -902,8 +894,6 @@ features:
     title: "With the setting on, issuing opens the Send drawer by itself; Send tints the status line Sent (MUT-1582)"
     tier: secondary
     tickets: [MUT-1582]
-    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
-    manual: true
     paths:
       - src/hosted/pages/views/IssuedDocuments.tsx
       - src/hosted/components/SendDocumentDrawer.tsx
@@ -954,8 +944,6 @@ features:
     title: "Closing the auto-opened drawer sends nothing, keeps the main Send, and a reload does not reopen it (MUT-1582)"
     tier: secondary
     tickets: [MUT-1582]
-    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
-    manual: true
     paths:
       - src/hosted/pages/views/IssuedDocuments.tsx
     steps:

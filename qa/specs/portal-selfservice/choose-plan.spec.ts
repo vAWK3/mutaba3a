@@ -13,6 +13,8 @@ import { stubTurnstile } from '../../support/turnstile';
 
 const PASSWORD = 'a long enough passphrase';
 const CHOOSE = '/choose-plan?plan=solo&period=year';
+/** ADR-811: payments are closed in production; the run says so with QA_PAYMENTS_OPEN=false, and then nothing about plans is stubbed. */
+const CLOSED = process.env.QA_PAYMENTS_OPEN === 'false';
 
 const PLAN_ROWS = (['solo'] as const).map((plan) => {
   const { limits, prices, launch } = plansBody('priced').plans.find((p) => p.plan === plan)!;
@@ -35,6 +37,14 @@ async function serveCatalog(page: Page) {
 }
 
 async function expectSubscribeOnProYearly(page: Page) {
+  if (CLOSED) {
+    // What production shows this release: Billing opens on the free plan; nothing to subscribe to and no price.
+    const billing = page.getByRole('dialog', { name: 'Billing' });
+    await expect(billing.getByRole('heading', { name: "You're on Starter, free" })).toBeVisible();
+    await expect(billing.getByRole('button', { name: /Subscribe|Upgrade|Continue/ })).toHaveCount(0);
+    await expect(billing.getByText(/[₪$]\s?\d/)).toHaveCount(0);
+    return;
+  }
   const subscribe = page.getByRole('dialog', { name: 'Subscribe' });
   await expect(subscribe).toBeVisible();
   await expect(subscribe.getByRole('radio', { name: /^Pro/ })).toBeChecked();
@@ -46,7 +56,7 @@ async function expectSubscribeOnProYearly(page: Page) {
 test.beforeEach(async ({ page }) => {
   await stubTurnstile(page, 'pass');
   await chooseLanguage(page, 'en');
-  await serveCatalog(page);
+  if (!CLOSED) await serveCatalog(page);
 });
 
 test('Choosing Pro, Yearly signed out opens /signup with them picked and ends setup in Subscribe', { tag: '@portal-selfservice.choose-plan.signup' }, async ({ page, step }) => {
@@ -54,16 +64,18 @@ test('Choosing Pro, Yearly signed out opens /signup with them picked and ends se
   await step('Open /choose-plan?plan=solo&period=year signed out: /signup opens with Pro and Yearly picked', async () => {
     await page.goto(CHOOSE);
     await expect(page).toHaveURL(/\/signup/);
-    await expect(page.getByRole('radio', { name: /^Pro/ })).toBeChecked();
-    await expect(page.getByRole('radio', { name: /^Yearly/ })).toBeChecked();
-    await expect(page.getByRole('button', { name: 'Continue with Pro' })).toBeVisible();
+    if (!CLOSED) {
+      await expect(page.getByRole('radio', { name: /^Pro/ })).toBeChecked();
+      await expect(page.getByRole('radio', { name: /^Yearly/ })).toBeChecked();
+    }
+    await expect(page.getByRole('button', { name: /^(Continue|Next)/ })).toBeVisible();
     await attachScreenshot(page, 'choose-plan-signup');
   });
   await step('Type a new business address and press Continue with Pro: "Check your email"', async () => {
     await page.getByLabel('Email', { exact: true }).fill(email);
     // MUT-2319 (ADR-724): the terms are accepted here, on /signup, and ride the link to setup.
     await page.getByRole('checkbox', { name: /Terms of service/ }).check();
-    await page.getByRole('button', { name: 'Continue with Pro' }).click();
+    await page.getByRole('button', { name: /^(Continue with Pro|Next)$/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
   });
   await step('Open the mail’s link, choose For a business, set a password (no terms box again); Not now on the passkey step, No thanks on the marketing ask', async () => {
@@ -85,7 +97,11 @@ test('Choosing Pro, Yearly signed out opens /signup with them picked and ends se
     await page.getByRole('button', { name: 'Later' }).click();
     // MUT-2139: Your categories (and the AI-reading ask) come before the path ends.
     await passSetupAiStep(page, 'en');
-    await expectSubscribeOnProYearly(page);
+    if (CLOSED) {
+      // With payments closed /signup has no plan picker, so no choice is carried: setup ends on Home and no billing opens.
+      await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    } else await expectSubscribeOnProYearly(page);
     await attachScreenshot(page, 'choose-plan-subscribe');
   });
 });

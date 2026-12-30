@@ -16,6 +16,7 @@ paths:
   - server/src/billing-details/**
   - server/src/routes/billing-details.ts
 features:
+  # For the CORE_INVOICING switch, not for this release (production has it off).
   - id: uk-invoice
     title: A business in the United Kingdom issues an invoice with its own 20% tax, beside an Israeli one on the same billing account
     tier: core
@@ -51,6 +52,7 @@ features:
       - Issue the tax invoice
     expect:
       - A tax invoice at 18% VAT, with no rate field
+  # For the CORE_INVOICING switch, not for this release (production has it off).
   - id: israel-not-confirmed
     title: An Israeli business that never confirmed its billing details still issues a tax invoice, a receipt and a credit note
     tier: core

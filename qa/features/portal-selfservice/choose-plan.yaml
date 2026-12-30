@@ -14,7 +14,7 @@ paths:
 tickets: [MUT-365]
 features:
   - id: signup
-    title: 'Choose Pro, Yearly signed out: /signup opens with them picked; after signing up, the mail link and setup, Billing › Subscribe is open on Pro, yearly'
+    title: 'Payments closed: Choose a plan signed out still signs the person up; after setup Home opens with no billing drawer'
     paths:
       - src/hosted/pages/auth/SignupPage.tsx
       - src/hosted/pages/auth/SetupPage.tsx
@@ -23,16 +23,16 @@ features:
       - server/src/routes/account-setup.ts
     steps:
       - Open /choose-plan?plan=solo&period=year signed out
-      - Type a new business address, accept the terms and press "Continue with Pro"
+      - Type a new business address, accept the terms and go on
       - Open the link in the mail, choose For a business, set a password, press Not now on the passkey step and No thanks on the marketing ask, fill the business screen
     expect:
-      - /signup opens with Pro and Yearly picked, and the button says "Continue with Pro"
-      - After the business screen, the Subscribe drawer is open on Pro with Yearly picked
+      - /signup opens with no plan picker
+      - After the business screen, Home opens with no billing drawer (the chosen plan is not carried)
   - id: signed-in
-    title: 'Choose Pro, Yearly signed in: Billing › Subscribe opens on Pro, yearly'
+    title: 'Payments closed: Choose a plan signed in opens Billing on the free plan with nothing to buy'
     paths:
       - src/hosted/router.tsx
     steps:
       - Sign in, then open /choose-plan?plan=solo&period=year
     expect:
-      - The Subscribe drawer is open on Pro with Yearly picked
+      - Billing says "You're on Starter, free", with no price and no Subscribe button

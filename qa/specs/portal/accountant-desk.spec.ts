@@ -732,3 +732,29 @@ test('Office staff open clients’ payroll only while an office owner allows it'
     await expect(page.getByRole('radio', { name: 'Payroll' })).toHaveCount(0);
   });
 });
+
+/** MUT-1631, tried for the release (30 Dec). */
+test('The identity desk shows No., Client, Type, ID / Company no., Withholding file and Phone only', { tag: '@portal.accountant-desk.desk-identity-columns' }, async ({ page, step }) => {
+  const api = searchApi();
+  const table = page.getByRole('table', { name: 'Client books' });
+  await step('Open the desk with client identity on: the six columns, and no Invoices, Receipts, Contact or Last filed', async () => {
+    await api.open(page, '/client-books');
+    for (const name of ['No.', 'Client', 'Type', 'ID / Company no.', 'Withholding file', 'Phone']) await expect(table.getByRole('columnheader', { name, exact: true })).toBeVisible();
+    for (const name of ['Invoices', 'Receipts', 'Contact', 'Last filed']) await expect(table.getByRole('columnheader', { name, exact: true })).toHaveCount(0);
+  });
+  await step('Search a client number, then a company number: the matching cell is lit and no hint repeats it under the name', async () => {
+    await box(page).fill('204');
+    await expect(table.locator('mark.hp-desk-hit')).toHaveText('204');
+    await expect(page.getByTestId('desk-match-hint')).toHaveCount(0);
+    await box(page).fill('515234567');
+    await expect(table.locator('mark.hp-desk-hit')).toHaveText('515234567');
+    await expect(page.getByTestId('desk-match-hint')).toHaveCount(0);
+  });
+  await step('Open the client’s details: the drawer shows the line of business', async () => {
+    await box(page).fill('');
+    await page.route('**/v1/clients/' + AMAL.profileId + '/tax-identity', (route) => route.fulfill({ json: { legalName: 'أمل للتصميم', tradeName: null, businessType: 'COMPANY', incomeTaxTrack: null, activity: 'SERVICES', companyNumber: '515234567', idNumber: null, withholdingFileNumber: null, vatFileNumber: null, answeredAt: null, laterAt: null, fieldChanges: {}, changedByAccountant: [], version: 1, warnings: [], changedByClient: [] } }));
+    await table.getByRole('row').filter({ hasText: '515234567' }).getByRole('button', { name: /details|أمل/i }).first().click();
+    await expect(page.getByTestId('client-drawer')).toContainText('Line of business');
+    await expect(page.getByTestId('client-drawer')).toContainText('Services');
+  });
+});

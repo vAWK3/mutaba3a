@@ -228,18 +228,21 @@ test('You › Connected apps lists Malafat per office, and disconnecting removes
   });
   const drawer = page.getByRole('dialog', { name: 'Connected apps' });
   await step('Malafat is listed with the office, its mark and since when', async () => {
-    await expect(drawer.getByText(OFFICE.name)).toBeVisible();
-    await expect(drawer.locator('.hp-malafat-mark')).toBeVisible();
-    await expect(drawer.getByRole('listitem').getByText(/^Connected /)).toBeVisible();
+    const acting = drawer.getByRole('region', { name: 'Acting in your name' });
+    await expect(acting.getByText(OFFICE.name)).toBeVisible();
+    await expect(acting.locator('.hp-malafat-mark')).toBeVisible();
+    await expect(acting.getByRole('listitem').getByText(/^Connected /)).toBeVisible();
   });
   await step('Press Disconnect on the office, then Disconnect in the confirm', async () => {
     await drawer.getByRole('button', { name: `Disconnect: ${OFFICE.name}` }).click();
     await expect(drawer.getByText(new RegExp(`Disconnect Malafat from ${OFFICE.name}\\?`))).toBeVisible();
     await drawer.getByRole('button', { name: 'Disconnect', exact: true }).click();
   });
-  await step('Disconnected: the toast says so and the row is gone', async () => {
+  await step('Disconnected: the toast says so and the row acting in your name is gone', async () => {
     await expect(page.getByText(`Malafat is disconnected from ${OFFICE.name}.`)).toBeVisible();
-    await expect(drawer.getByText('No apps act for you.')).toBeVisible();
+    // MUT-2620: the business-level connection is listed apart and stays.
+    await expect(drawer.getByRole('region', { name: 'Acting in your name' })).toHaveCount(0);
+    await expect(drawer.getByRole('region', { name: 'Connected to a business' })).toBeVisible();
   });
 });
 
@@ -252,13 +255,13 @@ test('The office’s members are managed in Malafat, listed read-only', { tag: '
   });
   await step('Members with their Malafat roles, managed in Malafat, and no controls', async () => {
     // the members block (MUT-1657: a section of the profile's settings page)
-    const section = page.locator('section.hp-you-members');
+    const section = page.getByRole('main');
     await expect(section.getByText("This office's name and members are managed in Malafat.")).toBeVisible();
-    await expect(section.getByText(partner.name)).toBeVisible();
+    await expect(section.getByText(partner.name).first()).toBeVisible();
     await expect(section.getByText('(you)')).toBeVisible();
     await expect(section.getByText(pending.email)).toBeVisible();
     await expect(section.getByText("Intern · hasn't signed in yet")).toBeVisible();
-    await expect(section.getByRole('button')).toHaveCount(0);
+    await expect(section.getByRole('list', { name: 'Members' }).getByRole('button')).toHaveCount(0);
   });
 });
 

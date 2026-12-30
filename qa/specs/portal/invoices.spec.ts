@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
+import { waitingBody, waitingItem } from '../../support/waitingStub';
 import { CLIENT_NAME, COPIES_ADDRESS, COPIES_NEW_ADDRESS, INVOICES, IncomeInvoicesApi, PROFILE } from '../../support/incomeInvoicesApi';
 
 /**
@@ -286,26 +287,32 @@ test("A file that couldn't be read is filled in by hand and approved", { tag: '@
   });
 });
 
-test('While the business issues its invoices elsewhere, Home shows Invoices to review and Income opens on Invoices first', { tag: '@portal.invoices.issues-elsewhere-first-tab' }, async ({ page, step }) => {
-  const api = new IncomeInvoicesApi({ issuesElsewhere: true });
+test('While the business issues its invoices elsewhere, its invoice copies wait in Waiting for you', { tag: '@portal.invoices.issues-elsewhere-first-tab' }, async ({ page, step }) => {
+  const api = new IncomeInvoicesApi({ issuesElsewhere: true, nav: true });
+  const copy = (n: number, party: string) => {
+    const id = `00000000-0000-4000-8000-00000000000${n}`;
+    return waitingItem('invoice_copy', id, { action: 'CHECK', opens: { kind: 'REVIEW_ITEM', id: `invoice:${id}`, params: { source: 'POS', kind: 'INVOICE_COPY', direction: 'IN' } }, party, amountMinor: '118000', currency: 'ILS' });
+  };
+  const waiting = waitingBody([{ source: 'invoice_copy', filter: 'CHECK', items: [copy(1, 'Cedar Print'), copy(2, 'Nablus Print House')] }]);
+  const invoices = page.getByRole('region', { name: /Invoices/ });
 
-  await step('With the inbox granted and «I issue my invoices in another program» on, open Home', async () => {
+  await step('With the inbox granted and «I issue my invoices in another program» on, open Home: the sidebar counts the two waiting invoices and Home asks nothing to issue', async () => {
     await api.open(page, `/p/${PROFILE}`);
-    const group = page.getByRole('region', { name: 'Invoices to review' });
-    await expect(group).toContainText(/\d+ invoices to review/);
-    await expect(group).not.toContainText('₪');
-    await expect(group.getByRole('link', { name: 'All invoices' })).toHaveAttribute('href', INVOICES);
+    await page.route('**/v1/waiting', (route) => route.fulfill({ json: waiting }));
+    await page.reload();
+    await expect(page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Waiting for you, 2' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'To issue' })).toHaveCount(0);
   });
 
-  // ADR-603 (MUT-2073) superseded ADR-457 d7: the pill's Income no longer opens the invoice inbox; the Invoices tab stays first.
-  await step('Choose Income: it opens on Owed, and the Invoices tab comes first, before Owed', async () => {
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income' }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${PROFILE}/owed$`));
-    const tabs = page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab'); // MUT-1413: Income's views are tabs
-    await expect(tabs.first()).toHaveText(/^Invoices · \d+$/);
-    await expect(tabs.nth(1)).toHaveText('Owed');
-    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await step('Open Waiting for you: both invoices are listed under Check', async () => {
+    await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Waiting for you, 2' }).click();
+    await expect(invoices.getByRole('button', { name: /Cedar Print/ })).toBeVisible();
+    await expect(invoices.getByRole('button', { name: /Nablus Print House/ })).toBeVisible();
+  });
+
+  await step('Press an invoice: it opens in Check', async () => {
+    await invoices.getByRole('button', { name: /Cedar Print/ }).click();
+    await expect(page).toHaveURL(/\/waiting\?filter=check&item=invoice/);
   });
 });
 

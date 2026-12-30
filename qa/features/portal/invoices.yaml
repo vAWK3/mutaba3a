@@ -181,21 +181,22 @@ features:
       - The row says «Couldn't read» and counts under Needs attention
       - After filling in the number, the approval succeeds
   - id: issues-elsewhere-first-tab
-    title: While the business issues its invoices elsewhere, Home shows Invoices to review and Income's tab «Invoices · N» comes first (MUT-1296; the pill's Income opens Owed since ADR-603, MUT-2073)
+    title: While the business issues its invoices elsewhere, its invoice copies wait in Waiting for you (MUT-1296; MUT-2542)
     tier: secondary
-    tickets: [MUT-1296, MUT-2073]
+    tickets: [MUT-1296, MUT-2542]
     paths:
-      - src/hosted/pages/views/incomeViews.ts
+      - src/hosted/pages/waiting/WaitingPage.tsx
+      - src/hosted/data/waitingQueries.ts
       - src/hosted/shell/destinations.ts
       - src/hosted/shell/HostedShell.tsx
-      - src/hosted/pages/home/InvoicesToReviewGroup.tsx
-      - src/hosted/pages/home/HomeTodo.tsx
+      - src/hosted/pages/home/useWaiting.ts
     steps:
       - With the inbox granted and «I issue my invoices in another program» on, open Home
-      - Choose Income in the sections
+      - Open Waiting for you and press an invoice
     expect:
-      - Home shows «Invoices to review» with the inbox's count, no amounts, and its link opens Income › Invoices
-      - Income opens on Owed (ADR-603), and its tab «Invoices · N» comes first, before Owed
+      - The sidebar counts the waiting invoices and Home asks nothing to issue
+      - Waiting for you lists them under Check, and pressing one opens it there
+
   - id: copies-row
     title: The copies address sits at the top of Income › Invoices; Copy puts it on the clipboard; off reads Off (MUT-1297)
     tier: secondary
