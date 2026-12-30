@@ -49,12 +49,13 @@ What keeps its VAT or its tax setting:
 ## A held payment
 
 `billing_engine_payment_held` in Sentry names a payment the billing engine can't finish: Stripe may have the money, nothing was
-turned on, and every purchase for that business answers 503 until it is settled. **There is no command to settle one.** Don't
-edit the database. Look the payment up in Stripe by its metadata `barmajiyat_payment`, tell Basel what was paid, and ask for the
+turned on, and every purchase for that business answers 503 until it is settled. **There is no command to settle one yet
+(MUT-2748).** Don't edit the database. Look the payment up in Stripe by its metadata `barmajiyat_payment`, tell Basel what was paid, and ask for the
 fix. A change of this setting no longer causes one: a payment is finished with the tax it was written with.
 
 **Rolling the server back to `api-v0.44.7`:** new Israeli sales get 18% again, on Checkout and in the engine. That server also
-holds an unfinished engine payment written without VAT. Look for held payments after a rollback.
+holds an Israeli engine payment the new server wrote without VAT and left unfinished. The same can happen during the rollout,
+while an old instance is still running. Look for held payments after a rollout and after a rollback.
 
 ## Switch a country on (Israel: `IL`)
 
