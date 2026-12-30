@@ -8,6 +8,7 @@ import { expenseMoveErrorOf, useExpenseMovePreview, useMoveExpense } from '../da
 import { DecimalAmount } from '../format/DecimalAmount';
 import { formatDay } from '../format/dates';
 import { InfoIcon } from '../../components/icons/generated';
+import { useMoveRefusalText } from './pausedRefusal';
 import { MoveToProfileDrawer } from './MoveToProfileDrawer';
 
 /**
@@ -35,12 +36,13 @@ export function MoveExpenseDrawer({ profile, expenseId, onClose, onMoved }: Move
 function MoveExpenseDrawerBody({ profile, expense, onClose, onMoved }: { profile: HostedProfile; expense: Expense & { receipts?: unknown[] }; onClose: () => void; onMoved: (target: HostedProfile) => void }) {
   const { t, language } = useLanguage();
   const move = useMoveExpense(profile.id);
+  const refusalText = useMoveRefusalText('hosted.expenses.move.errors');
   const attempt = useAttemptKey();
   const [chosen, setChosen] = useState<HostedProfile | null>(null);
   const [moveBanner, setMoveBanner] = useState<string | null>(null);
   const preview = useExpenseMovePreview(profile.id, expense.id, chosen?.id ?? null);
 
-  const previewBanner = chosen && preview.isError ? t(`hosted.expenses.move.errors.${expenseMoveErrorOf(preview.error)}`, { name: chosen.name }) : null;
+  const previewBanner = chosen && preview.isError ? refusalText(expenseMoveErrorOf(preview.error), chosen.name) : null;
 
   const submit = async (target: HostedProfile) => {
     if (!preview.data) return;
@@ -52,7 +54,7 @@ function MoveExpenseDrawerBody({ profile, expense, onClose, onMoved }: { profile
       onMoved(target);
     } catch (error) {
       const key = expenseMoveErrorOf(error);
-      setMoveBanner(t(`hosted.expenses.move.errors.${key}`, { name: target.name }));
+      setMoveBanner(refusalText(key, target.name));
       // The expense or the target changed: read the changes again, so the next Move confirms what is there now.
       if (key === 'changed') void preview.refetch();
     }

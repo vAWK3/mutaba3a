@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { Button } from '../../components/ui/Button';
 import { useLanguage } from '../../lib/i18n/core';
 import type { HostedProfile } from '../api/client';
+import { usePaymentsClosed } from '../data/usePaymentsClosed';
 import { billingGateOf } from '../data/trialPrompt';
 import { useMe } from '../session/me';
 import { Drawer } from './Drawer';
@@ -45,6 +46,7 @@ export function MoveToProfileDrawer({ profile, title, lead, notes, chosen, onCho
   const { t } = useLanguage();
   const me = useMe();
   const navigate = useNavigate();
+  const closed = usePaymentsClosed();
 
   const others = visibleProfiles(me, me.profiles).filter((p) => p.id !== profile.id).map((p) => ({ profile: p, gate: billingGateOf(me, p) }));
   const noneOpen = others.every((o) => o.gate !== 'open');
@@ -81,7 +83,7 @@ export function MoveToProfileDrawer({ profile, title, lead, notes, chosen, onCho
           <div className="hp-banner hp-banner-warning" role="note">
             <ErrorIcon className="hp-banner-icon" />
             <span>
-              <strong>{t('hosted.receipts.move.noneTitle')}</strong> {t('hosted.receipts.move.noneBody')}{' '}
+              <strong>{t('hosted.receipts.move.noneTitle')}</strong> {!closed && t('hosted.receipts.move.noneBody')}{' '}
               <button type="button" className="hp-link-button press" onClick={() => void navigate({ to: '.', search: { billing: true } } as never)}>
                 {t('hosted.receipts.move.billing')}
               </button>
@@ -110,7 +112,7 @@ export function MoveToProfileDrawer({ profile, title, lead, notes, chosen, onCho
                       {p.name}
                     </span>
                   </span>
-                  {off ? <span className="hp-option-sub">{t(`hosted.receipts.move.reason.${gate === 'locked' ? 'locked' : 'readOnly'}`)}</span> : <ProfileKindLine profile={p} viewerId={me.user.id} />}
+                  {off ? <span className="hp-option-sub">{gate !== 'locked' && closed ? t('hosted.billing.chip.readOnly') : t(`hosted.receipts.move.reason.${gate === 'locked' ? 'locked' : 'readOnly'}`)}</span> : <ProfileKindLine profile={p} viewerId={me.user.id} />}
                 </span>
                 {!off && <span className="hp-radio" aria-hidden="true" />}
               </button>

@@ -103,11 +103,11 @@ function LapseNote({ profile, notice }: { profile: HostedProfile; notice: Exclud
         <ErrorIcon className="hp-banner-icon" />
         <div className="hp-lapse-banner-body">
           <p className="hp-lapse-banner-title">{t('hosted.billing.gate.graceTitle')}</p>
-          <p>{t('hosted.billing.gate.graceBody')}</p>
+          {!coverage?.closed && <p>{t('hosted.billing.gate.graceBody')}</p>}
           {coverage?.covered !== false && (
             <div className="hp-lapse-banner-actions">
               <button type="button" className="hp-link-button" onClick={() => drawers.openBilling()}>
-                {t('hosted.billing.gate.updateCard')}
+                {t(coverage?.closed ? 'hosted.billing.title' : 'hosted.billing.gate.updateCard')}
               </button>
             </div>
           )}

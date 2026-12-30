@@ -21,7 +21,7 @@ import { BarmajiyatDoorPage } from '../auth/identity/BarmajiyatDoorPage';
 import { useSignOut } from '../../session/useSignOut';
 import { SUPPORT_EMAIL, TERMS_CLIENT_RELEASE, termsHref, termsLanguageOf } from '../../terms';
 import { TermsEnglishNote } from '../../components/TermsEnglishNote';
-import { AccountantPlanOffer, atFreeCap, clientBooksOf, planCovers } from '../../components/AccountantPlanOffer';
+import { AccountantPlanLead, AccountantPlanOffer, atFreeCap, clientBooksOf, planCovers } from '../../components/AccountantPlanOffer';
 import { CLIENT_BOOKS_KEY } from '../../data/clientBooksQueries';
 import { BarmajiyatSignUp } from '../auth/identity/newAccount';
 import { dropNewAccountProof, newAccountProofHeld, proofRefusalOf, signInWithProof, useNewAccountDoor, type ProofRefusal } from '../auth/identity/newAccountProof';
@@ -343,7 +343,7 @@ function AcceptCard({ token, invite, email, onOutcome }: { token: string; invite
     return (
       <section className="hp-two-panel-form" data-state="needs-plan">
         <h1>{t('hosted.accountantInvite.fourth.title')}</h1>
-        <p className="hp-setup-lead">{t('hosted.accountantInvite.fourth.body', { count: freeLimit, profile: invite.profileName })}</p>
+        <AccountantPlanLead className="hp-setup-lead" text={t('hosted.accountantInvite.fourth.body', { count: freeLimit, profile: invite.profileName })} />
         <AccountantPlanOffer returnPath={INVITE_PATH} place="invite" />
         <Link to="/" className="btn btn-secondary btn-md hp-block">
           {t('hosted.accountantInvite.fourth.notNow', { date: until })}

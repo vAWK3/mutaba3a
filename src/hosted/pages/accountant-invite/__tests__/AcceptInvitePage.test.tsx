@@ -207,6 +207,17 @@ describe('the Accountant plan (MUT-565, gated on its fields)', () => {
     assign.mockRestore();
   });
 
+  it('payments closed (ADR-811): the card says subscriptions aren’t open and asks for nothing', async () => {
+    stubApi(routes(true, { 'GET /v1/me': () => ok({ ...signedInMe(), clientBooks: plan('NONE') }), 'GET /v1/billing': () => ok({ configured: true, paymentsOpen: false, countries: { consumer: ['IL'], consumerEverywhere: false, customTaxId: [] }, accountantPlan: null }) }));
+    renderPortal(`/accountant-invite#${TOKEN}`);
+    expect(await screen.findByRole('heading', { name: 'Your free client books are used' })).toBeInTheDocument();
+    expect(await screen.findByText("Subscriptions aren't open yet.")).toBeInTheDocument();
+    expect(screen.queryByText(/subscribe to the Accountant plan/)).toBeNull();
+    expect(screen.queryByLabelText('Country')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Subscribe' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Not now' })).toBeInTheDocument();
+  });
+
   it('a 402 ACCOUNTANT_PLAN_REQUIRED on Accept shows the card; a 409 ceiling says to write to us', async () => {
     stubApi(routes(true, { [ACCEPT]: () => fail(402, 'ACCOUNTANT_PLAN_REQUIRED', { freeLimit: 3, active: 3, inviteExpiresAt: '2026-11-17T10:00:00.000Z' }), 'GET /v1/billing': billing }));
     const { user } = renderPortal(`/accountant-invite#${TOKEN}`);

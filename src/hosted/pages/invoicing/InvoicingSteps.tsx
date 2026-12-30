@@ -803,6 +803,7 @@ function NotOnPlan(props: { state: string | undefined; nextPlan: string | null; 
           {t('hosted.invoicing.taxAuthority.returnedPlan')}
         </p>
       )}
+      {closed && <p>{t('hosted.billing.openSoon')}</p>}
       <div className="hp-setup-actions">
         {!closed && (
           <Button type="button" onClick={() => drawers.openBilling()} data-testid="tax-authority-upgrade">

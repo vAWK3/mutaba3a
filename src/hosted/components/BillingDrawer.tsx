@@ -570,7 +570,7 @@ function StatusView({
           </h3>
         </div>
       ) : personStanding && (
-        <PanelStatus panel={view.panel} plan={billing.currentPlan} renewal={renewalPriceOf(billing)} language={language} headlineRef={headline} />
+        <PanelStatus panel={view.panel} closed={paymentsClosedOf(billing)} plan={billing.currentPlan} renewal={renewalPriceOf(billing)} language={language} headlineRef={headline} />
       )}
       {/* MUT-734 (wireframe "sched" A): a scheduled change under the plan, with Undo; or an upgrade waiting for the bank. */}
       {settled && <ScheduledChangeLine billing={billing} />}
@@ -579,7 +579,7 @@ function StatusView({
       {settled && !perBusiness && !connectFirst && !coOwnedNote && view.action === 'subscribe' && !view.openSoon && offer && <OfferTopLine offer={offer} place="drawer" />}
       {settled && !coOwnedNote && connectFirst && (view.action === 'subscribe' || onStarter) && <ConnectBarmajiyat />}
       {settled && !coOwnedNote && !((perBusiness || connectFirst) && view.action === 'subscribe') && (
-        <Action view={view} busy={portal.isPending} failure={failure} onSubscribe={onSubscribe} onPortal={(flow) => portal.mutate({ returnPath: billingReturnPath(pathname), ...(flow ? { flow } : {}) })} />
+        <Action view={view} closed={paymentsClosedOf(billing)} busy={portal.isPending} failure={failure} onSubscribe={onSubscribe} onPortal={(flow) => portal.mutate({ returnPath: billingReturnPath(pathname), ...(flow ? { flow } : {}) })} />
       )}
 
       {/* MUT-531 (AC2): the switch line under Manage billing, from the 2nd paid invoice of a monthly list price. */}
@@ -633,12 +633,15 @@ type AccountantPlanBillingWire = Parameters<typeof AccountantPlanBilling>[0]['pl
 
 function PanelStatus({
   panel,
+  closed,
   plan,
   renewal,
   language,
   headlineRef,
 }: {
   panel: BillingPanel;
+  /** ADR-811: nobody can pay, so no line asks for it. */
+  closed: boolean;
   /** MUT-705: the plan the headline names (GET /v1/billing `currentPlan`). */
   plan: BillingOverview['currentPlan'];
   renewal: ReturnType<typeof renewalPriceOf>;
@@ -650,12 +653,15 @@ function PanelStatus({
   const day = (iso: string | null) => (iso ? formatInstant(iso, language) : '');
   const longDay = (iso: string | null) => (iso ? formatLongDay(iso, language) : '');
   const copy = panelCopy(panel, t, tp, day, longDay, planNameOf(plan, t));
-  const { chip, tone, headline } = copy;
+  const { chip, tone } = copy;
+  const headline = closed && panel.kind === 'none' ? t('hosted.billing.openSoon') : copy.headline;
   // MUT-525 DD3: a list-price plan says what it renews at (founder prices and a plan that ends keep today's line).
   const context: ReactNode =
     panel.kind === 'active' && renewal
       ? sentence(t, 'hosted.billing.context.renewsAt', { list: <Amount minor={renewal.minor} currency={renewal.currency} language={language} />, date: day(panel.renewsAt) })
-      : copy.context;
+      : closed && asksToPay(panel)
+        ? null
+        : copy.context;
   return (
     <div className="hp-billing-status">
       <Chip tone={tone} label={chip} />
@@ -665,6 +671,12 @@ function PanelStatus({
       {context && <p>{context}</p>}
     </div>
   );
+}
+
+/** The panels whose one line of context says to subscribe, pay or check the card. */
+function asksToPay(panel: BillingPanel): boolean {
+  if (panel.kind === 'coveredByGrant') return panel.until !== null;
+  return ['trial', 'trialEnded', 'locked', 'lapsed', 'grace', 'unpaid'].includes(panel.kind);
 }
 
 type Translate = ReturnType<typeof useT>;
@@ -981,12 +993,14 @@ function ConnectBarmajiyat() {
   );
 }
 
-function Action({ view, busy, failure, onSubscribe, onPortal }: { view: BillingView; busy: boolean; failure: Failure; onSubscribe: () => void; onPortal: (flow?: 'card') => void }) {
+function Action({ view, closed, busy, failure, onSubscribe, onPortal }: { view: BillingView; closed: boolean; busy: boolean; failure: Failure; onSubscribe: () => void; onPortal: (flow?: 'card') => void }) {
   // MUT-1106: inside the pilot (and its grace) the button is "Choose a plan", the Subscribe step it opens preselected.
   const pilotChoice = view.panel.kind === 'pilot' || (view.panel.kind === 'pilotEnded' && view.panel.grace !== undefined);
   const t = useT();
   switch (view.action) {
     case 'subscribe':
+      // ADR-811: closed with no plan, the headline says it already.
+      if (view.openSoon && closed && view.panel.kind === 'none') return null;
       return view.openSoon ? (
         <Banner tone="info" text={t('hosted.billing.openSoon')} />
       ) : (
