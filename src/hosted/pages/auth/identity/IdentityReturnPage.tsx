@@ -211,7 +211,7 @@ export function IdentityReturnPage() {
   if (step.kind === 'doorPassword') {
     const { token: proved, address } = step;
     if (!step.confirmed) return <ConfirmBarmajiyatAddress address={address} onYes={() => setStep({ ...step, confirmed: true })} onAnother={anotherBarmajiyat} />;
-    return <DoorPassword address={address} next={next} link={(password) => linkHere(proved, { password, barmajiyatEmail: address })} />;
+    return <DoorPassword next={next} link={(password) => linkHere(proved, { password, barmajiyatEmail: address })} />;
   }
   if (step.kind === 'door') {
     const proof = step.token;
