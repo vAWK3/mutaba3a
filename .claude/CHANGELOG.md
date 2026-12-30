@@ -1,3 +1,8 @@
+## 2026-12-30 - The terms name one paid plan, Pro; notes for website 0.27.0 (MUT-2740, MUT-2630)
+- Why: the unreleased terms 2026-12-30 still sold Solo, Business and Firm and offered a 14-day trial.
+- Changed: sections 4, 5 and 6 (en, ar): Pro, a subscription per business, no trial; cancelling, and an unpaid bill, end that business's subscription and it moves to Starter. Wording approved by Basel, 30 December 2026. New sha256 in the server and the test. Release notes 0.27.0 (en, ar).
+- Files: src/content/legal/terms/2026-12-30.*.json, server/src/legal.ts, scripts/__tests__/legal-terms.test.ts, release-notes.json, docs/operations/before-release.md, .claude/DECISIONS.md.
+
 ## 2026-12-30 - Stripe's product for the paid plan is called Pro (MUT-2631)
 - Why: the app says Pro / «احترافي», and Stripe's payment page would still have said Solo.
 - Changed: `PLAN_SPEC` names it "MTB3A Pro · متابعة احترافي"; the plan code, keys, metadata and amounts stay `solo`. `billing:plans` lists a plan's product under another name as a rename (Business and Firm too) and does it with `--apply`.
