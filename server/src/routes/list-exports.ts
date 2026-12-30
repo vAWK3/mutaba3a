@@ -6,7 +6,8 @@ import type { AttachmentStorage } from '../attachments/storage.js';
 import { sessionAuth, type AppEnv, type SessionSettings } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { buildCsv, buildXlsx, CSV_MIME } from '../list-exports/file.js';
-import { LIST_SOURCES, FULL_INCOME_SOURCE, UNDOCUMENTED_SOURCES, type ListName, type Lookups } from '../list-exports/sources.js';
+import { rulesOf } from '../jurisdictions/index.js';
+import { inWordsOf, LIST_SOURCES, FULL_INCOME_SOURCE, UNDOCUMENTED_SOURCES, type ListName, type Lookups } from '../list-exports/sources.js';
 import { mintListExportTicket, verifyListExportTicket } from '../list-exports/ticket.js';
 import { XLSX_MIME, type Lang } from '../period-pack/index.js';
 import type { LedgerStore } from '../repositories/ports.js';
@@ -122,7 +123,7 @@ export function listExportRoutes(store: LedgerStore, options: ListExportOptions)
       // MUT-2539: the whole Income list, read as the page reads it (its route takes every filter the page has).
       const full = list === 'documents' && body.filters?.['list'] === 'full' ? FULL_INCOME_SOURCE : undefined;
       const on = full ? undefined : body.filters?.['undocumented'] === 'with' ? UNDOCUMENTED_SOURCES[list] : undefined;
-      const source = full ?? on ?? LIST_SOURCES[list];
+      const source = inWordsOf(await rulesOf(store, organization.id), full ?? on ?? LIST_SOURCES[list]);
       if (on && list === 'documents') {
         const refused = NOT_ON_AMOUNTS.find((key) => body.filters?.[key] !== undefined) ?? (body.filters?.['sort'] !== undefined && body.filters['sort'] !== 'date_desc' ? 'sort' : undefined);
         if (refused) throw new ApiError('VALIDATION_FAILED', `${refused} does not go with undocumented`, { field: refused });

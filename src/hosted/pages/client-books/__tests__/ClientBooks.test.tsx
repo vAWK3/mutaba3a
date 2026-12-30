@@ -335,6 +335,30 @@ describe('the Accountant plan on the desk (MUT-565, gated on its fields)', () =>
     expect(trackPortal.mock.calls.filter(([event]) => event === 'accountant_plan_offer_shown')).toEqual([['accountant_plan_offer_shown', { place: 'client_books' }]]);
   });
 
+  it('payments closed (ADR-811): a book past the free ones says what it needs and that subscriptions aren’t open, with nothing to press', async () => {
+    const locked = client({ profileId: '12121212-1212-4121-8121-121212121212', name: 'Sweets', ownerName: 'Omar Nassar', needsPlan: true } as never);
+    const closedRoutes = () =>
+      stubApi({
+        'GET /v1/me': () => ok({ ...asAccountant(me([profile({ owned: true })])), clients: [client(), locked].map(meRow), clientBooks: withPlan() }),
+        ...emptyProfileRoutes(),
+        'GET /v1/clients': () => ok({ items: [{ ...client(), needsPlan: false }, locked] }),
+        'GET /v1/billing': () => ok({ configured: true, paymentsOpen: false, catalog: { ILS: null, USD: null }, countries: { consumer: ['IL'], consumerEverywhere: false, customTaxId: [] }, accountantPlan: { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false, interval: null, currency: null, catalog: { ILS: null, USD: null } } }),
+      });
+    closedRoutes();
+    const desk = renderPortal('/client-books');
+    const row = (await screen.findAllByRole('row')).find((r) => r.textContent?.includes('Sweets'))!;
+    expect(within(row).getByText('Needs the Accountant plan')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Subscribe/ })).toBeNull());
+    desk.unmount();
+    closedRoutes();
+    renderPortal('/client-books/12121212-1212-4121-8121-121212121212');
+    expect(await screen.findByRole('heading', { name: 'Sweets needs the Accountant plan' })).toBeInTheDocument();
+    expect(await screen.findByText("Subscriptions aren't open yet.")).toBeInTheDocument();
+    expect(screen.queryByText(/Subscribe to the Accountant plan/)).toBeNull();
+    expect(screen.queryByLabelText('Country')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Subscribe/ })).toBeNull();
+  });
+
   it('without MUT-565’s fields nothing of the plan shows', async () => {
     portal('/client-books');
     await screen.findByRole('table', { name: 'Client books' });

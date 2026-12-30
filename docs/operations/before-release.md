@@ -23,6 +23,18 @@ The names are `mutaba3a-api-` + `admin-token`, `database-url`, `forwarder-token`
 `stripe-webhook-secret`, `turnstile-secret`, `two-factor-seal-key`, `inbound-hmac-secret`. A `gcloud` "permission denied" means sign in
 again: `gcloud auth login barmajiyatltd@gmail.com`.
 
+### The switches of this release, in order (each on Basel's word)
+
+Never two on the same evening without a check between them.
+
+1. [ ] Release the API and the portal with `barmajiyat_required`, `payments_open` and `core_invoicing` off, and check.
+2. [ ] `barmajiyat_required = true`, and check (ADR-810, below).
+3. [ ] `core_invoicing = true`, and check (ADR-785). Its Arabic and Hebrew words aren't approved yet.
+
+`payments_open` isn't one of these: it stays off until Basel opens payments (ADR-811, below).
+
+- [x] 2026-12-30: Basel approved two new texts in English, Arabic and Hebrew: "Subscriptions aren't open yet." (`hosted.billing.openSoon`) and "Required while you issue documents." (`hosted.twoFactor.requiredNoteIssuing`).
+
 ### MUT-2598/2599/2600: new accounts through Barmajiyat only (not on; Basel says when)
 
 `signup_barmajiyat_only` (Terraform, `SIGNUP_BARMAJIYAT_ONLY`) is off. Turning it on, in order:
@@ -35,6 +47,156 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 - [ ] Check: `curl -s https://app.mtb3a.com/v1/self-service` says `"barmajiyatSignupOnly": true`, and `POST /v1/signups` answers 404.
 
 Back: set it to `false` and apply.
+
+### Issuing outside Israel: turning on CORE_INVOICING (ADR-785, MUT-2743; not on; Basel says when)
+
+**Before any API deploy that has MUT-2743 in it**, also while this stays off:
+
+- [ ] Check that production has no `BILLING_DETAILS_DUE` without `CORE_INVOICING=true` (the live revision's environment, and `billing_details_due` in `production.tfvars`). With only the first, the new version refuses to start. Remove it, or leave the deploy.
+
+`core_invoicing` (Terraform, `CORE_INVOICING`) is off. While it is off nobody outside Israel can confirm a country, so a business in Palestine or Jordan still counts as Israeli and sees Israel's screens.
+
+Before turning it on:
+
+- [ ] The API and the portal with MUT-2754 and MUT-2743 are released, with migrations `20261229120000` and `mut2419`.
+- [ ] **After** migration `20261229120000` is on production (the table doesn't exist before it) and before the switch, not before the deploy: run the query below (read-only, numbers only). `unconfirmed_other_country` must be 0. A business counted there issued as Israeli and names another country; it is refused that country, and the portal offers "Add a business" for it. On 30 December 2026: 4 businesses had issued 10 documents, all `IL`, and nobody had billing details.
+- [ ] Prefill the countries Basel already knows, after migration `20261229120000`, so their owners only confirm. In `server/`, first a fresh dry run, which writes nothing: `npm run db:run -- npm run billing-details -- --prepare --countries=<file>`. The file is `docs/suite/mut-2417/business-countries.json` in barmajiyat-platform on mac-1 (59 businesses, sha256 `7f9b67365a68…`); it is kept out of git on purpose, never commit or copy it into a repo. Businesses added since 29 December aren't in it and stay empty. The list goes to Basel. The same command with `--yes` only on Basel's own go, not given yet. A drafted country does nothing until somebody confirms it: test businesses in Palestine, Jordan or the Emirates keep Israel's rules until then.
+- [ ] Basel approves the Arabic and Hebrew wording: `hosted.billingAddress.*`, `hosted.ownTax.*`, `i18n/core/*`, and the document names.
+- [ ] `portal-selfservice.outside-israel` is recorded and passed, with the live API started on `QA_CORE_INVOICING=true`.
+- [ ] Basel decides whether Home keeps suggesting "Clients without a tax number" to a business outside Israel, where the number is optional. It blocks nothing.
+- [ ] Basel knows that every unconfirmed business, Israeli ones too, is then asked on Home to confirm its billing details.
+
+The query:
+
+```sql
+BEGIN TRANSACTION READ ONLY;
+
+WITH last_document AS (
+  SELECT DISTINCT ON ("organizationId") "organizationId", "jurisdiction"
+  FROM "issued_documents"
+  ORDER BY "organizationId", "issuedAt" DESC, "id" DESC
+),
+documents AS (
+  SELECT "organizationId",
+         count(DISTINCT "jurisdiction") AS countries,
+         bool_and("docType"::text IN ('QUOTE', 'DELIVERY_NOTE')) AS only_quotes_and_delivery_notes
+  FROM "issued_documents"
+  GROUP BY "organizationId"
+),
+state AS (
+  SELECT d."jurisdiction" AS issued,
+         b."country" AS named,
+         b."confirmedAt" IS NOT NULL AS confirmed,
+         i."country" AS issuer,
+         n.countries,
+         n.only_quotes_and_delivery_notes
+  FROM last_document d
+  JOIN documents n USING ("organizationId")
+  LEFT JOIN "organization_billing_details" b USING ("organizationId")
+  LEFT JOIN "issuer_details" i USING ("organizationId")
+)
+SELECT
+  count(*)                                                                             AS businesses_with_documents,
+  count(*) FILTER (WHERE NOT confirmed AND named IS NULL)                              AS unconfirmed_no_country,
+  count(*) FILTER (WHERE NOT confirmed AND named = issued)                             AS unconfirmed_same_country,
+  count(*) FILTER (WHERE NOT confirmed AND named <> issued)                            AS unconfirmed_other_country,
+  count(*) FILTER (WHERE NOT confirmed AND named <> issued AND only_quotes_and_delivery_notes) AS unconfirmed_other_country_only_quotes,
+  count(*) FILTER (WHERE confirmed AND named = issued)                                 AS confirmed_same_country,
+  count(*) FILTER (WHERE confirmed AND named <> issued)                                AS confirmed_other_country,
+  count(*) FILTER (WHERE confirmed AND issuer IS NOT NULL AND issuer <> named)         AS confirmed_but_issuer_details_elsewhere,
+  count(*) FILTER (WHERE countries > 1)                                                AS documents_in_several_countries
+FROM state;
+
+COMMIT;
+```
+
+Turning it on:
+
+- [ ] Set `core_invoicing = true` in `production.tfvars` and apply. Leave `billing_details_due` empty until a phone build can confirm (MUT-907).
+
+Check, with one test business in Palestine and one in Jordan, in the portal:
+
+- [ ] Add the business: the address comes first, then name and currency. No business type and no Israeli number is asked.
+- [ ] Home, More, Billing, Support and the business's settings: no Tax Authority, allocation number, withholding, VAT period or Israeli bank list.
+- [ ] Set its own tax (or none), then issue an invoice, its receipt and a part credit note. Jordan in JOD (three decimals), Palestine in ILS. The PDF says Invoice, not Tax invoice.
+- [ ] Export Expenses to Excel: the column says Tax.
+- [ ] In a confirmed Israeli business: a tax invoice at the VAT rate, and the allocation number asked for as before.
+
+What such a business can do: quotes, invoices, receipts, credit notes and delivery notes in ILS, USD, EUR or JOD, with its own tax name and rate, a rate per line, or no tax. What it can't: invoice-receipts, transaction invoices, allocation numbers, VAT reports, the uniform file, withholding, and other currencies (no EGP, GBP or AED). MTB3A checks nothing against Palestinian or Jordanian tax rules, and Jordan's JoFotara isn't connected. A phone that says its platform can't issue for it and is told to update; no build that can exists yet (MUT-907). A business that already issued as Israeli keeps Israel: the other country is a business of its own, which the refusal offers, and the first one keeps its documents.
+
+Back: set `core_invoicing = false` and apply. Businesses that confirmed another country keep it and their documents, still see no Israeli screens, and can't issue until it is on again. Nobody new can confirm another country.
+
+### No MTB3A without a Barmajiyat account (ADR-810; Basel, 2026-12-30: on with the web release)
+
+`barmajiyat_required` (Terraform, `BARMAJIYAT_REQUIRED`) turns it on. The server goes out with it off; it is turned on as a step of its own right after, the same day. No phone is asked until a store build has the screen. Every command here that touches production is run on Basel's own yes.
+
+It is turned on only when all five are true, in this order (Basel, 2026-12-30). If one fails, it stays off:
+
+1. [ ] The web release is out with the setting off, and checked.
+2. [ ] The way back from a second, empty account is tested, the operator script included ("When somebody made a second, empty account" below).
+3. [ ] The operator is linked. That write needs Basel's own yes.
+4. [ ] The sign-in proof passes on the released commit.
+5. [ ] mac-2 has answered about Barmajiyat's mailed codes and their limits.
+
+Before the release:
+
+- [ ] Link every operator, and both of Basel's MTB3A accounts (one of them is the operator). An operator can't link themselves; an unlinked one keeps the console only. The operators still missing (read-only): `SELECT u.id FROM users u LEFT JOIN barmajiyat_identities b ON b."userId" = u.id WHERE u."operatorAt" IS NOT NULL AND b."userId" IS NULL;` Per person: `npm --prefix server run transfer -- export-plan --out <folder>`, `link --out <folder> --only <userId>` (dry run), then the same with `--apply` (docs/operations/account-transfer-mtb3a.md).
+- [ ] Each operator signs in once through the live Barmajiyat page and lands in their own account. Basel does it with both accounts.
+- [ ] Count who will meet the screen (read-only, numbers only): people not linked, and of those the ones with an unverified address, with no password they know, and with both. The last group gets in only through "Forgot your password?".
+- [ ] Check that MTB3A's recovery mail arrives, with a test account at `/recover`: somebody whose Barmajiyat address differs and who forgot the MTB3A password has no other way in.
+- [ ] Check that Barmajiyat's mailed-code service answers: make a test account on `id.brmajiyat.com` and see its code arrive. A new account confirms its address with that code; without it nobody new gets through.
+
+The release:
+
+- [ ] Release the API and the portal with the setting off (no migration). Check: `/v1/me` has no `barmajiyatRequired`, and signing in works as before. What does change with it off is in ADR-810, decision 9 (the team's owner moves at a new link; one more origin in the portal's Content-Security-Policy; the sign-in link asks whose Barmajiyat address it is). A portal tab left open during the deploy that links with a password is told to start again; its password isn't checked or counted.
+
+Right after, the same day:
+
+- [ ] Count the operators still missing once more with the query above: it must return none.
+- [ ] Set `barmajiyat_required = true` in `production.tfvars` and apply. Leave both `_from_build` settings out. Time it, and write it under "Back".
+- [ ] Check with a test account that has no link: the portal shows only the Barmajiyat step, also in a tab that was open. Link it: its businesses are there. "Forgot your password?" on the password step mails a link, and the new password links it.
+- [ ] Check with a linked account: nothing changed.
+- [ ] Check that a shared link opens without signing in, and that the phones that are out sign in and load their records.
+
+Every day for the first week, and once before it is turned on (the choice was already open before this release):
+
+- [ ] Count (read-only, numbers only), with the time of the last count: `npm run db:run -- sh -c 'psql "$DATABASE_URL" -v since="2026-12-31 08:00" -f scripts/door-new-accounts.sql'`, in `server/`. Above 0 on a line that starts with LOOK: somebody may have made a second account by mistake.
+
+When somebody made a second, empty account:
+
+- How to recognise it: they sign in to MTB3A with their password, press Continue with Barmajiyat and see "This Barmajiyat account is linked to another MTB3A account." Signed out before that, they had pressed "Create an account" with an address MTB3A didn't know, so that Barmajiyat account belongs to the empty account. The old account is untouched.
+- What they can do alone: press "Use another Barmajiyat account" and connect one made with their MTB3A address.
+- To free the Barmajiyat account: find the id of the **empty** account, never the old one, and check that it has no records. Dry run, which changes nothing: `npm run db:run -- npm run identity:unlink -- --user <id>`, in `server/`. It prints when and how the account was connected and how many sessions are open.
+- [ ] The same command with `--apply` only on Basel's own yes, for that one person. It removes the connection and ends the empty account's sessions and connected agents. The person signs in to the old account with their password and connects.
+- The script doesn't delete the empty account. It stays with nobody able to sign in, except by "Forgot your password?" on its address.
+
+Later, the phones:
+
+- [ ] On a real iPhone and a real Android phone, with the phone build that has the screen: Continue with Barmajiyat opens the page and comes back into the app. No simulator can show this step, and no store build has used it yet.
+- [ ] Release the phone build with the screen. Once it is in the store, set `barmajiyat_required_ios_from_build` and `barmajiyat_required_android_from_build` to that build and apply, both at once: the plan refuses one alone. Older builds go on working.
+- [ ] When Basel raises the minimum version: the way round for a phone that leaves out its build number closes by itself once **both** `ios_min_build` and `android_min_build` are at or above those two builds. Every build since `android/v0.1.11+9` sends the number.
+
+Back, also when Barmajiyat is down for long: set `barmajiyat_required = false` (and remove both `_from_build` lines, which need it) and apply, from a checkout of the version that serves (server/DEPLOYMENT.md, "Undo a bad floor"). It is one Terraform apply that starts a new revision. How long that takes hasn't been measured: time the switch-on and write it here. Links that were made stay.
+
+### Payments are closed (ADR-811; Basel opens them)
+
+`payments_open` (Terraform, `PAYMENTS_OPEN`) is off: nobody can subscribe or pay, whatever `plan_checkout` and `billing_engine_enabled` say. Opening, in order, on one day:
+
+- [ ] The payment QA flows pass on the commit that serves.
+- [ ] The price rows' dates are moved to the day after (the MUT-2740 items), the Stripe catalog run is done and shows nothing to do, and the billing service 0.15.0 is live. It is live before `payments_open` goes on, and the price rows' dates are checked again that same day.
+- [ ] `suite_payments` has no `pending` and no `held` row. A payment left `pending` when payments closed is finished by the first run after opening.
+- [ ] Who has a trial, pilot or grant that ends soon: `psql "$URL" -X -f server/scripts/period-ends.sql` (read-only, counts only). Also run it once in mid-January 2027 if payments are still closed.
+- [ ] Basel decides from when the month counts, for lines charged by count. A month closed while payments are closed stays uncharged for good (the billing service sends it daily at 04:30, from the 4th through the 10th). Opening in the middle of a month counts that month from its 1st, or from the line's first day; opening before the 04:30 run on the 4th also charges the whole month before. Counting from the day of opening needs a code change.
+- [ ] Show Basel the bills that were due while payments were closed: the collection job takes them on its next run.
+- [ ] Set `payments_open = true` in `production.tfvars` and apply.
+- [ ] Check: `curl -s https://app.mtb3a.com/v1/plans` has prices, and one real purchase goes through.
+
+Back: `payments_open = false` and apply. A server from before 0.45.0 doesn't know the setting: rolling back to one opens selling again.
+
+- [ ] Rolling back to 0.44.7 or older while payments are closed, before traffic moves. No setting closes everything there: `plan_checkout = false` hides Solo, Business and Firm but leaves the old Freelancer Checkout, and nothing closes selling in the billing engine except `billing_engine_enabled = false`, which must stay on because Makhzan reads its entitlements from it. So:
+  1. Stripe dashboard, live mode, Developers › API keys › the server's restricted key › Edit: Checkout Sessions and Invoices from Write to Read (note what they were). Its secret doesn't change, so nothing is deployed. No card page or Checkout opens and the engine can't make or pay an invoice; entitlements come from the database and go on. From the code of 0.44.7, not tried.
+  2. `plan_checkout = false` in `production.tfvars`, applied with the rollback, so the plans aren't offered. `make rollback-server-fast` applies nothing: then only step 1 closes it. A business can still see prices on the bill page; buying fails with an error.
+  3. Back on 0.45.0 or newer: put `plan_checkout` back, and the two permissions before `payments_open` goes on.
 
 ### Done
 
@@ -1395,7 +1557,7 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
 - [ ] **2026-12-29, MUT-2418 (API 1.653.0-mut2418, ADR-785): each business's billing address.** ⚠️ MIGRATION, additive and safe to run twice: `20261229120000_mut2418_billing_details` (one empty table). No flag; nothing reads it. Before the release, on Basel's command, the read-only list from `mini-crm/server`: `npm run db:run -- npm run billing-details` (works before the migration). Basel decides each business listed. After the migration, on his command, `-- --prepare --yes` writes the drafts.
 - [ ] **2026-12-29, MUT-911 / MUT-2639 (API 1.654.0-mut911, ADR-785): the billing country picks the rules.** No migration, no flag. It changes only a business whose owner confirms a billing address outside Israel, and no screen asks for one yet.
 - [ ] **2026-12-29, MUT-2419 (API 1.655.0-mut2419, ADR-785): issuing outside Israel, dark.** ⚠️ MIGRATION, additive, **not** safe to run twice (no guard on the column or the constraint; `prisma migrate deploy` applies it once): `20261229180000_mut2419_issuer_tax` (two empty columns on `issuer_details` and one check). Flag `CORE_INVOICING` (`var.core_invoicing`, default false): leave it off until the portal's screens (MUT-2420) are out, Basel approves the Arabic and Hebrew document names, and QA has run (`qa-owed`). Phones are refused until MUT-907 names a build in `CORE_ISSUING_BUILDS`.
-- [ ] **2026-12-29, MUT-2420 (API 1.657.0-mut2420, ADR-785): the portal's screens for a business outside Israel, dark.** No migration. API first, then the portal. They show only with `CORE_INVOICING` on. Before turning it on: Basel approves the Arabic and Hebrew wording (`hosted.billingAddress.*`, `hosted.ownTax.*`, `i18n/core/*`), and `portal-selfservice.outside-israel` has passed. New `BILLING_DETAILS_DUE` (`var.billing_details_due`, empty): Basel's day (2026-12-25) is 2027-02-01, or a business's pilot end when that is later; leave it empty until the phone can confirm (MUT-907), or phone-only owners are locked with no way to confirm. Analytics 2.305.0 goes to the phone's fixture (MUT-907).
+- [ ] **2026-12-29, MUT-2420 (API 1.657.0-mut2420, ADR-785): the portal's screens for a business outside Israel, dark.** No migration. API first, then the portal. They show only with `CORE_INVOICING` on. Before turning it on: Basel approves the Arabic and Hebrew wording (`hosted.billingAddress.*`, `hosted.ownTax.*`, `i18n/core/*`), and `portal-selfservice.outside-israel` has passed. New `BILLING_DETAILS_DUE` (`var.billing_details_due`, empty): Basel's day (2026-12-29) is 2027-03-01, or a business's pilot end when that is later; leave it empty until the phone can confirm (MUT-907), or phone-only owners are locked with no way to confirm. Analytics 2.305.0 goes to the phone's fixture (MUT-907).
 - [ ] **2026-12-29, MUT-2735 (API 1.656.0-mut2735, ADR-513 d5 amendment): a firm Malafat manages changes bank, payment terms and prices with VAT on the setup page.** No migration, no new flag. After this release, Malafat may set `BUSINESS_SETUP_PAGE_URL` in production (MAL-1766).
 - [ ] **2026-12-29, MUT-2740 (API 1.659.0-mut2740, ADR-809): the tax on our own prices is a setting per country, and it is off.** No migration. ⚠️ This release stops adding 18% for Israeli addresses, on Checkout and in the billing engine. That is intended while Barmajiyat Ltd is not registered for Israeli VAT. Leave `billing_tax_jurisdictions` empty: `GB` has no layer in this server, and naming it stops the new revision from starting. API and portal in any order: an old portal still writes "+ VAT" for Israel until it is reloaded. Stripe's automatic tax also goes off, for every country. Switching Israel on: `docs/operations/billing-tax.md`.
   ⚠️ **UK VAT is postponed (Basel, 2026-12-30), to MUT-2742.** Barmajiyat Ltd is registered for UK VAT, and live Stripe has one active registration: GB, standard, since 2026-10-25. This release adds no UK VAT, so a sale to a UK address before MUT-2742 is sold without VAT that is due. **Tell Basel about any UK buyer at once.** Nothing in this release stops one from buying.
@@ -1423,6 +1585,7 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
      - `held`: stop. It doesn't clear by itself (MUT-2748).
      - Why: Makhzan's prices change on 2027-01-01 and api 0.44.7 doesn't have the new ones. A Makhzan purchase it writes from that day and leaves unfinished is charged the old price, and this server then holds it: the money is taken and the plan isn't turned on. In shekels before VAT, old (first year, then after) → new: Basic 39.20, then 49 a month → 39; 470, then 490 a year → 429. Plus 76, then 95 → 79; 912, then 950 → 869. Pro 151.20, then 189 → 149; 1,814, then 1,890 → 1,639.
   6. The server with the portal (`make release server` deploys both). `billing_tax_jurisdictions` stays empty.
+     - From then on, until MUT-2751: an accountant can't take a card for a customer who hasn't claimed their account. Anyone not connected to Barmajiyat connects first, then buys Pro.
   7. Barmajiyat's billing service, the same day (barmajiyat-platform).
   8. Then Makhzan. This server doesn't need the new Makhzan while `CLIENT_ANSWERS` is off (step 1).
   9. After the server, look for `billing_engine_payment_held` in Sentry, and again the next day: a purchase can still start while the server is being replaced. No command settles one yet (MUT-2748): "A held payment" in that file.

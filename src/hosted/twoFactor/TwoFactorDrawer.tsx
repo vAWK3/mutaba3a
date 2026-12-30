@@ -13,6 +13,7 @@ import { RowButton, RowGroup, RowNote } from '../components/YouRows';
 import { useToast } from '../components/Toast';
 import { SentenceWithEmail } from '../pages/auth/CheckEmailNotice';
 import { CODE_LENGTH, codeDigits } from '../pages/auth/signInCode';
+import { someBusinessOffers } from '../data/jurisdiction';
 import { ME_KEY, useMe } from '../session/me';
 import { dropEnrolment, keepEnrolment, keptEnrolment } from './enrolmentResume';
 import { keptConfirm, keptConfirmFor, type ConfirmAction, type KeptConfirm } from './confirmResume';
@@ -137,8 +138,12 @@ export function TwoFactorDrawer({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Why the second step can't go: the Tax Authority is named only to someone whose business has one (MUT-2754). */
+const useRequiredNote = () => (someBusinessOffers(useMe(), 'CLEARANCE') ? 'hosted.twoFactor.requiredNote' : 'hosted.twoFactor.requiredNoteIssuing');
+
 function DrawerBanner({ banner, id }: { banner: Banner; id?: string }) {
   const t = useT();
+  const requiredNote = useRequiredNote();
   const tp = useTp();
   let text: ReactNode;
   switch (banner.kind) {
@@ -146,7 +151,7 @@ function DrawerBanner({ banner, id }: { banner: Banner; id?: string }) {
       text = t('hosted.account.changePassword.wrongCurrent');
       break;
     case 'required':
-      text = t('hosted.twoFactor.requiredNote');
+      text = t(requiredNote);
       break;
     case 'restart':
     case 'expired':
@@ -473,6 +478,7 @@ function CodesPane({ codes, after, onDone }: { codes: string[]; after: 'enabled'
 function ManagePane({ state, banner, onAction, onClose }: { state: Schemas['TwoFactorState']; banner: Banner | null; onAction: (action: Action) => void; onClose: () => void }) {
   const t = useT();
   const tp = useTp();
+  const requiredNote = useRequiredNote();
   const app = state.method === 'totp';
   return (
     <Drawer title={t('hosted.twoFactor.title')} onClose={onClose} closeLabel={t('common.close')}>
@@ -485,7 +491,7 @@ function ManagePane({ state, banner, onAction, onClose }: { state: Schemas['TwoF
         <RowButton label={t('hosted.twoFactor.renew')} onClick={() => onAction('renew')} />
         <RowButton label={t(app ? 'hosted.twoFactor.switchToEmail' : 'hosted.twoFactor.switchToApp')} onClick={() => onAction('switch')} />
         {state.requiredForIssuing ? (
-          <RowButton tone="danger" inert label={t('hosted.twoFactor.turnOff')} sub={t('hosted.twoFactor.requiredNote')} onClick={() => undefined} />
+          <RowButton tone="danger" inert label={t('hosted.twoFactor.turnOff')} sub={t(requiredNote)} onClick={() => undefined} />
         ) : (
           <RowButton tone="danger" label={t('hosted.twoFactor.turnOff')} onClick={() => onAction('off')} />
         )}

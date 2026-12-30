@@ -476,6 +476,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Auth and onboarding | Sign in with password | /sign-in | Sign-in screen | both |  | |
 | Auth and onboarding | Sign in with an email code | /sign-in | Email code step | both |  | |
 | Auth and onboarding | Sign in with a passkey | /sign-in | Sign-in screen | both |  | |
+| Auth and onboarding | Compulsory Barmajiyat step (ADR-810, off) | BarmajiyatDoorPage | `/barmajiyat` (BarmajiyatRequiredScreen) | both | Phones follow from the build the server names. | |
 | Auth and onboarding | Sign in with Barmajiyat identity | /sign-in (ADR-721) | none (no /auth/identity call) | both | Re-audited 2026-12-22: identity_repository.dart POSTs /auth/identity, /auth/identity/link, /signup; screens/auth/sign_in_screen.dart imports identity.dart, identity_providers.dart and identity/identity_widgets.dart; barmajiyat_passkey_repository.dart (BAR-55). Matrix said none. | BAR-55, BAR-58, BAR-59 (not MUT); MUT-1893 Backlog (team read) |
 | Auth and onboarding | Sign in with Malafat | /malafat | Malafat widgets | both |  | |
 | Auth and onboarding | Complete two-step sign-in | /sign-in | Two-step step | both |  | |

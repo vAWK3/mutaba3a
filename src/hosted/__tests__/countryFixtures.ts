@@ -6,6 +6,9 @@ export const ISRAEL_CAPABILITIES: Jurisdiction['capabilities'] = [
   'STATUTORY_VAT', 'CLEARANCE', 'VAT_PERIODS', 'VAT_DETAILED_REPORT', 'STATUTORY_FILE', 'REGISTRATION_NUMBERS', 'WITHHOLDING', 'BANK_LIST', 'PAYROLL', 'ACCOUNTING_EXPORT', 'TAX_FORM_LINES', 'COLLECTIONS',
 ];
 export const IN_ISRAEL: Jurisdiction = { country: 'IL', confirmed: true, confirmBy: null, capabilities: ISRAEL_CAPABILITIES };
+/** Countries without a layer of their own (MUT-2754). */
+export const IN_PALESTINE: Jurisdiction = { country: 'PS', confirmed: true, confirmBy: null, capabilities: [] };
+export const IN_JORDAN: Jurisdiction = { country: 'JO', confirmed: true, confirmBy: null, capabilities: [] };
 export const IN_UK: Jurisdiction = { country: 'GB', confirmed: true, confirmBy: null, capabilities: [] };
 export const UNCONFIRMED: Jurisdiction = { country: null, confirmed: false, confirmBy: '2027-03-01', capabilities: ISRAEL_CAPABILITIES };
 export const COUNTRY_LAYERS = [{ country: 'IL', currency: 'ILS', capabilities: ISRAEL_CAPABILITIES }];

@@ -7,7 +7,7 @@ import { ApiError, apiErrorReason, type BusinessLookup } from '../api/client';
 import { Select } from '../../components/ui/Input';
 import { countryOptions } from '../data/countries';
 import { completeNumber, useBusinessLookup } from '../data/customerQueries';
-import { foreignCurrenciesOf, homeCountryOf, useIssuingRules } from '../data/issuingRules';
+import { foreignCurrenciesOf, freeTaxNumber, homeCountryOf, useIssuingRules } from '../data/issuingRules';
 import { withHomeCountry, type CustomerFormValues } from './customerFormValues';
 
 /**
@@ -52,8 +52,10 @@ export function CustomerForm({ profileId, initial, formId, onSubmit, error, pend
   }, [focusField]);
   const set = <K extends keyof CustomerFormValues>(key: K, value: CustomerFormValues[K]) => setValues((v) => ({ ...v, [key]: value }));
 
-  const number = completeNumber(values.taxId);
-  const abroad = countryShown && values.country !== '' && values.country !== home;
+  // MUT-2743: a business outside Israel keeps every client's number as typed, so no digits are read out of it.
+  const freeText = freeTaxNumber(rules.data);
+  const number = freeText ? null : completeNumber(values.taxId);
+  const abroad = freeText || (countryShown && values.country !== '' && values.country !== home);
   const lookup = useBusinessLookup(profileId, abroad ? null : number);
   const found: BusinessLookup | undefined = lookup.data && lookup.data.taxId === number ? lookup.data : undefined;
   // The registry fills what is empty, once per number; what the person typed stays.

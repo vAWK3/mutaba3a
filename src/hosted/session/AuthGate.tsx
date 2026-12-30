@@ -8,6 +8,8 @@ import { setPortalSignedIn, useAdoptAccountLocale } from '../i18n/HostedLanguage
 import { BootUnreachable, CheckingSession } from '../pages/auth/BootScreens';
 import { TermsUpdateDialog, TermsUpdatePage } from '../pages/auth/TermsUpdatePage';
 import { AccountClosingPage } from '../pages/auth/AccountClosingPage';
+import { BarmajiyatDoorPage } from '../pages/auth/identity/BarmajiyatDoorPage';
+import { isOperatorPath } from './safeNext';
 import { HostedShell } from '../shell/HostedShell';
 import { isProfilePagePath, isYouPath } from '../shell/youRoutes';
 import { placeOf } from '../shell/places';
@@ -56,17 +58,23 @@ export function AuthGate() {
     return () => setPortalSignedIn(false);
   }, [signedInAccount]);
 
+  // An operator who isn't linked yet keeps the console (the server does too), never their own books.
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const owesLink = me.data?.barmajiyatRequired === true && !(me.data.user.operator && isOperatorPath(path));
+
   // Whom the portal has been shown to since /v1/me last had an answer (adjusted during render, not in an effect,
   // react-hooks v7). A session that starts over (the cache cleared by a sign-out) starts it over too.
   const [shownFor, setShownFor] = useState<string | null>(null);
   const userId = me.data?.user.id ?? null;
   if (!me.data && shownFor !== null) setShownFor(null);
-  if (me.data && !me.data.user.closure && me.data.terms?.accepted !== false && shownFor !== userId) setShownFor(userId);
+  if (me.data && !me.data.user.closure && !owesLink && me.data.terms?.accepted !== false && shownFor !== userId) setShownFor(userId);
   const shellShown = userId !== null && shownFor === userId;
 
   // MUT-333: a closing account sees only the closing page (the server refuses everything else); before the terms,
   // since a person leaving needn't accept new ones to keep or leave.
   if (me.data?.user.closure) return <AccountClosingPage me={me.data} />;
+  // No Barmajiyat account, no MTB3A (Basel, 30 December 2026): in place of the portal, one that was open included.
+  if (owesLink) return <BarmajiyatDoorPage />;
   // MUT-324: someone behind on the terms reads and accepts them before anything else; null never asks.
   // MUT-346: once the portal has been open, terms that change ask in a dialog above it instead, so an open drawer
   // and its draft survive. Before that (boot, sign-in) the step stays the page, with nothing loading behind it.

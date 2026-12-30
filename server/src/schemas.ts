@@ -917,6 +917,8 @@ export const BillingOverviewSchema = z
   .object({
     /** False on a server without Stripe keys: the portal shows "Subscriptions open soon" (design review DR5). */
     configured: z.boolean(),
+    /** ADR-811 (PAYMENTS_OPEN): false while nobody can pay: no prices, and no door here takes a card. Absent = a server from before the setting. Additive since 1.663.0-mut2630. */
+    paymentsOpen: z.boolean().optional(),
     /** The subscription Billing shows: the most current open one (live first), else the latest that ended; null if none. */
     subscription: z
       .object({
@@ -973,6 +975,11 @@ export const BillingOverviewSchema = z
     currentPlan: z.enum(['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer']).nullable(),
     /** MUT-735 (ADR-281). Additive since 1.142.0-mut735. */
     usage: BillingUsageSchema,
+    /**
+     * MUT-2630: there while a plan is bought for one business on its bill page, never for the whole person: why
+     * POST /v1/billing/checkout-session is refused for this one. Absent: that Checkout sells. Additive since 1.661.0-mut2630.
+     */
+    planRefusal: z.enum(['CONNECT_BARMAJIYAT_FIRST', 'BUSINESS_FIRST', 'BILLED_PER_BUSINESS']).optional(),
     /** MUT-950: changes to the person's plan since they last saw one, oldest first (empty: nothing to show). Additive since 1.226.0-mut950. */
     planNotices: z.array(PlanNoticeSchema).optional(),
     /**
@@ -2484,6 +2491,12 @@ export const MeSchema = z
      * a delegated Me. POST /v1/me/security-alerts/seen marks them seen. Additive since 1.280.0-mut710.
      */
     securityAlerts: z.array(SecurityAlertSchema).optional(),
+    /**
+     * This person must link a Barmajiyat account before anything else answers here (403 BARMAJIYAT_LINK_REQUIRED). Present, and
+     * true, only while it is owed on this surface; absent once linked, on an older phone build and while the server's switch is off.
+     * Additive since 1.662.0-bar55.
+     */
+    barmajiyatRequired: z.literal(true).optional(),
     /**
      * MUT-1112 (ADR-386): each person-scope consent with the person's answer and whether to ask it, as GET
      * /v1/me/consents returns them, so a client decides on its launch read. Absent under a delegated token. Additive
@@ -4448,6 +4461,8 @@ export const CONFLICT_REASONS = [
   'COVERED_BY_GRANT',
   // MUT-2630: this person's businesses are each paid for on their own bill page.
   'BILLED_PER_BUSINESS',
+  'CONNECT_BARMAJIYAT_FIRST',
+  'BUSINESS_FIRST',
   'NO_BILLING_ACCOUNT',
   'BILLING_ACCOUNT_NEEDS_HELP',
   // MUT-115: this credential is already registered (to anyone).
@@ -8493,7 +8508,7 @@ export const TaxAuthorityReminderRunSchema = z
         organizationId: z.string().uuid(),
         stage: z.enum(['soon', 'ended']).nullable(),
         action: z.enum(['send', 'skip']),
-        skip: z.enum(['other-environment', 'no-refresh', 'profile-gone', 'plan', 'owner-gone', 'owner-inactive', 'suppressed']).nullable().openapi({ description: 'MUT-736: `plan` = the payer’s plan has no Tax Authority connection (Starter); nothing to renew. Additive since 1.143.0-mut736.' }),
+        skip: z.enum(['other-environment', 'no-refresh', 'profile-gone', 'country', 'plan', 'owner-gone', 'owner-inactive', 'suppressed']).nullable().openapi({ description: 'MUT-736: `plan` = the payer’s plan has no Tax Authority connection (Starter); nothing to renew. Additive since 1.143.0-mut736. MUT-2754: `country` = the business’s confirmed country has no Tax Authority to connect to.' }),
         outcome: z.string().nullable(),
       }),
     ),

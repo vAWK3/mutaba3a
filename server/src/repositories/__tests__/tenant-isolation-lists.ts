@@ -16,8 +16,8 @@ export const OPERATOR_ONLY: readonly Listed[] = [
     methods: ['organizations.create', 'organizations.setMoneyOwnerMtb3a', 'organizations.setTeam'],
   },
   {
-    reason: 'The team mirror job and its scripts (BAR-46): which business has a team and which rows we put there.',
-    methods: ['businessTeams.listTeamSourced', 'businessTeams.record'],
+    reason: 'The team mirror job and its scripts (BAR-46): which business has a team and which rows we put there. A new Barmajiyat link adds to it for the businesses that person owns (ADR-810).',
+    methods: ['businessTeams.listTeamSourced', 'businessTeams.record', 'businessTeams.addMirrored'],
   },
   {
     reason: 'Provisioning by the operator: it mints the key that will name the organization.',

@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/Button';
 import { trackPilotEvent } from '../analytics/portalAnalytics';
 import { Drawer } from '../components/Drawer';
 import { usePilotNoticeText } from '../components/usePilotNoticeText';
-import { isSellable } from '../data/billingView';
+import { isSellable, paymentsClosedOf } from '../data/billingView';
 import { pilotEventContext, pilotRecapSheetOf, pilotTierOf, recapTimeOf, type PilotRecap } from '../data/pilotEnd';
 import { usePilot } from '../data/pilotQueries';
 import { useMomentGate, useMomentRendered, useMomentsOn } from '../moments/momentGate';
@@ -75,7 +75,7 @@ function Sheet({ sheet, billing, onClosed }: { sheet: NonNullable<ReturnType<typ
                 {t('hosted.pilotWelcome.later')}
               </Button>
               <Button variant="primary" onClick={choose}>
-                {t('hosted.billing.pilotEnd.choose')}
+                {t(paymentsClosedOf(billing) ? 'hosted.billing.pilotEnd.view' : 'hosted.billing.pilotEnd.choose')}
               </Button>
             </>
           ) : (

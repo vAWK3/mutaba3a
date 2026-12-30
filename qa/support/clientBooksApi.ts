@@ -218,6 +218,8 @@ export interface ClientBooksOptions {
   customers?: StubCustomer[];
   /** MUT-768 follow-up: GET /v1/billing carries the plans on sale and Israel's VAT, as a configured server does. */
   prices?: boolean;
+  /** MUT-2630: plans are bought per business, so the desk takes no card. */
+  perBusiness?: boolean;
   /** MUT-1353 (ADR-469): what a set-up may give (the desk list's `trialPolicy`); absent = trials are off. */
   trialPolicy?: { phase: 'pilot' | 'after'; maxDays: number };
   /** MUT-565: the person already reads the three free client books (/v1/me carries `clientBooks`, billing is configured). */
@@ -398,7 +400,7 @@ export class ClientBooksApi {
     if (key === 'GET /v1/me') return this.signedIn ? json(this.me(language)) : error(401, 'UNAUTHENTICATED');
     if (key === 'GET /v1/billing') {
       const priced = this.options.prices ? { plans: PLANS, vatRate: { country: 'IL', percent: 18 }, vatRates: [{ country: 'IL', percent: 18 }] } : {};
-      if (!this.options.freeBooksUsed) return json(this.options.prices ? { configured: true, ...priced } : { configured: false });
+      if (!this.options.freeBooksUsed) return json({ ...(this.options.prices ? { configured: true, ...priced } : { configured: false }), ...(this.options.perBusiness ? { planRefusal: 'BILLED_PER_BUSINESS' } : {}) });
       return json({ configured: true, ...priced, countries: { consumer: ['IL'], consumerEverywhere: false, customTaxId: [] }, accountantPlan: { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false, interval: null, currency: null, catalog: { ILS: { month: 9900 }, USD: { month: 2900 } } } });
     }
     if (key === 'POST /v1/billing/checkout-session') {

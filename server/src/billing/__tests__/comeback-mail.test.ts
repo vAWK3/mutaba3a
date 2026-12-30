@@ -84,6 +84,7 @@ function harness() {
     subscribeLink: SUBSCRIBE,
     optOut: { portalOrigin: PORTAL, pepper: PEPPER },
     dryRun: false,
+    paymentsOpen: true,
     ...over,
   });
 
@@ -91,6 +92,14 @@ function harness() {
 }
 
 describe('runComebackMail (MUT-534)', () => {
+  it.each([undefined, false])('ADR-811: with payments closed (%s) nobody is asked back', async (paymentsOpen) => {
+    const h = harness();
+    await h.lapsed();
+    const over = paymentsOpen === undefined ? { paymentsOpen } : { paymentsOpen: false };
+    expect((await h.run(over as never)).summary).toMatchObject({ checked: 0, sent: 0 });
+    expect(h.outbox.list({})).toHaveLength(0);
+  });
+
   it('30 days after a paid lapse: one mail in their language with the come-back prices, recorded; a second run sends nothing', async () => {
     const h = harness();
     const { user, subscriptionId } = await h.lapsed({ locale: 'ar' });

@@ -88,6 +88,7 @@ function harness(transport: MailTransport | null = null) {
     gateOn: true,
     links: trialMailLinks(ORIGIN),
     dryRun: false,
+    paymentsOpen: true,
     ...overrides,
   });
 
@@ -141,6 +142,16 @@ describe('trialMailStageOf (MUT-419 D1, D2)', () => {
 });
 
 describe('runTrialMail (MUT-419)', () => {
+  it('ADR-811: with payments closed no stage is sent', async () => {
+    const h = harness();
+    const { user } = await h.person();
+    for (let day = 0; day <= 48; day++) {
+      h.setClock(jobAt(day));
+      await h.run({ now: jobAt(day), paymentsOpen: false });
+    }
+    expect(h.outbox.list({ to: user.email })).toHaveLength(0);
+  });
+
   it('A1: a trial person with no card gets each stage exactly once, in order, when the job runs every day', async () => {
     const h = harness();
     const { user } = await h.person();

@@ -357,6 +357,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     if (!redeemed) throw unusable(await stateAfterLosing(body.token, at));
     if (marketing && redeemed.consentChanged) emitMarketingEmailChanged(options.serverEvents, marketing);
     twoFactor.log(c, 'password.reset', person.id, { outcome: link.purpose });
+    if (credential.identityLink) await c.get('moveOwnedTeams')?.({ userId: person.id, uid: credential.identityLink.uid });
     // MUT-2584: the connection the old password proved went with it.
     if (redeemed.identityUnlinked) twoFactor.log(c, 'identity.unlinked', person.id, { method: 'password', outcome: 'password_reset' });
     if (claim) await verifiedAddressToStripe(person.id, redeemed.email);

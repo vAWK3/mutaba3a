@@ -21,3 +21,9 @@ export function safeNext(next: string | null | undefined): string {
   if (path === SIGN_IN || path.startsWith(`${SIGN_IN}/`)) return HOME;
   return next;
 }
+
+/** MUT-460 (2A): the operator console's paths. */
+export function isOperatorPath(next: string): boolean {
+  const path = next.split(/[?#]/, 1)[0];
+  return path === '/operator' || path.startsWith('/operator/');
+}

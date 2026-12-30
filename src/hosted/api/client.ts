@@ -1158,8 +1158,10 @@ export const api = {
   /** BAR-77: a passkey sign-in that did not finish, for analytics (enums only). 204. */
   passkeyCeremony: (report: Schemas['PasskeyCeremonyReport']) => request<void>('POST', '/v1/auth/identity/passkey-ceremony', { body: report }),
   identitySignIn: (idToken: string) => request<IdentityState>('POST', '/v1/auth/identity', { body: { idToken, client: 'web' } }),
-  identityLink: (body: { idToken: string; email: string; password?: string; code?: string }) => request<IdentityState>('POST', '/v1/auth/identity/link', { body: { ...body, client: 'web' } }),
+  identityLink: (body: { idToken: string; email: string; password?: string; code?: string; barmajiyatEmail?: string }) => request<IdentityState>('POST', '/v1/auth/identity/link', { body: { ...body, client: 'web' } }),
   identityLinkCode: (idToken: string, email: string) => request<{ sent: true; resendAfterSeconds: number }>('POST', '/v1/auth/identity/link/code', { body: { idToken, email, client: 'web' } }),
+  /** The Barmajiyat door: links the account whose session is open. 403 RECENT_SIGN_IN_REQUIRED (PASSWORD_NEEDED) asks for its password. */
+  barmajiyatLink: (body: Schemas['BarmajiyatLinkRequest']) => request<Me>('POST', '/v1/me/barmajiyat-link', { body }),
   identitySignup: (body: Omit<Schemas['IdentitySignupRequest'], 'client'>) => request<IdentityState>('POST', '/v1/auth/identity/signup', { body: { ...body, client: 'web' } }),
   malafatExchange: (result: string) => request<MalafatSignInState>('POST', '/v1/auth/malafat/exchange', { body: { result } }),
   /** MUT-596: prove the MTB3A account that has the email, with its password or a passkey assertion. */

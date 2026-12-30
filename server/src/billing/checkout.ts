@@ -168,7 +168,9 @@ export type CheckoutRefusal =
   | 'ADDRESS_INVALID'
   | 'TRIAL_NOT_OFFERED'
   | 'PLAN_CHECKOUT_OFF'
-  | 'BILLED_PER_BUSINESS';
+  | 'BILLED_PER_BUSINESS'
+  | 'CONNECT_BARMAJIYAT_FIRST'
+  | 'BUSINESS_FIRST';
 
 export interface CheckoutInput {
   userId: string;
@@ -287,6 +289,11 @@ export function currentSubscription<T extends SubscriptionState>(subscriptions: 
   const open = subscriptions.filter((s) => OPEN_RANK.has(s.status) && !(LIVE_STATUSES.has(s.status) && periodOver(s, now)));
   if (open.length > 0) return [...open].sort((a, b) => OPEN_RANK.get(b.status)! - OPEN_RANK.get(a.status)! || byEnd(a, b))[0];
   return [...subscriptions].filter((s) => !OPEN_RANK.has(s.status)).sort(byEnd)[0];
+}
+
+/** ADR-811: whether anything there can still be ended: a subscription Stripe hasn't closed. */
+export function hasOpenSubscription(subscriptions: readonly SubscriptionState[]): boolean {
+  return subscriptions.some((s) => OPEN_RANK.has(s.status));
 }
 
 export function planCheckout(input: CheckoutInput, person: PersonBilling, countries: BillingCountries, catalog: Catalog): CheckoutPlan {

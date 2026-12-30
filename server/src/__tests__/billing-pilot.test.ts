@@ -89,7 +89,7 @@ describe('MUT-752 pilot grants (admin token and operator console)', () => {
 
 describe('MUT-752 GET /v1/billing pilot', () => {
   it('a tester on a pilot grant sees the cohort, the end, no Welcome yet, and the three plans with Expected prices and limits', async () => {
-    const h = harness();
+    const h = harness({ paymentsOpen: true });
     const tester = await signedIn(h);
     const grant = await read(await adminGrant(h, { ...PILOT, userId: tester.id }));
     const billing = await tester.billing();

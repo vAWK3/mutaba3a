@@ -1,20 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { me, profile } from '../../__tests__/harness';
-import { COUNTRY_LAYERS, IN_ISRAEL, IN_UK, UNCONFIRMED, coreRules } from '../../__tests__/countryFixtures';
+import { COUNTRY_LAYERS, IN_ISRAEL, IN_JORDAN, IN_PALESTINE, IN_UK, UNCONFIRMED, coreRules } from '../../__tests__/countryFixtures';
 import type { Me, Receivable } from '../../api/client';
 import { employeesOpen } from '../../pages/employees/employeeRules';
 import { stepsFor } from '../../pages/invoicing/setupSteps';
+import { topicsFor } from '../../support/categories';
 import { quickEntriesFor, type QuickEntryFacts } from '../../shell/quickEntries';
 import { collectionsFor } from '../collectionRules';
 import { isSettleable } from '../incomeAffordances';
+import { targetOf } from '../getStarted';
 import { ownEntryTypes } from '../issueFirst';
-import { billingAddressDue, offers, rulesOfCountry } from '../jurisdiction';
+import { billingAddressDue, offers, rulesOfCountry, someBusinessOffers } from '../jurisdiction';
 import { EMPTY_TRANSFER_FORM, TYPED_BANK, transferFields, transferFormErrors, transferFormFor } from '../transferRules';
 import { billingDetailsBody, EMPTY_BILLING_ADDRESS, missingBillingFields, newBusinessAddress } from '../billingAddressForm';
 
 /** MUT-2420 (ADR-785): what a country brings shows only where it applies; a server that says nothing changes nothing. */
 const business = (jurisdiction?: typeof IN_UK) => profile({ owned: true, type: 'BUSINESS', writerOfRecord: null, ...(jurisdiction ? { jurisdiction } : {}) });
-const everyone = [['a server that says nothing', undefined, true], ['Israel', IN_ISRAEL, true], ['not confirmed yet', UNCONFIRMED, true], ['the United Kingdom', IN_UK, false]] as const;
+const everyone = [['a server that says nothing', undefined, true], ['Israel', IN_ISRAEL, true], ['not confirmed yet', UNCONFIRMED, true], ['Palestine', IN_PALESTINE, false], ['Jordan', IN_JORDAN, false], ['the United Kingdom', IN_UK, false]] as const;
 
 describe.each(everyone)('%s', (_name, jurisdiction, shown) => {
   const p = business(jurisdiction);
@@ -28,11 +30,31 @@ describe.each(everyone)('%s', (_name, jurisdiction, shown) => {
     const facts: QuickEntryFacts = { submitter: false, business: true, clearance: offers(p, 'CLEARANCE'), recordsReceived: true, writesExpenses: true, issues: true, invoiceInbox: true, cheques: true, statements: true };
     expect(quickEntriesFor(facts).includes('allocation_check')).toBe(shown);
   });
+  it(`the plan's Tax Authority line and the support topic ${shown}`, () => {
+    expect(someBusinessOffers(me([p]), 'CLEARANCE')).toBe(shown);
+    expect(topicsFor(me([p])).includes('tax_authority')).toBe(shown);
+  });
+  it(`the Tax Authority step opens this business ${shown}`, () => {
+    const issuer = me([p]);
+    issuer.user.features = ['invoicing'];
+    const context = { me: issuer, profile: p, hasGuide: () => false };
+    expect(targetOf({ id: 'tax_authority', done: false }, context) !== null).toBe(shown);
+  });
   it('an invoice in dollars is payable only where no country names the currency', () => {
     const owed = { origin: 'ISSUED_DOCUMENT', currency: 'USD', status: 'OPEN' } as unknown as Receivable;
     expect(isSettleable(owed, p)).toBe(!shown);
     expect(isSettleable({ ...owed, currency: 'ILS' }, p)).toBe(true);
   });
+});
+
+it('what is the person’s shows while one of their businesses has it; a personal profile is no business', () => {
+  const personal = profile({ owned: true, type: 'PERSONAL', business: false });
+  expect(someBusinessOffers(me([business(IN_JORDAN), business(IN_ISRAEL)]), 'CLEARANCE')).toBe(true);
+  expect(someBusinessOffers(me([business(IN_JORDAN), personal]), 'CLEARANCE')).toBe(false);
+  expect(someBusinessOffers(me([personal]), 'CLEARANCE')).toBe(true);
+  expect(topicsFor(null)).toContain('tax_authority');
+  const accountant = me([personal]);
+  expect(topicsFor({ ...accountant, user: { ...accountant.user, roles: { accountant: true } } } as Me)).toContain('tax_authority');
 });
 
 it('an owner is asked for the billing address until it is confirmed', () => {

@@ -34,7 +34,7 @@ import { formatDecimal } from '../format/DecimalAmount';
 import { todayInZone } from '../format/dates';
 import { profileKey, useMeOrNull, useWritableFor } from '../session/me';
 import { issueRefusalCode, issueRefusalGroup, trackPortal } from '../analytics/portalAnalytics';
-import { foreignCurrenciesOf, homeCountryOf, offersExport, rateDistance, useIssuingRules } from '../data/issuingRules';
+import { foreignCurrenciesOf, freeTaxNumber, homeCountryOf, offersExport, rateDistance, useIssuingRules } from '../data/issuingRules';
 import { useCustomer } from '../data/queries';
 import { ClientCountryAsk, VatTreatmentChip, type Treatment } from './issuing/ClientCountry';
 import { ShekelEquivalent } from './issuing/ShekelEquivalent';
@@ -723,7 +723,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     issue.reset();
   };
   // MUT-1855's rule (MUT-1853 A, D1): picking a business client at home with no number for a tax document opens the fix, once per client.
-  const fixMissing = customer !== null && customer.id === customerId && taxDetailsRequired && taxDocument && customer.kind === 'BUSINESS' && !customer.taxId && !(customer.country && customer.country !== home);
+  const fixMissing = customer !== null && customer.id === customerId && taxDetailsRequired && !freeTaxNumber(rules.data) && taxDocument && customer.kind === 'BUSINESS' && !customer.taxId && !(customer.country && customer.country !== home);
   const fixedFor = useRef<string | null>(null);
   useEffect(() => {
     if (!fixMissing || !customer || fixedFor.current === customer.id || start.fromEntry) return;
@@ -1049,7 +1049,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const refusalDetails = (refusalError?.details ?? {}) as { heldKey?: unknown; authorityMessage?: unknown };
   const refusedHeld = refusalError !== null && isHeldRefusal(refusalError);
   const entryCurrencyLine = refusalError !== null && currencyLock !== null && entryCurrencyRefused(refusalError.details) ? t(`hosted.issue.currency.lockedTip.${currencyLock}`) : null;
-  const refusalText = ownPrompt ? null : (entryCurrencyLine ?? (refusalError ? refusalMessage(refusalError, t, language) : refusal ? t('hosted.issue.failed') : null));
+  const refusalText = ownPrompt ? null : (entryCurrencyLine ?? (refusalError ? refusalMessage(refusalError, t, language, currency) : refusal ? t('hosted.issue.failed') : null));
   const original = typeof refusalDetails.authorityMessage === 'string' && refusalDetails.authorityMessage !== '' ? refusalDetails.authorityMessage : null;
 
   // MUT-1952 (ADR-560): a held allocation number is the accountant's to decide. The owner may cancel, ask the accountant, or
@@ -2000,14 +2000,14 @@ function AllocationSkippedLine({ reason, onAddNumber }: { reason: 'CUSTOMER_NO_N
   );
 }
 
-function refusalMessage(error: ApiError, t: (key: string, vars?: Record<string, string>) => string, language: Parameters<typeof formatMonth>[1]): string {
+function refusalMessage(error: ApiError, t: (key: string, vars?: Record<string, string>) => string, language: Parameters<typeof formatMonth>[1], currency: string): string {
   const reason = apiErrorReason(error);
   // MUT-647: the entry already has an invoice issued elsewhere; MTB3A issues none for it while it is attached.
   if (reason === 'EXTERNAL_INVOICE_ATTACHED') return t('hosted.issue.refusals.EXTERNAL_INVOICE_ATTACHED', { number: String((error.details as { number?: unknown }).number ?? '') });
   // MUT-711 (AC3): the previewed number was taken first; the allocation number must be requested again for the new one.
   if (reason === 'ALLOCATION_NUMBER_MOVED') return t('hosted.issue.refusals.ALLOCATION_NUMBER_MOVED', { next: String((error.details as { next?: unknown }).next ?? '') });
-  // MUT-643: the credit notes on the original reached its total; `maximum` is in minor units.
-  if (reason === 'CREDIT_EXCEEDS_ORIGINAL') return t('hosted.issue.refusals.CREDIT_EXCEEDS_ORIGINAL', { maximum: minorDigitsToDecimal(String((error.details as { maximum?: unknown }).maximum ?? '0'), 2) });
+  // MUT-643: the credit notes on the original reached its total; `maximum` is in the document's minor units (JOD has 3 decimals).
+  if (reason === 'CREDIT_EXCEEDS_ORIGINAL') return t('hosted.issue.refusals.CREDIT_EXCEEDS_ORIGINAL', { maximum: minorDigitsToDecimal(String((error.details as { maximum?: unknown }).maximum ?? '0'), isoExponent(currency) ?? 2) });
   // MUT-1952: a closed month and a rate limit name the month and the wait in their line.
   if (reason === 'PERIOD_CLOSED' || error.code === 'PERIOD_CLOSED') {
     const month = (error.details as { month?: unknown } | null)?.month;

@@ -12,12 +12,17 @@ export interface PaperKindSpec {
   kind: string;
   /** typical: the date field shows first; never: it is offered but not expected. */
   expires: 'typical' | 'never';
+  /** What the business's country must offer for the kind to exist there; absent: every country. */
+  needs?: 'withholding';
   labels: Record<PaperLanguage, string>;
 }
 
 export const PAPER_KINDS: readonly PaperKindSpec[] = ilPapers.kinds as PaperKindSpec[];
 export const PAPER_KIND_IDS = PAPER_KINDS.map((k) => k.kind) as [string, ...string[]];
 export const paperKindSpec = (kind: string): PaperKindSpec | null => PAPER_KINDS.find((k) => k.kind === kind) ?? null;
+
+/** MUT-2754: the kinds a business is asked for, by what its country offers. A paper already kept shows whatever the country. */
+export const paperKindOffered = (spec: PaperKindSpec, offers: { withholding: boolean }): boolean => spec.needs === undefined || offers[spec.needs];
 
 /** The link lifetimes a person may pick; 7 days is the default (Basel, 2026-12-18). */
 export const LINK_EXPIRY_DAYS = [1, 7, 30] as const;

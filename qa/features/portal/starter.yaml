@@ -30,6 +30,24 @@ features:
       - The drawer says Active and "You're on Starter, free", Documents this month 1 of 3, Scans this month 7 of 12, the reset day, Starter's three lines, and See plans; no Upgrade to Pro
       - The meters turn butter with what is left, and Upgrade to Pro shows under them
       - It reads «أنت على برنامج البداية المجاني», right to left
+  - id: payments-closed
+    title: With payments closed, Billing and a limit on Starter show the month and no way to buy
+    tier: secondary
+    paths:
+      - src/hosted/data/usePaymentsClosed.ts
+      - src/hosted/data/billingView.ts
+      - src/hosted/components/BillingDrawer.tsx
+      - src/hosted/components/PlanLimitNotice.tsx
+      - src/hosted/i18n/en.json
+      - src/hosted/i18n/ar.json
+    steps:
+      - As a Starter person at 3 of 3 documents, with payments closed, open You › Account › Billing
+      - Open the address that asks for the Subscribe step
+      - Open Billing in Arabic
+    expect:
+      - The month's documents and scans show, with no See plans, no Upgrade and no price
+      - The same Billing opens, never a plan or a card form
+      - It reads right to left, with nothing to buy
   - id: starter-invoice-cap
     title: At 3 of 3 the Issue drawer opens refused with the reset day and Upgrade to Pro; a 4th document is refused by the server too
     tier: secondary
@@ -114,6 +132,20 @@ features:
       - One quiet line "10 of 12 scans this month · Resets on …"
       - A banner "1 scan left this month" with Upgrade to Pro and Hide; after Hide it is gone
       - The line "No documents left this month · Resets on … · Upgrade to Pro", with no Hide
+  - id: connect-barmajiyat-first
+    title: Billed per business, a person with no Barmajiyat account is offered Continue with Barmajiyat instead of a plan
+    tier: core
+    tickets: [MUT-2630]
+    paths:
+      - src/hosted/components/BillingDrawer.tsx
+      - server/src/billing/per-business.ts
+      - server/src/routes/billing.ts
+    steps:
+      - As a Starter person with no Barmajiyat account, open You › Account › Billing
+      - Choose Continue with Barmajiyat
+    expect:
+      - Billing has Continue with Barmajiyat and no Subscribe or See plans
+      - The Barmajiyat page opens for MTB3A
   - id: per-business-bill
     title: Billed per business, Billing has a card per business and a pack is charged only after its amount is confirmed
     tier: core

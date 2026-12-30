@@ -6,6 +6,7 @@ import { useTp } from '../../lib/i18n/plural';
 import { trackPlanEvent } from '../analytics/portalAnalytics';
 import { billingQuery } from '../data/billingQueries';
 import { useIncludedAccount } from '../data/useIncludedAccount';
+import { usePaymentsClosed } from '../data/usePaymentsClosed';
 import { usePlanPrice, vatRateOf } from '../data/billingPlans';
 import { sellablePlanOf, upgradeOffered, type PlanLimit, type SellablePlan } from '../data/planUsage';
 import { formatDay } from '../format/dates';
@@ -182,6 +183,7 @@ export function UpgradeTo({ plan, size, variant = 'primary', asLink = false }: {
   const drawers = useAccountDrawers();
   const me = useMeOrNull();
   const included = useIncludedAccount();
+  const closed = usePaymentsClosed();
   const from = me?.plan?.current ?? 'starter';
   const subscribed = from === 'solo' || from === 'business' || from === 'firm' || from === 'freelancer';
   const upgrade = () => {
@@ -190,8 +192,8 @@ export function UpgradeTo({ plan, size, variant = 'primary', asLink = false }: {
     if (subscribed) drawers.openChangePlan(plan);
     else drawers.openUpgrade(plan);
   };
-  // MUT-2607: never a way into a plan screen for an account with no plan to pick.
-  if (included) return null;
+  // MUT-2607: never a way into a plan screen for an account with no plan to pick, nor (ADR-811) while none can be bought.
+  if (included || closed) return null;
   const label = t('hosted.planLimit.upgradeTo', { plan: t(`hosted.plan.name.${plan}`) });
   if (asLink) {
     return (

@@ -40,6 +40,7 @@ function harness(over: Partial<AppDependencies> & { sales?: boolean } = {}) {
     version: '0.1.0-test',
     now: () => NOW,
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60 * 24 * 400, absoluteHours: 24 * 400, secureCookie: true, trustedProxyHops: 1 },
+    paymentsOpen: true,
     stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: checkout },
     billingCountries: COUNTRIES,
     billingTaxes: IL_ON,
@@ -116,11 +117,22 @@ describe('POST /v1/billing/checkout-session for a plan (MUT-702 Part B)', () => 
     expect(h.checkout.calls.indexOf(`address:${customer}`)).toBeLessThan(h.checkout.calls.lastIndexOf(`checkout:${customer}`));
   });
 
-  it('Business yearly with a Jordanian address is USD', async () => {
+  it('MUT-2630: a closed plan is never sold, however it is asked for, and no Checkout is made', async () => {
     const h = harness();
     const u = await person(h);
-    expect((await u.post(CHECKOUT, body({ plan: 'business', interval: 'year', country: 'JO', address: JO }))).status).toBe(200);
-    expect(h.checkout.checkoutSessions.at(-1)!.line_items).toEqual([{ price: 'price_business_y_usd', quantity: 1 }]);
+    for (const plan of ['business', 'firm']) {
+      const res = await u.post(CHECKOUT, body({ plan }));
+      expect(res.status).toBe(409);
+      expect((await read(res)).error.details).toMatchObject({ reason: 'PLAN_CHECKOUT_OFF' });
+    }
+    expect(h.checkout.checkoutSessions).toHaveLength(0);
+  });
+
+  it('Solo yearly with a Jordanian address is USD', async () => {
+    const h = harness();
+    const u = await person(h);
+    expect((await u.post(CHECKOUT, body({ interval: 'year', country: 'JO', address: JO }))).status).toBe(200);
+    expect(h.checkout.checkoutSessions.at(-1)!.line_items).toEqual([{ price: 'price_solo_y_usd', quantity: 1 }]);
     expect(h.checkout.checkoutSessions.at(-1)!.automatic_tax).toEqual({ enabled: false });
   });
 
@@ -197,7 +209,7 @@ describe('POST /v1/billing/checkout-session for a plan (MUT-702 Part B)', () => 
     await u.post(CHECKOUT, body());
     const customer = String(h.checkout.checkoutSessions.at(-1)!.customer);
     h.checkout.stripeSubscriptions.set(customer, [{ status: 'active', currentPeriodEnd: new Date(NOW.getTime() + 20 * 86_400_000) }]);
-    const res = await u.post(CHECKOUT, body({ plan: 'business' }));
+    const res = await u.post(CHECKOUT, body({ interval: 'year' }));
     expect(res.status).toBe(409);
     expect((await read(res)).error.details).toMatchObject({ reason: 'ALREADY_SUBSCRIBED' });
   });
@@ -206,7 +218,7 @@ describe('POST /v1/billing/checkout-session for a plan (MUT-702 Part B)', () => 
     const h = harness();
     const u = await person(h);
     await u.post(CHECKOUT, body());
-    await u.post(CHECKOUT, body({ plan: 'firm' }));
+    await u.post(CHECKOUT, body({ interval: 'year' }));
     expect(h.checkout.expiredCheckouts).toBe(1);
   });
 });
@@ -215,11 +227,9 @@ describe('there is no trial at Checkout (MUT-2630)', () => {
   it('`trial: true` is always refused 409 TRIAL_NOT_OFFERED, and no Checkout is made', async () => {
     const h = harness();
     const u = await person(h);
-    for (const plan of ['solo', 'business']) {
-      const res = await u.post(CHECKOUT, body({ plan, trial: true }));
-      expect(res.status).toBe(409);
-      expect((await read(res)).error.details).toMatchObject({ reason: 'TRIAL_NOT_OFFERED' });
-    }
+    const res = await u.post(CHECKOUT, body({ plan: 'solo', trial: true }));
+    expect(res.status).toBe(409);
+    expect((await read(res)).error.details).toMatchObject({ reason: 'TRIAL_NOT_OFFERED' });
     expect(h.checkout.checkoutSessions).toHaveLength(0);
   });
 });

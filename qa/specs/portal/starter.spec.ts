@@ -53,6 +53,35 @@ test('On Starter, Billing is a normal state with this month’s documents and sc
   });
 });
 
+test('With payments closed, Billing and a limit on Starter show the month and no way to buy', { tag: '@portal.starter.payments-closed' }, async ({ page, step }) => {
+  const closed = () => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { documents: 3, scans: 7, paymentsClosed: true } });
+  const nothingToBuy = async () => {
+    await expect(page.getByRole('button', { name: /See plans|Upgrade|Subscribe|Choose a plan|اشترك|البرامج/ })).toHaveCount(0);
+    await expect(page.getByRole('dialog').getByText(/₪|\$/)).toHaveCount(0);
+  };
+
+  await step('As a Starter person at 3 of 3 documents, with payments closed, open You › Account › Billing', async () => {
+    await closed().open(page, `/p/${OFFICE_A}`);
+    const drawer = await openBilling(page);
+    await expect(drawer.getByText("You're on Starter, free")).toBeVisible();
+    await expect(drawer.getByTestId('usage-documents')).toContainText('3 of 3');
+    await nothingToBuy();
+  });
+
+  await step('Open the address that asks for the Subscribe step', async () => {
+    await closed().open(page, `/p/${OFFICE_A}?billing=true&step=subscribe`);
+    await expect(page.getByRole('dialog', { name: 'Billing' }).getByTestId('usage-documents')).toContainText('3 of 3');
+    await nothingToBuy();
+  });
+
+  await step('Open Billing in Arabic', async () => {
+    await closed().open(page, `/p/${OFFICE_A}`, 'ar');
+    const drawer = await openBilling(page, 'ar');
+    await expect(drawer.getByTestId('usage-documents')).toBeVisible();
+    await nothingToBuy();
+  });
+});
+
 test('At 3 of 3 the Issue drawer opens refused with the reset day and Upgrade to Pro; a 4th document is refused by the server too', { tag: '@portal.starter.starter-invoice-cap' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], clients: 1, invoicing: 'ready', starter: { documents: 2 } });
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
@@ -188,6 +217,23 @@ test('Home’s 80% line, the 90% nudge that can be hidden, and the limit line th
     await expect(line).toContainText(/No documents left this month · Resets on/);
     await expect(line.getByRole('button', { name: 'Upgrade to Pro' })).toBeVisible();
     await expect(line.getByRole('button', { name: 'Hide' })).toHaveCount(0);
+  });
+});
+
+test('Billed per business, a person with no Barmajiyat account is offered Continue with Barmajiyat instead of a plan', { tag: '@portal.starter.connect-barmajiyat-first' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { connectFirst: true } });
+  await page.route('https://id.brmajiyat.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Barmajiyat</title><p>Barmajiyat</p>' }));
+
+  await step('As a Starter person with no Barmajiyat account, open You › Account › Billing', async () => {
+    await api.open(page, `/p/${OFFICE_A}`);
+    const drawer = await openBilling(page);
+    await expect(drawer.getByRole('button', { name: 'Continue with Barmajiyat' })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: /Subscribe|See plans/ })).toHaveCount(0);
+  });
+
+  await step('Choose Continue with Barmajiyat: its page opens for MTB3A', async () => {
+    await page.getByRole('dialog', { name: 'Billing' }).getByRole('button', { name: 'Continue with Barmajiyat' }).click();
+    await expect(page).toHaveURL(/^https:\/\/id\.brmajiyat\.com\/\?app=mtb3a&.*mode=signin/);
   });
 });
 

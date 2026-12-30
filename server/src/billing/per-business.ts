@@ -14,6 +14,17 @@ export async function billedPerBusiness(store: Pick<LedgerStore, 'billingEngine'
   return link ? { uid: link.uid } : null;
 }
 
+/**
+ * MUT-2630 (Basel, 25 December 2026): with the engine on, a plan is bought for one business on its bill page and never
+ * for the whole person. Why this person's Checkout is refused, or null where the engine is off and nothing changes.
+ */
+export async function personPlanRefusalOf(store: LedgerStore, userId: string): Promise<'CONNECT_BARMAJIYAT_FIRST' | 'BUSINESS_FIRST' | 'BILLED_PER_BUSINESS' | null> {
+  if (!store.billingEngine) return null;
+  if (!(await billedPerBusiness(store, userId))) return 'CONNECT_BARMAJIYAT_FIRST';
+  const businesses = (await ownedProfilesOf(store, userId)).filter((p) => p.personalOwnerUserId === null && p.profileType !== 'PERSONAL');
+  return businesses.length > 0 ? 'BILLED_PER_BUSINESS' : 'BUSINESS_FIRST';
+}
+
 /** The businesses that pay with a line of their own: none of them counts against the person's plan. */
 export async function businessesWithOwnLine(store: Pick<LedgerStore, 'billing'>, userId: string, organizationIds: readonly string[], now: Date): Promise<Set<string>> {
   if (organizationIds.length === 0) return new Set();

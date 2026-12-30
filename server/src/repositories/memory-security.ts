@@ -37,8 +37,8 @@ export class MemorySecurity implements SecurityRepository {
     return copyAlert(alert);
   };
 
-  mailedSince: SecurityRepository['mailedSince'] = async (userId, kind, since) =>
-    [...this.#alerts.values()].some((a) => a.userId === userId && a.kind === kind && a.mailedAt !== null && a.mailedAt >= since);
+  mailedSince: SecurityRepository['mailedSince'] = async (userId, kind, profileId, since) =>
+    [...this.#alerts.values()].some((a) => a.userId === userId && a.kind === kind && a.profileId === profileId && a.mailedAt !== null && a.mailedAt >= since);
 
   markMailed: SecurityRepository['markMailed'] = async (id, at) => {
     const alert = this.#alerts.get(id);

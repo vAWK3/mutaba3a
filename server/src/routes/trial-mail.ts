@@ -43,6 +43,8 @@ export interface TrialMailRouteOptions {
   offers?: readonly OfferEntry[];
   /** MUT-703 (PLAN_CHECKOUT): the offer line is the plans' launch offer. Absent = off (the legacy one). */
   planSales?: boolean;
+  /** ADR-811 (PAYMENTS_OPEN): absent = closed: these ask for a card, so none is sent. A card trial's own reminders are. */
+  paymentsOpen?: boolean;
   /** MUT-1356: `card_trial_mail_sent`. Absent = none. */
   cardTrialMailEvents?: CardTrialMailEvents;
 }
@@ -64,8 +66,9 @@ export function trialMailRoutes(options: TrialMailRouteOptions): OpenAPIHono<App
     const card = options.checkout
       ? await runCardTrialMail({ store: options.store, mailer: options.mailer, logger: options.logger, now, stripe: options.checkout, manageLink: `${origin.replace(/\/+$/, '')}/?billing=true`, dryRun, ...(options.cardTrialMailEvents ? { events: options.cardTrialMailEvents } : {}) })
       : null;
-    const offer = await trialMailOffer(options.checkout ?? null, options.offers ?? OFFERS, now, options.logger, options.planSales ?? false);
-    const runOptions: TrialMailRunOptions = { store: options.store, mailer: options.mailer, logger: options.logger, now, gateOn: options.gateOn, links: trialMailLinks(origin), dryRun, offer, budgetMs: Math.max(0, TRIAL_MAIL_TIME_BUDGET_MS - (performance.now() - started)) };
+    const paymentsOpen = options.paymentsOpen === true;
+    const offer = !paymentsOpen ? null : await trialMailOffer(options.checkout ?? null, options.offers ?? OFFERS, now, options.logger, options.planSales ?? false);
+    const runOptions: TrialMailRunOptions = { store: options.store, mailer: options.mailer, logger: options.logger, now, gateOn: options.gateOn, links: trialMailLinks(origin), paymentsOpen, dryRun, offer, budgetMs: Math.max(0, TRIAL_MAIL_TIME_BUDGET_MS - (performance.now() - started)) };
     const { summary, rows } = await runTrialMail(runOptions);
     const cardTrial: CardTrialMailSummary | null = card?.summary ?? null;
     const cardTrialRows: CardTrialMailRow[] = card?.rows ?? [];

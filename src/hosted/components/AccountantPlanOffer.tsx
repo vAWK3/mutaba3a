@@ -6,7 +6,8 @@ import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Input';
 import { ApiError, apiErrorReason, type AccountantPlanBilling, type ClientBooksSummary, type MeWithClientBooks } from '../api/client';
 import { billingQuery, useStartAccountantCheckout } from '../data/billingQueries';
-import { checkoutRouteOf, currencyOfCountry } from '../data/billingView';
+import { checkoutRouteOf, currencyOfCountry, paymentsClosedOf } from '../data/billingView';
+import { usePaymentsClosed } from '../data/usePaymentsClosed';
 import { Banner, BuyerChoice } from './billingParts';
 import { countryName, countryOptions } from '../data/countries';
 import { formatDecimal } from '../format/DecimalAmount';
@@ -118,6 +119,11 @@ export function AccountantPlanOffer({ returnPath, place }: { returnPath: string;
   return place === 'invite' || isAccountantRole(me) ? <AccountantPlanOfferBody returnPath={returnPath} place={place} /> : null;
 }
 
+/** The sentence above the offer: it asks for the plan, so it waits while nobody can pay (ADR-811). */
+export function AccountantPlanLead({ text, className }: { text: string; className?: string }) {
+  return usePaymentsClosed() ? null : <p className={className}>{text}</p>;
+}
+
 function AccountantPlanOfferBody({ returnPath, place }: { returnPath: string; place: PlanOfferPlace }) {
   const { t, language } = useLanguage();
   const ids = useId();
@@ -144,6 +150,8 @@ function AccountantPlanOfferBody({ returnPath, place }: { returnPath: string; pl
   const contactUs = route === 'contact-us' || refusal === 'contactUs';
   // Subscribe waits for a price on screen (the catalog) and a country this buyer can pay from
   const canSubscribe = prices.length > 0 && country !== '' && route !== null && !contactUs && !checkout.isPending;
+  // ADR-811: nothing to pick or press while nobody can pay.
+  if (paymentsClosedOf(billing.data)) return place === 'billing' ? null : <p>{t('hosted.billing.openSoon')}</p>;
   return (
     <div className="hp-plan-offer" data-testid="accountant-plan-offer">
       <p className="hp-plan-offer-price">

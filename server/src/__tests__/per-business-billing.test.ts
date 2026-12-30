@@ -27,12 +27,14 @@ function setup(options: { engine?: boolean } = {}) {
   }
   const registered: { organizationId: string; uid: string }[] = [];
   const stripe = new FakeStripeGateway(() => NOW);
+  const checkoutGateway = new FakeCheckoutGateway();
   const h = accountantHarness({
     billingEngine: { engine: engine.engine, routes: { fetch: () => new Response(null, { status: 404 }) }, cardPageDone: async () => false, job: async () => ({ finished: 0, tried: 0, busy: 0, sent: 0, failed: 0 }) },
     store,
     planCheckout: true,
     planSales: true,
-    stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: new FakeCheckoutGateway() },
+    paymentsOpen: true,
+    stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway },
     registerBusinessTeam: async ({ organizationId, uid }) => {
       registered.push({ organizationId, uid });
       await store.businessTeams.record({ organizationId, source: 'MIRROR', mirroredMemberIds: [uid], at: NOW });
@@ -40,7 +42,7 @@ function setup(options: { engine?: boolean } = {}) {
     },
   });
   h.setNow(NOW);
-  return { ...h, engine, registered };
+  return { ...h, engine, registered, checkoutGateway };
 }
 type Setup = ReturnType<typeof setup>;
 
@@ -116,6 +118,34 @@ describe('a second business is paid for on its own line', () => {
     const res = await h.app.request('/v1/billing/checkout-session', json({ plan: 'solo', interval: 'month', country: 'IL', buyer: 'person', returnPath: '/' }, p.auth));
     expect(res.status).toBe(409);
     expect((await read(res)).error.details).toMatchObject({ reason: 'BILLED_PER_BUSINESS' });
+  });
+
+  const checkout = (h: Setup, p: Person, body: Record<string, unknown>) =>
+    h.app.request('/v1/billing/checkout-session', json({ interval: 'month', country: 'IL', buyer: 'person', returnPath: '/', address: { country: 'IL', line1: '1 Test St', city: 'Haifa', postalCode: '3100000' }, ...body }, p.auth));
+
+  it.each([
+    ['nobody without a Barmajiyat account', false, true, 'CONNECT_BARMAJIYAT_FIRST'],
+    ['nobody without a business', true, false, 'BUSINESS_FIRST'],
+    ['nobody with a business', true, true, 'BILLED_PER_BUSINESS'],
+  ] as const)('a plan for the whole person is sold to %s', async (_, linked, business, reason) => {
+    const h = setup();
+    const p = await owner(h, linked);
+    if (business) await created(h, p, 'Studio');
+    for (const body of [{ plan: 'solo' }, { plan: 'business' }, { plan: 'firm' }, {}]) {
+      const res = await checkout(h, p, body);
+      expect(res.status).toBe(409);
+      expect((await read(res)).error).toMatchObject({ code: 'CONFLICT', details: { reason } });
+    }
+    expect(h.checkoutGateway.checkoutSessions).toHaveLength(0);
+    expect(await read(await h.app.request('/v1/billing', { headers: p.auth }))).toMatchObject({ planRefusal: reason });
+  });
+
+  it('with the engine off Pro is still sold to the person', async () => {
+    const h = setup({ engine: false });
+    const p = await owner(h, false);
+    await created(h, p, 'Studio');
+    expect((await read(await checkout(h, p, { plan: 'solo' }))).error?.details?.reason).not.toMatch(/FIRST|BUSINESS/);
+    expect(await read(await h.app.request('/v1/billing', { headers: p.auth }))).not.toHaveProperty('planRefusal');
   });
 
   it.each([['the billing engine off', { engine: false }, true], ['no Barmajiyat account', {}, false]] as const)('with %s nothing changes', async (_, options, linked) => {

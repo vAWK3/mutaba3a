@@ -276,6 +276,12 @@ const envSchema = z.object({
    */
   PLAN_CHECKOUT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * ADR-811: whether anyone can pay. Only exactly "true" opens it; missing or off, nothing here sells: no Checkout, no
+   * card page, no charge, no price, no mail that invites to buy, whatever PLAN_CHECKOUT and BILLING_ENGINE say. Reading,
+   * ending, grants and Stripe's webhooks go on.
+   */
+  PAYMENTS_OPEN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-734 (ADR-291; MUT-704 AC1/AC6): Solo, Business and Firm enforce their business count, as Starter does: past it
    * the person picks which stay active (the rest read-only) and creating another is 409 PLAN_LIMIT businesses. Only
    * exactly "true" turns it on; off = only Starter's count is enforced (today). On with the pricing release (plan Q2).
@@ -1048,6 +1054,15 @@ const envSchema = z.object({
    * that already sign in are not touched. Needs IDENTITY_PROJECT_ID.
    */
   SIGNUP_BARMAJIYAT_ONLY: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * Basel, 2026-12-30: nobody uses MTB3A without a Barmajiyat account, people who already have an MTB3A account included.
+   * On: a signed-in person with no linked Barmajiyat account gets 403 BARMAJIYAT_LINK_REQUIRED on everything but who they
+   * are, linking, signing out, closing the account and downloading their records. The portal and connected agents follow
+   * it at once; phones only from the build given per platform (unset = no phone is asked). Needs IDENTITY_PROJECT_ID.
+   */
+  BARMAJIYAT_REQUIRED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  BARMAJIYAT_REQUIRED_IOS_FROM_BUILD: z.coerce.number().int().positive().optional(),
+  BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD: z.coerce.number().int().positive().optional(),
   /** BAR-38 (ADR-541): the Barmajiyat Identity project whose ID tokens are accepted (`barmajiyat-identity`). Unset = Sign in with Barmajiyat is off. */
   IDENTITY_PROJECT_ID: z.string().min(1).max(64).optional(),
   /**
@@ -1444,6 +1459,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (config.SIGNUP_BARMAJIYAT_ONLY && !config.IDENTITY_PROJECT_ID) {
     throw new ConfigError('Invalid configuration:\n  SIGNUP_BARMAJIYAT_ONLY: needs IDENTITY_PROJECT_ID, or nobody new could get in');
   }
+  if (config.BARMAJIYAT_REQUIRED && !config.IDENTITY_PROJECT_ID) {
+    throw new ConfigError('Invalid configuration:\n  BARMAJIYAT_REQUIRED: needs IDENTITY_PROJECT_ID, or everyone would be asked for an account nobody can link');
+  }
+  if (!config.BARMAJIYAT_REQUIRED && (config.BARMAJIYAT_REQUIRED_IOS_FROM_BUILD !== undefined || config.BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD !== undefined)) {
+    throw new ConfigError('Invalid configuration:\n  BARMAJIYAT_REQUIRED_IOS_FROM_BUILD and BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD: need BARMAJIYAT_REQUIRED, which they narrow');
+  }
+  if ((config.BARMAJIYAT_REQUIRED_IOS_FROM_BUILD === undefined) !== (config.BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD === undefined)) {
+    throw new ConfigError('Invalid configuration:\n  BARMAJIYAT_REQUIRED_IOS_FROM_BUILD and BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD: set both or neither, or a phone that says it is the other platform is never asked');
+  }
   if (config.DEVICE_SIGNUP_CAPTCHA && !config.DEVICE_SIGNUP) {
     throw new ConfigError('Invalid configuration:\n  DEVICE_SIGNUP_CAPTCHA: needs DEVICE_SIGNUP, whose create ask it checks');
   }
@@ -1553,6 +1577,8 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.CLIENT_IDENTITY && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PROFILE_PII_KEY) {
     refuse('PROFILE_PII_KEY', `business profiles' ID numbers need their own key on ${config.NODE_ENV}`);
   }
+  // MUT-2743: the form that confirms an address abroad opens only with core issuing on, so a deadline alone would lock businesses out.
+  if (config.BILLING_DETAILS_DUE && !config.CORE_INVOICING) refuse('BILLING_DETAILS_DUE', 'the deadline needs CORE_INVOICING: without it a business past the day can\'t open the form that ends it');
   const makhzan = [config.MAKHZAN_URL, config.MAKHZAN_SERVICE_KEY, config.MAKHZAN_WEBHOOK_SECRET];
   if (makhzan.some(Boolean) && !makhzan.every(Boolean)) refuse('MAKHZAN_URL', 'Makhzan needs MAKHZAN_URL, MAKHZAN_SERVICE_KEY and MAKHZAN_WEBHOOK_SECRET, or none of them');
   if (deployedEnv && config.MAKHZAN_URL && !config.MAKHZAN_URL.startsWith('https://')) refuse('MAKHZAN_URL', `the key and clients' documents travel to it: https only on ${config.NODE_ENV}`);

@@ -5,6 +5,7 @@ import { trackPilotEvent } from '../analytics/portalAnalytics';
 import { Drawer } from '../components/Drawer';
 import { StarterDrops } from '../components/PilotRecapCard';
 import { Scene } from '../components/Scene';
+import { paymentsClosedOf } from '../data/billingView';
 import { pilotEventContext, type PilotStarterSheet } from '../data/pilotEnd';
 import { usePilotStarter } from '../data/pilotQueries';
 import { useMomentGate, useMomentRendered, useMomentsOn } from '../moments/momentGate';
@@ -68,7 +69,7 @@ function Sheet({ sheet, billing, onClosed }: { sheet: PilotStarterSheet; billing
             {t('hosted.pilotWelcome.later')}
           </Button>
           <Button variant="primary" onClick={choose}>
-            {t('hosted.billing.pilotEnd.choose')}
+            {t(paymentsClosedOf(billing) ? 'hosted.billing.pilotEnd.view' : 'hosted.billing.pilotEnd.choose')}
           </Button>
         </div>
       }

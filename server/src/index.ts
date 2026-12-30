@@ -105,6 +105,8 @@ import { Redis } from '@upstash/redis';
 import { createLayeredMembershipStore, createLocalMembershipStore, createTeamMembershipChecker, createUpstashMembershipStore } from './identity/team-membership.js';
 import { prismaTeamSnapshotLoader } from './identity/team-snapshot-db.js';
 import { createTeamRegister, TEAM_REGISTER_BUDGET_MS } from './identity/team-register.js';
+import { barmajiyatDoorOf } from './auth/barmajiyat-door.js';
+import { createTeamOwnerMove } from './identity/team-owner-move.js';
 import { createIdentityVerifier } from './identity/token.js';
 
 const config = loadConfig();
@@ -646,6 +648,11 @@ const app = createApp({
   teamReconciler: config.TEAM_RECONCILER_ENABLED && teamClient
     ? createTeamReconciler({ load: prismaTeamSnapshotLoader(config.DATABASE_URL, { names: config.TEAM_NAMES }), client: teamClient, teams: store.businessTeams, now: () => new Date() })
     : null,
+  barmajiyatDoor: barmajiyatDoorOf(config),
+  // A person who links becomes their Barmajiyat uid in the Team service at once, so their bill opens; the reconciler is the backup.
+  moveOwnedTeams: config.TEAM_RECONCILER_ENABLED && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET
+    ? createTeamOwnerMove({ client: new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET, timeoutMs: TEAM_REGISTER_BUDGET_MS }), store, now: () => new Date(), logger })
+    : null,
   // MUT-2554: a business an app makes is in the Team service before the app has its answer; a slow service is given up on.
   registerBusinessTeam: config.TEAM_RECONCILER_ENABLED && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET
     ? createTeamRegister({ client: new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET, timeoutMs: TEAM_REGISTER_BUDGET_MS }), teams: store.businessTeams, now: () => new Date(), logger, names: config.TEAM_NAMES })
@@ -656,6 +663,7 @@ const app = createApp({
         taxes: ourTaxes,
         engineStore: store.billingEngine,
         // config refuses BILLING_ENGINE without each of these.
+        paymentsOpen: config.PAYMENTS_OPEN,
         stripeKey: config.STRIPE_SECRET_KEY!, token: config.BILLING_ENGINE_TOKEN!, ...(config.BILLING_ENGINE_OPERATOR_TOKEN ? { operatorToken: config.BILLING_ENGINE_OPERATOR_TOKEN } : {}),
         serviceUrl: config.BILLING_SERVICE_URL!, eventsSecret: config.BILLING_EVENTS_SECRET!, verifier: createIdentityVerifier({ projectId: config.IDENTITY_PROJECT_ID! }), logger, reporter,
       })
@@ -683,6 +691,7 @@ const app = createApp({
   // MUT-2419 (ADR-785): off until the portal's screens (MUT-2420) are out.
   invoicingJurisdictions: [...config.INVOICING_JURISDICTIONS, ...(config.CORE_INVOICING ? [CORE_LIVE] : [])],
   // MUT-702 Part B: the plans on sale; a limit refusal offers the upgrade only while they are.
+  paymentsOpen: config.PAYMENTS_OPEN,
   planSales: config.PLAN_CHECKOUT,
   planCheckout: config.PLAN_CHECKOUT,
   maxOwnedProfiles: config.QA_MAX_OWNED_PROFILES,

@@ -54,6 +54,7 @@ function harness(options: { store?: MemoryLedgerStore; inbox?: boolean; forAll?:
     receiptReadVerifier: { verify: async (authorization) => authorization === 'Bearer google-oidc' },
     receiptUploadLimiter: new SlidingWindowRateLimiter(1_000),
     planCheckout: true,
+    paymentsOpen: true,
     ...(options.inbox === false ? {} : { invoiceInbox: { dispatcher, forAll: options.forAll ?? true } }),
   };
   const h = issuingHarness(deps);

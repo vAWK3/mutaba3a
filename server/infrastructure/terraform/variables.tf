@@ -756,6 +756,12 @@ variable "plan_checkout" {
   default     = false
 }
 
+variable "payments_open" {
+  description = "ADR-811: sets PAYMENTS_OPEN=true: people can subscribe and pay, whatever plan_checkout and billing_engine_enabled say. false (default) = every way to take a card or money is refused by the server, the billing engine collects nothing and no mail invites anyone to buy; reading, ending, Stripe's webhooks and operator grants go on. Turn on only on Basel's word (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "accountant_provisioning" {
   description = "MUT-764..767 (ADR-292, 294, 295, 300): sets ACCOUNTANT_PROVISIONING=true: an operator-approved accountant creates a customer's account (POST /v1/accountant/customers), with the claim code, fresh links, the activation Checkout (also needs plan_checkout) and the daily unclaimed-sweep job (reminders, removal at 60 days). false (default) = those routes answer 404 and no sweep job exists; the operator can still approve an accountant ahead. Turn on only after the portal desk and claim page are live, TD-361 is settled in Stripe test mode and the restricted key allows Customers search (docs/operations/before-release.md, Switch rollout stage 5)."
   type        = bool
@@ -1368,6 +1374,34 @@ variable "signup_barmajiyat_only" {
   description = "MUT-2598/2599/2600: sets SIGNUP_BARMAJIYAT_ONLY=true: a new account is made only through Barmajiyat. POST /v1/signups answers 404, the phone's create codes are not mailed, and an invitation or a first setup link is redeemed with a Barmajiyat ID token. Accounts that already sign in are unchanged. false (default) = as before. Needs identity_project_id. Turn on only after the store build with the Barmajiyat signup is out."
   type        = bool
   default     = false
+}
+
+variable "barmajiyat_required" {
+  description = "Sets BARMAJIYAT_REQUIRED=true: nobody uses MTB3A without a linked Barmajiyat account, people who already have an MTB3A account included (Basel, 2026-12-30). The portal and connected agents follow at once; phones only from barmajiyat_required_ios_from_build / _android_from_build. false (default) = nothing changes. Needs identity_project_id. Turn on only after every operator is linked and the checks in docs/operations/before-release.md pass."
+  type        = bool
+  default     = false
+}
+
+variable "barmajiyat_required_ios_from_build" {
+  description = "Sets BARMAJIYAT_REQUIRED_IOS_FROM_BUILD: the first iPhone build that has the Barmajiyat screen; older builds keep working without it. Needs barmajiyat_required. Set with barmajiyat_required_android_from_build or not at all. null (default) = no phone is asked."
+  type        = number
+  default     = null
+
+  validation {
+    condition     = var.barmajiyat_required_ios_from_build == null || try(var.barmajiyat_required_ios_from_build >= 1 && floor(var.barmajiyat_required_ios_from_build) == var.barmajiyat_required_ios_from_build, false)
+    error_message = "barmajiyat_required_ios_from_build must be a whole number of at least 1."
+  }
+}
+
+variable "barmajiyat_required_android_from_build" {
+  description = "Sets BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD: the first Android build that has the Barmajiyat screen; older builds keep working without it. Needs barmajiyat_required. Set with barmajiyat_required_ios_from_build or not at all. null (default) = no phone is asked."
+  type        = number
+  default     = null
+
+  validation {
+    condition     = var.barmajiyat_required_android_from_build == null || try(var.barmajiyat_required_android_from_build >= 1 && floor(var.barmajiyat_required_android_from_build) == var.barmajiyat_required_android_from_build, false)
+    error_message = "barmajiyat_required_android_from_build must be a whole number of at least 1."
+  }
 }
 
 variable "malafat_sign_in" {

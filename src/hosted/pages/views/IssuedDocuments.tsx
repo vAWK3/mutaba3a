@@ -52,7 +52,7 @@ import { usePortalNav } from '../../session/features';
 import { typeOffered } from '../../data/documentTypes';
 import { issuableTypesOf } from '../../data/issueFirst';
 import { useIssuingRules } from '../../data/issuingRules';
-import { carriedRate } from '../../data/ownTax';
+import { carriedRate, creditRateOf } from '../../data/ownTax';
 import { FromQuoteFact, QuoteCancelledLine, QuoteCancelPanel, QuoteConversions } from './issued/QuoteBlock';
 import { QuoteAcceptBlock } from './issued/QuoteAcceptBlock';
 import { QuoteRounds } from '../quotes/QuoteRounds';
@@ -343,7 +343,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   const creditable = owing ? outstanding! : uncredited;
   const partly = creditable !== d.gross;
   const creditLines = partly
-    ? [{ description: t('hosted.issue.creditLine', { document: docTitle(t, d) }), kind: 'SERVICE' as const, quantity: '1', unitPrice: creditable, discount: '', pricesIncludeVat: true, ...(d.lines.every((l) => l.vatRateBasisPoints === 0) ? { vatExempt: true } : {}), ...carriedRate(d.vatRateBasisPoints) }]
+    ? [{ description: t('hosted.issue.creditLine', { document: docTitle(t, d) }), kind: 'SERVICE' as const, quantity: '1', unitPrice: creditable, discount: '', pricesIncludeVat: true, ...(d.lines.every((l) => l.vatRateBasisPoints === 0) ? { vatExempt: true } : {}), ...creditRateOf(d.lines) }]
     : lines;
   const pdf = async (produce: boolean) => {
     setBusy(true);

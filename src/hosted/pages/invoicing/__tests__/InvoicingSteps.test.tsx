@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { ApiError, type IssuerDetails } from '../../../api/client';
+import { billingQuery } from '../../../data/billingQueries';
 import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 import { usePortalUsage } from '../../../analytics/portalAnalytics';
 import { DefaultsStep, DetailsStep, LOGO_MAX_BYTES, LogoStep, NumberingStep, TaxAuthorityStep } from '../InvoicingSteps';
@@ -26,9 +27,10 @@ vi.mock('../../../api/client', async (importOriginal) => {
   };
 });
 
-function wrap(children: ReactNode, language: 'en' | 'ar' | 'he' = 'en') {
+function wrap(children: ReactNode, language: 'en' | 'ar' | 'he' = 'en', billing?: unknown) {
   localStorage.setItem(PORTAL_LANGUAGE_KEY, language);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  if (billing) queryClient.setQueryData(billingQuery.queryKey, billing as never);
   render(
     <QueryClientProvider client={queryClient}>
       <HostedLanguageProvider>{children}</HostedLanguageProvider>
@@ -392,7 +394,31 @@ describe('the Tax Authority step (MUT-571 follow-ups)', () => {
 describe('the Tax Authority step on a plan without the connection (MUT-736)', () => {
   const NOT_ON_PLAN = { allowed: false, nextPlan: 'solo' } as const;
   const ALLOWED = { allowed: true, nextPlan: null } as const;
-  afterEach(() => window.history.replaceState(null, '', '/'));
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ['en', "Subscriptions aren't open yet."],
+    ['ar', 'الاشتراك غير متاح بعد.'],
+    ['he', 'המנויים עדיין לא פתוחים.'],
+  ] as const)('payments closed (ADR-811, %s): says so where Upgrade was, above Later', async (language, text) => {
+    api.taxStatus.mockResolvedValue({ state: 'none', connectedAt: null, until: null, environment: null, plan: NOT_ON_PLAN });
+    vi.stubEnv('VITE_HEBREW_UI', 'true');
+    wrap(<TaxAuthorityStep profileId="p1" onDone={() => undefined} />, language, { paymentsOpen: false });
+    const line = await screen.findByText(text);
+    expect(screen.queryByTestId('tax-authority-upgrade')).toBeNull();
+    const [later] = screen.getAllByRole('button').slice(-1);
+    expect(line.compareDocumentPosition(later!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('payments open: Upgrade, and nothing about subscriptions', async () => {
+    api.taxStatus.mockResolvedValue({ state: 'none', connectedAt: null, until: null, environment: null, plan: NOT_ON_PLAN });
+    wrap(<TaxAuthorityStep profileId="p1" onDone={() => undefined} />, 'en', { paymentsOpen: true });
+    expect(await screen.findByTestId('tax-authority-upgrade')).toBeVisible();
+    expect(screen.queryByText("Subscriptions aren't open yet.")).toBeNull();
+  });
 
   it('offers Upgrade to Solo (Billing) and no Connect, with no explanatory line', async () => {
     api.taxStatus.mockResolvedValue({ state: 'none', connectedAt: null, until: null, environment: null, plan: NOT_ON_PLAN });

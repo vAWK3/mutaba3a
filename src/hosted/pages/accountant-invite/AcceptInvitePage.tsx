@@ -16,10 +16,12 @@ import { useTurnstile } from '../../components/turnstile/useTurnstile';
 import { browserTimezone } from '../../format/timezones';
 import { useAdoptAccountLocale } from '../../i18n/HostedLanguageProvider';
 import { ME_KEY, meQuery } from '../../session/me';
+import { useOwesBarmajiyat } from '../auth/identity/doorProblem';
+import { BarmajiyatDoorPage } from '../auth/identity/BarmajiyatDoorPage';
 import { useSignOut } from '../../session/useSignOut';
 import { SUPPORT_EMAIL, TERMS_CLIENT_RELEASE, termsHref, termsLanguageOf } from '../../terms';
 import { TermsEnglishNote } from '../../components/TermsEnglishNote';
-import { AccountantPlanOffer, atFreeCap, clientBooksOf, planCovers } from '../../components/AccountantPlanOffer';
+import { AccountantPlanLead, AccountantPlanOffer, atFreeCap, clientBooksOf, planCovers } from '../../components/AccountantPlanOffer';
 import { CLIENT_BOOKS_KEY } from '../../data/clientBooksQueries';
 import { BarmajiyatSignUp } from '../auth/identity/newAccount';
 import { dropNewAccountProof, newAccountProofHeld, proofRefusalOf, signInWithProof, useNewAccountDoor, type ProofRefusal } from '../auth/identity/newAccountProof';
@@ -55,6 +57,7 @@ export function AcceptInvitePage() {
   const location = useLocation();
   const navigate = useNavigate();
   const incoming = tokenFromHash(location.hash);
+  const owesBarmajiyat = useOwesBarmajiyat();
   const [token, setToken] = useState(() => incoming ?? inviteForTab());
   if (incoming && incoming !== token) setToken(incoming);
 
@@ -64,6 +67,8 @@ export function AcceptInvitePage() {
     void navigate({ to: INVITE_PATH, replace: true });
   }, [location.hash, incoming, navigate]);
 
+  // Signed in without a Barmajiyat account: that first, then back here (the invitation is kept for this tab).
+  if (owesBarmajiyat) return <BarmajiyatDoorPage />;
   if (!token) return <Frame context={null}><GoneCard /></Frame>;
   return <Invite key={token} token={token} />;
 }
@@ -338,7 +343,7 @@ function AcceptCard({ token, invite, email, onOutcome }: { token: string; invite
     return (
       <section className="hp-two-panel-form" data-state="needs-plan">
         <h1>{t('hosted.accountantInvite.fourth.title')}</h1>
-        <p className="hp-setup-lead">{t('hosted.accountantInvite.fourth.body', { count: freeLimit, profile: invite.profileName })}</p>
+        <AccountantPlanLead className="hp-setup-lead" text={t('hosted.accountantInvite.fourth.body', { count: freeLimit, profile: invite.profileName })} />
         <AccountantPlanOffer returnPath={INVITE_PATH} place="invite" />
         <Link to="/" className="btn btn-secondary btn-md hp-block">
           {t('hosted.accountantInvite.fourth.notNow', { date: until })}

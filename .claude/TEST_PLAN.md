@@ -1,3 +1,10 @@
+## ADR-811 (2026-12-30): payments closed
+- `billing/engine/__tests__/payments-closed.test.ts`: the missing setting; every selling call answers NO_PRICE; the collection job, the month's close, the card page; ending, reading and grants go on.
+- `__tests__/payments-closed-routes.test.ts`: the real app with every other switch on: each door that takes money refuses; `/v1/billing`, `/v1/plans`, `/v1/me`; cancelling, the webhook and an operator grant go on. `infrastructure/terraform/tests/payments_open.tftest.hcl`.
+- Mails: the closed cases in `billing/__tests__/{comeback-mail,trial-mail,pilot-end-job}.test.ts` and `routes-accountant-trial-mail.test.ts`.
+- Portal: `src/hosted/__tests__/paymentsClosed.test.tsx`. Every other billing test and QA opens payments by name.
+- Not covered: a recorded flow with payments closed; the live billing service against this commit (mac-2).
+
 ## MUT-2740 (2026-12-29): the tax on our own prices, per country (ADR-809)
 - `billing/jurisdictions/__tests__/index.test.ts`, `__tests__/config.test.ts`: which countries are live; a bad code or a country with no layer refuses the boot. `jurisdictions/__tests__/boundary.test.ts`: core files import only the door.
 - `billing/__tests__/checkout.test.ts`, `__tests__/billing-plan-checkout.test.ts`: off (shekels, no rate, missing prices still refuse), on (18%), and a made-up country `ZZ` at 7.5% that exists only in tests.
@@ -57,6 +64,11 @@
 
 ## MUT-1851 (2026-12-29): client answers for named offices (ADR-801 d11)
 - `routes-own-document-requests.test.ts`: two offices with one named, 404 on every route for the other and no call to Makhzan, no push or reminder; nobody named. `config.test.ts`; `terraform/tests/client_answers.tftest.hcl`. By hand: `makhzan-dev-server.test.ts` against Makhzan's dev server (send, repeat, decline).
+
+## The compulsory Barmajiyat step (2026-12-30, ADR-810)
+- `server/src/__tests__/routes-barmajiyat-door.test.ts`: off changes nothing; what stays open; portal, phones by build, a phone that names no build, agents, API keys, delegated tokens, operators; linking with each proof; and the attacks: a stolen or old session, another site, an unconfirmed address, two at once, an operator, somebody acting for another person. `identity/__tests__/team-owner-move.test.ts`; the link contract on memory and Postgres; `config.test.ts`; `terraform/tests/barmajiyat_required.tftest.hcl`.
+- Portal: `BarmajiyatDoorPage.test.tsx`. Recorded: `portal.barmajiyat-door`.
+- Not covered: a real Barmajiyat token.
 
 ## MUT-2687 (2026-12-27): the client's side of document requests (ADR-801)
 - `routes-own-document-requests.test.ts`: who gets in (owner, co-owner, staff, the asking accountant, a stranger), two offices apart, an ended access, a personal profile, the link to sign never kept or logged, the signed copy; push once per change to every owner, nothing while the flag is off or for staff, the 24-hour reminder; bell, Home, Waiting for you.
@@ -7452,3 +7464,14 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - MUT-2722, names (`team-reconciler`, `team-register`, `team-snapshot-db`, `team-contract` and `config` tests): a new business, one with no name, a rename, a TEAM business, then a second run that sends nothing; another owner reported; a missing team never made by a rename; a service that doesn't say the name; a failed name holds back no removal; a personal profile's name never read; a dry run counts only.
 - Not covered: the live Team service, a real page confirm, release-QA (no screen).
 - MUT-2706, the bill link (`routes-me-bill`, `profileSections`, `BusinessPage` tests; QA `portal.business-bill.bill-link`): owner, several businesses, no link, no team; ar, en, he. The bill page itself (pilot's MTB3A as given) is barmajiyat-platform's.
+
+## MUT-2743 (2026-12-30): issuing outside Israel, the gaps before the switch
+- `issuing-israel-unchanged.test.ts`: Israel with CORE_INVOICING off: issuing, whole and part credit notes, VAT and exempt lines on one document, allocation numbers. It also passes on the commit before MUT-2743.
+- `core-invoicing.test.ts`, `store-contract-billing-details.ts` (memory; Postgres with a database), `issuing/__tests__/credit-rates.test.ts`, `routes-list-exports.test.ts`, `config.test.ts`; Terraform `billing_details_due.tftest.hcl`.
+- Portal: `i18n/__tests__/coreTerms.test.ts` (an Israeli term outside the overlay fails until it is replaced or named), `ownTax.test.ts`, `BillingAddress.test.tsx`.
+- Not covered: two transactions racing on Postgres unless the database tests run; the recorded flows `outside-israel.*`, `credit-note-paid-keep`, `credit-note-paid-refund`, `credit-note-cap`, `issue-invoice`.
+
+## MUT-2754 (2026-12-30): Israel-only surfaces, by the business's country
+- `server/src/__tests__/israel-only.test.ts`: one table over Palestine, Jordan, the United Kingdom, Israel confirmed and unconfirmed, for every Tax Authority route, withholding, the papers, the get-started step and the reminder; one person with businesses in two countries.
+- Portal: `data/__tests__/countryGates.test.ts` (the same countries, and a server that says nothing), `StarterPlan.test.tsx`. Phone: `test/israel_only_test.dart`, the same table.
+- Not covered: a recorded flow (`outside-israel` runs with QA_CORE_INVOICING=true).

@@ -9,6 +9,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
 import type { AppEnv, InvoiceInboxDoor } from './auth/middleware.js';
 import { ACCOUNTANT_PLAN_OFF, type AccountantPlanConfig } from './billing/accountant-plan.js';
+import { DOOR_OFF, type BarmajiyatDoor } from './auth/barmajiyat-door.js';
+import type { MoveOwnedTeams } from './identity/team-owner-move.js';
 import { ApiError } from './errors.js';
 import { DEFAULT_LIVE_JURISDICTIONS } from './issuing/jurisdictions.js';
 import type { Logger } from './logger.js';
@@ -81,6 +83,10 @@ export interface ApiShellDependencies {
   customerFirstStrict?: boolean;
   /** MUT-1322 (WITHHOLDING_TAX, ADR-710): `withholding_tax` in /v1/me features; `withholding` input answers 422 while off. Absent = off. */
   withholdingTax?: boolean;
+  /** BARMAJIYAT_REQUIRED (auth/barmajiyat-door.ts). Absent = off. */
+  barmajiyatDoor?: BarmajiyatDoor;
+  /** Absent or null = the reconciler moves a linked owner alone. */
+  moveOwnedTeams?: MoveOwnedTeams | null;
   /** BAR-69 (TEAM_PROFILE_LIST): /v1/me's profile list merged with the Team service. Absent = off. */
   teamProfiles?: TeamProfilesView | null;
   /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): `business_home` in /v1/me features and GET /v1/profiles/{id}/home. Absent = off. */
@@ -181,6 +187,8 @@ export interface ApiShellDependencies {
   invoicingJurisdictions?: readonly string[];
   /** MUT-731: a paid plan can be bought here (Checkout configured): PLAN_LIMIT's `canUpgrade`. Absent = false. */
   planCheckout?: boolean;
+  /** ADR-811 (PAYMENTS_OPEN): anyone can pay. Absent = closed. */
+  paymentsOpen?: boolean;
   /** MUT-1013 (epic MUT-1006, RECEIPT_AI): AI receipt reading runs on this server. Absent = off. */
   receiptAi?: boolean;
   /** MUT-580 (PARTNER_PROGRAM): the partner program runs on this server; /v1/me's `partner` reads it. Absent = off. */
@@ -232,6 +240,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('malafatFirmIssuing', deps.malafatFirmIssuing ?? false);
     c.set('invoicingJurisdictions', deps.invoicingJurisdictions ?? DEFAULT_LIVE_JURISDICTIONS);
     c.set('planCheckout', deps.planCheckout ?? false);
+    c.set('paymentsOpen', deps.paymentsOpen ?? false);
     c.set('receiptAi', deps.receiptAi ?? false);
     c.set('partnerProgram', deps.partnerProgram ?? false);
     c.set('maxOwnedProfiles', deps.maxOwnedProfiles);
@@ -262,6 +271,8 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('businessTerms', deps.businessTerms ?? false);
     c.set('withholdingTax', deps.withholdingTax ?? false);
     c.set('teamProfiles', deps.teamProfiles ?? null);
+    c.set('barmajiyatDoor', deps.barmajiyatDoor ?? DOOR_OFF);
+    c.set('moveOwnedTeams', deps.moveOwnedTeams ?? null);
     c.set('customerFirstStrict', deps.customerFirstStrict ?? false);
     c.set('businessHome', deps.businessHome ?? false);
     c.set('statements', deps.statements ?? false);

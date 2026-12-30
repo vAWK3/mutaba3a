@@ -27,7 +27,7 @@ features:
     title: Barmajiyat is the main sign-in button; a first sign-in links by code or password, or starts an MTB3A account
     tier: secondary
     tickets: [BAR-38, MUT-1753]
-    # Manual, on the real page: sign in at id.brmajiyat.com and come back; the mailed code; Start with MTB3A.
+    # Manual, on the real page: sign in at id.brmajiyat.com and come back; the mailed code; Create an account.
     steps:
       - Open Sign in and press Continue with Barmajiyat
       - Type the MTB3A email and password of an account with two-step sign-in on

@@ -89,6 +89,43 @@ export function describeLedgerStoreIdentityLinksContract(name: string, makeStore
       }
     });
 
+    it('at once, from open sessions: one uid goes to one person, one person gets one uid, and a session that ends meanwhile gets none', async () => {
+      const store = await makeStore();
+      const opened = async () => {
+        const p = await person(store);
+        const s = await store.sessions.create({ ...session(p, ''), identityLink: undefined } as never);
+        return { p, link: (uid: string) => store.barmajiyatIdentities.link({ uid, userId: p.id, proof: 'PASSWORD', at: at(1), audit: audit(p, 'user.identity_linked'), session: { id: s.id, passwordHash: HASH } }), end: () => store.sessions.revoke(s.id, 'SIGNED_OUT' as never, at(1)) };
+      };
+      const said = (r: Awaited<ReturnType<LedgerStore['barmajiyatIdentities']['link']>>) => (r.linked ? 'linked' : r.reason);
+      for (let round = 0; round < 5; round++) {
+        const [a, b, c, d] = [await opened(), await opened(), await opened(), await opened()];
+        const uid = `uid-${unique()}`;
+        expect((await Promise.all([a.link(uid), b.link(uid)])).map(said).sort()).toEqual(['UID_TAKEN', 'linked']);
+        expect((await Promise.all([c.link(`${uid}-1`), c.link(`${uid}-2`)])).map(said).sort()).toEqual(['USER_LINKED', 'linked']);
+        expect(await audited(store, c.p.orgId, 'user.identity_linked')).toBe(1);
+        const [linked] = await Promise.allSettled([d.link(`${uid}-3`), d.end()]);
+        const kept = await store.barmajiyatIdentities.findByUser(d.p.id);
+        if (linked!.status === 'rejected') expect([linked!.reason.reason, kept]).toEqual(['CREDENTIAL_CHANGED', null]);
+        else expect(kept?.uid).toBe(`${uid}-3`);
+      }
+    });
+
+    it('from an open session: refused once the session ended, the password changed or the person is an operator', async () => {
+      const store = await makeStore();
+      const uid = () => `uid-${unique()}`;
+      const p = await person(store);
+      const open = await store.sessions.create(session(p, uid()));
+      await store.barmajiyatIdentities.unlink({ userId: p.id, at: at(1), audit: [] });
+      const passwordHash = (await store.users.getById(p.id))!.passwordHash;
+      const link = (s: { id: string; passwordHash: string | null }) => store.barmajiyatIdentities.link({ uid: uid(), userId: p.id, proof: 'EMAIL', at: at(1), audit: [], session: s });
+      await expect(link({ id: open.id, passwordHash: 'another' })).rejects.toMatchObject({ reason: 'CREDENTIAL_CHANGED' });
+      await store.sessions.revoke(open.id, 'SIGNED_OUT' as never, at(1));
+      await expect(link({ id: open.id, passwordHash })).rejects.toMatchObject({ reason: 'CREDENTIAL_CHANGED' });
+      expect(await store.barmajiyatIdentities.findByUser(p.id)).toBeNull();
+      const live = await store.sessions.create({ ...session(p, uid()), identityLink: undefined } as never);
+      expect(await link({ id: live.id, passwordHash })).toMatchObject({ linked: true, created: true });
+    });
+
     async function signup(store: LedgerStore, uid: string, over: Partial<RedeemSignupLinkInput> = {}) {
       const email = `s-${unique()}@studio.example`;
       const link = await store.accountSetup.issueSignup({ email, locale: 'en', domainClass: 'BUSINESS', domainReasons: [], tokenDigest: digest(), at: at(1), expiresAt: at(50) });

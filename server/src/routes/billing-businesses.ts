@@ -73,8 +73,9 @@ const Params = z.object({ profileId: z.string().uuid(), pack: z.enum(PACKS) });
 
 const refused = { description: 'CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES)', content: { 'application/json': { schema: ErrorEnvelopeSchema } } };
 
-export function billingBusinessesRoutes(store: LedgerStore, options: { engine: BillingEngine | null }): OpenAPIHono<AppEnv> {
+export function billingBusinessesRoutes(store: LedgerStore, options: { engine: BillingEngine | null; paymentsOpen?: boolean }): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
+  const open = options.paymentsOpen === true;
 
   async function buyer(user: UserRecord): Promise<{ engine: BillingEngine; uid: string }> {
     const link = await billedPerBusiness(store, user.id);
@@ -108,7 +109,8 @@ export function billingBusinessesRoutes(store: LedgerStore, options: { engine: B
       name: business.name,
       plan: plan === 'solo' || plan === 'business' || plan === 'firm' ? plan : 'starter',
       readOnly: entitlement.state !== 'ACTIVE' && entitlement.state !== 'GRACE',
-      billPage,
+      // ADR-811: closed, a bill page has nothing for a business that pays for no plan.
+      billPage: billPage && (open || line !== undefined),
       ...(line
         ? { line: { interval: line.interval, amountMinor: line.amountMinor, totalMinor: line.totalMinor, currency: line.currency, ...(line.endsAt ? { endsOn: line.endsAt } : bill.nextCharge ? { renewsOn: bill.nextCharge.on } : {}) } }
         : {}),
@@ -118,7 +120,8 @@ export function billingBusinessesRoutes(store: LedgerStore, options: { engine: B
         ? PACKS.flatMap((pack) => {
             const on = bill.lines.find((l) => l.line === lineOfPack(pack));
             const price = priceOf(lineOfPack(pack), on?.interval ?? line.interval, line.currency);
-            if (!price) return [];
+            // Closed, only what is on shows, to be taken off.
+            if (!price || (!open && !on)) return [];
             return [{
               pack, quantity: on ? (on.quantity ?? 1) : 0, ...(on?.next ? { nextQuantity: on.next.quantity } : {}), ...(on?.endsAt ? { endsOn: on.endsAt } : {}),
               priceMinor: price.amountMinor, currency: price.currency, interval: price.interval, many: pack === 'seat',
@@ -179,7 +182,7 @@ export function billingBusinessesRoutes(store: LedgerStore, options: { engine: B
       const { engine } = await buyer(user);
       const business = await own(user.id, profileId);
       const { quantity } = c.req.valid('json');
-      const p = await viaEngine(() => engine.look({ orgIds: [business.id] }, (l: Ledger) => l.preview(business.id, { line: lineOfPack(pack), ...(quantity ? { quantity } : {}) })));
+      const p = await viaEngine(() => engine.offer({ orgIds: [business.id] }, (l: Ledger) => l.preview(business.id, { line: lineOfPack(pack), ...(quantity ? { quantity } : {}) })));
       return c.json({ chargedOn: p.chargedOn, amountMinor: p.amountMinor, totalMinor: p.totalMinor ?? p.amountMinor, currency: p.currency, next: { on: p.nextFull.on, totalMinor: p.nextFull.totalMinor ?? p.nextFull.amountMinor } }, 200);
     },
   );

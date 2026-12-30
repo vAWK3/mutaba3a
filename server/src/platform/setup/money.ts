@@ -7,6 +7,7 @@ import type { AppEnv } from '../../auth/middleware.js';
 import { brandImageOf } from '../../business-brand/partner.js';
 import { ApiError } from '../../errors.js';
 import { hasFeature } from '../../features.js';
+import { hasClearance } from '../../jurisdictions/offered.js';
 import { brandImportPending, managedByOf } from '../../issuing/managed-by.js';
 import { checkedBankCode } from '../../payment-accounts/rules.js';
 import { assertBusinessDetailsOn, checkedNewTransfer } from '../../payment-accounts/transfer.js';
@@ -93,7 +94,7 @@ export function setupMoneyRoutes(app: OpenAPIHono<AppEnv>, options: SetupMoneyOp
       otherBankAccounts: details === 'none' ? [] : current.banks.filter((a) => !a.onDocuments).map((a) => accountView(a, details)),
       ...current.terms,
       invoicingReady: current.issuer !== null && current.setup?.numberingAnsweredAt != null,
-      taxAuthorityConnected: taxConnection !== null,
+      taxAuthorityConnected: taxConnection !== null && (await hasClearance(store, profileId)),
       ...(rights.signatureAndStamp ? { signature: await image(profileId, 'signature'), stamp: await image(profileId, 'stamp') } : {}),
       ...(listed ? { accountants: await accountantsView(current.grants, current.now, current.writeOn) } : {}),
       rights,

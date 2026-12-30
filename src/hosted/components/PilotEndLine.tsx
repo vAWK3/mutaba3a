@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useT } from '../../lib/i18n/core';
-import { isSellable } from '../data/billingView';
+import { isSellable, paymentsClosedOf } from '../data/billingView';
 import { hidePilotLine, pilotLineHidden, pilotTierOf, pilotEndNoticeOf, type PilotEndNotice } from '../data/pilotEnd';
 import { usePilot } from '../data/pilotQueries';
 import { useMe } from '../session/me';
@@ -42,7 +42,7 @@ function Line({ notice, billing, onHide }: { notice: PilotEndNotice; billing: Bi
         {' · '}
         {notice.manager === null ? (
           <button type="button" className="hp-link-button" onClick={choose}>
-            {t('hosted.billing.pilotEnd.choose')}
+            {t(paymentsClosedOf(billing) ? 'hosted.billing.pilotEnd.view' : 'hosted.billing.pilotEnd.choose')}
           </button>
         ) : (
           <button type="button" className="hp-link-button" onClick={() => drawers.openBilling()}>

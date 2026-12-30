@@ -14,7 +14,7 @@ import { accountantHarness, idem, json, person, read, T0, type AccountantHarness
  */
 
 function harness(options: { paidBusinessCaps?: boolean } = {}) {
-  return accountantHarness({ planCheckout: true, store: new MemoryLedgerStore({ starterPlan: true, paidBusinessCaps: options.paidBusinessCaps ?? true }) });
+  return accountantHarness({ planCheckout: true, paymentsOpen: true, store: new MemoryLedgerStore({ starterPlan: true, paidBusinessCaps: options.paidBusinessCaps ?? true }) });
 }
 
 let seq = 0;

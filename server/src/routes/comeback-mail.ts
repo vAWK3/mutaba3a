@@ -35,6 +35,8 @@ export interface ComebackMailRouteOptions {
   offers?: readonly OfferEntry[];
   /** MUT-703 (PLAN_CHECKOUT): mail the lapsed plan's come-back (the plans' coupon). Absent = off (the legacy offer). */
   planSales?: boolean;
+  /** ADR-811 (PAYMENTS_OPEN): absent = closed: nobody is asked back. */
+  paymentsOpen?: boolean;
   /** Production: refuse a real operator run whose links would point at a loopback origin (the trial mail's R11). */
   refuseLoopbackLinks: boolean;
 }
@@ -63,6 +65,7 @@ export function comebackMailRoutes(options: ComebackMailRouteOptions): OpenAPIHo
       optOut: { portalOrigin: origin, pepper: options.pepper },
       offers,
       planSales: options.planSales ?? false,
+      paymentsOpen: options.paymentsOpen === true,
       dryRun,
     });
   };

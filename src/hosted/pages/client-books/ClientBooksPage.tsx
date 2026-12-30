@@ -9,7 +9,7 @@ import type { AccountantClientWithStats, ClientRowWithPlan } from '../../api/cli
 import { trackClientSearch, trackDeskResultOpened } from '../../analytics/portalAnalytics';
 import { useOnline } from '../../data/useOnline';
 import { clientIdentityOn } from '../../data/taxIdentityRules';
-import { AccountantPlanOffer, clientBooksOf, planCovers } from '../../components/AccountantPlanOffer';
+import { AccountantPlanLead, AccountantPlanOffer, clientBooksOf, planCovers } from '../../components/AccountantPlanOffer';
 import { usePortalNav } from '../../session/features';
 import { useMe } from '../../session/me';
 import { HostedTable, type Column } from '../../components/HostedTable';
@@ -247,7 +247,7 @@ export function ClientBooksPage() {
       )}
       {subscribing && isAccountantRole(me) && (
         <section className="hp-card hp-plan-prompt" aria-label={t('hosted.accountantPlan.name')}>
-          <p>{t('hosted.clientBooks.planPrompt', { count: summary?.freeLimit ?? 3 })}</p>
+          <AccountantPlanLead text={t('hosted.clientBooks.planPrompt', { count: summary?.freeLimit ?? 3 })} />
           <AccountantPlanOffer returnPath="/client-books" place="client_books" />
         </section>
       )}

@@ -27,6 +27,7 @@ async function firmWithInbox(extra: Partial<AppDependencies> = {}) {
     receiptReadVerifier: { verify: async (authorization) => authorization === 'Bearer google-oidc' },
     receiptUploadLimiter: new SlidingWindowRateLimiter(1_000),
     planCheckout: true,
+    paymentsOpen: true,
     invoiceInbox: { dispatcher: new InlineDispatcher(), forAll: true },
     ...extra,
   };
