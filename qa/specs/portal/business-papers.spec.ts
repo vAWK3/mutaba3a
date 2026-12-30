@@ -91,7 +91,7 @@ test('Upload a withholding certificate, share it for 7 days, stop it and the lin
 });
 
 test('A paper expiring in 10 days carries the only badge; a missing one stays quiet', { tag: '@portal.business-papers.expiring-badge' }, async ({ page, step }) => {
-  const { api } = await world(page, { books_approval: { expiresOn: '2026-12-28', state: 'expiring' } });
+  const { api } = await world(page, { books_approval: { expiresOn: new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10), state: 'expiring' } });
   await step('Open Business papers', async () => {
     await api.open(page, papersPath);
     await expect(page.getByTestId('paper-books_approval').getByTestId('paper-badge')).toContainText(/Expires in \d+ days?/);

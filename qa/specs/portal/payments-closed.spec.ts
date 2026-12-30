@@ -6,6 +6,7 @@ import { FakeApi, category, expense, libraryReceipt } from '../../support/portal
 import { booksCheckWorld } from '../../support/booksCheckStub';
 import { ReceiptEmailApi, PROFILE } from '../../support/receiptEmailApi';
 import { ClientBooksApi, INVITE_TOKEN } from '../../support/clientBooksApi';
+import { pickCategory } from '../../support/categoryPicker';
 import { plansBody } from '../../support/signupDoor';
 import { stubTurnstile } from '../../support/turnstile';
 import { openProfileSheet, openYou, youRow } from '../../support/you';
@@ -73,7 +74,7 @@ function pilotBilling(shape: { pilot?: { stage: string; endsAt: string }; ended?
 const tester = (until: string | null): StubProfile => ({ ...office(OFFICE_A, 'Nour Studio'), billing: { state: 'ACTIVE', source: 'OPERATOR', tier: 'BUSINESS', until } });
 
 test('Payments closed, a running pilot: the Home line and the recap sheet lead to the plan, with nothing to buy', { tag: '@portal.payments-closed.pilot-running' }, async ({ page, step }) => {
-  const api = (days: number, moments = false) => new FakeApi({ profiles: [tester(iso(days))], clients: 1, billing: pilotBilling({ pilot: { stage: days > 7 ? 'd30' : 'd7', endsAt: iso(days) } }), moments });
+  const api = (days: number, moments = false) => new FakeApi({ home: {}, profiles: [tester(iso(days))], clients: 1, billing: pilotBilling({ pilot: { stage: days > 7 ? 'd30' : 'd7', endsAt: iso(days) } }), moments });
 
   await step('A tester with 25 days left opens Home: the line says when the pilot ends, with View the plan', async () => {
     await api(25).open(page, `/p/${OFFICE_A}`);
@@ -118,9 +119,9 @@ test('Payments closed, a running pilot: the Home line and the recap sheet lead t
 });
 
 test('Payments closed, the pilot ended: the grace line, Billing and the Starter sheet say where the person stands', { tag: '@portal.payments-closed.pilot-ended' }, async ({ page, step }) => {
-  const grace = () => new FakeApi({ profiles: [tester(iso(5))], clients: 1, billing: pilotBilling({ ended: { endedAt: iso(-2), graceEndsAt: iso(5), stage: 'grace' } }) });
+  const grace = () => new FakeApi({ home: {}, profiles: [tester(iso(5))], clients: 1, billing: pilotBilling({ ended: { endedAt: iso(-2), graceEndsAt: iso(5), stage: 'grace' } }) });
   const starterOwn: StubProfile = { ...office(OFFICE_A, 'Nour Studio'), billing: { state: 'ACTIVE', source: 'STARTER', tier: 'STARTER', until: null } as unknown as Billing };
-  const after = () => new FakeApi({ profiles: [starterOwn], clients: 1, billing: pilotBilling({ ended: { endedAt: iso(-9), graceEndsAt: iso(-2), stage: 'grace_over', droppedSeenAt: null }, currentPlan: 'starter', drops: DROPS }), moments: true });
+  const after = () => new FakeApi({ home: {}, profiles: [starterOwn], clients: 1, billing: pilotBilling({ ended: { endedAt: iso(-9), graceEndsAt: iso(-2), stage: 'grace_over', droppedSeenAt: null }, currentPlan: 'starter', drops: DROPS }), moments: true });
 
   await step('Two days after the end, Home says Pilot ended and when Starter begins', async () => {
     await grace().open(page, `/p/${OFFICE_A}`);
@@ -153,7 +154,7 @@ test('Payments closed, the pilot ended: the grace line, Billing and the Starter 
 
 test('Payments closed, Starter’s month: Home’s lines, a refused document and a refused scan say when it resets', { tag: '@portal.payments-closed.starter-limits' }, async ({ page, step }) => {
   // MUT-2217: nothing is issued here, so the save-for-next sheet never shows.
-  const starter = (seed: { documents?: number; scans?: number }) => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], clients: 1, invoicing: 'ready', receipts: [], starter: { ...seed, paymentsClosed: true } });
+  const starter = (seed: { documents?: number; scans?: number }) => new FakeApi({ home: {}, profiles: [office(OFFICE_A, 'Nour Studio'), personal], clients: 1, invoicing: 'ready', receipts: [], starter: { ...seed, paymentsClosed: true } });
 
   await step('With 10 of 12 scans, Home counts them and says when the month resets', async () => {
     await starter({ scans: 10 }).open(page, `/p/${OFFICE_A}`);
@@ -201,7 +202,7 @@ test('Payments closed, Starter’s month: Home’s lines, a refused document and
 });
 
 test('Payments closed, Starter’s one business: pick the active one, and a second one is refused', { tag: '@portal.payments-closed.starter-businesses' }, async ({ page, step }) => {
-  const two = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(CARRIED, 'Carried Studio'), personal], starter: { businesses: { active: [], readOnly: [OFFICE_A, CARRIED] }, paymentsClosed: true } });
+  const two = new FakeApi({ home: {}, profiles: [office(OFFICE_A, 'Nour Studio'), office(CARRIED, 'Carried Studio'), personal], starter: { businesses: { active: [], readOnly: [OFFICE_A, CARRIED] }, paymentsClosed: true } });
   const pick = page.getByRole('dialog', { name: 'Choose your active business' });
 
   await step('Two businesses came over: the person must choose one, with no plans link', async () => {
@@ -227,7 +228,7 @@ test('Payments closed, Starter’s one business: pick the active one, and a seco
   });
 
   await step('With one business, Add a business reads 1 of 1 and cannot be pressed', async () => {
-    const one = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { businessCaps: true, paymentsClosed: true } });
+    const one = new FakeApi({ home: {}, profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { businessCaps: true, paymentsClosed: true } });
     await one.open(page, `/p/${OFFICE_A}`);
     await openProfileSheet(page);
     const row = youRow(page, 'Add a business');
@@ -238,7 +239,7 @@ test('Payments closed, Starter’s one business: pick the active one, and a seco
   });
 
   await step('Opened from its address, New profile says Starter includes one business', async () => {
-    const one = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { paymentsClosed: true } });
+    const one = new FakeApi({ home: {}, profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { paymentsClosed: true } });
     await one.open(page, `/p/${OFFICE_A}?newProfile=true`);
     const drawer = page.getByRole('dialog', { name: 'New profile' });
     await expect(drawer.getByTestId('plan-limit-notice').getByText('Starter includes one business')).toBeVisible();
@@ -250,12 +251,12 @@ test('Payments closed, Starter’s Tax Authority step says subscriptions aren’
   const setupPath = `/p/${OFFICE_A}/profiles/${OFFICE_A}/invoicing`;
   const taStep = page.getByTestId('tax-authority-step');
   const openStep = async (connected: boolean) => {
-    const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], invoicing: 'ready', taxAuthority: { plan: 'starter', connected }, starter: { paymentsClosed: true } });
+    const api = new FakeApi({ home: {}, profiles: [office(OFFICE_A, 'Nour Studio')], invoicing: 'ready', taxAuthority: { plan: 'starter', connected }, starter: { paymentsClosed: true } });
     await api.open(page, setupPath);
     await page.getByTestId('letterhead').getByRole('button', { name: /^Step 5:/ }).click();
   };
 
-  await step('Open Invoicing, step 5: it says subscriptions aren’t open yet, with no Upgrade', async () => {
+  await step('Open Invoicing, step 5: it says subscriptions aren’t open yet, with no button to press', async () => {
     await openStep(false);
     await expect(taStep.getByText(OPEN_SOON)).toBeVisible();
     await expect(taStep.getByTestId('tax-authority-connect')).toHaveCount(0);
@@ -281,15 +282,15 @@ test('Payments closed, on a free plan: Books check, receipts by email and AI rea
   const profiles = [office(OFFICE_A, 'Nour Studio'), personal];
 
   await step('Books check shows the counts and "On paid plans", with no button to plans', async () => {
-    const api = new FakeApi({ profiles, categories: [groceries], receipts: [], booksCheck: booksCheckWorld({ access: 'counts', counts: { R1: 2, R2: 0, R3: 3, R4: 4, R5: 5, R6: 0, R7: 1 } }), starter: { paymentsClosed: true } });
+    const api = new FakeApi({ home: {}, profiles, categories: [groceries], receipts: [], booksCheck: booksCheckWorld({ access: 'counts', counts: { R1: 2, R2: 0, R3: 3, R4: 4, R5: 5, R6: 0, R7: 1 } }), starter: { paymentsClosed: true } });
     await api.open(page, `/p/${OFFICE_A}/check`);
     await expect(page.getByText('15 to fix')).toBeVisible();
-    await expect(page.getByText('On paid plans')).toBeVisible();
+    await expect(page.getByText('On paid plans', { exact: true })).toBeVisible();
     await nothingToBuy(page);
   });
 
   await step('With the week’s AI reads used, one line says when they come back', async () => {
-    const api = new FakeApi({
+    const api = new FakeApi({ home: {},
       profiles,
       categories: [groceries],
       starter: { paymentsClosed: true },
@@ -308,7 +309,7 @@ test('Payments closed, on a free plan: Books check, receipts by email and AI rea
     await api.open(page, `/p/${PROFILE}/settings/ways`);
     await page.getByRole('button', { name: /Receipts by email/ }).click();
     const drawer = page.getByRole('dialog', { name: 'Receipts by email' });
-    await expect(drawer.getByText('On paid plans')).toBeVisible();
+    await expect(drawer.getByText('On paid plans', { exact: true })).toBeVisible();
     await nothingToBuy(page);
     await drawer.getByRole('button', { name: 'Close' }).first().click();
     await expect(drawer).toHaveCount(0);
@@ -323,7 +324,7 @@ const trialOf = (endsAt: string, lockAt: string) => ({ startedAt: iso(-20), ends
 function trialWorld(state: Billing['state'], until: string | null, extra: { standing?: 'read-only' | 'locked' } = {}) {
   const profile: StubProfile = { ...office(OFFICE_A, 'Nour Studio'), personalDefault: true, billing: { state, source: 'TRIAL', tier: 'SOLO', until } };
   const endsAt = state === 'ACTIVE' ? until! : iso(-6);
-  return new FakeApi({ profiles: [profile], expenses: [expense(1, { amount: '45.50', title: 'Office supplies' })], billing: closedBilling([OFFICE_A], { trial: trialOf(endsAt, iso(24)) }), ...(extra.standing ? { billingStanding: extra.standing } : {}) });
+  return new FakeApi({ home: {}, profiles: [profile], expenses: [expense(1, { amount: '45.50', title: 'Office supplies' })], billing: closedBilling([OFFICE_A], { trial: trialOf(endsAt, iso(24)) }), ...(extra.standing ? { billingStanding: extra.standing } : {}) });
 }
 
 test('Payments closed, a running trial: the Home line and Billing give the days left and nothing to buy', { tag: '@portal.payments-closed.trial' }, async ({ page, step }) => {
@@ -344,7 +345,7 @@ test('Payments closed, a running trial: the Home line and Billing give the days 
     await nothingToBuy(page);
   });
 
-  await step('The website’s "choose a plan" address opens the same Billing, with no plan step', async () => {
+  await step('The website’s plan address opens the same Billing, with no step for plans', async () => {
     await trialWorld('ACTIVE', endsAt).open(page, '/choose-plan?plan=solo&period=year');
     await expect(billingDrawer(page).getByText(OPEN_SOON)).toBeVisible();
     await expect(page.getByRole('dialog', { name: 'Subscribe' })).toHaveCount(0);
@@ -382,7 +383,7 @@ test('Payments closed, an ended trial: read-only, then locked, with the records 
     await page.setViewportSize(PHONE);
     const locked: Billing = { state: 'LOCKED', source: 'TRIAL', tier: 'SOLO', until: null };
     const none: Billing = { state: 'READ_ONLY', source: 'NONE', tier: null, until: null };
-    const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'استوديو نور'), billing: locked }, { ...office(OFFICE_B, 'مكتب المحاماة'), billing: none }], billingStanding: 'read-only', billing: closedBilling([OFFICE_A, OFFICE_B]) });
+    const api = new FakeApi({ home: {}, profiles: [{ ...office(OFFICE_A, 'استوديو نور'), billing: locked }, { ...office(OFFICE_B, 'مكتب المحاماة'), billing: none }], billingStanding: 'read-only', billing: closedBilling([OFFICE_A, OFFICE_B]) });
     await api.open(page, `/p/${OFFICE_A}`, 'ar');
     await expect(page.getByRole('heading', { name: 'انتهى اشتراكك' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'تنزيل سجلاتي' })).toBeVisible();
@@ -398,7 +399,7 @@ test('Payments closed, an ended trial: read-only, then locked, with the records 
   await step('A profile with no plan: Billing says once that subscriptions aren’t open yet', async () => {
     const none: StubProfile = { ...office(OFFICE_A, 'Nour Studio'), billing: { state: 'READ_ONLY', source: 'NONE', tier: null, until: null } };
     await page.setViewportSize({ width: 1280, height: 800 });
-    await new FakeApi({ profiles: [none], billingStanding: 'read-only', billing: closedBilling([OFFICE_A]) }).open(page, `/p/${OFFICE_A}?billing=true`);
+    await new FakeApi({ home: {}, profiles: [none], billingStanding: 'read-only', billing: closedBilling([OFFICE_A]) }).open(page, `/p/${OFFICE_A}?billing=true`);
     await expect(billingDrawer(page).getByText(OPEN_SOON)).toHaveCount(1);
     await nothingToBuy(page);
   });
@@ -406,7 +407,7 @@ test('Payments closed, an ended trial: read-only, then locked, with the records 
 
 test('Payments closed, a trial ends while a form is open: saving is refused and what was typed stays', { tag: '@portal.payments-closed.refused-write' }, async ({ page, step }) => {
   const profile: StubProfile = { ...office(OFFICE_A, 'Nour Studio'), personalDefault: true, billing: { state: 'ACTIVE', source: 'TRIAL', tier: 'SOLO', until: iso(1) } };
-  const api = new FakeApi({ profiles: [profile], categories: [category(1, 'Office supplies')], billing: closedBilling([OFFICE_A], { trial: trialOf(iso(1), iso(31)) }) });
+  const api = new FakeApi({ home: {}, profiles: [profile], categories: [category(1, 'Office supplies')], billing: closedBilling([OFFICE_A], { trial: trialOf(iso(1), iso(31)) }) });
   const drawer = page.getByRole('dialog', { name: 'Record expense' });
 
   await step('During the trial, start recording an expense', async () => {
@@ -416,9 +417,10 @@ test('Payments closed, a trial ends while a form is open: saving is refused and 
     await page.getByRole('button', { name: 'Record expense' }).first().click();
     await drawer.getByLabel('Amount').fill('45.50');
     await drawer.getByLabel('Title').fill('Printer paper');
+    await pickCategory(drawer.getByLabel('Category'), 'Office supplies');
   });
 
-  await step('The trial ends and Save is refused: the profile is read-only, with no Subscribe, and the words stay', async () => {
+  await step('The trial ends and Save is refused: the profile is read-only and the words stay', async () => {
     profile.billing = { state: 'READ_ONLY', source: 'TRIAL', tier: 'SOLO', until: iso(30) };
     await page.route('**/v1/expenses', (route) =>
       route.request().method() === 'POST'
@@ -438,7 +440,7 @@ test('Payments closed, a trial ends while a form is open: saving is refused and 
 test('Payments closed, a fourth client book: the invite says subscriptions aren’t open and can be left for later', { tag: '@portal.payments-closed.accountant-books' }, async ({ page, step }) => {
   const api = new ClientBooksApi({ clients: [], freeBooksUsed: true, paymentsClosed: true });
 
-  await step('With the three free client books used, open an invite: no country form, no price and no Subscribe', async () => {
+  await step('With the three free client books used, open an invite: no country form, no price and no payment button', async () => {
     await api.open(page, `/accountant-invite#${INVITE_TOKEN}`);
     const card = page.locator('[data-state="needs-plan"]');
     await expect(card.getByText(OPEN_SOON)).toBeVisible();
@@ -479,7 +481,7 @@ test('Payments closed, sign-up has no plan picker, from the website’s "choose"
     await plainForm();
   });
 
-  await step('The website’s "choose Pro" address opens the same plain sign-up', async () => {
+  await step('The website’s Pro address opens the same plain sign-up', async () => {
     await api().open(page, '/choose-plan?plan=solo&period=year', 'en', { beforeGoto });
     await expect(page).toHaveURL(/\/signup/);
     await plainForm();

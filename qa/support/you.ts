@@ -32,7 +32,7 @@ export async function openReportsRow(page: Page, language: 'en' | 'ar' | 'he' = 
 export async function openOpenProfileSettings(page: Page): Promise<void> {
   // MUT-2540: with the sidebar on the sheet only switches; the open business's settings are on Business
   await page.locator('.hp-sidebar [data-place="business"]').click();
-  await page.locator('[data-testid="business-page"] a.hp-business-card[href*="/profiles/"]').first().click();
+  await page.locator('[data-testid="business-page"] a.hp-room-row[data-card="details"]').click();
   await expect(page.getByTestId('profile-page')).toBeVisible();
 }
 
@@ -84,5 +84,5 @@ export async function switchLanguage(page: Page, step: Step, label: 'EN' | 'عر
   });
 }
 
-/** MUT-1577: the settings list has its own Sign out row beside the page's; this presses the page's. */
-export const signOutButton = (page: Page) => page.getByRole('region', { name: 'Sign out or close account' }).getByRole('button', { name: 'Sign out' });
+/** MUT-2620: with the sidebar on, Sign out is a row of Settings; without it, the page's own button (MUT-1577), the later one. */
+export const signOutButton = (page: Page) => page.getByRole('button', { name: 'Sign out', exact: true }).filter({ visible: true }).last();

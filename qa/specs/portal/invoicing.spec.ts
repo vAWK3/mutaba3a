@@ -56,7 +56,7 @@ test('set up issuing: three cards, then each step saved on its own until the let
   const paper = page.getByTestId('letterhead');
   const region = (n: number) => paper.getByRole('button', { name: new RegExp(`^Step ${n}:`) });
 
-  await step('Open the profile chip’s sheet on Nour Studio and choose Invoicing', async () => {
+  await step('Open Business on Nour Studio, then its details, and choose Invoicing', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
     await openOpenProfileSettings(page);
     const entry = page.getByRole('link', { name: /^Invoicing/ });
