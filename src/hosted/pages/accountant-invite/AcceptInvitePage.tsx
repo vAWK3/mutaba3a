@@ -16,6 +16,8 @@ import { useTurnstile } from '../../components/turnstile/useTurnstile';
 import { browserTimezone } from '../../format/timezones';
 import { useAdoptAccountLocale } from '../../i18n/HostedLanguageProvider';
 import { ME_KEY, meQuery } from '../../session/me';
+import { useOwesBarmajiyat } from '../auth/identity/doorProblem';
+import { BarmajiyatDoorPage } from '../auth/identity/BarmajiyatDoorPage';
 import { useSignOut } from '../../session/useSignOut';
 import { SUPPORT_EMAIL, TERMS_CLIENT_RELEASE, termsHref, termsLanguageOf } from '../../terms';
 import { TermsEnglishNote } from '../../components/TermsEnglishNote';
@@ -55,6 +57,7 @@ export function AcceptInvitePage() {
   const location = useLocation();
   const navigate = useNavigate();
   const incoming = tokenFromHash(location.hash);
+  const owesBarmajiyat = useOwesBarmajiyat();
   const [token, setToken] = useState(() => incoming ?? inviteForTab());
   if (incoming && incoming !== token) setToken(incoming);
 
@@ -64,6 +67,8 @@ export function AcceptInvitePage() {
     void navigate({ to: INVITE_PATH, replace: true });
   }, [location.hash, incoming, navigate]);
 
+  // Signed in without a Barmajiyat account: that first, then back here (the invitation is kept for this tab).
+  if (owesBarmajiyat) return <BarmajiyatDoorPage />;
   if (!token) return <Frame context={null}><GoneCard /></Frame>;
   return <Invite key={token} token={token} />;
 }

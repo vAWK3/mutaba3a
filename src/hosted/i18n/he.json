@@ -6129,6 +6129,12 @@
     },
       "barmajiyat": {
         "title": "Barmajiyat",
+        "door": {
+          "taken": "חשבון Barmajiyat הזה מקושר לחשבון אחר ב-MTB3A.",
+          "another": "שימוש בחשבון Barmajiyat אחר",
+          "barmajiyatDown": "אין כרגע חיבור ל-Barmajiyat.",
+          "again": "נסו שוב"
+        },
         "button": "המשך עם Barmajiyat",
         "or": "או עם החשבון שלכם ב-MTB3A",
         "back": "חזרה להתחברות",

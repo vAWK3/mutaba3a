@@ -6000,6 +6000,12 @@
     },
       "barmajiyat": {
         "title": "Barmajiyat",
+        "door": {
+          "taken": "This Barmajiyat account is linked to another MTB3A account.",
+          "another": "Use another Barmajiyat account",
+          "barmajiyatDown": "Can’t reach Barmajiyat right now.",
+          "again": "Try again"
+        },
         "button": "Continue with Barmajiyat",
         "or": "or with your MTB3A account",
         "back": "Back to sign in",

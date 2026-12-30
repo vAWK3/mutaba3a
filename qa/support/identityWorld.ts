@@ -14,6 +14,10 @@ export interface IdentityWorld {
   h: IdentityApp;
   person: TestPerson;
   code: () => string;
+  /** BARMAJIYAT_REQUIRED, off until a spec sets it: read on every call, so it can be switched on under an open portal. */
+  door: { required: boolean };
+  /** Who the Barmajiyat page answers with from now on. */
+  as: (uid: string, claims?: { email: string; email_verified: boolean }) => void;
   /** As on another device: no session. */
   forget: () => void;
 }
@@ -25,19 +29,23 @@ export async function identityWorld(options: { twoStep?: boolean; barmajiyatOnly
   const only = options.barmajiyatOnly || options.emailFirst
     ? { selfService: { signupEnabled: true, openSignup: true, mailsLinks: true, barmajiyatSignIn: true, barmajiyatOnly: options.barmajiyatOnly === true, emailFirstSignIn: options.emailFirst === true, turnstile: { mode: 'test' as const, verify: async () => true }, ipLimiter: new SlidingWindowRateLimiter(1000), addressMinuteLimiter: new SlidingWindowRateLimiter(1000), addressDayLimiter: new SlidingWindowRateLimiter(1000), floors: { signupMs: 0, recoveryMs: 0 } } }
     : {};
-  const h = identityApp({ now: () => new Date(), app: { identityVerifier: verifier, ...only } });
+  const door = { required: false };
+  const h = identityApp({ now: () => new Date(), app: { identityVerifier: verifier, barmajiyatDoor: door, ...only } });
   // With the switch on no password account can be made, and that flow makes its own people.
   const person = options.barmajiyatOnly ? { id: '', email: '', secret: '' } : await provisionPerson(h, options.twoStep ? 'totp' : null);
   // Answered already: the question opens over Home.
   if (person.id) await h.store.consents.recordAnswer({ userId: person.id, consentId: 'usage_analytics', version: consentEntry('usage_analytics')!.version, choice: 'no', source: 'prompt', surface: 'portal', answeredAt: new Date() });
   let cookie = '';
+  let who: { uid: string; claims?: { email: string; email_verified: boolean } | undefined } = { uid: '' };
+  const as: IdentityWorld['as'] = (uid, claims) => void (who = { uid, claims });
 
   /** `claims`: the address Barmajiyat vouches for. `path`: where the browser starts. */
   async function open(page: Page, uid: string, claims?: { email: string; email_verified: boolean }, path = '/sign-in', language: 'ar' | 'en' | 'he' = 'en'): Promise<void> {
+    as(uid, claims);
     await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [PORTAL_LANGUAGE_KEY, language] as const);
     await page.context().route('https://id.brmajiyat.com/**', async (route) => {
       const asked = new URL(route.request().url()).searchParams;
-      const back = `${asked.get('return')}#${new URLSearchParams({ idToken: await tokenFor(uid, claims), state: asked.get('state') ?? '' })}`;
+      const back = `${asked.get('return')}#${new URLSearchParams({ idToken: await tokenFor(who.uid, who.claims), state: asked.get('state') ?? '' })}`;
       await route.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(back)})</script>` });
     });
     await page.context().route(/\/v1\//, async (route) => {
@@ -55,5 +63,10 @@ export async function identityWorld(options: { twoStep?: boolean; barmajiyatOnly
     await page.goto(path);
   }
 
-  return { h, person, open, code: () => totpNow(h, person), forget: () => void (cookie = '') };
+  return { h, person, door, as, open, code: () => totpNow(h, person), forget: () => void (cookie = '') };
+}
+
+/** A persona of a live app with its Barmajiyat account already linked: what BARMAJIYAT_REQUIRED asks of everybody. A stubbed portal needs nothing (`/v1/me` without `barmajiyatRequired`). */
+export async function linkPersona(h: Pick<IdentityApp, 'store'>, userId: string, uid = `qa-linked-${userId}`): Promise<void> {
+  await h.store.barmajiyatIdentities.link({ uid, userId, proof: 'OPERATOR', at: new Date(), audit: [] });
 }

@@ -6415,6 +6415,12 @@
     },
       "barmajiyat": {
         "title": "Barmajiyat",
+        "door": {
+          "taken": "حساب Barmajiyat هذا مرتبط بحساب آخر في متابعة.",
+          "another": "استخدام حساب Barmajiyat آخر",
+          "barmajiyatDown": "تعذّر الوصول إلى Barmajiyat حاليًا.",
+          "again": "حاول مجددًا"
+        },
         "button": "المتابعة عبر Barmajiyat",
         "or": "أو بحسابك في متابعة",
         "back": "العودة إلى تسجيل الدخول",

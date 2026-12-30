@@ -21,6 +21,8 @@ import { EMAIL_SHAPE, selfServiceFailure } from '../selfService';
 import { UnderReviewNotice } from '../UnderReviewNotice';
 import { forgetPartnerCode, keptPartnerCode } from './keptForTab';
 import { holdNewAccountProof } from './newAccountProof';
+import { BarmajiyatDoorPage, DoorPassword } from './BarmajiyatDoorPage';
+import { doorAnswerOf, type DoorProblem } from './doorProblem';
 import { goToIdentityPage, identityReturnOf, maskEmail, passkeyOffer, type IdentityReturn } from './identityPage';
 
 /** MUT-2599: the invitation pages that make an account; `/setup` (MUT-2600) claims one that was made for the person. */
@@ -56,6 +58,9 @@ type Step =
   /** 3c: the MTB3A email and password. */
   | { kind: 'password'; token: string; facts: Facts; email: string }
   | { kind: 'twoFactor'; challenge: TwoFactorChallenge; next?: string | undefined }
+  /** From the Barmajiyat door (a session is open): the account's password is asked, or the try came to nothing. */
+  | { kind: 'doorPassword'; token: string }
+  | { kind: 'door'; problem: DoorProblem; token?: string | undefined }
   | { kind: 'offer'; next?: string | undefined };
 
 const failureOf = (error: unknown): Failure => {
@@ -86,7 +91,9 @@ export function IdentityReturnPage() {
   const [incoming] = useState<IdentityReturn>(() => identityReturnOf(location.hash || window.location.hash));
   const [step, setStep] = useState<Step>({ kind: 'exchanging' });
   const started = useRef(false);
-  const next = incoming.kind === 'error' ? undefined : incoming.next;
+  const next = incoming.next;
+  // The door's person has an account: the way on never offers a new one, not even when their session ended on the way.
+  const door = incoming.kind !== 'done' && incoming.door === true;
   // Starting an account follows the server's sign-up switch (MUT-1753).
   const signupOpen = useSelfServiceDoors().signup;
 
@@ -120,7 +127,7 @@ export function IdentityReturnPage() {
       const codeDoor = (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.barmajiyatLinkCode === true;
       return setStep(codeDoor ? { kind: 'code', token, facts, sent: false } : { kind: 'password', token, facts, email: facts.email ?? '' });
     }
-    if (facts.verified && (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.signup) return setStep({ kind: 'choose', token, facts });
+    if (!door && facts.verified && (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.signup) return setStep({ kind: 'choose', token, facts });
     setStep({ kind: 'password', token, facts, email: '' });
   }
 
@@ -136,10 +143,28 @@ export function IdentityReturnPage() {
     }
   }
 
+  /** The door's link: this Barmajiyat account to the account whose session is open. Only a wrong password or a lock is thrown, to the password screen. */
+  async function linkHere(idToken: string, password?: string) {
+    try {
+      return signedIn(await api.barmajiyatLink({ idToken, ...(password ? { password } : {}) }));
+    } catch (error) {
+      const answer = doorAnswerOf(error);
+      if (answer === 'wrongPassword' || (answer === 'rateLimited' && password)) throw error;
+      if (answer === 'password') return setStep({ kind: 'doorPassword', token: idToken });
+      if (answer === 'signedOut') return settle(api.identitySignIn(idToken), idToken, (e) => setStep({ kind: 'failed', failure: failureOf(e) }));
+      if (answer === 'linkedMeanwhile') {
+        queryClient.removeQueries({ queryKey: ME_KEY });
+        return go(next);
+      }
+      setStep({ kind: 'door', problem: answer, token: idToken });
+    }
+  }
+
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     if (incoming.kind === 'error') {
+      if (door) return incoming.error === 'cancelled' ? go(next) : setStep({ kind: 'door', problem: 'failed' });
       // Back from the page's own manage screens: already signed in; only a failed sign-in shows an error.
       if (incoming.error === 'cancelled' && ME_CACHED(queryClient)) return go(undefined);
       return setStep({ kind: 'failed', failure: incoming.error });
@@ -148,6 +173,7 @@ export function IdentityReturnPage() {
       passkeyOffer.done();
       return go(incoming.next);
     }
+    if (door) return void linkHere(incoming.idToken);
     void settle(api.identitySignIn(incoming.idToken), incoming.idToken, (error) => setStep({ kind: 'failed', failure: failureOf(error) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one exchange per return; the token is read once
   }, [incoming]);
@@ -170,6 +196,17 @@ export function IdentityReturnPage() {
         <TwoFactorStep challenge={step.challenge} submit={finish} onRestart={() => void navigate({ to: '/sign-in', replace: true })} restartLabel={t('hosted.twoFactor.backToSignIn')} />
       </AuthLayout>
     );
+  }
+  if (step.kind === 'doorPassword') return <DoorPassword link={(password) => linkHere(step.token, password)} />;
+  if (step.kind === 'door') {
+    const proof = step.token;
+    // Only an unanswered call is worth repeating with the same proof; every other refusal needs a fresh one.
+    const again = proof && (step.problem === 'unreachable' || step.problem === 'barmajiyatDown' || step.problem === 'rateLimited');
+    const retry = () => {
+      setStep({ kind: 'exchanging' });
+      void linkHere(proof!);
+    };
+    return <BarmajiyatDoorPage key={step.problem} problem={step.problem} next={next ?? '/'} onRetry={again ? retry : undefined} />;
   }
   if (step.kind === 'offer') return <PasskeyOffer onLater={() => go(next)} next={next} />;
 
@@ -201,7 +238,7 @@ export function IdentityReturnPage() {
       facts={step.facts}
       initialEmail={step.email}
       link={(email, password) => settle(api.identityLink({ idToken: token, email, password }), token, (e) => { throw e; })}
-      onNoAccount={signupOpen && step.facts.verified && !step.facts.exists ? () => setStep({ kind: 'choose', token, facts: step.facts }) : undefined}
+      onNoAccount={!door && signupOpen && step.facts.verified && !step.facts.exists ? () => setStep({ kind: 'choose', token, facts: step.facts }) : undefined}
       onFailed={fail}
     />
   );
