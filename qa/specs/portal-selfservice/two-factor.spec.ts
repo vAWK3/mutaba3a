@@ -289,12 +289,12 @@ test('turning two-step off comes back after the page reloads, with no second mai
     await page.reload();
     await expect(off()).toBeVisible();
     await expect(page.getByLabel('Current password')).toHaveValue('');
-    await expect(page.getByRole('dialog').getByLabel(text('en', 'emailCodeLabel'))).toHaveValue('');
+    await expect(page.getByRole('dialog').getByLabel(text('en', 'code'), { exact: true })).toHaveValue('');
     expect((await codeMails()).length).toBe(sent);
   });
   await step('Type the current password and the mail’s code and press Turn off: two-step sign-in is off', async () => {
     await page.getByLabel('Current password').fill(PASSWORD);
-    await page.getByRole('dialog').getByLabel(text('en', 'emailCodeLabel')).fill(code);
+    await page.getByRole('dialog').getByLabel(text('en', 'code'), { exact: true }).fill(code);
     await off().click();
     await expect(page.getByText(text('en', 'offToast'))).toBeVisible();
     await expect(youRow(page, 'Two-step sign-in')).toContainText(text('en', 'rowOff'));
