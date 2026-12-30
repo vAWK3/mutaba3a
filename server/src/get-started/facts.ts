@@ -84,7 +84,7 @@ export async function getStartedFactsOf(input: GetStartedInput): Promise<GetStar
     business,
     hasClient,
     hasExpense,
-    categoriesReviewed: input.categorySetup && businesses.length > 0 ? businesses.every((organization) => (organization.categoriesReviewedAt ?? null) !== null) : null,
+    categoriesReviewed: input.categorySetup && businesses.length > 0 ? businesses.some((organization) => (organization.categoriesReviewedAt ?? null) !== null) : null,
   };
 }
 
