@@ -213,7 +213,7 @@ export const test = base.extend<{ persona: string | null; releaseSwitches: boole
   // ADR-811: a live API's payments switch, read before each flow, so a server started or restarted without
   // QA_PAYMENTS_OPEN=false fails the flow instead of recording the other product. portal-live always runs open.
   paymentsSetting: [
-    async ({}, use, testInfo) => {
+    async ({}, use, testInfo) => { // eslint-disable-line no-empty-pattern -- Playwright reads fixtures from this pattern
       const app = /specs[\\/](portal-selfservice|portal-live)[\\/]/.exec(testInfo.file)?.[1];
       if (app) {
         const { plans } = (await (await fetch(`${qa.app(app).baseURL}/v1/plans`)).json()) as { plans: Array<{ plan: string; onSale: boolean }> };
