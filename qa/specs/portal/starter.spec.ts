@@ -12,6 +12,11 @@ import { openYou } from '../../support/you';
 const personal: StubProfile = { ...office(OFFICE_B, 'Personal'), type: 'PERSONAL', personalDefault: true };
 const CARRIED = '55555555-5555-4555-8555-555555555555';
 
+// MUT-2217: after issuing, newly typed lines are offered for the price list; these flows are about the document, so Not now.
+test.beforeEach(async ({ page }) => {
+  await page.addLocatorHandler(page.getByTestId('save-for-next-skip'), (skip) => skip.click());
+});
+
 async function openBilling(page: import('@playwright/test').Page, language: 'en' | 'ar' = 'en') {
   const name = language === 'ar' ? 'الاشتراك' : 'Billing';
   await openYou(page, 'plan');

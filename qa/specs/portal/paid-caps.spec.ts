@@ -9,6 +9,11 @@ import { FakeApi } from '../../support/portalApi';
 
 const personal: StubProfile = { ...office(OFFICE_B, 'Personal'), type: 'PERSONAL', personalDefault: true };
 
+// MUT-2217: after issuing, newly typed lines are offered for the price list; these flows are about the document, so Not now.
+test.beforeEach(async ({ page }) => {
+  await page.addLocatorHandler(page.getByTestId('save-for-next-skip'), (skip) => skip.click());
+});
+
 async function issueToClient(page: import('@playwright/test').Page) {
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
   await drawer.getByLabel('Client').fill('Client 1');
