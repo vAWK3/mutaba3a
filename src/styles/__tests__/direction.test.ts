@@ -275,6 +275,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/auth/SetupPage.tsx': { ltr: 3 }, // account email (both cards), password (the name moved to SignupBusinessStep, MUT-788)
   'src/hosted/pages/auth/SignupBusinessStep.tsx': { auto: 3, ltr: 1 }, // MUT-788: business name, address line and city; the postal code
   'src/hosted/pages/auth/EmailLinkForm.tsx': { ltr: 1 }, // the email on /signup and /recover (MUT-368)
+  'src/hosted/pages/auth/identity/BarmajiyatDoorPage.tsx': { ltr: 2 }, // ADR-810: the Barmajiyat address and the password
   'src/hosted/pages/auth/identity/IdentityReturnPage.tsx': { ltr: 5 }, // BAR-38: the email, the six-digit code and the password on the link screens
   'src/hosted/pages/auth/SignInCodeStep.tsx': { ltr: 1 }, // the emailed sign-in code's digits (MUT-618)
   'src/hosted/components/ChangePasswordDrawer.tsx': { ltr: 2 }, // passwords

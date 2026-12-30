@@ -103,6 +103,11 @@ Back, also when Barmajiyat is down for long: set `barmajiyat_required = false` (
 
 Back: `payments_open = false` and apply. A server from before 0.45.0 doesn't know the setting: rolling back to one opens selling again.
 
+- [ ] Rolling back to 0.44.7 or older while payments are closed, before traffic moves. No setting closes everything there: `plan_checkout = false` hides Solo, Business and Firm but leaves the old Freelancer Checkout, and nothing closes selling in the billing engine except `billing_engine_enabled = false`, which must stay on because Makhzan reads its entitlements from it. So:
+  1. Stripe dashboard, live mode, Developers › API keys › the server's restricted key › Edit: Checkout Sessions and Invoices from Write to Read (note what they were). Its secret doesn't change, so nothing is deployed. No card page or Checkout opens and the engine can't make or pay an invoice; entitlements come from the database and go on. From the code of 0.44.7, not tried.
+  2. `plan_checkout = false` in `production.tfvars`, applied with the rollback, so the plans aren't offered. `make rollback-server-fast` applies nothing: then only step 1 closes it. A business can still see prices on the bill page; buying fails with an error.
+  3. Back on 0.45.0 or newer: put `plan_checkout` back, and the two permissions before `payments_open` goes on.
+
 ### Done
 
 - [x] 2026-12-22 (api 0.39.0): **IDENTITY_PROJECT_ID applied** (`identity_project_id = "barmajiyat-identity"`, migration applied). Server release with migration `20261220120000_bar38_barmajiyat_identities` (additive). `IDENTITY_PROJECT_ID=barmajiyat-identity` turns on `/v1/auth/identity`; leave unset until the passkey RP and Identity Platform upgrade (BAR-44, MUT-1875) are decided. Nothing else needs it.
