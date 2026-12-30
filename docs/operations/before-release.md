@@ -1397,12 +1397,19 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
 - [ ] **2026-12-29, MUT-2419 (API 1.655.0-mut2419, ADR-785): issuing outside Israel, dark.** ⚠️ MIGRATION, additive, **not** safe to run twice (no guard on the column or the constraint; `prisma migrate deploy` applies it once): `20261229180000_mut2419_issuer_tax` (two empty columns on `issuer_details` and one check). Flag `CORE_INVOICING` (`var.core_invoicing`, default false): leave it off until the portal's screens (MUT-2420) are out, Basel approves the Arabic and Hebrew document names, and QA has run (`qa-owed`). Phones are refused until MUT-907 names a build in `CORE_ISSUING_BUILDS`.
 - [ ] **2026-12-29, MUT-2420 (API 1.657.0-mut2420, ADR-785): the portal's screens for a business outside Israel, dark.** No migration. API first, then the portal. They show only with `CORE_INVOICING` on. Before turning it on: Basel approves the Arabic and Hebrew wording (`hosted.billingAddress.*`, `hosted.ownTax.*`, `i18n/core/*`), and `portal-selfservice.outside-israel` has passed. New `BILLING_DETAILS_DUE` (`var.billing_details_due`, empty): Basel's day (2026-12-25) is 2027-02-01, or a business's pilot end when that is later; leave it empty until the phone can confirm (MUT-907), or phone-only owners are locked with no way to confirm. Analytics 2.305.0 goes to the phone's fixture (MUT-907).
 - [ ] **2026-12-29, MUT-2735 (API 1.656.0-mut2735, ADR-513 d5 amendment): a firm Malafat manages changes bank, payment terms and prices with VAT on the setup page.** No migration, no new flag. After this release, Malafat may set `BUSINESS_SETUP_PAGE_URL` in production (MAL-1766).
-- [ ] **2026-12-29, MUT-2740 (API 1.659.0-mut2740, ADR-809): the tax on our own prices is a setting per country, and it is off.** No migration. ⚠️ This release stops adding 18% for Israeli addresses, on Checkout and in the billing engine. That is intended while Barmajiyat Ltd is not registered for Israeli VAT. Leave `billing_tax_jurisdictions` empty. API and portal in any order: an old portal still writes "+ VAT" for Israel until it is reloaded. Stripe's automatic tax also goes off, for every country. Switching Israel on: `docs/operations/billing-tax.md`.
-  ⚠️ ORDER, on Basel's command, with MUT-2630's prices and the terms below:
-  1. Days before: the checks under "Check once" in that file. **The read-only look at live Stripe (its Tax registrations, and who was charged VAT) needs Basel's own yes.** Then the sandbox checks at its end.
+- [ ] **2026-12-29, MUT-2740 (API 1.659.0-mut2740, ADR-809): the tax on our own prices is a setting per country, and it is off.** No migration. ⚠️ This release stops adding 18% for Israeli addresses, on Checkout and in the billing engine. That is intended while Barmajiyat Ltd is not registered for Israeli VAT. Leave `billing_tax_jurisdictions` empty: `GB` has no layer in this server, and naming it stops the new revision from starting. API and portal in any order: an old portal still writes "+ VAT" for Israel until it is reloaded. Stripe's automatic tax also goes off, for every country. Switching Israel on: `docs/operations/billing-tax.md`.
+  ⚠️ **UK VAT is postponed (Basel, 2026-12-30), to MUT-2742.** Barmajiyat Ltd is registered for UK VAT, and live Stripe has one active registration: GB, standard, since 2026-10-25. This release adds no UK VAT, so a sale to a UK address before MUT-2742 is sold without VAT that is due. **Tell Basel about any UK buyer at once.** Nothing in this release stops one from buying.
+  ⚠️ ORDER, on Basel's command, with MUT-2630's prices and the terms below. Steps 3 to 7 on one day:
+  1. Days before: the checks under "Check once" in that file. The look at live Stripe was done on 2026-12-30; its result is there. Then the sandbox checks at its end.
+     - `CLIENT_ANSWERS` is off in production, or this server needs the new Makhzan first. **This reads production, so it needs Basel's own yes.** It changes nothing, and prints nothing when it is off:
+       ```bash
+       gcloud run services describe mutaba3a-api --region=europe-west1 --project=mtb3a-production --format=json | jq -r '.spec.template.spec.containers[].env[]? | select(.name | startswith("CLIENT_ANSWERS")) | .name'
+       ```
+       `production.tfvars` must not say `client_answers = true` either, or this deploy turns it on.
+     - The migration `20261229130000_mut2634_pack_charges` runs once only: the check is under "The pack charges migration" below.
   2. `STRIPE_SECRET_KEY=<rk_live_…> npm --prefix server run billing:plans -- --live`: a dry run. Basel sees the amounts (`solo` yearly becomes ₪429 / $132) and the rename: `rename product "MTB3A Solo …" to "MTB3A Pro · متابعة احترافي"` (MUT-2631). Business and Firm are listed too if their live names differ.
-  3. On Basel's go: the same with `--apply --live`, then the dry run again says nothing to do. ⚠️ From this moment the server still running sells at ₪429 too, with 18% on top for Israel, so do the next steps the same day.
-  4. The website with the terms (`make release web`).
+  3. The website with the terms (`make release web`). On another day than 2026-12-30, rename the terms version first: step 0 of the terms item below.
+  4. On Basel's go: step 2's command with `--apply --live`, then the dry run again says nothing to do. ⚠️ From this moment the server still running sells at ₪429 too, with 18% on top for Israel, so go straight on.
   5. Right before the server: no billing engine payment may be waiting or unfinished. **This reads production, so it needs Basel's own yes.** It changes nothing:
      ```bash
      cd server && PGOPTIONS='-c default_transaction_read_only=on' TF_STATE_BUCKET=<bucket> npm run db:psql
@@ -1415,25 +1422,38 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
      - `pending`: wait and look again. The engine's job tries it again every 5 minutes. Still there after 30 minutes: stop and tell Basel.
      - `held`: stop. It doesn't clear by itself (MUT-2748).
      - Why: Makhzan's prices change on 2027-01-01 and api 0.44.7 doesn't have the new ones. A Makhzan purchase it writes from that day and leaves unfinished is charged the old price, and this server then holds it: the money is taken and the plan isn't turned on. In shekels before VAT, old (first year, then after) → new: Basic 39.20, then 49 a month → 39; 470, then 490 a year → 429. Plus 76, then 95 → 79; 912, then 950 → 869. Pro 151.20, then 189 → 149; 1,814, then 1,890 → 1,639.
-  6. The server (`make release server`).
-  7. Look for `billing_engine_payment_held` in Sentry, and again the next day: a purchase can still start while the server is being replaced. No command settles one yet (MUT-2748): "A held payment" in that file.
-  8. The same day, an hour or more after the server: the dry run of `billing:tax-remove` (the exact command is in that file). The count and the list are for Basel.
-  9. On Basel's own go for that list: the same with `--yes --list=…` as printed, then the dry run again. Nobody runs `--yes` without having shown him the list.
+  6. The server with the portal (`make release server` deploys both). `billing_tax_jurisdictions` stays empty.
+  7. Barmajiyat's billing service, the same day (barmajiyat-platform).
+  8. Then Makhzan. This server doesn't need the new Makhzan while `CLIENT_ANSWERS` is off (step 1).
+  9. After the server, look for `billing_engine_payment_held` in Sentry, and again the next day: a purchase can still start while the server is being replaced. No command settles one yet (MUT-2748): "A held payment" in that file.
+  10. The same day, an hour or more after the server: the dry run of `billing:tax-remove` (the exact command is in that file). The count and the list are for Basel, with the ids on its `automatic tax on` line.
+  11. On Basel's own go for that list: the same with `--yes --list=…` as printed, then the dry run again. Nobody runs `--yes` without having shown him the list.
+  - **The pack charges migration.** `20261229130000_mut2634_pack_charges` adds a column and makes the primary key of `suite_charges` again. It has no guard, so it runs once only: `make release server` does it, and nobody runs its SQL by hand. To see whether it already ran, on Basel's own yes (it reads production and changes nothing):
+     ```bash
+     cd server && PGOPTIONS='-c default_transaction_read_only=on' TF_STATE_BUCKET=<bucket> npm run db:psql
+     ```
+     ```sql
+     SHOW default_transaction_read_only; -- must say on
+     SELECT "finished_at", "rolled_back_at" FROM "_prisma_migrations" WHERE "migration_name" = '20261229130000_mut2634_pack_charges';
+     SELECT "column_name" FROM "information_schema"."columns" WHERE "table_schema" = 'public' AND "table_name" = 'suite_charges' AND "column_name" = 'part';
+     ```
+     - Neither gives a row: it has not run. The release runs it.
+     - A row with `finished_at` and no `rolled_back_at`, and the column `part`: it ran. The release skips it.
+     - Anything else (a row without `finished_at`, or only one of the two): stop before the release and tell Basel.
   - Going back to api 0.44.7 brings 18% back for new Israeli sales, on Checkout and in the engine.
   - During the rollout and after a rollback: an instance of 0.44.7 that finishes an Israeli payment this server wrote without VAT holds it. Look for held payments after either one.
   - Open invoices of past-due subscriptions, and engine charges a card refused, keep their VAT.
-  - Automatic tax stays on for subscriptions that have it. That is harmless only while live Stripe has no tax registration.
+  - Subscriptions with Stripe's automatic tax on are not changed by the deploy. With the GB registration, a UK payer among them is charged UK VAT by Stripe until a change turns it off: "Subscriptions with automatic tax on" in that file says which.
 - [ ] **2026-12-30, MUT-2740: terms version `2026-12-30` (en, ar): prices don't include VAT, which is added on its own line where it applies (Basel approved the wording 2026-12-30).** Everyone accepts again, on the portal and the phone; Hebrew readers get the English. Publish only on Basel's go for this release.
-  0. Its place in the order: step 4 of the item above.
-  1. `make release web` first. It serves `/terms/2026-12-30` and lists it in `/legal/terms-versions.json`.
-  2. `make release server` next (steps 5 and 6 above). Its preflight and `deploy.sh` refuse until the live site lists that version with the same sha256.
+  0. ⚠️ **The version is the day the website goes out. On any other day than 2026-12-30, rename it first, before step 1:** rename the two `src/content/legal/terms/2026-12-30.*.json` files and change their `version` and `updated`; put the new date and new sha256 (`shasum -a 256`) in `server/src/legal.ts` and `scripts/__tests__/legal-terms.test.ts`; change the date in `src/pages/landing/__tests__/TermsPage.test.tsx`, `qa/specs/web/legal.spec.ts`, `docs/operations/billing-tax.md` and the comment in `server/src/scripts/billing-tax-check.ts`; run `npx vitest run scripts/__tests__/legal-terms.test.ts`. Once it is live the text is frozen.
+  1. `make release web` first: step 3 of the item above. It serves `/terms/2026-12-30` and lists it in `/legal/terms-versions.json`.
+  2. `make release server` next (steps 4 to 6 above). Its preflight and `deploy.sh` refuse until the live site lists that version with the same sha256, so the two can't name different versions.
   3. The phone needs no release: every tagged build has the "Updated terms" step and opens the version the server names.
-  4. If the release is on another day, before the website is deployed: rename the two `src/content/legal/terms/2026-12-30.*.json` files and change their `version` and `updated`; put the new date and new sha256 (`shasum -a 256`) in `server/src/legal.ts` and `scripts/__tests__/legal-terms.test.ts`; change the date in `src/pages/landing/__tests__/TermsPage.test.tsx`, `qa/specs/web/legal.spec.ts`, `docs/operations/billing-tax.md` and the comment in `server/src/scripts/billing-tax-check.ts`; run `npx vitest run scripts/__tests__/legal-terms.test.ts`. Once it is live the text is frozen.
 - [ ] **2026-12-30, MUT-1851 (API 1.660.0-mut1851, analytics 2.308.0, epic MUT-1840, ADR-801 d10 to d14): a client's owners send a requested document, or decline.** No migration, off: it rides on `CLIENT_ANSWERS` (`client_answers`, **false**) and `CLIENT_ANSWERS_OFFICES` (`client_answers_offices`, empty). It comes with MUT-2740's release and needs nothing set for it.
   ⚠️ ONE ORDER for both, each on Basel's command:
-  1. MUT-2740's steps 1 to 9 above, unchanged. Step 6's server carries MUT-1851, off. Apply no `client_answers` with it.
-     ⚠️ MIGRATION in the same server, from MUT-2634: `20261229130000_mut2634_pack_charges` (a `part` column on `suite_charges`, and its primary key made again with it). Not safe to run twice; its file says how to go back. Neither MUT-1851 nor MUT-2740 adds one.
-  2. **The privacy policy names these documents, and is live, before step 6 of this list.** Its lines (what is kept, who receives it, for how long; en, ar) go out with the website of MUT-2740's step 4 if Basel approved them by then, otherwise in a `make release web` of their own.
+  1. MUT-2740's steps 1 to 11 above, unchanged. Step 6's server carries MUT-1851, off. Apply no `client_answers` with it.
+     ⚠️ MIGRATION in the same server, from MUT-2634: `20261229130000_mut2634_pack_charges` (a `part` column on `suite_charges`, and its primary key made again with it). Once only: the check is in MUT-2740's item. Its file says how to go back. Neither MUT-1851 nor MUT-2740 adds one.
+  2. **The privacy policy names these documents, and is live, before step 6 of this list.** Its lines (what is kept, who receives it, for how long; en, ar) go out with the website of MUT-2740's step 3 if Basel approved them by then, otherwise in a `make release web` of their own.
   3. The phone version with the confirm step (ADR-801 d13) is in both stores. An older one can't send a first answer, and shows Read and sign to a co-owner. Its copy of the analytics contract is 2.308.0.
   4. Makhzan 0.26.0 or later with its migrations, and its `CLIENT_ANSWERS_FROM` naming MTB3A (MAKH-87, MAKH-99). Without the setting, sending and declining answer 503 FORBIDDEN and log `makhzan_answers_forbidden`. On an older Makhzan sending answers 404 and the link to sign is refused (it now says `side`).
   5. The pilot office is told, and its clients update their phones first. **Tell it:** a signer whose MTB3A email differs from the one the office gave uses the emailed link; the phone shows no Read and sign.
