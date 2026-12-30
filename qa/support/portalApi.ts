@@ -1214,6 +1214,8 @@ export interface StarterSeed {
   businesses?: { active: string[]; readOnly: string[] };
   /** Whether a paid plan can be bought here (Upgrade to Solo shows). Default true. */
   sellable?: boolean;
+  /** ADR-811 (PAYMENTS_OPEN off): Stripe is set up, nobody can pay, and GET /v1/billing says so. */
+  paymentsClosed?: boolean;
   /** MUT-2630: billed per business. GET /v1/billing/businesses answers these cards, and /v1/me says `payPerBusiness`. */
   businessBills?: BusinessBill[];
   /** MUT-2630: plans are bought per business and this person has no Barmajiyat account yet. */
@@ -2182,7 +2184,8 @@ export class FakeApi {
       return json({
         ...BILLING_OFF,
         configured: s.sellable !== false,
-        catalog: s.sellable === false ? { ILS: null, USD: null } : { ILS: { month: 2900, year: 29000 }, USD: null },
+        ...(s.paymentsClosed ? { paymentsOpen: false } : {}),
+        catalog: s.sellable === false || s.paymentsClosed ? { ILS: null, USD: null } : { ILS: { month: 2900, year: 29000 }, USD: null },
         coveredProfileIds: this.profiles.filter((p) => p.stub.owned).map((p) => p.stub.id),
         currentPlan: plan.current,
         usage: { month: nextMonthStart().slice(0, 7), resetsOn: nextMonthStart(), plan: s.cancelled ? 'none' : 'starter', meters, businesses: { used: Math.max(1, this.profiles.filter((p) => p.stub.owned && p.stub.type === 'BUSINESS').length), limit: 1 }, partners: { limit: 0 } },

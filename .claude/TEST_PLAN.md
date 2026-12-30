@@ -1,3 +1,10 @@
+## ADR-811 (2026-12-30): payments closed
+- `billing/engine/__tests__/payments-closed.test.ts`: the missing setting; every selling call answers NO_PRICE; the collection job, the month's close, the card page; ending, reading and grants go on.
+- `__tests__/payments-closed-routes.test.ts`: the real app with every other switch on: each door that takes money refuses; `/v1/billing`, `/v1/plans`, `/v1/me`; cancelling, the webhook and an operator grant go on. `infrastructure/terraform/tests/payments_open.tftest.hcl`.
+- Mails: the closed cases in `billing/__tests__/{comeback-mail,trial-mail,pilot-end-job}.test.ts` and `routes-accountant-trial-mail.test.ts`.
+- Portal: `src/hosted/__tests__/paymentsClosed.test.tsx`. Every other billing test and QA opens payments by name.
+- Not covered: a recorded flow with payments closed; the live billing service against this commit (mac-2).
+
 ## MUT-2740 (2026-12-29): the tax on our own prices, per country (ADR-809)
 - `billing/jurisdictions/__tests__/index.test.ts`, `__tests__/config.test.ts`: which countries are live; a bad code or a country with no layer refuses the boot. `jurisdictions/__tests__/boundary.test.ts`: core files import only the door.
 - `billing/__tests__/checkout.test.ts`, `__tests__/billing-plan-checkout.test.ts`: off (shekels, no rate, missing prices still refuse), on (18%), and a made-up country `ZZ` at 7.5% that exists only in tests.

@@ -190,6 +190,8 @@ export class Ledger {
   private readonly rules: EngineRules;
   private readonly known: ReadonlySet<string>;
   mode: 'schedule' | 'step' = 'schedule';
+  /** Payments are closed: a month's count is kept and nothing is charged for it, then or later. */
+  free = false;
   /** What the card must pay for this step, by charge key. Always on one document. */
   readonly taken = new Set<string>();
   /** The document this step's charges are on. */
@@ -1062,7 +1064,7 @@ export class Ledger {
       if (!l) throw new EngineError('LINE_NOT_FOUND');
       const units = Math.max(0, b.quantity - (c.includedUnits ?? 0));
       const offAllMonth = org.pastDue !== undefined && org.pastDue.readOnlyFrom <= firstOf(month);
-      const charged = units > 0 && !offAllMonth;
+      const charged = units > 0 && !offAllMonth && !this.free;
       org.quantities[key] = { quantity: b.quantity, digest: b.digest, charged };
       if (charged) {
         const link = this.payerFor(org, month);

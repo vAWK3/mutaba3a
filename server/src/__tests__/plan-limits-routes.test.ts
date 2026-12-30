@@ -23,6 +23,7 @@ function harness() {
     receiptsLibrary: true,
     invoicingForAll: true,
     planCheckout: true,
+    paymentsOpen: true,
   });
 }
 

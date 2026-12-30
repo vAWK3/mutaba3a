@@ -1,6 +1,7 @@
 import { useLanguage } from '../../lib/i18n/core';
 import type { HostedProfile } from '../api/client';
 import { receiptAiLimitLineOf } from '../data/receiptAi';
+import { usePaymentsClosed } from '../data/usePaymentsClosed';
 import { formatDay, formatWeekdayDay } from '../format/dates';
 import { useMe } from '../session/me';
 import { useAccountDrawers } from '../shell/AccountDrawers';
@@ -28,6 +29,7 @@ export function ReceiptAiLimitLine({ profile }: { profile: Pick<HostedProfile, '
 function SeePlans() {
   const { t } = useLanguage();
   const drawers = useAccountDrawers();
+  if (usePaymentsClosed()) return null;
   return (
     <button type="button" className="hp-link-button" onClick={() => drawers.openBilling('subscribe')}>
       {t('hosted.billing.starter.seePlans')}

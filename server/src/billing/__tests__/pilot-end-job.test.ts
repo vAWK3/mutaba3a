@@ -24,7 +24,7 @@ function setup(options: { daily?: number; securityReserve?: number } = {}) {
   const mailer = createMailer({ transport, store: h.store, logger, now: () => h.clock.now, fromAddress: 'no-reply@mail.example.test', replyTo: null, limits });
   const run = (at: string, over: Partial<PilotEndMailRunOptions> = {}) => {
     h.clock.now = new Date(at);
-    return runPilotEnd({ store: h.store, mailer, logger, now: h.clock.now, origin: 'https://app.example.test', pepper: 'session-pepper-with-at-least-32-chars!!', mailCap: { daily: limits.daily, securityReserve: limits.securityReserve }, budget: 30, headroom: 20, dryRun: false, ...over });
+    return runPilotEnd({ store: h.store, mailer, logger, now: h.clock.now, origin: 'https://app.example.test', pepper: 'session-pepper-with-at-least-32-chars!!', mailCap: { daily: limits.daily, securityReserve: limits.securityReserve }, budget: 30, headroom: 20, dryRun: false, paymentsOpen: true, ...over });
   };
   return { h, transport, run };
 }
@@ -47,6 +47,20 @@ async function creatorWith(h: Harness, over: { endsAt?: Date; coOwner?: boolean 
 }
 
 describe('MUT-1104 pilot-end mail run', () => {
+  it.each(['d30', 'd14', 'd7', 'd1', 'end', 'graceOver'] as const)('ADR-811: with payments closed the %s mail says when the pilot ends and sells nothing', async (stage) => {
+    const s = setup();
+    const { creator } = await creatorWith(s.h);
+    const asked: unknown[] = [];
+    await s.run(DAYS[stage], { paymentsOpen: false, offerFor: async (...args: unknown[]) => (asked.push(args), null) } as never);
+    const mails = s.transport.list({ to: creator.email });
+    expect(mails).toHaveLength(1);
+    expect(asked).toEqual([]);
+    for (const text of [mails[0]!.text, mails[0]!.html]) {
+      expect(text).not.toMatch(/Choose a plan|subscribe|₪|\$\d/i);
+      expect(text).toContain('View the plan');
+    }
+  });
+
   it('mails the creator and the co-owner their stage once; a second run sends nothing new', async () => {
     const s = setup();
     const { creator, grant, coOwner } = await creatorWith(s.h, { coOwner: true });

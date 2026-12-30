@@ -67,7 +67,7 @@ function offerLine(offer: MailOffer, locale: UserLocale): string {
 }
 
 function buttonLabel(v: PilotEndMailVars, locale: UserLocale): string {
-  if (v.role === 'co-owner') return locale === 'ar' ? 'عرض الاشتراك' : locale === 'he' ? 'צפייה במסלול' : 'View the plan';
+  if (v.role === 'co-owner' || v.canChoose === false) return locale === 'ar' ? 'عرض الاشتراك' : locale === 'he' ? 'צפייה במסלול' : 'View the plan';
   if (v.offer) {
     const plan = locale === 'ar' ? PLAN_AR[v.plan] : locale === 'he' ? PLAN_HE[v.plan] : PLAN_EN[v.plan];
     return locale === 'ar' ? `${plan} سنوي · خصم ${v.offer.percentOff}% على السنة الأولى` : locale === 'he' ? `${plan} שנתי · ${v.offer.percentOff}% הנחה על השנה הראשונה` : `${plan} yearly · ${v.offer.percentOff}% off the first year`;

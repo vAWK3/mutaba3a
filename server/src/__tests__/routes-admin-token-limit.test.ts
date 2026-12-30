@@ -36,6 +36,7 @@ function harness() {
     version: '0.1.0-test',
     now: () => new Date(at),
     mailer,
+    paymentsOpen: true,
     stripe: { webhookGateway: gateway, reconcileGateway: gateway, checkoutGateway: new FakeCheckoutGateway().withGaPrices(), planGateway: new FakePlanGateway() },
     jobToken: JOB_TOKEN,
     adminBadTokenLimit: LIMIT,

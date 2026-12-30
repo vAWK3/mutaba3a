@@ -33,6 +33,7 @@ function setup(options: { engine?: boolean } = {}) {
     store,
     planCheckout: true,
     planSales: true,
+    paymentsOpen: true,
     stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway },
     registerBusinessTeam: async ({ organizationId, uid }) => {
       registered.push({ organizationId, uid });

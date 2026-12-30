@@ -663,6 +663,7 @@ const app = createApp({
         taxes: ourTaxes,
         engineStore: store.billingEngine,
         // config refuses BILLING_ENGINE without each of these.
+        paymentsOpen: config.PAYMENTS_OPEN,
         stripeKey: config.STRIPE_SECRET_KEY!, token: config.BILLING_ENGINE_TOKEN!, ...(config.BILLING_ENGINE_OPERATOR_TOKEN ? { operatorToken: config.BILLING_ENGINE_OPERATOR_TOKEN } : {}),
         serviceUrl: config.BILLING_SERVICE_URL!, eventsSecret: config.BILLING_EVENTS_SECRET!, verifier: createIdentityVerifier({ projectId: config.IDENTITY_PROJECT_ID! }), logger, reporter,
       })
@@ -690,6 +691,7 @@ const app = createApp({
   // MUT-2419 (ADR-785): off until the portal's screens (MUT-2420) are out.
   invoicingJurisdictions: [...config.INVOICING_JURISDICTIONS, ...(config.CORE_INVOICING ? [CORE_LIVE] : [])],
   // MUT-702 Part B: the plans on sale; a limit refusal offers the upgrade only while they are.
+  paymentsOpen: config.PAYMENTS_OPEN,
   planSales: config.PLAN_CHECKOUT,
   planCheckout: config.PLAN_CHECKOUT,
   maxOwnedProfiles: config.QA_MAX_OWNED_PROFILES,

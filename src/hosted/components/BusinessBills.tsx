@@ -3,6 +3,7 @@ import { useLanguage, useT } from '../../lib/i18n/core';
 import type { Language } from '../../lib/i18n/types';
 import { ApiError, apiErrorReason, type BusinessBill, type BusinessPack } from '../api/client';
 import { useChangePack, usePackPreview } from '../data/businessBillQueries';
+import { usePaymentsClosed } from '../data/usePaymentsClosed';
 import { formatDay } from '../format/dates';
 import { billPageUrl, buyPlanUrl, trackBillOpened } from '../pages/profile/billPage';
 import { Banner } from './billingParts';
@@ -36,6 +37,7 @@ function BusinessCard({ bill }: { bill: BusinessBill }) {
   const t = useT();
   const { language } = useLanguage();
   const { line } = bill;
+  const closed = usePaymentsClosed();
   const total = line ? money(totalOf(bill), line.currency, language) : null;
   // MUT-2740: "+ VAT" only where the engine adds it for this payer's country, whatever the currency.
   const taxed = line !== undefined && line.totalMinor > line.amountMinor;
@@ -64,7 +66,7 @@ function BusinessCard({ bill }: { bill: BusinessBill }) {
       {bill.billPage && (
         <p>
           <a className="hp-link-button" href={line ? billPageUrl(bill.profileId) : buyPlanUrl(bill.profileId, 'month')} onClick={trackBillOpened}>
-            {t(line ? 'hosted.billing.change.title' : 'hosted.billing.business.buy')}
+            {t(closed ? 'hosted.billing.action.manage' : line ? 'hosted.billing.change.title' : 'hosted.billing.business.buy')}
           </a>
         </p>
       )}
@@ -84,6 +86,8 @@ function Packs({ bill }: { bill: BusinessBill }) {
   const [asked, setAsked] = useState<Asked | null>(null);
   const preview = usePackPreview(bill.profileId);
   const change = useChangePack(bill.profileId);
+  // ADR-811: while payments are closed a pack is only taken off.
+  const closed = usePaymentsClosed();
   const busy = preview.isPending || change.isPending;
   // More (or keeping one that was removed) is charged now, so it is previewed; fewer only needs saying when.
   const more = asked !== null && (asked.quantity > asked.pack.quantity || (asked.quantity > 0 && asked.pack.endsOn !== undefined));
@@ -119,14 +123,17 @@ function Packs({ bill }: { bill: BusinessBill }) {
                 sub={subOf(pack)}
                 on={on}
                 busy={busy}
+                inert={closed && !on}
                 onToggle={() => ask(pack, on ? 0 : Math.max(1, pack.quantity))}
               />
               {pack.many && on && (
                 <p>
-                  <button type="button" className="hp-link-button" disabled={busy} onClick={() => ask(pack, pack.quantity + 1)}>
-                    {t('hosted.billing.business.addOne')}
-                  </button>
-                  {pack.quantity > 1 && (
+                  {!closed && (
+                    <button type="button" className="hp-link-button" disabled={busy} onClick={() => ask(pack, pack.quantity + 1)}>
+                      {t('hosted.billing.business.addOne')}
+                    </button>
+                  )}
+                  {pack.quantity > 1 && !closed && (
                     <button type="button" className="hp-link-button" disabled={busy} onClick={() => ask(pack, pack.quantity - 1)}>
                       {t('hosted.billing.business.removeOne')}
                     </button>

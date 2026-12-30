@@ -88,6 +88,19 @@ Later, the phones:
 
 Back, also when Barmajiyat is down for long: set `barmajiyat_required = false` (and remove both `_from_build` lines, which need it) and apply, from a checkout of the version that serves (server/DEPLOYMENT.md, "Undo a bad floor"). It is one Terraform apply that starts a new revision. How long that takes hasn't been measured: time the switch-on and write it here. Links that were made stay.
 
+### Payments are closed (ADR-811; Basel opens them)
+
+`payments_open` (Terraform, `PAYMENTS_OPEN`) is off: nobody can subscribe or pay, whatever `plan_checkout` and `billing_engine_enabled` say. Opening, in order, on one day:
+
+- [ ] The payment QA flows pass on the commit that serves.
+- [ ] The price rows' dates are moved to the day after (the MUT-2740 items), the Stripe catalog run is done and shows nothing to do, and the billing service 0.15.0 is live. It is live before `payments_open` goes on, and the price rows' dates are checked again that same day.
+- [ ] `suite_payments` has no `pending` and no `held` row. A payment left `pending` when payments closed is finished by the first run after opening.
+- [ ] Show Basel the bills that were due while payments were closed: the collection job takes them on its next run.
+- [ ] Set `payments_open = true` in `production.tfvars` and apply.
+- [ ] Check: `curl -s https://app.mtb3a.com/v1/plans` has prices, and one real purchase goes through.
+
+Back: `payments_open = false` and apply. A server from before 0.45.0 doesn't know the setting: rolling back to one opens selling again.
+
 ### Done
 
 - [x] 2026-12-22 (api 0.39.0): **IDENTITY_PROJECT_ID applied** (`identity_project_id = "barmajiyat-identity"`, migration applied). Server release with migration `20261220120000_bar38_barmajiyat_identities` (additive). `IDENTITY_PROJECT_ID=barmajiyat-identity` turns on `/v1/auth/identity`; leave unset until the passkey RP and Identity Platform upgrade (BAR-44, MUT-1875) are decided. Nothing else needs it.

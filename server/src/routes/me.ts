@@ -20,7 +20,7 @@ import type { BusinessCapState } from '../billing/business-cap.js';
 import { currentPlanOf, enforcedBusinessCapsOf, FREE_PLAN, PLAN_FEATURES, planOfTier } from '../billing/plans.js';
 import type { LimitsTable } from '../billing/plan-limits.js';
 import { stockLimitOf } from '../usage/caps.js';
-import { billedPerBusiness, maySellAnother } from '../billing/per-business.js';
+import { billedPerBusiness, businessesWithOwnLine, maySellAnother } from '../billing/per-business.js';
 import type { UsagePlan } from '../usage/kinds.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import { ownerCapForPlan } from '../billing/owner-cap.js';
@@ -741,10 +741,12 @@ export async function withIdentity(c: Context<AppEnv>, store: LedgerStore, user:
 }
 
 /** MUT-2706: marks the profiles whose bill the person can open (identity/bill-page.ts). */
-async function withBillPages(store: LedgerStore, userId: string, me: MeBody): Promise<MeBody> {
+async function withBillPages(store: LedgerStore, userId: string, me: MeBody, closedAt: Date | null): Promise<MeBody> {
   const mine = me.profiles.filter((p) => !p.isPersonalDefault && (p.owned || p.role === 'OWNER')).map((p) => p.id);
   if (mine.length === 0) return me;
-  const open = await billPagesOf(store, userId, await store.organizations.getByIds(mine));
+  const pages = await billPagesOf(store, userId, await store.organizations.getByIds(mine));
+  // ADR-811: while payments are closed a bill page has nothing for a business that pays for no plan.
+  const open = closedAt && pages.size > 0 ? await businessesWithOwnLine(store, userId, [...pages], closedAt) : pages;
   // Assigned in place: a spread over Me's inferred profile type runs the type check out of memory.
   for (const p of me.profiles) if (open.has(p.id)) Object.assign(p, { barmajiyatBill: true });
   return me;
@@ -757,6 +759,8 @@ async function withBillPages(store: LedgerStore, userId: string, me: MeBody): Pr
  */
 export async function buildMeFor(c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) {
   const base = await buildMeBase(c, store, user, terms, billingAt);
+  // ADR-811: a business is made to be bought only while anyone can pay.
+  if (!c.get('paymentsOpen')) delete (base.limits.businesses as { payPerBusiness?: boolean } | null | undefined)?.payPerBusiness;
   const view = c.get('teamProfiles');
   const me = view ? applyTeamDecision(base, await view.decide(user.id, base.profiles.filter((p) => p.type === 'BUSINESS').map((p) => p.id))) : base;
   // MUT-1851: only where an office may ask, so no other phone ever waits for the list.
@@ -764,7 +768,7 @@ export async function buildMeFor(c: Context<AppEnv>, store: LedgerStore, user: U
   if (asked && (await asked(me.profiles.filter((p) => p.owned).map((p) => p.id)))) me.user.features.push('document_requests');
   const identified = await withIdentity(c, store, user, me);
   // MUT-2706: never for a delegated token, which shows nothing of the person's own.
-  const withId = c.get('identity')?.via ? identified : await withBillPages(store, user.id, identified);
+  const withId = c.get('identity')?.via ? identified : await withBillPages(store, user.id, identified, c.get('paymentsOpen') ? null : c.get('now')());
   // MUT-2258: the reviewer's open count, only while the review desk is on for him.
   const reviewer = await reviewerOfMe(c, store, user.id);
   const barmajiyatRequired = await owesLinkHere(c, store, user);

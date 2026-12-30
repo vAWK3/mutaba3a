@@ -124,6 +124,8 @@ export interface PilotEndMailRunOptions {
   push?: PushService;
   /** MUT-1105: the per-tester offer as a mail names it (percent and last day), or null; read from the coupon by the route. */
   offerFor?: (plan: 'solo' | 'business' | 'firm', pilotEndsAt: Date) => Promise<MailOffer | null>;
+  /** ADR-811 (PAYMENTS_OPEN): absent = closed: no offer, no Subscribe step, and the button only opens Billing. */
+  paymentsOpen?: boolean;
   elapsedMs?: () => number;
   timeBudgetMs?: number;
 }
@@ -295,8 +297,8 @@ async function sendOne(options: PilotEndMailRunOptions, item: Item, recaps: Map<
     recap = await pilotRecapHeadline(options.store, options.now, creator, grant);
     recaps.set(creator.userId, recap);
   }
-  const offer = creatorView && OFFER_STAGES.has(item.stage) && options.offerFor ? await options.offerFor(plan, endsAt) : null;
-  const subscribe = creatorView && (item.stage === 'd7' || item.stage === 'd1' || item.stage === 'end') ? '&step=subscribe' : '';
+  const offer = creatorView && options.paymentsOpen && OFFER_STAGES.has(item.stage) && options.offerFor ? await options.offerFor(plan, endsAt) : null;
+  const subscribe = options.paymentsOpen && creatorView && (item.stage === 'd7' || item.stage === 'd1' || item.stage === 'end') ? '&step=subscribe' : '';
   const graceEndsAt = pilotGraceEndsAtOf(endsAt);
   const vars: PilotEndMailVars = {
     role: recipient.role,
@@ -307,6 +309,7 @@ async function sendOne(options: PilotEndMailRunOptions, item: Item, recaps: Map<
     starterOn: jerusalemDay(new Date(graceEndsAt.getTime() + 1000)),
     recap,
     offer,
+    canChoose: options.paymentsOpen === true,
     link: `${origin}/?billing=true&pilot_mail=${item.stage}${subscribe}`,
     offLink: `${origin}/mail-off?mail=pilot-end#${offToken(options, item.recipient.userId)}`,
   };

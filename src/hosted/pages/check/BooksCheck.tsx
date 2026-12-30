@@ -33,6 +33,7 @@ import { clearBatch } from '../../data/booksCheckBatch';
 import { useAttachReceipt } from '../../data/bankStatementQueries';
 import { checkReceiptFile } from '../../data/receiptFileRules';
 import { useOnline } from '../../data/useOnline';
+import { usePaymentsClosed } from '../../data/usePaymentsClosed';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatRunTime } from './booksCheckFormat';
 import { Amount, CandidateList, Chip, GroupTitle, RecordLine, ReportGroup, Spinner, StateScene } from './BooksCheckParts';
@@ -878,6 +879,7 @@ function Pane({
 function Teaser({ data, accountant, header, offline }: { data: BooksCheckLatest; accountant: boolean; header: React.ReactNode; offline: React.ReactNode }) {
   const { t } = useLanguage();
   const drawers = useAccountDrawers();
+  const closed = usePaymentsClosed();
   const counts = data.run?.counts ? kindCountsOf(data.run.counts.byRule) : null;
   const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : 0;
   return (
@@ -897,7 +899,7 @@ function Teaser({ data, accountant, header, offline }: { data: BooksCheckLatest;
             </li>
           ))}
         </ul>
-        {!accountant && (
+        {!accountant && !closed && (
           <Button
             variant="primary"
             onClick={() => {

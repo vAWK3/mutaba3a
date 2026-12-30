@@ -276,6 +276,12 @@ const envSchema = z.object({
    */
   PLAN_CHECKOUT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * ADR-811: whether anyone can pay. Only exactly "true" opens it; missing or off, nothing here sells: no Checkout, no
+   * card page, no charge, no price, no mail that invites to buy, whatever PLAN_CHECKOUT and BILLING_ENGINE say. Reading,
+   * ending, grants and Stripe's webhooks go on.
+   */
+  PAYMENTS_OPEN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-734 (ADR-291; MUT-704 AC1/AC6): Solo, Business and Firm enforce their business count, as Starter does: past it
    * the person picks which stay active (the rest read-only) and creating another is 409 PLAN_LIMIT businesses. Only
    * exactly "true" turns it on; off = only Starter's count is enforced (today). On with the pricing release (plan Q2).

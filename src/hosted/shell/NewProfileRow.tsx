@@ -7,6 +7,7 @@ import { RowButton } from '../components/YouRows';
 import { atProfileCap, businessLimitOf, canCreateProfile, paysPerBusiness } from '../data/profileRules';
 import { nextPlanOf } from '../data/planUsage';
 import { useIncludedAccount } from '../data/useIncludedAccount';
+import { usePaymentsClosed } from '../data/usePaymentsClosed';
 import { formatInstant } from '../format/dates';
 import { usePortalNav } from '../session/features';
 import { useMe } from '../session/me';
@@ -32,6 +33,7 @@ export function NewProfileRow() {
   const perBusiness = paysPerBusiness(me);
   const next = limit?.atCap && !perBusiness ? nextPlanOf(limit.plan) : null;
   const included = useIncludedAccount();
+  const closed = usePaymentsClosed();
   useEffect(() => {
     if (limit?.atCap) trackPlanEvent('plan_cap_reached', { limit: 'businesses', plan: limit.plan, place: 'new_profile_row' });
   }, [limit?.atCap, limit?.plan]);
@@ -48,7 +50,7 @@ export function NewProfileRow() {
       : !canCreate
         ? pausedUntil
           ? t('hosted.billing.gate.newProfileBlockedPaused', { date: formatInstant(pausedUntil, language) })
-          : t('hosted.billing.gate.newProfileBlocked')
+          : t(closed ? 'hosted.billing.gate.readOnlyEndedTitle' : 'hosted.billing.gate.newProfileBlocked')
         : undefined;
   const row = <RowButton tone="action" inert={!canCreate} label={t(nav ? 'hosted.nav.addBusiness' : 'hosted.shell.switcher.newProfile')} sub={sub} onClick={drawers.openNew} />;
   if (limit?.atCap && included) {
@@ -59,7 +61,7 @@ export function NewProfileRow() {
       </div>
     );
   }
-  if (!limit || !next) return row;
+  if (!limit || !next || closed) return row;
 
   const changePlan = () => {
     trackPlanEvent('plan_upgrade_chosen', { from: limit.plan, to: next, place: 'new_profile_row' });

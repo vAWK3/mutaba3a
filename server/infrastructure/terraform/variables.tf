@@ -756,6 +756,12 @@ variable "plan_checkout" {
   default     = false
 }
 
+variable "payments_open" {
+  description = "ADR-811: sets PAYMENTS_OPEN=true: people can subscribe and pay, whatever plan_checkout and billing_engine_enabled say. false (default) = every way to take a card or money is refused by the server, the billing engine collects nothing and no mail invites anyone to buy; reading, ending, Stripe's webhooks and operator grants go on. Turn on only on Basel's word (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "accountant_provisioning" {
   description = "MUT-764..767 (ADR-292, 294, 295, 300): sets ACCOUNTANT_PROVISIONING=true: an operator-approved accountant creates a customer's account (POST /v1/accountant/customers), with the claim code, fresh links, the activation Checkout (also needs plan_checkout) and the daily unclaimed-sweep job (reminders, removal at 60 days). false (default) = those routes answer 404 and no sweep job exists; the operator can still approve an accountant ahead. Turn on only after the portal desk and claim page are live, TD-361 is settled in Stripe test mode and the restricted key allows Customers search (docs/operations/before-release.md, Switch rollout stage 5)."
   type        = bool

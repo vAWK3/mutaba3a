@@ -1953,6 +1953,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # ADR-811: whether anybody can pay at all (plans, packs, the billing engine, the selling mails); off = nobody.
+        dynamic "env" {
+          for_each = var.payments_open ? { PAYMENTS_OPEN = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-731 (Basel Q7): the one-time Solo trial in onboarding, for accounts created from this instant.
         dynamic "env" {
           for_each = var.solo_trial_offer_since != "" ? { SOLO_TRIAL_OFFER_SINCE = var.solo_trial_offer_since } : {}

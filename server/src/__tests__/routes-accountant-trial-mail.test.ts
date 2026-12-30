@@ -19,9 +19,9 @@ function fakePush() {
   return { push, notifyUser };
 }
 
-async function setUp(options: { trials?: typeof TRIALS | null; cohort?: string | null; lastDayStart?: string; days?: number } = {}) {
+async function setUp(options: { trials?: typeof TRIALS | null; cohort?: string | null; lastDayStart?: string; days?: number; paymentsOpen?: boolean } = {}) {
   const { push, notifyUser } = fakePush();
-  const h = accountantHarness({ accountantProvisioning: true, accountantTrials: options.trials === undefined ? TRIALS : options.trials, push });
+  const h = accountantHarness({ accountantProvisioning: true, accountantTrials: options.trials === undefined ? TRIALS : options.trials, push, paymentsOpen: options.paymentsOpen ?? true });
   const accountant = await person(h, { sharing: false });
   const client = await person(h, { sharing: false });
   const startDay = options.lastDayStart ?? '2027-02-10';
@@ -65,6 +65,14 @@ describe('POST /jobs/v1/billing/accountant-trial-mail (MUT-1355)', () => {
   it('is 404 while ACCOUNTANT_TRIALS is off', async () => {
     const { h } = await setUp({ trials: null });
     expect((await h.app.request(PATH, { method: 'POST', headers: JOB })).status).toBe(404);
+  });
+
+  it('ADR-811: with payments closed it mails and pushes nobody', async () => {
+    const { h, client, notifyUser } = await setUp({ paymentsOpen: false });
+    h.setNow(new Date('2027-03-08T08:00:00Z'));
+    expect((await h.app.request(PATH, { method: 'POST', headers: JOB })).status).toBe(200);
+    expect(mailsTo(h, client.email)).toHaveLength(0);
+    expect(notifyUser).not.toHaveBeenCalled();
   });
 
   it('needs the job token', async () => {

@@ -7,7 +7,7 @@ import { ADMIN, businessOf, idem, issuingHarness, json, person, read } from './h
 const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 
 async function shop(tier = 'FIRM', over: Record<string, unknown> = {}) {
-  const h = issuingHarness({ store: new MemoryLedgerStore({ starterPlan: true }), invoicingForAll: true, planCheckout: true });
+  const h = issuingHarness({ store: new MemoryLedgerStore({ starterPlan: true }), invoicingForAll: true, planCheckout: true, paymentsOpen: true });
   const owner = await person(h);
   const profileId = await businessOf(h, owner, 'Kitchen');
   const on = owner.on(profileId);

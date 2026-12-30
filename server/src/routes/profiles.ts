@@ -167,7 +167,7 @@ export function profileRoutes(store: LedgerStore, options: { registerTeam?: Regi
       const refusePlan = (used: number, count: PlanBusinessCount) =>
         planLimitError({ limit: 'businesses', plan: count.plan, nextPlan: nextPlanFor(count.plan), canUpgrade: c.get('planCheckout'), used, cap: count.cap });
       // MUT-2630: past the free one, a business can be made to be bought on its own bill page.
-      const buyer = body.billedSeparately && body.type === 'BUSINESS' && planCount && maySellAnother(planCount) ? await billedPerBusiness(store, user.id) : null;
+      const buyer = c.get('paymentsOpen') && body.billedSeparately && body.type === 'BUSINESS' && planCount && maySellAnother(planCount) ? await billedPerBusiness(store, user.id) : null;
       if (planCount && planCount.owned >= planCount.cap && !buyer) throw refusePlan(planCount.owned, planCount);
       if (buyer) await keepBusinessesOpen(store, user.id, planCount!.cap, c.get('requestId'), now);
       const cap = planCount ? planCount.storeCap + (buyer ? 1 : 0) : ownedProfileCap(c);

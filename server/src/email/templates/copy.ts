@@ -2334,21 +2334,21 @@ const receiptEmailCapReached: Copy<'receipt-email-cap-reached'> = {
     preheader: `${used} من ${cap}.`,
     headline: 'اكتمل حدّ هذا الشهر',
     intro: [[`${used} من ${cap}. ما تُعيد توجيهه الآن ينتظر حتى ${mailDay(until, 'ar')}.`]],
-    action: { label: 'برامج الاشتراك', href: plansLink },
+    ...(plansLink ? { action: { label: 'برامج الاشتراك', href: plansLink } } : {}),
   }),
   en: ({ used, cap, month, until, plansLink }) => ({
     subject: `Receipts by email: ${monthName(month, 'en', true)}'s limit is reached`,
     preheader: `${used} of ${cap}.`,
     headline: "This month's limit is reached",
     intro: [[`${used} of ${cap}. What you forward now waits until ${mailDay(until, 'en')}.`]],
-    action: { label: 'See plans', href: plansLink },
+    ...(plansLink ? { action: { label: 'See plans', href: plansLink } } : {}),
   }),
   he: ({ used, cap, month, until, plansLink }) => ({
     subject: `קבלות במייל: המכסה של ${monthName(month, 'he', true)} נוצלה`,
     preheader: `${used} מתוך ${cap}.`,
     headline: 'המכסה החודשית נוצלה',
     intro: [[`${used} מתוך ${cap}. מה שיועבר עכשיו ימתין עד ${mailDay(until, 'he')}.`]],
-    action: { label: 'צפייה במסלולים', href: plansLink },
+    ...(plansLink ? { action: { label: 'צפייה במסלולים', href: plansLink } } : {}),
   }),
 };
 
@@ -2359,21 +2359,21 @@ const receiptEmailNoPlan: Copy<'receipt-email-no-plan'> = {
     preheader: 'لم تُضَف الرسالة التي أعدت توجيهها.',
     headline: 'الإيصالات بالبريد في برامج الاشتراك المدفوعة',
     intro: [['لم تُضَف الرسالة التي أعدت توجيهها.']],
-    action: { label: 'برامج الاشتراك', href: plansLink },
+    ...(plansLink ? { action: { label: 'برامج الاشتراك', href: plansLink } } : {}),
   }),
   en: ({ plansLink }) => ({
     subject: 'Receipts by email is on paid plans',
     preheader: "The email you forwarded wasn't added.",
     headline: 'Receipts by email is on paid plans',
     intro: [["The email you forwarded wasn't added."]],
-    action: { label: 'See plans', href: plansLink },
+    ...(plansLink ? { action: { label: 'See plans', href: plansLink } } : {}),
   }),
   he: ({ plansLink }) => ({
     subject: 'קבלות במייל זמינות במסלולים בתשלום',
     preheader: 'המייל שהועבר לא נוסף.',
     headline: 'קבלות במייל זמינות במסלולים בתשלום',
     intro: [['המייל שהועבר לא נוסף.']],
-    action: { label: 'צפייה במסלולים', href: plansLink },
+    ...(plansLink ? { action: { label: 'צפייה במסלולים', href: plansLink } } : {}),
   }),
 };
 
@@ -2384,21 +2384,21 @@ const invoiceCopiesHeld: Copy<'invoice-copies-held'> = {
     preheader: `${held} تنتظر حتى ${mailDay(until, 'ar')}`,
     headline: 'نسخ فواتير تنتظر',
     intro: [[`${held} تنتظر حتى ${mailDay(until, 'ar')}`]],
-    action: { label: 'برامج الاشتراك', href: plansLink },
+    ...(plansLink ? { action: { label: 'برامج الاشتراك', href: plansLink } } : {}),
   }),
   en: ({ held, until, plansLink }) => ({
     subject: 'Invoice copies waiting',
     preheader: `${held} until ${mailDay(until, 'en')}`,
     headline: 'Invoice copies waiting',
     intro: [[`${held} until ${mailDay(until, 'en')}`]],
-    action: { label: 'Plans', href: plansLink },
+    ...(plansLink ? { action: { label: 'Plans', href: plansLink } } : {}),
   }),
   he: ({ held, until, plansLink }) => ({
     subject: 'העתקי חשבוניות ממתינים',
     preheader: `${held} עד ${mailDay(until, 'he')}`,
     headline: 'העתקי חשבוניות ממתינים',
     intro: [[`${held} עד ${mailDay(until, 'he')}`]],
-    action: { label: 'תוכניות', href: plansLink },
+    ...(plansLink ? { action: { label: 'תוכניות', href: plansLink } } : {}),
   }),
 };
 

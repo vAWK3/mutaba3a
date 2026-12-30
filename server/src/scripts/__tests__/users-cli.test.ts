@@ -526,7 +526,7 @@ describe('billing verbs (MUT-358)', () => {
     const stripe = new FakeStripeGateway(() => new Date());
     // A country list (the shipped file says "*" since MUT-418, which opens every country and flags nobody).
     const billingCountries = parseBillingCountries({ consumerCountries: ['IL'], customTaxIdCountries: ['IL', 'JO'] });
-    const h = harness({ stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: checkout }, billingCountries });
+    const h = harness({ paymentsOpen: true, stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: checkout }, billingCountries });
     const user = await person(h, 'rana@studio.ps');
     await h.store.billing.saveAccount({ stripeCustomerId: 'cus_jo', userId: user.id, country: 'JO', currency: 'USD', at: new Date(), linkAudit: [] });
     expect(await h.run(['billing-status', '--email', 'rana@studio.ps'])).toBe(0);
@@ -551,7 +551,7 @@ describe('billing verbs (MUT-358)', () => {
     const outbox = new MemoryMailTransport();
     const store = new MemoryLedgerStore();
     const mailer = createMailer({ transport: outbox, store, logger: pino({ level: 'silent' }), now: () => new Date(), fromAddress: 'no-reply@mail.example.test', replyTo: null, limits: { daily: 500, securityReserve: 50, perRecipient: 3 } });
-    const h = harness({ store, mailer, stripe: { webhookGateway: stripe, reconcileGateway: stripe }, billingGate: true });
+    const h = harness({ store, mailer, paymentsOpen: true, stripe: { webhookGateway: stripe, reconcileGateway: stripe }, billingGate: true });
     const user = await person(h, 'nour@studio.ps');
     await h.store.billing.setTrialStart(user.id, new Date(Date.now() - 36 * 24 * 3_600_000));
 
@@ -567,7 +567,7 @@ describe('billing verbs (MUT-358)', () => {
     const outbox = new MemoryMailTransport();
     const store = new MemoryLedgerStore();
     const mailer = createMailer({ transport: outbox, store, logger: pino({ level: 'silent' }), now: () => new Date(), fromAddress: 'no-reply@mail.example.test', replyTo: null, limits: { daily: 500, securityReserve: 50, perRecipient: 3 } });
-    const h = harness({ store, mailer, stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: checkout } });
+    const h = harness({ store, mailer, paymentsOpen: true, stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: checkout } });
     const user = await person(h, 'rana@studio.ps');
     const periodEnd = new Date(Date.now() + 20 * 24 * 3_600_000);
     await store.billing.saveAccount({ stripeCustomerId: 'cus_cli', userId: user.id, country: 'IL', currency: 'ILS', at: new Date(), linkAudit: [] });
@@ -585,7 +585,7 @@ describe('billing verbs (MUT-358)', () => {
     const outbox = new MemoryMailTransport();
     const store = new MemoryLedgerStore();
     const mailer = createMailer({ transport: outbox, store, logger: pino({ level: 'silent' }), now: () => new Date(), fromAddress: 'no-reply@mail.example.test', replyTo: null, limits: { daily: 500, securityReserve: 50, perRecipient: 3 } });
-    const h = harness({ store, mailer, stripe: { webhookGateway: stripe, reconcileGateway: stripe }, billingGate: true });
+    const h = harness({ store, mailer, paymentsOpen: true, stripe: { webhookGateway: stripe, reconcileGateway: stripe }, billingGate: true });
     const user = await person(h, 'omar@studio.ps');
     await h.store.billing.setTrialStart(user.id, new Date(Date.now() - 28 * 24 * 3_600_000));
 
@@ -620,7 +620,7 @@ describe('billing verbs (MUT-358)', () => {
   it('billing-status flags nobody while every country is open to consumers (MUT-418)', async () => {
     const checkout = new FakeCheckoutGateway();
     const stripe = new FakeStripeGateway(() => new Date());
-    const h = harness({ stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: checkout } });
+    const h = harness({ paymentsOpen: true, stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: checkout } });
     const user = await person(h, 'rana@studio.ps');
     await h.store.billing.saveAccount({ stripeCustomerId: 'cus_jo', userId: user.id, country: 'JO', currency: 'USD', at: new Date(), linkAudit: [] });
     expect(await h.run(['billing-status', '--email', 'rana@studio.ps'])).toBe(0);
