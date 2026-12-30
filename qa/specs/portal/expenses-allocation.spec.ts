@@ -165,8 +165,9 @@ test('An expense whose kept check differs shows the problem badge in the list', 
 
   await step('Open Expenses with one expense whose check kept a mismatch and one that checked', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
-    const table = page.getByRole('table', { name: 'Expenses' });
-    await expect(table.getByRole('row', { name: /Hosting/ }).getByTestId('expense-allocation-check')).toHaveText("Doesn't match: Amount");
-    await expect(table.getByRole('row', { name: /Domain/ }).getByTestId('expense-allocation-check')).toHaveCount(0);
+    const row = (text: RegExp) => page.getByTestId('expense-document-row').filter({ hasText: text });
+    await expect(row(/Hosting/).getByTestId('expense-allocation-check')).toHaveText("Doesn't match: Amount");
+    await expect(row(/Domain/)).toBeVisible();
+    await expect(row(/Domain/).getByTestId('expense-allocation-check')).toHaveCount(0);
   });
 });
