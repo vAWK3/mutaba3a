@@ -9,7 +9,7 @@ import { listLookupKey, PLAN_NAMES, type ListCurrency, type ListInterval, type P
  * `metadata.mtb3a_plan` = the plan, the SaaS tax code) and its four list prices (ILS and USD, monthly and yearly, VAT
  * exclusive), each under its lookup key. **The only place the plans' amounts are written.** A key on a wrong price
  * (another amount, product or tax behaviour) gets a new price and the key moves to it; subscriptions already on the
- * old price keep it. Freelancer and Accountant products and prices are never touched. It also makes the tax
+ * old price keep it. A plan's product under another name is renamed (MUT-2631). Freelancer and Accountant products and prices are never touched. It also makes the tax
  * rate of every country in `billing/jurisdictions`, switched on or not, so it is ready before the switch (MUT-2740).
  * A changed percent makes a new rate; Checkout picks the one at the layer's percent.
  *
@@ -40,7 +40,7 @@ export interface PlanSpecRow {
 const yearOf = (month: number) => month * 10;
 /** Basel, 2026-11-22 (₪39 / ₪89 / ₪249) and 2026-11-26 Q6 ($12 / $27 / $75); a year costs ten months, `solo` eleven (MUT-2630, 2026-12-25: ₪429 / $132). */
 export const PLAN_SPEC: readonly PlanSpecRow[] = [
-  { plan: 'solo', name: 'MTB3A Solo · متابعة مستقل', prices: { ILS: { month: 3900, year: 42900 }, USD: { month: 1200, year: 13200 } } },
+  { plan: 'solo', name: 'MTB3A Pro · متابعة احترافي', prices: { ILS: { month: 3900, year: 42900 }, USD: { month: 1200, year: 13200 } } },
   { plan: 'business', name: 'MTB3A Business · متابعة تجاري', prices: { ILS: { month: 8900, year: yearOf(8900) }, USD: { month: 2700, year: yearOf(2700) } } },
   { plan: 'firm', name: 'MTB3A Firm · متابعة مؤسسة', prices: { ILS: { month: 24900, year: yearOf(24900) }, USD: { month: 7500, year: yearOf(7500) } } },
 ];
@@ -106,6 +106,7 @@ export type PlanAction =
   | { kind: 'create-vat-rate'; layer: BillingTaxLayer }
   | { kind: 'create-product'; plan: PlanName; name: string }
   | { kind: 'tag-product'; plan: PlanName; productId: string }
+  | { kind: 'rename-product'; productId: string; from: string; to: string }
   | { kind: 'create-price'; plan: PlanName; lookupKey: string; currency: ListCurrency; unitAmount: number; interval: ListInterval; transfer: boolean };
 
 export type CouponAction =
@@ -131,6 +132,7 @@ export function planActions(state: CatalogState, spec: readonly PlanSpecRow[] = 
     const product = productOf(state, row.plan);
     if (!product) actions.push({ kind: 'create-product', plan: row.plan, name: row.name });
     else if (product.metadata['tier'] !== row.plan || product.metadata['mtb3a_plan'] !== row.plan) actions.push({ kind: 'tag-product', plan: row.plan, productId: product.id });
+    if (product && product.name !== row.name) actions.push({ kind: 'rename-product', productId: product.id, from: product.name, to: row.name });
     for (const currency of ['ILS', 'USD'] as const) {
       for (const interval of ['month', 'year'] as const) {
         const lookupKey = listLookupKey(row.plan, interval, currency);
@@ -210,6 +212,8 @@ export function describeAction(action: CatalogAction): string {
       return `create product "${action.name}" (tier ${action.plan})`;
     case 'tag-product':
       return `tag product ${action.productId} as tier ${action.plan}`;
+    case 'rename-product':
+      return `rename product "${action.from}" to "${action.to}"`;
     case 'create-price':
       return `create price ${action.lookupKey}: ${action.unitAmount} ${action.currency} a ${action.interval}, VAT exclusive${action.transfer ? ' (the key moves from the old price)' : ''}`;
   }
@@ -276,6 +280,8 @@ async function apply(stripe: Stripe, state: CatalogState, actions: readonly Cata
       productIds.set(action.plan, created.id);
     } else if (action.kind === 'tag-product') {
       await stripe.products.update(action.productId, { tax_code: SAAS_TAX_CODE, metadata: metadata(action.plan) });
+    } else if (action.kind === 'rename-product') {
+      await stripe.products.update(action.productId, { name: action.to });
     } else if (action.kind === 'create-coupon') {
       const { row } = action;
       // Products made earlier in this run are known only now.
@@ -315,7 +321,9 @@ async function apply(stripe: Stripe, state: CatalogState, actions: readonly Cata
   }
 }
 
-async function main(argv: readonly string[]): Promise<number> {
+const connect = (key: string) => new Stripe(key, { apiVersion: STRIPE_API_VERSION as Stripe.LatestApiVersion, maxNetworkRetries: 2 });
+
+export async function main(argv: readonly string[], stripeOf: (key: string) => Stripe = connect): Promise<number> {
   const key = process.env['STRIPE_SECRET_KEY'];
   if (!key || !/^(rk|sk)_(test|live)_/.test(key)) {
     console.error('Set STRIPE_SECRET_KEY (Products and Prices write; a test key unless this is the live run).');
@@ -326,7 +334,7 @@ async function main(argv: readonly string[]): Promise<number> {
     console.error('This is a LIVE key: add --live to run against the live account.');
     return 2;
   }
-  const stripe = new Stripe(key, { apiVersion: STRIPE_API_VERSION as Stripe.LatestApiVersion, maxNetworkRetries: 2 });
+  const stripe = stripeOf(key);
   try {
     const state = await readState(stripe);
     const actions: CatalogAction[] = [...planActions(state), ...couponActions(state)];

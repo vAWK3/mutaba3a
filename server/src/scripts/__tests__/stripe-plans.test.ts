@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { COUPON_SPEC, couponActions, describeAction, PLAN_SPEC, planActions, RETIRED_COUPON_IDS, type CatalogState, type CouponState } from '../stripe-plans.js';
+import type Stripe from 'stripe';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { COUPON_SPEC, couponActions, describeAction, main, PLAN_SPEC, planActions, RETIRED_COUPON_IDS, type CatalogState, type CouponState } from '../stripe-plans.js';
 import { BILLING_TAX_LAYERS } from '../../billing/jurisdictions/index.js';
 import { WITH_ZZ, ZZ_TAX } from '../../billing/jurisdictions/__tests__/fake-layer.js';
 import { OFFERS } from '../../billing/offer.js';
@@ -105,6 +106,89 @@ describe('planActions', () => {
     state.products.push({ id: 'prod_F', name: 'Freelancer', active: true, metadata: { tier: 'freelancer' } }, { id: 'prod_A', name: 'Accountant', active: true, metadata: { tier: 'accountant' } });
     state.prices.push({ id: 'price_f', lookupKey: 'freelancer_list_monthly_ils', productId: 'prod_F', currency: 'ILS', unitAmount: 2900, interval: 'month', taxBehavior: 'exclusive', active: true });
     expect(planActions(state)).toEqual([]);
+  });
+});
+
+/** MUT-2631: the app calls the plan Pro; its code, keys and metadata stay `solo`. */
+describe('product names', () => {
+  const OLD = 'MTB3A Solo · متابعة مستقل';
+  const NEW = 'MTB3A Pro · متابعة احترافي';
+  const named = (names: Record<string, string>): CatalogState => {
+    const state = complete();
+    return { ...state, products: state.products.map((p) => ({ ...p, name: names[p.id] ?? p.name })) };
+  };
+  const sayings = (state: CatalogState) => planActions(state).map(describeAction);
+
+  it('Solo is sold as Pro; Business and Firm keep their names', () => {
+    expect(PLAN_SPEC.map((r) => [r.plan, r.name])).toEqual([
+      ['solo', NEW],
+      ['business', 'MTB3A Business · متابعة تجاري'],
+      ['firm', 'MTB3A Firm · متابعة مؤسسة'],
+    ]);
+  });
+
+  it('a product of ours under another name is renamed, whichever plan it is, and nothing else changes', () => {
+    expect(planActions(named({ prod_solo: OLD }))).toEqual([{ kind: 'rename-product', productId: 'prod_solo', from: OLD, to: NEW }]);
+    expect(sayings(named({ prod_solo: OLD }))).toEqual([`rename product "${OLD}" to "${NEW}"`]);
+    expect(sayings(named({ prod_business: 'MTB3A Business', prod_firm: 'MTB3A Firm' }))).toEqual([
+      'rename product "MTB3A Business" to "MTB3A Business · متابعة تجاري"',
+      'rename product "MTB3A Firm" to "MTB3A Firm · متابعة مؤسسة"',
+    ]);
+  });
+
+  it('a product is found by its metadata, never by its name', () => {
+    const state = complete();
+    state.products.push(
+      { id: 'prod_F', name: OLD, active: false, metadata: { tier: 'freelancer' } },
+      { id: 'prod_A', name: 'MTB3A Accountant', active: true, metadata: { tier: 'accountant' } },
+      { id: 'prod_X', name: OLD, active: true, metadata: {} },
+    );
+    expect(planActions(state)).toEqual([]);
+  });
+
+  describe('the run', () => {
+    afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+
+    /** Stripe as the script uses it, over `state`. No request leaves the test. */
+    function run(state: CatalogState, key: string) {
+      vi.stubEnv('STRIPE_SECRET_KEY', key);
+      const said: string[] = [];
+      vi.spyOn(console, 'log').mockImplementation((line: string) => { said.push(line); });
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      async function* each<T>(rows: T[]) { yield* rows; }
+      const update = vi.fn(async (id: string, change: { name?: string }) => { Object.assign(state.products.find((p) => p.id === id)!, change); });
+      const fake = {
+        taxRates: { list: () => each(state.taxRates) },
+        products: { list: () => each(state.products), update },
+        coupons: { list: () => each(state.coupons.map((c) => ({ id: c.id, name: c.name, percent_off: c.percentOff, duration: c.duration, duration_in_months: c.durationInMonths, redeem_by: c.redeemBy, applies_to: { products: c.appliesToProducts }, metadata: c.metadata }))) },
+        prices: {
+          list: async ({ lookup_keys }: { lookup_keys: string[] }) => ({
+            data: state.prices.filter((p) => lookup_keys.includes(p.lookupKey!)).map((p) => ({ id: p.id, lookup_key: p.lookupKey, product: p.productId, currency: p.currency, unit_amount: p.unitAmount, recurring: { interval: p.interval, interval_count: 1 }, tax_behavior: p.taxBehavior, active: p.active })),
+          }),
+        },
+      };
+      return { said, update, main: (...argv: string[]) => main(argv, () => fake as unknown as Stripe) };
+    }
+
+    it('a dry run only lists it; --apply sends the name alone; a second run has nothing to do', async () => {
+      const r = run(named({ prod_solo: OLD }), 'rk_test_x');
+      expect(await r.main()).toBe(1);
+      expect(r.said).toEqual(['Stripe test mode: 1 change(s):', `  rename product "${OLD}" to "${NEW}"`, '\nDry run: add --apply to make these changes.']);
+      expect(r.update).not.toHaveBeenCalled();
+      expect(await r.main('--apply')).toBe(0);
+      expect(r.update.mock.calls).toEqual([['prod_solo', { name: NEW }]]);
+      expect(await r.main()).toBe(0);
+      expect(r.said.at(-1)).toBe('Stripe test mode: nothing to do.');
+    });
+
+    it('a live key renames only with both --apply and --live', async () => {
+      const r = run(named({ prod_solo: OLD }), 'rk_live_x');
+      expect(await r.main('--apply')).toBe(2);
+      expect(await r.main('--live')).toBe(1);
+      expect(r.update).not.toHaveBeenCalled();
+      expect(await r.main('--apply', '--live')).toBe(0);
+      expect(r.update).toHaveBeenCalledOnce();
+    });
   });
 });
 
