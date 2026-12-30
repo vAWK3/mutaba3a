@@ -184,6 +184,16 @@ describe('POST /v1/expense-categories/review (AC7, AC9)', () => {
     expect(await step()).toBeUndefined();
   });
 
+  it('the categories step is done once one of the person\'s businesses is reviewed, like the client and expense steps', async () => {
+    const { h, owner, profileId } = await business({ categorySetup: true });
+    const other = await businessOf(h, owner);
+    expect(other).not.toBe(profileId);
+    const step = async () => ((await read(await h.app.request('/v1/me/get-started', { headers: owner.auth }))).steps as Loose[]).find((s) => s.id === 'categories');
+    expect(await step()).toEqual({ id: 'categories', done: false });
+    await review(h, owner, other, { outcome: 'done' });
+    expect(await step()).toEqual({ id: 'categories', done: true });
+  });
+
   it('has no categories step with CATEGORY_SETUP off, and an accountant never sees one', async () => {
     const off = await business();
     expect(((await read(await off.h.app.request('/v1/me/get-started', { headers: off.owner.auth }))).steps as Loose[]).map((s) => s.id)).not.toContain('categories');
