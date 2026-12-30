@@ -2707,6 +2707,8 @@ export class FakeApi {
         return json(bill);
       }
     }
+    // MUT-2630: where businesses aren't billed one by one the server answers 404, and the portal buys a plan as before.
+    if (resource === 'billing' && id === 'businesses' && method === 'GET') return notFound();
     if (resource === 'billing' && this.starter) {
       const answered = this.starterAnswer(e, id);
       if (answered) return answered;
