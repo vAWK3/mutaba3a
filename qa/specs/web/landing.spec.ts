@@ -750,7 +750,7 @@ test('While the free Starter plan is on, the landing says it is free and the FAQ
   });
 
   await step('The invoices chapter shows, after receipts, only while Starter is on', async () => {
-    await expect(page.locator('[data-part="tools"] + [data-part="chapter-receipts"] + [data-part="chapter-invoices"]')).toHaveCount(1);
+    await expect(page.locator('[data-part="tools"] + [data-part="chapter-receipts"] + [data-part="chapter-statements"] + [data-part="chapter-invoices"]')).toHaveCount(1);
     await expect(page.locator('[data-part="chapter-invoices"]').getByRole('heading', { level: 2 })).toHaveText(en.landing.chapters.invoices.title);
     await page.locator('[data-part="chapter-invoices"]').scrollIntoViewIfNeeded();
     await attachScreenshot(page, 'starter-invoices-en');
