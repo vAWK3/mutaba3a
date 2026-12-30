@@ -226,7 +226,7 @@ test('Home’s 80% line, the 90% nudge that can be hidden, and the limit line th
 });
 
 test('Billed per business, a person with no Barmajiyat account is offered Continue with Barmajiyat instead of a plan', { tag: '@portal.starter.connect-barmajiyat-first' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { connectFirst: true } });
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { connectFirst: true, paymentsClosed: true }, home: {} });
   await page.route('https://id.brmajiyat.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Barmajiyat</title><p>Barmajiyat</p>' }));
 
   await step('As a Starter person with no Barmajiyat account, open You › Account › Billing', async () => {

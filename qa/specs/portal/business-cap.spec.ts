@@ -45,7 +45,7 @@ test('On Business, the New profile row reads 1 of 3, then 2 of 3 businesses, and
 });
 
 test('At 3 of 3 businesses, New profile is inert, shows the count and offers no Change plan', { tag: '@portal.business-cap.row-at-cap' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(PRINT, 'Nour Print'), office(SHOP, 'Nour Shop'), personal], paid: { plan: 'business', businessCaps: true } });
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(PRINT, 'Nour Print'), office(SHOP, 'Nour Shop'), personal], paid: { plan: 'business', businessCaps: true }, home: {} });
 
   await step('As a Business subscriber with three businesses, open the profile sheet', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
