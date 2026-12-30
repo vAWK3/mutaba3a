@@ -895,6 +895,8 @@ test('A payment on the wrong job is reversed with a reason; the entry is owed ag
     const settle = page.getByRole('dialog', { name: /Record payment/ });
     await settle.getByRole('button', { name: 'Record payment' }).click();
     await expect(settle).toHaveCount(0);
+    // The save moment holds the payment for a few seconds: leave the page only once the server has it.
+    await expect.poll(() => api.calls('POST', /\/settle$/).length, { timeout: 15_000 }).toBe(1);
   });
 
   await step('Open that payment from Payments and choose Reverse payment', async () => {
