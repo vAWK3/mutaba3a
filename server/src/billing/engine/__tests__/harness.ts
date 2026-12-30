@@ -1,11 +1,13 @@
 import { addDays, startOfDay } from '../contract/calendar.js';
 import type { App } from '../contract/catalog.schema.js';
 import type { EngineAdapter } from '../contract/__tests__/conformance.js';
+import { NO_BILLING_TAXES } from '../../jurisdictions/index.js';
 import { SUITE_CATALOG } from '../catalog.js';
 import type { Bill, Collected, Collector, SavedCard } from '../collector.js';
 import { Ledger, type OrgState } from '../ledger.js';
 import { engineRoutes } from '../routes.js';
 import { BillingEngine, type FactsReader } from '../service.js';
+import { engineTaxes } from '../start.js';
 import { MemoryEngineStore, type EngineStore } from '../store.js';
 
 export const TOKEN = 'engine-door-key-for-tests';
@@ -65,7 +67,7 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
   };
   const options = {
     store, collector, catalog: SUITE_CATALOG, logger, now: () => now,
-    facts, rules: { vat: o.vat ?? { IL: 18 } },
+    facts, rules: { vat: o.vat ?? { IL: 18 } }, knownVat: engineTaxes(NO_BILLING_TAXES).knownVat,
   };
   const engine = new BillingEngine(options);
   const verifier = { verify: async (t: string) => { const p = people.get(t); return p ? { uid: p.uid, email: p.email, emailVerified: true, authTime: null } : null; } };

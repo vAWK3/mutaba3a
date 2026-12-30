@@ -479,20 +479,91 @@ describe('MUT-2740: bought with 18% before the release', () => {
     expect(amountMinor).toBe(Math.round(plus! * left) - Math.round(basic! * left));
     expect(after.asked('/add_lines')[0]!.form.get('lines[0][amount]')).toBe(String(amountMinor));
   });
-  it('a card that paid with 18% while the answer was lost over the switch is held for the operator, and turns nothing on', async () => {
-    let lose = true;
-    const s = stripe({ taxes: billingTaxes(['IL']), on: (r) => (lose && r.path.endsWith('/pay') ? 'lost' : undefined) });
-    const x = await shop(billingTaxes(['IL']));
+});
+
+/**
+ * A payment is written before the card is asked, and may be finished later by a server with another setting. What it was
+ * written with counts: the customer pays the total they were shown, once, and gets what they paid for.
+ */
+describe('MUT-2740: a payment left unfinished when the setting changes', () => {
+  const ON = billingTaxes(['IL']);
+  type Buy = (x: Shop, key: string) => Promise<{ status: number }>;
+  const put = (line: string): Buy => (x, key) => x.h.call('PUT', `${x.at}/lines/${line}`, { uid: x.owner.uid, key, body: {} });
+
+  /** Cuts `buy` off under one setting and finishes it under the other. `old`: the first server kept no rule with it, as api 0.44.7 does. */
+  async function across(before: BillingTaxes, after: BillingTaxes, o: { collected: boolean; old?: boolean; prepare?: (x: Shop) => Promise<unknown>; buy: Buy }) {
+    let cut = false;
+    const s = stripe({ taxes: billingTaxes([]), on: (r) => (!cut || r.method !== 'POST' ? undefined : o.collected ? (r.path.endsWith('/pay') ? 'lost' : undefined) : { status: 500, body: { error: { type: 'api_error', message: 'down' } } }) });
+    const x = await shop(before);
     const alerts: string[] = [];
     Object.assign(x.h.options, { collector: s.collector, alert: (id: string) => { alerts.push(id); } });
     await x.pay(await x.account(x.owner.uid));
-    const buy = () => x.h.call('PUT', `${x.at}/lines/makhzan.basic`, { uid: x.owner.uid, key: 'k1', body: {} });
-    expect((await buy()).status).toBe(503);
-    lose = false;
-    x.h.options.rules.vat = engineVat(NO_BILLING_TAXES);
-    expect((await buy()).status).toBe(503);
-    expect(alerts).toHaveLength(1);
-    expect(s.asked('/pay')).toHaveLength(1);
+    await o.prepare?.(x);
+    const paid = s.asked('/pay').length;
+    cut = true;
+    expect((await o.buy(x, 'k1')).status).toBe(503);
+    cut = false;
+    const store = x.h.store as MemoryEngineStore;
+    const [waiting, ...more] = await store.waitingPayments(new Date('2100-01-01'));
+    expect(more).toEqual([]);
+    if (o.old) await store.write((tx) => tx.putPayment({ ...waiting!, command: waiting!.command && (({ vat: _, ...c }) => c)(waiting!.command) }));
+    x.h.options.rules.vat = engineVat(after);
+    return { x, s, alerts, store, waiting: waiting!, asks: () => s.asked('/pay').length - paid, total: () => [...s.invoices.values()].at(-1)!.total };
+  }
+
+  const directions: [string, BillingTaxes, BillingTaxes, boolean][] = [
+    ['on, then off', ON, NO_BILLING_TAXES, false],
+    ['on, then off, written by the server before this one', ON, NO_BILLING_TAXES, true],
+    ['off, then on', NO_BILLING_TAXES, ON, false],
+    ['off, then on, with no rule kept', NO_BILLING_TAXES, ON, true],
+  ];
+  const buys: [string, Buy, ((x: Shop) => Promise<unknown>)?][] = [
+    ['a first purchase', put('makhzan.basic')],
+    ['an upgrade', put('makhzan.pro'), (x) => x.add('makhzan.basic')],
+    ['a pack', put('mtb3a.pack_documents'), (x) => x.add('mtb3a.solo')],
+  ];
+  describe.each(directions)('VAT %s', (_, before, after, old) => {
+    describe.each([['Stripe had already collected it', true], ['Stripe had not been reached', false]])('%s', (_how, collected) => {
+      it.each(buys)('%s: paid once with the tax it was written with, and turned on', async (_what, buy, prepare) => {
+        const { x, alerts, store, waiting, asks, total } = await across(before, after, { collected, old, buy, ...(prepare ? { prepare } : {}) });
+        expect(waiting.taxMinor > 0).toBe(before === ON);
+        expect((await buy(x, 'k1')).status).toBeLessThan(300);
+        expect(alerts).toEqual([]);
+        expect(asks()).toBe(1);
+        expect(total()).toBe(waiting.totalMinor);
+        expect(await store.payment(waiting.id)).toMatchObject({ status: 'paid', totalMinor: waiting.totalMinor });
+        const doc = Object.values((await store.read({})).invoices).at(-1)!;
+        expect(doc).toMatchObject({ status: 'paid', taxMinor: waiting.taxMinor, totalMinor: waiting.totalMinor });
+        // Nothing is stuck: the next purchase for this business goes through, with today's setting.
+        expect((await x.h.call('PUT', `${x.at}/lines/malafat.starter`, { uid: x.owner.uid, key: 'k2', body: {} })).status).toBeLessThan(300);
+        const charges = Object.values((await store.read({})).charges).filter((c) => c.line === 'malafat.starter');
+        expect(charges.map((c) => c.taxMinor > 0)).toEqual([after === ON]);
+      });
+
+      it('a month on the 4th: paid once as the document was written, and the month after follows the setting', async () => {
+        const { x, alerts, store, waiting, asks, total } = await across(before, after, {
+          collected, old, prepare: async (y) => { await y.add('makhzan.basic'); },
+          buy: async (y) => { await y.days('2027-04-04'); await y.h.engine.job(); return { status: (await y.h.store.waitingPayments(new Date('2100-01-01'))).length ? 503 : 200 }; },
+        });
+        expect(waiting).toMatchObject({ kind: 'document' });
+        x.h.setNow(new Date('2027-04-04T12:30:00Z'));
+        await x.h.engine.job();
+        expect(alerts).toEqual([]);
+        expect(asks()).toBe(1);
+        expect(total()).toBe(waiting.totalMinor);
+        expect(await store.payment(waiting.id)).toMatchObject({ status: 'paid' });
+        await x.days('2027-05-05');
+        const may = Object.values((await store.read({})).charges).filter((c) => c.month === '2027-05');
+        expect(may.map((c) => c.taxMinor > 0)).toEqual([after === ON]);
+      });
+    });
+  });
+
+  it('a payment whose step gives another total is still held for the operator', async () => {
+    const { x, alerts, store, waiting } = await across(ON, NO_BILLING_TAXES, { collected: true, buy: put('makhzan.basic') });
+    await store.write((tx) => tx.putPayment({ ...waiting, command: { ...waiting.command!, vat: { IL: 5 } } }));
+    expect((await put('makhzan.basic')(x, 'k1')).status).toBe(503);
+    expect(alerts).toEqual([waiting.id]);
     expect((await x.h.engine.entitlements(x.orgId)).items).toEqual([]);
   });
 });
