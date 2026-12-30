@@ -23,6 +23,18 @@ The names are `mutaba3a-api-` + `admin-token`, `database-url`, `forwarder-token`
 `stripe-webhook-secret`, `turnstile-secret`, `two-factor-seal-key`, `inbound-hmac-secret`. A `gcloud` "permission denied" means sign in
 again: `gcloud auth login barmajiyatltd@gmail.com`.
 
+### The switches of this release, in order (each on Basel's word)
+
+Never two on the same evening without a check between them.
+
+1. [ ] Release the API and the portal with `barmajiyat_required`, `payments_open` and `core_invoicing` off, and check.
+2. [ ] `barmajiyat_required = true`, and check (ADR-810, below).
+3. [ ] `core_invoicing = true`, and check (ADR-785). Its Arabic and Hebrew words aren't approved yet.
+
+`payments_open` isn't one of these: it stays off until Basel opens payments (ADR-811, below).
+
+- [x] 2026-12-30: Basel approved two new texts in English, Arabic and Hebrew: "Subscriptions aren't open yet." (`hosted.billing.openSoon`) and "Required while you issue documents." (`hosted.twoFactor.requiredNoteIssuing`).
+
 ### MUT-2598/2599/2600: new accounts through Barmajiyat only (not on; Basel says when)
 
 `signup_barmajiyat_only` (Terraform, `SIGNUP_BARMAJIYAT_ONLY`) is off. Turning it on, in order:
