@@ -6,14 +6,19 @@ customers put on their own invoices (`server/src/jurisdictions/`).
 `BILLING_TAX_JURISDICTIONS` (Terraform `billing_tax_jurisdictions`) lists the countries whose tax we add. Empty is the
 default and the intended state while Barmajiyat Ltd is not registered for Israeli VAT: an Israeli address is sold in
 shekels at the price alone. So is every other country: Stripe's automatic tax is off on every Checkout, change of plan and
-yearly switch, so nothing in Stripe's settings can add a tax. Addresses and business tax numbers are still asked for.
+yearly switch, so nothing in Stripe's settings can add a tax to a new sale. Addresses and business tax numbers are still asked for.
 
-**Check once, before the first release with this change.** The first two only read live Stripe, and still need Basel's own yes:
+**UK VAT is due and not added yet.** Barmajiyat Ltd is registered for UK VAT. Basel decided on 2026-12-30 to postpone it to
+MUT-2742, because no UK customer is expected in the coming month. Until then a new sale to a UK address is without VAT that is
+due, and nothing stops the sale: **tell Basel about any UK buyer at once.** Don't put `GB` in the setting: this server has no
+layer for it, and a new revision doesn't start.
 
-- Stripe › Tax › Registrations (live) is empty. A registration there would have charged its country until now, and stops
-  charging it with this release. If there is one, ask Basel before releasing.
-- Who was charged VAT: Stripe › Invoices (live), paid, with tax above 0. Give Basel the count, the total and the invoice
-  ids, no names or emails. What to do about them is his decision.
+**Check once, before the first release with this change.** The first two were read in live Stripe on 2026-12-30. Reading it
+again needs Basel's own yes:
+
+- Stripe › Tax › Registrations (live): one, GB, standard, active since 2026-10-25. Any other one: ask Basel before releasing.
+- Who was charged VAT (Stripe › Invoices, paid, with tax above 0): nobody. The only paid invoice is for 0.00, without tax,
+  billing country IL. Its automatic tax was on, so a subscription may still have it on.
 - The sandbox checks at the end of this file.
 
 ## Take the rate off subscriptions already sold with it
@@ -43,8 +48,28 @@ What keeps its VAT or its tax setting:
 
 - A renewal invoice Stripe has already drafted when the script runs, and an open invoice of a past-due subscription.
 - A charge the billing engine wrote with VAT and the card refused: it is tried again with its VAT.
-- Subscriptions on the `automatic tax on` line. The script doesn't change them, and Stripe's own settings decide at each
-  renewal. That is harmless only while live Stripe has no tax registration.
+- Subscriptions on the `automatic tax on` line. The script doesn't change them: see the next part.
+
+## Subscriptions with automatic tax on
+
+Some subscriptions were sold with Stripe's automatic tax on before this change. Neither the deploy nor `billing:tax-remove` turns it off. The dry
+run counts them and lists their ids. Look up each one's billing country in Stripe, and give Basel the list. This follows from the
+code and the one registration; no renewal was tried in the sandbox.
+
+| Subscription | At a renewal | After an upgrade, a downgrade or the yearly switch |
+|---|---|---|
+| Automatic tax on, address in the UK | Stripe adds UK VAT, because of the GB registration | Automatic tax is off and nothing replaces it: **UK VAT is due and not charged. Tell Basel** |
+| Automatic tax on, address anywhere else | No tax: there is no registration there | No tax |
+| Our 18% rate (Israel) | 18%, until `billing:tax-remove` takes it off | The same |
+| No tax at all, address in the UK | No tax: **UK VAT is due and not charged. Tell Basel** | The same |
+
+Two more ways a UK payer with automatic tax on is charged without it:
+
+- "Resume now" on a paused plan: the month charged at once has no tax. Automatic tax stays on for the renewals after it.
+- A move from an Israeli address to a UK one: the sync turns automatic tax off. A move to the UK from another country leaves
+  it on, and Stripe adds UK VAT from the next renewal.
+
+Don't turn automatic tax off by hand for a UK payer before MUT-2742: it is the only thing that adds the VAT.
 
 ## A held payment
 
@@ -70,6 +95,7 @@ Each step needs Basel's command.
   - The legacy Freelancer and Accountant Checkouts: they never add the rate (`paramsOf` in `server/src/billing/checkout.ts`).
   - A move to another country whose re-tax failed: the nightly sync can save the new country, and then nothing sees the
     move again, so the subscription keeps the wrong tax (`server/src/billing/stripe/sync.ts`).
+  - A subscription with automatic tax on: it must end with our rate or Stripe's tax, never both and never neither.
 - In the Stripe sandbox, with the country on, Stripe's own checkout page and its invoice were both seen to show the price,
   the VAT on its own line, and the total.
 
