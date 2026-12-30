@@ -105,6 +105,47 @@ describe('Expenses of the new navigation (MUT-2539)', () => {
     expect(await screen.findByTestId('expenses-totals')).not.toHaveTextContent('to pay');
   });
 
+  describe('the allocation number warnings (MUT-557, MUT-574)', () => {
+    const check = (status: string, fields: string[] = []) => ({ status, reason: null, fields, checkedAt: '2026-12-15T09:00:00.000Z' });
+    const list = (...rows: Record<string, unknown>[]) => ({ 'GET /v1/bills': () => ok(page([])), 'GET /v1/expenses': () => ok(page(rows.map((over, i) => ({ ...expense, id: X1.replace(/^a1/, `a${i + 1}`), ...over })))) });
+    const rowOf = async (supplier: string) => (await screen.findAllByTestId('expense-document-row')).find((r) => r.textContent?.includes(supplier))!;
+    const both = { vendor: 'Both', allocationNumberMissing: true, allocationCheck: check('mismatch', ['amount', 'vat']) };
+    const at = (country: string, capabilities: string[]) => ({ ...firmProfile(), jurisdiction: { country, confirmed: true, capabilities } }) as unknown as ReturnType<typeof firmProfile>;
+
+    it('marks a flagged expense and a kept check with a problem beside the state, never instead of it', async () => {
+      setup({ routes: list(both, { vendor: 'Unread', allocationCheck: check('couldnt_check') }, { vendor: 'Fine', allocationNumberMissing: false, allocationCheck: check('checked') }, { vendor: 'Never', allocationCheck: null }) });
+      const row = await rowOf('Both');
+      const missing = within(row).getByTestId('expense-allocation-missing');
+      expect(missing).toHaveTextContent('No allocation number');
+      expect(missing).toHaveAttribute('title', 'No allocation number. You may not be able to claim back the VAT without it.');
+      expect(within(row).getByTestId('expense-allocation-check')).toHaveTextContent("Doesn't match: Amount, VAT");
+      expect(missing.closest('.hp-xdoc-statecell')).toHaveTextContent(/^Paid.*No allocation number.*Doesn't match/);
+      expect(within(await rowOf('Unread')).getByTestId('expense-allocation-check')).toHaveTextContent("Couldn't check");
+      for (const supplier of ['Fine', 'Never']) {
+        expect(within(await rowOf(supplier)).queryByTestId('expense-allocation-missing')).toBeNull();
+        expect(within(await rowOf(supplier)).queryByTestId('expense-allocation-check')).toBeNull();
+      }
+    });
+
+    it('says them in Arabic', async () => {
+      localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
+      setup({ routes: list(both) });
+      const row = await rowOf('Both');
+      expect(within(row).getByTestId('expense-allocation-missing')).toHaveTextContent('بلا رقم تخصيص');
+      expect(within(row).getByTestId('expense-allocation-check')).toHaveTextContent(/لا يطابق: .+، /);
+    });
+
+    it('shows them to a business in Israel and never to one whose country has no allocation numbers', async () => {
+      const israel = setup({ p: at('IL', ['CLEARANCE']), routes: list(both) });
+      expect(within(await rowOf('Both')).getByTestId('expense-allocation-check')).toBeInTheDocument();
+      israel.unmount();
+      setup({ p: at('JO', []), routes: list(both) });
+      const row = await rowOf('Both');
+      expect(within(row).queryByTestId('expense-allocation-missing')).toBeNull();
+      expect(within(row).queryByTestId('expense-allocation-check')).toBeNull();
+    });
+  });
+
   it('opens the allocation number check from the + menu’s address', async () => {
     setup({ path: '/expenses?allocationCheck=true' });
     expect(await screen.findByRole('dialog', { name: /allocation number/i })).toBeInTheDocument();

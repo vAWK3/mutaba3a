@@ -1,3 +1,8 @@
+## 2026-12-30 - The new Expenses list shows the two allocation number warnings again (MUT-2595, MUT-557, MUT-574)
+- Why: the list of the new navigation (MUT-2539) and layout C (MUT-2070) left out "No allocation number" and "Doesn't match: <field>", which the old list has.
+- Changed: both show beside the state, never instead of it (Basel's layout A), with the old words and test ids. A business whose country gives no allocation numbers never sees them.
+- Files: src/hosted/pages/expenses/{expenseDocumentRows.ts,ExpensesListPage.tsx}, src/hosted/pages/views/{ExpenseDocumentRow.tsx,ExpenseDocumentsList.tsx,expenseDocuments.css}; their tests.
+
 ## 2026-12-30 - After Continue with Barmajiyat, the second button says Create an account (MUT-2697)
 - Files: src/hosted/i18n/{ar,en,he}.json, server/scripts/door-new-accounts.sql (daily count, read-only); before-release.md has the count and how to free a Barmajiyat account that a second, empty account took.
 

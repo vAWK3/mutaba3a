@@ -32,12 +32,12 @@ describe('a row’s dates', () => {
     ['a paid bill says its own date', paid, /^Nov 2, 2026$/],
     ['a receipt says its receipt date', receipt, /^Dec 1, 2026$/],
   ])('narrow: %s', (_name, row, text) => {
-    const { container } = inLanguage('en', <ul><ExpenseDocumentRow row={row} showVat={false} onOpen={() => {}} /></ul>);
+    const { container } = inLanguage('en', <ul><ExpenseDocumentRow row={row} showVat={false} showAllocation={false} onOpen={() => {}} /></ul>);
     expect(container.querySelector('.hp-doc-narrow-date')).toHaveTextContent(text);
   });
 
   it('in Arabic the due date reads with its own words, in the portal’s Arabic date', () => {
-    const { container } = inLanguage('ar', <ul><ExpenseDocumentRow row={unpaid} showVat={false} onOpen={() => {}} /></ul>);
+    const { container } = inLanguage('ar', <ul><ExpenseDocumentRow row={unpaid} showVat={false} showAllocation={false} onOpen={() => {}} /></ul>);
     expect(container.querySelector('.hp-doc-narrow-date')).toHaveTextContent(/^موعد الدفع .*02.*12.*2026/);
   });
 

@@ -51,6 +51,10 @@ export interface DocumentRow {
   left: string | null;
   /** MUT-2439: the accountant's open question about it. */
   question?: OpenInquiry | undefined;
+  /** MUT-557: the server's flag, an invoice that needs an allocation number and has none. */
+  allocationNumberMissing?: boolean;
+  /** MUT-574: the last Tax Authority check the expense keeps; a problem shows as a badge. */
+  allocationCheck?: ExpenseListItem['allocationCheck'];
 }
 
 export function billRow(bill: Bill): DocumentRow {
@@ -93,6 +97,8 @@ export function expenseRow(expense: ExpenseListItem, marks = false): DocumentRow
     source: 'expense',
     id: expense.id,
     question: expense.openInquiry,
+    allocationNumberMissing: expense.allocationNumberMissing === true,
+    allocationCheck: expense.allocationCheck ?? null,
     kind: documentKindOf(backed?.documents) ?? expense.firstReceipt?.kind ?? null,
     number: null,
     supplier: expense.vendor ?? '—',
