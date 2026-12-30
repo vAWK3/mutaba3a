@@ -23,7 +23,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
 import { useCustomerDirectory } from '../../data/queries';
 import { useUpdateCustomer } from '../../data/customerQueries';
-import { homeCountryOf, useIssuingRules } from '../../data/issuingRules';
+import { freeTaxNumber, homeCountryOf, useIssuingRules } from '../../data/issuingRules';
 import { trackCustomerSaved } from '../../analytics/customerSaved';
 import { dueStateLine } from '../../data/incomeBacking';
 import { useBusinessTerms } from '../../i18n/BusinessTerms';
@@ -88,9 +88,10 @@ export function DocumentsDuePage({ profile, filter, quietEmpty = false }: { prof
   const writable = useCanIssue(profile);
   // MUT-1855 (MUT-1853, A): with tax details required, a business client without its number can't be issued a tax document.
   const taxDetailsRequired = useMeOrNull()?.user.features.includes('tax_details_required') === true;
-  const home = homeCountryOf(useIssuingRules(profile.id, taxDetailsRequired).data);
+  const rules = useIssuingRules(profile.id, taxDetailsRequired).data;
+  const home = homeCountryOf(rules);
   const missingNumber = (g: Group): Customer | null => {
-    const c = taxDetailsRequired && g.customerId ? names.data?.get(g.customerId) : undefined;
+    const c = taxDetailsRequired && !freeTaxNumber(rules) && g.customerId ? names.data?.get(g.customerId) : undefined;
     if (!c || c.kind !== 'BUSINESS' || c.taxId || (c.country && c.country !== home)) return null;
     return g.items.some((i) => i.issuable && i.origin !== 'REPEAT' && (i.kind === 'TAX_INVOICE' || i.kind === 'TAX_INVOICE_RECEIPT')) ? c : null;
   };

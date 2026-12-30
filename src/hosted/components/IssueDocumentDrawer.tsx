@@ -34,7 +34,7 @@ import { formatDecimal } from '../format/DecimalAmount';
 import { todayInZone } from '../format/dates';
 import { profileKey, useMeOrNull, useWritableFor } from '../session/me';
 import { issueRefusalCode, issueRefusalGroup, trackPortal } from '../analytics/portalAnalytics';
-import { foreignCurrenciesOf, homeCountryOf, offersExport, rateDistance, useIssuingRules } from '../data/issuingRules';
+import { foreignCurrenciesOf, freeTaxNumber, homeCountryOf, offersExport, rateDistance, useIssuingRules } from '../data/issuingRules';
 import { useCustomer } from '../data/queries';
 import { ClientCountryAsk, VatTreatmentChip, type Treatment } from './issuing/ClientCountry';
 import { ShekelEquivalent } from './issuing/ShekelEquivalent';
@@ -723,7 +723,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     issue.reset();
   };
   // MUT-1855's rule (MUT-1853 A, D1): picking a business client at home with no number for a tax document opens the fix, once per client.
-  const fixMissing = customer !== null && customer.id === customerId && taxDetailsRequired && taxDocument && customer.kind === 'BUSINESS' && !customer.taxId && !(customer.country && customer.country !== home);
+  const fixMissing = customer !== null && customer.id === customerId && taxDetailsRequired && !freeTaxNumber(rules.data) && taxDocument && customer.kind === 'BUSINESS' && !customer.taxId && !(customer.country && customer.country !== home);
   const fixedFor = useRef<string | null>(null);
   useEffect(() => {
     if (!fixMissing || !customer || fixedFor.current === customer.id || start.fromEntry) return;
