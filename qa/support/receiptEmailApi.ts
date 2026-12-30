@@ -43,6 +43,8 @@ export interface Arrival {
 export interface ReceiptEmailOptions {
   /** Starter: the feature is on but the plan doesn't include it. */
   starter?: boolean;
+  /** ADR-811: GET /v1/billing says nobody can pay now. Absent: not answered here. */
+  paymentsClosed?: boolean;
   /** The feature is off for this person: every route answers 404. */
   off?: boolean;
   used?: number;
@@ -149,6 +151,7 @@ export class ReceiptEmailApi {
     }
     // MUT-1432: the empty page's guide row reads the person's prompts; none stopped here, so an empty page asks for it.
     if (key === 'GET /v1/me/prompts') return json({ prompts: {} });
+    if (key === 'GET /v1/billing' && this.options.paymentsClosed) return json({ configured: true, paymentsOpen: false, subscription: null, canManage: false, trial: null, catalog: { ILS: null, USD: null }, countries: { consumer: [], consumerEverywhere: true, customTaxId: [] }, coveredProfileIds: [PROFILE] });
     // The public verify answers whether or not the feature is on for the person.
     if (key === 'POST /v1/receipt-email/verify') {
       const verify = this.options.verify ?? 'confirmed';

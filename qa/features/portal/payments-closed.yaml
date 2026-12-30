@@ -1,0 +1,142 @@
+app: portal
+area: payments-closed
+title: Payments closed (PAYMENTS_OPEN off, as released), every screen a free or unpaid person meets, stubbed API
+tier: core
+# ADR-811. Each flow proves: nothing leads to buying, the text makes sense without it, and the person can get on or knows
+# where they stand. Stripe is not in this app. What only a paying person sees (paused, cancelling, packs) is left out.
+paths:
+  - src/hosted/data/usePaymentsClosed.ts
+  - src/hosted/data/billingView.ts
+  - src/hosted/components/BillingDrawer.tsx
+  - src/hosted/components/LapseGate.tsx
+  - src/hosted/components/PlanLimitNotice.tsx
+features:
+  - id: pilot-running
+    title: Payments closed, a running pilot's Home line and recap sheet lead to the plan, with nothing to buy
+    paths:
+      - src/hosted/components/PilotEndLine.tsx
+      - src/hosted/shell/PilotRecapMoment.tsx
+      - src/hosted/components/PilotBilling.tsx
+    steps:
+      - As a tester with 25 days left, open Home
+      - Choose View the plan
+      - With 6 days left, read the recap sheet and choose View the plan
+      - Open the sheet in Arabic on a phone and choose Later
+    expect:
+      - The line says when the pilot ends
+      - The pilot panel has the recap and Write to us, with no plans and no price
+      - No screen offers to subscribe or choose a plan, and each closes
+  - id: pilot-ended
+    title: Payments closed, after the pilot the grace line, Billing and the Starter sheet say where the person stands
+    paths:
+      - src/hosted/components/PilotEndLine.tsx
+      - src/hosted/shell/PilotStarterMoment.tsx
+    steps:
+      - Two days after the end, open Home
+      - Choose View the plan
+      - After the grace, open Home and read the Starter sheet, then choose Later
+    expect:
+      - Home says Pilot ended and when Starter begins
+      - Billing says subscriptions aren't open yet
+      - The sheet says what Starter keeps and that nothing is deleted
+  - id: starter-limits
+    title: Payments closed, Starter's month lines, a refused document and a refused scan say when it resets
+    paths:
+      - src/hosted/components/UsageNotice.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/components/ReceiptUploader.tsx
+    steps:
+      - Open Home at 10 of 12 scans, 11 of 12 scans and 3 of 3 documents
+      - Try to issue a 4th document
+      - Try a 13th scan, then add the expense by hand
+    expect:
+      - Each line counts and says when it resets, with no Upgrade
+      - The refused drawer says the day and closes with Cancel
+      - The expense form opens
+  - id: starter-businesses
+    title: Payments closed, Starter's one business is picked, the other is read-only and a second is refused
+    paths:
+      - src/hosted/components/PickActiveBusinessDialog.tsx
+      - src/hosted/components/StarterPlan.tsx
+      - src/hosted/shell/NewProfileRow.tsx
+      - src/hosted/components/ProfileCreateDrawer.tsx
+    steps:
+      - With two businesses carried over, choose the active one
+      - Open the other business and choose Change
+      - With one business, open the profile sheet, then New profile by its address
+    expect:
+      - No plans link on the choice
+      - The read-only business says why
+      - Add a business reads 1 of 1 and cannot be pressed
+  - id: starter-tax-authority
+    title: Payments closed, Starter's Tax Authority step says subscriptions aren't open and can be left
+    paths:
+      - src/hosted/pages/invoicing/InvoicingSteps.tsx
+    steps:
+      - Open Invoicing step 5 on Starter and choose Later
+      - Open it with a connection made earlier and choose Disconnect
+    expect:
+      - It says subscriptions aren't open yet, with no Upgrade and no Connect
+      - Later leaves; Disconnect works
+  - id: starter-paid-features
+    title: Payments closed, Books check, receipts by email and AI reading on a free plan have no button to plans
+    paths:
+      - src/hosted/pages/check/BooksCheck.tsx
+      - src/hosted/components/ReceiptEmailDrawer.tsx
+      - src/hosted/components/ReceiptAiLimitLine.tsx
+    steps:
+      - Open Books check
+      - Open a receipt after the week's AI reads are used
+      - Open Settings › Ways to log › Receipts by email
+    expect:
+      - Counts and "On paid plans"
+      - One line with the day the reads return, and the fields can be typed
+      - The drawer says On paid plans and closes
+  - id: trial
+    title: Payments closed, a running trial's Home line and Billing give the days left and nothing to buy
+    paths:
+      - src/hosted/components/TrialBanner.tsx
+      - src/hosted/pages/auth/ChoosePlanPage.tsx
+    steps:
+      - Open Home during a trial
+      - Open You › Account › Billing
+      - Open /choose-plan for a plan
+    expect:
+      - The line has the days left and Hide only
+      - Billing says subscriptions aren't open yet
+      - No plan or card step opens
+  - id: trial-ended
+    title: Payments closed, an ended trial is read-only then locked, with the records still to download
+    steps:
+      - Open a read-only profile, then Billing from its banner
+      - Open a locked profile, Billing, then Download my records
+      - See both in Arabic on a phone
+      - Open Billing on a profile with no plan
+    expect:
+      - Nothing says Subscribe
+      - Your data opens
+      - On the no-plan Billing the not-open line appears once
+  - id: refused-write
+    title: Payments closed, a trial ends with a form open; saving is refused and what was typed stays
+    paths:
+      - src/hosted/components/pausedRefusal.ts
+      - src/hosted/components/expenseForm/useHostedExpenseForm.ts
+    steps:
+      - During a trial, start recording an expense
+      - The trial ends; choose Save
+    expect:
+      - It says the profile is read-only, with no Subscribe
+      - The amount and title are still there
+  - id: signup
+    title: Payments closed, sign-up has no plan picker, from the website's "choose" address too
+    paths:
+      - src/hosted/pages/auth/SignupPage.tsx
+      - src/hosted/pages/auth/SignupPlans.tsx
+      - src/lib/pricing/plans.ts
+    steps:
+      - Open /signup signed out
+      - Open /choose-plan for Pro signed out
+      - Sign up with an email
+    expect:
+      - No plans and no price
+      - The same plain sign-up, which reaches "Check your email"

@@ -1218,6 +1218,8 @@ export interface StarterSeed {
   paymentsClosed?: boolean;
   /** MUT-2630: billed per business. GET /v1/billing/businesses answers these cards, and /v1/me says `payPerBusiness`. */
   businessBills?: BusinessBill[];
+  /** BAR-76: the server's PAID_BUSINESS_CAPS on for Starter: /v1/me `limits.businesses` names the count (1). */
+  businessCaps?: boolean;
   /** MUT-2630: plans are bought per business and this person has no Barmajiyat account yet. */
   connectFirst?: boolean;
   /**
@@ -1951,7 +1953,7 @@ export class FakeApi {
       ...(this.starter ? { plan: this.starterPlan() } : {}),
       ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1, ...(this.paid.businessCaps ? { businesses: { owned: this.ownedBusinesses().length, cap: PAID_CAPS[this.paid.plan].businesses, plan: this.paid.plan } } : {}) } } : {}),
       // MUT-731: the server publishes Starter's one business plus the personal profile as the owned-profile cap (me.ts).
-      ...(this.starter && !this.starter.cancelled ? { limits: { ...body.limits, maxOwnedProfiles: Math.min(body.limits.maxOwnedProfiles, 2), ...(this.starter.businessBills ? { businesses: { owned: this.ownedBusinesses().length, cap: 1, plan: 'starter', payPerBusiness: true } } : {}) } } : {}),
+      ...(this.starter && !this.starter.cancelled ? { limits: { ...body.limits, maxOwnedProfiles: Math.min(body.limits.maxOwnedProfiles, 2), ...(this.starter.businessBills ? { businesses: { owned: this.ownedBusinesses().length, cap: 1, plan: 'starter', payPerBusiness: true } } : {}), ...(this.starter.businessCaps ? { businesses: { owned: this.ownedBusinesses().length, cap: 1, plan: 'starter' } } : {}) } } : {}),
       profiles: body.profiles.map((p) => {
         const state = this.profiles.find((s) => s.stub.id === p.id);
         const base = state ? { ...p, defaultCurrency: state.defaultCurrency, version: state.version, ...(this.oneIdentity && this.addresses.has(p.id) ? { address: this.addresses.get(p.id) } : {}) } : p;
