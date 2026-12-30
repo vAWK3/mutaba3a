@@ -1,8 +1,7 @@
 /**
  * MUT-708: these flows buy the LEGACY Freelancer plan (`freelancer_list_*`, ₪29 / $9, ADR-235), which the sandbox keeps
- * until MUT-707 has moved every subscription. The three sold plans (Solo ₪39, Business ₪89, Firm ₪249) are in the same
- * sandbox catalog (support/billing-live.mjs); a Solo flow is written beside these when a ticket changes that path, not
- * by rewriting the amounts here. Sandbox only: nothing in this file writes to live Stripe.
+ * until MUT-707 has moved every subscription. Pro (internal id `solo`, ₪39 a month,
+ * ₪429 a year) is the one plan sold (MUT-2630) and is in the same sandbox catalog (support/billing-live.mjs). Sandbox only: nothing in this file writes to live Stripe.
  */
 import { test, expect } from '../../support/qa';
 import {
@@ -48,7 +47,7 @@ async function openBilling(page: import('@playwright/test').Page, personalId: st
 
 /**
  * MUT-1101 (pilot end) with Starter on (production `starter_plan = true`): a new person is ACTIVE on the free Starter plan,
- * so Billing offers See plans, and Subscribe sells Solo, Business and Firm (MUT-702 Part B). These two flows buy Solo, the
+ * so Billing offers See plans, and Subscribe sells Pro (MUT-2630). These two flows buy Pro, the
  * money path a person takes today; the Freelancer flows below are kept for MUT-707's move and rewritten under MUT-1734.
  */
 async function seePlans(page: import('@playwright/test').Page, personalId: string) {
@@ -86,8 +85,8 @@ test('Subscribe to Pro in shekels from Israel on Starter, pay with a test card, 
     await expect(page.getByText(/39\.00/).first()).toBeVisible();
   });
   // Payment goes through Stripe's API below (its page blocks automated payment, TD-201), so the page is read, not typed in
-  await step('Stripe’s page sells MTB3A Solo at ₪39.00 a month, with no 18% VAT', async () => {
-    await expect(page.getByText(/MTB3A Solo/).first()).toBeVisible();
+  await step('Stripe’s page sells MTB3A Pro at ₪39.00 a month, with no 18% VAT', async () => {
+    await expect(page.getByText(/MTB3A Pro/).first()).toBeVisible();
     await expect(page.getByText('₪39.00').first()).toBeVisible();
     await expect(page.getByText(/18%|46\.02/)).toHaveCount(0);
   });
@@ -112,10 +111,10 @@ test('Subscribe to Pro yearly in dollars from the Emirates on Starter', { tag: '
     await expect(plans.getByRole('radio', { name: /^Pro · \$/ })).toBeChecked();
     await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeEnabled();
   });
-  await step('Continue to Stripe’s page: it sells MTB3A Solo, yearly, in dollars', async () => {
+  await step('Continue to Stripe’s page: it sells MTB3A Pro, yearly, in dollars', async () => {
     await page.getByRole('button', { name: 'Continue to payment' }).click();
     await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
-    await expect(page.getByText(/MTB3A Solo/).first()).toBeVisible();
+    await expect(page.getByText(/MTB3A Pro/).first()).toBeVisible();
     await expect(page.getByText(/\$\d/).first()).toBeVisible();
   });
   await step('Pay (through Stripe’s API: its page blocks automated payment, TD-201)', async () => {
@@ -259,18 +258,18 @@ test.describe('the launch offer (MUT-525)', () => {
       await page.goto(`/p/${person.personalId}?billing=true&step=subscribe`);
       await expect(form.getByRole('radio', { name: 'Yearly · −50%' })).toBeChecked({ timeout: 30_000 });
       await fillAddress(form, 'Israel', 'Az-Zahra St. 18', 'Jerusalem', '9100000');
-      await expect(form.getByText('₪195.00').first()).toBeVisible();
+      await expect(form.getByText('₪214.50').first()).toBeVisible();
     });
     await step('The operator deletes the coupon: the campaign ends early', async () => deleteOfferCoupon());
     await step('Press Continue: no Checkout, and the drawer says the offer has ended and the yearly price', async () => {
       await page.getByRole('button', { name: 'Continue to payment' }).click();
-      await expect(page.getByText('The launch offer has ended. The yearly price is ₪390.00.')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText('The launch offer has ended. The yearly price is ₪429.00.')).toBeVisible({ timeout: 30_000 });
       expect(page.url()).not.toMatch(/checkout\.stripe\.com/);
     });
-    await step('Press Continue again: Stripe’s page at ₪390.00 a year, no discount', async () => {
+    await step('Press Continue again: Stripe’s page at ₪429.00 a year, no discount', async () => {
       await page.getByRole('button', { name: 'Continue to payment' }).click();
       await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
-      await expect(page.getByText(/390\.00/).first()).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText(/429\.00/).first()).toBeVisible({ timeout: 30_000 });
       const session = await stripeApi('GET', `checkout/sessions/${checkoutSessionOf(page)}`);
       expect(session.discounts ?? []).toEqual([]);
     });
@@ -283,17 +282,17 @@ test.describe('the launch offer (MUT-525)', () => {
     });
   });
 
-  test('Launch offer - with more than 48 hours of trial left the trial carries over and the first paid invoice is ₪195', { tag: '@portal-live.billing.launch-offer-trial-carry' }, async ({ page, step }) => {
+  test('Launch offer - with more than 48 hours of trial left the trial carries over and the first paid invoice is ₪214.50', { tag: '@portal-live.billing.launch-offer-trial-carry' }, async ({ page, step }) => {
     await step('The launch coupon runs in Stripe', async () => createOfferCoupon());
     const person = await step('Sign up, with 30 days of trial running', async () => trialist(page, 'offer-carry'));
     const billing = await (await page.request.get('/v1/billing')).json();
     const trialEnd = Math.floor(Date.parse(billing.trial.endsAt) / 1000);
     const form = subscribeForm(page);
-    await step('Open Subscribe and choose Israel: the trial continues, ₪195.00 on its last day, then ₪390.00 a year', async () => {
+    await step('Open Subscribe and choose Israel: the trial continues, ₪214.50 on its last day, then ₪429.00 a year', async () => {
       await page.goto(`/p/${person.personalId}?billing=true&step=subscribe`);
       await expect(form.getByRole('radio', { name: 'Yearly · −50%' })).toBeChecked({ timeout: 30_000 });
       await fillAddress(form, 'Israel', 'Az-Zahra St. 18', 'Jerusalem', '9100000');
-      await expect(form.getByText(/^Your free trial continues\. On .+ you pay ₪195\.00 for your first year, then ₪390\.00 a year from .+\.$/)).toBeVisible();
+      await expect(form.getByText(/^Your free trial continues\. On .+ you pay ₪214\.50 for your first year, then ₪429\.00 a year from .+\.$/)).toBeVisible();
     });
     await step('Continue to Stripe’s page and fill in the test card', async () => {
       await page.getByRole('button', { name: 'Continue to payment' }).click();
@@ -310,7 +309,7 @@ test.describe('the launch offer (MUT-525)', () => {
     });
     // Checkout can't use a test-clock customer (Stripe's customer list leaves them out), so the trial is ended through
     // Stripe's API instead: the first paid period is billed at once, as on the trial's last day.
-    await step('End the trial in Stripe: ₪0 for the trial, then ₪195.00 with a ₪195.00 discount', async () => {
+    await step('End the trial in Stripe: ₪0 for the trial, then ₪214.50 with a ₪214.50 discount', async () => {
       const customerId = (await stripeApi('GET', 'customers', { email: person.email })).data[0].id as string;
       const subs = await stripeApi('GET', 'subscriptions', { customer: customerId, status: 'trialing' });
       expect(subs.data[0]?.trial_end).toBe(trialEnd);
@@ -318,7 +317,7 @@ test.describe('the launch offer (MUT-525)', () => {
       await expect.poll(async () => (await invoicesOf(customerId)).length, { timeout: 60_000, intervals: [2_000] }).toBeGreaterThanOrEqual(2);
       const [trialInvoice, firstPaid] = await invoicesOf(customerId);
       expect(trialInvoice).toMatchObject({ total: 0 });
-      expect(firstPaid).toMatchObject({ subtotal: 39000, discount: 19500, total: 19500 });
+      expect(firstPaid).toMatchObject({ subtotal: 42900, discount: 21450, total: 21450 });
     });
   });
 });

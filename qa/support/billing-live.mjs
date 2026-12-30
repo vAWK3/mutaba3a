@@ -208,9 +208,15 @@ export function priceMatches(listed, wanted) {
   );
 }
 
+/**
+ * MUT-2631: the names Stripe's page shows, the same as PLAN_SPEC's (server/src/scripts/stripe-plans.ts), so
+ * `billing:plans --apply` on the sandbox and this run never rename a product back and forth. `solo` is sold as Pro.
+ */
+const PLAN_PRODUCT_NAMES = { solo: 'MTB3A Pro · متابعة احترافي', business: 'MTB3A Business · متابعة تجاري', firm: 'MTB3A Firm · متابعة مؤسسة' };
+
 /** The products this run needs, with their names and metadata (the plans as billing:plans tags them). */
 export const PRODUCTS = [
-  ...Object.entries(PLAN_PRODUCT_IDS).map(([plan, id]) => ({ id, name: `MTB3A ${plan[0].toUpperCase()}${plan.slice(1)} (QA)`, metadata: { tier: plan, mtb3a_plan: plan } })),
+  ...Object.entries(PLAN_PRODUCT_IDS).map(([plan, id]) => ({ id, name: PLAN_PRODUCT_NAMES[plan], metadata: { tier: plan, mtb3a_plan: plan } })),
   { id: LEGACY_PRODUCT_ID, name: 'Freelancer (QA, legacy)', metadata: { tier: 'freelancer' } },
 ];
 
@@ -219,6 +225,8 @@ export async function ensureCatalog(key) {
     const found = await stripe(key, 'GET', `products/${product.id}`);
     if (found.status === 404) {
       await stripe(key, 'POST', 'products', { id: product.id, name: product.name, ...Object.fromEntries(Object.entries(product.metadata).map(([k, v]) => [`metadata[${k}]`, v])) });
+    } else if (found.json.name !== product.name) {
+      await stripe(key, 'POST', `products/${product.id}`, { name: product.name });
     }
   }
   // Stripe lists at most 10 lookup keys at a time.
