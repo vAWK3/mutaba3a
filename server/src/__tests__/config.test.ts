@@ -1245,3 +1245,18 @@ describe('loadConfig — SIGNUP_BARMAJIYAT_ONLY (MUT-2598)', () => {
     expect(loadConfig({ ...base, SIGNUP_BARMAJIYAT_ONLY: 'true', IDENTITY_PROJECT_ID: 'barmajiyat-identity' }).SIGNUP_BARMAJIYAT_ONLY).toBe(true);
   });
 });
+
+describe('loadConfig — CLIENT_ANSWERS_OFFICES (MUT-1851)', () => {
+  const [one, two] = ['0b9a1c5e-5a55-4a3c-9d0e-6f1d2c3b4a5f', '1C9A1C5E-5A55-4A3C-9D0E-6F1D2C3B4A5F'];
+  const offices = (value?: string) => loadConfig({ ...base, CLIENT_ANSWERS: 'true', ...(value === undefined ? {} : { CLIENT_ANSWERS_OFFICES: value }) }).CLIENT_ANSWERS_OFFICES;
+  it('names nobody unless it says so, also with CLIENT_ANSWERS on', () => {
+    expect([offices(), offices(''), offices(' , ')]).toEqual([[], [], []]);
+  });
+  it('takes organization ids, or `all`', () => {
+    expect(offices(` ${one}, ${two} `)).toEqual([one, two!.toLowerCase()]);
+    expect(offices('all')).toBe('all');
+  });
+  it('refuses to start on anything else', () => {
+    for (const wrong of ['true', '*', 'ALL', `all,${one}`, `${one};${two}`]) expect(() => offices(wrong)).toThrow('CLIENT_ANSWERS_OFFICES');
+  });
+});

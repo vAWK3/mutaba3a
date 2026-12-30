@@ -559,7 +559,7 @@ const app = createApp({
   phoneNav: config.PHONE_NAV,
   // MUT-2525 (ADR-767): approval notices, dark unless APPROVAL_NOTICES.
   approvalNotices: config.APPROVAL_NOTICES,
-  clientAnswers: config.CLIENT_ANSWERS,
+  clientAnswers: config.CLIENT_ANSWERS ? config.CLIENT_ANSWERS_OFFICES : [],
   // MUT-2006 (epic MUT-2005): dark unless CUSTOMER_REMINDERS.
   customerReminders: config.CUSTOMER_REMINDERS,
   // MUT-2012: dark unless BUSINESS_PAPERS.

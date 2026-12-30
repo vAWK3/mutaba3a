@@ -10,6 +10,7 @@ export const MAKHZAN_KEY = 'mtb3a.not-a-real-key-for-tests';
 export const HOOK_SECRET = 'not-a-real-webhook-secret-for-tests';
 export const LINK = 'https://makhzan.example.test/r#SECRET-LINK-PART';
 export const CODE = '482913';
+export const MASKED = 'q•••@example.test';
 export const NEXT_MONTH = '2026-12-01';
 export const PDF = new TextEncoder().encode('%PDF-1.4 a made-up document');
 
@@ -35,6 +36,20 @@ export class FakeMakhzan {
   before: ((path: string) => void | Promise<void>) | null = null;
   /** The answer is lost on its way back, once. */
   loseNextAnswer = false;
+  /** A page of what is handed in does not open. */
+  unreadable = false;
+  /** The next answer of the client's is refused this way, before anything else. */
+  refuseAnswer: [status: number, code: string, extra?: Loose] | null = null;
+  /** How often the client's own page was opened: each has an address of its own (MAKH-99). */
+  openings = 0;
+  /** MAKH-99: whether a person confirms before their first answer at an office. `forbidden`: this app has no right to answers. */
+  confirm: 'off' | 'first' | 'cannot' | 'forbidden' = 'off';
+  /** Who confirmed, by office and person. */
+  readonly confirmed = new Set<string>();
+  /** Codes that went out. */
+  mailed = 0;
+  /** The next call to a confirmation route is refused this way. */
+  refuseConfirming: [status: number, code: string, extra?: Loose] | null = null;
 
   readonly client = createMakhzanClient({ baseUrl: MAKHZAN_URL, serviceKey: MAKHZAN_KEY, timeoutMs: 50, fileTimeoutMs: 50, fetch: (input, init) => this.fetch(String(input), init) });
 
@@ -42,7 +57,10 @@ export class FakeMakhzan {
     const { origin, pathname } = new URL(url);
     if (origin !== MAKHZAN_URL) throw new Error(`called ${origin}`);
     const headers = new Headers(init.headers);
-    const body = init.body ? JSON.parse(init.body as string) : null;
+    // MAKH-87: pages come as multipart, and the key goes with who sent them and what is in them.
+    const form = init.body instanceof FormData ? init.body : null;
+    const pages = form ? await Promise.all((form.getAll('files') as File[]).map(async (f) => new Uint8Array(await f.arrayBuffer()))) : [];
+    const body = form ? { by: JSON.parse(form.get('by') as string), pages } : init.body ? JSON.parse(init.body as string) : null;
     this.calls.push({ method: init.method ?? 'GET', path: pathname, body, key: headers.get('idempotency-key') });
     await this.before?.(pathname);
     if (this.down === 'unreachable') throw new TypeError('fetch failed');
@@ -51,11 +69,12 @@ export class FakeMakhzan {
     if (headers.get('x-service-key') !== MAKHZAN_KEY) return no(401, 'UNAUTHENTICATED');
     const key = headers.get('idempotency-key');
     const seen = key ? this.#replies.get(key) : undefined;
-    const asked = `${pathname}\n${init.body as string}`;
+    const asked = `${pathname}\n${form ? JSON.stringify([body.by.id, ...pages.map(sha256)]) : (init.body as string)}`;
     if (seen) return seen.body === asked ? new Response(seen.reply, { status: seen.status }) : no(409, 'IDEMPOTENCY_CONFLICT');
     const res = this.#answer(init.method ?? 'GET', pathname.split('/').slice(3), body);
-    // Refused for the month: nothing was made, and the same key works once there is room.
-    if (key && !(res.status === 409 && (await res.clone().text()).includes('MONTHLY_LIMIT'))) this.#replies.set(key, { body: asked, status: res.status, reply: await res.clone().text() });
+    // Refused for the month: nothing was made, and the same key works once there is room. Nor is a refused answer of the client's kept.
+    const refusedAnswer = !res.ok && /\/(submission|decline)$/.test(pathname);
+    if (key && !refusedAnswer && !(res.status === 409 && (await res.clone().text()).includes('MONTHLY_LIMIT'))) this.#replies.set(key, { body: asked, status: res.status, reply: await res.clone().text() });
     if (this.loseNextAnswer) {
       this.loseNextAnswer = false;
       throw new TypeError('socket hang up');
@@ -85,7 +104,7 @@ export class FakeMakhzan {
     const { view } = held;
     const open = view.status === 'PENDING' || view.status === 'IN_PROGRESS';
     if (!action) return yes(view);
-    if (action === 'link') return open ? yes({ url: LINK, expiresAt: '2027-01-24T10:00:00.000Z', ...(view.recipient.email ? {} : { code: CODE }) }) : no(409, 'REQUEST_CLOSED');
+    if (action === 'link') return open ? yes({ url: body.side === 'RECIPIENT' ? `${LINK}.opening-${++this.openings}` : LINK, expiresAt: '2027-01-24T10:00:00.000Z', ...(view.recipient.email ? {} : { code: CODE }) }) : no(409, 'REQUEST_CLOSED');
     if (action === 'cancel') {
       if (!open) return no(409, 'REQUEST_CLOSED');
       return yes(this.change(id!, { status: 'CANCELLED' }));
@@ -95,6 +114,38 @@ export class FakeMakhzan {
       if (view.remindedAt) return no(409, 'REMINDED', { retryAfterSeconds: 3600 });
       return yes(this.change(id!, { remindedAt: '2026-11-06T10:00:00.000Z' }));
     }
+    if (action === 'confirmation') {
+      if (this.confirm === 'forbidden') return no(403, 'FORBIDDEN');
+      if (this.refuseConfirming) {
+        const [status, code, extra] = this.refuseConfirming;
+        this.refuseConfirming = null;
+        return no(status, code, extra);
+      }
+      if (!open) return no(409, 'REQUEST_CLOSED');
+      if (this.confirm === 'cannot') return no(403, 'CANNOT_CONFIRM', { ways: [] });
+      const who = `${orgId}\n${body.by.id}`;
+      if (this.confirmed.has(who)) return yes({ confirmed: true });
+      if (itemId === 'code') {
+        this.mailed += 1;
+        return yes({ confirmed: false, email: MASKED, minutes: 10 });
+      }
+      if (!this.mailed) return no(403, 'CODE_EXPIRED');
+      if (body.code !== CODE) return no(403, 'CODE_WRONG', { triesLeft: 4 });
+      this.confirmed.add(who);
+      return yes({ confirmed: true });
+    }
+    if (this.refuseAnswer && (action === 'decline' || itemAction === 'submission')) {
+      const [status, code, extra] = this.refuseAnswer;
+      this.refuseAnswer = null;
+      return no(status, code, extra);
+    }
+    if (action === 'decline') {
+      if (!open) return no(409, 'REQUEST_CLOSED');
+      if (view.items.some((i: Loose) => i.kind === 'SIGN')) return no(409, 'NOT_AN_UPLOAD');
+      const refused = this.#unconfirmed(orgId!, body.by.id);
+      if (refused) return refused;
+      return yes(this.change(id!, { status: 'DECLINED', declineReason: body.reason, declineNote: body.note ?? null }));
+    }
     const item = view.items.find((i: Loose) => i.id === itemId);
     if (!item) return no(404, 'NOT_FOUND');
     if (itemAction === 'file') {
@@ -102,9 +153,26 @@ export class FakeMakhzan {
       if (!file || (item.status !== 'SUBMITTED' && item.status !== 'SIGNED')) return no(404, 'NOT_FOUND');
       return new Response(file.bytes.slice().buffer as ArrayBuffer, { headers: { 'content-type': file.type, 'makhzan-submission': String(file.submission) } });
     }
+    if (itemAction === 'submission') {
+      if (item.kind !== 'UPLOAD') return no(409, 'NOT_AN_UPLOAD');
+      if (!open) return no(409, 'REQUEST_CLOSED');
+      if (item.status === 'SUBMITTED' || item.checking) return no(409, 'ALREADY_SENT');
+      const refused = this.#unconfirmed(orgId!, body.by.id);
+      if (refused) return refused;
+      if (this.unreadable) return no(422, 'UNREADABLE');
+      // Taken and being scanned: no version, as no event goes out yet. `upload` is the scan's yes.
+      Object.assign(item, { checking: true, status: 'PENDING', rejectReason: null, problem: null });
+      return yes(view);
+    }
     if (item.status !== 'SUBMITTED' || item.submission !== body.submission) return no(409, 'DOCUMENT_CHANGED');
     Object.assign(item, { status: 'REJECTED', rejectReason: body.reason });
     return yes(this.change(id!, { status: 'IN_PROGRESS' }));
+  }
+
+  #unconfirmed(orgId: string, person: string): Response | null {
+    if (this.confirm === 'forbidden') return no(403, 'FORBIDDEN');
+    if (this.confirm === 'off' || this.confirmed.has(`${orgId}\n${person}`)) return null;
+    return this.confirm === 'cannot' ? no(403, 'CANNOT_CONFIRM', { ways: [] }) : no(403, 'CONFIRM_FIRST', { ways: ['code'], email: MASKED });
   }
 
   #create(orgId: string, body: Loose): Response {
@@ -135,6 +203,7 @@ export class FakeMakhzan {
   upload(id: string, index = 0, bytes: Uint8Array = PDF, type = 'application/pdf'): Loose {
     const { view, files } = this.requests.get(id)!;
     const item = view.items[index];
+    delete item.checking;
     Object.assign(item, { status: 'SUBMITTED', submission: item.submission + 1, receivedAt: '2026-11-06T09:30:00.000Z', pages: 1 });
     files.set(item.id, { bytes, type, submission: item.submission });
     return this.change(id, { status: view.items.every((i: Loose) => i.status === 'SUBMITTED') ? 'COMPLETED' : 'IN_PROGRESS' });

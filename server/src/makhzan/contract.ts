@@ -51,6 +51,8 @@ const ItemSchema = z.object({
   rejectReason: z.string().max(1000).nullish(),
   problem: z.string().max(40).nullish(),
   receivedAt: when,
+  /** MAKH-87: sent, and being scanned: not the office's yet. An older Makhzan never says it. */
+  checking: z.boolean().nullish(),
 });
 export const MakhzanRequestSchema = z.object({
   id: z.string().uuid(),
@@ -65,11 +67,28 @@ export const MakhzanRequestSchema = z.object({
   mailWaiting: z.boolean().nullish(),
   declineReason: z.string().max(40).nullish(),
   declineNote: z.string().max(4000).nullish(),
-  /** MUT-2687: read for the signer's name only; an odd one never makes the request unreadable. */
-  recipient: z.object({ name: z.string().max(200) }).nullish().catch(null),
+  /** MUT-2687: read for the signer only; an odd one never makes the request unreadable. The email is never kept (MUT-1851: records.ts `signerMark`). */
+  recipient: z.object({ name: z.string().max(200), email: z.string().max(254).nullish().catch(null) }).nullish().catch(null),
   items: z.array(ItemSchema).max(50),
 });
 export type MakhzanRequest = z.infer<typeof MakhzanRequestSchema>;
+
+/** MAKH-87: why a client won't send what was asked for. */
+export const DECLINE_REASONS = ['NOT_AVAILABLE', 'NOT_FOR_ME', 'NOT_AGREED', 'OTHER'] as const;
+export type DeclineReason = (typeof DECLINE_REASONS)[number];
+export const MAX_DECLINE_NOTE = 500;
+/** What it takes for one document: PDF or JPEG, by content. */
+export const MAX_DOCUMENT_FILES = 20;
+export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+
+/** MAKH-99: a code went out to the masked address, or none was needed. Anything unmasked is dropped. */
+export const MASKED_EMAIL = /^[^@\s]{0,64}•[^@\s]{0,64}@[^@\s]{1,255}$/;
+export const MakhzanCodeSentSchema = z.union([
+  z.object({ confirmed: z.literal(true) }).transform(() => ({ confirmed: true as const, email: null, minutes: null })),
+  z.object({ confirmed: z.literal(false), email: z.string().regex(MASKED_EMAIL).nullish().catch(null), minutes: z.number().int().positive().nullish().catch(null) }).transform((v) => ({ confirmed: false as const, email: v.email ?? null, minutes: v.minutes ?? null })),
+]);
+export type MakhzanCodeSent = z.infer<typeof MakhzanCodeSentSchema>;
+export const MakhzanConfirmedSchema = z.object({ confirmed: z.literal(true) });
 
 export const MakhzanLinkSchema = z.object({ url: z.string().url().max(2000), expiresAt: z.string().datetime({ offset: true }), code: z.string().regex(/^\d{6}$/).optional() });
 export type MakhzanLink = z.infer<typeof MakhzanLinkSchema>;

@@ -4920,7 +4920,7 @@ export class PrismaLedgerStore implements LedgerStore {
 
   /** MUT-131: same contract as `idempotency`, keyed by user instead of organization. */
   readonly userIdempotency: UserIdempotencyRepository = {
-    claim: async ({ userId, key, operation, fingerprint, at }): Promise<UserIdempotencyClaim> => {
+    claim: async ({ userId, key, operation, fingerprint, at, staleBefore }): Promise<UserIdempotencyClaim> => {
       try {
         await this.prisma.userIdempotencyKey.create({
           data: { userId, key, operation, fingerprint, status: 'PENDING', createdAt: at },
@@ -4947,6 +4947,11 @@ export class PrismaLedgerStore implements LedgerStore {
             completedAt: existing.completedAt,
           },
         };
+      }
+      if (outcome === 'in_progress' && staleBefore && existing.createdAt < staleBefore) {
+        // Two at once: the one that still finds the old time has it.
+        const taken = await this.prisma.userIdempotencyKey.updateMany({ where: { userId, key, status: 'PENDING', createdAt: existing.createdAt }, data: { createdAt: at } });
+        return { kind: taken.count === 1 ? 'new' : 'in_progress' };
       }
       return { kind: outcome }; // 'new' is unreachable: `existing` is non-null here, and resolveClaim only returns 'new' when it isn't
     },

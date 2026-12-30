@@ -5919,7 +5919,7 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** MUT-131: same state machine as `idempotency`, keyed by user instead of organization. */
   readonly userIdempotency: UserIdempotencyRepository = {
-    claim: async ({ userId, key, operation, fingerprint, at }): Promise<UserIdempotencyClaim> => {
+    claim: async ({ userId, key, operation, fingerprint, at, staleBefore }): Promise<UserIdempotencyClaim> => {
       const id = `${userId}:${key}`;
       const existing = this.userIdem.get(id);
       const outcome = resolveClaim(existing, operation, fingerprint);
@@ -5928,6 +5928,10 @@ export class MemoryLedgerStore implements LedgerStore {
         return { kind: 'new' };
       }
       if (outcome === 'replay') return { kind: 'replay', record: { ...existing! } };
+      if (outcome === 'in_progress' && staleBefore && existing!.createdAt < staleBefore) {
+        existing!.createdAt = at;
+        return { kind: 'new' };
+      }
       return { kind: outcome };
     },
     complete: async ({ userId, key, responseStatus, responseBody, at }) => {

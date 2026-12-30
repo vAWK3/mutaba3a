@@ -23,7 +23,7 @@ async function world(over: Partial<AppDependencies> = {}) {
   const lines: string[] = [];
   const events: Array<[string, Loose]> = [];
   const logger = pino({ level: 'trace' }, { write: (line: string) => void lines.push(line) });
-  const h = issuingHarness({ store, businessHome: true, accountantWrite: true, clientAnswers: true, makhzan: { client: makhzan.client, webhookSecret: HOOK_SECRET }, push: createPushService({ store, sender: new FakePushSender(), logger }), serverEvents: { emit: (name, properties) => void events.push([name, properties]) }, logger, ...over });
+  const h = issuingHarness({ store, businessHome: true, accountantWrite: true, clientAnswers: 'all', makhzan: { client: makhzan.client, webhookSecret: HOOK_SECRET }, push: createPushService({ store, sender: new FakePushSender(), logger }), serverEvents: { emit: (name, properties) => void events.push([name, properties]) }, logger, ...over });
   h.setNow(NOW);
   const w = { h, store, makhzan, lines, events, office: await officeOf(h, store, 'Hadi Office') };
   return w;
@@ -185,8 +185,8 @@ describe('looking before sending (MUT-2689)', () => {
     const c = await client(w, 'Locked');
     await w.h.app.request('/v1/push-devices', json({ platform: 'ios', token: 'app' }, c.owner.auth));
     await w.store.billing.setTrialStart(c.owner.userId, new Date(NOW.getTime() - 60 * DAY));
-    const teller = createClientTeller({ store: w.store, eventPush: { send: async () => ({ status: 'sent' }) }, logger: pino({ level: 'silent' }), now: w.h.now, billingGate: true });
-    expect(await teller.reaches(c.profileId)).toBe(false);
+    const teller = createClientTeller({ store: w.store, eventPush: { send: async () => ({ status: 'sent' }) }, logger: pino({ level: 'silent' }), now: w.h.now, billingGate: true, offices: 'all' });
+    expect(await teller.reaches(c.profileId, w.office.officeId)).toBe(false);
   });
 });
 

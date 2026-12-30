@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { normalizeEmail } from '../auth/users.js';
 import { DELETED_PROBLEM } from '../makhzan/contract.js';
 import type { AttachmentRecord, BusinessPaperRecord } from '../repositories/ports.js';
 
@@ -25,6 +27,8 @@ export interface RequestItem {
   rejectReason: string | null;
   problem: string | null;
   receivedAt: string | null;
+  /** MUT-1851: sent by the client and still being scanned. Absent when not. */
+  checking?: true;
 }
 /** Makhzan has this document and it can be fetched. */
 export const isHeld = (item: Pick<RequestItem, 'status'>): boolean => item.status === 'SUBMITTED' || item.status === 'SIGNED';
@@ -44,12 +48,18 @@ export interface RequestSnapshot {
   declineNote: string | null;
   /** MUT-2687: who signs, by name; only on a request with a document to sign, null on every other. Never the email. */
   signerName: string | null;
+  /** MUT-1851: `signerMarkOf` the signer's address, to know them when they are signed in. Never leaves the server. */
+  signerMark: string | null;
   /** MUT-2687: what the client was last told of, and when. Ours: a reading carries null and never clears it. */
   told: { what: ClientNews; at: string } | null;
   /** MUT-2687: the last reminder in MTB3A, beside or instead of Makhzan's email. Ours, as `told`. */
   appRemindedAt: string | null;
 }
-export const EMPTY_SNAPSHOT: RequestSnapshot = { items: [], sentAt: null, remindedAt: null, linkExpiresAt: null, mailWaiting: false, declineReason: null, declineNote: null, signerName: null, told: null, appRemindedAt: null };
+export const EMPTY_SNAPSHOT: RequestSnapshot = { items: [], sentAt: null, remindedAt: null, linkExpiresAt: null, mailWaiting: false, declineReason: null, declineNote: null, signerName: null, signerMark: null, told: null, appRemindedAt: null };
+
+/** One-way, and different for each request: it says whether a given address is the signer's, and never which one is. */
+export const signerMarkOf = (makhzanId: string, email: string): string => createHash('sha256').update(`${makhzanId}\n${normalizeEmail(email)}`).digest('hex');
+export const isSigner = (row: Pick<DocumentRequestRecord, 'makhzanId' | 'snapshot'>, email: string): boolean => row.makhzanId !== null && row.snapshot.signerMark === signerMarkOf(row.makhzanId, email);
 
 /** MUT-2687: what a client hears about in MTB3A. */
 export type ClientNews = 'ASKED' | 'SENT_BACK' | 'REMINDED';

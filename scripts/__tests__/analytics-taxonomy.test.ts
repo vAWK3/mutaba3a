@@ -605,6 +605,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.305.0': '240c5226adf9cd06b83db43f11eb64486aeb57d8a714ea54608ac960cb69fb41',
   // MUT-2706 (barmajiyat_bill_opened) and MUT-2634 (pack_added, pack_removed), merged with MUT-2420.
   '2.307.0': 'ebbd559a4b12f6277bdf92d0f86746b54424bb0ee031c3e03edf1ec566968103',
+  // MUT-1851 (epic MUT-1840): doc_request_document_sent {source, pages} and doc_request_declined {reason}; the phone sends them, the portal follows in MUT-2690.
+  '2.308.0': 'cc98c8222b83eedfba3a57530d5fc1ab53b5eeba0c38b6ffe8f8c6a548833a45',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -792,6 +794,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(emitters).toEqual({
       // MUT-2687: a client opened an accountant's document request.
       doc_request_opened: ['portal', 'ios', 'android'],
+      doc_request_document_sent: ['portal', 'ios', 'android'],
+      doc_request_declined: ['portal', 'ios', 'android'],
       // MUT-2386: the "Show without document" switch.
       undocumented_shown_changed: ['portal', 'ios', 'android'],
       $pageview: ['landing'],

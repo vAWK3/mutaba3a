@@ -14014,7 +14014,23 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 8. **The signer's name is kept and shown to the owners**, only on a request with a document to sign, and never the email: Makhzan's code goes to that person alone, so a co-owner must see whose it is. This narrows ADR-774 d3. Basel's answer of 2026-12-27 (inbox `mut-2687-1227101228`, relayed by the epic board).
 9. **`CLIENT_ANSWERS` holds all of it** (the routes, push, bell, Home, Waiting for you), off until the phone build that opens a request is out.
 
-**Consequences.** Sending a file and declining from MTB3A need Makhzan's door for the client's app (MAKH-87).
+10. **Added by MUT-1851 (2026-12-29): the owners send a document and decline here**, through Makhzan's door for a client signed in to the calling app (MAKH-87, its ADR 0006).
+    - The pages go to Makhzan in the same call and are not kept; our copy comes by the webhook, as for one sent through the link. A 200 means taken, not received: the document says `checking` until it is scanned.
+    - The Idempotency-Key goes with each page's sha256, because multipart differs on every try. Makhzan gets a key made from it and this person, so a retry after a lost answer finds the first sending. What we hold never refuses a sending by itself: it may be behind, and it can't tell a retry from a second one.
+    - Whoever sends first wins: `409 ALREADY_SENT` to the other.
+    - A request whose every document is being checked waits for nobody, so it leaves Home, Waiting for you and the bell; it returns if the scan refuses one.
+    - Declining ends the whole request, and never one with a document to sign.
+    - A read-only profile sees the request and may do neither (402, as any write; Basel, 2026-12-29). Its owner answers through Makhzan's link, which is on the asking office's plan and doesn't ask about the client's. The link to sign (d3) stays open: it is that link.
+11. **Added by MUT-1851 (2026-12-29): `CLIENT_ANSWERS` is for named offices.** `CLIENT_ANSWERS_OFFICES` (Terraform `client_answers_offices`) holds their organization ids, or `all`. Nobody named is nobody, also with the switch on; Terraform refuses that pair.
+    - Any other office's request is as with the switch off: 404 on every route, no push, bell, Home or Waiting row, and a reminder needs an email. A client of two offices sees the named one's.
+    - A setting and not a grant: `feature-grants.ts` grants to people, and this belongs to an office. The entitlement keys are Makhzan's sold catalog, which other apps read.
+    - The rule is in `document-requests/client-side.ts` (every read) and `client-news.ts` (every push and reminder), nowhere else.
+12. **Added by MUT-1851 (2026-12-29): the client's own link to sign is asked for with `side: RECIPIENT`** (Makhzan 0.25.0), or Makhzan's record would say that the office saw it.
+13. **Added by MUT-1851 (2026-12-30): a person's first answer to an office is confirmed with an emailed code**, which is Makhzan's rule and Makhzan's code (MAKH-99, its `docs/build/makh-99-confirm-contract.md`).
+   - MTB3A only carries it: `…/confirmation/code` and `…/confirmation`. Who confirms is the signed-in person; nobody can name an address; the code is in no log, trail or event.
+   - `CONFIRM_FIRST` and `CANNOT_CONFIRM` release our Idempotency-Key, so the same pages go through under it afterwards. Makhzan's `FORBIDDEN` and `BUSINESS_STOPPED` are 503 here for the same reason.
+   - The code goes to the address the office gave, so a co-owner who can't read that mailbox can't confirm. No address: only the office's link.
+   - Open: a passkey as a second way (`ways` may grow), and `POST /confirmations/end` when an owner leaves; neither is called yet.
 
 ## ADR-802: An office's saved document lists, and one ask sent to many clients (MUT-2689, epic MUT-1840; extends ADR-774, ADR-742), 2026-12-27
 
@@ -14031,6 +14047,13 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 8. **Each client is asked in the name of whoever sent the batch, or retried that client**, and only while that person still works the client and may write there.
 9. **The office is the one the person works in.** Its lists are seen by all who work there; a batch shows a colleague only the clients on their own desk. Who sent it also sees who was left when a client's access ended, by id alone.
 10. **Who keeps the lists** (MUT-2700, 2026-12-28): an owner of the office, or a member who may write to at least one client on their desk. Read or write is set per client, so a member has no write access of their own in the office. The lists and the check need `docs.requests`; batches already sent stay readable without it.
+14. **Added by MUT-1851 (2026-12-30, after its review):**
+   - `signerIsYou` says whether the signed-in person is the signer; only they are offered the link to sign. The address is compared here and is not kept or sent: the row holds a one-way mark of it, different for each request (`signerMark`). This adds to d8.
+   - A send whose API died frees its Idempotency-Key after 5 minutes (`staleBefore` in `userIdempotency.claim`), for `own_document_requests.send` alone. No send runs that long (Makhzan has 60 seconds), and Makhzan answers the same key with the first sending. Every other operation's claim is held as before.
+   - `GET …/{requestId}?latest=true` reads Makhzan now, however lately it was read: the phone asks it after a lost answer, before it says Not sent.
+   - A document's `submission` tells the phone that a sending it was unsure of arrived and came back, so it never repeats the old key: Makhzan would answer the old sending. A new choice of pages always has a new key. Makhzan's `IDEMPOTENCY_IN_FLIGHT` is our `OPERATION_IN_PROGRESS`. No refusal of Makhzan's is kept under our key: it is free again, and the next try is answered as things are then.
+   - `/v1/me` names `document_requests` for an owner of a profile that an answered office works on, so other phones ask for no list.
+   - The portal's bell, dot and Waiting for you leave requests out until MUT-2690 gives them a page.
 
 **Consequences.** Up to 200 clients at a second or so each take a few minutes over the minute's runs. Makhzan's 300 emails a day per business still holds: what is over waits there (`emailWaiting`).
 

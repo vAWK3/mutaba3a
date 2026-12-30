@@ -1,5 +1,5 @@
 {
-  "version": "2.307.0",
+  "version": "2.308.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1096,6 +1096,21 @@
       "description": "MUT-2687 (epic MUT-1840, contract 2.301.0): an owner opened a document request an accountant's office sent them. Never the office, a document's name, the link or an id.",
       "properties": {
         "from": { "type": "enum", "values": ["push", "bell", "home", "waiting", "list"], "description": "Where it was opened from." }
+      }
+    },
+    "doc_request_document_sent": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1851 (epic MUT-1840, contract 2.308.0): an owner sent a document an accountant's office asked for, once the server took it; one sent offline counts when it goes. Never the office, a document's name or type, or an id.",
+      "properties": {
+        "source": { "type": "enum", "values": ["camera", "file", "share"], "description": "camera = the scanner; file = chosen from the device; share = from another app's share sheet." },
+        "pages": { "type": "integer", "description": "How many files were sent for the document, 1 to 20." }
+      }
+    },
+    "doc_request_declined": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1851 (epic MUT-1840, contract 2.308.0): an owner declined an accountant's document request, once the server took it. Never the note, the office or an id.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["not_available", "not_for_me", "not_agreed", "other"], "description": "The reason chosen." }
       }
     },
     "waiting_item_opened": {

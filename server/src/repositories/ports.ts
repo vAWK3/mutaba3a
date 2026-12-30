@@ -1178,7 +1178,11 @@ export type UserIdempotencyClaim =
   | { kind: 'mismatch' };
 
 export interface UserIdempotencyRepository {
-  claim(input: { userId: string; key: string; operation: string; fingerprint: string; at: Date }): Promise<UserIdempotencyClaim>;
+  /**
+   * `staleBefore` (MUT-1851): a claim of the same request made before it and never answered is this caller's now ('new', once).
+   * Only for an operation that is safe to run twice and can't still be running by then. Left out, a claim is held for ever.
+   */
+  claim(input: { userId: string; key: string; operation: string; fingerprint: string; at: Date; staleBefore?: Date }): Promise<UserIdempotencyClaim>;
   get(userId: string, key: string): Promise<UserIdempotencyRecord | null>;
   complete(input: { userId: string; key: string; responseStatus: number; responseBody: unknown; at: Date }): Promise<void>;
   /** Releases the key so a retry can run the operation again (used after a 5xx). */

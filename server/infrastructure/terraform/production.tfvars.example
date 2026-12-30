@@ -98,6 +98,7 @@ live_label          = false
 # customer_reminders = false          # MUT-2006 (epic MUT-2005): `customer_reminders` in /v1/me and its routes; off until the UI tickets ship
 # saved_items = false          # MUT-2007 (epic MUT-2005): `saved_items` in /v1/me and its routes; off until the UI tickets ship
 # client_answers = false       # MUT-2687 (epic MUT-1840, ADR-801): clients hear of document requests in MTB3A; on only with the phone build that opens them
+# client_answers_offices = []  # MUT-1851: the offices client_answers is for, by organization id; ["all"] = every office
 # approval_notices = false     # MUT-2525 (ADR-767): approval notices; on once the texts are approved
 # phone_nav = false            # MUT-2510 (epic MUT-2509, ADR-759): the phone's new navigation; on only with the phone build that has the whole epic
 # portal_nav = false           # MUT-2540 (epic MUT-2445): the portal's sidebar for everyone; off = people with the `portal_nav` grant

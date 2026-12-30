@@ -712,6 +712,15 @@ const envSchema = z.object({
    * routes, push, bell, Home and Waiting for you. Off until the phone build that opens them is out.
    */
   CLIENT_ANSWERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1851: whose clients CLIENT_ANSWERS is for: accountants' offices by organization id, separated by commas, or `all`.
+   * Unset or empty = nobody, also with CLIENT_ANSWERS on.
+   */
+  CLIENT_ANSWERS_OFFICES: z
+    .string()
+    .default('')
+    .transform((v) => (v.trim() === 'all' ? ('all' as const) : v.split(',').map((id) => id.trim().toLowerCase()).filter(Boolean)))
+    .pipe(z.union([z.literal('all'), z.array(z.string().uuid('an office’s organization id, or `all` alone'))])),
   SAVED_ITEMS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2006 (epic MUT-2005): customer reminders: a draft with the overdue items and the statement link, and a record of the send. Off (the default): `customer_reminders` is absent from /v1/me and its routes answer 404. */
   CUSTOMER_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
