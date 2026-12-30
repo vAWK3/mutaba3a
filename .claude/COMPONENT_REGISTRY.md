@@ -1,3 +1,8 @@
+## Billing tax layers (MUT-2740, ADR-809)
+- `server/src/billing/jurisdictions/index.ts`: `billingTaxes(codes)` (`live(country)`, `list()`, `known(country)`), `NO_BILLING_TAXES`, `BILLING_TAX_LAYERS`, `parseBillingTaxJurisdictions`, `isRateOf`. A country is `<cc>/index.ts`. For our own prices only; a customer's invoice VAT is `server/src/jurisdictions/`.
+- `server/src/scripts/billing-tax-check.ts`: `taxCheck(layer, facts)`, the read-only list before a switch.
+- `src/hosted/data/billingPlans.ts` `vatRateOf(billing, country)`: the tax added for that country, or null. Ask it, never `country === 'IL'`.
+
 ## BillingAddressFields, BillingAddressDrawer, BillingAddressNotice, BillingAddresses, OwnTaxFields, CoreTerms (MUT-2420, ADR-785)
 - `src/hosted/components/`: `BillingAddressFields` (country first, what it brings, the address; New profile, signup and the drawer), `BillingAddressDrawer` (`?billingAddress=<id>`), `BillingAddressNotice` (Home), `BillingAddressRow` / `BillingAddresses` (Billing, Business details), `OwnTaxFields` (No tax / Add tax, name, rate, prices include it).
 - `src/hosted/i18n/CoreTerms.tsx`: the words of a business outside Israel (`i18n/core/{en,ar,he}.json`) over the usual ones. Add a word there, never a country check in a component.
@@ -2765,10 +2770,10 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | Module | Exports | Used by |
 |---|---|---|
 | `server/src/billing/plans.ts` | `listLookupKey`, `ALL_PLAN_LOOKUP_KEYS`, `planOfLookupKey` | catalogs, mirror, the catalog script |
-| `server/src/billing/checkout.ts` | `planCatalogsFrom`, `PlanCatalogs`, `BillingAddress`, `addressRefusalOf`, `soloTrialOpen`, `SELLER`, `ISRAEL_VAT`, `israelVatPercent`, `SOLO_TRIAL_DAYS`; `planCheckout` takes `plan`, `address`, `soloTrial`, `israelVatRateId` | `routes/billing.ts`, the provider |
+| `server/src/billing/checkout.ts` | `planCatalogsFrom`, `PlanCatalogs`, `BillingAddress`, `addressRefusalOf`, `soloTrialOpen`, `SELLER`, `SOLO_TRIAL_DAYS`; `planCheckout` takes `plan`, `address`, `soloTrial`, `tax` (MUT-2740) | `routes/billing.ts`, the provider |
 | `server/src/billing/provider.ts` | `BillingProvider`, `ProviderId`, `Seller`, `ProviderCheckout` | `routes/billing.ts` |
 | `server/src/billing/stripe/provider.ts` | `stripeProvider(checkoutGateway)` | `routes/billing.ts` |
-| `server/src/billing/stripe/checkout-gateway.ts` | `setCustomerAddress`, `customerAddress`, `israelVatRateId(percent)`; `expireOpenCheckouts(customer, 'profile')` | the Stripe adapter |
+| `server/src/billing/stripe/checkout-gateway.ts` | `setCustomerAddress`, `customerAddress`, `taxRateId(layer)`; `expireOpenCheckouts(customer, 'profile')` | the Stripe adapter |
 | `server/src/scripts/stripe-plans.ts` | `PLAN_SPEC`, `planActions`, `describeAction` (`npm run billing:plans`) | operator, QA sandbox |
 | `src/hosted/data/billingPlans.ts` | `plansOnOffer`, `AddressDraft`, `draftOf`, `addressOf`, `savedAddressOf`, `monthlyPriceOf`, `usePlanPrice`, `useLimitsLine` | Billing drawer, Solo trial step |
 | `src/hosted/data/countries.ts` | `matchCountry`, `countrySuggestions`, `foldCountryText` | `BillingAddressFields` |

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Me } from '../../api/client';
-import { TRIAL_BANNER_LAST_DAYS, billingGateOf, billingRowOf, lapseNoticeOf, optimisticTrialPrompt, personStandingOf, trialBannerOf, trialWelcomeDue } from '../trialPrompt';
+import { TRIAL_BANNER_LAST_DAYS, billingGateOf, billingRowOf, lapseNoticeOf, optimisticTrialPrompt, personStandingOf, trialBannerOf } from '../trialPrompt';
 
 /**
- * MUT-418: when the first-run "Your free trial has started" step is due, and what the Home trial banner shows.
+ * MUT-418: what an existing free trial's Home banner shows.
  * Pure: both read /v1/me and a clock.
  */
 
@@ -24,42 +24,6 @@ function me({ billing = trial(14), prompt = EMPTY, status = 'ACTIVE', personal =
     ],
   } as unknown as Me;
 }
-
-describe('trialWelcomeDue', () => {
-  it('is due for a new trial nobody has answered', () => {
-    expect(trialWelcomeDue(me(), NOW)).toBe(true);
-  });
-
-  it('reads the person’s own trial, on their personal profile', () => {
-    expect(trialWelcomeDue(me({ personal: false }), NOW)).toBe(false);
-  });
-
-  it('is not due once answered, on any device', () => {
-    expect(trialWelcomeDue(me({ prompt: { welcomedAt: NOW.toISOString(), welcomeAnswer: 'skipped', bannerSnoozedUntil: null } }), NOW)).toBe(false);
-  });
-
-  it('is not due with a card on file (Stripe pays), a grant, or no trial at all', () => {
-    expect(trialWelcomeDue(me({ billing: { state: 'ACTIVE', source: 'STRIPE', tier: 'FREELANCER', until: inDays(14) } }), NOW)).toBe(false);
-    expect(trialWelcomeDue(me({ billing: { state: 'ACTIVE', source: 'OPERATOR', tier: 'FREELANCER', until: null } }), NOW)).toBe(false);
-    expect(trialWelcomeDue(me({ billing: { state: 'READ_ONLY', source: 'NONE', tier: null, until: null } }), NOW)).toBe(false);
-    expect(trialWelcomeDue(me({ billing: null }), NOW)).toBe(false);
-  });
-
-  it('is not due inside the trial’s last 48 hours: "You won’t be charged until" would be false (D3)', () => {
-    expect(trialWelcomeDue(me({ billing: trial(2) }), NOW)).toBe(true);
-    expect(trialWelcomeDue(me({ billing: trial(1.9) }), NOW)).toBe(false);
-  });
-
-  it('is never due for an account that is not active', () => {
-    expect(trialWelcomeDue(me({ status: 'PENDING_REVIEW' }), NOW)).toBe(false);
-  });
-
-  it('a server too old to report the prompt counts as nothing answered', () => {
-    const old = me();
-    delete (old.user as Partial<Me['user']>).trialPrompt;
-    expect(trialWelcomeDue(old, NOW)).toBe(true);
-  });
-});
 
 describe('trialBannerOf', () => {
   it('shows the whole days left and the trial end while the trial runs with no card', () => {

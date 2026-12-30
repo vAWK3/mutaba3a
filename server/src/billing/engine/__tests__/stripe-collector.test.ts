@@ -1,51 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { fakeStripe, type SeenRequest } from '../../stripe/__tests__/fake-http.js';
+import { WITH_ZZ, ZZ_TAX } from '../../jurisdictions/__tests__/fake-layer.js';
+import { billingTaxes, NO_BILLING_TAXES } from '../../jurisdictions/index.js';
 import { BillHeld, type Bill } from '../collector.js';
-import { createStripeCollector } from '../stripe-collector.js';
+import { declined, stripe } from './fake-invoices.js';
 
 const BILL: Bill = {
   id: 'pay_1', customer: 'cus_1', currency: 'ILS', since: new Date('2027-01-04T10:00:00Z'), taxMinor: 1062, totalMinor: 6962,
   billTo: { legalName: 'Olive Studio', email: 'pay@olive.example.test', taxNumber: '515151515', address: { country: 'IL', city: 'Haifa' } },
   lines: [{ orgId: 'o1', line: 'makhzan.plus', month: '2027-01', amountMinor: 5900, taxMinor: 1062 }],
 };
-type Reply = { status: number; body: unknown };
-const declined: Reply = { status: 402, body: { error: { type: 'card_error', code: 'card_declined', message: 'no' } } };
-
-/** Enough of Stripe to hold invoices. `on` answers a call instead, or runs it and then loses the answer (`lost`). */
-function stripe(o: { on?: (r: SeenRequest) => Reply | 'lost' | undefined; total?: number } = {}) {
-  const invoices = new Map<string, { id: string; status: string; total: number; amount_due: number; metadata: Record<string, string>; lines: { id: string; metadata: { n: string } }[] }>();
-  const real = (r: SeenRequest): Reply => {
-    const [, , kind, id = '', action] = r.path.split('/');
-    if (kind === 'customers') return { status: 200, body: { id: id || 'cus_new' } };
-    if (r.method === 'GET' && !id) return { status: 200, body: { object: 'list', data: [...invoices.values()], has_more: false } };
-    if (!id) {
-      const made = { id: `in_${invoices.size + 1}`, status: 'draft', total: 0, amount_due: 0, metadata: { barmajiyat_payment: r.form.get('metadata[barmajiyat_payment]')! }, lines: [] };
-      invoices.set(made.id, made);
-      return { status: 200, body: made };
-    }
-    const invoice = invoices.get(id)!;
-    if (action === 'lines') return { status: 200, body: { object: 'list', data: invoice.lines, has_more: false } };
-    if (action === 'add_lines') {
-      for (let i = 0; r.form.has(`lines[${i}][amount]`); i++) {
-        invoice.total += Number(r.form.get(`lines[${i}][amount]`)) + Number(r.form.get(`lines[${i}][tax_amounts][0][amount]`) ?? 0);
-        invoice.lines.push({ id: `il_${invoice.lines.length}`, metadata: { n: r.form.get(`lines[${i}][metadata][n]`)! } });
-      }
-      if (o.total !== undefined) invoice.total = o.total;
-      invoice.amount_due = invoice.total;
-    }
-    if (action === 'finalize') invoice.status = 'open';
-    if (action === 'pay') invoice.status = 'paid';
-    if (action === 'void') invoice.status = 'void';
-    return { status: 200, body: invoice };
-  };
-  const http = fakeStripe((r) => {
-    const own = o.on?.(r);
-    if (own === 'lost') { real(r); return { status: 500, body: { error: { type: 'api_error', message: 'lost' } } }; }
-    return own ?? real(r);
-  });
-  const collector = createStripeCollector({ secretKey: 'sk_test_x', timeoutMs: 1000, maxNetworkRetries: 0, nameOf: (l) => l, httpClient: http.httpClient });
-  return { ...http, invoices, collector, asked: (action: string) => http.seen.filter((r) => r.method === 'POST' && r.path.endsWith(action)) };
-}
 
 describe('taking money through Stripe', () => {
   it('asks for our amounts and our VAT, and pays the invoice once its total is ours', async () => {
@@ -110,6 +73,23 @@ describe('taking money through Stripe', () => {
     await s.collector.collect({ ...BILL, taxMinor: 1512, totalMinor: 9912, lines: [{ ...month, quantity: 1, minimumMinor: 2400, amountMinor: 2400, taxMinor: 432 }, { ...month, quantity: 10, amountMinor: 6000, taxMinor: 1080 }] });
     const lines = s.asked('/add_lines')[0]!.form;
     expect([0, 1].map((i) => lines.get(`lines[${i}][description]`))).toEqual(['mthool.employees · 2027-01 · 1 · minimum', 'mthool.employees · 2027-01 · 10']);
+  });
+  it('MUT-2740: a charge written with VAT is collected with it after the tax is switched off, at the total written', async () => {
+    const s = stripe({ taxes: NO_BILLING_TAXES });
+    expect(await s.collector.collect(BILL)).toMatchObject({ paid: true });
+    expect(s.asked('/add_lines')[0]!.form.get('lines[0][tax_amounts][0][amount]')).toBe('1062');
+    expect(s.invoices.get('in_1')).toMatchObject({ total: 6962 });
+  });
+  it('MUT-2740: a charge written without VAT is collected without it after the tax is switched on', async () => {
+    const s = stripe();
+    expect(await s.collector.collect({ ...BILL, taxMinor: 0, totalMinor: 5900, lines: [{ ...BILL.lines[0]!, taxMinor: 0 }] })).toMatchObject({ paid: true });
+    expect(s.asked('/add_lines')[0]!.form.has('lines[0][tax_amounts][0][amount]')).toBe(false);
+  });
+  it('MUT-2740: a second country’s tax goes on the invoice under its own name, percent and type', async () => {
+    const s = stripe({ taxes: billingTaxes(['ZZ'], WITH_ZZ) });
+    await s.collector.collect({ ...BILL, taxMinor: 443, totalMinor: 6343, billTo: { ...BILL.billTo, address: { country: ZZ_TAX.country } }, lines: [{ ...BILL.lines[0]!, taxMinor: 443 }] });
+    const form = s.asked('/add_lines')[0]!.form, row = 'lines[0][tax_amounts][0][tax_rate_data]';
+    expect(['display_name', 'percentage', 'country', 'tax_type'].map((k) => form.get(`${row}[${k}]`))).toEqual(['GST', '7.5', 'ZZ', 'gst']);
   });
   it('writes no VAT for a country that has none', async () => {
     const s = stripe();

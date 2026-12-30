@@ -227,7 +227,8 @@ import { renewalMailRoutes } from './routes/renewal-mail.js';
 import type { OfferEntry } from './billing/offer.js';
 import type { StripeGateway } from './billing/stripe/gateway.js';
 import type { CheckoutGateway } from './billing/stripe/checkout-gateway.js';
-import { BILLING_COUNTRIES, israelVatPercent, type BillingCountries } from './billing/checkout.js';
+import { BILLING_COUNTRIES, type BillingCountries } from './billing/checkout.js';
+import { NO_BILLING_TAXES, type BillingTaxes } from './billing/jurisdictions/index.js';
 import { createTaxFollowsAddress } from './billing/stripe/retax.js';
 import type { RunningBillingEngine } from './billing/engine/start.js';
 import { createStripeSync } from './billing/stripe/sync.js';
@@ -236,6 +237,7 @@ import { BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, billingPlanRoutes } from 
 import { billingPlanChangeRoutes } from './routes/billing-plan-change.js';
 import { BILLING_GIFT_ROUTES, billingGiftRoutes } from './routes/billing-gift.js';
 import { BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, billingStarterRoutes } from './routes/billing-starter.js';
+import { BILLING_BUSINESSES_ORGANIZATION_INDEPENDENT_ROUTES, billingBusinessesRoutes } from './routes/billing-businesses.js';
 import { PLANS_ORGANIZATION_INDEPENDENT_ROUTES, plansRoutes } from './routes/plans.js';
 import { adminUserRoutes } from './routes/admin-users.js';
 import { SecurityAlerts } from './security/attack-alerts.js';
@@ -467,6 +469,8 @@ export interface AppDependencies {
   stripe?: { webhookGateway: StripeGateway; reconcileGateway: StripeGateway; checkoutGateway?: CheckoutGateway; accountGateway?: AccountStripeGateway; planGateway?: PlanGateway } | null;
   /** MUT-362: the consumer-country rules. Defaults to the shipped billing-countries.json. */
   billingCountries?: BillingCountries;
+  /** MUT-2740 (ADR-809): the country taxes added to our own prices (BILLING_TAX_JURISDICTIONS). Absent = none. */
+  billingTaxes?: BillingTaxes;
   /** MUT-525 (D12, R6): the launch offers. Defaults to the shipped offers.json; QA names its own coupon. */
   offers?: readonly OfferEntry[];
   /** MUT-362: per-person budget for billing session requests. Defaults to BILLING_SESSION_POLICY. */
@@ -522,8 +526,6 @@ export interface AppDependencies {
   invoicingJurisdictions?: readonly string[];
   /** MUT-736: overrides whether a paid plan can be bought here (PLAN_LIMIT's `canUpgrade`). Absent = Checkout is configured. */
   planCheckout?: boolean;
-  /** MUT-731 (Basel Q7): SOLO_TRIAL_OFFER_SINCE; accounts created from it are offered the one-time Solo trial. Absent = off. */
-  soloTrialOfferSince?: Date | null;
   /** MUT-1013 (epic MUT-1006, RECEIPT_AI): AI receipt reading runs here. Absent = off. */
   receiptAi?: boolean;
   /**
@@ -1067,7 +1069,7 @@ export interface AppDependencies {
  * Session routes that act on the person, not on an organization (no X-Mutaba3a-Profile). authenticate() selects a
  * profile for every other session route; exported so a test can walk the profile-scoped ones (MUT-559's matrix).
  */
-export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...SEARCH_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...SAVINGS_GOAL_ENDPOINTS, ...REGULAR_ITEM_ENDPOINTS, ...BILLING_DETAILS_ENDPOINTS, ...YEAR_OUTLOOK_ENDPOINTS, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PILOT_ENDING_ROUTES, ...OPERATOR_ALLOCATION_ORPHANS_ROUTES, ...OPERATOR_SUPPORT_METRICS_ROUTES, ...OPERATOR_ACQUISITION_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_REQUEST_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_ALLOCATION_HOLD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, ...PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, ...FORM_101_EMPLOYER_ENDPOINTS, ...TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_RECORD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_OFFICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_FEE_ROUTES, ...DOCUMENT_REQUEST_ENDPOINTS, ...DOCUMENT_REQUEST_BATCH_ENDPOINTS, ...CLIENT_TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTING_EXPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_OWNER_ROUTES, ...GENERAL_LEDGER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_HOME_ORGANIZATION_INDEPENDENT_ROUTES, ...NOTIFICATION_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...MARKETING_ASK_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...BUSINESS_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...MOMENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_MOMENT_ROUTES, ...OPERATOR_PRODUCT_NEWS_ROUTES, ...OPERATOR_MAIL_ROUTES, ...SUPPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...THREAD_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_SUPPORT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES, ...REVIEW_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATION_ORGANIZATION_INDEPENDENT_ROUTES, ...TEAM_CONFIRM_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_DOCUMENT_SEARCH_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENTS_WAITING_ORGANIZATION_INDEPENDENT_ROUTES]);
+export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...SEARCH_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...SAVINGS_GOAL_ENDPOINTS, ...REGULAR_ITEM_ENDPOINTS, ...BILLING_DETAILS_ENDPOINTS, ...YEAR_OUTLOOK_ENDPOINTS, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_BUSINESSES_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PILOT_ENDING_ROUTES, ...OPERATOR_ALLOCATION_ORPHANS_ROUTES, ...OPERATOR_SUPPORT_METRICS_ROUTES, ...OPERATOR_ACQUISITION_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_REQUEST_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_ALLOCATION_HOLD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, ...PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, ...FORM_101_EMPLOYER_ENDPOINTS, ...TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_RECORD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_OFFICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_FEE_ROUTES, ...DOCUMENT_REQUEST_ENDPOINTS, ...DOCUMENT_REQUEST_BATCH_ENDPOINTS, ...CLIENT_TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTING_EXPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_OWNER_ROUTES, ...GENERAL_LEDGER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_HOME_ORGANIZATION_INDEPENDENT_ROUTES, ...NOTIFICATION_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...MARKETING_ASK_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...BUSINESS_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...MOMENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_MOMENT_ROUTES, ...OPERATOR_PRODUCT_NEWS_ROUTES, ...OPERATOR_MAIL_ROUTES, ...SUPPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...THREAD_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_SUPPORT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES, ...REVIEW_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATION_ORGANIZATION_INDEPENDENT_ROUTES, ...TEAM_CONFIRM_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_DOCUMENT_SEARCH_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENTS_WAITING_ORGANIZATION_INDEPENDENT_ROUTES]);
 
 /** MUT-434: requests per minute one agent grant may make on /mcp. */
 export const AGENT_REQUESTS_PER_MINUTE = 120;
@@ -1159,7 +1161,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.658.0-mut1851';
+export const API_VERSION = '1.660.0-mut1851';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1201,7 +1203,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-2575: what the bell and Waiting for you may say of filed months; null while PAYROLL_HOURS is off.
   const payrollHoursOn = Boolean(deps.payroll && deps.payrollHours);
   const payrollHoursDesk = payrollHoursOn ? createHoursDesk({ store: deps.store, officeOn: Boolean(deps.accountantOffice), scanning: scanOn }) : null;
-  const { app } = createApiShell({ now, payrollHoursDesk, agentReviews: agentReviewsOn, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, agentAccessForAll: deps.agentAccessForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), passkeyService: deps.passkeyService ?? null, serverEventSink: deps.serverEvents ?? loggedServerEvents(deps.logger), teamProfiles: deps.teamProfiles ?? null, maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), form101: Boolean(deps.payroll?.form101), form101SignInApp: Boolean(deps.payroll?.form101) && deps.payroll?.form101Signing?.kind === 'inApp', clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentInquiries: inquiriesOn, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, quotes: deps.quotes ?? false, writeOff: deps.writeOff ?? true, paymentLines: deps.paymentLines ?? false, documentLook: deps.documentLookV2 ?? false, pageLayout: Boolean(deps.pageLayout && deps.documentLookV2), accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, accountantRequests: accountantRequestsOn, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, taxDetailsRequired: deps.taxDetailsRequired ?? false, sectionTools: deps.sectionTools ?? false, businessTerms: deps.businessTerms ?? false, withholdingTax: deps.withholdingTax ?? false, customerFirstStrict: deps.customerFirstStrict ?? false, businessHome: deps.businessHome ?? false, statements: statementsOn, issueFirst: deps.issueFirst ?? false, documentFlow: deps.documentFlow ?? false, deliveryNotes: deps.deliveryNotes ?? false, linkedPapers: deps.linkedPapers ?? false, categorySetup: deps.categorySetup ?? false, savedItems: deps.savedItems ?? false, customerReminders: deps.customerReminders ?? false, quoteAccept: deps.quoteAccept ?? false, businessPapers: deps.businessPapers ?? false, repeatDocuments: deps.repeatDocuments ?? false, contactImport: deps.contactImport ?? false, listExport: deps.listExport ?? false, issuedIqr: deps.issuedIqr ?? false, howToPay: deps.howToPay ?? false, collections: deps.collections ?? false, oneProfile: deps.oneProfile ?? false, personalYou: deps.personalYou ?? false, savingsGoals: deps.savingsGoals ?? false, yourYear: deps.yourYear ?? false, moneyIn: deps.moneyIn ?? false, ownWithdrawals: deps.ownWithdrawals ?? false, generalLedger: deps.generalLedger !== undefined, partnerApps: deps.partnerApps ?? false, reviewDesk: deps.reviewDesk ?? false, oneBusinessIdentity: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), accountantPlan, partnerProgram: partnerProgram.on, budget: deps.budget ?? false, portalNav: deps.portalNav ?? false, phoneNav: deps.phoneNav ?? false, approvalNotices: deps.approvalNotices ?? false });
+  const { app } = createApiShell({ now, payrollHoursDesk, agentReviews: agentReviewsOn, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, agentAccessForAll: deps.agentAccessForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), passkeyService: deps.passkeyService ?? null, serverEventSink: deps.serverEvents ?? loggedServerEvents(deps.logger), teamProfiles: deps.teamProfiles ?? null, maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), form101: Boolean(deps.payroll?.form101), form101SignInApp: Boolean(deps.payroll?.form101) && deps.payroll?.form101Signing?.kind === 'inApp', clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentInquiries: inquiriesOn, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, quotes: deps.quotes ?? false, writeOff: deps.writeOff ?? true, paymentLines: deps.paymentLines ?? false, documentLook: deps.documentLookV2 ?? false, pageLayout: Boolean(deps.pageLayout && deps.documentLookV2), accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, accountantRequests: accountantRequestsOn, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, taxDetailsRequired: deps.taxDetailsRequired ?? false, sectionTools: deps.sectionTools ?? false, businessTerms: deps.businessTerms ?? false, withholdingTax: deps.withholdingTax ?? false, customerFirstStrict: deps.customerFirstStrict ?? false, businessHome: deps.businessHome ?? false, statements: statementsOn, issueFirst: deps.issueFirst ?? false, documentFlow: deps.documentFlow ?? false, deliveryNotes: deps.deliveryNotes ?? false, linkedPapers: deps.linkedPapers ?? false, categorySetup: deps.categorySetup ?? false, savedItems: deps.savedItems ?? false, customerReminders: deps.customerReminders ?? false, quoteAccept: deps.quoteAccept ?? false, businessPapers: deps.businessPapers ?? false, repeatDocuments: deps.repeatDocuments ?? false, contactImport: deps.contactImport ?? false, listExport: deps.listExport ?? false, issuedIqr: deps.issuedIqr ?? false, howToPay: deps.howToPay ?? false, collections: deps.collections ?? false, oneProfile: deps.oneProfile ?? false, personalYou: deps.personalYou ?? false, savingsGoals: deps.savingsGoals ?? false, yourYear: deps.yourYear ?? false, moneyIn: deps.moneyIn ?? false, ownWithdrawals: deps.ownWithdrawals ?? false, generalLedger: deps.generalLedger !== undefined, partnerApps: deps.partnerApps ?? false, reviewDesk: deps.reviewDesk ?? false, oneBusinessIdentity: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), accountantPlan, partnerProgram: partnerProgram.on, budget: deps.budget ?? false, portalNav: deps.portalNav ?? false, phoneNav: deps.phoneNav ?? false, approvalNotices: deps.approvalNotices ?? false });
   // MUT-1224: one switch cache per instance, shared by the arbiter and the operator's switch (a change here is seen at once).
   const momentSettings = deps.moments ?? MOMENTS_OFF;
   const supportEvents = deps.supportEvents ?? supportServerEvents(deps.serverEvents ?? loggedServerEvents(deps.logger));
@@ -1767,6 +1769,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   const receiptUploadLimiter = deps.receiptUploadLimiter ?? limiterFor('receiptUpload', RECEIPT_UPLOAD_POLICY.perMinute);
   const portalRouteDeps: PortalRouteDependencies = {
     store,
+    registerBusinessTeam: deps.registerBusinessTeam ?? null,
     receiptUploadLimiter,
     identityVault: clientIdentityVault,
     // MUT-2322: archiving a customer ends its collections, with their events.
@@ -1936,6 +1939,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
       enabled: deps.businessPapers ?? false,
     }),
   );
+  const billingTaxes = deps.billingTaxes ?? NO_BILLING_TAXES;
   const billingLimiter = deps.billingSessionLimiter ?? limiterFor('billingSession', BILLING_SESSION_POLICY.perMinute);
   // MUT-362: signed in only and person-level, so outside PORTAL_ROUTES (the signed-out portal has no billing).
   app.route(
@@ -1943,6 +1947,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
     billingRoutes(store, {
       checkout: deps.stripe?.checkoutGateway ?? null,
       countries: deps.billingCountries ?? BILLING_COUNTRIES,
+      taxes: billingTaxes,
       limiter: billingLimiter,
       portalOrigin: sessions.portalOrigin,
       logger: deps.logger,
@@ -1982,10 +1987,12 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', billingGiftRoutes(store));
   // MUT-731 (ADR-284): the person's Starter choices (continue free, the active business, the trial step shown).
   app.route('/', billingStarterRoutes(store));
+  // MUT-2630 / MUT-2634: Billing by business, and its pack switches.
+  app.route('/', billingBusinessesRoutes(store, { engine: deps.billingEngine?.engine ?? null }));
   // MUT-950: the plans' limits (public) and the person's "seen" cursor for their changes. MUT-365: with their prices and launch offer.
   app.route(
     '/',
-    plansRoutes(store, { checkout: deps.stripe?.checkoutGateway ?? null, planSales: deps.planSales ?? false, logger: deps.logger, ...(deps.offers ? { offers: deps.offers } : {}) }),
+    plansRoutes(store, { checkout: deps.stripe?.checkoutGateway ?? null, planSales: deps.planSales ?? false, logger: deps.logger, taxes: billingTaxes, ...(deps.offers ? { offers: deps.offers } : {}) }),
   );
   // MUT-441: the server's reader, on the unguarded store (a job, and the uploader's grant, act for no principal).
   // MUT-1009: the AI fallback's phase of the same job, only where RECEIPT_AI is on and a model is configured.
@@ -2346,13 +2353,11 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', adminAttachmentScanRoutes(deps.store));
   app.route('/', adminBillingRoutes(store,{ checkout: deps.stripe?.checkoutGateway ?? null, countries: deps.billingCountries ?? BILLING_COUNTRIES, partners: { config: partnerProgram, pepper: sessions.pepper }, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
   // MUT-360: outside PORTAL_ROUTES (the local app has no Stripe); the sync writes on the unguarded store (ADR-162 decision 6).
-  // MUT-750 (ADR-290): the tax follows an address that moves into or out of Israel (needs the plan and checkout doors).
-  const billingCountries = deps.billingCountries ?? BILLING_COUNTRIES;
-  const vatPercent = israelVatPercent(billingCountries);
+  // MUT-750 (ADR-290), MUT-2740: the tax follows an address that moves (needs the plan and checkout doors).
   const checkoutDoor = deps.stripe?.checkoutGateway;
   const taxFollowsAddress =
     deps.stripe?.planGateway && checkoutDoor
-      ? createTaxFollowsAddress({ plan: deps.stripe.planGateway, israelVatRateId: async () => (vatPercent === null ? null : checkoutDoor.israelVatRateId(vatPercent)) })
+      ? createTaxFollowsAddress({ plan: deps.stripe.planGateway, taxes: billingTaxes, taxRateId: (layer) => checkoutDoor.taxRateId(layer) })
       : null;
   const cardTrialManageLink = sessions.portalOrigin ? `${sessions.portalOrigin.replace(/\/+$/, '')}/?billing=true` : null;
   const stripe = deps.stripe

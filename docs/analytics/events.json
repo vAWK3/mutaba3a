@@ -1,5 +1,5 @@
 {
-  "version": "2.306.0",
+  "version": "2.308.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1100,7 +1100,7 @@
     },
     "doc_request_document_sent": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1851 (epic MUT-1840, contract 2.306.0): an owner sent a document an accountant's office asked for, once the server took it; one sent offline counts when it goes. Never the office, a document's name or type, or an id.",
+      "description": "MUT-1851 (epic MUT-1840, contract 2.308.0): an owner sent a document an accountant's office asked for, once the server took it; one sent offline counts when it goes. Never the office, a document's name or type, or an id.",
       "properties": {
         "source": { "type": "enum", "values": ["camera", "file", "share"], "description": "camera = the scanner; file = chosen from the device; share = from another app's share sheet." },
         "pages": { "type": "integer", "description": "How many files were sent for the document, 1 to 20." }
@@ -1108,7 +1108,7 @@
     },
     "doc_request_declined": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1851 (epic MUT-1840, contract 2.306.0): an owner declined an accountant's document request, once the server took it. Never the note, the office or an id.",
+      "description": "MUT-1851 (epic MUT-1840, contract 2.308.0): an owner declined an accountant's document request, once the server took it. Never the note, the office or an id.",
       "properties": {
         "reason": { "type": "enum", "values": ["not_available", "not_for_me", "not_agreed", "other"], "description": "The reason chosen." }
       }
@@ -2706,6 +2706,11 @@
         "section": { "type": "enum", "values": ["details", "business", "brand", "owners", "accountant", "invoicing", "employees", "categories", "members"], "description": "Which section is open (Details when the page opens without one). brand (the business's Branding) since 2.176.0 (MUT-1883)." },
         "entry": { "type": "enum", "values": ["chip", "gear", "business", "deeplink"], "description": "`business` (MUT-2540, contract 2.266.0) is a card on the Business page. How the page was reached: the chip's labelled row for the current profile, the gear on another profile's row, or an address (an old link, a mail, a section switch inside the page)." }
       }
+    },
+    "barmajiyat_bill_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2706 (contract 2.305.0): an owner opened a business's bill on business.brmajiyat.com from that business's page or settings. Once per click. Never a name or an id.",
+      "properties": {}
     },
     "brand_saved": {
       "emitters": ["portal"],
@@ -4323,6 +4328,20 @@
         "kind": { "type": "enum", "values": ["source", "reversal"], "description": "A new entry, or one that undoes an earlier entry." },
         "source_type": { "type": "enum", "values": ["receivable", "receivable_write_off", "receivable_credit", "bill", "expense", "supplier_credit", "conversion", "payment", "receipt_invoice", "bill_payment", "refund", "cheque", "own_withdrawal"], "description": "The kind of record behind it." },
         "entries": { "type": "integer", "description": "How many such entries the write posted." }
+      }
+    },
+    "pack_added": {
+      "description": "MUT-2634 (contract 2.306.0): an add-on was switched on, or more seats; sent by the API from a business's Billing. Sent only from a production API (ADR-236). No person profile; never an amount or an id.",
+      "properties": {
+        "pack": { "type": "enum", "values": ["documents", "receipts", "seat"], "description": "The add-on." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "pack_removed": {
+      "description": "MUT-2634 (contract 2.306.0): an add-on was switched off, or fewer seats; sent by the API from a business's Billing. Sent only from a production API (ADR-236). No person profile; never an amount or an id.",
+      "properties": {
+        "pack": { "type": "enum", "values": ["documents", "receipts", "seat"], "description": "The add-on." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
     "gl_books_opened": {

@@ -1,3 +1,4 @@
+import { IL_ON, ZZ_TAX } from '../../jurisdictions/__tests__/fake-layer.js';
 import { describe, expect, it } from 'vitest';
 import type Stripe from 'stripe';
 import { expectedTierOfLookupKey } from '../../checkout.js';
@@ -527,20 +528,27 @@ describe('CheckoutGateway for the plans on sale (MUT-702 Part B)', () => {
   });
 });
 
-describe('CheckoutGateway Israeli VAT rate (MUT-702 Part B)', () => {
+describe('CheckoutGateway tax rates (MUT-702 Part B, MUT-2740)', () => {
+  const IL = IL_ON.live('IL')!;
   const rate = (id: string, over: Record<string, unknown> = {}) => ({ id, object: 'tax_rate', active: true, inclusive: false, country: 'IL', percentage: 18, metadata: { mtb3a_vat: 'IL' }, ...over });
 
   it('finds the catalog script’s Israeli rate at the configured percent, exclusive and active, and caches it', async () => {
     const { seen, gateway } = gatewayWith(() => ({ status: 200, body: list([rate('txr_other', { metadata: {} }), rate('txr_17', { percentage: 17 }), rate('txr_il')]) }));
-    expect(await gateway.israelVatRateId(18)).toBe('txr_il');
-    await gateway.israelVatRateId(18);
+    expect(await gateway.taxRateId(IL)).toBe('txr_il');
+    await gateway.taxRateId(IL);
     expect(seen.map(route)).toEqual(['GET /v1/tax_rates']);
     expect(seen[0]!.query.get('active')).toBe('true');
     expect(seen[0]!.query.get('inclusive')).toBe('false');
   });
 
+  it('MUT-2740: keeps each country’s rate apart', async () => {
+    const { seen, gateway } = gatewayWith(() => ({ status: 200, body: list([rate('txr_il'), rate('txr_zz', { country: 'ZZ', percentage: 7.5, metadata: { mtb3a_gst: 'ZZ' } })]) }));
+    expect([await gateway.taxRateId(IL), await gateway.taxRateId(ZZ_TAX), await gateway.taxRateId(IL)]).toEqual(['txr_il', 'txr_zz', 'txr_il']);
+    expect(seen).toHaveLength(2);
+  });
+
   it('none: null', async () => {
     const { gateway } = gatewayWith(() => ({ status: 200, body: list([]) }));
-    expect(await gateway.israelVatRateId(18)).toBeNull();
+    expect(await gateway.taxRateId(IL)).toBeNull();
   });
 });

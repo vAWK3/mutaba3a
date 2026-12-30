@@ -287,6 +287,12 @@
      ]
     },
     {
+     "key": "mtb3a.extra_seats",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
      "key": "hr.work_hours",
      "on": false,
      "limits": {},
@@ -586,6 +592,12 @@
      ]
     },
     {
+     "key": "mtb3a.extra_seats",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
      "key": "hr.work_hours",
      "on": false,
      "limits": {},
@@ -875,6 +887,12 @@
        "until": null
       }
      ]
+    },
+    {
+     "key": "mtb3a.extra_seats",
+     "on": false,
+     "limits": {},
+     "sources": []
     },
     {
      "key": "hr.work_hours",
@@ -1168,6 +1186,12 @@
      ]
     },
     {
+     "key": "mtb3a.extra_seats",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
      "key": "hr.work_hours",
      "on": false,
      "limits": {},
@@ -1457,6 +1481,12 @@
        "until": null
       }
      ]
+    },
+    {
+     "key": "mtb3a.extra_seats",
+     "on": false,
+     "limits": {},
+     "sources": []
     },
     {
      "key": "hr.work_hours",
@@ -1750,6 +1780,12 @@
      ]
     },
     {
+     "key": "mtb3a.extra_seats",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
      "key": "hr.work_hours",
      "on": false,
      "limits": {},
@@ -2041,6 +2077,12 @@
      ]
     },
     {
+     "key": "mtb3a.extra_seats",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
      "key": "hr.work_hours",
      "on": false,
      "limits": {},
@@ -2324,6 +2366,12 @@
        "until": null
       }
      ]
+    },
+    {
+     "key": "mtb3a.extra_seats",
+     "on": false,
+     "limits": {},
+     "sources": []
     },
     {
      "key": "hr.work_hours",
@@ -2617,6 +2665,12 @@
        "until": null
       }
      ]
+    },
+    {
+     "key": "mtb3a.extra_seats",
+     "on": false,
+     "limits": {},
+     "sources": []
     },
     {
      "key": "hr.work_hours",
@@ -2938,6 +2992,12 @@
        "until": null
       }
      ]
+    },
+    {
+     "key": "mtb3a.extra_seats",
+     "on": false,
+     "limits": {},
+     "sources": []
     },
     {
      "key": "hr.work_hours",

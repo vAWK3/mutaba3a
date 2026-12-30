@@ -45,11 +45,11 @@ How to read this file:
 | Employees | 8 | 3 | 0 | 0 | 1 | 0 | 0 | 12 |
 | Account and security | 23 | 3 | 1 | 0 | 1 | 5 | 1 | 34 |
 | Auth and onboarding | 11 | 2 | 0 | 0 | 0 | 1 | 1 | 15 |
-| Billing | 4 | 0 | 0 | 0 | 0 | 1 | 0 | 5 |
+| Billing | 4 | 1 | 0 | 0 | 0 | 1 | 0 | 6 |
 | Support and messages | 12 | 1 | 0 | 0 | 0 | 0 | 0 | 13 |
 | Accountant desk | 14 | 16 | 1 | 0 | 3 | 1 | 0 | 35 |
 | Operator | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
-| **All** | **275** | **58** | **3** | **13** | **14** | **13** | **2** | **378** |
+| **All** | **275** | **59** | **3** | **13** | **14** | **13** | **2** | **379** |
 
 ## Home
 
@@ -497,6 +497,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Billing | Choose or keep the Starter plan after a pilot | StarterPlan | Pilot Starter sheet | both |  | |
 | Billing | Accept an over-cap gift | BillingDrawer | Over-cap gift sheet | both |  | |
 | Billing | See the pilot welcome or recap | PilotWelcomeDrawer | Pilot sheets | both |  | |
+| Billing | Open a business's bill on business.brmajiyat.com (owner) | P/business, profile settings | none | gap: phone | MUT-2706: left out of the phone until Basel decides whether store payment rules allow a link to a page that sells plans. | MUT-2706 |
 
 ## Support and messages
 

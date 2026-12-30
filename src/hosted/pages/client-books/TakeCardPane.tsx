@@ -47,7 +47,7 @@ export function TakeCardPane({ userId, onBack, defaultCountry = '' }: { userId: 
   const billing = useQuery(billingQuery).data;
   const [plan, interval, country] = useWatch({ control, name: ['plan', 'interval', 'country'] });
   const priced = billing?.plans?.find((p) => p.plan === plan);
-  const prices = priced ? planPriceRowsOf(priced, country || null, vatRateOf(billing)) : [];
+  const prices = priced ? planPriceRowsOf(priced, country || null, vatRateOf(billing, country || null)) : [];
 
   const onSubmit = async (values: Values) => {
     setBanner(null);
@@ -99,7 +99,7 @@ export function TakeCardPane({ userId, onBack, defaultCountry = '' }: { userId: 
           {t('hosted.desk.takeCard.plan')}
         </label>
         <Select id={`${FORM_ID}-plan`} {...register('plan')}>
-          {(['solo', 'business', 'firm'] as const).map((plan) => (
+          {(['solo'] as const).map((plan) => (
             <option key={plan} value={plan}>
               {t(`hosted.desk.takeCard.plans.${plan}`)}
             </option>

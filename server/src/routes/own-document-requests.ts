@@ -38,7 +38,7 @@ export const OWN_DOCUMENT_REQUEST_ENDPOINTS: ReadonlySet<string> = new Set([`GET
 
 const TAGS = ['Document requests'];
 const SINCE = ' MUT-2687 (ADR-801). Since 1.641.0-mut2687.';
-const SINCE_SENDING = ' MUT-1851 (ADR-801). Since 1.658.0-mut1851.';
+const SINCE_SENDING = ' MUT-1851 (ADR-801). Since 1.660.0-mut1851.';
 const KEY = 'Send an `Idempotency-Key`; after a refusal (422, or 409 CONFLICT) use a new one.';
 const CONFIRM = ' 409 CONFLICT reason CONFIRM_FIRST (`details.ways`, a list that may grow, and the masked `details.email`): this person’s first answer to this office. Nothing was stored; confirm at `…/confirmation`, then send the same again under the same Idempotency-Key. CANNOT_CONFIRM: only the office’s link is left.';
 /** The parts' own headers. */
@@ -66,8 +66,8 @@ const OwnDocumentSchema = z
     status: z.enum(['PENDING', 'SUBMITTED', 'REJECTED', 'SIGNED']).openapi({ description: 'REJECTED: needed again.' }),
     rejectReason: z.string().nullable().openapi({ description: 'The office’s words.' }),
     problem: z.string().nullable().openapi({ description: 'Why it opened again by itself: `INFECTED` or `UNSCANNED`.' }),
-    checking: z.boolean().openapi({ description: 'Sent, and being scanned: not the office’s yet, and nothing more to send. MUT-1851, since 1.658.0-mut1851.' }),
-    submission: z.number().int().openapi({ description: 'How many times it was sent and passed the scan. Higher than when a sending began: that one, or another, arrived. MUT-1851, since 1.658.0-mut1851.' }),
+    checking: z.boolean().openapi({ description: 'Sent, and being scanned: not the office’s yet, and nothing more to send. MUT-1851, since 1.660.0-mut1851.' }),
+    submission: z.number().int().openapi({ description: 'How many times it was sent and passed the scan. Higher than when a sending began: that one, or another, arrived. MUT-1851, since 1.660.0-mut1851.' }),
     tooLate: z.boolean().openapi({ description: 'To sign, and nobody did in time: it can’t be signed any more. MUT-2688.' }),
   })
   .openapi('OwnRequestedDocument');
@@ -81,7 +81,7 @@ const OwnRequestSchema = z
     createdAt: z.string().datetime(),
     toSign: z.boolean().openapi({ description: 'A document waits for a signature: `…/sign-link` opens it.' }),
     signer: z.string().nullable().openapi({ description: 'Who signs, by name: Makhzan’s code goes to that person only. Null when nothing is to be signed, or it is not known.' }),
-    signerIsYou: z.boolean().openapi({ description: 'The signed-in person is the one who signs, by the address the office gave: offer `…/sign-link` to nobody else. False when it is not known. MUT-1851, since 1.658.0-mut1851.' }),
+    signerIsYou: z.boolean().openapi({ description: 'The signed-in person is the one who signs, by the address the office gave: offer `…/sign-link` to nobody else. False when it is not known. MUT-1851, since 1.660.0-mut1851.' }),
     documents: z.array(OwnDocumentSchema),
   })
   .openapi('OwnDocumentRequest');
@@ -182,7 +182,7 @@ export function ownDocumentRequestRoutes({ requests: configured, offices }: { re
       summary: 'One request to this profile',
       description: `An open request last read over a minute ago is read from Makhzan again; when Makhzan does not answer, what was last known comes with \`fresh: false\`.${SINCE}`,
       security: PERSON,
-      request: { params: RequestParams, query: z.object({ latest: z.literal('true').optional().openapi({ description: 'Read it from Makhzan now, whatever its age: after a send whose answer was lost. MUT-1851, since 1.658.0-mut1851.' }) }) },
+      request: { params: RequestParams, query: z.object({ latest: z.literal('true').optional().openapi({ description: 'Read it from Makhzan now, whatever its age: after a send whose answer was lost. MUT-1851, since 1.660.0-mut1851.' }) }) },
       responses: { 200: ok('The request', OwnRequestReadSchema), 404: NOT_FOUND },
     }),
     async (c) => {

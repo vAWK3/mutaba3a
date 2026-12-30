@@ -810,16 +810,8 @@ export async function supportThreadOf(cookie: string, threadId: string): Promise
   return (await res.json()) as { status: string; messages: { from: string; body: string }[] };
 }
 
-/**
- * MUT-1721 (ADR-512): a new signup starts a 30-day trial even with STARTER_PLAN on, so Home first opens on the
- * "Your free trial" step (`?billing=true&step=welcome`). Closing it skips the step; a person who was already welcomed,
- * or whose first sign-in did not run through /setup, arrives on plain Home and nothing is closed.
- */
+/** Lands on the new account's Home (past /setup's AI step). MUT-2630: there is no trial step. */
 export async function reachHome(page: Page, timeout = 15_000): Promise<void> {
   if (new URL(page.url()).pathname.startsWith('/setup')) await passSetupAiStep(page);
-  await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}(\?billing=true&step=welcome)?$/, { timeout });
-  if (page.url().includes('step=welcome')) {
-    await page.keyboard.press('Escape');
-    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
-  }
+  await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/, { timeout });
 }

@@ -21,7 +21,7 @@ import { mayAskOnMalafatFirm } from '../../data/malafatFirm';
  * `invoicing` is the caller's answer (it needs the issuing setup and the invoice inbox, both queries); `issuing` says the
  * setup itself answered (Branding saves through the issuer routes); `writable` is the billing gate for this profile.
  */
-export type ProfilePageRow = { kind: 'section'; id: ProfileSection } | { kind: 'team' };
+export type ProfilePageRow = { kind: 'section'; id: ProfileSection } | { kind: 'team' } | { kind: 'bill' };
 
 export interface ProfileSectionGates {
   writable: boolean;
@@ -64,6 +64,8 @@ export function profilePageRows(me: Me, profile: HostedProfile, gates: ProfileSe
   section('export', !personal && !isSubmitter(profile) && featureOn(me, 'list_export'));
   // MUT-2618: one Team row, a team Malafat manages included
   if (maySeeTeam(profile)) rows.push({ kind: 'team' });
+  // MUT-2706: the business's bill on business.brmajiyat.com; the server says who can open it
+  if (!personal && profile.barmajiyatBill === true) rows.push({ kind: 'bill' });
   return rows;
 }
 

@@ -58,6 +58,8 @@ const derived = (kind: CatalogItem['kind']): CatalogItem => ({ app: 'MTB3A', kin
 export const CATALOG: Readonly<Record<string, CatalogItem>> = {
   ...Object.fromEntries([...Object.values(PLAN_FEATURE_KEYS), ...Object.values(GRANT_KEYS)].map((key) => [key, derived('feature')])),
   ...Object.fromEntries(Object.values(PLAN_LIMIT_KEYS).map((key) => [key, derived('limit')])),
+  /** MUT-2634: the seats bought on top of a plan's, one more partner or staff member each. */
+  'mtb3a.extra_seats': derived('limit'),
   /** Mthool's work hours. Basel: Malafat sells it too. */
   'hr.work_hours': { app: 'MTHOOL', kind: 'feature', limits: ['employees'], sellers: ['MTB3A', 'MALAFAT', 'MTHOOL'] },
   'pos.issuing': { app: 'SONDOK', kind: 'feature', limits: ['devices'], sellers: ['MTB3A', 'SONDOK'] },

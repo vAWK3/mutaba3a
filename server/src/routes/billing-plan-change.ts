@@ -14,7 +14,7 @@ import type { CalendarDay, Mailer } from '../email/ports.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import { ownedProfilesOf } from '../personal-profile.js';
-import { malafatBusinessesOf } from '../billing/owner-cap.js';
+import { uncountedBusinessesOf } from '../billing/owner-cap.js';
 import { planLimitError } from '../billing/plan-limit.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { StateConflict } from '../repositories/memory.js';
@@ -154,7 +154,7 @@ export function billingPlanChangeRoutes(store: LedgerStore, options: BillingPlan
     ]);
     const owned = (await ownedProfilesOf(store, user.id)).filter((o) => o.personalOwnerUserId === null);
     // BAR-76: the businesses a plan counts (MUT-1722: never a Malafat-covered one; a co-owned one is not `owned`).
-    const counted = owned.length - (await malafatBusinessesOf(store, user.id));
+    const counted = owned.length - (await uncountedBusinessesOf(store, user.id, now)).size;
     const scheduled = changes.find((ch) => ch.state === 'SCHEDULED') ?? null;
     // MUT-950: what a plan includes now, and the high-water counts the business lock keeps against (a decrease never locks).
     const [limits, lock] = await Promise.all([limitsOf(store, now), highWaterLimitsOf(store, now)]);
@@ -212,7 +212,7 @@ export function billingPlanChangeRoutes(store: LedgerStore, options: BillingPlan
     const { price } = targetPrice(ctx.live, ctx.catalogs, target);
     const dropDiscounts = ctx.live.discounted;
     return viaStripe(
-      () => ctx.plan.previewYearlySwitch({ subscriptionId: ctx.live.id, customer: ctx.live.customer, itemId: ctx.live.itemId, yearlyPriceId: price.id, prorationDate: at, taxRates: ctx.live.taxRateIds, dropDiscounts }),
+      () => ctx.plan.previewYearlySwitch({ subscriptionId: ctx.live.id, customer: ctx.live.customer, itemId: ctx.live.itemId, yearlyPriceId: price.id, prorationDate: at, taxRates: ctx.live.taxRateIds, automaticTax: ctx.live.automaticTax, dropDiscounts }),
       user,
       ctx.customer,
       options.logger,
@@ -298,7 +298,7 @@ export function billingPlanChangeRoutes(store: LedgerStore, options: BillingPlan
         const { price } = targetPrice(ctx.live, ctx.catalogs, target);
         const result = await viaStripe(
           // MUT-703 (§13 Q7): the running discount goes in the same update, as the preview said.
-          () => ctx.plan.changePlan({ subscriptionId: ctx.live.id, customer: ctx.live.customer, itemId: ctx.live.itemId, yearlyPriceId: price.id, prorationDate: prorationAt, taxRates: ctx.live.taxRateIds, plan: target, dropDiscounts: ctx.live.discounted }),
+          () => ctx.plan.changePlan({ subscriptionId: ctx.live.id, customer: ctx.live.customer, itemId: ctx.live.itemId, yearlyPriceId: price.id, prorationDate: prorationAt, taxRates: ctx.live.taxRateIds, automaticTax: ctx.live.automaticTax, plan: target, dropDiscounts: ctx.live.discounted }),
           user,
           ctx.customer,
           options.logger,

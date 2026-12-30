@@ -3,6 +3,7 @@ import type { IdentityVerifier } from '../../identity/token.js';
 import type { Logger } from '../../logger.js';
 import type { ErrorReporter } from '../../observability/reporter.js';
 import { CHECKOUT_BUDGET } from '../stripe/checkout-gateway.js';
+import type { BillingTaxes } from '../jurisdictions/index.js';
 import { SUITE_CATALOG } from './catalog.js';
 import type { Collector } from './collector.js';
 import { eventSender } from './events.js';
@@ -13,16 +14,32 @@ import { BillingEngine } from './service.js';
 import { createStripeCollector } from './stripe-collector.js';
 
 const APP_NAMES: Record<string, string> = { mtb3a: 'MTB3A', malafat: 'Malafat', mthool: 'Mthool', makhzan: 'Makhzan' };
+/** Where the line's id is not what the plan is called. */
+const LINE_NAMES: Record<string, string> = { 'mtb3a.solo': 'MTB3A Pro', 'mtb3a.pack_documents': 'MTB3A Documents add-on', 'mtb3a.pack_receipts': 'MTB3A Receipts add-on', 'mtb3a.pack_seat': 'MTB3A Seat add-on' };
 /** What a line is called on the invoice: `makhzan.plus` is "Makhzan Plus". */
 export function lineName(line: string): string {
+  const own = LINE_NAMES[line];
+  if (own) return own;
   const [app = '', ...rest] = line.split('.');
   const plan = rest.join(' ').replaceAll('_', ' ');
   return `${APP_NAMES[app] ?? app} ${plan.charAt(0).toUpperCase()}${plan.slice(1)}`.trim();
 }
 
+/** The percent the engine adds for each country that is on. Every app's lines are taxed by this one table. */
+export function engineVat(taxes: BillingTaxes): Record<string, number> {
+  return Object.fromEntries(taxes.list().map((l) => [l.country, l.percent]));
+}
+
+/** What the engine is told of taxes: the live ones for what it writes now, and every known one to finish what another server wrote. */
+export function engineTaxes(taxes: BillingTaxes) {
+  return { rules: { vat: engineVat(taxes) }, knownVat: (country: string) => taxes.known(country)?.percent };
+}
+
 /** What the app needs of a running engine: its routes, its job and the end of a card page. */
 export interface RunningBillingEngine {
   routes: Pick<Hono, 'fetch'>;
+  /** MTB3A's own Billing switches packs through it (routes/billing-businesses.ts). */
+  engine?: BillingEngine;
   cardPageDone(sessionId: string): Promise<boolean>;
   job(): Promise<{ finished: number; tried: number; busy: number; sent: number; failed: number }>;
 }
@@ -30,6 +47,8 @@ export interface RunningBillingEngine {
 export function startBillingEngine(o: {
   /** The store beneath the guard: the engine answers for every organization. */
   store: FactsStore;
+  /** MUT-2740 (ADR-809): the country taxes on our price. The live ones tax new charges. */
+  taxes: BillingTaxes;
   engineStore: PrismaEngineStore;
   stripeKey: string;
   token: string;
@@ -55,11 +74,13 @@ export function startBillingEngine(o: {
   };
   const engine = new BillingEngine({
     store: o.engineStore, catalog: SUITE_CATALOG, logger: o.logger, written: news,
-    collector: o.collector ?? createStripeCollector({ secretKey: o.stripeKey, ...CHECKOUT_BUDGET, nameOf: lineName }),
+    collector: o.collector ?? createStripeCollector({ secretKey: o.stripeKey, ...CHECKOUT_BUDGET, nameOf: lineName, taxes: o.taxes }),
+    ...engineTaxes(o.taxes),
     facts: personFacts({ store: o.store, catalog: SUITE_CATALOG, idsAfter: (cursor, limit) => o.engineStore.planOrgIdsAfter(cursor, limit) }),
     alert: (paymentId) => o.reporter.captureMessage('warning', 'billing_engine_payment_held', { paymentId }),
   });
   return {
+    engine,
     routes: engineRoutes({ engine, token: o.token, ...(o.operatorToken !== undefined ? { operatorToken: o.operatorToken } : {}), verifier: o.verifier, logger: o.logger }),
     cardPageDone: (sessionId) => engine.cardPageDone(sessionId),
     job: async () => ({ ...(await engine.job()), ...(await send()) }),

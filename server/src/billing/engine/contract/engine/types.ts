@@ -30,8 +30,8 @@ export interface AccountView extends BillingAccount {
   /** Everything charged to the account that isn't paid, over all it pays for. */
   unpaid?: { currency: string; since: Day } & Money;
 }
-/** `failed`: a charge for it is open. `until`: `to` is set. `canStopOn`: the last day it would pay for if its owner stopped today. */
-export interface PaidOrg { orgId: string; from: Day; to?: Day; live: boolean; status: 'paying' | 'until' | 'failed'; canStopOn?: Day }
+/** `failed`: a charge for it is open. `until`: `to` is set. `canKeep`, once it is: the end is the owner's stop, which `keepPaying` takes back. `canStopOn`: the last day it would pay for if its owner stopped today. */
+export interface PaidOrg { orgId: string; from: Day; to?: Day; live: boolean; status: 'paying' | 'until' | 'failed'; canStopOn?: Day; canKeep?: boolean }
 
 /** The accounts a person owns that pay for organizations with a line. While there is one, the person can't be deleted. */
 export interface Holds { accounts: { id: string; paysFor: number }[] }
@@ -47,7 +47,7 @@ export interface PayerLink {
   ending?: 'changed' | 'stopped' | 'handover';
 }
 
-export interface WantedLine { line: string; plan?: string; interval?: Interval }
+export interface WantedLine { line: string; plan?: string; interval?: Interval; /** A pack that can be bought more than once (0.12.0). */ quantity?: number }
 /** The organization's owner asks the person behind an email to pay. */
 export interface PayerRequest { id: string; orgId: string; email: string; lines: WantedLine[]; askedBy: string; expiresAt: string }
 /** The same request as the person asked sees it. */
@@ -96,8 +96,10 @@ export interface Line {
   endsAt?: Day;
   /** The last day it would be on if it were ended today. Absent when it is ending already or hasn't started. */
   canEndOn?: Day;
-  /** The last closed month's count, for a per-unit line. */
+  /** A per-unit line: the last closed month's count. A pack that can be bought more than once: how many are on. */
   quantity?: number;
+  /** A pack bought fewer of: how many there are from `from`, the first of next month (0.12.0). */
+  next?: { quantity: number; from: Day };
   /** The price: of the interval for a flat line, of one unit for a per-unit line. */
   amountMinor: number;
   taxMinor: number;

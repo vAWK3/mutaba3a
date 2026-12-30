@@ -26,6 +26,8 @@ import type { AuditEventInput, CreateGrantInput, EntitlementGrantRecord } from '
 export interface AccountantTrialConfig {
   pilotEndsAt: Date;
   cohort: string;
+  /** MUT-2630 (Basel: no trial): nothing is given or lengthened; running trials are still read and end as they would. */
+  givingOff?: boolean;
 }
 
 export interface TrialView {
@@ -49,6 +51,7 @@ const reasonOf = (days: number) => `accountant trial ${days}d`;
 
 /** What a set-up may give now. A brand-new account is never lifted, so its cap is 60 in the pilot. */
 export function trialPolicyOf(config: AccountantTrialConfig | null, now: Date): { phase: TrialPhase; maxDays: number } | null {
+  if (config?.givingOff) return null;
   if (!config) return null;
   const phase = trialPhaseOf(now, config.pilotEndsAt);
   return { phase, maxDays: trialCapOf(phase, false) };
@@ -73,7 +76,7 @@ export function viewOf(grant: Pick<EntitlementGrantRecord, 'cohort' | 'tier' | '
 
 /** Plan T3/T4: the set-up's trial, or a 422 with `details.reason`. */
 export function newTrialOf(config: AccountantTrialConfig | null, request: { days: number; plan?: TrialPlan | undefined }, accountantUserId: string, now: Date) {
-  if (!config) refuse('TRIALS_OFF');
+  if (!config || config.givingOff) refuse('TRIALS_OFF');
   const phase = trialPhaseOf(now, config.pilotEndsAt);
   const check = validateTrial({ phase, days: request.days, plan: request.plan, cap: trialCapOf(phase, false) });
   if (!check.ok) refuse(check.reason, check.max);
@@ -116,7 +119,7 @@ export function trialFactsOf(grants: readonly EntitlementGrantRecord[], customer
 
 /** Change length is open for a live trial, with trials on, no other cover, and (a pilot trial) the window still open. */
 function changeableOf(config: AccountantTrialConfig | null, facts: CustomerTrialFacts, now: Date): boolean {
-  if (!config || !facts.live || facts.otherLive) return false;
+  if (!config || config.givingOff || !facts.live || facts.otherLive) return false;
   return phaseOfGrant(facts.live) === 'after' || trialPhaseOf(now, config.pilotEndsAt) === 'pilot';
 }
 
@@ -133,7 +136,7 @@ export function deskTrialOf(config: AccountantTrialConfig | null, facts: Custome
  */
 export function changedTrialOf(config: AccountantTrialConfig | null, facts: CustomerTrialFacts, input: { days: number; lifted: boolean; accountantUserId: string; now: Date }) {
   const { days, lifted, accountantUserId, now } = input;
-  if (!config) refuse('TRIALS_OFF');
+  if (!config || config.givingOff) refuse('TRIALS_OFF');
   if (!facts.live || !facts.startDay) throw new ApiError('NOT_FOUND', 'No trial you gave is running for this customer');
   if (facts.otherLive) throw new ApiError('TRIAL_OTHER_GRANT', 'Another grant covers this customer');
   const phase = phaseOfGrant(facts.live);

@@ -30,10 +30,10 @@ export interface CurrentTerms {
 }
 
 export const CURRENT_TERMS: CurrentTerms = {
-  version: '2026-12-24',
+  version: '2026-12-30',
   sha256: {
-    en: 'a6eeb31955e209eacd0e2faffc3269cb359c1cc7c5161a25eaa753f1a5df4420',
-    ar: 'f6cd497e1770198c606a3ace12706e33f79f087b79f9e6cd172645676b7cd97a',
+    en: '35bd13efcc1293b6bb660c1dba76f51bec9973e99381501ddc128bd8085223cc',
+    ar: '70d79f6ee74daf225d74fa2f6e9912c7c95a90c3d918f2b1b2f492a0896137b9',
   },
 };
 

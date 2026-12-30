@@ -43,6 +43,7 @@ import { SharingPage } from '../sharing/SharingPage';
 import type { SharingSearch } from '../sharing/sharingRules';
 import { markRepeatsName, sectionIdsOf, sectionLabelKey, showsTaxDetails, type ProfilePageRow } from './profileSections';
 import { useProfileRows } from './useProfileRows';
+import { billPageUrl, trackBillOpened } from './billPage';
 import { offers } from '../../data/jurisdiction';
 
 const NARROW_QUERY = '(max-width: 759px)';
@@ -124,7 +125,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
         </header>
         <RowGroup>
           {rows.map((row) => (
-            <PageRow key={row.kind === 'section' ? row.id : 'team'} row={row} work={work} edited={edited} kept={kept} current={row.kind === 'section' && row.id === shown && !(narrow && section === null)} value={row.kind === 'section' ? valueOf(row.id) : undefined} taxMissing={taxMissing} />
+            <PageRow key={row.kind === 'section' ? row.id : row.kind} row={row} work={work} edited={edited} kept={kept} current={row.kind === 'section' && row.id === shown && !(narrow && section === null)} value={row.kind === 'section' ? valueOf(row.id) : undefined} taxMissing={taxMissing} />
           ))}
         </RowGroup>
       </nav>
@@ -165,6 +166,18 @@ function PageRow({ row, work, edited, kept, current, value, taxMissing }: { row:
   const t = useT();
   const me = useMe();
   if (row.kind === 'team') return <RowNavLink label={t('hosted.profilePage.sections.firm')} to={`/p/${edited.id}/firm`} />;
+  if (row.kind === 'bill') {
+    return (
+      <a className="hp-you-row press" href={billPageUrl(edited.id)} onClick={trackBillOpened}>
+        <span className="hp-you-row-text">
+          <span className="hp-you-row-label">{t('hosted.profilePage.sections.bill')}</span>
+        </span>
+        <span className="hp-you-row-tail" aria-hidden="true">
+          ›
+        </span>
+      </a>
+    );
+  }
   // The Employees row carries Basel's Claude Design icon (MUT-1404); the other sections' rows carry none.
   const lead =
     row.id === 'employees' ? (

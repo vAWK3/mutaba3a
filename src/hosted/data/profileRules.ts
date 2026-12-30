@@ -13,7 +13,13 @@ import { personStandingOf } from './trialPrompt';
 /** Below the server's cap. The cap comes from `/v1/me`, never a constant here. */
 export function canCreateProfile(me: Me): boolean {
   // MUT-361: a person the lapse gate holds everywhere (no writable profile) can't add one either (server: D4).
-  return atProfileCap(me) === false && personStandingOf(me) === 'open';
+  // MUT-2630: at the cap, one more business can still be made where it is paid for on its own bill page.
+  return (atProfileCap(me) === false || paysPerBusiness(me)) && personStandingOf(me) === 'open';
+}
+
+/** MUT-2630: the next business is bought on its own bill page. */
+export function paysPerBusiness(me: Pick<Me, 'limits'>): boolean {
+  return me.limits.businesses?.payPerBusiness === true;
 }
 
 /** MUT-182: the owned-profile cap is reached (the reason New profile shows the count). */

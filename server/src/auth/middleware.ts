@@ -141,7 +141,6 @@ export type AppEnv = {
     /** MUT-731: a paid plan can be bought on this server now (Checkout configured): PLAN_LIMIT's `canUpgrade`. */
     planCheckout: boolean;
     /** MUT-731 (Basel Q7): accounts created from this instant are offered the one-time Solo trial; null = the step is off. */
-    soloTrialOfferSince: Date | null;
     /** MUT-1013 (RECEIPT_AI): AI receipt reading runs on this server; /v1/me's `receiptAi` and its switch read it. */
     receiptAi: boolean;
     /** MUT-580 (PARTNER_PROGRAM): the partner program runs on this server; /v1/me's `partner` reads it. */

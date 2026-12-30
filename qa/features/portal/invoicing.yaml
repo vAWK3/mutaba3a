@@ -448,16 +448,16 @@ features:
       - src/hosted/analytics/taxAuthorityAnalytics.ts
     steps:
       - As a Starter person, open the profile chip's sheet › Invoicing on Nour Studio and choose step 5, the Tax Authority
-      - Choose Upgrade to Solo
+      - Choose Upgrade to Pro
       - As a Starter person whose connection was made on a paid plan, open step 5 again
       - Choose Disconnect
       - Open step 5 in Arabic
     expect:
-      - The step offers Upgrade to Solo; there is no Connect
+      - The step offers Upgrade to Pro; there is no Connect
       - Billing opens
-      - The kept connection reads suspended; the step offers Upgrade to Solo and Disconnect
+      - The kept connection reads suspended; the step offers Upgrade to Pro and Disconnect
       - DELETE /v1/issuing/tax-authority is sent and the step reads as not connected (no Disconnect)
-      - In Arabic the step offers «الترقية إلى «مستقل»»
+      - In Arabic the step offers «الترقية إلى «احترافي»»
   - id: solo-automatic-allocation
     title: On Solo the profile connects to the Tax Authority and a 6,000 invoice gets its allocation number by itself (MUT-736)
     tier: secondary

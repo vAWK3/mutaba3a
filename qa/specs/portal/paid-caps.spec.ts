@@ -41,13 +41,11 @@ test('On Solo at 50 of 50 invoices, the Issue drawer opens with the gift; Contin
 
   await step('Issue a tax invoice to Client 1', async () => {
     await issueToClient(page);
-    // the price list offers to keep a typed line before it shows the document
-    await page.getByRole('button', { name: 'Not now' }).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice');
   });
 });
 
-test('Once the gift is used, the 51st invoice is refused with the gift-used scene, the reset day and Upgrade to Business', { tag: '@portal.paid-caps.paid-cap-hard' }, async ({ page, step }) => {
+test('Once the gift is used, the 51st invoice is refused with the gift-used scene, the reset day and no upgrade', { tag: '@portal.paid-caps.paid-cap-hard' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], clients: 1, invoicing: 'ready', paid: { plan: 'solo', documents: 50, gift: { used: true } } });
 
   await step('As a Solo subscriber whose gift is used, with 50 documents this month, issue a tax invoice', async () => {
@@ -58,7 +56,7 @@ test('Once the gift is used, the 51st invoice is refused with the gift-used scen
     await expect(notice).toContainText('Limit reached: 50 of 50 documents');
     await expect(notice).toContainText(/^.*You can issue more on /);
     await expect(notice.locator('[data-scene="gift-used"]')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Upgrade to Business' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Upgrade/ })).toHaveCount(0);
   });
 });
 
@@ -81,7 +79,7 @@ test('On Solo at 100 of 100 scans, an upload shows the gift; Continue takes it a
   });
 });
 
-test("On Solo at 46 of 50, the Issue drawer's footer says so in butter with Upgrade to Business", { tag: '@portal.paid-caps.paid-usage-nudge' }, async ({ page, step }) => {
+test("On Solo at 46 of 50, the Issue drawer's footer says so in butter with no upgrade", { tag: '@portal.paid-caps.paid-usage-nudge' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], clients: 1, invoicing: 'ready', paid: { plan: 'solo', documents: 46 } });
 
   await step('As a Solo subscriber who issued 46 documents this month, open Issue a document', async () => {
@@ -90,6 +88,6 @@ test("On Solo at 46 of 50, the Issue drawer's footer says so in butter with Upgr
     const line = page.getByRole('dialog', { name: 'Issue a document' }).getByTestId('issue-usage');
     await expect(line).toContainText('46 of 50 documents this month');
     await expect(line).toHaveAttribute('data-level', 'nudge');
-    await expect(line.getByRole('button', { name: 'Upgrade to Business' })).toBeVisible();
+    await expect(line.getByRole('button', { name: /^Upgrade/ })).toHaveCount(0);
   });
 });

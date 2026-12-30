@@ -403,7 +403,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     const acceptance = termsAcceptanceOf(terms, body.termsLocale ?? link.locale, 'cookie', body.clientRelease);
     const requestId = c.get('requestId');
     const at = c.get('now')();
-    const outcome = signupAccountOutcome(link, at, { openSignup });
+    const outcome = signupAccountOutcome(link, at, { openSignup, starterPlan: store.billing.starterPlan });
     // MUT-2318 (ADR-724): the sign-up screen's marketing box, recorded with the account (ticked or not). A link from the
     // older screens records nothing: no answer means no marketing mail.
     const marketing = link.consent ? { on: link.consent.marketingEmail, source: 'signup' as const, surface: 'portal' as const, at } : null;

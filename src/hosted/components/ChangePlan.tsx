@@ -10,7 +10,7 @@ import type { Language } from '../../lib/i18n/types';
 import { useLocation } from '@tanstack/react-router';
 import { assertStripeUrl, billingReturnPath, stripeNavigation, useOpenBillingPortal } from '../data/billingQueries';
 import { useLimitsLine } from '../data/billingPlans';
-import { pendingChangeOf, scheduledChangeOf, UNDO_COLLAPSE_MS, useUndoPlanChange, type ChangePlanState } from '../data/planChangeQueries';
+import { PLAN_LADDER, pendingChangeOf, scheduledChangeOf, UNDO_COLLAPSE_MS, useUndoPlanChange, type ChangePlanState } from '../data/planChangeQueries';
 import { formatInstant } from '../format/dates';
 import { Amount, Banner } from './billingParts';
 import { formatMinor } from './billingText';
@@ -52,7 +52,8 @@ export function ChangePlanBody({ billing, flow }: { billing: BillingOverview; fl
     const offered = billing.plans?.find((p) => p.plan === plan);
     return offered ? limits(offered.limits) : '';
   };
-  const ladder: PlanChangeTarget[] = ['starter', 'solo', 'business', 'firm'];
+  // MUT-2630: a closed plan is listed only as the holder's own.
+  const ladder: PlanChangeTarget[] = PLAN_LADDER.filter((plan) => plan === 'starter' || plan === 'solo' || plan === flow.from);
   return (
     <div className="hp-billing hp-change-plan" data-testid="change-plan">
       {flow.failure === 'businesses' ? <BusinessesOver limit={planLimitOf(flow.confirm.error)} plan={flow.picked} /> : flow.failure && <ChangeFailureBanner failure={flow.failure} />}

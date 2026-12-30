@@ -6,7 +6,8 @@ import type { Schemas } from '../../api/client';
  */
 export type TrialPolicy = NonNullable<Schemas['ProvisionedCustomers']['trialPolicy']>;
 export type TrialPlan = 'SOLO' | 'BUSINESS' | 'FIRM';
-export const PLANS: readonly TrialPlan[] = ['SOLO', 'BUSINESS', 'FIRM'];
+/** MUT-2630: only the plan on sale can be tried or bought for a client. */
+export const PLANS: readonly TrialPlan[] = ['SOLO'];
 
 export interface TrialValue {
   on: boolean;

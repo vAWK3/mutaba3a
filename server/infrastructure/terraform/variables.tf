@@ -676,6 +676,17 @@ variable "invoicing_jurisdictions" {
   }
 }
 
+variable "billing_tax_jurisdictions" {
+  description = "MUT-2740 (ADR-809): sets BILLING_TAX_JURISDICTIONS, a comma list of ISO 3166-1 alpha-2 countries whose tax we add to our own subscription prices. Empty (default) = none. Israel's 18% is \"IL\". Follow docs/operations/billing-tax.md before changing it: the server refuses to start with a country that has no layer."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = can(regex("^([A-Za-z]{2}( *, *[A-Za-z]{2})*)?$", var.billing_tax_jurisdictions))
+    error_message = "billing_tax_jurisdictions must be empty or a comma list of two-letter country codes, e.g. \"IL\"."
+  }
+}
+
 variable "starter_plan" {
   description = "MUT-731 (ADR-284): sets STARTER_PLAN=true: a person nothing else covers is ACTIVE on the free Starter plan, new sign-ups get no trial, and Starter's hard caps refuse with 409 PLAN_LIMIT. false (default) = today's read-only and locked states. Turn on with MUT-702 Part B, after the phone build that parses PLAN_LIMIT is live."
   type        = bool

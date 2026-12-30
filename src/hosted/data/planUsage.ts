@@ -39,10 +39,9 @@ export interface PlanUsage extends StarterUsage {
   giftAvailable: boolean;
 }
 
-/** The next plan up the ladder (Starter → Solo → Business → Firm), or null at the top or off the ladder. */
+/** MUT-2630: one plan is sold, so only Starter has a next one; a paid plan of any name has none. */
 export function nextPlanOf(plan: string | null | undefined): SellablePlan | null {
-  const i = LIMITED_PLANS.indexOf(plan as LimitedPlan);
-  return i < 0 || i === LIMITED_PLANS.length - 1 ? null : (LIMITED_PLANS[i + 1] as SellablePlan);
+  return plan === 'starter' ? 'solo' : null;
 }
 
 /** Butter from 90% (nudge and at the cap), never while the gift runs (wireframe mut-733 A). */

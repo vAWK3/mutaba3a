@@ -84,25 +84,6 @@ function runningTrial(me: Me): (BillingEntitlement & { until: string }) | null {
   return billing as BillingEntitlement & { until: string };
 }
 
-/**
- * The first-run step's copy is true: a running trial with no card and ≥ 48 h of it left (D3), so "You won't be
- * charged until <end>" holds. A deep link to `?step=welcome` for anyone else shows Billing's own status instead.
- */
-export function trialWelcomeApplies(me: Me, now: Date): boolean {
-  const trial = runningTrial(me);
-  return trial !== null && new Date(trial.until).getTime() - now.getTime() >= TRIAL_CARRY_MIN_MS;
-}
-
-/**
- * The first-run step is due: an active account whose step applies (above), and the person hasn't answered it on any
- * device (D1). A server without the field counts as nothing answered.
- */
-export function trialWelcomeDue(me: Me, now: Date): boolean {
-  if (me.user.status !== undefined && me.user.status !== 'ACTIVE') return false;
-  if (me.user.trialPrompt?.welcomedAt) return false;
-  return trialWelcomeApplies(me, now);
-}
-
 /** The Home banner: whole days left (rounded up), hidden while snoozed except in the trial's last 3 days. */
 export function trialBannerOf(me: Me, now: Date): Extract<TrialNotice, { kind: 'trial' }> | null {
   const trial = runningTrial(me);

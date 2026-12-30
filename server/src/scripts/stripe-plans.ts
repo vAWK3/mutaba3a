@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import Stripe from 'stripe';
 import { STRIPE_API_VERSION } from '../billing/stripe/gateway.js';
-import { BILLING_COUNTRIES, ISRAEL_VAT, israelVatPercent } from '../billing/checkout.js';
+import { BILLING_TAX_LAYERS, isRateOf, type BillingTaxLayer } from '../billing/jurisdictions/index.js';
 import { listLookupKey, PLAN_NAMES, type ListCurrency, type ListInterval, type PlanName } from '../billing/plans.js';
 
 /**
@@ -9,9 +9,9 @@ import { listLookupKey, PLAN_NAMES, type ListCurrency, type ListInterval, type P
  * `metadata.mtb3a_plan` = the plan, the SaaS tax code) and its four list prices (ILS and USD, monthly and yearly, VAT
  * exclusive), each under its lookup key. **The only place the plans' amounts are written.** A key on a wrong price
  * (another amount, product or tax behaviour) gets a new price and the key moves to it; subscriptions already on the
- * old price keep it. Freelancer and Accountant products and prices are never touched. It also makes the Israeli VAT
- * tax rate at billing-countries.json's `vatRates.IL` (ISRAEL_VAT): Stripe Tax takes no Israel registration, so an
- * Israeli address is taxed with it. A changed percent makes a new rate; Checkout picks the one at the configured percent.
+ * old price keep it. Freelancer and Accountant products and prices are never touched. It also makes the tax
+ * rate of every country in `billing/jurisdictions`, switched on or not, so it is ready before the switch (MUT-2740).
+ * A changed percent makes a new rate; Checkout picks the one at the layer's percent.
  *
  * MUT-703 (ADR-340): it also makes the offers' coupons on the plans' products (`COUPON_SPEC`), **the only place offer
  * amounts and dates are written** (offers.json names the ids). Stripe can't edit a coupon's percent, duration, products
@@ -38,9 +38,9 @@ export interface PlanSpecRow {
 }
 
 const yearOf = (month: number) => month * 10;
-/** Basel, 2026-11-22 (₪39 / ₪89 / ₪249) and 2026-11-26 Q6 ($12 / $27 / $75); a year costs ten months. */
+/** Basel, 2026-11-22 (₪39 / ₪89 / ₪249) and 2026-11-26 Q6 ($12 / $27 / $75); a year costs ten months, `solo` eleven (MUT-2630, 2026-12-25: ₪429 / $132). */
 export const PLAN_SPEC: readonly PlanSpecRow[] = [
-  { plan: 'solo', name: 'MTB3A Solo · متابعة مستقل', prices: { ILS: { month: 3900, year: yearOf(3900) }, USD: { month: 1200, year: yearOf(1200) } } },
+  { plan: 'solo', name: 'MTB3A Solo · متابعة مستقل', prices: { ILS: { month: 3900, year: 42900 }, USD: { month: 1200, year: 13200 } } },
   { plan: 'business', name: 'MTB3A Business · متابعة تجاري', prices: { ILS: { month: 8900, year: yearOf(8900) }, USD: { month: 2700, year: yearOf(2700) } } },
   { plan: 'firm', name: 'MTB3A Firm · متابعة مؤسسة', prices: { ILS: { month: 24900, year: yearOf(24900) }, USD: { month: 7500, year: yearOf(7500) } } },
 ];
@@ -103,7 +103,7 @@ export interface CatalogState {
 }
 
 export type PlanAction =
-  | { kind: 'create-vat-rate'; percentage: number }
+  | { kind: 'create-vat-rate'; layer: BillingTaxLayer }
   | { kind: 'create-product'; plan: PlanName; name: string }
   | { kind: 'tag-product'; plan: PlanName; productId: string }
   | { kind: 'create-price'; plan: PlanName; lookupKey: string; currency: ListCurrency; unitAmount: number; interval: ListInterval; transfer: boolean };
@@ -124,10 +124,9 @@ function productOf(state: CatalogState, plan: PlanName) {
 }
 
 /** What it takes to make `state` match PLAN_SPEC. Pure. */
-export function planActions(state: CatalogState, spec: readonly PlanSpecRow[] = PLAN_SPEC, vatPercent: number | null = israelVatPercent(BILLING_COUNTRIES)): PlanAction[] {
+export function planActions(state: CatalogState, spec: readonly PlanSpecRow[] = PLAN_SPEC, taxLayers: readonly BillingTaxLayer[] = BILLING_TAX_LAYERS): PlanAction[] {
   const actions: PlanAction[] = [];
-  const vat = state.taxRates.some((r) => r.active && !r.inclusive && r.country === ISRAEL_VAT.country && r.percentage === vatPercent && r.metadata[ISRAEL_VAT.metadataKey] === ISRAEL_VAT.country);
-  if (vatPercent !== null && !vat) actions.push({ kind: 'create-vat-rate', percentage: vatPercent });
+  for (const layer of taxLayers) if (!state.taxRates.some((r) => isRateOf(layer, r))) actions.push({ kind: 'create-vat-rate', layer });
   for (const row of spec) {
     const product = productOf(state, row.plan);
     if (!product) actions.push({ kind: 'create-product', plan: row.plan, name: row.name });
@@ -206,7 +205,7 @@ export function describeAction(action: CatalogAction): string {
     case 'coupon-differs':
       return `coupon ${action.id} differs (${action.fields.join(', ')}): give the spec a new id and name it in offers.json`;
     case 'create-vat-rate':
-      return `create the ${action.percentage}% Israeli VAT tax rate (exclusive)`;
+      return `create the ${action.layer.percent}% ${action.layer.country} ${action.layer.name} tax rate (exclusive)`;
     case 'create-product':
       return `create product "${action.name}" (tier ${action.plan})`;
     case 'tag-product':
@@ -262,14 +261,15 @@ async function apply(stripe: Stripe, state: CatalogState, actions: readonly Cata
   const metadata = (plan: PlanName) => ({ tier: plan, mtb3a_plan: plan });
   for (const action of actions) {
     if (action.kind === 'create-vat-rate') {
+      const { country, percent, name, providerRate } = action.layer;
       await stripe.taxRates.create({
-        display_name: 'VAT',
-        description: 'Israel VAT · ضريبة القيمة المضافة',
-        percentage: action.percentage,
+        display_name: name,
+        description: providerRate.description,
+        percentage: percent,
         inclusive: false,
-        country: ISRAEL_VAT.country,
-        tax_type: 'vat',
-        metadata: { [ISRAEL_VAT.metadataKey]: ISRAEL_VAT.country },
+        country,
+        tax_type: providerRate.taxType,
+        metadata: { [providerRate.metadataKey]: country },
       });
     } else if (action.kind === 'create-product') {
       const created = await stripe.products.create({ name: action.name, tax_code: SAAS_TAX_CODE, metadata: metadata(action.plan) });

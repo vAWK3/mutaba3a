@@ -2336,7 +2336,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-issue-quote-source > span { min-width: 0; overflow-wrap: anywhere; }
 .hp-issue-lock { display: inline-flex; margin-inline-start: var(--space-1); color: var(--muted); vertical-align: middle; }
 .hp-issue-line-edited { display: inline-flex; align-items: center; color: var(--accent-text); }
-.hp-issue-line-tax { padding: 2px var(--space-2); border: 1px solid var(--border); border-radius: 999px; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
+.hp-issue-line-tax { padding: var(--space-0-5) var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-pill); font-size: var(--text-label); color: var(--muted); overflow-wrap: anywhere; }
 .hp-issue-why h3 { overflow-wrap: anywhere; }
 .hp-quote-conversion small > span { display: block; }
 .hp-quote-conversion-note { color: var(--muted); overflow-wrap: anywhere; }

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { getLocale, useLanguage, useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
-import { formatPlanPrice, launchSaving, RECOMMENDED_PLAN, yearlySaving, type PlanPeriod, type PublicPlan, type PublicPlanName } from '../../../lib/pricing/plans';
+import { formatPlanPrice, launchSaving, PAID_PLAN, yearlySaving, type PlanPeriod, type PublicPlan, type PublicPlanName } from '../../../lib/pricing/plans';
 import { countPublicPage } from '../../analytics/portalAnalytics';
 import type { SignupPick } from './signupPick';
 
@@ -25,7 +25,7 @@ export function SignupPlans({ plans, pick, onPick }: { plans: readonly PublicPla
     countPublicPage({ event: 'pricing_viewed', properties: { offer } });
   }, [offer]);
 
-  const solo = plans.find((p) => p.plan === 'solo');
+  const solo = plans.find((p) => p.plan === PAID_PLAN);
   const best = solo?.prices ? (solo.launch ? launchSaving(solo.prices[pick.currency], solo.launch.firstYear[pick.currency]) : yearlySaving(solo.prices[pick.currency])) : null;
   const launch = plans.find((p) => p.launch)?.launch ?? null;
   const showOffer = launch !== null && pick.period === 'year';
@@ -90,7 +90,6 @@ function PlanChoice({ plan, pick, money, onChoose }: { plan: PublicPlan; pick: S
       <span className="hp-type-card-text">
         <span className="hp-signup-plan-head">
           <span className="hp-type-card-label">{t(`hosted.plan.name.${plan.plan}`)}</span>
-          {plan.plan === RECOMMENDED_PLAN && <span className="hp-signup-plan-badge">{t('hosted.signup.plans.recommended')}</span>}
         </span>
         <PlanPrice plan={plan} pick={pick} money={money} />
         <LimitsLine plan={plan} />

@@ -112,8 +112,9 @@ describe('homeNoticeOf (wireframe 7, 13554 #5)', () => {
 describe('the plan ladder (MUT-705)', () => {
   it('names the next plan up, and none at the top or off the ladder', () => {
     expect(nextPlanOf('starter')).toBe('solo');
-    expect(nextPlanOf('solo')).toBe('business');
-    expect(nextPlanOf('business')).toBe('firm');
+    // MUT-2630: one plan is sold, so a paid plan has no next one.
+    expect(nextPlanOf('solo')).toBeNull();
+    expect(nextPlanOf('business')).toBeNull();
     expect(nextPlanOf('firm')).toBeNull();
     expect(nextPlanOf('freelancer')).toBeNull();
     expect(nextPlanOf(null)).toBeNull();

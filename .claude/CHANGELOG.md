@@ -1,22 +1,64 @@
 ## 2026-12-30 - Document requests in the phone app: what the review asked for (MUT-1851)
 - Why: this phone version reaches the stores before the switch-on, so it has to be right first.
-- Changed: `signerIsYou` on a request; `?latest=true` reads Makhzan now; a send left behind by a dead process frees its key after 5 minutes, that operation only; `document_requests` in `/v1/me`; the portal's bell, dot and Waiting for you leave requests out until MUT-2690. ADR-801 d14. API 1.658.0-mut1851. No migration. Still off.
+- Changed: `signerIsYou` on a request; `?latest=true` reads Makhzan now; a send left behind by a dead process frees its key after 5 minutes, that operation only; `document_requests` in `/v1/me`; the portal's bell, dot and Waiting for you leave requests out until MUT-2690. ADR-801 d14. API 1.660.0-mut1851. No migration. Still off.
 - Files: server/src/document-requests/{records,service,client-side}.ts, routes/{own-document-requests,me,waiting}.ts, notifications/context.ts, repositories/{ports,memory,prisma}.ts, makhzan/contract.ts, app.ts, their tests.
 
 ## 2026-12-30 - A client's first answer to an office is confirmed with an emailed code (MUT-1851)
 - Why: an office must know that the person answering in MTB3A reads the mailbox it wrote to (Makhzan's MAKH-99).
-- Changed: `POST /v1/document-requests/{requestId}/confirmation/code` and `…/confirmation` carry Makhzan's code; sending and declining may answer 409 CONFIRM_FIRST or CANNOT_CONFIRM, which keep nothing under the Idempotency-Key. ADR-801 d13. API 1.658.0-mut1851. No migration. Still off.
+- Changed: `POST /v1/document-requests/{requestId}/confirmation/code` and `…/confirmation` carry Makhzan's code; sending and declining may answer 409 CONFIRM_FIRST or CANNOT_CONFIRM, which keep nothing under the Idempotency-Key. ADR-801 d13. API 1.660.0-mut1851. No migration. Still off.
 - Files: server/src/document-requests/confirming.ts (new), routes/own-document-requests.ts, makhzan/{client,contract}.ts, their tests.
 
 ## 2026-12-29 - Clients answer document requests in MTB3A for named offices only (MUT-1851)
 - Why: Basel wants it on for one pilot accountant first; `CLIENT_ANSWERS` was for everyone or nobody.
-- Changed: `CLIENT_ANSWERS_OFFICES` (Terraform `client_answers_offices`) names the offices by organization id, or `all`; none named is nobody. Another office's request stays invisible to the client. The client's link to sign is asked for with `side: RECIPIENT` (Makhzan 0.25.0). ADR-801 d11, d12. API 1.658.0-mut1851 (descriptions only). No migration. Still off.
+- Changed: `CLIENT_ANSWERS_OFFICES` (Terraform `client_answers_offices`) names the offices by organization id, or `all`; none named is nobody. Another office's request stays invisible to the client. The client's link to sign is asked for with `side: RECIPIENT` (Makhzan 0.25.0). ADR-801 d11, d12. API 1.660.0-mut1851 (descriptions only). No migration. Still off.
 - Files: server/src/{config,index,app}.ts, document-requests/{client-side,client-news,service}.ts, routes/{own-document-requests,document-request-batches}.ts, makhzan/client.ts, Terraform, their tests.
 
 ## 2026-12-29 - A client sends a requested document, or declines, from MTB3A: the server part (MUT-1851)
 - Why: a client signed in to MTB3A had to answer their accountant through an emailed link and a code.
-- Changed: `POST /v1/document-requests/{requestId}/documents/{documentId}/files` and `…/decline` hand the answer to Makhzan (MAKH-87) and keep nothing; a document says `checking` until it is scanned. Behind `CLIENT_ANSWERS`, still off. ADR-801 d10. API 1.658.0-mut1851, analytics 2.306.0. No migration.
+- Changed: `POST /v1/document-requests/{requestId}/documents/{documentId}/files` and `…/decline` hand the answer to Makhzan (MAKH-87) and keep nothing; a document says `checking` until it is scanned. Behind `CLIENT_ANSWERS`, still off. ADR-801 d10. API 1.660.0-mut1851, analytics 2.308.0. No migration.
 - Files: server/src/{routes/own-document-requests,makhzan/client,makhzan/contract,document-requests/*,billing/gate}.ts, their tests, docs/analytics/events.json.
+
+## 2026-12-29 - The tax on our own prices is a setting per country, and it is off (MUT-2740)
+- Why: Barmajiyat Ltd is not registered for Israeli VAT, so billing must not add 18%, and must be able to again with a setting (ADR-809).
+- Changed: `BILLING_TAX_JURISDICTIONS` (empty by default) names the countries whose tax checkout, address changes and the billing engine add. With it empty, an Israeli address is sold in shekels at the price alone and no longer needs the Stripe rate. Israel's 18% is the first layer, `server/src/billing/jurisdictions/il/`.
+- Stripe's automatic tax is off on every Checkout, change of plan, yearly switch and resumed month. Addresses and tax numbers are still asked for.
+- An engine purchase left unfinished when the setting changes is finished with the tax it was written with (it was held before).
+- New: `npm run billing:tax-remove` lists the subscriptions that still carry our rate in a country that is off, later parts of a schedule included; `--yes --list=…` takes it off, only while the list is the one that was read and the setting is the server's.
+- `GET /v1/plans` has `vatRates`. Billing says "You pay {due} today", without a VAT remark.
+- An unknown code or a country without a layer stops the server from starting. Checkout subscriptions keep the tax they were sold with.
+- The portal writes "+ VAT" and the VAT line only for a country in `vatRates` (new on `GET /v1/billing`; `vatRate` stays).
+- A bill per business and a second business's price (MUT-2630) follow the same rule: "+ VAT" only where a country is on.
+- MUT-2420's screens: the exempt line's tag uses the design tokens; the billing address has no computed direction, and its new fields are classified in the direction test.
+- New: `npm run billing:tax-check -- IL` (read only), `docs/operations/billing-tax.md`.
+- The VAT on customers' own invoices is unchanged.
+- Terms version 2026-12-30 (en, ar; Basel approved the wording 2026-12-30): prices don't include VAT; where it applies it is added on top, on its own line. Everyone accepts again. Website first, then the server.
+- API 1.659.0-mut2740, no migration.
+- Files: server/src/{billing,routes,scripts}/, server/src/{app,config,index,schemas}.ts, server/infrastructure/terraform/, src/hosted/{components,data,pages}/, src/content/legal/terms/.
+
+## 2026-12-29 - A business's own line gets what 39 includes (MUT-2634)
+- Changed: a business with its own Pro line has 100 documents, 200 receipts, 200 AI reads, 100 email receipts, 1 partner and 3 staff, plus its add-ons; the person-wide Solo row is unchanged. Seat add-ons raise the staff invite limit.
+- Files: server/src/{usage/plan-of,billing/owner-cap,routes/firm-members}.ts.
+
+## 2026-12-29 - A bill per business in the portal; no trial anywhere (MUT-2630)
+- Why: Basel: one paid plan per business with packs, and no trial.
+- Changed: a new business past the free one is created unpaid and opens its bill page; Billing shows a card per business (plan, total, meters, packs with a charge preview). The one-time Solo trial, the trial step and accountant trial offers are gone; sign-up starts no trial while STARTER_PLAN is on. Running trials and grants still work. `soloTrialOffer` is always false, `POST /v1/billing/solo-trial/offered` always 404 (deprecated). API 1.654.0-mut2630.
+- Files: src/hosted, server/src/{routes,auth,billing,accountants,identity}, qa/.
+
+## 2026-12-29 - One paid price per business: Starter and Pro (MUT-2630)
+- Why: Basel: 39 ILS a month / 429 a year per business before VAT, no trial; Starter free; plan `solo` is now Pro / احترافي / מקצועי.
+- Changed: `/v1/plans` and `/v1/billing` plans carry `onSale` (only Starter and `solo`); `solo` prices on `/v1/plans` come from the vendored catalog; landing shows two cards; portal offers no closed plan; Stripe catalog script makes `solo` yearly ₪429 / $132. Limits unchanged (MUT-2634).
+- Release: run the Stripe catalog script (`billing:plans`) before this ships, or Checkout still charges the old yearly price.
+- Files: server/src/{billing,routes/plans,routes/billing,scripts/stripe-plans,email/templates}, src/{lib/pricing,pages/landing,hosted}, qa/.
+
+## 2026-12-29 - A business's bill, linked from the portal (MUT-2706)
+- Why: a business's Barmajiyat bill is on business.brmajiyat.com and MTB3A had no way to it.
+- Changed: `/v1/me` marks a business with `barmajiyatBill` for its owner who has a linked Barmajiyat account and a Barmajiyat team (API 1.649.0-mut2706). The portal shows one link, on the Business page and the profile's settings. Event `barmajiyat_bill_opened` (contract 2.305.0). The phone is left out until Basel decides on store rules.
+- Files: server/src/{identity/bill-page,routes/me,schemas,auth/store-guard}.ts, src/hosted/pages/{business,profile}, i18n, docs/{analytics/events.json,surface-parity.md}.
+
+## 2026-12-29 - The billing engine says when a stop can be taken back (MUT-2727)
+- Why: the Barmajiyat page offered "Keep paying" on a business ending through a claim or a change of payer, where it fails with NOTHING_TO_KEEP.
+- Changed: an account's `paysFor` row with an end carries `canKeep`, true only for the owner's own stop. Engine port 0.11.0 vendored (adds the BAR-230 grace case). No migration, no flag.
+- Files: server/src/billing/engine/{ledger.ts,contract/*}, its service test.
 
 ## 2026-12-29 - The portal's screens for a business outside Israel, switched off (MUT-2420)
 - Why: core issuing (MUT-2419) had no screens, and the portal showed Israel's screens to every business (ADR-785).

@@ -30,6 +30,9 @@ export interface PlanLimitsShown {
   members: number;
   documentsPerMonth: number;
   scansPerMonth: number;
+  aiReadsPerMonth: number;
+  emailReceiptsPerMonth: number;
+  accountantMessagesPerMonth: number;
 }
 
 export interface PublicPlan {
@@ -49,9 +52,10 @@ export interface Saving {
   percent: number;
 }
 
-/** The plan a new freelancer usually starts on, marked Recommended (Basel, 2026-12-07). */
-export const RECOMMENDED_PLAN: PaidPlanName = 'solo';
-const PLAN_ORDER: readonly PublicPlanName[] = ['starter', 'solo', 'business', 'firm'];
+/** The paid plan: the one sold, per business (MUT-2630). */
+export const PAID_PLAN: PaidPlanName = 'solo';
+/** MUT-2630: what a person can start on: free Starter and the one per-business plan. */
+const PLAN_ORDER: readonly PublicPlanName[] = ['starter', 'solo'];
 const MONTHS_IN_YEAR = 12;
 export const PLANS_TIMEOUT_MS = 3000;
 /** Only Israel's own zone opens in shekels; everyone else (Hebron and Gaza too, ADR-288 d4) in dollars. */
@@ -124,7 +128,17 @@ function limitsOf(raw: unknown): PlanLimitsShown | null {
   const l = raw as Record<string, unknown>;
   const fields = ['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth'] as const;
   if (!fields.every((f) => isCount(l[f]))) return null;
-  return { businesses: l['businesses'] as number, partners: l['partners'] as number, members: isCount(l['members']) ? l['members'] : 0, documentsPerMonth: l['documentsPerMonth'] as number, scansPerMonth: l['scansPerMonth'] as number };
+  const optional = (field: string) => (isCount(l[field]) ? l[field] : 0);
+  return {
+    businesses: l['businesses'] as number,
+    partners: l['partners'] as number,
+    members: optional('members'),
+    documentsPerMonth: l['documentsPerMonth'] as number,
+    scansPerMonth: l['scansPerMonth'] as number,
+    aiReadsPerMonth: optional('aiReadsPerMonth'),
+    emailReceiptsPerMonth: optional('emailReceiptsPerMonth'),
+    accountantMessagesPerMonth: optional('accountantMessagesPerMonth'),
+  };
 }
 
 function planListOf(body: unknown): PublicPlan[] | null {

@@ -11,9 +11,9 @@ import { pilotDay } from './pilot-end-copy.js';
  */
 export type AccountantTrialStage = 'ending' | 'ended';
 
-const PLAN_EN = { solo: 'Solo', business: 'Business', firm: 'Firm' } as const;
-const PLAN_AR = { solo: 'مستقل', business: 'تجاري', firm: 'مؤسسة' } as const;
-const PLAN_HE = { solo: 'עצמאי', business: 'עסקי', firm: 'עסק' } as const;
+const PLAN_EN = { solo: 'Pro', business: 'Business', firm: 'Firm' } as const;
+const PLAN_AR = { solo: 'احترافي', business: 'تجاري', firm: 'مؤسسة' } as const;
+const PLAN_HE = { solo: 'מקצועי', business: 'עסקי', firm: 'עסק' } as const;
 
 function planName(v: AccountantTrialMailVars, locale: UserLocale): string {
   return locale === 'ar' ? PLAN_AR[v.plan] : locale === 'he' ? PLAN_HE[v.plan] : PLAN_EN[v.plan];

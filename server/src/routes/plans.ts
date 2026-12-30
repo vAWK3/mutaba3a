@@ -4,9 +4,12 @@ import type { AppEnv } from '../auth/middleware.js';
 import type { Catalog } from '../billing/checkout.js';
 import { firstAmountsOf, OFFERS, type OfferCatalogs, type OfferEntry } from '../billing/offer.js';
 import { launchOfferFor } from '../billing/offer-read.js';
+import { NO_BILLING_TAXES, type BillingTaxes } from '../billing/jurisdictions/index.js';
 import { LIMIT_FIELDS, PUBLIC_PLANS } from '../billing/plan-limits.js';
 import { limitsViewOf } from '../billing/plan-limits-store.js';
-import { PLAN_NAMES, type PlanName } from '../billing/plans.js';
+import { SUITE_CATALOG } from '../billing/engine/catalog.js';
+import { dayOf } from '../billing/engine/contract/calendar.js';
+import { FREE_PLAN, PLAN_NAMES, PLANS_ON_SALE, type PlanName } from '../billing/plans.js';
 import type { CheckoutGateway } from '../billing/stripe/checkout-gateway.js';
 import { NO_CATALOG, planCatalogsOrNothing } from '../billing/yearly-switch-line.js';
 import type { Logger } from '../logger.js';
@@ -51,18 +54,22 @@ const PublicPlansSchema = z
     plans: z.array(
       z.object({
         plan: z.enum(PUBLIC_PLANS),
+        onSale: z.boolean().openapi({ description: 'MUT-2630: whether a person can start on this plan today (Starter, and `solo`, sold per business). The others are closed.' }),
         limits: PlanLimitsSchema,
         scheduled: z.array(z.object({ field: LimitFieldSchema, value: z.number().int(), effectiveFrom: z.string().datetime() })).openapi({ description: 'Announced changes, soonest first. A decrease lists here until the first of next month.' }),
         prices: PublicPlanPricesSchema.nullable().openapi({ description: 'MUT-365: null for Starter, and for every plan while the catalog cannot be read.' }),
         launch: PublicPlanLaunchSchema.nullable().openapi({ description: 'MUT-365: null for Starter, when no launch coupon runs, or while plans are not on sale.' }),
       }),
     ),
+    vatRates: z.array(z.object({ country: z.string().length(2), percent: z.number() })).openapi({ description: 'MUT-2740: the countries whose tax this server adds on top of its prices; empty when none.' }),
   })
   .openapi('PublicPlans');
 
 export interface PlansRouteOptions {
   /** Stripe's catalog and coupons (cached by the gateway); null on a server without Stripe: no prices. */
   checkout: CheckoutGateway | null;
+  /** MUT-2740: the country taxes added on top. Public, so billing:tax-remove can compare its setting with the server's. */
+  taxes?: BillingTaxes;
   /** PLAN_CHECKOUT: the launch offer shows only while someone could take it. */
   planSales: boolean;
   offers?: readonly OfferEntry[];
@@ -76,6 +83,20 @@ const NO_PRICES: { prices: Record<PlanName, PublicPrices | null>; launches: Reco
   prices: { solo: null, business: null, firm: null },
   launches: { solo: null, business: null, firm: null },
 };
+
+/** MUT-2630: the per-business price in force today in the vendored catalog (before VAT); null without both intervals. */
+function catalogPricesOf(plan: PlanName, now: Date): PublicPrices | null {
+  const day = dayOf(now);
+  const prices = SUITE_CATALOG.apps.flatMap((a) => a.lines).find((l) => l.line === `mtb3a.${plan}`)?.prices ?? [];
+  const inForce = (currency: 'ILS' | 'USD', interval: 'month' | 'year') => prices.find((p) => p.currency === currency && p.interval === interval && p.from <= day && (p.to === undefined || day <= p.to))?.amountMinor;
+  const pair = (currency: 'ILS' | 'USD') => {
+    const month = inForce(currency, 'month');
+    const year = inForce(currency, 'year');
+    return month === undefined || year === undefined ? null : { month, year };
+  };
+  const result = { ILS: pair('ILS'), USD: pair('USD') };
+  return result.ILS || result.USD ? result : null;
+}
 
 /** MUT-365: the paid plans' prices and launch offers; a Stripe failure hides them, never the read. */
 async function pricesAndLaunches(options: PlansRouteOptions | undefined, now: Date, requestId: string): Promise<typeof NO_PRICES> {
@@ -130,11 +151,13 @@ export function plansRoutes(store: Pick<LedgerStore, 'planLimits'>, options?: Pl
       const body = {
         plans: PUBLIC_PLANS.map((plan) => ({
           plan,
+          onSale: plan === FREE_PLAN || (PLANS_ON_SALE as readonly string[]).includes(plan),
           limits: { ...limits[plan] },
           scheduled: scheduled.filter((s) => s.plan === plan).map((s) => ({ field: s.field, value: s.value, effectiveFrom: s.effectiveFrom.toISOString() })),
-          prices: plan === 'starter' ? null : sold.prices[plan],
+          prices: plan === 'starter' ? null : (PLANS_ON_SALE as readonly string[]).includes(plan) ? catalogPricesOf(plan, now) : sold.prices[plan],
           launch: plan === 'starter' ? null : sold.launches[plan],
         })),
+        vatRates: (options?.taxes ?? NO_BILLING_TAXES).list().map(({ country, percent }) => ({ country, percent })),
       };
       const etag = `"${createHash('sha256').update(JSON.stringify(body)).digest('hex').slice(0, 24)}"`;
       c.header('Access-Control-Allow-Origin', '*');

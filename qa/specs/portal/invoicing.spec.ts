@@ -1433,22 +1433,22 @@ test('on Starter the Tax Authority step offers the upgrade; a kept connection is
     await region5().click();
   });
 
-  await step('AC9 It offers Upgrade to Solo and no Connect', async () => {
-    await expect(taStep.getByRole('button', { name: 'Upgrade to Solo' })).toBeVisible();
+  await step('AC9 It offers Upgrade to Pro and no Connect', async () => {
+    await expect(taStep.getByRole('button', { name: 'Upgrade to Pro' })).toBeVisible();
     await expect(taStep.getByTestId('tax-authority-connect')).toHaveCount(0);
   });
 
-  await step('AC9 Upgrade to Solo opens Billing', async () => {
-    await taStep.getByRole('button', { name: 'Upgrade to Solo' }).click();
+  await step('AC9 Upgrade to Pro opens Billing', async () => {
+    await taStep.getByRole('button', { name: 'Upgrade to Pro' }).click();
     await expect(page.getByRole('dialog', { name: 'Billing' })).toBeVisible();
   });
 
   const kept = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], invoicing: 'ready', taxAuthority: { plan: 'starter', connected: true } });
-  await step('AC11 A connection made on a paid plan is kept (suspended): Upgrade to Solo and Disconnect', async () => {
+  await step('AC11 A connection made on a paid plan is kept (suspended): Upgrade to Pro and Disconnect', async () => {
     await kept.open(page, setupPath);
     await region5().click();
     await expect(taStep).toHaveAttribute('data-state', 'suspended');
-    await expect(taStep.getByRole('button', { name: 'Upgrade to Solo' })).toBeVisible();
+    await expect(taStep.getByRole('button', { name: 'Upgrade to Pro' })).toBeVisible();
     await expect(taStep.getByRole('button', { name: 'Disconnect' })).toBeVisible();
   });
 
@@ -1459,10 +1459,10 @@ test('on Starter the Tax Authority step offers the upgrade; a kept connection is
     await expect(taStep.getByRole('button', { name: 'Disconnect' })).toHaveCount(0);
   });
 
-  await step('AC12 In Arabic the button names «مستقل»', async () => {
+  await step('AC12 In Arabic the button names «احترافي»', async () => {
     await kept.open(page, setupPath, 'ar');
     await region5().click();
-    await expect(taStep.getByRole('button', { name: 'الترقية إلى «مستقل»' })).toBeVisible();
+    await expect(taStep.getByRole('button', { name: 'الترقية إلى «احترافي»' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expectNoHorizontalOverflow(page);
   });

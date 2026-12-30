@@ -54,7 +54,7 @@ features:
       - The drawer is open with the name and Business chosen
       - The banner reads "Business includes 3 businesses" and nothing is created
   - id: downgrade-refused
-    title: On Business with two businesses, Change plan › Solo is refused with the count and Confirm stays off
+    title: On Business with two businesses, Change plan › Pro is refused with the count and Confirm stays off
     tier: secondary
     tickets: [BAR-76]
     paths:
@@ -62,10 +62,10 @@ features:
       - src/hosted/data/planChangeQueries.ts
     steps:
       - As a Business subscriber with two businesses, open Billing's Change plan
-      - Choose Solo
+      - Choose Pro
     expect:
       - The four plans are listed, Business marked Current
-      - The pane reads "Solo includes 1 business · You have 2 businesses" and Confirm is off
+      - The pane reads "Pro includes 1 business · You have 2 businesses" and Confirm is off
   - id: included-account
     title: An included account at its business count sees the count and Write to us, and no address opens a plan list
     tier: secondary

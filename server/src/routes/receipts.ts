@@ -156,7 +156,7 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
     if (!options.booksCheck) throw new ApiError('VALIDATION_FAILED', 'These receipts are not one payment’s documents in the books check', { field: 'fileWith', reason: 'NOT_IN_PAIR' });
     const access = await booksCheckAccess(store, organization, firmRole, c.get('now')());
     if (access === 'none') throw roleNotPermitted('SUBMITTER', { action: 'books-check' });
-    if (access !== 'full') throw new ApiError('PLAN_REQUIRED', 'Fixing the books check comes with Solo, Business or Firm', { feature: 'booksCheck', nextPlan: BOOKS_CHECK_NEXT_PLAN });
+    if (access !== 'full') throw new ApiError('PLAN_REQUIRED', 'Fixing the books check comes with Pro', { feature: 'booksCheck', nextPlan: BOOKS_CHECK_NEXT_PLAN });
     return pairForApprove({ store, organizationId: organization.id }, receiptId, fileWith);
   }
 

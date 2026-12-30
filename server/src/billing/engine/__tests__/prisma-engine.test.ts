@@ -51,6 +51,30 @@ if (!url) {
     });
   });
 
+  describe('MUT-2740: a purchase paid with 18%, and the tax off before it was finished', () => {
+    it.each([['its rule kept with it', false], ['written by api 0.44.7, with none', true]])('%s: finished as it was paid, and nothing is stuck', async (_, old) => {
+      await empty();
+      last = harness('2027-03-10', { store, newOrg: randomUUID });
+      const h = last, { uid } = await h.adapter.seedPerson(), orgId = randomUUID();
+      const { body } = await h.call('POST', '/engine/v1/accounts', { uid, body: { name: 'A', currency: 'ILS', billTo: { legalName: 'A', email: 'a@example.test', address: { country: 'IL' } } } });
+      const accountId = (body as { id: string }).id;
+      await h.engine.saveCard(accountId, CARD);
+      await h.call('PUT', `/engine/v1/orgs/${orgId}/payer`, { uid, body: { accountId } });
+      const buy = (line: string, key: string) => h.call('PUT', `/engine/v1/orgs/${orgId}/lines/${line}`, { uid, key, body: {} });
+      h.collector.failAfter = new Error('lost');
+      expect((await buy('makhzan.plus', 'k1')).status).toBe(503);
+      h.collector.failAfter = null;
+      if (old) await prisma.$executeRaw`UPDATE "suite_payments" SET "command" = "command" - 'vat'`;
+      h.options.rules.vat = {};
+      expect((await buy('makhzan.plus', 'k1')).status).toBe(200);
+      const [charge] = await prisma.suiteCharge.findMany({ where: { orgId } });
+      expect(charge).toMatchObject({ status: 'paid', totalMinor: h.collector.bills[0]!.totalMinor });
+      expect(charge!.taxMinor).toBeGreaterThan(0);
+      expect((await buy('makhzan.pro', 'k2')).status).toBe(200);
+      expect(h.collector.bills.map((b) => b.taxMinor > 0)).toEqual([true, false]);
+    });
+  });
+
   describe('what the 0.7.0 engine wrote', () => {
     it('is read as it is: the same bill, no event, nothing charged again', async () => {
       await empty();

@@ -22,12 +22,10 @@ import {
   type CheckoutRefusal,
   type PersonBilling,
   addressRefusalOf,
-  ISRAEL_VAT,
-  israelVatPercent,
-  soloTrialOpen,
   type PlanCatalogs,
   type SubscriptionState,
 } from '../billing/checkout.js';
+import type { BillingTaxes } from '../billing/jurisdictions/index.js';
 import type { BillingProvider } from '../billing/provider.js';
 import { planChangeView } from '../billing/plan-change.js';
 import { pilotRecapFor, recapView, sharedPilotRecapFor } from '../billing/recap-read.js';
@@ -43,8 +41,10 @@ import { listPriceOf } from '../billing/retention.js';
 import { comebackFactsOf, comebackOfferOrNothing } from '../billing/comeback-read.js';
 import { entitlementsWithFactsFor } from '../billing/coverage.js';
 import { businessCapView as viewOf } from '../billing/business-cap.js';
+import { billedPerBusiness } from '../billing/per-business.js';
+import { billPagesOf } from '../identity/bill-page.js';
 import { profilePlanSubscriptions, trialTimelineOf } from '../billing/entitlement.js';
-import { currentPlanOf, intervalOfLookupKey, PLAN_NAMES, type PlanName } from '../billing/plans.js';
+import { currentPlanOf, intervalOfLookupKey, PLAN_NAMES, PLANS_ON_SALE, type PlanName } from '../billing/plans.js';
 import type { LimitsTable } from '../billing/plan-limits.js';
 import { limitsOf, planNoticesOf } from '../billing/plan-limits-store.js';
 import { accountantPlanSubscriptions, resolveAccountantPlan } from '../billing/accountant-plan.js';
@@ -90,6 +90,8 @@ export interface BillingRouteOptions {
   /** Null: Stripe isn't configured; GET says so, the two POSTs answer 503 BILLING_NOT_CONFIGURED. */
   checkout: CheckoutGateway | null;
   countries: BillingCountries;
+  /** MUT-2740 (ADR-809): the country taxes live on our own prices. */
+  taxes: BillingTaxes;
   limiter: RateLimiter;
   /** Where Stripe sends the person back (the setup-link rule: PORTAL_ORIGIN, else the request's own origin). */
   portalOrigin?: string | undefined;
@@ -213,8 +215,9 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
           // MUT-702 Part B (ADR-288): the plans on sale and the saved billing address (prefill).
           plans,
           billingAddress,
-          // MUT-750 (ADR-290): the rate the portal shows as the VAT line for an Israeli address.
-          vatRate: vatRateView(options.countries),
+          // MUT-750 (ADR-290), MUT-2740: the rates the portal shows as the VAT line, by country; `vatRate` for older portals.
+          vatRate: vatRateView(options.taxes),
+          vatRates: options.taxes.list().map(({ country, percent }) => ({ country, percent })),
           // MUT-752 (ADR-296): the free pilot, from the same facts and `now` as the entitlements.
           pilot: await pilotView(store, user.id, owned, now, catalogs.plans),
           // MUT-753 (ADR-330): the pilot's end state, from the same facts.
@@ -246,13 +249,12 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
         'subscription (the mirror and Stripe agree) carries the launch coupon while it runs; a coupon that is gone or can’t be read means ' +
         'full price. `expectedOffer`, the offer the drawer showed: if it no longer applies, 409 OFFER_ENDED and no Checkout. ' +
         'MUT-702 Part B (ADR-288, PLAN_CHECKOUT): `plan` solo, business or firm sells that plan through the provider port (Stripe, sold by ' +
-        'Barmajiyat). It needs `address`, whose country must be `country`: it is saved on the customer first, sets the currency and Stripe ' +
-        'Tax computes the tax from it (18% VAT on top in Israel); Stripe’s page shows it and can’t change it. The person’s other open ' +
-        'profile-plan Checkouts are expired. `trial: true` (Solo only) carries the one-time 14-day Solo ' +
-        'trial with a card required, for an account web onboarding offered it to that never used it. MUT-703: a yearly plan Checkout by ' +
+        'Barmajiyat). It needs `address`, whose country must be `country`: it is saved on the customer first, sets the currency ' +
+        'and the tax added on top (MUT-2740: only a country in `vatRates` has one; Stripe’s automatic tax is off); Stripe’s page shows it and can’t change it. The person’s other open ' +
+        'profile-plan Checkouts are expired. `trial` is always 409 TRIAL_NOT_OFFERED (MUT-2630: there is no trial). MUT-703: a yearly plan Checkout by ' +
         'someone who never had a subscription that took money carries the plans’ launch coupon while it runs; otherwise a monthly one by ' +
-        'someone the come-back is open to carries the plans’ come-back coupon. `expectedOffer` and OFFER_ENDED as above. No offer on the ' +
-        'Solo trial or on an accountant’s activation. MUT-1138 (PILOT_END on): a tester who subscribes while their own pilot runs, 48 h or more before ' +
+        'someone the come-back is open to carries the plans’ come-back coupon. `expectedOffer` and OFFER_ENDED as above. No offer on ' +
+        'an accountant’s activation. MUT-1138 (PILOT_END on): a tester who subscribes while their own pilot runs, 48 h or more before ' +
         'its end, is not charged until it ends (the subscription’s `trial_end` is the pilot’s end); closer than that, billing starts now.',
       security: SESSION_ONLY,
       request: { body: { required: true, content: { 'application/json': { schema: CheckoutSessionRequestSchema } } } },
@@ -271,6 +273,8 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
         throw new ApiError('NOT_FOUND', 'Not found');
       }
       if (body.plan === 'solo' || body.plan === 'business' || body.plan === 'firm') {
+        // MUT-2630: where a business has its own bill page, a plan for the whole person would charge for it twice.
+        if (await billedPerBusiness(store, user.id) && (await billPagesOf(store, user.id, await ownedProfilesOf(store, user.id))).size > 0) throw refusalError('BILLED_PER_BUSINESS');
         const url = await planSale(c, store, checkout, user, { ...body, plan: body.plan }, returnUrl, now, options, provider);
         return c.json({ url }, 200);
       }
@@ -546,6 +550,7 @@ function refusalError(reason: Refusal): ApiError {
 const CONFLICT_MESSAGES: Record<Exclude<Refusal, 'VALIDATION_FAILED' | 'COUNTRY_NEEDS_BUSINESS' | 'PRICES_NOT_SET' | 'ADDRESS_INVALID'>, string> = {
   TRIAL_NOT_OFFERED: 'The Solo trial is not offered to this account',
   PLAN_CHECKOUT_OFF: 'These plans are not on sale yet',
+  BILLED_PER_BUSINESS: 'Each business is paid for on its own bill page',
   ALREADY_SUBSCRIBED: 'You already have a subscription; change it from Manage billing',
   RESUME_IN_PORTAL: 'Your last payment did not go through; pay the open invoice from Manage billing',
   CONTACT_US: 'This subscription needs a hand from us; please contact us',
@@ -917,10 +922,10 @@ function subscriptionView(sub: BillingSubscriptionRecord & { tier: Exclude<Billi
 }
 
 /** MUT-418 (D11): `"*"` is sent as `consumerEverywhere`, so `consumer` stays a plain list for every client. */
-/** MUT-750 (ADR-290): the configured Israeli VAT, or null with none (Israel is then not sold). */
-function vatRateView(countries: BillingCountries): { country: 'IL'; percent: number } | null {
-  const percent = israelVatPercent(countries);
-  return percent === null ? null : { country: 'IL', percent };
+/** MUT-750 (ADR-290): Israel's rate alone, for a portal opened before `vatRates`; null while its tax is off. */
+function vatRateView(taxes: BillingTaxes): { country: 'IL'; percent: number } | null {
+  const layer = taxes.live('IL');
+  return layer && { country: 'IL', percent: layer.percent };
 }
 
 function countriesView(countries: BillingCountries) {
@@ -984,10 +989,9 @@ async function accountantCatalogOrNothing(checkout: CheckoutGateway, logger: Pic
 
 /**
  * MUT-702 Part B (ADR-288): a Checkout for Solo, Business or Firm through the provider port. The billing address comes
- * with the request (asked only here, never at sign-up): its country sets the currency and Stripe Tax computes the tax
- * from it (18% VAT on top in Israel). The Freelancer rules apply (ALREADY_SUBSCRIBED across every profile plan: moving
+ * with the request (asked only here, never at sign-up): its country sets the currency and the tax added on top,
+ * where that country's is switched on. The Freelancer rules apply (ALREADY_SUBSCRIBED across every profile plan: moving
  * between plans is MUT-734), with Stripe asked first. No launch or come-back offer until MUT-703 makes them per plan.
- * `trial: true` carries the one-time Solo trial (14 days, card up front) where `soloTrialOpen` allows it.
  */
 async function planSale(
   c: Context<AppEnv>,
@@ -1037,23 +1041,20 @@ export async function startPlanCheckout(
   const address = body.address ?? null;
   if (!address || address.country !== body.country || addressRefusalOf(address)) throw refusalError('ADDRESS_INVALID');
   const [summary, owned] = await Promise.all([store.billing.summaryOf(payer.id), ownedWithEntitlements(store, payer.id, now)]);
-  if (body.trial) {
-    const trial = body.plan === 'solo' ? await store.billing.paidTrialOf(payer.id) : null;
-    const open = soloTrialOpen({ since: c.get('soloTrialOfferSince'), starterPlan: store.billing.starterPlan, currentPlan: currentPlanOf(owned.entitlements), createdAt: payer.createdAt, trial });
-    if (!open) throw refusalError('TRIAL_NOT_OFFERED');
-  }
+  // MUT-2630 (Basel: no trial): `trial` stays in the contract and is always refused.
+  if (body.trial) throw refusalError('TRIAL_NOT_OFFERED');
   const profileSubscriptions = profilePlanSubscriptions(summary.subscriptions);
   const person: PersonBilling = { subscriptions: profileSubscriptions, owned: owned.entitlements };
   const refusal = checkoutRefusalOf({ ...body, now }, person, options.countries);
   if (refusal) throw refusalError(refusal);
-  const vat = body.country === ISRAEL_VAT.country ? israelVatPercent(options.countries) : null;
-  const [catalogs, israelVatRateId] = await viaStripe(() => Promise.all([provider.catalogs(), vat === null ? null : provider.israelVatRate(vat)]), payer, null, options.logger);
+  const layer = options.taxes.live(body.country);
+  const [catalogs, rateId] = await viaStripe(() => Promise.all([provider.catalogs(), layer && provider.taxRateId(layer)]), payer, null, options.logger);
   // MUT-1138 (epic MUT-1101): a tester who subscribes before their own pilot ends starts paying when it ends (Basel,
   // 2026-12-03): the pilot's end is the subscription's `trial_end` (`trialCarriedOver`: 48 h or more ahead, else now).
-  const pilotEnds = body.trial ? null : (pilotOfferWindowOf(store, payer.id, owned, now)?.endsAt ?? null);
+  const pilotEnds = (pilotOfferWindowOf(store, payer.id, owned, now)?.endsAt ?? null);
   const trialEnds = summary.trialStartedAt ? trialTimelineOf(summary.trialStartedAt).endsAt : null;
   const trialEndsAt = pilotEnds && (!trialEnds || pilotEnds.getTime() > trialEnds.getTime()) ? pilotEnds : trialEnds;
-  const input = { userId: payer.id, ...body, address, soloTrial: body.trial === true, israelVatRateId, returnUrl, now, trialEndsAt };
+  const input = { userId: payer.id, ...body, address, tax: layer && { layer, rateId }, returnUrl, now, trialEndsAt };
   const plan = planCheckout(input, person, options.countries, catalogs[body.plan]);
   if (!plan.ok) throw refusalError(plan.code);
   const linked = summary.account?.stripeCustomerId ?? null;
@@ -1084,7 +1085,7 @@ export async function startPlanCheckout(
     linked,
     options.logger,
   );
-  const metadata = { plan: body.plan, interval: body.interval, currency: plan.currency, buyer: body.buyer, country: body.country, offer: applied?.id ?? null, trial: body.trial === true, seller: provider.seller, ...(actor.id !== payer.id ? { payerUserId: payer.id } : {}) };
+  const metadata = { plan: body.plan, interval: body.interval, currency: plan.currency, buyer: body.buyer, country: body.country, offer: applied?.id ?? null, trial: false, seller: provider.seller, ...(actor.id !== payer.id ? { payerUserId: payer.id } : {}) };
   await auditOn(store, owned.profiles, actor, 'billing.checkout_started', metadata, c.get('requestId'), options.logger);
   return url;
 }
@@ -1143,6 +1144,7 @@ async function plansView(catalogs: PlanCatalogs | null, offers: PlanOffers | nul
     const yearly = back && back.firstYear.ILS === null && back.firstYear.USD === null ? null : back;
     return {
       plan,
+      onSale: PLANS_ON_SALE.includes(plan),
       catalog: { ILS: amountsOf(catalogs[plan].ILS), USD: amountsOf(catalogs[plan].USD) },
       limits: { ...limits[plan] },
       launch: launch ? { id: launch.id, firstYear: firstAmountsOf(launch, catalogs[plan]) } : null,

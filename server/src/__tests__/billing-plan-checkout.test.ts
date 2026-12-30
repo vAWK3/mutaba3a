@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import pino from 'pino';
 import { createApp, type AppDependencies } from '../app.js';
 import { parseBillingCountries } from '../billing/checkout.js';
+import { NO_BILLING_TAXES } from '../billing/jurisdictions/index.js';
+import { IL_ON, ZZ_ON } from '../billing/jurisdictions/__tests__/fake-layer.js';
 import { FakeCheckoutGateway, FakeStripeGateway } from '../billing/stripe/__tests__/fake.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
@@ -19,7 +21,7 @@ let seq = 0;
 const COOKIE = '__Host-mut_session';
 const SAME_ORIGIN = { origin: 'http://localhost' };
 const NOW = new Date('2026-11-26T09:00:00Z');
-const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'], vatRates: { IL: 18 } });
+const COUNTRIES = parseBillingCountries({ consumerCountries: '*', customTaxIdCountries: ['IL', 'JO'] });
 const CHECKOUT = '/v1/billing/checkout-session';
 const IL = { country: 'IL', line1: 'Az-Zahra St. 18', city: 'Jerusalem', postalCode: '9100000' };
 const JO = { country: 'JO', line1: 'Rainbow St. 12', city: 'Amman', postalCode: '11181' };
@@ -40,6 +42,7 @@ function harness(over: Partial<AppDependencies> & { sales?: boolean } = {}) {
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60 * 24 * 400, absoluteHours: 24 * 400, secureCookie: true, trustedProxyHops: 1 },
     stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway: checkout },
     billingCountries: COUNTRIES,
+    billingTaxes: IL_ON,
     planSales: sales,
     ...rest,
   });
@@ -66,14 +69,15 @@ describe('GET /v1/billing plans (MUT-702 Part B)', () => {
     const u = await person(h);
     const billing = await read(await u.get());
     expect(billing.plans).toEqual([
-      { plan: 'solo', catalog: { ILS: { month: 3900, year: 39000 }, USD: { month: 1200, year: 12000 } }, limits: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, aiReadsPerWeek: 100, accountantMessagesPerMonth: 300, emailReceiptsPerMonth: 50, documentSmsPerMonth: 0, members: 0, employees: 1_000_000, savedItemsMax: 500, budgetLinesMax: 100, budgetYears: 2 }, launch: null, comeback: null },
-      { plan: 'business', catalog: { ILS: { month: 8900, year: 89000 }, USD: { month: 2700, year: 27000 } }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, aiReadsPerWeek: 500, accountantMessagesPerMonth: 1000, emailReceiptsPerMonth: 200, documentSmsPerMonth: 50, members: 2, employees: 1_000_000, savedItemsMax: 500, budgetLinesMax: 1000000, budgetYears: 2 }, launch: null, comeback: null },
-      { plan: 'firm', catalog: { ILS: { month: 24900, year: 249000 }, USD: { month: 7500, year: 75000 } }, limits: { businesses: 6, partners: 3, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, aiReadsPerWeek: 2000, accountantMessagesPerMonth: 3000, emailReceiptsPerMonth: 1000, documentSmsPerMonth: 200, members: 5, employees: 1_000_000, savedItemsMax: 500, budgetLinesMax: 1000000, budgetYears: 2 }, launch: null, comeback: null },
+      { plan: 'solo', onSale: true, catalog: { ILS: { month: 3900, year: 39000 }, USD: { month: 1200, year: 12000 } }, limits: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, aiReadsPerWeek: 100, accountantMessagesPerMonth: 300, emailReceiptsPerMonth: 50, documentSmsPerMonth: 0, members: 0, employees: 1_000_000, savedItemsMax: 500, budgetLinesMax: 100, budgetYears: 2 }, launch: null, comeback: null },
+      { plan: 'business', onSale: false, catalog: { ILS: { month: 8900, year: 89000 }, USD: { month: 2700, year: 27000 } }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, aiReadsPerWeek: 500, accountantMessagesPerMonth: 1000, emailReceiptsPerMonth: 200, documentSmsPerMonth: 50, members: 2, employees: 1_000_000, savedItemsMax: 500, budgetLinesMax: 1000000, budgetYears: 2 }, launch: null, comeback: null },
+      { plan: 'firm', onSale: false, catalog: { ILS: { month: 24900, year: 249000 }, USD: { month: 7500, year: 75000 } }, limits: { businesses: 6, partners: 3, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, aiReadsPerWeek: 2000, accountantMessagesPerMonth: 3000, emailReceiptsPerMonth: 1000, documentSmsPerMonth: 200, members: 5, employees: 1_000_000, savedItemsMax: 500, budgetLinesMax: 1000000, budgetYears: 2 }, launch: null, comeback: null },
     ]);
     expect(billing.billingAddress).toBeNull();
     expect(billing.currentPlan).toBe('starter');
-    // MUT-750: the Israeli VAT the picker shows, from billing-countries.json.
+    // MUT-750, MUT-2740: the VAT the picker shows, from the live layers.
     expect(billing.vatRate).toEqual({ country: 'IL', percent: 18 });
+    expect(billing.vatRates).toEqual([{ country: 'IL', percent: 18 }]);
   });
 
   it('is empty with PLAN_CHECKOUT off', async () => {
@@ -117,7 +121,37 @@ describe('POST /v1/billing/checkout-session for a plan (MUT-702 Part B)', () => 
     const u = await person(h);
     expect((await u.post(CHECKOUT, body({ plan: 'business', interval: 'year', country: 'JO', address: JO }))).status).toBe(200);
     expect(h.checkout.checkoutSessions.at(-1)!.line_items).toEqual([{ price: 'price_business_y_usd', quantity: 1 }]);
-    expect(h.checkout.checkoutSessions.at(-1)!.automatic_tax).toEqual({ enabled: true });
+    expect(h.checkout.checkoutSessions.at(-1)!.automatic_tax).toEqual({ enabled: false });
+  });
+
+  it('MUT-2740: with no country’s tax on (the default), Israel is sold in shekels with no VAT, even with no rate in Stripe', async () => {
+    const h = harness({ billingTaxes: NO_BILLING_TAXES });
+    h.checkout.vatRateId = null;
+    const u = await person(h);
+    expect((await u.post(CHECKOUT, body())).status).toBe(200);
+    const session = h.checkout.checkoutSessions.at(-1)!;
+    expect(session.line_items).toEqual([{ price: 'price_solo_m_ils', quantity: 1 }]);
+    expect(session.automatic_tax).toEqual({ enabled: false });
+    expect(h.checkout.vatPercents).toEqual([]);
+    expect(await read(await u.get())).toMatchObject({ vatRate: null, vatRates: [] });
+  });
+
+  it('MUT-2740: with no country’s tax on, missing shekel prices still refuse', async () => {
+    const h = harness({ billingTaxes: NO_BILLING_TAXES });
+    h.checkout.prices.delete('solo_list_monthly_ils');
+    const u = await person(h);
+    const res = await u.post(CHECKOUT, body());
+    expect(res.status).toBe(503);
+    expect((await read(res)).error.details).toMatchObject({ reason: 'PRICES_NOT_SET' });
+  });
+
+  it('MUT-2740: a made-up second country is sold with its own rate and named in the API, with no change in core', async () => {
+    const h = harness({ billingTaxes: ZZ_ON });
+    h.checkout.taxRateIds.set('ZZ', 'txr_zz');
+    const u = await person(h);
+    expect((await u.post(CHECKOUT, body({ country: 'ZZ', address: { ...JO, country: 'ZZ' } }))).status).toBe(200);
+    expect(h.checkout.checkoutSessions.at(-1)!).toMatchObject({ line_items: [{ price: 'price_solo_m_usd', quantity: 1, tax_rates: ['txr_zz'] }], automatic_tax: { enabled: false } });
+    expect(await read(await u.get())).toMatchObject({ vatRate: null, vatRates: [{ country: 'ZZ', percent: 7.5 }] });
   });
 
   it('Israel is not sold while Stripe has no VAT rate: 503 PRICES_NOT_SET, nothing opened', async () => {
@@ -177,40 +211,15 @@ describe('POST /v1/billing/checkout-session for a plan (MUT-702 Part B)', () => 
   });
 });
 
-describe('the one-time Solo trial at Checkout (MUT-702 Part B, MUT-731 Q7)', () => {
-  const SINCE = new Date('2026-11-01T00:00:00Z');
-
-  it('once offered on the web, Try Solo opens a 14-day trial with a card required', async () => {
-    const h = harness({ soloTrialOfferSince: SINCE });
+describe('there is no trial at Checkout (MUT-2630)', () => {
+  it('`trial: true` is always refused 409 TRIAL_NOT_OFFERED, and no Checkout is made', async () => {
+    const h = harness();
     const u = await person(h);
-    await u.post('/v1/billing/solo-trial/offered', {});
-    const res = await u.post(CHECKOUT, body({ trial: true }));
-    expect(res.status).toBe(200);
-    const session = h.checkout.checkoutSessions.at(-1)!;
-    expect(session.payment_method_collection).toBe('always');
-    expect(session.subscription_data).toMatchObject({ trial_period_days: 14, metadata: { mutaba3a_trial: 'solo' } });
-  });
-
-  it('is refused 409 TRIAL_NOT_OFFERED before it was offered, for another plan, or with the switch unset', async () => {
-    const offered = harness({ soloTrialOfferSince: SINCE });
-    const u = await person(offered);
-    const before = await u.post(CHECKOUT, body({ trial: true }));
-    expect(before.status).toBe(409);
-    expect((await read(before)).error.details).toMatchObject({ reason: 'TRIAL_NOT_OFFERED' });
-    await u.post('/v1/billing/solo-trial/offered', {});
-    const business = await u.post(CHECKOUT, body({ plan: 'business', trial: true }));
-    expect(business.status).toBe(409);
-    const off = harness();
-    const v = await person(off);
-    expect((await v.post(CHECKOUT, body({ trial: true }))).status).toBe(409);
-    expect(offered.checkout.checkoutSessions).toHaveLength(0);
-  });
-
-  it('is refused once used', async () => {
-    const h = harness({ soloTrialOfferSince: SINCE });
-    const u = await person(h);
-    await u.post('/v1/billing/solo-trial/offered', {});
-    await h.store.billing.markPaidTrialUsed(u.userId, NOW);
-    expect((await u.post(CHECKOUT, body({ trial: true }))).status).toBe(409);
+    for (const plan of ['solo', 'business']) {
+      const res = await u.post(CHECKOUT, body({ plan, trial: true }));
+      expect(res.status).toBe(409);
+      expect((await read(res)).error.details).toMatchObject({ reason: 'TRIAL_NOT_OFFERED' });
+    }
+    expect(h.checkout.checkoutSessions).toHaveLength(0);
   });
 });

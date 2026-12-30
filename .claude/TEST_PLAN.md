@@ -1,3 +1,13 @@
+## MUT-2740 (2026-12-29): the tax on our own prices, per country (ADR-809)
+- `billing/jurisdictions/__tests__/index.test.ts`, `__tests__/config.test.ts`: which countries are live; a bad code or a country with no layer refuses the boot. `jurisdictions/__tests__/boundary.test.ts`: core files import only the door.
+- `billing/__tests__/checkout.test.ts`, `__tests__/billing-plan-checkout.test.ts`: off (shekels, no rate, missing prices still refuse), on (18%), and a made-up country `ZZ` at 7.5% that exists only in tests.
+- `billing/stripe/__tests__/retax.test.ts`: moves with the tax on and off; a switch re-taxes nobody whose address stays. `billing/engine/__tests__/{service,stripe-collector}.test.ts`: the engine's tax off, on, `ZZ`, and a charge written before a switch.
+- `billing/engine/__tests__/tax-off.test.ts`: each way to start or change a Makhzan plan, and a line of each other app, with the tax off (no tax reaches Stripe, the amount is the price shown) and on (18% on top); a plan bought with 18% before the switch.
+- `scripts/__tests__/billing-tax-check.test.ts`: what is missing, on a fake Stripe that asserts only GETs.
+- `scripts/__tests__/billing-tax-remove.test.ts`: the dry run writes nothing; `--yes` with no proration, twice; a country that is on; a scheduled downgrade; what it leaves. `billing/stripe/__tests__/plan-gateway.test.ts`: automatic tax off on each change and in the preview.
+- Portal: `data/__tests__/billingPlans.vat.test.ts`, `BillingDrawer.plans.test.tsx`. Recorded flow `portal.plans.no-vat-while-off` written, not recorded.
+- Not covered: Stripe's own answers to the changes that turn automatic tax off, and to the removal script (sandbox check, `docs/operations/billing-tax.md`).
+
 ## MUT-2420 (2026-12-29): the portal outside Israel, and the billing address (ADR-785)
 - `data/__tests__/{ownTax,countryGates}.test.ts`: a typed rate, the totals per rate; payroll, Collections, the bank list, the Tax Authority step and the allocation check for Israel, the United Kingdom, an unconfirmed business and a server that says nothing.
 - `components/__tests__/{BillingAddress,IssueOwnTax}.test.tsx`, `pages/invoicing/__tests__/CoreDetailsStep.test.tsx`: confirming, the locked country, a refused save, adding a business in and outside Israel, the setup's tax, a line at 0%, no Israeli wording.
@@ -7441,3 +7451,4 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - MUT-2723, a firm its main owner connects (`store-contract-partner-profiles` on both stores, `routes-partner-owner`): the main owner, twice at once; a co-owner; a main owner who isn't a partner; a firm with nobody; a former main owner and the next one; a shared business; Malafat's own connection. No QA flow: no screen in MTB3A shows it, Mthool's flows do (MTHOOL-220).
 - MUT-2722, names (`team-reconciler`, `team-register`, `team-snapshot-db`, `team-contract` and `config` tests): a new business, one with no name, a rename, a TEAM business, then a second run that sends nothing; another owner reported; a missing team never made by a rename; a service that doesn't say the name; a failed name holds back no removal; a personal profile's name never read; a dry run counts only.
 - Not covered: the live Team service, a real page confirm, release-QA (no screen).
+- MUT-2706, the bill link (`routes-me-bill`, `profileSections`, `BusinessPage` tests; QA `portal.business-bill.bill-link`): owner, several businesses, no link, no team; ar, en, he. The bill page itself (pilot's MTB3A as given) is barmajiyat-platform's.
