@@ -6020,7 +6020,7 @@
         },
         "choice": {
           "title": "Continue to MTB3A",
-          "start": "Start with MTB3A",
+          "start": "Create an account",
           "have": "I already have an MTB3A account"
         },
         "link": {

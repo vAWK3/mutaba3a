@@ -40,6 +40,14 @@ Back: set it to `false` and apply.
 
 `barmajiyat_required` (Terraform, `BARMAJIYAT_REQUIRED`) turns it on. The server goes out with it off; it is turned on as a step of its own right after, the same day. No phone is asked until a store build has the screen. Every command here that touches production is run on Basel's own yes.
 
+It is turned on only when all five are true, in this order (Basel, 2026-12-30). If one fails, it stays off:
+
+1. [ ] The web release is out with the setting off, and checked.
+2. [ ] The way back from a second, empty account is tested, the operator script included ("When somebody made a second, empty account" below).
+3. [ ] The operator is linked. That write needs Basel's own yes.
+4. [ ] The sign-in proof passes on the released commit.
+5. [ ] mac-2 has answered about Barmajiyat's mailed codes and their limits.
+
 Before the release:
 
 - [ ] Link every operator, and both of Basel's MTB3A accounts (one of them is the operator). An operator can't link themselves; an unlinked one keeps the console only. The operators still missing (read-only): `SELECT u.id FROM users u LEFT JOIN barmajiyat_identities b ON b."userId" = u.id WHERE u."operatorAt" IS NOT NULL AND b."userId" IS NULL;` Per person: `npm --prefix server run transfer -- export-plan --out <folder>`, `link --out <folder> --only <userId>` (dry run), then the same with `--apply` (docs/operations/account-transfer-mtb3a.md).
@@ -59,6 +67,18 @@ Right after, the same day:
 - [ ] Check with a test account that has no link: the portal shows only the Barmajiyat step, also in a tab that was open. Link it: its businesses are there. "Forgot your password?" on the password step mails a link, and the new password links it.
 - [ ] Check with a linked account: nothing changed.
 - [ ] Check that a shared link opens without signing in, and that the phones that are out sign in and load their records.
+
+Every day for the first week, and once before it is turned on (the choice was already open before this release):
+
+- [ ] Count (read-only, numbers only), with the time of the last count: `npm run db:run -- sh -c 'psql "$DATABASE_URL" -v since="2026-12-31 08:00" -f scripts/door-new-accounts.sql'`, in `server/`. Above 0 on a line that starts with LOOK: somebody may have made a second account by mistake.
+
+When somebody made a second, empty account:
+
+- How to recognise it: they sign in to MTB3A with their password, press Continue with Barmajiyat and see "This Barmajiyat account is linked to another MTB3A account." Signed out before that, they had pressed "Create an account" with an address MTB3A didn't know, so that Barmajiyat account belongs to the empty account. The old account is untouched.
+- What they can do alone: press "Use another Barmajiyat account" and connect one made with their MTB3A address.
+- To free the Barmajiyat account: find the id of the **empty** account, never the old one, and check that it has no records. Dry run, which changes nothing: `npm run db:run -- npm run identity:unlink -- --user <id>`, in `server/`. It prints when and how the account was connected and how many sessions are open.
+- [ ] The same command with `--apply` only on Basel's own yes, for that one person. It removes the connection and ends the empty account's sessions and connected agents. The person signs in to the old account with their password and connects.
+- The script doesn't delete the empty account. It stays with nobody able to sign in, except by "Forgot your password?" on its address.
 
 Later, the phones:
 

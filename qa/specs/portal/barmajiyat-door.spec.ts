@@ -95,9 +95,6 @@ test('Another person’s Barmajiyat account is refused in one sentence, and an o
   await step('Press Try again and come back with a Barmajiyat account another person uses: refused in one sentence', async () => {
     await page.unroute(IDENTITY_PAGE, down);
     await page.getByRole('button', { name: 'Try again' }).click();
-    await page.getByRole('button', { name: 'Yes', exact: true }).click();
-    await page.getByLabel('MTB3A password').fill(PASSWORD);
-    await page.getByRole('button', { name: 'Link' }).click();
     await expect(page.getByRole('alert')).toHaveText('This Barmajiyat account is linked to another MTB3A account.');
     expect(await w.h.linkOf(w.person.id)).toBeNull();
   });

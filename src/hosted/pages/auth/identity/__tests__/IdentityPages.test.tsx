@@ -183,11 +183,11 @@ describe('link or start', () => {
 
   const doors = (signup: boolean) => ({ 'GET /v1/self-service': () => ok({ signup, recovery: false, malafatSignIn: false, barmajiyatSignIn: true, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, support: false }) });
 
-  it('Start with MTB3A makes the account and signs in', async () => {
+  it('Create an account makes the account and signs in', async () => {
     const api = stubApi(routes({ ...doors(true), [SIGN_IN]: () => needsLink(facts), [SIGNUP]: () => ok({ state: 'signed_in', me: me() }), 'GET /v1/me': () => ok(me()) }));
     const { router, user } = renderPortal(arrive());
     expect(await screen.findByText('n•••@studio.ps')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Start with MTB3A' }));
+    await user.click(screen.getByRole('button', { name: 'Create an account' }));
     await waitFor(() => expect(locationOf(router)).not.toMatch(/^\/identity/));
     expect(callsTo(api, SIGNUP)[0]!.body).toMatchObject({ idToken: TOKEN, client: 'web', locale: 'en', defaultCurrency: expect.stringMatching(/^[A-Z]{3}$/), timezone: expect.any(String) });
   });
@@ -196,7 +196,7 @@ describe('link or start', () => {
     stubApi(routes({ ...doors(true), [SIGN_IN]: () => needsLink(facts) }));
     renderPortal(arrive());
     const have = await screen.findByRole('button', { name: 'I already have an MTB3A account' });
-    const start = screen.getByRole('button', { name: 'Start with MTB3A' });
+    const start = screen.getByRole('button', { name: 'Create an account' });
     expect(have).toHaveClass('btn-primary');
     expect(start).toHaveClass('btn-secondary');
     expect(have.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -211,7 +211,7 @@ describe('link or start', () => {
     await user.click(screen.getByRole('button', { name: 'Yes' }));
     expect(screen.getByLabelText('MTB3A email')).not.toHaveAttribute('readonly');
     await user.click(screen.getByRole('button', { name: 'I have no MTB3A account' }));
-    expect(await screen.findByRole('button', { name: 'Start with MTB3A' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Create an account' })).toBeInTheDocument();
   });
 
   it('an address Barmajiyat did not verify is verified there first: no password, no new account', async () => {
@@ -220,7 +220,7 @@ describe('link or start', () => {
     const { user } = renderPortal(arrive());
     expect(await screen.findByRole('alert')).toHaveTextContent('Verify your email in Barmajiyat first.');
     expect(screen.queryByLabelText('MTB3A password')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Start with MTB3A' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create an account' })).toBeNull();
     expect(screen.getByRole('link', { name: /sign in/i })).toHaveAttribute('href', '/sign-in');
     await user.click(screen.getByRole('button', { name: 'Continue with Barmajiyat' }));
     await waitFor(() => expect(go).toHaveBeenCalledWith(expect.objectContaining({ mode: 'signin' })));
@@ -231,7 +231,7 @@ describe('link or start', () => {
     const { user } = renderPortal(arrive());
     await user.click(await screen.findByRole('button', { name: 'Yes' }));
     expect(await screen.findByLabelText('MTB3A password')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Start with MTB3A' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create an account' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'I have no MTB3A account' })).toBeNull();
   });
 
@@ -242,14 +242,14 @@ describe('link or start', () => {
   ])('MUT-1753: %s says so', async (_name, answer, text) => {
     stubApi(routes({ ...doors(true), [SIGN_IN]: () => needsLink(facts), [SIGNUP]: answer }));
     const { user } = renderPortal(arrive());
-    await user.click(await screen.findByRole('button', { name: 'Start with MTB3A' }));
+    await user.click(await screen.findByRole('button', { name: 'Create an account' }));
     expect(await screen.findByText(text)).toBeInTheDocument();
   });
 
   it('MUT-1753: an address that needs review gets the review screen', async () => {
     stubApi(routes({ ...doors(true), [SIGN_IN]: () => needsLink(facts), [SIGNUP]: () => fail(403, 'ACCOUNT_UNDER_REVIEW') }));
     const { user } = renderPortal(arrive());
-    await user.click(await screen.findByRole('button', { name: 'Start with MTB3A' }));
+    await user.click(await screen.findByRole('button', { name: 'Create an account' }));
     expect(await screen.findByRole('button', { name: 'Sign out' })).toBeInTheDocument();
   });
 });

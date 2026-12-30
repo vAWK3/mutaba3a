@@ -1,3 +1,6 @@
+## 2026-12-30 - After Continue with Barmajiyat, the second button says Create an account (MUT-2697)
+- Files: src/hosted/i18n/{ar,en,he}.json, server/scripts/door-new-accounts.sql (daily count, read-only); before-release.md has the count and how to free a Barmajiyat account that a second, empty account took.
+
 ## 2026-12-30 - Security alerts are sent reliably (MUT-1151)
 - Files: server/src/app.ts, server/src/__tests__/routes-security-alerts-session.test.ts (new).
 
