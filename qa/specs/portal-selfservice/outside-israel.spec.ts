@@ -18,12 +18,12 @@ interface Owner {
   origin: string;
 }
 
-async function signedIn(page: Page, label: string): Promise<Owner> {
+async function signedIn(page: Page, label: string, plan: 'BUSINESS' | 'FIRM' = 'BUSINESS'): Promise<Owner> {
   const { origin } = liveState();
   const email = address(label);
   const { id } = await operatorAccount(email, 'en', PASSWORD);
   await grantFeature(id, 'invoicing');
-  await grantPlan(id, 'BUSINESS');
+  await grantPlan(id, plan);
   const { secret } = await enableTwoFactor(email, PASSWORD, 'totp');
   const headers = { 'content-type': 'application/json', origin };
   const first = await fetch(`${origin}/v1/sessions`, { method: 'POST', headers, body: JSON.stringify({ email, password: PASSWORD }) });
@@ -105,7 +105,7 @@ async function setUpInvoicing(o: Owner, profileId: string, tax: { name: string; 
 
 async function openIssue(page: Page, profileId: string) {
   await page.goto(`/p/${profileId}/documents/to-issue`);
-  await page.getByTestId(/^due-issue-/).first().click();
+  await page.getByTestId(/^due-issue-(?!all-)/).first().click();
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
   await expect(drawer.getByTestId('issue-totals')).toBeVisible();
   return drawer;
@@ -125,7 +125,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('A business in the United Kingdom issues an invoice with its own 20% tax, beside an Israeli one on the same billing account', { tag: '@portal-selfservice.outside-israel.uk-invoice' }, async ({ page, step }) => {
-  const o = await signedIn(page, 'uk');
+  const o = await signedIn(page, 'uk', 'FIRM'); // the VAT report is on the Team page, which Business doesn't have
   const israeli = await business(o, 'Nour Studio');
   await put(o, `/v1/profiles/${israeli}/billing-details`, { country: 'IL', legalName: 'Nour Studio', line1: 'Main St 1', city: 'Nazareth' });
   let uk = '';
@@ -254,8 +254,8 @@ test('An Israeli business that never confirmed its billing details still issues 
     await pay.getByLabel('Amount (ILS)').fill('590');
     await pay.getByRole('radio', { name: 'Bank transfer' }).click();
     await pay.getByRole('button', { name: 'Record payment' }).click();
-    await expect(pay).toHaveCount(0);
-    await page.getByTestId('toast-live').getByRole('button', { name: 'Show' }).click();
+    await expect(pay).toContainText('Document 1 issued.');
+    await pay.getByRole('button', { name: 'Show' }).click();
     await expect(title).toContainText('Receipt 1');
   });
   await step('Issue a credit note for 118.00 from the tax invoice', async () => {
