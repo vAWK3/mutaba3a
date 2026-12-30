@@ -16,7 +16,13 @@ function setup() {
     return token;
   };
   const signIn = (idToken: string, extra: Record<string, unknown> = {}, headers: Record<string, string> = SAME_ORIGIN) => h.app.request('/v1/auth/identity', json({ idToken, ...extra }, headers));
-  const link = (idToken: string, body: Record<string, unknown>, headers: Record<string, string> = SAME_ORIGIN) => h.app.request('/v1/auth/identity/link', json({ idToken, ...body }, headers));
+  /** As the portal links: a password goes with the verified Barmajiyat address the person confirmed (ADR-810). */
+  const link = (idToken: string, body: Record<string, unknown>, headers: Record<string, string> = SAME_ORIGIN) => {
+    const claims = tokens.get(idToken);
+    const confirmed = body.password !== undefined && body.client !== 'app' && claims ? `${claims.uid}@barmajiyat.example` : null;
+    if (claims && confirmed) tokens.set(idToken, { ...claims, email: confirmed, emailVerified: true });
+    return h.app.request('/v1/auth/identity/link', json({ idToken, ...(confirmed ? { barmajiyatEmail: confirmed } : {}), ...body }, headers));
+  };
   const emailOf = async (userId: string) => (await h.store.users.getById(userId))!.email;
   const verify = (userId: string) => ((h.store as unknown as { people: Map<string, { emailVerifiedAt: Date | null }> }).people.get(userId)!.emailVerifiedAt = h.now());
   return { h, identity, signIn, link, emailOf, verify };
