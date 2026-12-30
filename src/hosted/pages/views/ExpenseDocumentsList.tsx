@@ -16,6 +16,7 @@ import { useExpenses } from '../../data/expenseQueries';
 import { EXPENSE_DOC_STATES, type ExpenseDocState, type ExpensesViewSearch } from '../../data/filters';
 import { issuingEligible, useIssuer } from '../../data/issuingQueries';
 import { canAddClient } from '../../data/incomeAffordances';
+import { offers } from '../../data/jurisdiction';
 import { isSubmitter } from '../../data/roleAccess';
 import { useShowUndocumented } from '../../data/showUndocumented';
 import { useMeOrNull, useProfile, useWriteGate } from '../../session/me';
@@ -119,7 +120,7 @@ export function ExpenseDocumentsList({ search, state, setSearch }: ExpenseDocume
                   <ExpenseDocumentsHead showVat={showVat} />
                 </li>
                 {r.map((row) => (
-                  <ExpenseDocumentRow key={row.key} row={row} showVat={showVat} onOpen={open} />
+                  <ExpenseDocumentRow key={row.key} row={row} showVat={showVat} showAllocation={offers(profile, 'CLEARANCE')} onOpen={open} />
                 ))}
               </ul>
             </section>

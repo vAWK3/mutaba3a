@@ -168,7 +168,7 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
                   <ExpenseDocumentsHead showVat={showVat} />
                 </li>
                 {r.map((row) => (
-                  <ExpenseDocumentRow key={row.key} row={row} showVat={showVat} onOpen={openRow} />
+                  <ExpenseDocumentRow key={row.key} row={row} showVat={showVat} showAllocation={offers(profile, 'CLEARANCE')} onOpen={openRow} />
                 ))}
               </ul>
             </section>
