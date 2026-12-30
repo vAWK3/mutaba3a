@@ -1,4 +1,5 @@
 import type { HostedProfile, Me } from '../api/client';
+import { isBusinessProfile } from './profileKind';
 
 /**
  * MUT-2420 (ADR-785): which country's rules a business follows, as `/v1/me` says it. The server answers with what the
@@ -14,6 +15,12 @@ export const coreInvoicingOn = (me: Pick<Me, 'user'> | null | undefined): boolea
 
 /** Whether the business's country brings this; true wherever the server doesn't say. */
 export const offers = (profile: WithJurisdiction, capability: Capability): boolean => profile?.jurisdiction?.capabilities.includes(capability) ?? true;
+
+/** MUT-2754: for what is the person's and not one business's (the plan's lines, a support topic): one of their businesses has it. True with no business yet: no country is known. */
+export const someBusinessOffers = (me: Pick<Me, 'profiles'>, capability: Capability): boolean => {
+  const businesses = me.profiles.filter(isBusinessProfile);
+  return businesses.length === 0 || businesses.some((p) => offers(p, capability));
+};
 
 export interface CountryRules {
   currency: string | null;

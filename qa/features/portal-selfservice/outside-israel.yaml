@@ -2,7 +2,7 @@ app: portal-selfservice
 area: outside-israel
 title: Businesses outside Israel, on the live API (MUT-2420)
 tier: secondary
-tickets: [MUT-2420]
+tickets: [MUT-2420, MUT-2754]
 # ADR-785. Needs the live API started with QA_CORE_INVOICING=true (support/selfservice-live.mjs): CORE_INVOICING is off in
 # production, and on it asks every new business for its billing address.
 paths:
@@ -12,7 +12,7 @@ paths:
   - src/hosted/i18n/CoreTerms.tsx
   - src/hosted/i18n/core/**
   - src/hosted/pages/invoicing/CoreDetailsStep.tsx
-  - server/src/jurisdictions/{core,capabilities}.ts
+  - server/src/jurisdictions/{core,capabilities,offered}.ts
   - server/src/billing-details/**
   - server/src/routes/billing-details.ts
 features:

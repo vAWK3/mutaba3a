@@ -12,9 +12,10 @@ import { cleanTypeName, copiedTypeName, CUSTOM_KIND_PATTERN, customKindOf, isCus
 import { manageUrlFor, readOfficeTypes, savesNewTypes, withOfficeType } from '../business-papers/office-types.js';
 import { DocumentTypeRefused, type DocumentTypeLibrary } from '../business-papers/type-library.js';
 import type { Logger } from '../logger.js';
-import { businessPaperStorageKey, checkPaperFile, DEFAULT_LINK_EXPIRY_DAYS, KEEP_OLD_VERSIONS_DAYS, LINK_EXPIRY_DAYS, MAX_LIVE_LINKS, PAPER_DOWNLOAD_TTL_SECONDS, PAPER_KIND_IDS, PAPER_KINDS, paperKindSpec, paperState } from '../business-papers/papers.js';
+import { businessPaperStorageKey, checkPaperFile, DEFAULT_LINK_EXPIRY_DAYS, KEEP_OLD_VERSIONS_DAYS, LINK_EXPIRY_DAYS, MAX_LIVE_LINKS, PAPER_DOWNLOAD_TTL_SECONDS, PAPER_KIND_IDS, PAPER_KINDS, paperKindOffered, paperKindSpec, paperState } from '../business-papers/papers.js';
 import { ApiError } from '../errors.js';
 import { MakhzanUnavailable } from '../makhzan/client.js';
+import { rulesOf } from '../jurisdictions/index.js';
 import { linkToken, linkUrl } from '../links/token.js';
 import { notOwner, ownsProfile, profileTypeOf } from '../personal-profile.js';
 import type { AttachmentRecord, BusinessPaperLinkRecord, BusinessPaperRecord, LedgerStore } from '../repositories/ports.js';
@@ -146,11 +147,13 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
     return type;
   }
 
-  /** MUT-2400: a type no longer offered takes a new file only while it still holds one. */
+  /** MUT-2400: a type no longer offered takes a new file only while it still holds one; so does a kind the country doesn't have (MUT-2754). */
   async function assertFillable(c: Context<AppEnv>, organizationId: string, kind: string) {
     const type = await typeOf(organizationId, kind);
-    if (!type || (await store.businessPapers.current(organizationId)).some((p) => p.kind === kind)) return;
-    if (!(await offeredTypes({ store: options.baseStore, library: options.library }, [type], c.get('now')())).has(kind)) throw new ApiError('NOT_FOUND', 'No paper of this kind');
+    const spec = paperKindSpec(kind);
+    if (spec && spec.needs === undefined) return;
+    if ((await store.businessPapers.current(organizationId)).some((p) => p.kind === kind)) return;
+    if (spec ? !paperKindOffered(spec, (await rulesOf(store, organizationId)).offers) : type && !(await offeredTypes({ store: options.baseStore, library: options.library }, [type], c.get('now')())).has(kind)) throw new ApiError('NOT_FOUND', 'No paper of this kind');
   }
 
   /**
@@ -203,7 +206,9 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
         const p = current.get(kind) ?? null;
         return { state: paperState(p, today), paper: p ? await version(organization.id, p) : null };
       };
-      const items = await Promise.all(PAPER_KINDS.map(async (spec) => ({ kind: spec.kind, labels: spec.labels, expires: spec.expires, ...(await row(spec.kind)) })));
+      const { offers } = await rulesOf(store, organization.id);
+      const kinds = PAPER_KINDS.filter((spec) => current.has(spec.kind) || paperKindOffered(spec, offers));
+      const items = await Promise.all(kinds.map(async (spec) => ({ kind: spec.kind, labels: spec.labels, expires: spec.expires, ...(await row(spec.kind)) })));
       // MUT-2400: a type shows while it holds a paper; empty, only while offered, and to an accountant only their own office's.
       const types = await store.businessPapers.types(organization.id);
       const offered = await offeredTypes({ store: options.baseStore, library: options.library }, types, now);

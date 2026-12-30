@@ -117,7 +117,7 @@ async function issuingProfilesOf(input: GetStartedInput, owned: readonly Organiz
       ]);
       const { clearance } = rules;
       const connected = input.taxEnvironment !== null && !!clearance && clearance.statusOf(connection, input.taxEnvironment, now).state === 'connected';
-      return { canIssue: setupMissing(issuer, setup).length === 0, taxPlanAllowed: plan.allowed, taxConnected: connected && plan.allowed };
+      return { canIssue: setupMissing(issuer, setup).length === 0, taxPlanAllowed: plan.allowed && !!clearance, taxConnected: connected && plan.allowed };
     }),
   );
 }

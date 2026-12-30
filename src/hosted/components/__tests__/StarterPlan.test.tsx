@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, ORG_B, emptyProfileRoutes, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
+import { IN_JORDAN } from '../../__tests__/countryFixtures';
 import type { BillingEntitlement, BillingOverview, Me } from '../../api/client';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 
@@ -66,8 +67,15 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Billing on Starter (wireframe 1)', () => {
+  it('MUT-2754: no Tax Authority line for someone whose only business is in Jordan', async () => {
+    portal(`/p/${ORG_B}?billing=true`, { profiles: [personal(), { ...business(ORG_A, 'Nour Studio'), jurisdiction: IN_JORDAN }] });
+    const drawer = await screen.findByRole('dialog', { name: 'Billing' });
+    expect(await within(drawer).findByText('3 documents and 12 scans a month')).toBeInTheDocument();
+    expect(within(drawer).queryByText(/Tax Authority/)).toBeNull();
+  });
+
   it('is a normal state: Active, the headline, this month’s two meters, the reset day and the plan’s lines', async () => {
-    portal(`/p/${ORG_B}?billing=true`, { billing: overview([1, 'near'], [7, 'ok']) });
+    portal(`/p/${ORG_B}?billing=true`, { profiles: [personal(), business(ORG_A, 'Nour Studio')], billing: overview([1, 'near'], [7, 'ok']) });
     const drawer = await screen.findByRole('dialog', { name: 'Billing' });
     expect(await within(drawer).findByText("You're on Starter, free")).toBeInTheDocument();
     expect(within(within(drawer).getByTestId('usage-documents')).getByText('1 of 3')).toBeInTheDocument();
@@ -113,7 +121,7 @@ describe('read-only after a cancel offers Starter (wireframe 4, 13540 Q3)', () =
   it('the banner names Starter’s limits; Continue free sends POST /v1/billing/starter and says so', async () => {
     let chosen = false;
     const { user, api } = portal(`/p/${ORG_B}`, {
-      profiles: [personal(lapsed)],
+      profiles: [personal(lapsed), business(ORG_A, 'Nour Studio', lapsed)],
       billing: overview([0, 'ok'], [0, 'ok'], { currentPlan: null, starter: { chosenAt: null, canContinueFree: true } }),
       routes: {
         'POST /v1/billing/starter': () => {

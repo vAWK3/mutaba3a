@@ -22515,6 +22515,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
                 /** @description Validation or idempotency-key failure */
                 422: {
                     headers: {
@@ -117423,10 +117432,10 @@ export interface components {
                 /** @enum {string} */
                 action: "send" | "skip";
                 /**
-                 * @description MUT-736: `plan` = the payer’s plan has no Tax Authority connection (Starter); nothing to renew. Additive since 1.143.0-mut736.
+                 * @description MUT-736: `plan` = the payer’s plan has no Tax Authority connection (Starter); nothing to renew. Additive since 1.143.0-mut736. MUT-2754: `country` = the business’s confirmed country has no Tax Authority to connect to.
                  * @enum {string|null}
                  */
-                skip: "other-environment" | "no-refresh" | "profile-gone" | "plan" | "owner-gone" | "owner-inactive" | "suppressed" | null;
+                skip: "other-environment" | "no-refresh" | "profile-gone" | "country" | "plan" | "owner-gone" | "owner-inactive" | "suppressed" | null;
                 outcome: string | null;
             }[];
         };

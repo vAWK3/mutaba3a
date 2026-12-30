@@ -4,6 +4,7 @@ import { requireTwoFactor } from '../auth/two-factor-flow.js';
 import { ACCOUNTANT_PLAN_OFF, type AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { clientDoor } from '../client-records/service.js';
 import { ApiError } from '../errors.js';
+import { assertClearance, taxAuthorityOff } from '../jurisdictions/offered.js';
 import { allocationHoldView, HOLD_CHOICE_FROM, HOLD_CHOICE_TO } from '../issuing/allocation-hold.js';
 import { planLimitError, taxAuthorityPlanOf } from '../issuing/tax-authority-plan.js';
 import type { TaxAuthorityDeps } from '../jurisdictions/il/tax-authority/service.js';
@@ -56,7 +57,7 @@ export function clientAllocationHoldRoutes(options: ClientAllocationHoldRouteOpt
   const app = new OpenAPIHono<AppEnv>();
   const notFound = () => new ApiError('NOT_FOUND', 'Not found');
   const configured = (): TaxAuthorityDeps => {
-    if (!options.taxAuthority) throw new ApiError('NOT_FOUND', 'Not found', { reason: 'TAX_AUTHORITY_OFF' });
+    if (!options.taxAuthority) throw taxAuthorityOff();
     return { ...options.taxAuthority, store: baseStore };
   };
 
@@ -80,6 +81,7 @@ export function clientAllocationHoldRoutes(options: ClientAllocationHoldRouteOpt
       configured();
       const { profileId } = c.req.valid('param');
       const grant = await clientDoor(baseStore, baseStore, plan, c.get('identity').user.id, profileId, c.get('now')(), c.get('accountantOffice'));
+      await assertClearance(baseStore, profileId);
       const holds = await baseStore.issuing.allocationHolds(profileId, OPEN_ALLOCATION_HOLD_STATUSES, HOLDS_PAGE);
       return c.json({ holds: holds.map(allocationHoldView), canWrite: c.get('accountantWrite') === true && grant.canWrite }, 200);
     },
@@ -113,6 +115,7 @@ export function clientAllocationHoldRoutes(options: ClientAllocationHoldRouteOpt
       const { user } = c.get('identity');
       const now = c.get('now')();
       const grant = await clientDoor(baseStore, baseStore, plan, user.id, profileId, now, c.get('accountantOffice'));
+      await assertClearance(baseStore, profileId);
       if (!(c.get('accountantWrite') === true && grant.canWrite)) throw new ApiError('READ_ONLY_PROFILE', 'Your access to this client is read-only', { reason: 'ACCOUNTANT_READ_ONLY' });
       const organization = await baseStore.organizations.getById(profileId);
       const hold = organization ? await baseStore.issuing.allocationHold(profileId, heldKey) : null;

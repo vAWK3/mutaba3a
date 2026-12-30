@@ -8,6 +8,7 @@ import { trackPlanEvent } from '../analytics/portalAnalytics';
 import { api, type Me } from '../api/client';
 import { BILLING_KEY } from '../data/billingQueries';
 import type { ActiveBusinesses, StarterMeter, StarterUsage } from '../data/planUsage';
+import { someBusinessOffers } from '../data/jurisdiction';
 import { formatDay } from '../format/dates';
 import { ME_KEY, useMe } from '../session/me';
 import { useAccountDrawers } from '../shell/AccountDrawers';
@@ -50,6 +51,7 @@ export function LeftLine({ meter }: { meter: Pick<StarterMeter, 'meter' | 'left'
 export function StarterBilling({ usage, activeBusinesses, canUpgrade, onChangeActive }: { usage: StarterUsage; activeBusinesses: ActiveBusinesses | null; canUpgrade: boolean; onChangeActive: () => void }) {
   const t = useT();
   const { language } = useLanguage();
+  const me = useMe();
   const nudge = [usage.documents, usage.scans].some((m) => m.level === 'nudge' || m.level === 'at_cap');
   return (
     <>
@@ -74,7 +76,7 @@ export function StarterBilling({ usage, activeBusinesses, canUpgrade, onChangeAc
         </h4>
         <p className="hp-starter-fine">{t('hosted.plan.starter.includes')}</p>
         <p className="hp-starter-fine">{t('hosted.plan.starter.monthly')}</p>
-        <p className="hp-starter-fine">{t('hosted.plan.starter.taxAuthority')}</p>
+        {someBusinessOffers(me, 'CLEARANCE') && <p className="hp-starter-fine">{t('hosted.plan.starter.taxAuthority')}</p>}
       </section>
       {activeBusinesses && <ActiveBusinessRows activeBusinesses={activeBusinesses} onChange={onChangeActive} />}
     </>

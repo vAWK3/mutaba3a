@@ -7457,3 +7457,8 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - MUT-2722, names (`team-reconciler`, `team-register`, `team-snapshot-db`, `team-contract` and `config` tests): a new business, one with no name, a rename, a TEAM business, then a second run that sends nothing; another owner reported; a missing team never made by a rename; a service that doesn't say the name; a failed name holds back no removal; a personal profile's name never read; a dry run counts only.
 - Not covered: the live Team service, a real page confirm, release-QA (no screen).
 - MUT-2706, the bill link (`routes-me-bill`, `profileSections`, `BusinessPage` tests; QA `portal.business-bill.bill-link`): owner, several businesses, no link, no team; ar, en, he. The bill page itself (pilot's MTB3A as given) is barmajiyat-platform's.
+
+## MUT-2754 (2026-12-30): Israel-only surfaces, by the business's country
+- `server/src/__tests__/israel-only.test.ts`: one table over Palestine, Jordan, the United Kingdom, Israel confirmed and unconfirmed, for every Tax Authority route, withholding, the papers, the get-started step and the reminder; one person with businesses in two countries.
+- Portal: `data/__tests__/countryGates.test.ts` (the same countries, and a server that says nothing), `StarterPlan.test.tsx`. Phone: `test/israel_only_test.dart`, the same table.
+- Not covered: a recorded flow (`outside-israel` runs with QA_CORE_INVOICING=true).

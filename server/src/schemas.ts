@@ -8506,7 +8506,7 @@ export const TaxAuthorityReminderRunSchema = z
         organizationId: z.string().uuid(),
         stage: z.enum(['soon', 'ended']).nullable(),
         action: z.enum(['send', 'skip']),
-        skip: z.enum(['other-environment', 'no-refresh', 'profile-gone', 'plan', 'owner-gone', 'owner-inactive', 'suppressed']).nullable().openapi({ description: 'MUT-736: `plan` = the payer’s plan has no Tax Authority connection (Starter); nothing to renew. Additive since 1.143.0-mut736.' }),
+        skip: z.enum(['other-environment', 'no-refresh', 'profile-gone', 'country', 'plan', 'owner-gone', 'owner-inactive', 'suppressed']).nullable().openapi({ description: 'MUT-736: `plan` = the payer’s plan has no Tax Authority connection (Starter); nothing to renew. Additive since 1.143.0-mut736. MUT-2754: `country` = the business’s confirmed country has no Tax Authority to connect to.' }),
         outcome: z.string().nullable(),
       }),
     ),

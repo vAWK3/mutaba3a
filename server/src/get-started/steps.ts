@@ -17,7 +17,7 @@ export interface GetStartedStep {
 export interface IssuingProfileFacts {
   /** The business details and the numbering are in (`setupMissing` is empty). */
   canIssue: boolean;
-  /** The payer's plan includes the Tax Authority connection (Solo and above, ADR-282). */
+  /** The profile's country has a Tax Authority to connect to (MUT-2754) and the payer's plan includes it (Solo and above, ADR-282). */
   taxPlanAllowed: boolean;
   /** The connection is good now, and the plan allows it. */
   taxConnected: boolean;

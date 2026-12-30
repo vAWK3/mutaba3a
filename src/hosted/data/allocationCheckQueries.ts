@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, type AllocationCheck, type AllocationCheckRequest, type HostedProfile } from '../api/client';
+import { offers } from './jurisdiction';
 import { profileKey } from '../session/me';
 import { trackAllocationChecked } from '../analytics/allocationAnalytics';
 import { expenseKey, invalidateExpenses } from './expenseQueries';
@@ -10,9 +11,9 @@ import { expenseKey, invalidateExpenses } from './expenseQueries';
  * as it was.
  */
 
-/** True only when the profile's Tax Authority connection is live; off (404), signed out, personal and any error read false. */
-export function useTaxAuthorityConnected(profile: Pick<HostedProfile, 'id' | 'business'> | null | undefined): boolean {
-  const enabled = Boolean(profile?.business);
+/** True only when the profile's Tax Authority connection is live; off (404), signed out, personal, a country without one (never asked) and any error read false. */
+export function useTaxAuthorityConnected(profile: Pick<HostedProfile, 'id' | 'business' | 'jurisdiction'> | null | undefined): boolean {
+  const enabled = Boolean(profile?.business) && offers(profile, 'CLEARANCE');
   const id = profile?.id ?? '';
   const query = useQuery({
     queryKey: profileKey(id, 'issuing', 'tax-authority'),
@@ -64,7 +65,7 @@ export function needsAllocationCheck(expense: { allocationNumber?: string | null
  * MUT-574 (ADR-629): the check after approving, in To review and in receipt review. Fire and forget: it never blocks or
  * delays the approve, and a refusal (no number 422, not connected 409, off 404) is ignored. Not connected: does nothing.
  */
-export function useCheckAfterApprove(profile: Pick<HostedProfile, 'id' | 'business'> | null | undefined): (expenseId: string) => void {
+export function useCheckAfterApprove(profile: Pick<HostedProfile, 'id' | 'business' | 'jurisdiction'> | null | undefined): (expenseId: string) => void {
   const connected = useTaxAuthorityConnected(profile);
   const { mutateAsync } = useCheckSavedExpense(profile?.id ?? '');
   return (expenseId) => {
