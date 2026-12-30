@@ -424,7 +424,7 @@ test('Payments closed, a trial ends while a form is open: saving is refused and 
     profile.billing = { state: 'READ_ONLY', source: 'TRIAL', tier: 'SOLO', until: iso(30) };
     api.once('POST', /^\/v1\/expenses$/, apiError(402, 'SUBSCRIPTION_LAPSED', { profileId: OFFICE_A, state: 'READ_ONLY', source: 'TRIAL', until: iso(30) }));
     await drawer.getByRole('button', { name: 'Save' }).click();
-    await expect(drawer.getByText('This profile is read-only.').first()).toBeVisible();
+    await expect(page.getByText('This profile is read-only.').first()).toBeVisible();
     await expect(drawer.getByLabel('Amount')).toHaveValue('45.50');
     await expect(drawer.getByLabel('Title')).toHaveValue('Printer paper');
     await nothingToBuy(page);

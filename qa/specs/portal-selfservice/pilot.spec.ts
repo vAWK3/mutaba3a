@@ -3,7 +3,7 @@ import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { person } from '../../support/agent';
 import { address, chooseLanguage, grantPilot, newVisit, putOffReceiptAiAsk, operatorAccount, revokeGrant, seedUsage } from '../../support/selfService';
-import { openYou, youRow } from '../../support/you';
+import { openYou } from '../../support/you';
 
 /**
  * MUT-759 (plan `docs/designs/pilot-testers-business-plan.md`, QA scenarios): the free pilot on the live dev API
@@ -17,11 +17,10 @@ const longDay = (iso: string) => new Intl.DateTimeFormat('en', { day: 'numeric',
 
 async function openBilling(page: Page) {
   await openYou(page, 'plan');
-  await youRow(page, 'Billing').click();
   return page.getByRole('dialog', { name: 'Billing' });
 }
 
-test('A pilot tester signs in to the Welcome once, then Billing shows the Pilot panel with the end, the limits and the plans', { tag: '@portal-selfservice.pilot.pilot-panel' }, async ({ page, step }) => {
+test('A pilot tester signs in to the Welcome once, then Billing shows the Pilot panel with the end and the limits', { tag: '@portal-selfservice.pilot.pilot-panel' }, async ({ page, step }) => {
   await chooseLanguage(page, 'en');
   const accountant = await operatorAccount(address('accountant'), 'en');
   const tester = await person(page, { agentAccess: false });
@@ -58,11 +57,15 @@ test('A pilot tester signs in to the Welcome once, then Billing shows the Pilot 
     await expect(drawer.getByText('Business · 100% off')).toBeVisible();
     await expect(drawer.getByTestId('usage-line-documents')).toContainText('0 of 250');
     await expect(drawer.getByTestId('usage-line-scans')).toContainText('0 of 500');
+    // ADR-811: the plans and their prices show only while they can be bought.
     const plans = drawer.getByTestId('pilot-plans');
-    await expect(plans.getByTestId('pilot-plan-solo')).toContainText('₪39');
-    await expect(plans.getByTestId('pilot-plan-business')).toContainText('₪89');
-    await expect(plans.getByTestId('pilot-plan-firm')).toContainText('₪249');
-    await expect(plans.getByText('Expected')).toHaveCount(3);
+    if (process.env.QA_PAYMENTS_OPEN === 'false') await expect(plans).toHaveCount(0);
+    else {
+      await expect(plans.getByTestId('pilot-plan-solo')).toContainText('₪39');
+      await expect(plans.getByTestId('pilot-plan-business')).toContainText('₪89');
+      await expect(plans.getByTestId('pilot-plan-firm')).toContainText('₪249');
+      await expect(plans.getByText('Expected')).toHaveCount(3);
+    }
     await expect(drawer.getByRole('link', { name: 'Write to us' })).toHaveAttribute('href', /^mailto:/);
     await expect(drawer.getByRole('button', { name: 'Subscribe' })).toHaveCount(0);
   });
