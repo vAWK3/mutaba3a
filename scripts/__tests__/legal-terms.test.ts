@@ -46,8 +46,8 @@ const RELEASED_TERMS: Readonly<Record<string, { en: string; ar: string }>> = {
   },
   // MUT-2740: prices don't include VAT; it is added on its own line where it applies. Everyone accepts again.
   '2026-12-30': {
-    en: '35bd13efcc1293b6bb660c1dba76f51bec9973e99381501ddc128bd8085223cc',
-    ar: '70d79f6ee74daf225d74fa2f6e9912c7c95a90c3d918f2b1b2f492a0896137b9',
+    en: 'abf352c632d149244cf6edbe23483fb56aea76292d75b56193fc57116e870b45',
+    ar: 'ff6c4e6fc2c7dad6a61148d534579b9b657372b9ed6edea58aa3ea77fb6233fb',
   },
 };
 
