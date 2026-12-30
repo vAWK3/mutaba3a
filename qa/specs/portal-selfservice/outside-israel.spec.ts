@@ -18,12 +18,13 @@ interface Owner {
   origin: string;
 }
 
-async function signedIn(page: Page, label: string, plan: 'BUSINESS' | 'FIRM' = 'BUSINESS'): Promise<Owner> {
+async function signedIn(page: Page, label: string, features: readonly string[] = []): Promise<Owner> {
   const { origin } = liveState();
   const email = address(label);
   const { id } = await operatorAccount(email, 'en', PASSWORD);
   await grantFeature(id, 'invoicing');
-  await grantPlan(id, plan);
+  for (const feature of features) await grantFeature(id, feature);
+  await grantPlan(id, 'BUSINESS');
   const { secret } = await enableTwoFactor(email, PASSWORD, 'totp');
   const headers = { 'content-type': 'application/json', origin };
   const first = await fetch(`${origin}/v1/sessions`, { method: 'POST', headers, body: JSON.stringify({ email, password: PASSWORD }) });
@@ -125,7 +126,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('A business in the United Kingdom issues an invoice with its own 20% tax, beside an Israeli one on the same billing account', { tag: '@portal-selfservice.outside-israel.uk-invoice' }, async ({ page, step }) => {
-  const o = await signedIn(page, 'uk', 'FIRM'); // the VAT report is on the Team page, which Business doesn't have
+  const o = await signedIn(page, 'uk', ['team_access']); // the VAT report is on the Team page
   const israeli = await business(o, 'Nour Studio');
   await put(o, `/v1/profiles/${israeli}/billing-details`, { country: 'IL', legalName: 'Nour Studio', line1: 'Main St 1', city: 'Nazareth' });
   let uk = '';
