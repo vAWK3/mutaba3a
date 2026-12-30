@@ -532,6 +532,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       // A fresh instant after the slow hash, as the setup redeem takes.
       const at = c.get('now')();
       const displayName = body.displayName ?? defaultDisplayName(invite.inviteEmail);
+      const signupTrial = OWNER_INVITE_SIGNUP_TRIAL && !store.billing.starterPlan;
       const result = await store.ownerInvites.signupAndAccept({
         tokenDigest,
         at,
@@ -539,15 +540,15 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
         displayName,
         personal: personalProfileFor(invite.locale, { defaultCurrency: body.defaultCurrency ?? organization.defaultCurrency, timezone: body.timezone ?? organization.timezone }),
         terms: termsAcceptanceOf(terms, body.termsLocale ?? invite.locale, 'cookie', body.clientRelease),
-        // MUT-1097 Q3, decided 2026-12-11 (MUT-1721): the self-service trial, also with Starter on (it takes over after).
-        trialStartsAt: OWNER_INVITE_SIGNUP_TRIAL ? at : null,
+        // MUT-2630 (Basel: no trial): the self-service trial only where there is no free plan to start on.
+        trialStartsAt: signupTrial ? at : null,
         requestId: c.get('requestId'),
       });
       if (result.kind === 'account_exists') throw accountExists();
       if (result.kind === 'unusable') throw inviteUnusable(result.reason);
       if (result.kind !== 'created') throw ownerInviteRefusalError(result);
       await sendAccepted(c, result.invite, result.user);
-      if (OWNER_INVITE_SIGNUP_TRIAL) options.trialEvents?.trialStarted(businessTrialStarted());
+      if (signupTrial) options.trialEvents?.trialStarted(businessTrialStarted());
       return c.json({ email: result.user.email, status: 'ACTIVE' as const, profileId: organization.id, profileName: organization.name }, 201);
     },
   );

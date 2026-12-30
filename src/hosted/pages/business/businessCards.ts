@@ -7,7 +7,7 @@ import type { ProfileSection } from '../../shell/youRoutes';
  * Pure. A section added there without a group fails the types, so nothing about a business can drop out of its page.
  */
 export type BusinessGroup = 'people' | 'business' | 'issuing' | 'data';
-export type BusinessCardId = ProfileSection | 'team' | 'priceList' | 'copies';
+export type BusinessCardId = ProfileSection | 'team' | 'bill' | 'priceList' | 'copies';
 
 const GROUP_OF: Record<BusinessCardId, BusinessGroup> = {
   team: 'people',
@@ -18,6 +18,7 @@ const GROUP_OF: Record<BusinessCardId, BusinessGroup> = {
   papers: 'business',
   accounts: 'business',
   categories: 'business',
+  bill: 'business',
   invoicing: 'issuing',
   priceList: 'issuing',
   copies: 'issuing',
@@ -28,6 +29,6 @@ const ORDER = Object.keys(GROUP_OF) as BusinessCardId[];
 export const BUSINESS_GROUPS: readonly BusinessGroup[] = ['people', 'business', 'issuing', 'data'];
 
 export function businessCards(rows: readonly ProfilePageRow[], priceList: boolean, copies = false): Array<{ group: BusinessGroup; cards: BusinessCardId[] }> {
-  const has = new Set<BusinessCardId>([...rows.map((row) => (row.kind === 'team' ? ('team' as const) : row.id)), ...(priceList ? (['priceList'] as const) : []), ...(copies ? (['copies'] as const) : [])]);
+  const has = new Set<BusinessCardId>([...rows.map((row) => (row.kind === 'section' ? row.id : row.kind)), ...(priceList ? (['priceList'] as const) : []), ...(copies ? (['copies'] as const) : [])]);
   return BUSINESS_GROUPS.map((group) => ({ group, cards: ORDER.filter((id) => GROUP_OF[id] === group && has.has(id)) })).filter(({ cards }) => cards.length > 0);
 }

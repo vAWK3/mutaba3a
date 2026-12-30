@@ -24,8 +24,6 @@ import {
   addressRefusalOf,
   expectedTierOfLookupKey,
   planCatalogsFrom,
-  soloTrialOpen,
-  SOLO_TRIAL_DAYS,
   accountantCatalogFrom,
   planAccountantCheckout,
 } from '../checkout.js';
@@ -462,18 +460,6 @@ describe('plan Checkout (MUT-702 Part B)', () => {
     expect(result).toMatchObject({ ok: true, currency: 'USD', params: { line_items: [{ price: 'price_solo_usd_m', quantity: 1 }], automatic_tax: { enabled: false } } });
   });
 
-  it('the Solo trial: 14 days, a card always, cancelled without one; it replaces any carried trial', () => {
-    const result = plan({ plan: 'solo', address: ADDRESS, tax: { layer: IL_ON.live('IL')!, rateId: 'txr_il' }, soloTrial: true, trialEndsAt: new Date(NOW.getTime() + 10 * DAY) }, {}, SOLO);
-    if (!result.ok) throw new Error('expected a plan');
-    expect(SOLO_TRIAL_DAYS).toBe(14);
-    expect(result.params.payment_method_collection).toBe('always');
-    expect(result.params.subscription_data).toEqual({
-      metadata: { mutaba3a_user_id: USER, mutaba3a_plan: 'solo', mutaba3a_seller: 'barmajiyat', mutaba3a_trial: 'solo' },
-      trial_period_days: 14,
-      trial_settings: { end_behavior: { missing_payment_method: 'cancel' } },
-    });
-  });
-
   it('a Freelancer Checkout (no plan) is unchanged: Stripe collects the address', () => {
     const result = plan();
     if (!result.ok) throw new Error('expected a plan');
@@ -489,24 +475,6 @@ describe('plan Checkout (MUT-702 Part B)', () => {
     expect(addressRefusalOf({ ...ADDRESS, line1: '  ' })).toBe('ADDRESS_INVALID');
     expect(addressRefusalOf({ ...ADDRESS, city: '' })).toBe('ADDRESS_INVALID');
     expect(addressRefusalOf({ ...ADDRESS, postalCode: ' ' })).toBe('ADDRESS_INVALID');
-  });
-
-  describe('soloTrialOpen: once, for a new Starter account the web onboarding offered it to', () => {
-    const SINCE = new Date('2026-11-20T00:00:00Z');
-    const open = (over: Partial<Parameters<typeof soloTrialOpen>[0]> = {}) =>
-      soloTrialOpen({ since: SINCE, starterPlan: true, currentPlan: 'starter', createdAt: new Date('2026-11-25T00:00:00Z'), trial: { offeredAt: NOW, usedAt: null }, ...over });
-    it('is open on the offered, unused trial', () => expect(open()).toBe(true));
-    it('is closed with no switch date, Starter off, or another plan', () => {
-      expect(open({ since: null })).toBe(false);
-      expect(open({ starterPlan: false })).toBe(false);
-      expect(open({ currentPlan: 'solo' })).toBe(false);
-    });
-    it('is closed for an older account, one never offered it, or one that used it', () => {
-      expect(open({ createdAt: new Date('2026-11-19T00:00:00Z') })).toBe(false);
-      expect(open({ trial: { offeredAt: null, usedAt: null } })).toBe(false);
-      expect(open({ trial: { offeredAt: NOW, usedAt: NOW } })).toBe(false);
-      expect(open({ trial: null })).toBe(false);
-    });
   });
 });
 

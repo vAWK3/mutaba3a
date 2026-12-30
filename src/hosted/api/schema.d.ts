@@ -50378,7 +50378,7 @@ export interface paths {
         put?: never;
         /**
          * Open Stripe Checkout for a plan
-         * @description Creates a subscription Checkout Session on the person's own Stripe customer (the linked one, else one found or made with their id in its metadata) and returns its URL. ILS for Israel, USD elsewhere; a person (no tax ID) in any country open to consumers (every country while billing-countries.json says "*"); a business proves it is one. Stripe itself is asked for the customer's subscriptions first (ALREADY_SUBSCRIBED even before the webhook lands), and the customer's other open Checkouts are expired. During the free trial the subscription starts with the rest of it. The subscription reaches the account through the Stripe webhook. Audited `billing.checkout_started` on each profile the person owns. MUT-525: a yearly Checkout by someone who never had a subscription (the mirror and Stripe agree) carries the launch coupon while it runs; a coupon that is gone or can’t be read means full price. `expectedOffer`, the offer the drawer showed: if it no longer applies, 409 OFFER_ENDED and no Checkout. MUT-702 Part B (ADR-288, PLAN_CHECKOUT): `plan` solo, business or firm sells that plan through the provider port (Stripe, sold by Barmajiyat). It needs `address`, whose country must be `country`: it is saved on the customer first, sets the currency and the tax added on top (MUT-2740: only a country in `vatRates` has one; Stripe’s automatic tax is off); Stripe’s page shows it and can’t change it. The person’s other open profile-plan Checkouts are expired. `trial: true` (Solo only) carries the one-time 14-day Solo trial with a card required, for an account web onboarding offered it to that never used it. MUT-703: a yearly plan Checkout by someone who never had a subscription that took money carries the plans’ launch coupon while it runs; otherwise a monthly one by someone the come-back is open to carries the plans’ come-back coupon. `expectedOffer` and OFFER_ENDED as above. No offer on the Solo trial or on an accountant’s activation. MUT-1138 (PILOT_END on): a tester who subscribes while their own pilot runs, 48 h or more before its end, is not charged until it ends (the subscription’s `trial_end` is the pilot’s end); closer than that, billing starts now.
+         * @description Creates a subscription Checkout Session on the person's own Stripe customer (the linked one, else one found or made with their id in its metadata) and returns its URL. ILS for Israel, USD elsewhere; a person (no tax ID) in any country open to consumers (every country while billing-countries.json says "*"); a business proves it is one. Stripe itself is asked for the customer's subscriptions first (ALREADY_SUBSCRIBED even before the webhook lands), and the customer's other open Checkouts are expired. During the free trial the subscription starts with the rest of it. The subscription reaches the account through the Stripe webhook. Audited `billing.checkout_started` on each profile the person owns. MUT-525: a yearly Checkout by someone who never had a subscription (the mirror and Stripe agree) carries the launch coupon while it runs; a coupon that is gone or can’t be read means full price. `expectedOffer`, the offer the drawer showed: if it no longer applies, 409 OFFER_ENDED and no Checkout. MUT-702 Part B (ADR-288, PLAN_CHECKOUT): `plan` solo, business or firm sells that plan through the provider port (Stripe, sold by Barmajiyat). It needs `address`, whose country must be `country`: it is saved on the customer first, sets the currency and the tax added on top (MUT-2740: only a country in `vatRates` has one; Stripe’s automatic tax is off); Stripe’s page shows it and can’t change it. The person’s other open profile-plan Checkouts are expired. `trial` is always 409 TRIAL_NOT_OFFERED (MUT-2630: there is no trial). MUT-703: a yearly plan Checkout by someone who never had a subscription that took money carries the plans’ launch coupon while it runs; otherwise a monthly one by someone the come-back is open to carries the plans’ come-back coupon. `expectedOffer` and OFFER_ENDED as above. No offer on an accountant’s activation. MUT-1138 (PILOT_END on): a tester who subscribes while their own pilot runs, 48 h or more before its end, is not charged until it ends (the subscription’s `trial_end` is the pilot’s end); closer than that, billing starts now.
          */
         post: {
             parameters: {
@@ -52278,8 +52278,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * The one-time Solo trial step was shown
-         * @description MUT-731 (ADR-284, Basel Q7 and 13554 #2): the portal calls this when web onboarding shows the 14-day Solo trial. It is offered once: from here `GET /v1/me` `plan.soloTrialOffer` is false, whatever the person chose. Idempotent (the first date is kept). 404 with STARTER_PLAN off. Additive since 1.145.0-mut731.
+         * Gone: there is no trial to show
+         * @deprecated
+         * @description MUT-2630: nothing offers a trial. Kept for a portal loaded before the change; always 404.
          */
         post: {
             parameters: {
@@ -52290,7 +52291,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Recorded */
+                /** @description Never answered */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -52299,7 +52300,7 @@ export interface paths {
                         "application/json": components["schemas"]["SoloTrialOffer"];
                     };
                 };
-                /** @description NOT_FOUND: Starter is off on this server */
+                /** @description NOT_FOUND: always */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -52311,6 +52312,298 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/businesses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Each business’s plan, meters and packs
+         * @description MUT-2630 (wireframe A): one entry for each business the person created. 404 where businesses aren’t billed one by one. Additive since 1.653.0.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The businesses */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessBills"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/businesses/{profileId}/packs/{pack}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What switching a pack on charges now
+         * @description MUT-2634: charged in full, whatever the day. `quantity` is how many are on after it (seats only). Additive since 1.653.0.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    pack: "documents" | "receipts" | "seat";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BusinessPackRequest"];
+                };
+            };
+            responses: {
+                /** @description The charge */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPackPreview"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/businesses/{profileId}/packs/{pack}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a pack on, or change how many seats
+         * @description MUT-2634: more starts now and is charged now in full; fewer applies from next month. Event `pack_added` or `pack_removed`. Additive since 1.653.0.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    pack: "documents" | "receipts" | "seat";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BusinessPackRequest"];
+                };
+            };
+            responses: {
+                /** @description The business */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessBill"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Remove a pack
+         * @description MUT-2634: it stays until the end of the month; nothing is refunded, on a yearly plan either. Event `pack_removed`. Additive since 1.653.0.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    pack: "documents" | "receipts" | "seat";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The business */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessBill"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -96260,6 +96553,8 @@ export interface components {
                 country: string;
             } | null;
             hasLogo: boolean;
+            /** @enum {boolean} */
+            barmajiyatBill?: true;
             issuesInvoicesElsewhere: boolean;
             billTermDays: number;
             customersPayByTransfer?: boolean | null;
@@ -96345,6 +96640,11 @@ export interface components {
                 cap: number;
                 /** @description The plan whose count it is (starter, solo, business, firm). */
                 plan: string;
+                /**
+                 * @description MUT-2630: at the cap, one more business may be made with `billedSeparately` and bought on its bill page. Additive since 1.653.0.
+                 * @enum {boolean}
+                 */
+                payPerBusiness?: true;
             };
         };
         AccountantClient: {
@@ -107831,6 +108131,8 @@ export interface components {
             defaultCurrency: components["schemas"]["Currency"];
             timezone: string;
             carriedOver?: boolean;
+            /** @enum {boolean} */
+            billedSeparately?: true;
             address?: components["schemas"]["OrganizationAddress"];
             issuesInvoicesElsewhere?: boolean;
             taxIdentity?: {
@@ -109848,6 +110150,8 @@ export interface components {
         BillingPlan: {
             /** @enum {string} */
             plan: "solo" | "business" | "firm";
+            /** @description MUT-2630: false for a closed plan (Business, Firm), listed so an old holder reads it. */
+            onSale: boolean;
             catalog: {
                 /** @description Minor units. Null: this currency has no complete pair of GA prices yet, so it is not sold. */
                 ILS: {
@@ -110283,10 +110587,71 @@ export interface components {
             /** Format: date-time */
             offeredAt: string;
         };
+        BusinessBills: {
+            items: components["schemas"]["BusinessBill"][];
+        };
+        BusinessBill: {
+            /** Format: uuid */
+            profileId: string;
+            name: string;
+            /** @enum {string} */
+            plan: "starter" | "solo" | "business" | "firm";
+            readOnly: boolean;
+            /** @description Its bill page on business.brmajiyat.com opens. */
+            billPage: boolean;
+            line?: {
+                /** @enum {string} */
+                interval: "month" | "year";
+                amountMinor: number;
+                totalMinor: number;
+                currency: string;
+                renewsOn?: string;
+                endsOn?: string;
+            };
+            meters: {
+                /** @enum {string} */
+                meter: "documents" | "receipts" | "aiReads";
+                used: number;
+                limit: number | null;
+            }[];
+            staffLimit: number | null;
+            packs: components["schemas"]["BusinessPack"][];
+        };
+        BusinessPack: {
+            /** @enum {string} */
+            pack: "documents" | "receipts" | "seat";
+            quantity: number;
+            /** @description Fewer from next month. */
+            nextQuantity?: number;
+            /** @description Removed: on until this day. */
+            endsOn?: string;
+            /** @description For one, before VAT, by the plan’s interval. */
+            priceMinor: number;
+            currency: string;
+            /** @enum {string} */
+            interval: "month" | "year";
+            /** @description Can be bought more than once. */
+            many: boolean;
+        };
+        BusinessPackPreview: {
+            chargedOn: string;
+            amountMinor: number;
+            totalMinor: number;
+            currency: string;
+            next: {
+                on: string;
+                totalMinor: number;
+            };
+        };
+        BusinessPackRequest: {
+            quantity?: number;
+        };
         PublicPlans: {
             plans: {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
+                /** @description MUT-2630: whether a person can start on this plan today (Starter, and `solo`, sold per business). The others are closed. */
+                onSale: boolean;
                 limits: components["schemas"]["PlanLimits"];
                 /** @description Announced changes, soonest first. A decrease lists here until the first of next month. */
                 scheduled: {

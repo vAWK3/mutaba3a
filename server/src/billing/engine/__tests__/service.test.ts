@@ -82,6 +82,23 @@ describe('MUT-2740: the tax on our price is the live countries’', () => {
   it('the engine has no rate of its own', () => expect(RULES.vat).toEqual({}));
 });
 
+describe('“Keep paying” is offered only where there is a stop to take back (MUT-2727)', () => {
+  const paysFor = async (h: Awaited<ReturnType<typeof paying>>['h'], accountId: string, uid: string) =>
+    ((await h.call('GET', `/engine/v1/accounts/${accountId}`, { uid })).body as { paysFor: unknown[] }).paysFor;
+  it('a stopped one can be kept, one ending through a change of payer can’t', async () => {
+    const { h, orgId, accountId, buy } = await paying();
+    await buy('k1');
+    const uid = [...h.people.keys()][0]!;
+    expect(await paysFor(h, accountId, uid)).not.toMatchObject([{ canKeep: expect.anything() }]);
+    await h.call('DELETE', `/engine/v1/orgs/${orgId}/payer`, { uid });
+    expect(await paysFor(h, accountId, uid)).toMatchObject([{ status: 'until', canKeep: true }]);
+    const other = (await h.call('POST', '/engine/v1/accounts', { uid, body: ACCOUNT })).body as { id: string };
+    await h.engine.saveCard(other.id, CARD);
+    expect((await h.call('PUT', `/engine/v1/orgs/${orgId}/payer`, { uid, body: { accountId: other.id } })).status).toBe(200);
+    expect(await paysFor(h, accountId, uid)).toMatchObject([{ status: 'until', canKeep: false }]);
+  });
+});
+
 describe('what an operator gives', () => {
   const FEE = (orgId: string) => `/engine/v1/orgs/${orgId}/setup-fees/mthool`;
   it('a setup fee is on the 4th’s one payment with the plan, and never charged twice', async () => {

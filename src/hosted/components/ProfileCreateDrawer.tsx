@@ -12,7 +12,10 @@ import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Input';
 import { useT } from '../../lib/i18n/core';
 import type { CreateProfileRequest, HostedProfile, Me } from '../api/client';
-import { canCreateProfile } from '../data/profileRules';
+import { canCreateProfile, paysPerBusiness } from '../data/profileRules';
+import { billNavigation, buyPlanUrl, trackBillOpened } from '../pages/profile/billPage';
+import { useAnotherBusinessPrice } from '../data/anotherBusinessPrice';
+import { AnotherBusinessPrice } from './AnotherBusinessPrice';
 import { useCreateProfile, useProfileCreateAttempt } from '../data/profileQueries';
 import { DEFAULT_HOSTED_CURRENCY, HOSTED_CURRENCIES } from '../format/currencies';
 import { browserTimezone } from '../format/timezones';
@@ -88,22 +91,28 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
   const submitting = useRef(false);
 
   const zone = useMemo(browserTimezone, []);
-  const atCap = capReached || !canCreateProfile(me);
+  // MUT-2630: past the free business, another is made to be bought on its own bill page. Only a business is sold.
+  const perBusiness = paysPerBusiness(me);
+  const [interval, setBillInterval] = useState<'month' | 'year'>('month');
   const capBanner: Banner = { tone: 'info', key: 'hosted.profiles.errors.limit', count: me.limits.maxOwnedProfiles };
-  const planLimit: PlanLimit | null = serverLimit ?? businessLimitOf(me, starter.canUpgrade);
+  const planLimit: PlanLimit | null = serverLimit ?? businessLimitOf(me, !perBusiness && starter.canUpgrade);
 
   const form = useForm<CreateProfileFormValues>({
     resolver: zodResolver(createProfileSchema) as never,
     defaultValues: {
       name: '',
-      type: '',
+      type: perBusiness ? 'BUSINESS' : '',
       defaultCurrency: active && (HOSTED_CURRENCIES as readonly string[]).includes(active.defaultCurrency) ? active.defaultCurrency : DEFAULT_HOSTED_CURRENCY,
       timezone: zone,
     },
   });
   const { control, handleSubmit, setError, formState, register } = form;
-  const business = useWatch({ control, name: 'type' }) === 'BUSINESS';
+  const type = useWatch({ control, name: 'type' });
+  const business = type === 'BUSINESS';
   const onAddress = business && asksAddress && step === 'address';
+  const atCap = capReached || !canCreateProfile(me) || (perBusiness && !business && type !== '');
+  const paid = perBusiness && business && !atCap;
+  const price = useAnotherBusinessPrice(paid, interval);
   const askingType = business && asksType && !onAddress;
   const typeReady = !askingType || setupComplete(businessType, track, false);
 
@@ -152,7 +161,7 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
     if (transfer === null) return;
     submitting.current = true;
     const answer = values.type === 'BUSINESS' && asksType && !later ? setupAnswerOf(businessType, track) : null;
-    const body = { ...values, name: values.name.trim(), ...(values.type === 'BUSINESS' && issuesElsewhere ? { issuesInvoicesElsewhere: true } : {}), ...(answer ? { taxIdentity: answer } : {}), ...transfer, ...(withAddress ? newBusinessAddress(address) : {}) } as CreateProfileRequest;
+    const body = { ...values, name: values.name.trim(), ...(values.type === 'BUSINESS' && issuesElsewhere ? { issuesInvoicesElsewhere: true } : {}), ...(answer ? { taxIdentity: answer } : {}), ...transfer, ...(withAddress ? newBusinessAddress(address) : {}), ...(paid ? { billedSeparately: true } : {}) } as CreateProfileRequest;
     setBanner(null);
     try {
       const profile = await create.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
@@ -161,6 +170,10 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
       if (withAddress) void trackPortal('billing_details_confirmed', { at: 'create', own_rules: rules?.offers('STATUTORY_VAT') === true });
       if (values.type === 'BUSINESS' && asksType) await recordSetupAnswer(profile.id, answer?.businessType ?? null);
       onCreated(profile);
+      if (paid) {
+        trackBillOpened();
+        billNavigation.assign(buyPlanUrl(profile.id, interval));
+      }
     } catch (error) {
       if (asksTransfer && draft.refused(error)) return;
       const mapped = mapProfileError(error);
@@ -243,7 +256,7 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
             </Button>
           ) : (
             <Button type="submit" form={FORM_ID} aria-disabled={create.isPending || atCap || !typeReady || undefined}>
-              {create.isPending ? t('hosted.profiles.creating') : t(business && asksAddress ? 'hosted.billingAddress.add' : 'hosted.profiles.create')}
+              {create.isPending ? t('hosted.profiles.creating') : paid && price ? t('hosted.profiles.createAndPay', { price }) : t(business && asksAddress ? 'hosted.billingAddress.add' : 'hosted.profiles.create')}
             </Button>
           )}
         </div>
@@ -260,6 +273,7 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
       >
         {atCap && planLimit ? <PlanLimitNotice limit={planLimit} /> : atCap && <ProfileBanner banner={capBanner} />}
         {banner && <ProfileBanner banner={banner} />}
+        {paid && <AnotherBusinessPrice interval={interval} onInterval={setBillInterval} />}
 
         {/* The address is its own step, so the type is asked before it; without one the name comes first, as before. */}
         {!asksAddress && nameField}

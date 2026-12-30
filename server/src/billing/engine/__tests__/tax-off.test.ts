@@ -15,7 +15,7 @@ import { CARD, harness } from './harness.js';
 const BILL_TO = { legalName: 'Olive Studio', email: 'pay@olive.example.test', address: { country: 'IL' } };
 type Money = { amountMinor: number; taxMinor?: number; totalMinor?: number };
 /** The fields these tests read from the engine's answers. */
-type Body = Money & { id: string; nextFull: Money; nextCharge: Money; unpaid: Money; now: Money; request: { id: string }; covered: { next: Money }[] };
+type Body = Money & { id: string; nextFull: Money; nextCharge: Money; unpaid: Money; now: Money; minimum: Money; request: { id: string }; covered: { next: Money }[] };
 
 async function shop(taxes: BillingTaxes, country = 'IL') {
   let refuse = false;
@@ -31,23 +31,43 @@ async function shop(taxes: BillingTaxes, country = 'IL') {
   };
   const owner = await h.adapter.seedPerson();
   const orgId = await h.adapter.seedOrg(owner.uid);
-  const at = `/engine/v1/orgs/${orgId}`;
   const account = async (uid: string, currency = 'ILS'): Promise<string> => {
     const { id } = await ok(h.adapter.call('POST', '/engine/v1/accounts', { uid, body: { name: 'Olive', currency, billTo: { ...BILL_TO, address: { country } } } }));
     await h.engine.saveCard(id, CARD);
     return id;
   };
-  const pay = async (accountId: string, uid = owner.uid) => ok(h.adapter.call('PUT', `${at}/payer`, { uid, body: { accountId } }));
-  const add = (line: string, body: object = {}) => ok(h.adapter.call('PUT', `${at}/lines/${line}`, { uid: owner.uid, body }));
-  const ask = (line: string, body: object = {}): Promise<Money & { nextFull: Money }> => ok(h.adapter.call('POST', `${at}/lines/${line}/preview`, { uid: owner.uid, body }));
-  const bill = () => ok(h.adapter.call('GET', `${at}/subscription`));
+  /** One business's bill. */
+  const business = (id: string) => {
+    const at = `/engine/v1/orgs/${id}`, uid = owner.uid;
+    return {
+      orgId: id, at,
+      pay: (accountId: string, by = uid) => ok(h.adapter.call('PUT', `${at}/payer`, { uid: by, body: { accountId } })),
+      add: (line: string, body: object = {}) => ok(h.adapter.call('PUT', `${at}/lines/${line}`, { uid, body })),
+      end: (line: string) => ok(h.adapter.call('DELETE', `${at}/lines/${line}`, { uid })),
+      ask: (line: string, body: object = {}): Promise<Money & { nextFull: Money }> => ok(h.adapter.call('POST', `${at}/lines/${line}/preview`, { uid, body })),
+      bill: () => ok(h.adapter.call('GET', `${at}/subscription`)),
+    };
+  };
+  const another = async () => business(await h.adapter.seedOrg(owner.uid));
   /** What Stripe was asked for, one entry for each invoice line. */
   const asked = () => s.asked('/add_lines').flatMap(({ form }) => {
     const rows: { amount: number; tax: number }[] = [];
-    for (let i = 0; form.has(`lines[${i}][amount]`); i++) rows.push({ amount: Number(form.get(`lines[${i}][amount]`)), tax: Number(form.get(`lines[${i}][tax_amounts][0][amount]`) ?? 0) });
+    for (let i = 0; form.has(`lines[${i}][amount]`); i++) {
+      // Taxed once or not at all.
+      expect(form.has(`lines[${i}][tax_amounts][1][amount]`)).toBe(false);
+      rows.push({ amount: Number(form.get(`lines[${i}][amount]`)), tax: Number(form.get(`lines[${i}][tax_amounts][0][amount]`) ?? 0) });
+    }
     return rows;
   });
-  return { s, h, ok, owner, orgId, at, account, pay, add, ask, bill, asked, days: (d: string) => h.adapter.advanceTo(d), refusing: (v: boolean) => { refuse = v; } };
+  /** Everything written down, and everything its payers can read of it. */
+  const books = async () => {
+    const state = await (h.store as MemoryEngineStore).read();
+    const pages = [];
+    for (const { id, ownerUid } of Object.values(state.accounts)) for (const of of ['', '/invoices', '/statements']) pages.push(await ok(h.call('GET', `/engine/v1/accounts/${id}${of}`, { uid: ownerUid })));
+    for (const id of Object.keys(state.orgs)) for (const of of ['/subscription', '/invoices']) pages.push(await ok(h.call('GET', `/engine/v1/orgs/${id}${of}`, { uid: owner.uid })));
+    return { charges: Object.values(state.charges), documents: Object.values(state.invoices).filter((i) => i.status !== 'void'), pages: JSON.stringify(pages) };
+  };
+  return { s, h, ok, owner, account, asked, books, another, ...business(orgId), days: (d: string) => h.adapter.advanceTo(d), refusing: (v: boolean) => { refuse = v; } };
 }
 type Shop = Awaited<ReturnType<typeof shop>>;
 
@@ -90,7 +110,7 @@ const WAYS: [string, Way][] = [
   }],
   ['ended, and started again before its last day', async (x) => {
     const [basic] = await first('makhzan.basic')(x);
-    await x.ok(x.h.adapter.call('DELETE', `${x.at}/lines/makhzan.basic`, { uid: x.owner.uid }));
+    await x.end('makhzan.basic');
     await x.add('makhzan.basic');
     const { nextCharge } = await x.bill();
     await x.days('2027-04-05');
@@ -98,7 +118,7 @@ const WAYS: [string, Way][] = [
   }],
   ['ended, and bought again later', async (x) => {
     const [basic] = await first('makhzan.basic')(x);
-    await x.ok(x.h.adapter.call('DELETE', `${x.at}/lines/makhzan.basic`, { uid: x.owner.uid }));
+    await x.end('makhzan.basic');
     await x.days('2027-05-10');
     const { amountMinor } = await x.ask('makhzan.basic');
     await x.add('makhzan.basic');
@@ -171,7 +191,6 @@ const WAYS: [string, Way][] = [
     await x.days('2027-04-05');
     return [basic!, nextCharge.amountMinor, fee.amountMinor];
   }],
-  ['MTB3A through the engine', first('mtb3a.solo')],
   ['Malafat, and an add-on', async (x) => {
     const [plan] = await first('malafat.starter')(x);
     const { amountMinor } = await x.ask('malafat.client_portal');
@@ -189,6 +208,183 @@ const WAYS: [string, Way][] = [
   }],
 ];
 
+/** A plan of `app`, from its first day to its last. `bigger`: what it can move up to. */
+const lifeOf = (plan: string, bigger?: string): [string, Way][] => [
+  [`${plan} by the month, and its next month`, async (x) => {
+    const [paid] = await first(plan)(x);
+    const { nextCharge } = await x.bill();
+    await x.days('2027-04-05');
+    return [paid!, nextCharge.amountMinor];
+  }],
+  [`${plan} by the year, and its next year`, async (x) => {
+    const [paid] = await first(plan, { interval: 'year' })(x);
+    const { nextCharge } = await x.bill();
+    await x.days('2028-03-05');
+    return [paid!, nextCharge.amountMinor];
+  }],
+  [`${plan} ended, and kept`, async (x) => {
+    const [paid] = await first(plan)(x);
+    await x.end(plan);
+    await x.add(plan);
+    const { nextCharge } = await x.bill();
+    await x.days('2027-04-05');
+    return [paid!, nextCharge.amountMinor];
+  }],
+  [`${plan} ended, and bought again`, async (x) => {
+    const [paid] = await first(plan)(x);
+    await x.end(plan);
+    await x.days('2027-05-10');
+    const { amountMinor } = await x.ask(plan);
+    await x.add(plan);
+    return [paid!, amountMinor];
+  }],
+  [`${plan}: its payer stops, and keeps paying`, async (x) => {
+    const [paid] = await first(plan)(x);
+    await x.ok(x.h.adapter.call('DELETE', `${x.at}/payer`, { uid: x.owner.uid }));
+    await x.ok(x.h.adapter.call('PUT', `${x.at}/payer/keep`, { uid: x.owner.uid }));
+    const { nextCharge } = await x.bill();
+    await x.days('2027-04-05');
+    return [paid!, nextCharge.amountMinor];
+  }],
+  [`${plan} cut off for an unpaid month, and paid with another card`, async (x) => {
+    const [paid] = await first(plan)(x);
+    x.refusing(true);
+    await x.days('2027-04-30');
+    const { unpaid } = await x.ok(x.h.call('GET', `${x.at}/subscription`));
+    x.refusing(false);
+    const before = x.asked().length;
+    await x.h.engine.saveCard(Object.keys((await (x.h.store as MemoryEngineStore).read()).accounts)[0]!, CARD);
+    await x.days('2027-05-01');
+    // Every refused try was a document of its own, for the same amount.
+    expect(x.asked().slice(1).every((r) => r.amount === unpaid.amountMinor)).toBe(true);
+    expect(x.asked().length).toBeGreaterThan(before);
+    return [paid!, ...x.asked().slice(1).map(() => unpaid.amountMinor)];
+  }],
+  ...(bigger ? ([
+    [`${plan} to ${bigger} at once, less its unused days`, async (x) => {
+      const [paid] = await first(plan)(x);
+      const { amountMinor } = await x.ask(bigger);
+      await x.add(bigger);
+      return [paid!, amountMinor];
+    }],
+    [`${plan} to ${bigger} at once, by the year, less its unused months`, async (x) => {
+      const [paid] = await first(plan, { interval: 'year' })(x);
+      await x.days('2027-07-10');
+      const { amountMinor } = await x.ask(bigger);
+      await x.add(bigger);
+      return [paid!, amountMinor];
+    }],
+    [`${bigger} to ${plan}, from the next month`, async (x) => {
+      const [paid] = await first(bigger)(x);
+      const { nextFull } = await x.ask(plan);
+      await x.add(plan);
+      await x.days('2027-04-05');
+      return [paid!, nextFull.amountMinor];
+    }],
+  ] as [string, Way][]) : []),
+];
+
+const PACKS = ['mtb3a.pack_documents', 'mtb3a.pack_receipts', 'mtb3a.pack_seat'];
+/** A pack on MTB3A's plan, and what the plan cost. */
+const packed = async (x: Shop, pack: string, body: object = {}, interval = 'month'): Promise<number[]> => {
+  const [plan] = await first('mtb3a.solo', { interval })(x);
+  const { amountMinor } = await x.ask(pack, body);
+  await x.add(pack, body);
+  return [plan!, amountMinor];
+};
+const priceOf = (line: string, interval = 'month', day = '2027-03-10') =>
+  SUITE_CATALOG.apps.flatMap((a) => a.lines).find((l) => l.line === line)!.prices.find((p) => p.currency === 'ILS' && p.interval === interval && p.from <= day && day <= (p.to ?? '9999'))!.amountMinor;
+const PACK_WAYS: [string, Way][] = [
+  ...PACKS.flatMap((pack): [string, Way][] => [
+    [`${pack} by the month, and its next month`, async (x) => {
+      const paid = await packed(x, pack);
+      await x.days('2027-04-05');
+      return [...paid, priceOf('mtb3a.solo'), priceOf(pack)];
+    }],
+    [`${pack} by the year, and its next year`, async (x) => {
+      const paid = await packed(x, pack, {}, 'year');
+      await x.days('2028-03-05');
+      return [...paid, priceOf('mtb3a.solo', 'year'), priceOf(pack, 'year')];
+    }],
+    [`${pack} removed, and kept: not charged twice`, async (x) => {
+      const paid = await packed(x, pack);
+      await x.end(pack);
+      expect((await x.ask(pack)).amountMinor).toBe(0);
+      await x.add(pack);
+      await x.days('2027-04-05');
+      return [...paid, priceOf('mtb3a.solo'), priceOf(pack)];
+    }],
+    [`${pack} removed, and bought again`, async (x) => {
+      const paid = await packed(x, pack);
+      await x.end(pack);
+      await x.days('2027-04-10');
+      await x.add(pack);
+      return [...paid, priceOf('mtb3a.solo'), priceOf(pack)];
+    }],
+  ]),
+  ['three seats, then two more in the same month', async (x) => {
+    const paid = await packed(x, 'mtb3a.pack_seat', { quantity: 3 });
+    const { amountMinor } = await x.ask('mtb3a.pack_seat', { quantity: 5 });
+    await x.add('mtb3a.pack_seat', { quantity: 5 });
+    expect([paid[1], amountMinor]).toEqual([3 * priceOf('mtb3a.pack_seat'), 2 * priceOf('mtb3a.pack_seat')]);
+    return [...paid, amountMinor];
+  }],
+  ['five seats, two from the next month', async (x) => {
+    const paid = await packed(x, 'mtb3a.pack_seat', { quantity: 5 });
+    await x.add('mtb3a.pack_seat', { quantity: 2 });
+    await x.days('2027-04-05');
+    return [...paid, priceOf('mtb3a.solo'), 2 * priceOf('mtb3a.pack_seat')];
+  }],
+  ['a refused month of a plan and its pack, taken over by a new payer', async (x) => {
+    const paid = await packed(x, PACKS[0]!);
+    x.refusing(true);
+    await x.days('2027-04-05');
+    const { id } = await x.ok(x.h.call('POST', '/engine/v1/accounts', { uid: x.owner.uid, body: { name: 'Second', currency: 'ILS', billTo: BILL_TO } }));
+    await x.h.engine.saveCard(id, CARD);
+    x.refusing(false);
+    await x.ok(x.h.call('PUT', `${x.at}/payer`, { uid: x.owner.uid, body: { accountId: id } }));
+    const month = [priceOf('mtb3a.solo'), priceOf(PACKS[0]!)];
+    return [...paid, ...month, ...month];
+  }],
+  ['two businesses, each with its own plan and packs, on one account', async (x) => {
+    const accountId = await x.account(x.owner.uid), second = await x.another();
+    const shown: number[] = [];
+    for (const [one, lines] of [[x, ['mtb3a.solo', PACKS[0]!]], [second, ['mtb3a.solo', PACKS[1]!, PACKS[2]!]]] as const) {
+      await one.pay(accountId);
+      for (const line of lines) {
+        shown.push((await one.ask(line)).amountMinor);
+        await one.add(line);
+      }
+    }
+    await x.days('2027-04-05');
+    return [...shown, ...['mtb3a.solo', PACKS[0]!, 'mtb3a.solo', PACKS[1]!, PACKS[2]!].map((l) => priceOf(l))];
+  }],
+  ['a business with all four apps', async (x) => {
+    await x.pay(await x.account(x.owner.uid));
+    const shown: number[] = [];
+    for (const line of ['mtb3a.solo', PACKS[0]!, 'malafat.starter', 'malafat.client_portal', 'makhzan.basic']) {
+      shown.push((await x.ask(line)).amountMinor);
+      await x.add(line);
+    }
+    await x.add('mthool.employees');
+    await x.days('2027-04-04');
+    await x.ok(x.h.adapter.call('PUT', `${x.at}/lines/mthool.employees/quantity/2027-03`, { body: { quantity: 10, digest: 'd' } }));
+    await x.days('2027-04-05');
+    return [...shown, ...['mtb3a.solo', PACKS[0]!, 'malafat.starter', 'malafat.client_portal', 'makhzan.basic'].map((l) => priceOf(l)), 10 * priceOf('mthool.employees')];
+  }],
+  ['Mthool’s least a month', async (x) => {
+    await x.pay(await x.account(x.owner.uid));
+    const { minimum } = await x.ok(x.h.adapter.call('POST', `${x.at}/lines/mthool.employees/preview`, { uid: x.owner.uid, body: {} }));
+    await x.add('mthool.employees');
+    await x.days('2027-04-04');
+    await x.ok(x.h.adapter.call('PUT', `${x.at}/lines/mthool.employees/quantity/2027-03`, { body: { quantity: 1, digest: 'd' } }));
+    await x.days('2027-04-05');
+    return [minimum.amountMinor];
+  }],
+];
+WAYS.push(...lifeOf('mtb3a.solo'), ...lifeOf('malafat.starter', 'malafat.professional'), ...lifeOf('makhzan.basic', 'makhzan.plus'), ...PACK_WAYS);
+
+const NAMES_VAT = /\bVAT\b|\btax\b|ضريبة|מע["״]מ/i;
 const sorted = (n: number[]) => [...n].sort((a, b) => a - b);
 
 describe('MUT-2740: every way to start or change a subscription, for a payer in Israel', () => {
@@ -201,6 +397,15 @@ describe('MUT-2740: every way to start or change a subscription, for a payer in 
     for (const { path, form } of x.s.seen) {
       for (const [k, v] of form) if (/tax/i.test(k)) expect([path, k, v]).toEqual(['/v1/invoices', 'automatic_tax[enabled]', 'false']);
     }
+    // Nothing the four apps sell is refunded or credited through Stripe, so no VAT can come back that way either.
+    expect(x.s.seen.filter((r) => /refund|credit/.test(r.path))).toEqual([]);
+    const { charges, documents, pages } = await x.books();
+    expect(charges.length).toBeGreaterThan(0);
+    for (const m of [...charges, ...documents, ...documents.flatMap((d) => d.lines)]) expect(m).toMatchObject({ taxMinor: 0, totalMinor: m.amountMinor });
+    // The bills and statements a payer reads: every VAT field is 0, and no text names it.
+    expect(new Set(pages.match(/"taxMinor":-?\d+/g))).toEqual(new Set(['"taxMinor":0']));
+    expect(pages.replaceAll(/"taxMinor":0/g, '')).not.toMatch(NAMES_VAT);
+    for (const { form } of x.s.seen) for (const v of form.values()) expect(v).not.toMatch(NAMES_VAT);
     expect(x.h.errors).toEqual([]);
   });
 
@@ -209,6 +414,9 @@ describe('MUT-2740: every way to start or change a subscription, for a payer in 
     const shown = await way(x);
     expect(sorted(x.asked().map((r) => r.amount))).toEqual(sorted(shown));
     for (const r of x.asked()) expect(r.tax).toBe(Math.round(r.amount * 0.18));
+    const { charges, documents } = await x.books();
+    for (const m of [...charges, ...documents.flatMap((d) => d.lines)]) expect(m).toMatchObject({ taxMinor: Math.round(m.amountMinor * 0.18), totalMinor: m.amountMinor + m.taxMinor });
+    for (const d of documents) expect(d.taxMinor).toBe(d.lines.reduce((n, l) => n + l.taxMinor, 0));
   });
 
   it('VAT off: what the page is told has no VAT either', async () => {
@@ -233,6 +441,8 @@ describe('MUT-2740: every way to start or change a subscription, for a payer in 
   });
 
   it('every app the engine sells for has a way above', () => {
+    // A pack added to the catalog later needs its own ways here.
+    expect(SUITE_CATALOG.apps.flatMap((a) => a.lines).filter((l) => l.pack).map((l) => l.line).sort()).toEqual([...PACKS].sort());
     expect(SUITE_CATALOG.apps.map((a) => a.app).sort()).toEqual(['makhzan', 'malafat', 'mtb3a', 'mthool']);
   });
 });
@@ -263,7 +473,7 @@ describe('MUT-2740: bought with 18% before the release', () => {
     const { x, after } = await released({ interval: 'year' });
     const { amountMinor } = await x.ask('makhzan.plus');
     await x.add('makhzan.plus');
-    const [plus, basic] = ['makhzan.plus', 'makhzan.basic'].map((id) => SUITE_CATALOG.apps.flatMap((a) => a.lines).find((l) => l.line === id)!.prices.find((p) => p.interval === 'year')!.firstYearMinor!);
+    const [plus, basic] = ['makhzan.plus', 'makhzan.basic'].map((line) => priceOf(line, 'year'));
     // The year ends on 29 February 2028, 366 days; nine are gone on the 10th.
     const left = 357 / 366;
     expect(amountMinor).toBe(Math.round(plus! * left) - Math.round(basic! * left));

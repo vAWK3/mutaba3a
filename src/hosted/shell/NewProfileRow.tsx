@@ -4,7 +4,7 @@ import { useTp } from '../../lib/i18n/plural';
 import { trackPlanEvent } from '../analytics/portalAnalytics';
 import { AskUsForBusiness } from '../components/AskUsForBusiness';
 import { RowButton } from '../components/YouRows';
-import { atProfileCap, businessLimitOf, canCreateProfile } from '../data/profileRules';
+import { atProfileCap, businessLimitOf, canCreateProfile, paysPerBusiness } from '../data/profileRules';
 import { nextPlanOf } from '../data/planUsage';
 import { useIncludedAccount } from '../data/useIncludedAccount';
 import { formatInstant } from '../format/dates';
@@ -28,7 +28,9 @@ export function NewProfileRow() {
   const account = useAccountDrawers();
   const limit = businessLimitOf(me);
   const canCreate = canCreateProfile(me);
-  const next = limit?.atCap ? nextPlanOf(limit.plan) : null;
+  // MUT-2630: where the next business is bought on its own, the cap is not a wall: no count, no plan change.
+  const perBusiness = paysPerBusiness(me);
+  const next = limit?.atCap && !perBusiness ? nextPlanOf(limit.plan) : null;
   const included = useIncludedAccount();
   useEffect(() => {
     if (limit?.atCap) trackPlanEvent('plan_cap_reached', { limit: 'businesses', plan: limit.plan, place: 'new_profile_row' });
@@ -37,7 +39,9 @@ export function NewProfileRow() {
   // MUT-896: the person's own plan is on their personal profile.
   const own = me.profiles.find((p) => p.isPersonalDefault)?.billing;
   const pausedUntil = own?.paused === true ? own.until : null;
-  const sub = limit
+  const sub = perBusiness && canCreate
+    ? undefined
+    : limit
     ? t('hosted.billing.usage.businesses', { used: String(limit.owned), cap: String(limit.cap) })
     : atProfileCap(me)
       ? tp('hosted.profiles.used', me.limits.maxOwnedProfiles, { owned: String(me.limits.ownedProfiles) })

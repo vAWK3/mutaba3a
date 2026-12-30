@@ -62,9 +62,11 @@ describe('plans', () => {
   });
 
   it('nextPlanAbove: the cheapest plan that ranks higher, none above Firm', () => {
-    expect(nextPlanAbove('SOLO')).toBe('business');
-    expect(nextPlanAbove('FREELANCER')).toBe('business');
-    expect(nextPlanAbove('BUSINESS')).toBe('firm');
+    // MUT-2630: only the per-business plan is on sale, so nothing is offered above it.
+    expect(nextPlanAbove('STARTER')).toBe('solo');
+    expect(nextPlanAbove('SOLO')).toBeNull();
+    expect(nextPlanAbove('FREELANCER')).toBeNull();
+    expect(nextPlanAbove('BUSINESS')).toBeNull();
     expect(nextPlanAbove('FIRM')).toBeNull();
     // MUT-1724: the Accountant plan ranks at or above Firm: nothing is offered above it.
     expect(nextPlanAbove('ACCOUNTANT')).toBeNull();

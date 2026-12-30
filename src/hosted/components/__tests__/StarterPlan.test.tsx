@@ -75,15 +75,15 @@ describe('Billing on Starter (wireframe 1)', () => {
     expect(within(drawer).getByText('2 documents left this month')).toBeInTheDocument();
     expect(within(drawer).getByText(/^Resets on /)).toBeInTheDocument();
     expect(within(drawer).getByText('3 documents and 12 scans a month')).toBeInTheDocument();
-    expect(within(drawer).getByText('Tax Authority connection: Solo and above')).toBeInTheDocument();
-    expect(within(drawer).queryByRole('button', { name: 'Upgrade to Solo' })).toBeNull();
+    expect(within(drawer).getByText('Tax Authority connection: Pro')).toBeInTheDocument();
+    expect(within(drawer).queryByRole('button', { name: 'Upgrade to Pro' })).toBeNull();
     expect(within(drawer).getByRole('button', { name: 'See plans' })).toBeInTheDocument();
   });
 
-  it('from 90% Upgrade to Solo shows under the meters and opens the plan step', async () => {
+  it('from 90% Upgrade to Pro shows under the meters and opens the plan step', async () => {
     const { user, router } = portal(`/p/${ORG_B}?billing=true`, { billing: overview([2, 'nudge'], [11, 'nudge']) });
     const drawer = await screen.findByRole('dialog', { name: 'Billing' });
-    await user.click(await within(drawer).findByRole('button', { name: 'Upgrade to Solo' }));
+    await user.click(await within(drawer).findByRole('button', { name: 'Upgrade to Pro' }));
     await waitFor(() => expect(locationOf(router)).toContain('step=subscribe'));
   });
 
@@ -179,11 +179,11 @@ describe('Home: the 80% heads-up and the 90% nudge (wireframe 7, 13554 #1 and #5
     expect(within(line).getByText(/10 of 12 scans this month · Resets on/)).toBeInTheDocument();
   });
 
-  it('90%: a banner with Upgrade to Solo and Hide; Hide keeps it away', async () => {
+  it('90%: a banner with Upgrade to Pro and Hide; Hide keeps it away', async () => {
     const { user } = portal(`/p/${ORG_B}`, { billing: overview([0, 'ok'], [11, 'nudge']) });
     const nudge = await screen.findByTestId('usage-nudge');
     expect(within(nudge).getByText('1 scan left this month')).toBeInTheDocument();
-    expect(within(nudge).getByRole('button', { name: 'Upgrade to Solo' })).toBeInTheDocument();
+    expect(within(nudge).getByRole('button', { name: 'Upgrade to Pro' })).toBeInTheDocument();
     await user.click(within(nudge).getByRole('button', { name: 'Hide' }));
     await waitFor(() => expect(screen.queryByTestId('usage-nudge')).toBeNull());
   });

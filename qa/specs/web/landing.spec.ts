@@ -999,51 +999,47 @@ test('The plans and their prices show from the catalog, Yearly first, with the l
   signupDoor!.setPlans('offer');
   await inZone(page, 'Asia/Jerusalem');
 
-  await step('Open the landing page in Arabic: the plans show with the offer band, Yearly picked, Solo recommended', async () => {
+  await step('Open the landing page in Arabic: Starter and Pro show with the offer band, Yearly picked', async () => {
     await openLanding(page, 'ar');
     await pricing(page).scrollIntoViewIfNeeded();
     await expect(pricing(page).getByRole('heading', { level: 2 })).toHaveText(ar.landing.pricing.title);
-    await expect(pricing(page)).toContainText('50');
+    await expect(pricing(page).getByRole('heading', { level: 3 })).toHaveText([ar.landing.pricing.plans.starter, ar.landing.pricing.plans.solo]);
     await expect(pricing(page)).toContainText('شباط');
-    await expect(pricing(page).getByRole('radio', { name: new RegExp(ar.landing.pricing.year) })).toBeChecked();
-    await expect(planCard(page, ar.landing.pricing.plans.solo)).toContainText(ar.landing.pricing.recommended);
-    await expect(planCard(page, ar.landing.pricing.plans.starter)).toContainText(ar.landing.pricing.free);
+    await expect(pricing(page).getByRole('radio', { name: ar.landing.pricing.year, exact: true })).toBeChecked();
+    await expect(planCard(page, ar.landing.pricing.plans.solo)).toContainText(ar.landing.pricing.perBusiness);
+    await expect(planCard(page, ar.landing.pricing.plans.starter)).toContainText(ar.landing.pricing.oneBusiness);
+    await expect(pricing(page)).toContainText(ar.landing.pricing.personal);
     await expect(pricing(page)).toContainText(ar.landing.pricing.vat);
     await attachScreenshot(page, 'pricing-offer-ar');
   });
 
-  await step('Solo shows ₪468 struck through, the ₪195 first year, the 58% saving and ₪390 a year after', async () => {
-    const solo = planCard(page, ar.landing.pricing.plans.solo);
-    await expect(solo.locator('s')).toContainText('468');
-    await expect(solo).toContainText('195');
-    await expect(solo).toContainText('58');
-    await expect(solo).toContainText('390');
+  await step('Pro shows the ₪214.50 first year and ₪429 a year after', async () => {
+    const pro = planCard(page, ar.landing.pricing.plans.solo);
+    await expect(pro).toContainText('214.50');
+    await expect(pro).toContainText('429');
     await expect(page.locator('main')).not.toContainText(/[٠-٩]/);
   });
 
-  await step('Switch to Monthly: the monthly prices, no saving, no offer band; back to Yearly', async () => {
+  await step('Switch to Monthly: ₪39 a month, no offer band; back to Yearly', async () => {
     await pricing(page).getByRole('radio', { name: ar.landing.pricing.month, exact: true }).check();
-    const solo = planCard(page, ar.landing.pricing.plans.solo);
-    await expect(solo).toContainText('39');
-    await expect(solo.locator('s')).toHaveCount(0);
+    await expect(planCard(page, ar.landing.pricing.plans.solo)).toContainText('39');
     await expect(pricing(page)).not.toContainText('شباط');
     await attachScreenshot(page, 'pricing-monthly-ar');
-    await pricing(page).getByRole('radio', { name: new RegExp(ar.landing.pricing.year) }).check();
+    await pricing(page).getByRole('radio', { name: ar.landing.pricing.year, exact: true }).check();
   });
 
-  await step('Switch the currency to $: Solo’s first year is $60', async () => {
+  await step('Switch the currency to $: Pro’s first year is $66', async () => {
     await pricing(page).getByRole('radio', { name: '$', exact: true }).check();
-    await expect(planCard(page, ar.landing.pricing.plans.solo)).toContainText('60');
+    await expect(planCard(page, ar.landing.pricing.plans.solo)).toContainText('66');
   });
 
-  await step('With the offer ended, in English: Save 16% and ₪390 a year; VAT named once', async () => {
+  await step('With the offer ended, in English: ₪429 a year with one month free; VAT named once', async () => {
     signupDoor!.setPlans('priced');
     await openLanding(page, 'en');
     await pricing(page).scrollIntoViewIfNeeded();
-    const solo = planCard(page, en.landing.pricing.plans.solo);
-    await expect(solo.locator('s')).toHaveText('₪468');
-    await expect(solo).toContainText('Save 16%');
-    await expect(solo).toContainText('₪390');
+    const pro = planCard(page, en.landing.pricing.plans.solo);
+    await expect(pro).toContainText('₪429');
+    await expect(pro).toContainText('one month free yearly');
     await expect(pricing(page)).not.toContainText('first year');
     // The invoices chapter's sample document says VAT too: the one-line rule is the pricing section's own.
     expect(((await pricing(page).textContent()) ?? '').match(/VAT/g)).toHaveLength(1);
@@ -1063,8 +1059,8 @@ test('The prices open in shekels in Israel’s time zone and in dollars elsewher
   signupDoor!.set('open');
   signupDoor!.setPlans('priced');
   // Each zone script is added after the last, so the newest one is what the page reads.
-  for (const [zone, solo] of [['Asia/Jerusalem', '₪390'], ['Asia/Hebron', '$120']] as const) {
-    await step(`In ${zone} the prices open with Solo at ${solo} a year`, async () => {
+  for (const [zone, solo] of [['Asia/Jerusalem', '₪429'], ['Asia/Hebron', '$132']] as const) {
+    await step(`In ${zone} the prices open with Pro at ${solo} a year`, async () => {
       await inZone(page, zone);
       await openLanding(page, 'en');
       await pricing(page).scrollIntoViewIfNeeded();
@@ -1090,9 +1086,9 @@ test('Choose a plan opens the portal’s /choose-plan with the plan, period and 
   signupDoor!.set('starter');
   signupDoor!.setPlans('priced');
 
-  await step('Press Choose Solo with Yearly on: /choose-plan?plan=solo&period=year&lang=en opens in a new tab', async () => {
+  await step('Press Choose Pro with Yearly on: /choose-plan?plan=solo&period=year&lang=en opens in a new tab', async () => {
     await openLanding(page, 'en');
-    const choose = planCard(page, en.landing.pricing.plans.solo).getByRole('link', { name: 'Choose Solo' });
+    const choose = planCard(page, en.landing.pricing.plans.solo).getByRole('link', { name: 'Choose Pro' });
     await choose.scrollIntoViewIfNeeded();
     const [popup] = await Promise.all([page.waitForEvent('popup'), choose.click()]);
     await expect(popup).toHaveURL(new RegExp(`/choose-plan\\?plan=solo&period=year&lang=en${ACQUISITION('en')}$`));

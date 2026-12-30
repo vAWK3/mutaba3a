@@ -14,7 +14,7 @@ import type { CalendarDay, Mailer } from '../email/ports.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import { ownedProfilesOf } from '../personal-profile.js';
-import { malafatBusinessesOf } from '../billing/owner-cap.js';
+import { uncountedBusinessesOf } from '../billing/owner-cap.js';
 import { planLimitError } from '../billing/plan-limit.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { StateConflict } from '../repositories/memory.js';
@@ -154,7 +154,7 @@ export function billingPlanChangeRoutes(store: LedgerStore, options: BillingPlan
     ]);
     const owned = (await ownedProfilesOf(store, user.id)).filter((o) => o.personalOwnerUserId === null);
     // BAR-76: the businesses a plan counts (MUT-1722: never a Malafat-covered one; a co-owned one is not `owned`).
-    const counted = owned.length - (await malafatBusinessesOf(store, user.id));
+    const counted = owned.length - (await uncountedBusinessesOf(store, user.id, now)).size;
     const scheduled = changes.find((ch) => ch.state === 'SCHEDULED') ?? null;
     // MUT-950: what a plan includes now, and the high-water counts the business lock keeps against (a decrease never locks).
     const [limits, lock] = await Promise.all([limitsOf(store, now), highWaterLimitsOf(store, now)]);

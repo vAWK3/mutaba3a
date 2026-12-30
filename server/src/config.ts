@@ -270,12 +270,6 @@ const envSchema = z.object({
    */
   DEVICE_SIGNUP_CAPTCHA: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
-   * MUT-731 (ADR-284, Basel Q7): the one-time 14-day Solo trial (card up front) in web onboarding. Accounts created at or
-   * after this instant are offered it once; earlier accounts never are. Unset = the step is off (TODO MUT-702 Part B:
-   * set it at release, once Solo can be bought through Checkout with `trial: true`).
-   */
-  SOLO_TRIAL_OFFER_SINCE: z.string().datetime().transform((v) => new Date(v)).optional(),
-  /**
    * MUT-702 Part B (ADR-288): Solo, Business and Firm on sale through Checkout (GET /v1/billing `plans`, and Starter's
    * limit refusals offer the upgrade). Only exactly "true" turns it on. Off: only the legacy Freelancer Checkout, as
    * today. Goes on with MUT-703 (the offers per plan), after the live catalog run and Stripe Tax's Israel registration.

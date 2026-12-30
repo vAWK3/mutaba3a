@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { AccountantIcon, BankIcon, ChoiceBusinessIcon, DownloadIcon, EmailInIcon, EmployeesIcon, FileIcon, PeopleIcon, PhotoIcon, TagIcon, TaxInvoiceIcon, UploadIcon } from '../../../components/icons/generated';
+import { AccountantIcon, BankIcon, CardIcon, ChoiceBusinessIcon, DownloadIcon, EmailInIcon, EmployeesIcon, FileIcon, PeopleIcon, PhotoIcon, TagIcon, TaxInvoiceIcon, UploadIcon } from '../../../components/icons/generated';
 import type { IconProps } from '../../../components/icons/generated/types';
 import { useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
@@ -22,6 +22,7 @@ import { initialsOf } from '../../shell/initials';
 import { profilePagePath } from '../../shell/youRoutes';
 import { sectionLabelKey } from '../profile/profileSections';
 import { useProfileRows } from '../profile/useProfileRows';
+import { billPageUrl, trackBillOpened } from '../profile/billPage';
 import { BUSINESS_GROUPS, businessCards, type BusinessCardId, type BusinessGroup } from './businessCards';
 import { cardStates, FROM_SUMMARY, type CardState } from './cardStates';
 import './business.css';
@@ -51,6 +52,7 @@ const ICONS: Record<BusinessCardId, ComponentType<IconProps>> = {
   copies: EmailInIcon,
   import: UploadIcon,
   export: DownloadIcon,
+  bill: CardIcon,
 };
 
 /**
@@ -89,7 +91,7 @@ export function BusinessPage({ profile, copiesOpen = false, setCopiesOpen }: { p
   const [rise] = useState(() => !hasSeenBusinessPage(me.user.id));
   useEffect(() => markBusinessPageSeen(me.user.id), [me.user.id]);
 
-  const linkOf = (id: BusinessCardId): { to: string; label: string; search?: Record<string, unknown> } => {
+  const linkOf = (id: Exclude<BusinessCardId, 'bill'>): { to: string; label: string; search?: Record<string, unknown> } => {
     if (id === 'team') return { to: `/p/${profile.id}/firm`, label: t('hosted.profilePage.sections.firm') };
     if (id === 'copies') return { to: `/p/${profile.id}/business`, label: t('hosted.moneyPages.copies'), search: { copies: 1 } };
     if (id === 'priceList') return { to: `/p/${profile.id}/price-list`, label: t('hosted.priceList.title') };
@@ -110,6 +112,23 @@ export function BusinessPage({ profile, copiesOpen = false, setCopiesOpen }: { p
         </div>
         <ul>
           {cards.map((id) => {
+            if (id === 'bill') {
+              return (
+                <li key={id}>
+                  <a href={billPageUrl(profile.id)} onClick={trackBillOpened} className="hp-room-row press" data-card={id}>
+                    <span className="hp-room-icon" aria-hidden="true">
+                      <CardIcon size={20} />
+                    </span>
+                    <span className="hp-room-text">
+                      <strong>{t('hosted.profilePage.sections.bill')}</strong>
+                    </span>
+                    <span className="hp-you-row-tail" aria-hidden="true">
+                      ›
+                    </span>
+                  </a>
+                </li>
+              );
+            }
             const { to, label, search } = linkOf(id);
             const Icon = ICONS[id];
             const waiting = FROM_SUMMARY.has(id) && summary.isPending;

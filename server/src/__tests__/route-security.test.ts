@@ -697,6 +697,11 @@ const BILLING_OPERATIONS = [
   'POST /v1/billing/pilot-dropped-seen',
   'POST /v1/billing/starter',
   'PUT /v1/billing/active-businesses',
+  // MUT-2630 / MUT-2634: Billing by business and its pack switches.
+  'GET /v1/billing/businesses',
+  'POST /v1/billing/businesses/{profileId}/packs/{pack}/preview',
+  'PUT /v1/billing/businesses/{profileId}/packs/{pack}',
+  'DELETE /v1/billing/businesses/{profileId}/packs/{pack}',
   'POST /v1/billing/solo-trial/offered',
   // MUT-950: the person's own cursor for plan-limit notices.
   'POST /v1/billing/plan-limits-seen',

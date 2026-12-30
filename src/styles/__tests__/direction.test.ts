@@ -32,6 +32,10 @@ type Kind = 'ltr' | 'rtl' | 'auto';
  * classified here; see the brief's §3.2 for each site's reason.
  */
 const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
+  'src/hosted/components/BillingAddressFields.tsx': { auto: 2, ltr: 1 }, // MUT-2420: the typed name and address, and the account's name (D); the postal code and tax number (B)
+  // MUT-2420: the portal outside Israel, classified in MUT-2740
+  'src/hosted/components/OwnTaxFields.tsx': { auto: 1, ltr: 1 }, // the tax's typed name (D); its rate (B)
+  'src/hosted/pages/invoicing/CoreDetailsStep.tsx': { auto: 3, ltr: 4 }, // legal name, address and city (D); tax number, phone, email and website (B)
   'src/hosted/pages/client-books/requests/AskDocumentsDrawer.tsx': { auto: 7, ltr: 1 }, // MUT-1850: names, document names and typed text (D); the email (B)
   'src/hosted/pages/client-books/requests/LinkAndCode.tsx': { ltr: 2 }, // MUT-1850: the link and the code (B)
   'src/hosted/pages/client-books/requests/RequestDrawer.tsx': { auto: 7 }, // MUT-1850: names, the client's note and typed reasons (D)
@@ -175,7 +179,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // MUT-570: the issue drawer. Numbers, dates and the reference (B); line descriptions and notes in any script (D)
   // MUT-643: + the refund reference. MUT-1967: + the picked client's number under the field.
   // MUT-1975: + a quote's difference amount and its share input (B); the outcome note (D)
-  'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 13, auto: 3 }, // MUT-2171: the delivery note's footer number (auto) and its First number field (ltr); MUT-2217: the customer's order number (B), and a line's description moved to LineDescription (D); MUT-2545: the number of the quote a round replaces (B)
+  'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 14, auto: 3 }, // MUT-2420: + a line's own tax rate (B); MUT-2171: the delivery note's footer number (auto) and its First number field (ltr); MUT-2217: the customer's order number (B), and a line's description moved to LineDescription (D); MUT-2545: the number of the quote a round replaces (B)
   'src/hosted/components/issuing/DeliveryNoteFields.tsx': { auto: 3, ltr: 3 }, // MUT-2171: address, description and unit are typed in any script (D); quantity, price and the exit time are digits (B)
   'src/hosted/pages/views/issued/DeliveryNoteBlock.tsx': { auto: 3, ltr: 1 }, // MUT-2171: the address, the quantities with their typed units and the cancel reason (D); the exit time is digits (B)
   'src/hosted/pages/views/issued/DeliveryNoteMonthLine.tsx': { auto: 1 }, // MUT-2171: the month line mixes a count, digits and typed units (D)
@@ -219,7 +223,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/IdentityFacts.tsx': { ltr: 1, auto: 1 }, // MUT-1948: numbers read left to right, names by their own script
   'src/hosted/components/BusinessTypePrompt.tsx': { auto: 1 }, // MUT-1409: the profile's name on the Home card (D)
   'src/hosted/components/TimezoneChoice.tsx': { ltr: 2 }, // timezone select and readout (MUT-368: shared by New profile and signup)
-  'src/hosted/components/TransferDetailsFields.tsx': { ltr: 3, auto: 2 }, // MUT-1578: branch, account number and IBAN run left to right; the other bank's name and the holder follow the text
+  'src/hosted/components/TransferDetailsFields.tsx': { ltr: 3, auto: 3 }, // MUT-2420: + the typed bank name outside Israel (D); MUT-1578: branch, account number and IBAN run left to right; the other bank's name and the holder follow the text
   'src/hosted/components/TransferLine.tsx': { ltr: 3 }, // MUT-1580: the printed account's digits and last 4 run left to right
   'src/hosted/components/TransferGroup.tsx': { ltr: 2, auto: 1 }, // MUT-1578: the printed account's digits and the last-4 field run left to right; an other bank's name follows the text
   'src/hosted/pages/views/DocumentsList.tsx': { ltr: 1 }, // invoice number

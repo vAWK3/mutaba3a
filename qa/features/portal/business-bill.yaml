@@ -1,0 +1,23 @@
+app: portal
+area: business-bill
+title: A business's bill on business.brmajiyat.com, linked from its page
+tier: secondary
+paths:
+  - src/hosted/pages/profile/billPage.ts
+features:
+  - id: bill-link
+    title: The owner opens the bill of the business they are in, and Back returns to MTB3A
+    tier: secondary
+    tickets: [MUT-2706]
+    paths:
+      - src/hosted/pages/business/BusinessPage.tsx
+      - src/hosted/pages/profile/ProfilePage.tsx
+      - server/src/identity/bill-page.ts
+    steps:
+      - As the owner of two businesses, open the second one's settings
+      - Press Barmajiyat bill
+      - Go back
+    expect:
+      - The bill page opens in the same tab with that business's id, section=subscription and from=mtb3a
+      - Back returns to MTB3A
+      - A business the server does not mark has no link; the link reads in ar, en and he, right to left in ar and he

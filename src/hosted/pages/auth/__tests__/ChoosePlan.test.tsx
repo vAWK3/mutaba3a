@@ -18,14 +18,14 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('parseChoosePlan', () => {
   it('keeps a paid plan and a period; the period defaults to a year', () => {
-    expect(parseChoosePlan({ plan: 'business', period: 'month' })).toEqual({ plan: 'business', period: 'month' });
+    expect(parseChoosePlan({ plan: 'solo', period: 'month' })).toEqual({ plan: 'solo', period: 'month' });
     expect(parseChoosePlan({ plan: 'solo' })).toEqual({ plan: 'solo', period: 'year' });
   });
 
   it('drops Starter, an unknown plan and an unknown period', () => {
     expect(parseChoosePlan({ plan: 'starter', period: 'year' })).toEqual({});
     expect(parseChoosePlan({ plan: 'gold' })).toEqual({});
-    expect(parseChoosePlan({ plan: 'firm', period: 'week' })).toEqual({ plan: 'firm', period: 'year' });
+    expect(parseChoosePlan({ plan: 'solo', period: 'week' })).toEqual({ plan: 'solo', period: 'year' });
     expect(parseChoosePlan({})).toEqual({});
   });
 });
@@ -34,8 +34,8 @@ describe('/choose-plan', () => {
   it('signed out: opens /signup with the plan and period picked', async () => {
     fakeTurnstile();
     stubApi({ 'GET /v1/me': () => fail(401, 'UNAUTHENTICATED'), 'GET /v1/self-service': () => ok({ signup: true, recovery: true }) });
-    const view = renderPortal('/choose-plan?plan=business&period=year');
-    await waitFor(() => expect(locationOf(view.router)).toBe('/signup?plan=business&period=year'));
+    const view = renderPortal('/choose-plan?plan=solo&period=year');
+    await waitFor(() => expect(locationOf(view.router)).toBe('/signup?plan=solo&period=year'));
   });
 
   it('signed out with no or a bad plan: a plain /signup', async () => {

@@ -1,6 +1,6 @@
 app: portal
 area: change-plan
-title: Changing plan from Billing (up now, down at the period end, to Starter), stubbed API
+title: Changing plan from Billing (down at the period end, to Starter), stubbed API
 tier: secondary
 # MUT-734 (wireframe mut-734, variant A on every screen; server half ADR-291). The FakeApi's `paid` seed answers the
 # preview, the change and Undo as the server does (a fixed proration); Stripe's own charge, schedule and 3-D Secure are
@@ -10,40 +10,22 @@ paths:
   - src/hosted/components/ChangePlan.tsx
   - src/hosted/data/planChangeQueries.ts
 features:
-  - id: upgrade-now
-    title: On Solo, Change plan › Business previews the amount charged now; Pay charges it and the done pane says You're on Business
-    tier: secondary
-    tickets: [MUT-734]
-    paths:
-      - src/hosted/components/Scene.tsx
-      - src/hosted/components/BillingDrawer.tsx
-      - src/hosted/hosted.css
-    steps:
-      - As a Solo subscriber, open Billing and choose Change plan
-      - Choose Business
-      - Choose Pay ₪31.40
-      - Choose Done
-    expect:
-      - The four plans are listed, Solo marked Current and not selectable
-      - The preview's main figure is "Charged now ₪31.40" and the button reads Pay ₪31.40
-      - The plan-upgraded scene plays and the pane says "You're on Business"
-      - Billing's headline reads "Business, renews …"
   - id: downgrade-scheduled
-    title: On Business with two businesses, Change plan › Solo asks which business stays active; Confirm schedules it with a toast and Undo takes it back
+    title: On Business with two businesses, Change plan › Pro asks which business stays active; Confirm schedules it with a toast and Undo takes it back
     tier: secondary
     tickets: [MUT-734]
     paths:
       - src/hosted/components/Toast.tsx
       - src/hosted/components/BusinessChecklist.tsx
     steps:
-      - As a Business subscriber with two businesses, open Change plan and choose Solo
+      - As a Business subscriber with two businesses, open Change plan and choose Pro
       - Tick one business
       - Choose Confirm
       - Choose Undo on the scheduled line
     expect:
-      - The preview's main figure is "Solo from <period end>"; the checklist reads 0 of 1 and Confirm is off
+      - The preview's main figure is "Pro from <period end>"; the checklist reads 0 of 1 and Confirm is off
       - The counter reads 1 of 1, the other business says "Read-only from <date>", and Confirm turns on
-      - Billing shows the change-scheduled scene, "Scheduled", "Solo from <date>" and Undo; a toast rises with the same words and Undo
+      - Billing shows the change-scheduled scene, "Scheduled", "Pro from <date>" and Undo; a toast rises with the same words and Undo
       - The line collapses and a toast says "Business renews <date>"; Change plan is offered again
   - id: cancel-to-starter
     title: Cancel plan's confirm offers Move to Starter, which opens Change plan on Starter and schedules it
@@ -53,7 +35,7 @@ features:
       - src/hosted/components/BillingCancelFlow.tsx
       - src/hosted/components/InPlaceConfirm.tsx
     steps:
-      - As a Solo subscriber, open Billing, choose Cancel plan, give a reason and Continue
+      - As a Pro subscriber, open Billing, choose Cancel plan, give a reason and Continue
       - Choose Move to Starter
       - Choose Confirm
     expect:

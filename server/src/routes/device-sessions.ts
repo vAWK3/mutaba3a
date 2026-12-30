@@ -221,7 +221,7 @@ export function deviceSessionRoutes(options: DeviceSessionRouteOptions): OpenAPI
         throw new ApiError('RATE_LIMITED', 'Too many new accounts from this network today; try again later', { retryAfterSeconds: budget.retryAfterSeconds, reason: 'CREATE_LIMIT' });
       }
       // config refuses DEVICE_SIGNUP without OPEN_SIGNUP, so this is always ACTIVE; a review path is never opened here.
-      const outcome = signupAccountOutcome(link, now, { openSignup: true });
+      const outcome = signupAccountOutcome(link, now, { openSignup: true, starterPlan: store.billing.starterPlan });
       if (outcome.status !== 'ACTIVE') return null;
       const referral = await draftForSignupLink(store, signup.partnerProgram, settings.pepper, link, now);
       const requestId = c.get('requestId');

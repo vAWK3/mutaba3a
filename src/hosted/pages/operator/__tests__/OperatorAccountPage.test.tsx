@@ -220,10 +220,10 @@ describe('the account page (design 5A, 4A)', () => {
     });
     const history = within(await screen.findByRole('region', { name: 'Plan history' }));
     const rows = history.getAllByTestId('plan-history-row');
-    expect(rows[0]).toHaveTextContent('Business → Solo');
+    expect(rows[0]).toHaveTextContent('Business → Pro');
     expect(rows[0]).toHaveTextContent(/Downgrade · on Dec 1, 2026/);
     expect(rows[0]).toHaveTextContent('Scheduled');
-    expect(rows[1]).toHaveTextContent('Solo → Business');
+    expect(rows[1]).toHaveTextContent('Pro → Business');
     expect(rows[1]).toHaveTextContent('₪31.40');
     expect(rows[1]).toHaveTextContent('Applied');
   });
@@ -454,7 +454,7 @@ describe('billing grants (MUT-462, design 14A)', () => {
     await user.click((await billing()).getByRole('button', { name: /Grant coverage/ }));
     await waitFor(() => expect(locationOf(router)).toBe(`/operator/accounts/${SARA}?grant=new`));
     const drawer = within(await screen.findByRole('dialog', { name: 'Grant coverage' }));
-    expect(drawer.getByRole('radio', { name: /Solo/ })).toBeChecked();
+    expect(drawer.getByRole('radio', { name: /Pro/ })).toBeChecked();
     await user.click(drawer.getByRole('radio', { name: /Firm/ }));
     await user.type(drawer.getByLabelText('Reason'), 'Pilot comp');
     await user.click(drawer.getByRole('button', { name: '90 days' }));
@@ -473,7 +473,7 @@ describe('billing grants (MUT-462, design 14A)', () => {
     const { user, api } = portal({ path: `/operator/accounts/${SARA}?grant=new` });
     const drawer = within(await screen.findByRole('dialog', { name: 'Grant coverage' }));
     const names = drawer.getAllByRole('radio').map((radio) => radio.closest('label')?.textContent ?? '');
-    expect(names.map((name) => /^(Solo|Business|Firm|Freelancer \(legacy\))/.exec(name)?.[1])).toEqual(['Solo', 'Business', 'Firm', 'Freelancer (legacy)']);
+    expect(names.map((name) => /^(Pro|Business|Firm|Freelancer \(legacy\))/.exec(name)?.[1])).toEqual(['Pro', 'Business', 'Firm', 'Freelancer (legacy)']);
     await user.click(drawer.getByRole('radio', { name: /Business/ }));
     await user.type(drawer.getByLabelText('Reason'), 'Pilot comp');
     await user.click(drawer.getByRole('button', { name: 'No end date' }));

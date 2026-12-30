@@ -169,7 +169,7 @@ const orgOf = (o: Prisma.SuiteOrgGetPayload<object>): OrgState => ({ ...emptyOrg
 
 function chargeOf(c: Prisma.SuiteChargeGetPayload<object>): OwnCharge {
   return {
-    orgId: c.orgId, line: c.line, month: c.month, accountId: c.accountId, currency: c.currency, amountMinor: c.amountMinor, taxMinor: c.taxMinor, totalMinor: c.totalMinor,
+    orgId: c.orgId, line: c.line, month: c.month, ...(c.part > 1 ? { part: c.part } : {}), accountId: c.accountId, currency: c.currency, amountMinor: c.amountMinor, taxMinor: c.taxMinor, totalMinor: c.totalMinor,
     ...(c.quantity !== null ? { quantity: c.quantity } : {}), ...(c.unitMinor !== null ? { unitMinor: c.unitMinor } : {}), ...(c.minimumMinor !== null ? { minimumMinor: c.minimumMinor } : {}), ...(c.fromDay !== null ? { from: c.fromDay } : {}), ...(c.toDay !== null ? { to: c.toDay } : {}), ...(c.through !== null ? { through: c.through } : {}),
     status: c.status as DueStatus, invoiceId: c.invoiceId,
   };
@@ -227,10 +227,10 @@ async function save(db: Db, before: State, after: State, now: Date): Promise<voi
   if (documents.made.length) await db.suiteDocument.createMany({ data: documents.made.map(([id, d]) => ({ id, ...documentRow(d) })) });
   for (const [id, d] of documents.changed) await db.suiteDocument.update({ where: { id }, data: documentRow(d) });
 
-  // A second charge for one organization, line and month fails here, whatever the rules missed.
+  // A second row for one organization, line, month and part fails here; only a pack has parts past the first.
   const charges = changes(before.charges, after.charges);
-  if (charges.made.length) await db.suiteCharge.createMany({ data: charges.made.map(([, c]) => ({ orgId: c.orgId, line: c.line, month: c.month, ...chargeRow(c) })) });
-  for (const [, c] of charges.changed) await db.suiteCharge.update({ where: { orgId_line_month: { orgId: c.orgId, line: c.line, month: c.month } }, data: chargeRow(c) });
+  if (charges.made.length) await db.suiteCharge.createMany({ data: charges.made.map(([, c]) => ({ orgId: c.orgId, line: c.line, month: c.month, part: c.part ?? 1, ...chargeRow(c) })) });
+  for (const [, c] of charges.changed) await db.suiteCharge.update({ where: { orgId_line_month_part: { orgId: c.orgId, line: c.line, month: c.month, part: c.part ?? 1 } }, data: chargeRow(c) });
 
   if (after.events.length) await db.suiteEvent.createMany({ data: after.events.map((e) => ({ ...e, at: new Date(e.at), nextAt: now })) });
 }

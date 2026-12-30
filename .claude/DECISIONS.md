@@ -586,6 +586,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-802 | An office's saved document lists, and one ask sent to many clients (MUT-2689, epic MUT-1840; extends ADR-774, ADR-742), 2026-12-27 | Accepted. Server part built; no screen calls it until MUT-2402. Number re-checked at merge. | 2026-12-27 |
 | ADR-803 | An accountant asks a client to sign one PDF through Makhzan (MUT-2688, epic MUT-1840; extends ADR-774, ADR-801), 2026-12-27 | Accepted. Server part built; `docs.signatures` is off for every office until MAKH-9 (the lawyer's answer) and MAKH-57. Number re-checked at merge. | 2026-12-27 |
 | ADR-806 | One business setup, edited on Barmajiyat's page through MTB3A (MUT-2505, MUT-2506, epic MUT-2503; extends ADR-518, ADR-557), 2026-12-28 | Accepted. Contract declared; dark behind `BUSINESS_SETUP`. Number re-checked at merge. | 2026-12-28 |
+| ADR-807 | One paid plan, sold per business; closed plans stay readable (MUT-2630), 2026-12-29 | Accepted (Basel, 2026-12-29). | 2026-12-29 |
 | ADR-808 | Only Israeli businesses move to Tel Aviv; everyone else stays in europe-west1 (MUT-2739; amends ADR-433 option A), 2026-12-29 | Accepted (Basel, 2026-12-29). Nothing is built or applied. | 2026-12-29 |
 | ADR-809 | The tax on our own price is a layer per country, off until a setting switches it on (MUT-2740; amends ADR-286 d2, ADR-288 d4, ADR-290 d1, d3 and d4, ADR-160 point 1, ADR-786 d4), 2026-12-29 | Accepted (Basel, 2026-12-29). Built, off. Number re-checked at merge. | 2026-12-29 |
 <!-- index:end -->
@@ -14068,6 +14069,12 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 10. **The logo is set here too** (MUT-2731, Basel, 2026-12-29): the raw file, through the one logo upload, with no confirmation, as MTB3A's own screen asks none. Its version is the stored upload's id. The signature and the stamp stay view only.
 
 **Consequences.** Mthool has to send its HR managers before they can use the page. The flag stays off until Barmajiyat's side of the page is live. A member of an operator-made firm who does not own it reads it as a bookkeeper does.
+
+## ADR-807: One paid plan, sold per business; closed plans stay readable (MUT-2630), 2026-12-29
+
+**Status:** Accepted (Basel, 2026-12-29).
+- `PLANS_ON_SALE = ['solo']` (shown as Pro). `PLAN_NAMES` keeps Business and Firm so an old holder's bill, tier and Stripe keys still resolve; nothing offers them (`onSale: false`, no `nextPlan`, no change target).
+- Additive contract: all four rows stay on `/v1/plans`, so older clients keep working.
 
 ## ADR-808: Only Israeli businesses move to Tel Aviv; everyone else stays in europe-west1 (MUT-2739; amends ADR-433 option A), 2026-12-29
 

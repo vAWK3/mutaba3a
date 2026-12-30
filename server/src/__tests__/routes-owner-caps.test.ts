@@ -37,7 +37,7 @@ async function owner(h: AccountantHarness, tier: BillingTierRecord | null) {
 
 describe('the cap by plan', () => {
   it('Starter and Solo: the owner alone, so an invite is refused with the move-up offer', async () => {
-    for (const [tier, next] of [[null, 'solo'], ['SOLO', 'business']] as const) {
+    for (const [tier, next] of [[null, 'solo'], ['SOLO', null]] as const) {
       const h = harness();
       const { o, profileId } = await owner(h, tier);
       expect((await profileIn(h, o, profileId)).ownerLimit).toBe(1);

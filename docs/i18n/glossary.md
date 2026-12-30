@@ -413,7 +413,7 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | billing (P) | Billing | الاشتراك | חיוב | common | - | none: product word | ar: الدفع (billing page) | - | The page. Arabic names it by the subscription because الفوترة is Invoicing. |
 | invoicing | Invoicing | الفوترة | הפקת מסמכים | common | - | none: product word | he: חשבוניות (as the area) | - |  |
 | plan-starter (P) | Starter | البداية | Starter | common | - | none: MUT-1049 | he: מתחילים, התחלה | - | Plan names stay Latin inside Hebrew text: «מסלול Starter». |
-| plan-solo (P) | Solo | مستقل | Solo | common | - | none: MUT-1049 | he: עצמאי | - |  |
+| plan-solo (P) | Pro | احترافي | מקצועי | common | - | none: MUT-2630 | ar: مستقل (plan) · he: Solo, עצמאי | - | The one paid plan, per business (Basel, 2026-12-29). |
 | plan-business (P) | Business | تجاري | Business | common | - | none: MUT-1049 | ar: أعمال (plan), مصلحة (plan) · he: עסקי, עסק (plan) | - |  |
 | plan-firm (P) | Firm | مؤسسة | Firm | common | - | none: MUT-1049 | he: עסק (plan) | - |  |
 | plan-accountant | Accountant | المحاسب | Accountant | common | - | none: product word | he: רואה חשבון (plan) | - |  |

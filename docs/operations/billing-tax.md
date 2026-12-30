@@ -8,10 +8,12 @@ default and the intended state while Barmajiyat Ltd is not registered for Israel
 shekels at the price alone. So is every other country: Stripe's automatic tax is off on every Checkout, change of plan and
 yearly switch, so nothing in Stripe's settings can add a tax. Addresses and business tax numbers are still asked for.
 
-**Check once, before the first release with this change:**
+**Check once, before the first release with this change.** The first two only read live Stripe, and still need Basel's own yes:
 
 - Stripe › Tax › Registrations (live) is empty. A registration there would have charged its country until now, and stops
   charging it with this release. If there is one, ask Basel before releasing.
+- Who was charged VAT: Stripe › Invoices (live), paid, with tax above 0. Give Basel the count, the total and the invoice
+  ids, no names or emails. What to do about them is his decision.
 - In the Stripe sandbox, setting empty: a Checkout with an Israeli address shows no tax, and a yearly switch and an upgrade
   of a subscription that has automatic tax on go through and charge the previewed amount.
 
@@ -40,8 +42,8 @@ Each step needs Basel's command.
 
 **No country goes on until both of these are done:**
 
-- MUT-2742 is released: the portal shows VAT on its own line for an upgrade, the yearly switch and a launch offer. Today
-  these show one total, or no VAT amount.
+- MUT-2742 is released: the portal shows VAT on its own line for an upgrade, the yearly switch, a launch offer, and adding
+  a pack or a seat to a business. Today these show one total, or no VAT amount.
 - In the Stripe sandbox, with the country on, Stripe's own checkout page and its invoice were both seen to show the price,
   the VAT on its own line, and the total.
 

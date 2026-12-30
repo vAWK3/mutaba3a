@@ -230,7 +230,7 @@ test('Starter has 25 lines, then the way to more', { tag: '@portal.budget.starte
     await drawer.getByLabel('Amount').fill('50');
     await drawer.getByTestId('budget-line-save').click();
     await expect(drawer.getByTestId('budget-limit')).toContainText('Your plan includes 25 lines');
-    await expect(drawer.getByRole('button', { name: 'Upgrade to Solo' })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Upgrade to Pro' })).toBeVisible();
     await expect(drawer.getByLabel('Amount')).toHaveValue('50');
     await page.keyboard.press('Escape');
   });

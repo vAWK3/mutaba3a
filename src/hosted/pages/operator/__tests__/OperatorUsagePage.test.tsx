@@ -98,7 +98,7 @@ describe('Operator › Usage (MUT-735)', () => {
     const { api } = portal();
     expect(await screen.findByRole('link', { name: 'Usage' })).toHaveAttribute('aria-current', 'page');
     const plans = within(await screen.findByRole('list', { name: 'Usage by plan' }));
-    const solo = within(plans.getByRole('listitem', { name: 'Solo' }));
+    const solo = within(plans.getByRole('listitem', { name: 'Pro' }));
     expect(solo.getByText(/Payers: 2/)).toBeInTheDocument();
     expect(solo.getByText(/near a cap: 1/)).toBeInTheDocument();
     expect(solo.getByText(/at a cap: 1/)).toBeInTheDocument();
@@ -161,7 +161,7 @@ describe('Operator › Usage (MUT-735)', () => {
     });
     renderPortal('/operator/usage');
     expect(await screen.findByRole('link', { name: 'الاستخدام' })).toBeInTheDocument();
-    expect(await screen.findByRole('listitem', { name: 'مستقل' })).toBeInTheDocument();
+    expect(await screen.findByRole('listitem', { name: 'احترافي' })).toBeInTheDocument();
     expect(document.documentElement.dir).toBe('rtl');
   });
 
@@ -211,7 +211,7 @@ describe('the account page’s Usage section (MUT-735)', () => {
     const section = within(await screen.findByRole('region', { name: 'Usage' }));
     const months = await section.findAllByText(/·/, { selector: '.hp-you-row-label' });
     expect(months).toHaveLength(6);
-    expect(months[0]).toHaveTextContent('November · Solo');
+    expect(months[0]).toHaveTextContent('November · Pro');
     expect(section.getByText('41 / 50')).toBeInTheDocument();
     expect(section.getAllByText(/no cap/)).toHaveLength(10);
     expect(section.getByText('This month: 41 documents, 3 scans')).toBeInTheDocument();

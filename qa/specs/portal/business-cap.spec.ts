@@ -92,7 +92,7 @@ test('A create the server refuses at the plan’s count shows the plan’s limit
   });
 });
 
-test('On Business with two businesses, Change plan › Solo is refused with the count and Confirm stays off', { tag: '@portal.business-cap.downgrade-refused' }, async ({ page, step }) => {
+test('On Business with two businesses, Change plan › Pro is refused with the count and Confirm stays off', { tag: '@portal.business-cap.downgrade-refused' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(PRINT, 'Nour Print'), personal], paid: { plan: 'business', businessCaps: true } });
   const pane = page.getByRole('dialog', { name: 'Change plan' });
 
@@ -101,9 +101,9 @@ test('On Business with two businesses, Change plan › Solo is refused with the 
     await expect(pane.getByTestId('change-row-business')).toContainText('Current');
   });
 
-  await step('Choose Solo', async () => {
-    await pane.getByRole('radio', { name: /^Solo/ }).check();
-    await expect(pane.getByTestId('change-businesses-over')).toContainText('Solo includes 1 business · You have 2 businesses');
+  await step('Choose Pro', async () => {
+    await pane.getByRole('radio', { name: /^Pro/ }).check();
+    await expect(pane.getByTestId('change-businesses-over')).toContainText('Pro includes 1 business · You have 2 businesses');
     await expect(page.getByTestId('change-confirm')).toBeDisabled();
     expect(api.calls('POST', '/v1/billing/plan-change')).toHaveLength(0);
   });

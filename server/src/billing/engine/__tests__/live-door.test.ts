@@ -21,20 +21,20 @@ describe('the live 0.7.0 door over this engine: everything Makhzan uses', () => 
   it('a plan is priced, bought, changed, charged on the 4th, shown, stated and ended', async () => {
     const { h, door, owner, orgId, account, keys } = await open();
     expect(await door.subscription(orgId)).toMatchObject({ status: 'none', lines: [], covered: [] });
-    expect(await door.previewLine(owner.as(), orgId, 'makhzan.plus', {}, 'ILS')).toMatchObject({ currency: 'ILS', nextFull: { amountMinor: 7600 } });
+    expect(await door.previewLine(owner.as(), orgId, 'makhzan.plus', {}, 'ILS')).toMatchObject({ currency: 'ILS', nextFull: { amountMinor: 7900 } });
     const a = await account();
     expect(await door.previewPayer(owner.as(), orgId, a)).toMatchObject({ effectiveFrom: '2027-01-10' });
     await door.setPayer(owner.as(), orgId, a);
     const priced = await door.previewLine(owner.as(), orgId, 'makhzan.basic', {});
     const bought = await door.putLine(owner.as(), orgId, 'makhzan.basic', {});
-    expect(bought).toMatchObject({ status: 'active', payer: { accountId: a }, lines: [{ line: 'makhzan.basic', plan: 'basic', status: 'active', amountMinor: 3920, taxMinor: 706 }], nextCharge: { on: '2027-02-04', amountMinor: 3920 } });
+    expect(bought).toMatchObject({ status: 'active', payer: { accountId: a }, lines: [{ line: 'makhzan.basic', plan: 'basic', status: 'active', amountMinor: 3900, taxMinor: 702 }], nextCharge: { on: '2027-02-04', amountMinor: 3900 } });
     expect(h.collector.bills.map((b) => b.totalMinor)).toEqual([priced.totalMinor]);
     expect(await keys()).toEqual(['docs.requests', 'docs.requests_per_month', 'docs.signatures']);
 
     await door.putLine(owner.as(), orgId, 'makhzan.plus', {});
     expect((await door.entitlements(orgId)).items.find((i) => i.key === 'docs.requests_per_month')!.limits).toEqual({ max: 40 });
     await h.adapter.advanceTo('2027-02-05');
-    expect(await door.accountCharges(owner.as(), a, '2027-02')).toMatchObject({ amountMinor: 7600, items: [{ line: 'makhzan.plus', month: '2027-02', status: 'paid' }] });
+    expect(await door.accountCharges(owner.as(), a, '2027-02')).toMatchObject({ amountMinor: 7900, items: [{ line: 'makhzan.plus', month: '2027-02', status: 'paid' }] });
     expect((await door.statementMonths(owner.as(), a)).items.map((m) => m.month)).toEqual(['2027-02', '2027-01']);
     const documents = (await door.orgInvoices(owner.as(), orgId)).items;
     expect(documents).toHaveLength(3);
@@ -72,7 +72,7 @@ describe('the live 0.7.0 door over this engine: everything Makhzan uses', () => 
     await door.putLine(owner.as(), orgId, 'makhzan.pro', {});
     await h.adapter.setCard(a, 'declines');
     await h.adapter.advanceTo('2027-02-05');
-    expect(await door.subscription(orgId)).toMatchObject({ status: 'past_due', readOnlyFrom: '2027-02-18', unpaid: { amountMinor: 15120 } });
+    expect(await door.subscription(orgId)).toMatchObject({ status: 'past_due', readOnlyFrom: '2027-02-18', unpaid: { amountMinor: 14900 } });
     expect(await keys()).not.toEqual([]);
     await h.adapter.setCard(a, 'pays');
     expect((await door.subscription(orgId)).status).toBe('active');

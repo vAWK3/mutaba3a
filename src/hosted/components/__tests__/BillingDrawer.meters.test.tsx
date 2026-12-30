@@ -90,7 +90,7 @@ describe('Billing usage rows are one component (MUT-754)', () => {
     const drawer = await screen.findByRole('dialog', { name: 'Billing' });
     const documents = await within(drawer).findByTestId('meter-documents');
     expect(documents).toHaveAttribute('data-tone', 'butter');
-    expect(within(documents).getByRole('button', { name: 'Upgrade to Firm' })).toBeInTheDocument();
+    expect(within(documents).queryByRole('button', { name: /^Upgrade/ })).not.toBeInTheDocument();
     expect(within(drawer).getByTestId('meter-scans')).toHaveTextContent('41 of 500');
     const businesses = within(drawer).getByTestId('meter-businesses');
     expect(businesses).toHaveClass('hp-meter-row');

@@ -40,6 +40,8 @@ export interface StubOwner {
 }
 
 export interface StubProfile {
+  /** MUT-2706: the server says this person can open the business's bill. */
+  barmajiyatBill?: boolean;
   id: string;
   name: string;
   type: 'BUSINESS' | 'PERSONAL' | null;
@@ -107,6 +109,7 @@ export function hostedProfile(p: StubProfile) {
     id: p.id,
     name: p.name,
     ...(p.coverageEnding ? { coverageEnding: p.coverageEnding } : {}),
+    ...(p.barmajiyatBill ? { barmajiyatBill: true as const } : {}),
     source: 'hosted',
     defaultCurrency: 'ILS',
     timezone: 'Asia/Jerusalem',

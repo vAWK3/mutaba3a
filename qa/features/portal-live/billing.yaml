@@ -70,21 +70,20 @@ features:
       - Stripe's session is for solo_list_yearly_usd
       - Back in the portal the drawer says "You're subscribed. Thank you."
   - id: trial-banner
-    title: The Home trial banner in Arabic on a 375 px phone - Not now, hide for 3 days, the last 3 days, gone once a card is on file
+    title: The Home trial banner in Arabic on a 375 px phone - hide for 3 days, the last 3 days, gone once a card is on file
     tier: secondary
     paths:
       - src/hosted/components/TrialBanner.tsx
       - src/hosted/components/LandingNotices.tsx
       - src/hosted/data/trialPrompt.ts
     steps:
-      - Sign up and finish the account in Arabic on a 375 px screen
-      - Press ليس الآن on the trial step
+      - Sign up and finish the account in Arabic on a 375 px screen, give it a trial, open Home
       - Press إخفاء لمدة 3 أيام, then reload
       - Move the trial to its last 3 days, then reload
       - Add a card (a trialing subscription through Stripe's API), then reload
     expect:
-      - The trial step reads right to left in Arabic with nothing overflowing sideways
-      - Not now lands on Home with one quiet line of the days left in the trial and إضافة بطاقة (AC3, MUT-426 D4); the step never returns
+      - Home reads right to left in Arabic with nothing overflowing sideways
+      - Home shows one quiet line of the days left in the trial and إضافة بطاقة (AC3, MUT-426 D4)
       - Hidden, the banner stays hidden after a reload (the snooze is stored on the account)
       - In the last 3 days it shows again ("بقي يومان من تجربتك المجانية") with no way to hide it
       - Once a card is on file the banner is gone (AC3)
@@ -105,7 +104,7 @@ features:
       - src/hosted/data/billingPlans.ts
     steps:
       - The launch coupon runs in Stripe
-      - Sign up, press Not now, open Billing and press Subscribe
+      - Sign up, with a trial running, open Billing and press Subscribe
       - Switch to Monthly, choose Israel and continue to Stripe's page
     expect:
       - The step opens on Yearly while the offer applies; on Monthly it shows ₪39.00, no struck price, and "Yearly is 50% off the first year until <date>"
@@ -116,7 +115,7 @@ features:
     paths:
       - src/hosted/data/billingQueries.ts
     steps:
-      - The launch coupon runs in Stripe; sign up, press Not now, open Subscribe (Yearly, offer shown) and choose Israel
+      - The launch coupon runs in Stripe; sign up, with a trial running, open Subscribe (Yearly, offer shown) and choose Israel
       - The operator deletes the coupon (ends the campaign early)
       - Press Continue to payment
       - Press Continue to payment again
@@ -131,7 +130,7 @@ features:
     paths:
       - server/src/billing/checkout.ts
     steps:
-      - The launch coupon runs in Stripe; sign up (30 days of trial) and press Not now
+      - The launch coupon runs in Stripe; sign up, with 30 days of trial already running
       - Open Subscribe, choose Israel, continue to Stripe's page and fill in the test card
       - Add the card (through Stripe's API, with the trial's end and the coupon)
       - End the trial in Stripe (its API's trial_end=now bills the first paid period at once)

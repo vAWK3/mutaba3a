@@ -56,10 +56,10 @@ describe('formatPlanPrice', () => {
 });
 
 describe('fetchPlans', () => {
-  it('reads the four plans without credentials', async () => {
+  it('reads Starter and the plan on sale, without credentials (MUT-2630)', async () => {
     const fetchFn = answer(body());
     const plans = (await fetchPlans('https://app.example', fetchFn)) as PublicPlan[];
-    expect(plans.map((p) => p.plan)).toEqual(['starter', 'solo', 'business', 'firm']);
+    expect(plans.map((p) => p.plan)).toEqual(['starter', 'solo']);
     expect(plans[1]!.prices).toEqual(SOLO);
     expect(plans[1]!.launch).toEqual(LAUNCH);
     expect(fetchFn).toHaveBeenCalledWith('https://app.example/v1/plans', expect.objectContaining({ credentials: 'omit' }));
@@ -70,7 +70,7 @@ describe('fetchPlans', () => {
     expect(await fetchPlans('https://app.example', vi.fn(async () => new Response('not json')))).toBeNull();
     expect(await fetchPlans('https://app.example', vi.fn(async () => Promise.reject(new Error('offline'))))).toBeNull();
     const missing = body();
-    (missing.plans as Array<Record<string, unknown>>)[3]!.prices = { ILS: { month: 24900, year: 249000 }, USD: null };
+    (missing.plans as Array<Record<string, unknown>>)[1]!.prices = { ILS: { month: 3900, year: 42900 }, USD: null };
     expect(await fetchPlans('https://app.example', answer(missing))).toBeNull();
     const none = body();
     (none.plans as Array<Record<string, unknown>>)[1]!.prices = null;

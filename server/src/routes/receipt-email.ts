@@ -47,7 +47,7 @@ import {
 import { capOf } from '../usage/caps.js';
 import type { UsagePlan } from '../usage/kinds.js';
 import { resetsOn, usageMonthOf } from '../usage/month.js';
-import { payerPlanOf } from '../usage/plan-of.js';
+import { ownLineMeterOf, payerPlanOf } from '../usage/plan-of.js';
 import { subjectKeyOf } from '../usage/subject.js';
 import { PERSON } from './security.js';
 
@@ -179,7 +179,9 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
   }
 
   async function planFacts(organization: Organization, now: Date): Promise<{ plan: UsagePlan; used: number; cap: number }> {
-    const [plan, limits, counters] = await Promise.all([payerPlanOf(store, organization, now), limitsOf(store, now), store.usage.countersFor(subjectKeyOf(organization), [usageMonthOf(now)])]);
+    // MUT-2630: a business with its own line has its own meter and limits.
+    const own = await ownLineMeterOf(store, organization, now);
+    const [plan, limits, counters] = await Promise.all([own ? own.plan : payerPlanOf(store, organization, now), own ? own.limits! : limitsOf(store, now), store.usage.countersFor(own?.subjectKey ?? subjectKeyOf(organization), [usageMonthOf(now)])]);
     const used = counters.find((c) => c.meter === 'EMAIL_RECEIPTS')?.count ?? 0;
     return { plan, used, cap: EMAIL_RECEIPT_PLANS.has(plan) ? (capOf(plan, 'EMAIL_RECEIPTS', limits) ?? 0) : 0 };
   }

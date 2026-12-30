@@ -61,8 +61,8 @@ describe('planChangeOf', () => {
 
 describe('planChangeOptionsOf', () => {
   it('lists the plans above and below, Starter last', () => {
-    expect(planChangeOptionsOf(current({ tier: 'BUSINESS' }))).toEqual({ canUpgradeTo: ['firm'], canDowngradeTo: ['solo', 'starter'] });
-    expect(planChangeOptionsOf(current())).toEqual({ canUpgradeTo: ['business', 'firm'], canDowngradeTo: ['starter'] });
+    expect(planChangeOptionsOf(current({ tier: 'BUSINESS' }))).toEqual({ canUpgradeTo: [], canDowngradeTo: ['solo', 'starter'] });
+    expect(planChangeOptionsOf(current())).toEqual({ canUpgradeTo: [], canDowngradeTo: ['starter'] });
   });
 
   it('nothing when no change is possible', () => {

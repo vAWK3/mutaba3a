@@ -176,7 +176,7 @@ describe('POST /v1/billing/plan-change', () => {
     expect(await read(res)).toMatchObject({ state: 'scheduled', change: { kind: 'DOWNGRADE', state: 'SCHEDULED', toPlan: 'solo', effectiveAt: END.toISOString() } });
     expect(h.plan.downgrades).toEqual([{ subscriptionId: id, currentPriceId: 'price_business_m_ils', targetPriceId: 'price_solo_m_ils', interval: 'month', periodEnd: END, plan: 'solo', taxRates: [], discountIds: [] }]);
     expect((await h.store.billing.factsFor({ ownerUserIds: [u.userId], organizationIds: [] })).activeBusinesses?.get(u.userId)).toEqual([a]);
-    expect(h.outbox.list({ to: u.email }).filter((m) => /changes to Solo/.test(m.subject))).toHaveLength(1);
+    expect(h.outbox.list({ to: u.email }).filter((m) => /changes to Pro/.test(m.subject))).toHaveLength(1);
     const billing = await read(await u.billing());
     expect(billing.scheduledChange).toEqual({ plan: 'solo', at: END.toISOString(), kind: 'DOWNGRADE' });
     // A second change waits for the undo.

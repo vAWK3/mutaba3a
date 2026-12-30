@@ -173,7 +173,7 @@ describe('runComebackMail (MUT-534)', () => {
       expect(firmMail!.text).toContain('Come back to Firm for ₪82.17 for your first month, then ₪249 a month.');
       expect(firmMail!.text).not.toContain('Prefer a year?');
       const [legacyMail] = h.outbox.list({ to: legacy.user.email });
-      expect(legacyMail!.text).toContain('«مستقل»');
+      expect(legacyMail!.text).toContain('«احترافي»');
       expect(legacyMail!.text).toContain('⁨₪12.87⁩');
       expect(legacyMail!.text).not.toContain('تفضّل الاشتراك السنوي');
     });

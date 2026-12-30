@@ -5,6 +5,7 @@
 > **Status**: Production (Beta)
 >
 > **2026-10-26 (MUT-445, ADR-203):** MTB3A is iOS, Android and the web portal. The desktop apps and the free local web app at `/app` are retired; the website (`dist-web`) is the landing, privacy and terms only. Sections below that describe the local app (Dexie, the `/app` routes, the drawers, onboarding) are history.
+> **2026-12-29 (MUT-2706):** the portal links a business's owner to its bill on business.brmajiyat.com (`barmajiyatBill` on `/v1/me`); the phone has no link.
 
 ---
 

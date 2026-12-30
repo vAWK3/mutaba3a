@@ -16,9 +16,14 @@
  * STARTER_PLAN on). Never sold: it isn't in PLAN_NAMES, so Checkout, the catalog and the offers never see it.
  */
 
-/** The plans on sale, cheapest first. */
+/** Every paid plan the code knows, cheapest first. Which of them a person can still buy: PLANS_ON_SALE. */
 export const PLAN_NAMES = ['solo', 'business', 'firm'] as const;
 export type PlanName = (typeof PLAN_NAMES)[number];
+/**
+ * MUT-2630 (Basel, 2026-12-25/29): one paid plan, per business («احترافي» / Pro, key `solo`). Business and Firm are
+ * closed: an old plan keeps its name on its holder's own bill, and nothing offers them.
+ */
+export const PLANS_ON_SALE: readonly PlanName[] = ['solo'];
 /** Not sold: the plan of the ₪29 payers and the ₪21 founders until MUT-707 moves them. */
 export type LegacyPlanName = 'freelancer';
 /**
@@ -60,7 +65,7 @@ export function changeTimingOf(current: ProfilePlanTier, target: PlanName): Plan
 
 /** The cheapest plan on sale that ranks above `tier`; null above Firm. */
 export function nextPlanAbove(tier: ProfilePlanTier): PlanName | null {
-  return PLAN_NAMES.find((plan) => RANK[TIER_OF[plan]] > RANK[tier]) ?? null;
+  return PLANS_ON_SALE.find((plan) => RANK[TIER_OF[plan]] > RANK[tier]) ?? null;
 }
 
 export interface PlanLimits {
@@ -165,7 +170,7 @@ export const PLAN_FEATURES: Readonly<Record<AnyPlanName, Readonly<PlanFeatures>>
 
 /** The cheapest plan on sale that includes the feature (the upgrade a refusal offers); null when none does. */
 export function cheapestPlanWith(feature: keyof PlanFeatures): PlanName | null {
-  return PLAN_NAMES.find((plan) => PLAN_FEATURES[plan][feature]) ?? null;
+  return PLANS_ON_SALE.find((plan) => PLAN_FEATURES[plan][feature]) ?? null;
 }
 
 /** The part of an entitlement `currentPlanOf` reads (structural, so this module imports nothing). */

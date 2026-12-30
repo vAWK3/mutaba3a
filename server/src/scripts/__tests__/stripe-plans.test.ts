@@ -41,13 +41,13 @@ function complete(): CatalogState {
 }
 
 describe('PLAN_SPEC (Basel, 2026-11-22 and 2026-11-26 Q6)', () => {
-  it('prices each plan before tax, a year at ten months', () => {
+  it('prices each plan before tax, a year at ten months and `solo` at eleven (MUT-2630)', () => {
     expect(PLAN_SPEC.map((r) => [r.plan, r.prices.ILS.month, r.prices.USD.month])).toEqual([
       ['solo', 3900, 1200],
       ['business', 8900, 2700],
       ['firm', 24900, 7500],
     ]);
-    for (const row of PLAN_SPEC) for (const c of ['ILS', 'USD'] as const) expect(row.prices[c].year).toBe(row.prices[c].month * 10);
+    for (const row of PLAN_SPEC) for (const c of ['ILS', 'USD'] as const) expect(row.prices[c].year).toBe(row.prices[c].month * (row.plan === 'solo' ? 11 : 10));
   });
 });
 

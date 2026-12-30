@@ -78,14 +78,11 @@
   outline-offset: 2px;
 }
 
-.landing-pricing-switch-save {
-  font-weight: var(--weight-bold);
-  color: var(--accent-text);
-}
-
 .landing-pricing-cards {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 44rem;
+  margin-inline: auto;
   gap: var(--space-4);
   align-items: stretch;
 }
@@ -127,20 +124,6 @@
 
 .landing-pricing-price p {
   margin: 0;
-}
-
-.landing-pricing-was {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 1.6em;
-  color: var(--text-secondary);
-  font-size: var(--text-label);
-}
-
-.landing-pricing-was s {
-  font-family: var(--font-mono);
-  unicode-bidi: isolate;
 }
 
 .landing-pricing-amount {
@@ -206,12 +189,6 @@
   font-size: var(--text-label);
 }
 
-@media (max-width: 1024px) {
-  .landing-pricing-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 640px) {
   .landing-pricing-cards {
     grid-template-columns: minmax(0, 1fr);
@@ -222,4 +199,8 @@
   .landing-pricing-switch-option span {
     transition: background-color 0.15s ease, color 0.15s ease;
   }
+}
+
+.landing-pricing-personal {
+  text-align: center;
 }

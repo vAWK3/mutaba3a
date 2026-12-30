@@ -8,10 +8,8 @@ import { useDailyCheckin } from '../data/dailyCheckinQueries';
 import { pickShellOverlay } from '../data/filters';
 import { passkeySuggestionShows } from '../data/passkeyPrompt';
 import { typePromptDue } from '../data/taxIdentityRules';
-import { trialWelcomeDue } from '../data/trialPrompt';
 import { passkeySupport } from '../passkeys/webauthn';
 import { useMe, useMeOrNull } from '../session/me';
-import { trialWelcomeOfferPending } from '../session/trialWelcomeOffer';
 import { destinationOf } from '../shell/destinations';
 import { usePilotMilestones } from '../data/pilotMilestoneQueue';
 import { pilotRecapSheetOf } from '../data/pilotEnd';
@@ -71,7 +69,7 @@ function useSettled<T>(value: T, ms: number): T | null {
 }
 
 /** What each moment's own component says now, read once per render for the engine. */
-function useRenderFacts(hasProfile: boolean): RenderFacts {
+function useRenderFacts(): RenderFacts {
   const me = useMe();
   const pathname = useLocation({ select: (location) => location.pathname });
   const search = useSearch({ strict: false }) as Record<string, unknown>;
@@ -95,7 +93,6 @@ function useRenderFacts(hasProfile: boolean): RenderFacts {
     passkeyDue: passkeySuggestionShows(me, { supported: passkeySupport(), now }),
     businessTypeDue: typePromptDue(me, me.profiles.find((p) => p.id === profileId)),
     checkinOfferDue: checkin.data?.enabled !== false && checkin.data?.offerDue === true,
-    trialWelcomeDue: hasProfile && trialWelcomeOfferPending() && trialWelcomeDue(me, now),
     pilotRecapDue: pilotRecapSheetOf(billing, me, now) !== null,
     pilotStarterDue: starter.sheet !== null,
     pilotQueued,
@@ -111,9 +108,9 @@ interface Pending {
   ready: boolean;
 }
 
-function Engine({ hasProfile }: { hasProfile: boolean }) {
+function Engine() {
   const queryClient = useQueryClient();
-  const facts = useRenderFacts(hasProfile);
+  const facts = useRenderFacts();
   const pathname = useLocation({ select: (location) => location.pathname });
   const [landing, setLanding] = useState(() => landingOf(pathname));
   const live = leftLanding(landing, pathname);
@@ -232,12 +229,12 @@ function Engine({ hasProfile }: { hasProfile: boolean }) {
 }
 
 /** Wraps the shell: runs the arbiter's client when the person has `features.moments`. */
-export function MomentsProvider({ hasProfile, children }: { hasProfile: boolean; children: ReactNode }) {
+export function MomentsProvider({ children }: { children: ReactNode }) {
   const me = useMeOrNull();
   const on = me !== null && me.user.features.includes('moments');
   return (
     <MomentsOnContext.Provider value={on}>
-      {on && <Engine hasProfile={hasProfile} />}
+      {on && <Engine />}
       {children}
     </MomentsOnContext.Provider>
   );

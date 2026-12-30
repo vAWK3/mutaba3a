@@ -436,7 +436,7 @@ const app = createApp({
   ownerInvites: config.OWNER_INVITES,
   accountantProvisioning: config.ACCOUNTANT_PROVISIONING,
   // MUT-1352 (ADR-469): the accountant's trial at set-up, dark unless ACCOUNTANT_TRIALS.
-  accountantTrials: config.ACCOUNTANT_TRIALS ? { pilotEndsAt: trialPilotEndsAtOf(config.ACCOUNTANT_TRIAL_PILOT_ENDS_AT), cohort: config.ACCOUNTANT_TRIAL_COHORT } : null,
+  accountantTrials: config.ACCOUNTANT_TRIALS ? { pilotEndsAt: trialPilotEndsAtOf(config.ACCOUNTANT_TRIAL_PILOT_ENDS_AT), cohort: config.ACCOUNTANT_TRIAL_COHORT, givingOff: true } : null,
   push: pushService,
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
   vatDetailedReport: config.VAT_DETAILED_REPORT,
@@ -682,7 +682,6 @@ const app = createApp({
   malafatFirmIssuing: config.MALAFAT_FIRM_ISSUING,
   // MUT-2419 (ADR-785): off until the portal's screens (MUT-2420) are out.
   invoicingJurisdictions: [...config.INVOICING_JURISDICTIONS, ...(config.CORE_INVOICING ? [CORE_LIVE] : [])],
-  soloTrialOfferSince: config.SOLO_TRIAL_OFFER_SINCE ?? null,
   // MUT-702 Part B: the plans on sale; a limit refusal offers the upgrade only while they are.
   planSales: config.PLAN_CHECKOUT,
   planCheckout: config.PLAN_CHECKOUT,

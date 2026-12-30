@@ -17,6 +17,8 @@ export const priceSchema = z.strictObject({
   /** A per-unit price: the least a month with any unit costs an organization. A month with none costs nothing. */
   minimumMinor: z.int().positive().optional(),
   interval: z.enum(INTERVALS),
+  /** The same price in other money, to read before paying (BAR-317). Nobody is charged in it. */
+  shown: z.array(z.strictObject({ currency: z.string().regex(/^[A-Z]{3}$/), amountMinor: z.int().min(0), minimumMinor: z.int().positive().optional() })).min(1).optional(),
   from: day,
   /** The last day it is offered. Whoever subscribed inside the row keeps it. */
   to: day.optional(),
@@ -38,6 +40,10 @@ export const lineSchema = z.strictObject({
   /** The organization must have one of these. */
   requires: z.array(lineId).min(1).optional(),
   trialDays: z.int().positive().optional(),
+  /** MUT-2634: added to a plan it `requires`. Its limits add to the plan's, it is charged in full when bought, and it is taken off from the next month. */
+  pack: z.literal(true).optional(),
+  /** A pack bought any number of times. */
+  many: z.literal(true).optional(),
   prices: z.array(priceSchema).min(1),
 });
 
@@ -68,6 +74,8 @@ export const catalogSchema = z
         if (!l.plan && l.prices.some((p) => p.firstYearMinor !== undefined)) issue(`${l.line}: only a plan has a first-year price`);
         for (const p of l.prices) if (p.firstYearMinor !== undefined && p.firstYearMinor >= p.amountMinor) issue(`${l.line}: a first-year price is lower than the price`);
         for (const p of l.prices) if (p.minimumMinor !== undefined && (l.kind !== 'per_unit' || p.minimumMinor <= p.amountMinor)) issue(`${l.line}: only a per-unit price has a minimum, above the price of one`);
+        if (l.pack && (l.kind !== 'flat' || l.plan !== undefined || !l.requires || l.trialDays !== undefined)) issue(`${l.line}: a pack is a flat line beside a plan, with no trial`);
+        if (l.many && !l.pack) issue(`${l.line}: only a pack can be bought more than once`);
         if (l.line === setupFeeLine(a.app)) issue(`${l.line} is the operator's setup fee, not a line`);
         if (overlaps(l)) issue(`${l.line}: two prices in one currency and interval overlap`);
         for (const other of [...(l.includes ?? []), ...(l.requires ?? [])]) if (!ids.has(other)) issue(`${l.line} names ${other}, which is not in the catalog`);

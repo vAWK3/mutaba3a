@@ -597,7 +597,7 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
     expect(part('hero')).toHaveTextContent('straight into your books');
     expect(within(part('hero')).getByRole('link', { name: /^Start free/ })).toHaveAttribute('href', `${PORTAL}/signup?lang=en&from=home&site_lang=en&ref_kind=direct`);
     expect(document.querySelector('[data-part="header-cta"]')).toHaveTextContent('Start free');
-    expect(part('get-it')).toHaveTextContent('Start on Starter, free. Move to Solo, Business or Firm when you need more.');
+    expect(part('get-it')).toHaveTextContent('Start on Starter, free. Move to Pro when you need more.');
     expect(part('get-it').querySelector('.landing-get-it-note')).toBeNull();
     expect(within(part('get-it')).getAllByRole('link')[0]).toHaveAccessibleName(/^Start free/);
   });
@@ -887,7 +887,7 @@ describe('LandingPage prices (MUT-365)', () => {
   it('answers the free-plan question with the prices above', async () => {
     await renderPriced('en');
     fireEvent.click(screen.getByRole('button', { name: 'Is there a free plan?' }));
-    expect(part('faq')).toHaveTextContent('Starter is free. Solo, Business and Firm are paid monthly or yearly; the prices are above.');
+    expect(part('faq')).toHaveTextContent('Starter is free. Pro is paid monthly or yearly for each business; the price is above.');
   });
 
   it('shows no section, and today’s answer, when the plans have no prices', async () => {

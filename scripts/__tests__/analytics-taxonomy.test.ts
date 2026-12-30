@@ -603,6 +603,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.304.0': '18f6d20ac15724d289065200bc62e29e1783356c7f6ee2cc4de79f67b4550c87',
   // MUT-2420 (ADR-785): billing_details_prompt_shown {state} and billing_details_confirmed {at, own_rules}, portal only; eight refusal codes on the issue events. The phone's fixture follows in MUT-907.
   '2.305.0': '240c5226adf9cd06b83db43f11eb64486aeb57d8a714ea54608ac960cb69fb41',
+  // MUT-2706 (barmajiyat_bill_opened) and MUT-2634 (pack_added, pack_removed), merged with MUT-2420.
+  '2.307.0': 'ebbd559a4b12f6277bdf92d0f86746b54424bb0ee031c3e03edf1ec566968103',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1250,6 +1252,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       settings_opened: ['portal', 'ios', 'android'],
       setting_info_opened: ['portal', 'ios', 'android'],
       profile_settings_opened: ['portal', 'ios', 'android'],
+      // MUT-2706: an owner opened a business's bill; the phone has no link.
+      barmajiyat_bill_opened: ['portal'],
       more_item_opened: ['portal', 'ios', 'android'],
       quick_entry_completed: ['portal', 'ios', 'android'],
       outbox_settled_by_lookup: ['ios', 'android'],
