@@ -112,8 +112,9 @@ test('Hide removes the card for good, and You › Get started still lists every 
 
   await step('Open You › Get started: all four steps, the finished one ticked', async () => {
     await api.open(page, `${HOME}/you/get-started`, 'en');
-    const main = page.locator('.hp-you-box');
-    await expect(main.getByRole('button')).toHaveCount(5);
+    // MUT-2620: the You page has other boxes beside this one.
+    const main = page.getByRole('region', { name: 'Get started' });
+    await expect(main.getByRole('button')).toHaveCount(4);
     await expect(main.getByRole('button', { name: /^Connect Claude/ })).toBeVisible();
     await expect(main.getByRole('button', { name: 'Scan your first document Done' })).toBeVisible();
     await expect(main.getByRole('button', { name: 'Connect the Tax Authority' })).toBeVisible();

@@ -1274,7 +1274,7 @@ test('In Arabic at phone width, Select enters selection and the bar downloads', 
   await step('AC1: on touch the Select button is the way in; cards then show their checkboxes', async () => {
     await api.open(page, LIBRARY, 'ar');
     await page.getByRole('button', { name: 'تحديد', exact: true }).click();
-    await expect(page.getByRole('checkbox', { name: 'حدّد r001.jpg' })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: 'تحديد r001.jpg' })).toBeVisible();
   });
 
   await step('AC1, AC3: a tap on a card picks it (it does not open); the bar says how many in Arabic, and fits the screen', async () => {
