@@ -385,6 +385,16 @@ describe('MUT-750 (ADR-290): the Israeli VAT survives every item change', () => 
     expect([...seen[1]!.form.keys()].some((k) => k.includes('tax_rates'))).toBe(false);
   });
 
+  // Seen in Stripe's sandbox on 2026-12-30 (billing-tax.md, check 5): it refuses `tax_rates` with `pending_if_incomplete`, and
+  // keeps the item's own rate when none is sent. Expected to fail until both changes stop sending it; then drop `.fails` and the test above.
+  it.fails.each([
+    ['the yearly switch', (g: ReturnType<typeof gatewayWith>['gateway']) => g.switchToYearly({ ...SWITCH, taxRates: ['txr_il'] })],
+    ['an upgrade', (g: ReturnType<typeof gatewayWith>['gateway']) => g.changePlan({ ...SWITCH, taxRates: ['txr_il'], plan: 'business' })],
+  ] as const)('%s of a subscription with our rate goes through', async (_, change) => {
+    const refusing = gatewayWith((r) => (r.form.get('payment_behavior') === 'pending_if_incomplete' && [...r.form.keys()].some((k) => k.includes('tax_rates')) ? { status: 400, body: { error: { type: 'invalid_request_error', message: 'not supported' } } } : { status: 200, body: subscription() }));
+    expect(await change(refusing.gateway)).toMatchObject({ outcome: 'switched' });
+  });
+
   it('retax into Israel: the rate on the item, Stripe Tax off, no proration, keyed on the country', async () => {
     const { gateway, seen } = gatewayWith(() => ({ status: 200, body: subscription() }));
     await gateway.retax({ subscriptionId: 'sub_1', itemId: 'si_1', country: 'IL', taxRates: ['txr_il'] });

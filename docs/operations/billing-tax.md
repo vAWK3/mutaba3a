@@ -71,7 +71,9 @@ Each step needs Basel's command.
   - A move to another country whose re-tax failed: the nightly sync can save the new country, and then nothing sees the
     move again, so the subscription keeps the wrong tax (`server/src/billing/stripe/sync.ts`).
 - In the Stripe sandbox, with the country on, Stripe's own checkout page and its invoice were both seen to show the price,
-  the VAT on its own line, and the total.
+  the VAT on its own line, and the total. Seen for Israel on 2026-12-30.
+- Two faults the sandbox showed are fixed: a subscription with our rate can't upgrade or switch to yearly (check 5), and an
+  address change doesn't reach a scheduled downgrade (check 9).
 
 1. Barmajiyat Ltd is registered for the tax, and its number is on the invoices Stripe issues. No setting of ours holds
    that number; check it in Stripe.
@@ -131,7 +133,9 @@ A changed percent is a new Stripe rate: change the layer, run `billing:plans`, r
 
 ## Checks in the Stripe sandbox
 
-Not run yet. Tests use a fake Stripe, so only these show what Stripe itself does. Use a local server on the sandbox key with
+**Run on 2026-12-30: 1 to 4 and 6 to 8 pass, 5 fails in part, 9 and 10 are findings.** The results are under the table.
+
+Tests use a fake Stripe, so only these show what Stripe itself does. Use a local server on the sandbox key with
 `BILLING_TAX_JURISDICTIONS` empty unless a line says otherwise. Write down the invoice id and its subtotal, tax and total.
 
 Prepare: `npm --prefix server run billing:plans -- --apply` with the sandbox key, and a test clock for the renewals.
@@ -150,3 +154,51 @@ Prepare: `npm --prefix server run billing:plans -- --apply` with the sandbox key
 | 10 | A yearly plan paid with VAT, then upgraded with the setting empty | See what Stripe credits for the unused days: with VAT or without. Basel decides if it differs from the preview |
 
 After 6 to 8, `billing:tax-remove` again says `Nothing to remove.`
+
+### Results, 2026-12-30
+
+Amounts are in shekels: subtotal, tax, total. The test customers are deleted, so an invoice may no longer open.
+
+| # | Result | Invoice | Subtotal | Tax | Total |
+|---|---|---|---|---|---|
+| 1 | Pass. Stripe's page: ₪39.00, no tax line | `in_1UsGsGC8SzNwSeznj4TVsWZT` | 39.00 | 0 | 39.00 |
+| 2 | Pass. Page: ₪429.00, discount -₪214.50, no tax line, ₪214.50 | `in_1UsGsKC8SzNwSeznuaeqpMLx` | 429.00 | 0 | 214.50 |
+| 3 | Pass, through the server's own route. Charged as previewed, automatic tax off after it | `in_1UsGnwC8SzNwSeznf2ijGlyX` | 353.59 | 0 | 353.59 |
+| 4 | Pass, as 3 | `in_1UsGhtC8SzNwSeznepVJq3VO` | 33.87 | 0 | 33.87 |
+| 5 | **Fails: Stripe refuses the call when it names a tax rate.** Nothing is charged or changed | none | | | |
+| 5, no rate on it | Pass. Card pays: plan, metadata and discount change | `in_1UsGq0C8SzNwSeznMBBeO9rf` | 47.08 | 0 | 47.08 |
+| 5, no rate, 3-D Secure | Pass. Unpaid: old plan and discount stay. Then paid with a good card: all change | `in_1UsGqDC8SzNwSezncCwwONoO` | 47.08 | 0 | 47.08 |
+| 6 | Pass. No proration and no invoice at the change. Next invoice: | `in_1UsGkgC8SzNwSeznDfpewD1D` | 39.00 | 0 | 39.00 |
+| 7 | Pass. The open invoice kept its VAT | `in_1UsGkvC8SzNwSeznXXuSQP9z` | 39.00 | 7.02 | 46.02 |
+| 7, next month | | `in_1UsGlYC8SzNwSeznzyd9BPsq` | 39.00 | 0 | 39.00 |
+| 8 | Pass. Both parts lost the rate, nothing else changed. At the change, 50% off: | `in_1UsGm2C8SzNwSeznTNRKXc4q` | 89.00 | 0 | 44.50 |
+| 9 | **Finding: the next part brings the rate back** | `in_1UsGmzC8SzNwSeznNfrAVZUr` | 89.00 | 16.02 | 105.02 |
+| 10, after `billing:tax-remove` | **Finding: the unused days are credited with their VAT** (-₪343.20 and -₪61.78). Same as the preview | `in_1UsGpCC8SzNwSeznTpJ3QOkV` | 368.80 | -61.78 | 307.02 |
+| 10, rate still on it | The server's call is refused, as 5. The same call without the rate charges VAT on both parts, as previewed | `in_1UsGovC8SzNwSeznd1lphPwN` | 368.80 | 66.38 | 435.18 |
+
+How they were run:
+
+- **1 and 2:** Stripe's page was opened through the local server and read. Its Subscribe button asks for a bot check, which was
+  not worked around, so nobody paid on the page. The invoice is of a subscription made through the API with the same price
+  and coupon.
+- **3 and 4:** the test account has no tax registration, as live should have. What a registration would add wasn't seen.
+- **4, 5, 9 and 10** called the server's Stripe code directly, because Business and Firm are no longer sold.
+- **6 to 8 and 10:** Stripe leaves test-clock customers out of a plain list, so the script's list call was given the clock's
+  id. It also ran unchanged on one subscription without a clock (6).
+
+**5, the cause.** Stripe doesn't take `tax_rates` together with `pending_if_incomplete`. `switchToYearly` and `changePlan`
+(`server/src/billing/stripe/plan-gateway.ts`) send the subscription's own rate again, so **nobody whose subscription carries
+our rate can upgrade or switch to yearly.** The yearly switch answers 409 `BILLING_ACCOUNT_NEEDS_HELP`, after a preview that
+works. Without `tax_rates` Stripe takes the call and keeps the rate by itself. Nobody without a rate is affected, so not
+new sales while every country is off. `plan-gateway.test.ts` has an expected failure for it.
+
+**9, the cause.** `retax` changes the subscription, not its schedule. After an address change, the scheduled downgrade
+charges the old country's tax again. `billing:tax-remove` does change the schedule.
+
+**With Israel on** (local server only), the price, `VAT (18%)` on its own line and the total are on Stripe's page and its
+invoice page:
+
+| | Price | Discount | VAT (18%) | Total | Invoice |
+|---|---|---|---|---|---|
+| Monthly | 39.00 | | 7.02 | 46.02 | `in_1UsGrUC8SzNwSezn6UG6ZQZb` |
+| Yearly, launch coupon | 429.00 | -214.50 | 38.61 | 253.11 | `in_1UsGriC8SzNwSeznZI3658i7` |
