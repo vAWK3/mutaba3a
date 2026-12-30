@@ -12,9 +12,9 @@ import { stubTurnstile } from '../../support/turnstile';
  */
 
 const PASSWORD = 'a long enough passphrase';
-const CHOOSE = '/choose-plan?plan=business&period=year';
+const CHOOSE = '/choose-plan?plan=solo&period=year';
 
-const PLAN_ROWS = (['solo', 'business', 'firm'] as const).map((plan) => {
+const PLAN_ROWS = (['solo'] as const).map((plan) => {
   const { limits, prices, launch } = plansBody('priced').plans.find((p) => p.plan === plan)!;
   return { plan, catalog: prices, limits: { businesses: limits.businesses, partners: limits.partners, documentsPerMonth: limits.documentsPerMonth, scansPerMonth: limits.scansPerMonth }, launch };
 });
@@ -34,12 +34,12 @@ async function serveCatalog(page: Page) {
   });
 }
 
-async function expectSubscribeOnBusinessYearly(page: Page) {
+async function expectSubscribeOnProYearly(page: Page) {
   const subscribe = page.getByRole('dialog', { name: 'Subscribe' });
   await expect(subscribe).toBeVisible();
-  await expect(subscribe.getByRole('radio', { name: /^Business/ })).toBeChecked();
+  await expect(subscribe.getByRole('radio', { name: /^Pro/ })).toBeChecked();
   await expect(subscribe.getByRole('radio', { name: /^Yearly/ })).toBeChecked();
-  await expect(page).toHaveURL(/billingPlan=business/);
+  await expect(page).toHaveURL(/billingPlan=solo/);
   await expect(page).toHaveURL(/billingInterval=year/);
 }
 
@@ -49,21 +49,21 @@ test.beforeEach(async ({ page }) => {
   await serveCatalog(page);
 });
 
-test('Choosing Business, Yearly signed out opens /signup with them picked and ends setup in Subscribe', { tag: '@portal-selfservice.choose-plan.signup' }, async ({ page, step }) => {
+test('Choosing Pro, Yearly signed out opens /signup with them picked and ends setup in Subscribe', { tag: '@portal-selfservice.choose-plan.signup' }, async ({ page, step }) => {
   const email = address('choose-plan');
-  await step('Open /choose-plan?plan=business&period=year signed out: /signup opens with Business and Yearly picked', async () => {
+  await step('Open /choose-plan?plan=solo&period=year signed out: /signup opens with Pro and Yearly picked', async () => {
     await page.goto(CHOOSE);
     await expect(page).toHaveURL(/\/signup/);
-    await expect(page.getByRole('radio', { name: /^Business/ })).toBeChecked();
+    await expect(page.getByRole('radio', { name: /^Pro/ })).toBeChecked();
     await expect(page.getByRole('radio', { name: /^Yearly/ })).toBeChecked();
-    await expect(page.getByRole('button', { name: 'Continue with Business' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue with Pro' })).toBeVisible();
     await attachScreenshot(page, 'choose-plan-signup');
   });
-  await step('Type a new business address and press Continue with Business: "Check your email"', async () => {
+  await step('Type a new business address and press Continue with Pro: "Check your email"', async () => {
     await page.getByLabel('Email', { exact: true }).fill(email);
     // MUT-2319 (ADR-724): the terms are accepted here, on /signup, and ride the link to setup.
     await page.getByRole('checkbox', { name: /Terms of service/ }).check();
-    await page.getByRole('button', { name: 'Continue with Business' }).click();
+    await page.getByRole('button', { name: 'Continue with Pro' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
   });
   await step('Open the mail’s link, choose For a business, set a password (no terms box again); Not now on the passkey step, No thanks on the marketing ask', async () => {
@@ -75,7 +75,7 @@ test('Choosing Business, Yearly signed out opens /signup with them picked and en
     await skipSetupPasskey(page, 'en');
     await declineMarketingAsk(page, 'en');
   });
-  await step('Fill the business screen and press Continue: Billing › Subscribe is open on Business, yearly', async () => {
+  await step('Fill the business screen and press Continue: Billing › Subscribe is open on Pro, yearly', async () => {
     await page.getByLabel('Business name').fill('QA business');
     await page.getByLabel('Address').fill('1 Test Street');
     await page.getByLabel('City').fill('Ramallah');
@@ -85,21 +85,21 @@ test('Choosing Business, Yearly signed out opens /signup with them picked and en
     await page.getByRole('button', { name: 'Later' }).click();
     // MUT-2139: Your categories (and the AI-reading ask) come before the path ends.
     await passSetupAiStep(page, 'en');
-    await expectSubscribeOnBusinessYearly(page);
+    await expectSubscribeOnProYearly(page);
     await attachScreenshot(page, 'choose-plan-subscribe');
   });
 });
 
-test('Choosing Business, Yearly signed in opens Billing › Subscribe on it', { tag: '@portal-selfservice.choose-plan.signed-in' }, async ({ page, step }) => {
+test('Choosing Pro, Yearly signed in opens Billing › Subscribe on it', { tag: '@portal-selfservice.choose-plan.signed-in' }, async ({ page, step }) => {
   const email = address('choose-plan-in');
   await operatorAccount(email, 'en', PASSWORD);
   await step('Sign in', async () => {
     await signInThroughForm(page, email, PASSWORD, 'en');
     await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}/);
   });
-  await step('Open /choose-plan?plan=business&period=year: Subscribe is open on Business, yearly', async () => {
+  await step('Open /choose-plan?plan=solo&period=year: Subscribe is open on Pro, yearly', async () => {
     await page.goto(CHOOSE);
-    await expectSubscribeOnBusinessYearly(page);
+    await expectSubscribeOnProYearly(page);
     await attachScreenshot(page, 'choose-plan-signed-in');
   });
 });

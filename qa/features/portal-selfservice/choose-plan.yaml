@@ -14,7 +14,7 @@ paths:
 tickets: [MUT-365]
 features:
   - id: signup
-    title: 'Choose Business, Yearly signed out: /signup opens with them picked; after signing up, the mail link and setup, Billing › Subscribe is open on Business, yearly'
+    title: 'Choose Pro, Yearly signed out: /signup opens with them picked; after signing up, the mail link and setup, Billing › Subscribe is open on Pro, yearly'
     paths:
       - src/hosted/pages/auth/SignupPage.tsx
       - src/hosted/pages/auth/SetupPage.tsx
@@ -22,17 +22,17 @@ features:
       - server/src/routes/self-service.ts
       - server/src/routes/account-setup.ts
     steps:
-      - Open /choose-plan?plan=business&period=year signed out
-      - Type a new business address, accept the terms and press "Continue with Business"
+      - Open /choose-plan?plan=solo&period=year signed out
+      - Type a new business address, accept the terms and press "Continue with Pro"
       - Open the link in the mail, choose For a business, set a password, press Not now on the passkey step and No thanks on the marketing ask, fill the business screen
     expect:
-      - /signup opens with Business and Yearly picked, and the button says "Continue with Business"
-      - After the business screen, the Subscribe drawer is open on Business with Yearly picked
+      - /signup opens with Pro and Yearly picked, and the button says "Continue with Pro"
+      - After the business screen, the Subscribe drawer is open on Pro with Yearly picked
   - id: signed-in
-    title: 'Choose Business, Yearly signed in: Billing › Subscribe opens on Business, yearly'
+    title: 'Choose Pro, Yearly signed in: Billing › Subscribe opens on Pro, yearly'
     paths:
       - src/hosted/router.tsx
     steps:
-      - Sign in, then open /choose-plan?plan=business&period=year
+      - Sign in, then open /choose-plan?plan=solo&period=year
     expect:
-      - The Subscribe drawer is open on Business with Yearly picked
+      - The Subscribe drawer is open on Pro with Yearly picked

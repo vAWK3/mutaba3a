@@ -126,7 +126,7 @@ features:
     expect:
       - No page scrolls sideways at any step, and the check's box fits inside the card
   - id: plans
-    title: 'The /signup plan picker in Hebrew at 375 px: the switches, four plans and the VAT line under the form, right to left; picking Solo changes the button (MUT-365)'
+    title: 'The /signup plan picker in Hebrew at 375 px: the switches, two plans and the VAT line under the form, right to left; picking Pro changes the button (MUT-365)'
     tier: secondary
     tickets: [MUT-365]
     paths:
@@ -135,10 +135,10 @@ features:
       - src/lib/pricing/plans.ts
     steps:
       - Open /signup in Hebrew on a 375 px screen, with GET /v1/plans carrying the catalog
-      - Press Solo
+      - Press Pro
     expect:
-      - Under the form, the Monthly and Yearly switch, the currency switch, four plan rows (Starter free, Solo recommended, Business, Firm) and «המחירים אינם כוללים מע״מ», right to left, nothing scrolling sideways
-      - The button says «ממשיכים עם Solo»
+      - Under the form, the Monthly and Yearly switch, the currency switch, two plan rows (Starter free and Pro) and «המחירים אינם כוללים מע״מ», right to left, nothing scrolling sideways
+      - The button says «ממשיכים עם מקצועי»
   - id: site-acquisition
     title: 'A sign-up opened from a site tool link records the page, the site language and the source on the account, cookieless; the parameters leave the address at once (MUT-2266, MUT-2268)'
     tier: secondary

@@ -114,7 +114,7 @@ features:
     steps:
       - As a Starter person on See plans, type Israel as the country
     expect:
-      - Solo reads "₪39.00 a month", one line says Price a month ₪39.00, and nothing says VAT
+      - Pro reads "₪39.00 a month", one line says Price a month ₪39.00, and nothing says VAT
   - id: no-vat-abroad
     title: With a Jordanian address the Subscribe step shows the price alone
     tier: secondary

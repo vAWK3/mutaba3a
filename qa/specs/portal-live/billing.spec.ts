@@ -1,8 +1,7 @@
 /**
  * MUT-708: these flows buy the LEGACY Freelancer plan (`freelancer_list_*`, ₪29 / $9, ADR-235), which the sandbox keeps
- * until MUT-707 has moved every subscription. The three sold plans (Solo ₪39, Business ₪89, Firm ₪249) are in the same
- * sandbox catalog (support/billing-live.mjs); a Solo flow is written beside these when a ticket changes that path, not
- * by rewriting the amounts here. Sandbox only: nothing in this file writes to live Stripe.
+ * until MUT-707 has moved every subscription. Pro (internal id `solo`, ₪39 a month,
+ * ₪429 a year) is the one plan sold (MUT-2630) and is in the same sandbox catalog (support/billing-live.mjs). Sandbox only: nothing in this file writes to live Stripe.
  */
 import { test, expect } from '../../support/qa';
 import {
@@ -48,7 +47,7 @@ async function openBilling(page: import('@playwright/test').Page, personalId: st
 
 /**
  * MUT-1101 (pilot end) with Starter on (production `starter_plan = true`): a new person is ACTIVE on the free Starter plan,
- * so Billing offers See plans, and Subscribe sells Solo, Business and Firm (MUT-702 Part B). These two flows buy Solo, the
+ * so Billing offers See plans, and Subscribe sells Pro (MUT-2630). These two flows buy Pro, the
  * money path a person takes today; the Freelancer flows below are kept for MUT-707's move and rewritten under MUT-1734.
  */
 async function seePlans(page: import('@playwright/test').Page, personalId: string) {
@@ -65,19 +64,19 @@ async function fillAddress(form: import('@playwright/test').Locator, country: st
   await form.getByRole('textbox', { name: 'Postal code' }).fill(postal);
 }
 
-test('Subscribe to Solo in shekels from Israel on Starter, pay with a test card, and come back subscribed', { tag: '@portal-live.billing.subscribe' }, async ({ page, step }) => {
+test('Subscribe to Pro in shekels from Israel on Starter, pay with a test card, and come back subscribed', { tag: '@portal-live.billing.subscribe' }, async ({ page, step }) => {
   const person = await provisionPerson('en', 'ils');
   await signIn(page, person);
 
-  const plans = await step('Open Billing on Starter and choose See plans: Solo is picked', async () => {
+  const plans = await step('Open Billing on Starter and choose See plans: Pro is picked', async () => {
     const form = await seePlans(page, person.personalId);
-    await expect(form.getByRole('radio', { name: /^Solo/ })).toBeChecked();
+    await expect(form.getByRole('radio', { name: /^Pro/ })).toBeChecked();
     return form;
   });
   // MUT-2740: this server has BILLING_TAX_JURISDICTIONS unset, as production does.
-  await step('Give an Israeli address: Solo reads ₪39.00 a month', async () => {
+  await step('Give an Israeli address: Pro reads ₪39.00 a month', async () => {
     await fillAddress(plans, 'Israel', 'Az-Zahra St. 18', 'Jerusalem', '9100000');
-    await expect(plans.getByRole('radio', { name: /^Solo · ₪39\.00 a month/ })).toBeChecked();
+    await expect(plans.getByRole('radio', { name: /^Pro · ₪39\.00 a month/ })).toBeChecked();
     await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeEnabled();
   });
   await step('Continue to Stripe’s payment page', async () => {
@@ -86,8 +85,8 @@ test('Subscribe to Solo in shekels from Israel on Starter, pay with a test card,
     await expect(page.getByText(/39\.00/).first()).toBeVisible();
   });
   // Payment goes through Stripe's API below (its page blocks automated payment, TD-201), so the page is read, not typed in
-  await step('Stripe’s page sells MTB3A Solo at ₪39.00 a month, with no 18% VAT', async () => {
-    await expect(page.getByText(/MTB3A Solo/).first()).toBeVisible();
+  await step('Stripe’s page sells MTB3A Pro at ₪39.00 a month, with no 18% VAT', async () => {
+    await expect(page.getByText(/MTB3A Pro/).first()).toBeVisible();
     await expect(page.getByText('₪39.00').first()).toBeVisible();
     await expect(page.getByText(/18%|46\.02/)).toHaveCount(0);
   });
@@ -102,20 +101,20 @@ test('Subscribe to Solo in shekels from Israel on Starter, pay with a test card,
   });
 });
 
-test('Subscribe to Solo yearly in dollars from the Emirates on Starter', { tag: '@portal-live.billing.subscribe-usd' }, async ({ page, step }) => {
+test('Subscribe to Pro yearly in dollars from the Emirates on Starter', { tag: '@portal-live.billing.subscribe-usd' }, async ({ page, step }) => {
   const person = await provisionPerson('en', 'usd');
   await signIn(page, person);
   const plans = await step('Open Billing on Starter and choose See plans', async () => seePlans(page, person.personalId));
-  await step('Give an address in the Emirates and choose Yearly: Solo in dollars', async () => {
+  await step('Give an address in the Emirates and choose Yearly: Pro in dollars', async () => {
     await fillAddress(plans, 'United Arab Emirates', 'Sheikh Zayed Rd 1', 'Dubai', '00000');
     await plans.getByRole('radio', { name: /^Yearly/ }).check();
-    await expect(plans.getByRole('radio', { name: /^Solo · \$/ })).toBeChecked();
+    await expect(plans.getByRole('radio', { name: /^Pro · \$/ })).toBeChecked();
     await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeEnabled();
   });
-  await step('Continue to Stripe’s page: it sells MTB3A Solo, yearly, in dollars', async () => {
+  await step('Continue to Stripe’s page: it sells MTB3A Pro, yearly, in dollars', async () => {
     await page.getByRole('button', { name: 'Continue to payment' }).click();
     await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
-    await expect(page.getByText(/MTB3A Solo/).first()).toBeVisible();
+    await expect(page.getByText(/MTB3A Pro/).first()).toBeVisible();
     await expect(page.getByText(/\$\d/).first()).toBeVisible();
   });
   await step('Pay (through Stripe’s API: its page blocks automated payment, TD-201)', async () => {
@@ -259,18 +258,18 @@ test.describe('the launch offer (MUT-525)', () => {
       await page.goto(`/p/${person.personalId}?billing=true&step=subscribe`);
       await expect(form.getByRole('radio', { name: 'Yearly · −50%' })).toBeChecked({ timeout: 30_000 });
       await fillAddress(form, 'Israel', 'Az-Zahra St. 18', 'Jerusalem', '9100000');
-      await expect(form.getByText('₪195.00').first()).toBeVisible();
+      await expect(form.getByText('₪214.50').first()).toBeVisible();
     });
     await step('The operator deletes the coupon: the campaign ends early', async () => deleteOfferCoupon());
     await step('Press Continue: no Checkout, and the drawer says the offer has ended and the yearly price', async () => {
       await page.getByRole('button', { name: 'Continue to payment' }).click();
-      await expect(page.getByText('The launch offer has ended. The yearly price is ₪390.00.')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText('The launch offer has ended. The yearly price is ₪429.00.')).toBeVisible({ timeout: 30_000 });
       expect(page.url()).not.toMatch(/checkout\.stripe\.com/);
     });
-    await step('Press Continue again: Stripe’s page at ₪390.00 a year, no discount', async () => {
+    await step('Press Continue again: Stripe’s page at ₪429.00 a year, no discount', async () => {
       await page.getByRole('button', { name: 'Continue to payment' }).click();
       await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
-      await expect(page.getByText(/390\.00/).first()).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText(/429\.00/).first()).toBeVisible({ timeout: 30_000 });
       const session = await stripeApi('GET', `checkout/sessions/${checkoutSessionOf(page)}`);
       expect(session.discounts ?? []).toEqual([]);
     });
@@ -283,17 +282,17 @@ test.describe('the launch offer (MUT-525)', () => {
     });
   });
 
-  test('Launch offer - with more than 48 hours of trial left the trial carries over and the first paid invoice is ₪195', { tag: '@portal-live.billing.launch-offer-trial-carry' }, async ({ page, step }) => {
+  test('Launch offer - with more than 48 hours of trial left the trial carries over and the first paid invoice is ₪214.50', { tag: '@portal-live.billing.launch-offer-trial-carry' }, async ({ page, step }) => {
     await step('The launch coupon runs in Stripe', async () => createOfferCoupon());
     const person = await step('Sign up, with 30 days of trial running', async () => trialist(page, 'offer-carry'));
     const billing = await (await page.request.get('/v1/billing')).json();
     const trialEnd = Math.floor(Date.parse(billing.trial.endsAt) / 1000);
     const form = subscribeForm(page);
-    await step('Open Subscribe and choose Israel: the trial continues, ₪195.00 on its last day, then ₪390.00 a year', async () => {
+    await step('Open Subscribe and choose Israel: the trial continues, ₪214.50 on its last day, then ₪429.00 a year', async () => {
       await page.goto(`/p/${person.personalId}?billing=true&step=subscribe`);
       await expect(form.getByRole('radio', { name: 'Yearly · −50%' })).toBeChecked({ timeout: 30_000 });
       await fillAddress(form, 'Israel', 'Az-Zahra St. 18', 'Jerusalem', '9100000');
-      await expect(form.getByText(/^Your free trial continues\. On .+ you pay ₪195\.00 for your first year, then ₪390\.00 a year from .+\.$/)).toBeVisible();
+      await expect(form.getByText(/^Your free trial continues\. On .+ you pay ₪214\.50 for your first year, then ₪429\.00 a year from .+\.$/)).toBeVisible();
     });
     await step('Continue to Stripe’s page and fill in the test card', async () => {
       await page.getByRole('button', { name: 'Continue to payment' }).click();
@@ -310,7 +309,7 @@ test.describe('the launch offer (MUT-525)', () => {
     });
     // Checkout can't use a test-clock customer (Stripe's customer list leaves them out), so the trial is ended through
     // Stripe's API instead: the first paid period is billed at once, as on the trial's last day.
-    await step('End the trial in Stripe: ₪0 for the trial, then ₪195.00 with a ₪195.00 discount', async () => {
+    await step('End the trial in Stripe: ₪0 for the trial, then ₪214.50 with a ₪214.50 discount', async () => {
       const customerId = (await stripeApi('GET', 'customers', { email: person.email })).data[0].id as string;
       const subs = await stripeApi('GET', 'subscriptions', { customer: customerId, status: 'trialing' });
       expect(subs.data[0]?.trial_end).toBe(trialEnd);
@@ -318,7 +317,7 @@ test.describe('the launch offer (MUT-525)', () => {
       await expect.poll(async () => (await invoicesOf(customerId)).length, { timeout: 60_000, intervals: [2_000] }).toBeGreaterThanOrEqual(2);
       const [trialInvoice, firstPaid] = await invoicesOf(customerId);
       expect(trialInvoice).toMatchObject({ total: 0 });
-      expect(firstPaid).toMatchObject({ subtotal: 39000, discount: 19500, total: 19500 });
+      expect(firstPaid).toMatchObject({ subtotal: 42900, discount: 21450, total: 21450 });
     });
   });
 });
@@ -781,7 +780,7 @@ test('A card trial is told 7 and 3 days before its last day, on it, and after th
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
     return Math.floor(Date.parse(`${today}T10:00:00Z`) / 1000) + days * DAY_S;
   };
-  const people = await step('Three Solo trials with a test card, ending 8, 4 and 1 days from today', async () => {
+  const people = await step('Three Pro trials with a test card, ending 8, 4 and 1 days from today', async () => {
     const made = [];
     for (const [label, days] of [['ct7', 8], ['ct3', 4], ['ct0', 1]] as const) {
       const person = await provisionPerson('en', label);
@@ -793,14 +792,14 @@ test('A card trial is told 7 and 3 days before its last day, on it, and after th
     await expect.poll(async () => ((await runMailJob('trial-mail', true)) as { cardTrialRows: unknown[] }).cardTrialRows.length, { timeout: 60_000, intervals: [2_000] }).toBeGreaterThanOrEqual(3);
     return made;
   });
-  await step('The daily job runs: one mail each, naming Solo, the price before VAT, the charge day and the card', async () => {
+  await step('The daily job runs: one mail each, naming Pro, the price before VAT, the charge day and the card', async () => {
     await runMailJob('trial-mail');
     const [seven, three, last] = await Promise.all(people.map(async (p) => (await outboxOf(p.email)).filter((m) => m.template.startsWith('card-trial'))));
     expect(seven!.map((m) => m.template)).toEqual(['card-trial-7-days']);
     expect(three!.map((m) => m.template)).toEqual(['card-trial-3-days']);
     expect(last!.map((m) => m.template)).toEqual(['card-trial-last-day']);
     expect(seven![0]!.text).toContain('Your free trial ends in 7 days');
-    expect(seven![0]!.text).toContain('Plan: Solo, monthly');
+    expect(seven![0]!.text).toContain('Plan: Pro, monthly');
     expect(seven![0]!.text).toMatch(/Price: ₪\d+ a month, plus VAT where it applies/);
     expect(seven![0]!.text).toContain('Card: Ending in 4242');
     expect(seven![0]!.text).toMatch(/Charged on: (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), /);
@@ -818,7 +817,7 @@ test('A card trial is told 7 and 3 days before its last day, on it, and after th
     await advanceClock(clockId, trialEnd + 2 * 60 * 60);
     await expect.poll(async () => (await outboxOf(person.email)).map((m) => m.template), { timeout: 120_000, intervals: [2_000] }).toContain('card-trial-charged');
     const mail = (await outboxOf(person.email)).find((m) => m.template === 'card-trial-charged')!;
-    expect(mail.subject).toBe('Your MTB3A Solo plan has started');
+    expect(mail.subject).toBe('Your MTB3A Pro plan has started');
     expect(mail.text).toContain('Your free trial ended, and we took the first payment.');
     expect(mail.text).toMatch(/Amount: ₪[\d.,]+/);
     expect(mail.text).toContain('Card: Ending in 4242');

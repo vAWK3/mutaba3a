@@ -446,15 +446,15 @@ test('Grant a person the Business plan', { tag: '@portal-selfservice.operator.bi
   const op = await operator(page);
   const person = await targetWithId('business');
   const billing = page.getByRole('region', { name: 'Billing' });
-  await step('Open their account and press Grant coverage: the plans are Solo, Business, Firm and Freelancer (legacy), Solo chosen', async () => {
+  await step('Open their account and press Grant coverage: the plans are Pro, Business, Firm and Freelancer (legacy), Pro chosen', async () => {
     await openAccount(page, person.email);
     await billing.getByRole('button', { name: /Grant coverage/ }).click();
     const drawer = page.getByRole('dialog', { name: 'Grant coverage' });
     await expect(drawer.getByRole('radio')).toHaveCount(4);
-    for (const [index, name] of ['Solo', 'Business', 'Firm', 'Freelancer (legacy)'].entries()) {
+    for (const [index, name] of ['Pro', 'Business', 'Firm', 'Freelancer (legacy)'].entries()) {
       await expect(drawer.locator('label').filter({ has: page.getByRole('radio') }).nth(index)).toContainText(name);
     }
-    await expect(drawer.getByRole('radio', { name: /Solo/ })).toBeChecked();
+    await expect(drawer.getByRole('radio', { name: /^Pro/ })).toBeChecked();
     await expectNoHorizontalOverflow(page, 'the grant drawer with four plans at 375 px');
   });
   await step('Choose Business, give the reason "Business pilot", choose No end date, and grant with the passkey', async () => {
@@ -811,7 +811,7 @@ async function usagePeople(): Promise<{ near: { email: string; id: string }; cap
 }
 const usageList = (page: Page, name: string) => page.getByRole('list', { name });
 
-test('Operator › Usage shows this month per plan, and the Solo people near or at their cap', { tag: '@portal-selfservice.operator.usage-overview' }, async ({ page, step }) => {
+test('Operator › Usage shows this month per plan, and the Pro people near or at their cap', { tag: '@portal-selfservice.operator.usage-overview' }, async ({ page, step }) => {
   await chooseLanguage(page, 'en');
   await operator(page);
   const { near, capped } = await usagePeople();
@@ -821,8 +821,8 @@ test('Operator › Usage shows this month per plan, and the Solo people near or 
     // Operator › Usage's month is a menu of months, not a date field
     await expect(page.getByRole('combobox', { name: 'Month' })).toHaveValue(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit' }).format(new Date()));
   });
-  await step('The Solo row counts the payers, who is near a cap and who is at one, and the documents', async () => {
-    const solo = usageList(page, 'Usage by plan').getByRole('listitem', { name: 'Solo' });
+  await step('The Pro row counts the payers, who is near a cap and who is at one, and the documents', async () => {
+    const solo = usageList(page, 'Usage by plan').getByRole('listitem', { name: 'Pro' });
     await expect(solo).toContainText(/Payers: \d+/);
     await expect(solo).toContainText(/near a cap: [1-9]/);
     await expect(solo).toContainText(/at a cap: [1-9]/);
@@ -854,11 +854,11 @@ test('An account shows six months of documents and scans against the plan’s li
     await usageList(page, 'People by usage').getByRole('listitem').filter({ hasText: near.email }).getByRole('link').click();
     await expect(page.getByRole('heading', { level: 2, name: near.email })).toBeVisible();
   });
-  await step('Scroll to Usage: six months, this one first, against Solo’s limits', async () => {
+  await step('Scroll to Usage: six months, this one first, against Pro’s limits', async () => {
     await usage.scrollIntoViewIfNeeded();
     await expect(usage.locator('[data-usage-month]')).toHaveCount(6);
     const thisMonth = usage.locator('[data-usage-month]').first();
-    await expect(thisMonth).toContainText('Solo');
+    await expect(thisMonth).toContainText('Pro');
     await expect(thisMonth).toContainText('41 / 50');
     await expect(thisMonth).toContainText('7 / 100');
     await expect(usage.locator('[data-usage-month]').last()).toContainText('no cap');
@@ -895,7 +895,7 @@ test('Export the overview as CSV with the passkey; it has the same totals', { ta
   let csv = '';
   await step('Open Operator › Usage, signed in with the password (the step-up is stale)', async () => {
     await page.goto('/operator/usage');
-    await expect(usageList(page, 'Usage by plan').getByRole('listitem', { name: 'Solo' })).toBeVisible();
+    await expect(usageList(page, 'Usage by plan').getByRole('listitem', { name: 'Pro' })).toBeVisible();
   });
   await step('Press Export CSV with passkey: the passkey sheet, then the download', async () => {
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export CSV with passkey' }).click()]);
@@ -903,14 +903,14 @@ test('Export the overview as CSV with the passkey; it has the same totals', { ta
     csv = fs.readFileSync((await download.path())!, 'utf8');
     expect(op.authenticator).toBeTruthy();
   });
-  await step('The file is UTF-8 with a BOM, and its Solo rows match the page', async () => {
+  await step('The file is UTF-8 with a BOM, and its Pro rows match the page', async () => {
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     const lines = csv.slice(1).trim().split('\r\n');
     expect(lines[0]).toBe('month,plan,payers,near,capped,over,kind,events,kind_payers');
     const solo = lines.find((l) => l.split(',')[1] === 'solo' && l.split(',')[6] === 'DOCUMENT_ISSUED')!.split(',');
     // Other flows add payers meanwhile: the page is read again beside the file.
     await page.reload();
-    const row = usageList(page, 'Usage by plan').getByRole('listitem', { name: 'Solo' });
+    const row = usageList(page, 'Usage by plan').getByRole('listitem', { name: 'Pro' });
     await expect(row).toContainText(`Payers: ${solo[2]}`);
     await expect(row).toContainText(`near a cap: ${solo[3]}`);
     await expect(row).toContainText(`at a cap: ${solo[4]}`);
@@ -927,7 +927,7 @@ test('Export the overview as CSV with the passkey; it has the same totals', { ta
 const DAY_MS = 86_400_000;
 const mediumDay = (d: Date) => new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(d);
 
-test('The account of someone who moved Solo → Business and scheduled Business → Solo lists both under Plan history, newest first', { tag: '@portal-selfservice.operator.plan-history' }, async ({ page, step }) => {
+test('The account of someone who moved Pro → Business and scheduled Business → Pro lists both under Plan history, newest first', { tag: '@portal-selfservice.operator.plan-history' }, async ({ page, step }) => {
   await chooseLanguage(page, 'en');
   await operator(page);
   const person = await targetWithId('plan-history');
@@ -946,15 +946,15 @@ test('The account of someone who moved Solo → Business and scheduled Business 
     await history.scrollIntoViewIfNeeded();
     await expect(rows).toHaveCount(2);
   });
-  await step('The scheduled Business → Solo is first: its day, Downgrade, the day it takes effect, Scheduled', async () => {
+  await step('The scheduled Business → Pro is first: its day, Downgrade, the day it takes effect, Scheduled', async () => {
     const first = rows.nth(0);
-    await expect(first).toContainText('Business → Solo');
+    await expect(first).toContainText('Business → Pro');
     await expect(first).toContainText(`${mediumDay(scheduledAt)} · Downgrade · on ${mediumDay(periodEnd)}`);
     await expect(first).toContainText('Scheduled');
   });
-  await step('The Solo → Business upgrade is second: its day, Upgrade, the 45.00 charged, Applied', async () => {
+  await step('The Pro → Business upgrade is second: its day, Upgrade, the 45.00 charged, Applied', async () => {
     const second = rows.nth(1);
-    await expect(second).toContainText('Solo → Business');
+    await expect(second).toContainText('Pro → Business');
     await expect(second).toContainText(`${mediumDay(upgradedAt)} · Upgrade · `);
     await expect(second).toContainText('45.00');
     await expect(second).toContainText('Applied');
