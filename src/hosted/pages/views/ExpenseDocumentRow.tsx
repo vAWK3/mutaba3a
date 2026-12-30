@@ -3,6 +3,7 @@ import { Badge } from '../../../components/ui/Badge';
 import { useLanguage } from '../../../lib/i18n/core';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
+import { problemLine } from '../../lib/allocationProblem';
 import { documentTitle, type DocumentRow } from '../expenses/expenseDocumentRows';
 import './expenseDocuments.css';
 
@@ -23,10 +24,12 @@ const MARK_KEY = { NEEDS_RECEIPT: 'hosted.documentFirst.needsReceipt', WITHOUT_R
 export interface ExpenseDocumentRowProps {
   row: DocumentRow;
   showVat: boolean;
+  /** The business's country gives allocation numbers: without them neither warning shows. */
+  showAllocation: boolean;
   onOpen: (row: DocumentRow) => void;
 }
 
-export function ExpenseDocumentRow({ row, showVat, onOpen }: ExpenseDocumentRowProps) {
+export function ExpenseDocumentRow({ row, showVat, showAllocation, onOpen }: ExpenseDocumentRowProps) {
   const { t, language } = useLanguage();
   const word = t(`hosted.bills.state.${STATE_KEY[row.state]}`);
   const mark = row.mark ? (
@@ -34,6 +37,7 @@ export function ExpenseDocumentRow({ row, showVat, onOpen }: ExpenseDocumentRowP
       {t(MARK_KEY[row.mark])}
     </Badge>
   ) : null;
+  const problem = showAllocation ? problemLine(t, row.allocationCheck, language) : null;
   const state = row.overdue ? (
     <Badge variant="overdue" size="sm" data-testid="expense-document-overdue">
       {t('hosted.expenseDocuments.overdue')}
@@ -70,7 +74,19 @@ export function ExpenseDocumentRow({ row, showVat, onOpen }: ExpenseDocumentRowP
         </span>
         <span className="hp-xdoc-date">{formatDay(row.date, language)}</span>
         <span className="hp-xdoc-due">{row.due && formatDay(row.due, language)}</span>
-        <span className="hp-xdoc-statecell">{state}</span>
+        <span className="hp-xdoc-statecell">
+          {state}
+          {showAllocation && row.allocationNumberMissing && (
+            <Badge variant="warning" size="sm" className="hp-xdoc-flag" title={t('hosted.expenses.allocation.missing')} data-testid="expense-allocation-missing">
+              {t('hosted.expenses.allocation.badge')}
+            </Badge>
+          )}
+          {problem && (
+            <Badge variant="warning" size="sm" className="hp-xdoc-flag" data-testid="expense-allocation-check">
+              {problem}
+            </Badge>
+          )}
+        </span>
         {showVat && (
           <span className="hp-xdoc-vat" data-testid="expense-document-vat">
             {row.deductibleVat !== null ? <DecimalAmount value={row.deductibleVat} currency={row.currency} /> : '—'}

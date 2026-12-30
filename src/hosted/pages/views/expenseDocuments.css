@@ -19,6 +19,9 @@
 .hp-xdoc-supplier { display: flex; flex-direction: column; min-inline-size: 0; }
 .hp-xdoc-what { color: var(--muted); font-size: var(--text-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hp-xdoc-state { color: var(--muted); }
+/* MUT-2595: a warning sits beside the state, never instead of it, and wraps inside the column. */
+.hp-xdoc-statecell { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-inline-size: 0; }
+.hp-xdoc-flag.badge { max-inline-size: 100%; height: auto; min-block-size: 20px; white-space: normal; overflow-wrap: anywhere; }
 .hp-xdoc-vat, .hp-xdoc-amount { text-align: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .hp-xdoc-left { display: inline-flex; flex-wrap: wrap; gap: 0.25em; justify-content: flex-end; }
 .hp-xdoc-head span:last-child, .hp-xdoc-head span:nth-last-child(2) { text-align: end; }
@@ -38,7 +41,7 @@
   .hp-xdoc-doc { grid-area: doc; font-weight: 600; }
   .hp-xdoc-amount { grid-area: amount; }
   .hp-xdoc-supplier { grid-area: supplier; }
-  .hp-xdoc-statecell { grid-area: state; text-align: end; }
+  .hp-xdoc-statecell { grid-area: state; justify-content: flex-end; text-align: end; max-inline-size: 50cqi; }
   .hp-xdoc-row .hp-doc-narrow-date { display: block; grid-area: date; color: var(--muted); font-size: var(--text-label); }
   .hp-xdoc-date, .hp-xdoc-due, .hp-xdoc-vat { display: none; }
 }
