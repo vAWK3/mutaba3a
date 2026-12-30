@@ -1,0 +1,18 @@
+app: portal-selfservice
+area: get-started
+title: "Get started, on the live API"
+tier: secondary
+paths:
+  - server/src/get-started/facts.ts
+features:
+  - id: review-categories-two-businesses
+    title: With two businesses, reviewing the categories of one ticks Review categories (MUT-2762)
+    tier: secondary
+    tickets: [MUT-2762]
+    paths:
+      - server/src/get-started/facts.ts
+    steps:
+      - Own two businesses and open Home
+      - Review the categories of one of them
+    expect:
+      - Review categories is ticked
