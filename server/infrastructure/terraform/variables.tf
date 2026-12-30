@@ -1056,7 +1056,7 @@ variable "client_answers" {
 }
 
 variable "client_answers_offices" {
-  description = "MUT-1851 (ADR-801 d11): whose clients client_answers is for: the accountants' offices by organization id, or [\"all\"] for every office. Sets CLIENT_ANSWERS_OFFICES while client_answers is on. An office's id is the one its document requests are switched on with (`npm run entitlements`), and the one in its own portal address, app.mtb3a.com/p/<id>."
+  description = "MUT-1851 (ADR-801 d11): whose clients client_answers is for: the accountants' offices by organization id, or [\"all\"] for every office. Sets CLIENT_ANSWERS_OFFICES while client_answers is on. An office's id is the one its document requests are switched on with (`npm run entitlements`), and the one in its own portal address, after /p/."
   type        = list(string)
   default     = []
 
