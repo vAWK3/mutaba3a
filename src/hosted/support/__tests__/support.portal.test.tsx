@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import type { Me } from '../../api/client';
-import { ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
+import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import { trackSupport } from '../../analytics/portalAnalytics';
 import { resetRequestIdsForTests } from '../requestIds';
 import { SUPPORT_DRAFT_KEY } from '../draft';
@@ -17,6 +17,7 @@ vi.mock('../../analytics/portalAnalytics', async (original) => ({ ...(await orig
 const THREAD = '44444444-4444-4444-8444-444444444444';
 const PAGE = `/p/${ORG_B}/payments`;
 const personal = profile({ id: ORG_B, name: 'Personal', isPersonalDefault: true, owned: true, type: 'PERSONAL', writerOfRecord: null });
+const studio = profile({ id: ORG_A, name: 'Nour Studio', owned: true, type: 'BUSINESS', writerOfRecord: null });
 
 function account(extra: Partial<Me> = {}, features: string[] = ['support'], locale: 'en' | 'ar' = 'en'): Me {
   const base = me([personal], locale);
@@ -131,7 +132,7 @@ describe('Ask for help (AC3–AC9)', () => {
   const created = (replyBy = '2026-12-09T11:00:00.000Z') => () => ok({ ...thread(), replyBy }, 201);
 
   it('opens over the page by URL, picks a topic, sends with the context, and shows the reply-by time', async () => {
-    const { user, router, api } = portal(`/p/${ORG_B}/settings/help?back=${encodeURIComponent(`/p/${ORG_B}/expenses`)}`, account(), { 'POST /v1/support/threads': created() });
+    const { user, router, api } = portal(`/p/${ORG_B}/settings/help?back=${encodeURIComponent(`/p/${ORG_B}/expenses`)}`, account({ profiles: [personal, studio] }), { 'POST /v1/support/threads': created() });
     await user.click(await screen.findByRole('button', { name: 'Ask for help' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ask for help' });
     expect(locationOf(router)).toContain('ask=help');

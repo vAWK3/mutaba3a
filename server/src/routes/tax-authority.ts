@@ -4,6 +4,7 @@ import { setupLinkOrigin } from '../auth/account-setup.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { requireTwoFactor } from '../auth/two-factor-flow.js';
 import { ApiError } from '../errors.js';
+import { assertClearance, hasClearance, taxAuthorityOff } from '../jurisdictions/offered.js';
 import { TaxAuthorityError, type DecisionAnswer, type DecisionChoice } from '../jurisdictions/il/tax-authority/client.js';
 import { accessTokenFor, allocationInvoiceId, connectionFrom, logTaxAuthority, newState, readState, statusOf, TAX_AUTHORITY_APP_RETURN, type TaxAuthorityDeps } from '../jurisdictions/il/tax-authority/service.js';
 import { planLimitError, type TaxAuthorityPlan } from '../issuing/tax-authority-plan.js';
@@ -87,7 +88,13 @@ const serialize = (status: ReturnType<typeof statusOf>, plan: TaxAuthorityPlan) 
 };
 
 export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAuthorityRouteDeps): void {
-  const off = () => new ApiError('NOT_FOUND', 'Not found', { reason: 'TAX_AUTHORITY_OFF' });
+  const off = taxAuthorityOff;
+  /** MUT-2754: the profile, only where its country has a Tax Authority to connect to. Disconnecting never asks. */
+  const clearedProfile = async (c: Context<AppEnv>, write: boolean) => {
+    const organization = await deps.issuingProfile(c, write);
+    await assertClearance(deps.store, organization.id);
+    return organization;
+  };
   const configured = (): TaxAuthorityDeps => {
     if (!deps.taxAuthority) throw off();
     return deps.taxAuthority;
@@ -112,7 +119,7 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
     }),
     async (c) => {
       const ta = configured();
-      const organization = await deps.issuingProfile(c, false);
+      const organization = await clearedProfile(c, false);
       const now = c.get('now')();
       const [connection, plan] = await Promise.all([deps.store.issuing.getTaxConnection(organization.id), deps.planOf(organization, now)]);
       const managed = managedByOf(organization, c.get('malafatFirmIssuing'));
@@ -136,6 +143,7 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
     async (c) => {
       const ta = configured();
       const organization = await (deps.setupProfile ? deps.setupProfile(c) : deps.issuingProfile(c, true));
+      await assertClearance(deps.store, organization.id);
       await requirePlan(organization, c.get('now')());
       const { user } = sessionAuth(c);
       const body = c.req.valid('json');
@@ -169,8 +177,10 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
       let outcome: 'connected' | 'refused' | 'failed' | 'plan' = claim && error ? 'refused' : 'failed';
       // MUT-736: the plan may have changed since Connect; on one without the connection nothing is exchanged or stored.
       const profile = claim && code && !error ? await ta.store.organizations.getById(claim.profileId) : null;
-      if (profile && !(await deps.planOf(profile, now)).allowed) outcome = 'plan';
-      else if (claim && code && !error) {
+      // MUT-2754: so may the country; outside a Tax Authority's nothing is exchanged either, and it reads `failed`.
+      const cleared = profile !== null && (await hasClearance(ta.store, profile.id));
+      if (cleared && !(await deps.planOf(profile, now)).allowed) outcome = 'plan';
+      else if (cleared && claim && code && !error) {
         try {
           const tokens = await ta.client.exchangeCode(code);
           await ta.store.issuing.putTaxConnection(connectionFrom(ta, tokens, { organizationId: claim.profileId, connectedByUserId: claim.userId, connectedAt: now, refreshExpiresAt: null }, now));
@@ -239,7 +249,7 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
     }),
     async (c) => {
       const ta = configured();
-      const organization = await deps.issuingProfile(c, true);
+      const organization = await clearedProfile(c, true);
       const { heldKey, choice } = c.req.valid('json');
       // MUT-1952 (ADR-560): a hearing is the accountant's to ask for; the owner only abandons the invoice.
       if (choice !== 'CANCEL') throw new ApiError('READ_ONLY_PROFILE', 'Your accountant decides this', { reason: 'ACCOUNTANT_DECISION_REQUIRED', choice });
@@ -268,7 +278,7 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
     }),
     async (c) => {
       configured();
-      const organization = await deps.issuingProfile(c, false);
+      const organization = await clearedProfile(c, false);
       const statuses = c.req.valid('query').status === 'all' ? ALLOCATION_HOLD_STATUSES : OPEN_ALLOCATION_HOLD_STATUSES;
       return c.json({ holds: (await deps.store.issuing.allocationHolds(organization.id, statuses, 20)).map(allocationHoldView) }, 200);
     },
@@ -296,7 +306,7 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
     async (c) => {
       const ta = configured();
       const { filesOf, assertRange } = uniform();
-      const organization = await deps.issuingProfile(c, true);
+      const organization = await clearedProfile(c, true);
       const now = c.get('now')();
       await requirePlan(organization, now);
       const { from, to } = c.req.valid('json');
@@ -322,7 +332,7 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
     }),
     async (c) => {
       uniform();
-      const organization = await deps.issuingProfile(c, false);
+      const organization = await clearedProfile(c, false);
       const rows = await deps.store.issuing.listUniformFileTransmissions(organization.id, 20);
       return c.json({ transmissions: rows.map(transmissionView) }, 200);
     },
@@ -343,7 +353,7 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
     async (c) => {
       const ta = configured();
       uniform();
-      const organization = await deps.issuingProfile(c, true);
+      const organization = await clearedProfile(c, true);
       const record = await deps.store.issuing.getUniformFileTransmission(organization.id, c.req.valid('param').id);
       if (!record) throw new ApiError('NOT_FOUND', 'Not found', { reason: 'TRANSMISSION_NOT_FOUND' });
       const out = await refreshTransmission(ta, record, c.get('now')());

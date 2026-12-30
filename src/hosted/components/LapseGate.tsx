@@ -11,6 +11,7 @@ import { usePaymentsClosed } from '../data/usePaymentsClosed';
 import { lapseNoticeOf, type LapseNotice } from '../data/trialPrompt';
 import { billingStarterOf } from '../data/planUsage';
 import { formatInstant } from '../format/dates';
+import { someBusinessOffers } from '../data/jurisdiction';
 import { useMe } from '../session/me';
 import { useAccountDrawers } from '../shell/AccountDrawers';
 import { useProfileDrawers } from '../shell/ProfileDrawers';
@@ -151,13 +152,21 @@ function LapseNote({ profile, notice }: { profile: HostedProfile; notice: Exclud
 function CancelledNote({ coverage }: { coverage: Coverage }) {
   const t = useT();
   const drawers = useAccountDrawers();
+  const taxAuthority = someBusinessOffers(useMe(), 'CLEARANCE');
   return (
     <section className="hp-banner hp-banner-info hp-lapse-banner" aria-label={t('hosted.billing.gate.label')} data-testid="lapse-cancelled">
       <LockIcon className="hp-banner-icon" />
       <div className="hp-lapse-banner-body">
         <p className="hp-lapse-banner-title">{t('hosted.billing.gate.readOnlyEndedTitle')}</p>
         {!coverage.closed && <p>{t('hosted.billing.gate.readOnlyPaidStarter')}</p>}
-        <p className="hp-starter-fine">{t('hosted.billing.gate.starterLimits')}</p>
+        {taxAuthority ? (
+          <p className="hp-starter-fine">{t('hosted.billing.gate.starterLimits')}</p>
+        ) : (
+          <>
+            <p className="hp-starter-fine">{t('hosted.plan.starter.includes')}</p>
+            <p className="hp-starter-fine">{t('hosted.plan.starter.monthly')}</p>
+          </>
+        )}
         <OfferAboveSubscribe coverage={coverage} />
         <div className="hp-lapse-banner-actions">
           <SubscribeAction coverage={coverage} size="sm" />

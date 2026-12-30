@@ -1,6 +1,7 @@
 import type { HostedProfile, Me, Schemas } from '../api/client';
 import { sharingOpen } from '../pages/sharing/sharingRules';
 import { invoicingWorthAsking } from './issuingQueries';
+import { offers } from './jurisdiction';
 
 /**
  * MUT-676 (ADR-345): the Get started card's rules, pure. The server (MUT-675, ADR-344) says which steps apply and which
@@ -70,8 +71,9 @@ export function targetOf(step: GetStartedStepView, context: TargetContext): GetS
     case 'expense':
       return routeIn(profileFor(context, ownBusiness), '/expenses', { newExpense: true });
     case 'invoicing':
-    case 'tax_authority':
       return routeIn(profileFor(context, (profile) => invoicingWorthAsking(profile, context.me)), '/you/invoicing');
+    case 'tax_authority':
+      return routeIn(profileFor(context, (profile) => offers(profile, 'CLEARANCE') && invoicingWorthAsking(profile, context.me)), '/you/invoicing');
     case 'scan':
       return routeIn(profileFor(context, () => true), '/expenses/receipts');
     case 'accountant':

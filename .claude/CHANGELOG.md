@@ -6,6 +6,14 @@
 - Changed: `PAYMENTS_OPEN` (Terraform `payments_open`), off unless exactly `true`. Closed: Checkout, Stripe's card form, yearly, plan changes, packs, a business made to be paid for and the billing engine's selling calls are refused; nothing is collected; the comeback, trial and accountant-trial mails aren't sent and the other mails lose their "Plans" links; `GET /v1/billing` has `paymentsOpen`, and the portal hides every way to a plan. Reading, ending, Stripe's webhooks and operator grants go on. The 0.27.0 notes no longer mention Pro or bills.
 - Files: server/src/config.ts, app.ts, billing/engine/{service,ledger,routes,start}.ts, billing/{comeback,trial,accountant-trial}-mail.ts, billing/pilot-end-job.ts, routes/{billing,billing-plan,billing-businesses,plans,me,profiles}.ts, email/, Terraform; src/hosted/data/{billingView,usePaymentsClosed}.ts and the components that led to a plan; release-notes.json.
 
+## 2026-12-30 - What only Israel has shows only for businesses in Israel (MUT-2754)
+- Why: Basel, 30 December 2026: Tax Authority connections and the like belong to the Israeli layer and don't show for somebody in Palestine or Jordan. The confirmed country of the business decides (ADR-785); an unconfirmed business stays as it was.
+- Changed, server: for a business whose country has no such layer, the Tax Authority connect, status, allocation check, holds, decisions and transmissions answer 404 `TAX_AUTHORITY_OFF`; tax withheld on a payment is 422 `WITHHOLDING_UNAVAILABLE` and its summary 404; the two Israeli business papers, the get-started step (tip and weekly guide with it) and the reconnect reminder are left out. Disconnecting and reading issued documents stay. The reminder's operator answer gained the skip reason `country`.
+- Changed, portal: the plan's Tax Authority line and the support topic show only with a business that has it; the allocation check never asks elsewhere; the two-step note names only issuing (new draft string `hosted.twoFactor.requiredNoteIssuing`).
+- Not changed: the plan entitlement `mtb3a.tax_authority`, the ILS and Asia/Jerusalem defaults, the public help pages. Yearly costs by time zone: MUT-2755.
+- No effect in production while CORE_INVOICING is off: nobody outside Israel can confirm a country yet (MUT-2743).
+- Files: server/src/jurisdictions/offered.ts (new), routes/{tax-authority,allocation-check,client-allocation-holds,receivables,documents-due,summaries,business-papers}.ts, get-started/facts.ts, business-papers/papers.ts, jurisdictions/il/{business-papers.json,tax-authority/reconnect-reminder.ts}, platform/setup/money.ts, schemas.ts; src/hosted/{data/jurisdiction.ts,support/categories.ts,components/{StarterPlan,LapseGate}.tsx,twoFactor/TwoFactorDrawer.tsx,pages/invoicing/MalafatInvoicing.tsx}, their tests.
+
 ## 2026-12-30 - Security alerts are sent reliably (MUT-1151)
 - Files: server/src/app.ts, server/src/__tests__/routes-security-alerts-session.test.ts (new).
 

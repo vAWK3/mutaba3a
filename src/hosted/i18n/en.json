@@ -7519,6 +7519,7 @@
       "switchToApp": "Switch to authenticator app",
       "turnOff": "Turn off two-step sign-in",
       "requiredNote": "Required while you issue documents or are connected to the Tax Authority.",
+      "requiredNoteIssuing": "Required while you issue documents.",
       "confirmLede": "Confirm with your password and your current code.",
       "offConfirm": "Turn off two-step sign-in? Sign-in will need only your password.",
       "confirmCode": "Code from your app",

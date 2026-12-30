@@ -16,7 +16,7 @@ import { CLOCK_24H } from '../format/dates';
 import { lastReportedEventId } from '../observability/errorReporting';
 import { useMeOrNull } from '../session/me';
 import { isYouPath, parseYouSearch, sectionPath, youPath } from '../shell/youRoutes';
-import { SUPPORT_BODY_MAX, SUPPORT_CATEGORIES, type SupportCategory, type SupportDoor } from './categories';
+import { SUPPORT_BODY_MAX, topicsFor, type SupportCategory, type SupportDoor } from './categories';
 import { buildContextPack, type SupportContextPack } from './contextPack';
 import { clearDraft, readDraft, saveDraft } from './draft';
 import { recentRequestIds } from './requestIds';
@@ -182,6 +182,7 @@ export function AskDrawer({ door, guideId, feature, errorRequestId, category: ch
       {failure && <FailureBanner failure={failure} onRetry={() => void send()} />}
       {!category ? (
         <TopicStep
+          topics={topicsFor(me)}
           onPick={(picked) => {
             setCategory(picked);
             changed();
@@ -288,7 +289,7 @@ function Field({ label, error, hiddenLabel = false, children }: { label: string;
   );
 }
 
-function TopicStep({ onPick }: { onPick: (category: SupportCategory) => void }) {
+function TopicStep({ topics, onPick }: { topics: readonly SupportCategory[]; onPick: (category: SupportCategory) => void }) {
   const t = useT();
   const headingId = useId();
   return (
@@ -297,7 +298,7 @@ function TopicStep({ onPick }: { onPick: (category: SupportCategory) => void }) 
         {t('hosted.support.ask.topic')}
       </h2>
       <ul className="hp-support-topics">
-        {SUPPORT_CATEGORIES.map((category) => (
+        {topics.map((category) => (
           <li key={category}>
             <Button variant="secondary" className="hp-support-topic" onClick={() => onPick(category)}>
               {t(`hosted.support.cat.${category}`)}
