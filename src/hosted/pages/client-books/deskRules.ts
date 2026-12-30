@@ -67,12 +67,13 @@ export function buildDeskRows(clients: readonly AccountantClientWithStats[], cus
   return rows;
 }
 
-export function nextActionOf(row: Pick<DeskRow, 'state' | 'customer'>): NextAction | null {
+/** `takesCard` (MUT-2630): false while plans are bought per business, where the server takes no card for the whole person. */
+export function nextActionOf(row: Pick<DeskRow, 'state' | 'customer'>, takesCard = true): NextAction | null {
   if (row.state === 'expired') return 'resend';
   if (row.state !== 'await' || !row.customer) return null;
   if (row.customer.state === 'code_locked') return 'newCode';
   // MUT-1353 (Basel Q2): no Take card while a trial runs; the client pays from their own Billing before it ends.
-  return row.customer.paid || row.customer.trial ? null : 'takeCard';
+  return !takesCard || row.customer.paid || row.customer.trial ? null : 'takeCard';
 }
 
 /**
@@ -81,8 +82,8 @@ export function nextActionOf(row: Pick<DeskRow, 'state' | 'customer'>): NextActi
  * length is left (the server refuses the rest, CUSTOMER_CLAIMED). The drawer holds the others.
  */
 export type SetupAction = NextAction | 'trialLength';
-export function setupActionOf(row: Pick<DeskRow, 'state' | 'customer'>): SetupAction | null {
-  const next = nextActionOf(row);
+export function setupActionOf(row: Pick<DeskRow, 'state' | 'customer'>, takesCard = true): SetupAction | null {
+  const next = nextActionOf(row, takesCard);
   if (next || !row.customer || row.state === 'ended') return next;
   if (row.customer.state === 'code_locked') return 'newCode';
   if (row.customer.state !== 'claimed') return 'resend';
@@ -90,8 +91,8 @@ export function setupActionOf(row: Pick<DeskRow, 'state' | 'customer'>): SetupAc
 }
 
 /** The Customer drawer's Take card: the server takes it only while unclaimed (ADR-295) and unpaid. */
-export function canTakeCardFor(row: Pick<DeskRow, 'state' | 'customer'>): boolean {
-  return Boolean(row.customer && row.customer.state !== 'claimed' && !row.customer.paid && !row.customer.trial && row.state !== 'ended');
+export function canTakeCardFor(row: Pick<DeskRow, 'state' | 'customer'>, takesCard = true): boolean {
+  return Boolean(takesCard && row.customer && row.customer.state !== 'claimed' && !row.customer.paid && !row.customer.trial && row.state !== 'ended');
 }
 
 // ---- MUT-1353 (epic MUT-1351, ADR-469): the accountant's trial on the desk --------------------------------------------

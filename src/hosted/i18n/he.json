@@ -1213,6 +1213,7 @@
       "keptBilling": "החשבון נשאר פעיל. המינוי עדיין יסתיים: פתחו את החיוב כדי להשאירו.",
       "billingMissing": "לא השתנה דבר. כתבו לנו ונסגור את החשבון.",
       "blocked": "ב-{profiles} עובדים אנשים אחרים ואין שותף בעלים. הפכו אחד מהם לשותף בעלים או הסירו אותם לפני סגירת החשבון.",
+      "blockedAtDoor": "לפני הסגירה העבירו את {names} לאדם אחר: המשיכו עם Barmajiyat, או כתבו אל {email}.",
       "blockedPayer": "אתם עדיין משלמים על מינוי ({accounts}). יש להעביר את התשלום או להפסיק אותו לפני סגירת החשבון."
     },
     "setup": {
@@ -6130,6 +6131,8 @@
       "barmajiyat": {
         "title": "Barmajiyat",
         "door": {
+          "yours": "זה חשבון Barmajiyat שלכם?",
+          "yes": "כן",
           "taken": "חשבון Barmajiyat הזה מקושר לחשבון אחר ב-MTB3A.",
           "another": "שימוש בחשבון Barmajiyat אחר",
           "barmajiyatDown": "אין כרגע חיבור ל-Barmajiyat.",

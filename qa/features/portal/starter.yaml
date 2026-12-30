@@ -114,6 +114,20 @@ features:
       - One quiet line "10 of 12 scans this month · Resets on …"
       - A banner "1 scan left this month" with Upgrade to Pro and Hide; after Hide it is gone
       - The line "No documents left this month · Resets on … · Upgrade to Pro", with no Hide
+  - id: connect-barmajiyat-first
+    title: Billed per business, a person with no Barmajiyat account is offered Continue with Barmajiyat instead of a plan
+    tier: core
+    tickets: [MUT-2630]
+    paths:
+      - src/hosted/components/BillingDrawer.tsx
+      - server/src/billing/per-business.ts
+      - server/src/routes/billing.ts
+    steps:
+      - As a Starter person with no Barmajiyat account, open You › Account › Billing
+      - Choose Continue with Barmajiyat
+    expect:
+      - Billing has Continue with Barmajiyat and no Subscribe or See plans
+      - The Barmajiyat page opens for MTB3A
   - id: per-business-bill
     title: Billed per business, Billing has a card per business and a pack is charged only after its amount is confirmed
     tier: core

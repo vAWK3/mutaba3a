@@ -1,5 +1,5 @@
 import pino from 'pino';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { accountantHarness, businessOf, person } from '../../__tests__/helpers/accountants.js';
 import { MemoryLedgerStore } from '../../repositories/memory.js';
 import type { SeedMember, TeamSource } from '../team-client.js';
@@ -42,7 +42,7 @@ async function world(fail?: 'state' | 'changeOwner' | 'slow') {
       return { changed: true };
     },
   };
-  const move = createTeamOwnerMove({ client: client as never, store, now, logger: pino({ level: 'silent' }), budgetMs: 50 });
+  const move = createTeamOwnerMove({ client: client as never, store, now, logger: pino({ level: 'silent' }), waitMs: 50 });
   const job = async () => createTeamReconciler({
     client: client as never, teams: store.businessTeams, now,
     load: async (): Promise<TeamSnapshot> => ({
@@ -63,13 +63,29 @@ describe('the owner in the Team service right after a link', () => {
     expect(w.copies.get(w.mine)).toMatchObject({ ownerId: UID, members: [{ id: UID, role: 'ADMIN', status: 'ACTIVE' }] });
   });
 
-  it.each(['state', 'changeOwner', 'slow'] as const)('the service fails (%s): the link is not held up, and the job moves the owner', async (fail) => {
+  it.each(['state', 'changeOwner'] as const)('the service fails (%s): the link is not held up, and the job moves the owner', async (fail) => {
     const w = await world(fail);
     await expect(w.move({ userId: w.p.userId, uid: UID })).resolves.toBeUndefined();
     expect(w.copies.get(w.mine)!.ownerId).toBe(w.p.userId);
     w.down.value = undefined;
     expect(await w.job()).toMatchObject({ skipped: 0 });
     expect(w.copies.get(w.mine)!.ownerId).toBe(UID);
+  });
+
+  it('a slow service: the caller goes on after the wait, and the move still ends by itself', async () => {
+    const w = await world('slow');
+    await w.move({ userId: w.p.userId, uid: UID });
+    expect(w.copies.get(w.mine)!.ownerId).toBe(w.p.userId);
+    await vi.waitFor(() => expect(w.copies.get(w.mine)!.ownerId).toBe(UID));
+  });
+
+  it('keeps ids the job recorded while the Team service was answering', async () => {
+    const w = await world('slow');
+    const moving = w.move({ userId: w.p.userId, uid: UID });
+    await w.store.businessTeams.record({ organizationId: w.mine, source: 'MIRROR', mirroredMemberIds: [w.p.userId, 'invite:new'], at: NOW });
+    await moving;
+    await vi.waitFor(() => expect(w.copies.get(w.mine)!.ownerId).toBe(UID));
+    expect((await w.store.businessTeams.get(w.mine))!.mirroredMemberIds.sort()).toEqual([UID, 'invite:new', w.p.userId].sort());
   });
 
   it('leaves alone a team that owns itself, one owned by somebody else, and a business of another owner', async () => {

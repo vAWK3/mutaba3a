@@ -8,6 +8,12 @@ export type DoorProblem = 'taken' | 'barmajiyatDown' | 'unreachable' | 'rateLimi
 /** What the link route answered: the password is asked, the session is over, this account got linked meanwhile, or a problem to say. */
 export type DoorAnswer = 'password' | 'wrongPassword' | 'signedOut' | 'linkedMeanwhile' | DoorProblem;
 
+/** The Barmajiyat address behind a PASSWORD_NEEDED answer: the person says it is theirs before any password is typed. */
+export function barmajiyatAddressOf(error: unknown): string {
+  const email = error instanceof ApiError ? (error.details as { barmajiyatEmail?: unknown } | null)?.barmajiyatEmail : null;
+  return typeof email === 'string' ? email : '';
+}
+
 export function doorAnswerOf(error: unknown): DoorAnswer {
   if (!(error instanceof ApiError) || error.status === 0) return 'unreachable';
   const reason = (error.details as { reason?: string } | null)?.reason;

@@ -1,6 +1,6 @@
 import pino from 'pino';
 import type Stripe from 'stripe';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app.js';
 import { parseBillingCountries } from '../billing/checkout.js';
 import { entitlementsFor } from '../billing/coverage.js';
@@ -12,6 +12,9 @@ import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import type { BillingTierRecord } from '../repositories/ports.js';
 import { provisionUser } from './helpers/provision.js';
+
+// Business and Firm are closed (PLANS_ON_SALE); these cases keep the machinery between plans tested as if they were open.
+vi.mock('../billing/plans.js', async (original) => ({ ...(await original<object>()), PLANS_ON_SALE: ['solo', 'business', 'firm'] }));
 
 /**
  * MUT-734 (ADR-291): changing plan from Billing: up now with Stripe's proration, down at the period end through a

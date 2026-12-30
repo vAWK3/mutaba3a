@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { SESSION_ORGANIZATION_INDEPENDENT_ROUTES } from '../app.js';
 import { barmajiyatDoorOf, doorCovers, DOOR_OPEN_ENDPOINTS, type BarmajiyatDoor } from '../auth/barmajiyat-door.js';
 import { ADMIN, identityApp, json, PASSWORD, provisionPerson, read, refusal, SAME_ORIGIN, type IdentityApp, type Loose, type TestPerson } from './helpers/identity-app.js';
 import { connectDelegated, delegatedHarness, lawyer, malafatFirm } from './helpers/delegated.js';
@@ -24,6 +23,8 @@ async function phone(h: IdentityApp, p: TestPerson): Promise<Headers> {
 }
 const get = (h: IdentityApp, path: string, headers: Headers) => h.app.request(path, { headers });
 const linkHere = (h: IdentityApp, headers: Headers, idToken: string, extra: Record<string, unknown> = {}) => h.app.request('/v1/me/barmajiyat-link', json({ idToken, ...extra }, headers));
+/** The password, with the Barmajiyat address the person was shown and confirmed. */
+const withPassword = (password: string, barmajiyatEmail = elsewhere.email) => ({ password, barmajiyatEmail });
 const profilesOf = async (h: IdentityApp, headers: Headers) => ((await read(await get(h, '/v1/me', headers))).profiles as Loose[]).map((x) => x.id as string).sort();
 const mine = (p: TestPerson) => ({ email: p.email, emailVerified: true });
 const elsewhere = { email: 'someone@else.example', emailVerified: true };
@@ -90,20 +91,39 @@ describe('the portal', () => {
     expect((await h.app.request('/v1/sessions/current', { method: 'DELETE', headers: open })).status).toBe(204);
   });
 
-  it('every other person-level route is refused before it reads anything', async () => {
-    const { h } = setup();
-    const open = await portal(h, await provisionPerson(h));
-    const answers: Record<string, unknown> = {};
-    for (const endpoint of SESSION_ORGANIZATION_INDEPENDENT_ROUTES) {
-      if (DOOR_OPEN_ENDPOINTS.has(endpoint)) continue;
-      const [method, path] = endpoint.split(' ') as [string, string];
-      const url = path.replace(/:[A-Za-z]+(\{[^}]*\})?/g, '0b9a1c5e-5a55-4a3c-9d0e-6f1d2c3b4a5f');
-      const res = await h.app.request(url, method === 'GET' ? { headers: open } : { ...json({}, open), method });
-      const code = ((await res.json().catch(() => ({}))) as Loose).error?.code;
-      // 404: the feature's own switch is off here, which answers before anyone is asked who they are.
-      if (code !== 'BARMAJIYAT_LINK_REQUIRED' && res.status !== 404) answers[endpoint] = { status: res.status, code };
+  it('every other route a person can call, their profiles’ included, is refused before it reads anything, on the portal and the phone', async () => {
+    const { h } = setup({ iosFromBuild: 60, androidFromBuild: 60 });
+    const p = await provisionPerson(h);
+    const open = await portal(h, p);
+    const [profile] = await profilesOf(h, open);
+    const surfaces = { session: open, deviceSession: { ...(await phone(h, p)), 'x-app-platform': 'ios', 'x-app-build': '60' } };
+    const doc = await read(await h.app.request('/openapi.json'));
+    const passed: Record<string, unknown> = {};
+    let asked = 0;
+    let hidden = 0;
+    for (const [path, item] of Object.entries(doc.paths as Loose)) {
+      for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
+        const security = ((item as Loose)[method]?.security ?? []) as Loose[];
+        const endpoint = `${method.toUpperCase()} ${path}`;
+        if (DOOR_OPEN_ENDPOINTS.has(endpoint.replace(/\{([^}]+)\}/g, ':$1'))) continue;
+        for (const [scheme, headers] of Object.entries(surfaces)) {
+          if (!security.some((s) => scheme in s)) continue;
+          asked++;
+          const sent = { ...headers, 'content-type': 'application/json', 'idempotency-key': 'door-sweep-key', 'if-match': '1', 'x-mutaba3a-profile': profile! };
+          const call = (as: Headers) => h.app.request(path.replace(/\{[^}]+\}/g, '0b9a1c5e-5a55-4a3c-9d0e-6f1d2c3b4a5f'), { method: method.toUpperCase(), headers: as, ...(method === 'get' || method === 'delete' ? {} : { body: '{}' }) });
+          const res = await call(sent);
+          const code = ((await res.json().catch(() => ({}))) as Loose).error?.code;
+          if (code === 'BARMAJIYAT_LINK_REQUIRED') continue;
+          // A 404 is fine only where the feature's own switch is off here, which answers before anyone is asked who they are: a
+          // stranger gets it too. A 404 that only a signed-in person gets would mean the route was reached.
+          const { cookie: _c, authorization: _a, ...stranger } = sent as Headers;
+          if (res.status === 404 && (await call(stranger)).status === 404) hidden++;
+          else passed[`${scheme} ${endpoint}`] = { status: res.status, code };
+        }
+      }
     }
-    expect(answers).toEqual({});
+    expect(passed).toEqual({});
+    expect(asked - hidden).toBeGreaterThan(400);
   });
 });
 
@@ -151,10 +171,12 @@ describe('linking the account that is signed in', () => {
     const p = await provisionPerson(h);
     const open = await portal(h, p);
     const token = h.token('uid-1', elsewhere);
-    expect(await refusal(await linkHere(h, open, token), 403)).toEqual({ code: 'RECENT_SIGN_IN_REQUIRED', reason: 'PASSWORD_NEEDED' });
-    expect((await refusal(await linkHere(h, open, token, { password: 'not it at all' }), 403)).code).toBe('CURRENT_PASSWORD_WRONG');
+    const asked = await linkHere(h, open, token);
+    expect(asked.status).toBe(403);
+    expect((await read(asked)).error).toMatchObject({ code: 'RECENT_SIGN_IN_REQUIRED', details: { reason: 'PASSWORD_NEEDED', barmajiyatEmail: elsewhere.email } });
+    expect((await refusal(await linkHere(h, open, token, withPassword('not it at all')), 403)).code).toBe('CURRENT_PASSWORD_WRONG');
     expect(await h.linkOf(p.id)).toBeNull();
-    expect((await read(await linkHere(h, open, token, { password: PASSWORD }))).user.id).toBe(p.id);
+    expect((await read(await linkHere(h, open, token, withPassword(PASSWORD)))).user.id).toBe(p.id);
     expect(await h.linkOf(p.id)).toMatchObject({ uid: 'uid-1', proof: 'PASSWORD' });
     expect(await h.store.users.findByEmail(elsewhere.email)).toBeNull();
   });
@@ -162,7 +184,7 @@ describe('linking the account that is signed in', () => {
   it('C: signing in later through Barmajiyat lands in this account, never a new one', async () => {
     const { h } = setup();
     const p = await provisionPerson(h);
-    await linkHere(h, await portal(h, p), h.token('uid-1', elsewhere), { password: PASSWORD });
+    await linkHere(h, await portal(h, p), h.token('uid-1', elsewhere), withPassword(PASSWORD));
     const body = await read(await h.signIn(h.token('uid-1', elsewhere)));
     expect(body).toMatchObject({ state: 'signed_in', me: { user: { id: p.id } } });
   });
@@ -217,12 +239,41 @@ describe('attacks', () => {
     expect(h.authEvents().filter((e) => e.kind === 'identity.link_refused').at(-1)).toMatchObject({ outcome: 'password_needed' });
   });
 
+  it('a shared computer: a colleague’s Barmajiyat address nobody confirmed connects nothing, and the password isn’t even checked', async () => {
+    const { h } = setup();
+    const p = await provisionPerson(h);
+    const open = await portal(h, p);
+    const colleague = h.token('uid-colleague', { email: 'colleague@studio.example', emailVerified: true });
+    for (const extra of [{ password: PASSWORD }, withPassword(PASSWORD), { password: 'wrong' }]) {
+      const res = await linkHere(h, open, colleague, extra);
+      expect(res.status).toBe(403);
+      expect((await read(res)).error.details).toEqual({ reason: 'PASSWORD_NEEDED', barmajiyatEmail: 'colleague@studio.example' });
+    }
+    expect(await h.linkOf(p.id)).toBeNull();
+    expect((await linkHere(h, open, h.token('uid-1', elsewhere), withPassword(PASSWORD, ' Someone@Else.example '))).status).toBe(200);
+    expect(await h.linkOf(p.id)).toMatchObject({ uid: 'uid-1' });
+  });
+
+  it('one Barmajiyat account gets 10 tries an hour there, whoever asks; the next hour starts over', async () => {
+    const { h } = setup();
+    const p = await provisionPerson(h);
+    const open = await portal(h, p);
+    for (let i = 0; i < 10; i++) expect((await linkHere(h, open, h.token('uid-1', elsewhere))).status).toBe(403);
+    const refused = await linkHere(h, open, h.token('uid-1', elsewhere), withPassword(PASSWORD));
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(await h.linkOf(p.id)).toBeNull();
+    expect((await linkHere(h, open, h.token('uid-2', elsewhere))).status).toBe(403);
+    h.advance(61);
+    expect((await linkHere(h, open, h.token('uid-1', elsewhere), withPassword(PASSWORD))).status).toBe(200);
+  });
+
   it('guessing the password there locks the account as sign-in does', async () => {
     const { h } = setup();
     const p = await provisionPerson(h);
     const stolen = await portal(h, p);
-    for (let i = 0; i < 12; i++) await linkHere(h, stolen, h.token(`uid-t${i}`, elsewhere), { password: `guess number ${i}` });
-    expect((await linkHere(h, stolen, h.token('uid-last', elsewhere), { password: PASSWORD })).status).toBe(403);
+    for (let i = 0; i < 12; i++) await linkHere(h, stolen, h.token(`uid-t${i}`, elsewhere), withPassword(`guess number ${i}`));
+    expect((await linkHere(h, stolen, h.token('uid-last', elsewhere), withPassword(PASSWORD))).status).toBe(403);
     expect(await h.linkOf(p.id)).toBeNull();
   });
 
@@ -230,7 +281,7 @@ describe('attacks', () => {
     const { h } = setup();
     const p = await provisionPerson(h);
     const open = await portal(h, p);
-    for (const extra of [{}, { password: PASSWORD }]) {
+    for (const extra of [{}, withPassword(PASSWORD, p.email)]) {
       expect(await refusal(await linkHere(h, open, h.token('uid-1', { email: p.email, emailVerified: false }), extra), 422)).toEqual({ code: 'VALIDATION_FAILED', reason: 'EMAIL_NOT_VERIFIED' });
     }
     expect(await h.linkOf(p.id)).toBeNull();
@@ -248,7 +299,7 @@ describe('attacks', () => {
     const p = await provisionPerson(h);
     const open = await portal(h, p);
     expect(await refusal(await linkHere(h, open, h.token('uid-1', { ...mine(p), ageMinutes: 11 })), 422)).toMatchObject({ reason: 'TOKEN_STALE' });
-    expect(await refusal(await linkHere(h, open, h.token('uid-1', { ...elsewhere, ageMinutes: 31 }), { password: PASSWORD }), 422)).toMatchObject({ reason: 'TOKEN_STALE' });
+    expect(await refusal(await linkHere(h, open, h.token('uid-1', { ...elsewhere, ageMinutes: 31 }), withPassword(PASSWORD)), 422)).toMatchObject({ reason: 'TOKEN_STALE' });
     expect(await refusal(await linkHere(h, open, 'x'.repeat(40)), 422)).toMatchObject({ reason: 'TOKEN_INVALID' });
     expect((await get(h, '/v1/me', open)).status).toBe(200);
   });
@@ -267,7 +318,7 @@ describe('attacks', () => {
     const { h } = setup();
     const [a, b] = [await provisionPerson(h), await provisionPerson(h)];
     const [as, bs] = [await portal(h, a), await portal(h, b)];
-    const one = await Promise.all([linkHere(h, as, h.token('uid-1', elsewhere), { password: PASSWORD }), linkHere(h, bs, h.token('uid-1', elsewhere), { password: PASSWORD })]);
+    const one = await Promise.all([linkHere(h, as, h.token('uid-1', elsewhere), withPassword(PASSWORD)), linkHere(h, bs, h.token('uid-1', elsewhere), withPassword(PASSWORD))]);
     expect(one.map((r) => r.status).sort()).toEqual([200, 409]);
     const c = await provisionPerson(h);
     const cs = await portal(h, c);

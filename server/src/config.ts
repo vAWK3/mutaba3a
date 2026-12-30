@@ -1459,6 +1459,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!config.BARMAJIYAT_REQUIRED && (config.BARMAJIYAT_REQUIRED_IOS_FROM_BUILD !== undefined || config.BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD !== undefined)) {
     throw new ConfigError('Invalid configuration:\n  BARMAJIYAT_REQUIRED_IOS_FROM_BUILD and BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD: need BARMAJIYAT_REQUIRED, which they narrow');
   }
+  if ((config.BARMAJIYAT_REQUIRED_IOS_FROM_BUILD === undefined) !== (config.BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD === undefined)) {
+    throw new ConfigError('Invalid configuration:\n  BARMAJIYAT_REQUIRED_IOS_FROM_BUILD and BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD: set both or neither, or a phone that says it is the other platform is never asked');
+  }
   if (config.DEVICE_SIGNUP_CAPTCHA && !config.DEVICE_SIGNUP) {
     throw new ConfigError('Invalid configuration:\n  DEVICE_SIGNUP_CAPTCHA: needs DEVICE_SIGNUP, whose create ask it checks');
   }

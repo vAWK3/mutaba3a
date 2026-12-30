@@ -11,5 +11,11 @@ export function memoryBusinessTeams(rows: Map<string, BusinessTeamRecord>): Busi
     record: async ({ organizationId, source, mirroredMemberIds, at }) => {
       rows.set(organizationId, { organizationId, source, mirroredMemberIds: [...mirroredMemberIds], updatedAt: at });
     },
+    addMirrored: async ({ organizationId, memberIds, at }) => {
+      const row = rows.get(organizationId);
+      if (row?.source !== 'MIRROR') return false;
+      rows.set(organizationId, { ...row, mirroredMemberIds: [...new Set([...row.mirroredMemberIds, ...memberIds])].sort(), updatedAt: at });
+      return true;
+    },
   };
 }

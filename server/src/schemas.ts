@@ -973,6 +973,11 @@ export const BillingOverviewSchema = z
     currentPlan: z.enum(['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer']).nullable(),
     /** MUT-735 (ADR-281). Additive since 1.142.0-mut735. */
     usage: BillingUsageSchema,
+    /**
+     * MUT-2630: there while a plan is bought for one business on its bill page, never for the whole person: why
+     * POST /v1/billing/checkout-session is refused for this one. Absent: that Checkout sells. Additive since 1.661.0-mut2630.
+     */
+    planRefusal: z.enum(['CONNECT_BARMAJIYAT_FIRST', 'BUSINESS_FIRST', 'BILLED_PER_BUSINESS']).optional(),
     /** MUT-950: changes to the person's plan since they last saw one, oldest first (empty: nothing to show). Additive since 1.226.0-mut950. */
     planNotices: z.array(PlanNoticeSchema).optional(),
     /**
@@ -4454,6 +4459,8 @@ export const CONFLICT_REASONS = [
   'COVERED_BY_GRANT',
   // MUT-2630: this person's businesses are each paid for on their own bill page.
   'BILLED_PER_BUSINESS',
+  'CONNECT_BARMAJIYAT_FIRST',
+  'BUSINESS_FIRST',
   'NO_BILLING_ACCOUNT',
   'BILLING_ACCOUNT_NEEDS_HELP',
   // MUT-115: this credential is already registered (to anyone).

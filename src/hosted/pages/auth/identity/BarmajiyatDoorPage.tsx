@@ -7,6 +7,7 @@ import { ApiError, type Me } from '../../../api/client';
 import { CloseAccountDrawer } from '../../../components/CloseAccountDrawer';
 import { HostedYourDataDrawer } from '../../../components/HostedYourDataDrawer';
 import { MeProvider, meQuery } from '../../../session/me';
+import { safeNext } from '../../../session/safeNext';
 import { useSignOut } from '../../../session/useSignOut';
 import { AuthLayout } from '../AuthLayout';
 import { goToIdentityPage, identityPageAnswers } from './identityPage';
@@ -25,6 +26,8 @@ export function BarmajiyatDoorPage({ problem: arrived = null, next, onRetry }: {
   const navigate = useNavigate();
   const me = useQuery({ ...meQuery, retryOnMount: false }).data;
   const { signOut, signingOut } = useSignOut();
+  // Billing connects an account the same way while nothing is compulsory: that person can simply go back.
+  const optional = me !== undefined && !me.barmajiyatRequired;
   const [problem, setProblem] = useState<DoorProblem | null>(arrived);
   const [leaving, setLeaving] = useState(false);
   const [drawer, setDrawer] = useState<'data' | 'close' | null>(null);
@@ -67,10 +70,16 @@ export function BarmajiyatDoorPage({ problem: arrived = null, next, onRetry }: {
             <span>{t(action)}</span>
           </button>
         )}
-        <button type="button" className="btn btn-secondary btn-md hp-block" disabled={busy} onClick={() => void signOut()}>
-          {t('hosted.auth.signOut')}
-        </button>
-        {me && (
+        {optional ? (
+          <button type="button" className="btn btn-secondary btn-md hp-block" disabled={busy} onClick={() => void navigate({ to: safeNext(next), replace: true } as never)}>
+            {t('common.back')}
+          </button>
+        ) : (
+          <button type="button" className="btn btn-secondary btn-md hp-block" disabled={busy} onClick={() => void signOut()}>
+            {t('hosted.auth.signOut')}
+          </button>
+        )}
+        {me && !optional && (
           <div className="hp-door-links">
             <button type="button" className="hp-link-button press" onClick={() => setDrawer('data')}>{t('hosted.yourData.download')}</button>
             <button type="button" className="hp-link-button press" onClick={() => setDrawer('close')}>{t('hosted.closeAccount.menu')}</button>
@@ -85,8 +94,31 @@ export function BarmajiyatDoorPage({ problem: arrived = null, next, onRetry }: {
 function DoorDrawer({ me, drawer, onDrawer }: { me: Me; drawer: 'data' | 'close'; onDrawer: (next: 'data' | null) => void }) {
   return (
     <MeProvider me={me}>
-      {drawer === 'data' ? <HostedYourDataDrawer onClose={() => onDrawer(null)} /> : <CloseAccountDrawer onClose={() => onDrawer(null)} onDownload={() => onDrawer('data')} />}
+      {drawer === 'data' ? <HostedYourDataDrawer onClose={() => onDrawer(null)} /> : <CloseAccountDrawer atDoor onClose={() => onDrawer(null)} onDownload={() => onDrawer('data')} />}
     </MeProvider>
+  );
+}
+
+/**
+ * Before any password: whose Barmajiyat account came back. On a shared computer a colleague may still be signed in there, and
+ * the person's own password would connect the colleague's. The server takes the password only with this address.
+ */
+export function ConfirmBarmajiyatAddress({ address, onYes, onAnother }: { address: string; onYes: () => void; onAnother: () => Promise<void> }) {
+  const t = useT();
+  const [leaving, setLeaving] = useState(false);
+  return (
+    <AuthLayout>
+      <section className="hp-card hp-signin-card" data-state="barmajiyat-address">
+        <h1>{t('hosted.barmajiyat.door.yours')}</h1>
+        <p className="hp-door-address"><bdi dir="ltr">{address}</bdi></p>
+        <button type="button" className="btn btn-primary btn-md hp-block" disabled={leaving} onClick={onYes}>
+          {t('hosted.barmajiyat.door.yes')}
+        </button>
+        <button type="button" className="btn btn-secondary btn-md hp-block" disabled={leaving} aria-busy={leaving} onClick={() => { setLeaving(true); void onAnother().finally(() => setLeaving(false)); }}>
+          {t('hosted.barmajiyat.door.another')}
+        </button>
+      </section>
+    </AuthLayout>
   );
 }
 
@@ -94,9 +126,12 @@ function DoorDrawer({ me, drawer, onDrawer }: { me: Me; drawer: 'data' | 'close'
  * The Barmajiyat address isn't this account's: the account's own password proves the two belong together. An open session
  * alone never does, or one stolen session would become a lasting way in. `link` throws what this screen can say.
  */
-export function DoorPassword({ link }: { link: (password: string) => Promise<void> }) {
+export function DoorPassword({ link, next }: { link: (password: string) => Promise<void>; next?: string | undefined }) {
   const t = useT();
   const id = useId();
+  const navigate = useNavigate();
+  const me = useQuery({ ...meQuery, retryOnMount: false }).data;
+  const optional = me !== undefined && !me.barmajiyatRequired;
   const { signOut, signingOut } = useSignOut({ to: '/recover' });
   const [password, setPassword] = useState('');
   const [error, setError] = useState<'wrongPassword' | 'rateLimited' | null>(null);
@@ -138,6 +173,11 @@ export function DoorPassword({ link }: { link: (password: string) => Promise<voi
         <button type="button" className="btn btn-secondary btn-md hp-block" disabled={pending || signingOut} onClick={() => void signOut()}>
           {t('hosted.auth.forgot')}
         </button>
+        {optional && (
+          <button type="button" className="hp-link-button press" disabled={pending || signingOut} onClick={() => void navigate({ to: safeNext(next), replace: true } as never)}>
+            {t('common.back')}
+          </button>
+        )}
       </form>
     </AuthLayout>
   );

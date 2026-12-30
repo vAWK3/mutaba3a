@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../../i18n/HostedLanguageProvider';
 import { ME_KEY } from '../../../../session/me';
+import * as identityPage from '../identityPage';
 
 /** Basel's rule of 30 December 2026: no MTB3A without a Barmajiyat account. The screen, and the way back to the SAME account. */
 
@@ -33,6 +34,7 @@ function server(link: Handler, extra: Record<string, Handler> = {}) {
     ...extra,
   }));
 }
+const itIsMine = async (user: { click: (e: Element) => Promise<void> }) => user.click(await screen.findByRole('button', { name: 'Yes' }));
 const noNewAccount = () => expect(screen.queryByRole('button', { name: /start with mtb3a|no mtb3a account|not now/i })).toBeNull();
 
 beforeEach(() => {
@@ -127,6 +129,19 @@ describe('what the screen does', () => {
     await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
   });
 
+  it.each([
+    ['a business with other people', { profiles: [{ id: ORG_A, name: 'Studio Rana' }] }],
+    ['a billing account', { profiles: [], billingAccounts: [{ id: 'b', name: 'Studio Rana' }] }],
+  ])('closing held up by %s says the two ways on from here', async (_, details) => {
+    stubApi(routes({ 'POST /v1/me/closure': () => fail(409, 'ACCOUNT_CLOSE_BLOCKED', details) }));
+    const { user } = renderPortal('/');
+    await user.click(await screen.findByRole('button', { name: 'Close my account' }));
+    const closing = await screen.findByRole('dialog', { name: 'Close my account' });
+    await user.type(closing.querySelector('input[type=password]')!, 'secret');
+    await user.click(closing.querySelector('button[type=submit]')!);
+    expect((await within(closing).findByRole('alert')).textContent!.replace(/[\u2068\u2069]/g, '')).toBe('Before you close, hand over Studio Rana: continue with Barmajiyat, or write to info@mtb3a.com.');
+  });
+
   it('opens the records download and closing the account', async () => {
     stubApi(routes());
     const { user } = renderPortal('/');
@@ -150,10 +165,15 @@ describe('the way back links the open account', () => {
   it('another address: the account’s password, a wrong one said, then in', async () => {
     const api = server(({ body }) => {
       const { password } = body as { password?: string };
-      if (!password) return fail(403, 'RECENT_SIGN_IN_REQUIRED', { reason: 'PASSWORD_NEEDED' });
+      if (!password) return fail(403, 'RECENT_SIGN_IN_REQUIRED', { reason: 'PASSWORD_NEEDED', barmajiyatEmail: 'other@mail.ps' });
       return password === 'right' ? ok(linked()) : fail(403, 'CURRENT_PASSWORD_WRONG');
     });
     const { user, router } = renderPortal(withToken());
+    // Whose Barmajiyat account it is comes first: a colleague may still be signed in there.
+    expect(await screen.findByRole('heading', { name: 'Is this your Barmajiyat account?' })).toBeInTheDocument();
+    expect(screen.getByText('other@mail.ps')).toBeInTheDocument();
+    expect(screen.queryByLabelText('MTB3A password')).toBeNull();
+    await itIsMine(user);
     const field = await screen.findByLabelText('MTB3A password');
     noNewAccount();
     await user.type(field, 'wrong');
@@ -163,21 +183,33 @@ describe('the way back links the open account', () => {
     await user.click(screen.getByRole('button', { name: 'Link' }));
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/owed`));
     expect(api.count(SIGN_IN)).toBe(0);
+    expect(api.calls.filter((c) => c.url.pathname === '/v1/me/barmajiyat-link').at(-1)!.body).toEqual({ idToken: TOKEN, password: 'right', barmajiyatEmail: 'other@mail.ps' });
+  });
+
+  it('a colleague’s address on a shared computer: back to the Barmajiyat page, no password asked, nothing linked', async () => {
+    const go = vi.spyOn(identityPage, 'goToIdentityPage').mockImplementation(() => {});
+    const api = server(() => fail(403, 'RECENT_SIGN_IN_REQUIRED', { reason: 'PASSWORD_NEEDED', barmajiyatEmail: 'colleague@mail.ps' }));
+    const { user } = renderPortal(withToken());
+    await user.click(await screen.findByRole('button', { name: 'Use another Barmajiyat account' }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith({ mode: 'signin', locale: 'en', next: `/p/${ORG_A}/owed`, door: true }));
+    expect(api.count(LINK)).toBe(1);
   });
 
   it('no password they know: recovery is a button beside Link, also with recovery by mail off, where it says whom to write to', async () => {
-    server(() => fail(403, 'RECENT_SIGN_IN_REQUIRED', { reason: 'PASSWORD_NEEDED' }), doors({ recovery: false }));
-    renderPortal(withToken());
+    server(() => fail(403, 'RECENT_SIGN_IN_REQUIRED', { reason: 'PASSWORD_NEEDED', barmajiyatEmail: 'other@mail.ps' }), doors({ recovery: false }));
+    const { user } = renderPortal(withToken());
+    await itIsMine(user);
     expect(await screen.findByRole('button', { name: 'Forgot your password?' })).toHaveClass('btn');
   });
 
   it('a forgotten password signs out and opens recovery', async () => {
     let out = false;
-    const api = server(() => fail(403, 'RECENT_SIGN_IN_REQUIRED', { reason: 'PASSWORD_NEEDED' }), {
+    const api = server(() => fail(403, 'RECENT_SIGN_IN_REQUIRED', { reason: 'PASSWORD_NEEDED', barmajiyatEmail: 'other@mail.ps' }), {
       'GET /v1/me': () => (out ? fail(401, 'UNAUTHENTICATED') : ok(owing())),
       'DELETE /v1/sessions/current': () => { out = true; return new Response(null, { status: 204 }); },
     });
     const { user, router } = renderPortal(withToken());
+    await itIsMine(user);
     await user.click(await screen.findByRole('button', { name: 'Forgot your password?' }));
     await waitFor(() => expect(api.count('DELETE /v1/sessions/current')).toBe(1));
     await waitFor(() => expect(router.state.location.pathname).toBe('/recover'));
@@ -191,6 +223,17 @@ describe('the way back links the open account', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
     noNewAccount();
     expect(api.count(LINK)).toBe(1);
+  });
+
+  it.each([
+    ['another address', () => fail(403, 'RECENT_SIGN_IN_REQUIRED', { reason: 'PASSWORD_NEEDED', barmajiyatEmail: 'other@mail.ps' })],
+    ['somebody else’s account', () => fail(409, 'CONFLICT', { reason: 'IDENTITY_UID_TAKEN' })],
+  ])('connecting from billing while nothing is compulsory, %s: Back goes where they were', async (_, answer) => {
+    stubApi(routes({ 'GET /v1/me': () => ok(linked()), [LINK]: answer }));
+    const { user, router } = renderPortal(withToken());
+    if (_ === 'another address') await itIsMine(user);
+    await user.click(await screen.findByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/owed`));
   });
 
   it('linked in another tab meanwhile: straight in', async () => {
@@ -230,7 +273,9 @@ describe('the way back links the open account', () => {
 
   it('the session ended on the way, another address: links by address and password, never a second account', async () => {
     const api = stubApi(routes({ 'GET /v1/me': () => fail(401, 'UNAUTHENTICATED'), [LINK]: () => fail(401, 'UNAUTHENTICATED'), [SIGN_IN]: () => ok({ state: 'needs_link', email: 'other@mail.ps', emailVerified: true, accountExists: false }) }));
-    renderPortal(withToken());
+    const { user } = renderPortal(withToken());
+    expect(await screen.findByText('other@mail.ps')).toBeInTheDocument();
+    await itIsMine(user);
     expect(await screen.findByLabelText('MTB3A email')).toHaveValue('');
     noNewAccount();
     expect(api.count('POST /v1/auth/identity/signup')).toBe(0);

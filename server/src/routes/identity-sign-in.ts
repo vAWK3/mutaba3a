@@ -117,6 +117,7 @@ const OwnLinkRequestSchema = z
   .object({
     idToken: IdTokenSchema,
     password: z.string().min(1).max(1024).optional().openapi({ description: 'This MTB3A account’s password. Needed unless Barmajiyat verified the same address this account verified; 403 RECENT_SIGN_IN_REQUIRED asks for it.' }),
+    barmajiyatEmail: z.string().min(3).max(320).optional().openapi({ description: 'Sent with `password`: the Barmajiyat address the person was shown and said is theirs (`details.barmajiyatEmail` of the 403). On a shared computer somebody else may still be signed in at Barmajiyat, so a password for an address nobody confirmed, or another one than the token’s, connects nothing and is not checked.' }),
   })
   .strict()
   .openapi('BarmajiyatLinkRequest');
@@ -299,13 +300,13 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
       path: '/v1/me/barmajiyat-link',
       tags: ['Sign in with Barmajiyat'],
       summary: 'Connect the account you are signed in to with your Barmajiyat account',
-      description: 'Connects THIS account whatever address the Barmajiyat account has, and makes no account. An open session alone is never enough, however recent: a connection is a lasting way in, so whoever holds a stolen session could keep the account. The proof is either the mailbox (Barmajiyat verified the same address this account verified, signed in at most 10 minutes ago) or this account’s password, which counts toward the sign-in lockout. The same connection again answers 200 and changes nothing. Operators are connected by the operator script. Additive since 1.662.0-bar55.',
+      description: 'Connects THIS account whatever address the Barmajiyat account has, and makes no account. An open session alone is never enough, however recent: a connection is a lasting way in, so whoever holds a stolen session could keep the account. The proof is either the mailbox (Barmajiyat verified the same address this account verified, signed in at most 10 minutes ago) or this account’s password, which counts toward the sign-in lockout and is taken only together with the Barmajiyat address the person confirmed (`barmajiyatEmail`). The same connection again answers 200 and changes nothing. Operators are connected by the operator script. Additive since 1.662.0-bar55.',
       security: [{ session: [] }, { deviceSession: [] }],
       request: { body: { required: true, content: { 'application/json': { schema: OwnLinkRequestSchema } } } },
       responses: {
         200: { description: 'Connected: the person, as GET /v1/me', content: { 'application/json': { schema: MeSchema } } },
         401: errorResponse('No valid session'),
-        403: errorResponse('RECENT_SIGN_IN_REQUIRED (send `password`), CURRENT_PASSWORD_WRONG, PRINCIPAL_NOT_ACCEPTED (also an operator), CROSS_SITE_REQUEST or ACCOUNT_CLOSING'),
+        403: errorResponse('RECENT_SIGN_IN_REQUIRED (show details.barmajiyatEmail, then send it back as `barmajiyatEmail` with `password`), CURRENT_PASSWORD_WRONG, PRINCIPAL_NOT_ACCEPTED (also an operator), CROSS_SITE_REQUEST or ACCOUNT_CLOSING'),
         404: errorResponse('NOT_FOUND: Sign in with Barmajiyat is off on this server'),
         409: errorResponse('CONFLICT reason IDENTITY_UID_TAKEN (this Barmajiyat account is another MTB3A account’s), ACCOUNT_ALREADY_LINKED (this account has another Barmajiyat account) or CREDENTIAL_CHANGED (the password or the session changed meanwhile)'),
         422: errorResponse('VALIDATION_FAILED reason TOKEN_INVALID, TOKEN_STALE (sign in to Barmajiyat again) or EMAIL_NOT_VERIFIED'),
@@ -343,11 +344,13 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
         const sameMailboxBoth = user.emailVerifiedAt !== null && verifiedEmail === user.email;
         let proof: PendingIdentityLink['proof'];
         let passwordHash = user.passwordHash;
-        if (body.password !== undefined) {
+        // The password proves whose MTB3A account this is, not whose Barmajiyat account: a colleague may still be signed in there.
+        const confirmed = body.barmajiyatEmail !== undefined && normalizeEmail(body.barmajiyatEmail) === verifiedEmail;
+        if (body.password !== undefined && confirmed) {
           passwordHash = await verifyCurrentPassword(signInDeps, user, body.password, now, c.get('requestId'));
           proof = 'PASSWORD';
         } else if (!sameMailboxBoth) {
-          throw new ApiError('RECENT_SIGN_IN_REQUIRED', 'Enter this account’s password to connect it', { reason: 'PASSWORD_NEEDED' });
+          throw new ApiError('RECENT_SIGN_IN_REQUIRED', 'Confirm the Barmajiyat address, then enter this account’s password to connect it', { reason: 'PASSWORD_NEEDED', barmajiyatEmail: verifiedEmail });
         } else if (!isSignInWithin(claims, now, FRESH_SIGN_IN_MS)) {
           throw aboutTheBody(tokenStale());
         } else proof = 'EMAIL';

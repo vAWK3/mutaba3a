@@ -6,6 +6,7 @@ import { api, ApiError } from '../api/client';
 import { closeAccountImpactOf } from '../data/closeAccount';
 import { ME_KEY, useMe } from '../session/me';
 import { ErrorIcon } from '../../components/icons/generated';
+import { SUPPORT_EMAIL } from '../terms';
 import { Drawer } from './Drawer';
 
 /**
@@ -18,7 +19,7 @@ import { Drawer } from './Drawer';
 const FORM_ID = 'hosted-close-account-form';
 type Banner = { kind: 'wrongPassword' | 'stripeDown' | 'billingMissing' | 'unreachable' } | { kind: 'blocked'; profiles: string[] } | { kind: 'blockedPayer'; accounts: string[] };
 
-export function CloseAccountDrawer({ onClose, onDownload }: { onClose: () => void; onDownload: () => void }) {
+export function CloseAccountDrawer({ onClose, onDownload, atDoor = false }: { onClose: () => void; onDownload: () => void; /** Opened from the compulsory Barmajiyat screen: what blocks closing can't be settled from there. */ atDoor?: boolean }) {
   const t = useT();
   const { language } = useLanguage();
   const me = useMe();
@@ -91,7 +92,9 @@ export function CloseAccountDrawer({ onClose, onDownload }: { onClose: () => voi
           <div className="hp-banner hp-banner-error" role="alert" id={bannerId}>
             <ErrorIcon className="hp-banner-icon" />
             <span>
-              {banner.kind === 'blocked'
+              {atDoor && (banner.kind === 'blocked' || banner.kind === 'blockedPayer')
+                ? t('hosted.closeAccount.blockedAtDoor', { names: list(banner.kind === 'blocked' ? banner.profiles : banner.accounts), email: isolate(SUPPORT_EMAIL) })
+                : banner.kind === 'blocked'
                 ? t('hosted.closeAccount.blocked', { profiles: list(banner.profiles) })
                 : banner.kind === 'blockedPayer'
                   ? t('hosted.closeAccount.blockedPayer', { accounts: list(banner.accounts) })

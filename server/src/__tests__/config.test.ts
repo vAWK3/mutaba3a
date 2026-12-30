@@ -1259,6 +1259,9 @@ describe('loadConfig — BARMAJIYAT_REQUIRED', () => {
     expect(() => loadConfig({ ...base, BARMAJIYAT_REQUIRED: 'true' })).toThrow('IDENTITY_PROJECT_ID');
     expect(() => loadConfig({ ...base, ...identity, BARMAJIYAT_REQUIRED_IOS_FROM_BUILD: '60' })).toThrow('BARMAJIYAT_REQUIRED');
   });
+  it.each(['IOS', 'ANDROID'])('refuses to start with only the %s build: a phone could name the other platform', (platform) => {
+    expect(() => loadConfig({ ...base, ...identity, BARMAJIYAT_REQUIRED: 'true', [`BARMAJIYAT_REQUIRED_${platform}_FROM_BUILD`]: '60' })).toThrow('set both or neither');
+  });
 });
 
 describe('loadConfig — CLIENT_ANSWERS_OFFICES (MUT-1851)', () => {

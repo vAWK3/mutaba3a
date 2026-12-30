@@ -2273,6 +2273,11 @@ resource "google_cloud_run_v2_service" "api" {
     }
 
     precondition {
+      condition     = (var.barmajiyat_required_ios_from_build == null) == (var.barmajiyat_required_android_from_build == null)
+      error_message = "Set both barmajiyat_required_ios_from_build and barmajiyat_required_android_from_build or neither, or a phone that names the other platform is never asked."
+    }
+
+    precondition {
       condition     = !var.team_confirm || (var.identity_project_id != "" && var.identity_return_url != "")
       error_message = "team_confirm needs identity_project_id and identity_return_url (BAR-85)."
     }

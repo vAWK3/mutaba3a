@@ -945,6 +945,8 @@ export interface BusinessTeamRepository {
   /** The businesses whose team the Team service owns: the only ones the access path asks it about. */
   listTeamSourced(): Promise<string[]>;
   record(input: { organizationId: string; source: 'MIRROR' | 'TEAM'; mirroredMemberIds: readonly string[]; at: Date }): Promise<void>;
+  /** Adds rows to what a MIRROR record already names, in one statement, so ids another writer recorded meanwhile stay. False: no MIRROR record. */
+  addMirrored(input: { organizationId: string; memberIds: readonly string[]; at: Date }): Promise<boolean>;
 }
 
 export type LinkIdentityOutcome = { linked: true; identity: BarmajiyatIdentityRecord; created: boolean } | { linked: false; reason: 'UID_TAKEN' | 'USER_LINKED' };

@@ -168,7 +168,9 @@ export type CheckoutRefusal =
   | 'ADDRESS_INVALID'
   | 'TRIAL_NOT_OFFERED'
   | 'PLAN_CHECKOUT_OFF'
-  | 'BILLED_PER_BUSINESS';
+  | 'BILLED_PER_BUSINESS'
+  | 'CONNECT_BARMAJIYAT_FIRST'
+  | 'BUSINESS_FIRST';
 
 export interface CheckoutInput {
   userId: string;

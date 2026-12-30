@@ -77,6 +77,19 @@ run "builds_refused_while_off" {
   command = plan
 
   variables {
+    identity_project_id                    = "test-identity"
+    barmajiyat_required_ios_from_build     = 60
+    barmajiyat_required_android_from_build = 61
+  }
+
+  expect_failures = [google_cloud_run_v2_service.api]
+}
+
+run "one_build_alone_refused" {
+  command = plan
+
+  variables {
+    barmajiyat_required                = true
     identity_project_id                = "test-identity"
     barmajiyat_required_ios_from_build = 60
   }

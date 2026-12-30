@@ -56,8 +56,11 @@ test('Another address at Barmajiyat connects with the MTB3A password, never a ne
     await signIn(page, w.person.email);
     await expect(step1(page)).toBeVisible();
   });
-  await step('Press Continue with Barmajiyat and sign in there with another address: the MTB3A password is asked', async () => {
+  await step('Press Continue with Barmajiyat and sign in there with another address: whether it is theirs, then the MTB3A password', async () => {
     await page.getByRole('button', { name: 'Continue with Barmajiyat' }).click();
+    await expect(page.getByRole('heading', { name: 'Is this your Barmajiyat account?' })).toBeVisible();
+    await expect(page.getByText(other)).toBeVisible();
+    await page.getByRole('button', { name: 'Yes', exact: true }).click();
     await expect(page.getByLabel('MTB3A password')).toBeVisible();
     await noNewAccount(page);
   });
@@ -92,6 +95,7 @@ test('Another person’s Barmajiyat account is refused in one sentence, and an o
   await step('Press Try again and come back with a Barmajiyat account another person uses: refused in one sentence', async () => {
     await page.unroute(IDENTITY_PAGE, down);
     await page.getByRole('button', { name: 'Try again' }).click();
+    await page.getByRole('button', { name: 'Yes', exact: true }).click();
     await page.getByLabel('MTB3A password').fill(PASSWORD);
     await page.getByRole('button', { name: 'Link' }).click();
     await expect(page.getByRole('alert')).toHaveText('This Barmajiyat account is linked to another MTB3A account.');

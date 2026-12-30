@@ -31,8 +31,10 @@ features:
     steps:
       - Sign in with the MTB3A email and password
       - Press Continue with Barmajiyat and sign in there with another address
+      - Say the Barmajiyat address shown is theirs
       - Type a wrong password, then the right one
     expect:
+      - The Barmajiyat address is shown, with Use another Barmajiyat account, before any password
       - Nothing on the way offers to start with MTB3A
       - The wrong password connects nothing
       - The same account opens, and no account was made

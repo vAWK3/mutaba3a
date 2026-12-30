@@ -1377,7 +1377,7 @@ variable "barmajiyat_required" {
 }
 
 variable "barmajiyat_required_ios_from_build" {
-  description = "Sets BARMAJIYAT_REQUIRED_IOS_FROM_BUILD: the first iPhone build that has the Barmajiyat screen; older builds keep working without it. Needs barmajiyat_required. null (default) = no iPhone is asked."
+  description = "Sets BARMAJIYAT_REQUIRED_IOS_FROM_BUILD: the first iPhone build that has the Barmajiyat screen; older builds keep working without it. Needs barmajiyat_required. Set with barmajiyat_required_android_from_build or not at all. null (default) = no phone is asked."
   type        = number
   default     = null
 
@@ -1388,7 +1388,7 @@ variable "barmajiyat_required_ios_from_build" {
 }
 
 variable "barmajiyat_required_android_from_build" {
-  description = "Sets BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD: the first Android build that has the Barmajiyat screen; older builds keep working without it. Needs barmajiyat_required. null (default) = no Android phone is asked."
+  description = "Sets BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD: the first Android build that has the Barmajiyat screen; older builds keep working without it. Needs barmajiyat_required. Set with barmajiyat_required_ios_from_build or not at all. null (default) = no phone is asked."
   type        = number
   default     = null
 
