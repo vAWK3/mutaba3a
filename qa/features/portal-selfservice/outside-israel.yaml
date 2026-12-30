@@ -51,6 +51,21 @@ features:
       - Issue the tax invoice
     expect:
       - A tax invoice at 18% VAT, with no rate field
+  - id: israel-not-confirmed
+    title: An Israeli business that never confirmed its billing details still issues a tax invoice, a receipt and a credit note
+    tier: core
+    paths:
+      - server/src/routes/issuing.ts
+      - src/hosted/components/BillingAddressNotice.tsx
+    steps:
+      - Open Home of an Israeli business that issues and has no billing details
+      - Issue a tax invoice
+      - Record a payment on it
+      - Issue a credit note from it
+      - Open Home again
+    expect:
+      - Home asks to confirm the billing details, before and after
+      - The tax invoice is at 18% VAT, the payment gets a receipt, and the credit note is issued
   - id: confirm-prompt
     title: A business that never confirmed its billing address is asked on Home until its owner does
     tier: core
@@ -59,5 +74,5 @@ features:
       - Choose Confirm, then a country and the address
       - Open Home again
     expect:
-      - Home asks to confirm by 1 February 2027 and no country is chosen beforehand
+      - Home asks to confirm by 1 March 2027 and no country is chosen beforehand
       - The prompt is gone after confirming
