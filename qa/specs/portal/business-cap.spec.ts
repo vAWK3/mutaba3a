@@ -5,7 +5,7 @@ import { FakeApi, apiError } from '../../support/portalApi';
 import { openProfileSheet, youRow } from '../../support/you';
 
 /**
- * BAR-76 (layout A): the plan's business count on the New profile row before the tap, inert with Change plan at the
+ * BAR-76 (layout A): the plan's business count on the New profile row before the tap, inert at the
  * count, the server's refusal in the drawer's banner, and a change down below the count refused in Billing. The
  * FakeApi's `paid.businessCaps` is the server's PAID_BUSINESS_CAPS.
  */
@@ -44,7 +44,7 @@ test('On Business, the New profile row reads 1 of 3, then 2 of 3 businesses, and
   });
 });
 
-test('At 3 of 3 businesses, New profile is inert and Change plan beside it opens Billing’s Change plan on Firm', { tag: '@portal.business-cap.row-at-cap' }, async ({ page, step }) => {
+test('At 3 of 3 businesses, New profile is inert, shows the count and offers no Change plan', { tag: '@portal.business-cap.row-at-cap' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(PRINT, 'Nour Print'), office(SHOP, 'Nour Shop'), personal], paid: { plan: 'business', businessCaps: true } });
 
   await step('As a Business subscriber with three businesses, open the profile sheet', async () => {
@@ -53,7 +53,7 @@ test('At 3 of 3 businesses, New profile is inert and Change plan beside it opens
     const row = youRow(page, 'Add a business');
     await expect(row).toContainText('3 of 3 businesses');
     await expect(row).toHaveAttribute('aria-disabled', 'true');
-    await expect(sheet(page).getByTestId('new-profile-change-plan')).toHaveText('Change plan');
+    await expect(sheet(page).getByTestId('new-profile-change-plan')).toHaveCount(0);
     await expectNoHorizontalOverflow(page, 'Profile sheet at the business count');
   });
 
@@ -62,12 +62,6 @@ test('At 3 of 3 businesses, New profile is inert and Change plan beside it opens
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog', { name: 'New profile' })).toHaveCount(0);
     await expect(page).not.toHaveURL(/newProfile/);
-  });
-
-  await step('Choose Change plan', async () => {
-    await sheet(page).getByTestId('new-profile-change-plan').click();
-    const pane = page.getByRole('dialog', { name: 'Change plan' });
-    await expect(pane.getByRole('radio', { name: /^Firm/ })).toBeChecked();
   });
 });
 

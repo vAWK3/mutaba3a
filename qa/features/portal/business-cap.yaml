@@ -27,7 +27,7 @@ features:
       - The new business is created and opens
       - The row reads "2 of 3 businesses" and New profile opens its drawer
   - id: row-at-cap
-    title: At 3 of 3 businesses, New profile is inert and Change plan beside it opens Billing's Change plan on Firm
+    title: At 3 of 3 businesses, New profile is inert, shows the count and offers no Change plan
     tier: secondary
     tickets: [BAR-76]
     paths:
@@ -35,11 +35,9 @@ features:
     steps:
       - As a Business subscriber with three businesses, open the profile sheet
       - Choose New profile
-      - Choose Change plan
     expect:
-      - The row reads "3 of 3 businesses", is marked unavailable, and Change plan sits beside it
+      - The row reads "3 of 3 businesses", is marked unavailable, and no Change plan sits beside it
       - Nothing opens
-      - Billing's Change plan opens with Firm chosen
   - id: refused
     title: A create the server refuses at the plan's count shows the plan's limit in the drawer's banner
     tier: secondary
