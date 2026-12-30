@@ -95,6 +95,7 @@ Back, also when Barmajiyat is down for long: set `barmajiyat_required = false` (
 - [ ] The payment QA flows pass on the commit that serves.
 - [ ] The price rows' dates are moved to the day after (the MUT-2740 items), the Stripe catalog run is done and shows nothing to do, and the billing service 0.15.0 is live. It is live before `payments_open` goes on, and the price rows' dates are checked again that same day.
 - [ ] `suite_payments` has no `pending` and no `held` row. A payment left `pending` when payments closed is finished by the first run after opening.
+- [ ] Who has a trial, pilot or grant that ends soon: `psql "$URL" -X -f server/scripts/period-ends.sql` (read-only, counts only). Also run it once in mid-January 2027 if payments are still closed.
 - [ ] Show Basel the bills that were due while payments were closed: the collection job takes them on its next run.
 - [ ] Set `payments_open = true` in `production.tfvars` and apply.
 - [ ] Check: `curl -s https://app.mtb3a.com/v1/plans` has prices, and one real purchase goes through.
