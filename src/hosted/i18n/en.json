@@ -3632,7 +3632,7 @@
         "action": "Switch to yearly",
         "title": "Switch to yearly",
         "body": "You'll pay {yearly} a year, renewing on {date}.",
-        "dueToday": "You pay {due} today, including VAT where it applies",
+        "dueToday": "You pay {due} today",
         "confirm": "Pay {due} and switch",
         "notNow": "Not now",
         "done": "You're on the yearly plan. It renews on {date} at {yearly}.",
