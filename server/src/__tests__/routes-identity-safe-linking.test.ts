@@ -362,12 +362,9 @@ describe('AC11: 10 tries an hour per Barmajiyat account (T5)', () => {
     const web = (idToken: string, extra: object) => h.post('/v1/auth/identity/link', { idToken, email: p.email, password: 'not-the-password-123', ...extra });
     const verified = h.token('uid-v', { email: 'mine@studio.example', emailVerified: true });
     const unverified = h.token('uid-u', { email: 'maybe@studio.example', emailVerified: false });
-    for (const extra of [{}, { client: 'web' }]) {
-      const res = await web(verified, extra);
-      expect(res.status).toBe(403);
-      expect((await read(res)).error.details).toEqual({ reason: 'PASSWORD_NEEDED', barmajiyatEmail: 'mine@studio.example' });
-    }
-    for (const [token, extra] of [[unverified, {}], [unverified, { barmajiyatEmail: 'maybe@studio.example' }], [h.token('uid-n'), {}]] as const) {
+    // A tab from before this release sends no address: "start again", which its page says as it is, never "wrong password".
+    for (const [token, extra] of [[verified, {}], [verified, { client: 'web' }], [unverified, {}]] as const) expect(await refusal(await web(token, extra), 401)).toEqual({ code: 'UNAUTHENTICATED', reason: 'TOKEN_STALE' });
+    for (const [token, extra] of [[unverified, { barmajiyatEmail: 'maybe@studio.example' }], [h.token('uid-n'), { barmajiyatEmail: 'maybe@studio.example' }]] as const) {
       const res = await web(token, extra);
       expect(res.status).toBe(401);
       const refused = (await read(res)).error;

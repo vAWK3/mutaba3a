@@ -41,7 +41,7 @@ Back: set it to `false` and apply.
 `barmajiyat_required` (Terraform, `BARMAJIYAT_REQUIRED`) is off. Turning it on, in order:
 
 - [ ] Link every operator (they can't link themselves; an unlinked one keeps the console only). The ones still missing (read-only): `SELECT u.id FROM users u LEFT JOIN barmajiyat_identities b ON b."userId" = u.id WHERE u."operatorAt" IS NOT NULL AND b."userId" IS NULL;` Per person: `npm --prefix server run transfer -- export-plan --out <folder>`, `link --out <folder> --only <userId>` (dry run), then `--apply` (docs/operations/account-transfer-mtb3a.md).
-- [ ] Release the API and the portal with the setting off (no migration). Check: `/v1/me` has no `barmajiyatRequired`, and signing in works as before. What does change with it off is in ADR-810, decision 9 (the team's owner moves at a new link; one more origin in the portal's Content-Security-Policy).
+- [ ] Release the API and the portal with the setting off (no migration). Check: `/v1/me` has no `barmajiyatRequired`, and signing in works as before. What does change with it off is in ADR-810, decision 9 (the team's owner moves at a new link; one more origin in the portal's Content-Security-Policy; the sign-in link asks whose Barmajiyat address it is). A portal tab left open during the deploy that links with a password is told to start again; its password isn't checked or counted.
 - [ ] Check that MTB3A's recovery mail arrives, with a test account at `/recover`: somebody whose Barmajiyat address differs and who forgot the MTB3A password has no other way in.
 - [ ] Check that Barmajiyat's mailed-code service answers: make a test account on `id.brmajiyat.com` and see its code arrive. A new account confirms its address with that code; without it nobody new gets through.
 - [ ] Count the operators still missing once more with the query above: it must return none.
@@ -1440,6 +1440,7 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
      - `held`: stop. It doesn't clear by itself (MUT-2748).
      - Why: Makhzan's prices change on 2027-01-01 and api 0.44.7 doesn't have the new ones. A Makhzan purchase it writes from that day and leaves unfinished is charged the old price, and this server then holds it: the money is taken and the plan isn't turned on. In shekels before VAT, old (first year, then after) → new: Basic 39.20, then 49 a month → 39; 470, then 490 a year → 429. Plus 76, then 95 → 79; 912, then 950 → 869. Pro 151.20, then 189 → 149; 1,814, then 1,890 → 1,639.
   6. The server with the portal (`make release server` deploys both). `billing_tax_jurisdictions` stays empty.
+     - From then on, until MUT-2751: an accountant can't take a card for a customer who hasn't claimed their account. Anyone not connected to Barmajiyat connects first, then buys Pro.
   7. Barmajiyat's billing service, the same day (barmajiyat-platform).
   8. Then Makhzan. This server doesn't need the new Makhzan while `CLIENT_ANSWERS` is off (step 1).
   9. After the server, look for `billing_engine_payment_held` in Sentry, and again the next day: a purchase can still start while the server is being replaced. No command settles one yet (MUT-2748): "A held payment" in that file.
