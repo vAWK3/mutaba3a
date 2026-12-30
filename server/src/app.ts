@@ -1595,9 +1595,10 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
     const offVerifier: IdentityVerifier = { verify: async () => { throw new ApiError('NOT_FOUND', 'Not found'); } };
     app.route('/', identitySignInRoutes({
       store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, twoFactor, verifier: deps.identityVerifier ?? offVerifier, emailCode: deps.emailCode ?? null, partnerProgram,
-      // The door's link runs inside a session, whose store guard refuses the alert's own writes: these go beneath it.
+      // The door's link runs inside a session: its alerts use the store beneath it.
       ownLinkAlerts: securityAlertsOn(deps.store),
       linkLimiter: limiterFor('identityLink', IDENTITY_LINK_TRIES_PER_HOUR, 3_600_000),
+      logger: deps.logger,
       signup: accountStart,
     }));
   }

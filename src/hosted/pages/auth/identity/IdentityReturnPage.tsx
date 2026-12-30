@@ -160,10 +160,10 @@ export function IdentityReturnPage() {
     }
   }
 
-  /** At the door only: back to the Barmajiyat page to choose who comes back. */
+  /** Back to the Barmajiyat page to choose who comes back. */
   async function anotherBarmajiyat() {
-    if (await identityPageAnswers()) goToIdentityPage({ mode: 'signin', locale: language, next, door: true });
-    else setStep({ kind: 'door', problem: 'barmajiyatDown' });
+    if (await identityPageAnswers()) goToIdentityPage({ mode: 'signin', locale: language, next, ...(door ? { door: true } : {}) });
+    else setStep(door ? { kind: 'door', problem: 'barmajiyatDown' } : { kind: 'failed', failure: 'unreachable' });
   }
 
   useEffect(() => {
@@ -243,13 +243,13 @@ export function IdentityReturnPage() {
       />
     );
   }
-  // The session ended on the way: the same question before the password.
-  if (door && step.facts.email && !step.facts.exists && !step.confirmed) return <ConfirmBarmajiyatAddress address={step.facts.email} onYes={() => setStep({ ...step, confirmed: true })} onAnother={anotherBarmajiyat} />;
+  // Whose Barmajiyat account it is comes before the password here too.
+  if (step.facts.email && !step.facts.exists && !step.confirmed) return <ConfirmBarmajiyatAddress address={step.facts.email} onYes={() => setStep({ ...step, confirmed: true })} onAnother={anotherBarmajiyat} />;
   return (
     <PasswordLink
       facts={step.facts}
       initialEmail={step.email}
-      link={(email, password) => settle(api.identityLink({ idToken: token, email, password }), token, (e) => { throw e; })}
+      link={(email, password) => settle(api.identityLink({ idToken: token, email, password, ...(step.facts.email ? { barmajiyatEmail: step.facts.email } : {}) }), token, (e) => { throw e; })}
       onNoAccount={!door && signupOpen && step.facts.verified && !step.facts.exists ? () => setStep({ kind: 'choose', token, facts: step.facts }) : undefined}
       onFailed={fail}
     />

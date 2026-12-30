@@ -16,6 +16,7 @@ import { ApiError } from '../errors.js';
 import { EmailCodeUnavailable, type EmailCodeClient } from '../identity/email-code-client.js';
 import { assertNewAccount, checkedClaims, startAccount, tokenStale, unusableAccount, verifiedEmailOf, type AccountStartSettings } from '../identity/start-account.js';
 import { FRESH_SIGN_IN_MS, isSignInWithin, LINK_SIGN_IN_MS, type IdentityClaims, type IdentityVerifier } from '../identity/token.js';
+import type { Logger } from '../logger.js';
 import type { SecurityAlerts } from '../security/attack-alerts.js';
 import type { PartnerProgramConfig } from '../partners/program.js';
 import { announcePendingSignup } from '../email/under-review.js';
@@ -72,10 +73,16 @@ export interface IdentitySignInRouteOptions {
   partnerProgram?: PartnerProgramConfig;
   /** MUT-1753: `IDENTITY_LINK_TRIES_PER_HOUR`, keyed by a digest of the Barmajiyat id. */
   linkLimiter: RateLimiter;
+  logger: Logger;
   signup: AccountStartSettings;
   /** Tells the person about a link made from their open session (on the store beneath the session's guard). */
   ownLinkAlerts: Pick<SecurityAlerts, 'identityLinked'>;
 }
+
+/** The password proves whose MTB3A account it is, not whose Barmajiyat account came back: the person says that address is theirs. */
+const isConfirmed = (said: string | undefined, address: string | null): boolean => said !== undefined && address !== null && normalizeEmail(said) === normalizeEmail(address);
+const confirmAddress = (address: string | null): ApiError =>
+  new ApiError('RECENT_SIGN_IN_REQUIRED', 'Confirm the Barmajiyat address, then enter this account’s password to connect it', { reason: 'PASSWORD_NEEDED', ...(address ? { barmajiyatEmail: address } : {}) });
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const ClientSchema = z.enum(['web', 'app']).default('web');
@@ -96,6 +103,7 @@ const LinkRequestSchema = z
     email: z.string().min(3).max(320).openapi({ description: 'The email of the MTB3A account being connected' }),
     code: z.string().regex(/^\d{6}$/).optional().openapi({ description: 'The six-digit code mailed by POST /v1/auth/identity/link/code: the mailbox proof (needs the same verified address on both sides).' }),
     password: z.string().max(1024).optional().openapi({ description: 'That account’s password. Omit to prove it by the mailbox instead: Identity must have verified the same address and MTB3A must have verified it too.' }),
+    barmajiyatEmail: z.string().min(3).max(320).optional().openapi({ description: 'Sent with `password`: the Barmajiyat address (`email` of needs_link) the person was shown and said is theirs. Another one than the token’s connects nothing, and the password is not checked. Absent is still accepted, for phones that don’t send it yet. Additive since 1.662.0-bar55.' }),
   })
   .openapi('IdentityLinkRequest');
 const CodeRequestSchema = z
@@ -251,7 +259,7 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
       responses: {
         200: { description: 'Linked and signed in', content: { 'application/json': { schema: StateSchema } } },
         401: errorResponse('UNAUTHENTICATED reason TOKEN_INVALID or TOKEN_STALE (the Barmajiyat sign-in is over 30 minutes old), or INVALID_CREDENTIALS: the proof failed, or this account cannot be connected here'),
-        403: errorResponse('TWO_FACTOR_REQUIRED: nothing is connected until the second step passes; finishing it may answer the 409 below. ACCOUNT_UNDER_REVIEW'),
+        403: errorResponse('RECENT_SIGN_IN_REQUIRED reason PASSWORD_NEEDED: `barmajiyatEmail` is not the token’s address (details.barmajiyatEmail). TWO_FACTOR_REQUIRED: nothing is connected until the second step passes; finishing it may answer the 409 below. ACCOUNT_UNDER_REVIEW'),
         409: errorResponse('CONFLICT reason IDENTITY_UID_TAKEN (this Barmajiyat account is another MTB3A account’s) or ACCOUNT_ALREADY_LINKED (this MTB3A account has another Barmajiyat account)'),
         429: errorResponse('RATE_LIMITED: also after 10 tries an hour with one Barmajiyat account'),
         503: errorResponse('SERVICE_UNAVAILABLE: the token or the code could not be checked; try again'),
@@ -268,6 +276,8 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
 
         let user: UserRecord;
         if (body.password !== undefined) {
+          if (body.barmajiyatEmail === undefined) options.logger.info({ event: 'identity_link_address_not_sent', client: body.client, requestId: c.get('requestId') }, 'a Barmajiyat link came without the confirmed address');
+          else if (!isConfirmed(body.barmajiyatEmail, claims.email)) throw confirmAddress(claims.emailVerified ? claims.email : null);
           user = await verifyPassword(c, signInDeps, { email: body.email, password: body.password }, body.client === 'app' ? 'device' : 'cookie');
           assertConnectable(user, now, attempt);
         } else {
@@ -344,13 +354,11 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
         const sameMailboxBoth = user.emailVerifiedAt !== null && verifiedEmail === user.email;
         let proof: PendingIdentityLink['proof'];
         let passwordHash = user.passwordHash;
-        // The password proves whose MTB3A account this is, not whose Barmajiyat account: a colleague may still be signed in there.
-        const confirmed = body.barmajiyatEmail !== undefined && normalizeEmail(body.barmajiyatEmail) === verifiedEmail;
-        if (body.password !== undefined && confirmed) {
+        if (body.password !== undefined && isConfirmed(body.barmajiyatEmail, verifiedEmail)) {
           passwordHash = await verifyCurrentPassword(signInDeps, user, body.password, now, c.get('requestId'));
           proof = 'PASSWORD';
         } else if (!sameMailboxBoth) {
-          throw new ApiError('RECENT_SIGN_IN_REQUIRED', 'Confirm the Barmajiyat address, then enter this account’s password to connect it', { reason: 'PASSWORD_NEEDED', barmajiyatEmail: verifiedEmail });
+          throw confirmAddress(verifiedEmail);
         } else if (!isSignInWithin(claims, now, FRESH_SIGN_IN_MS)) {
           throw aboutTheBody(tokenStale());
         } else proof = 'EMAIL';

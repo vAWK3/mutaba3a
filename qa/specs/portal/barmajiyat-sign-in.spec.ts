@@ -122,7 +122,7 @@ test('With the switch on, a new account is made only through Barmajiyat', { tag:
   });
 });
 
-interface Words { hosted: { auth: { email: string; password: string; method: { code: string } }; barmajiyat: { button: string; submit: string; passkey: { later: string }; choice: { start: string; have: string }; link: { sendCode: string; usePassword: string; email: string; password: string }; code: { label: string } } } }
+interface Words { hosted: { auth: { email: string; password: string; method: { code: string } }; barmajiyat: { button: string; submit: string; passkey: { later: string }; choice: { start: string; have: string }; door: { yours: string; yes: string }; link: { sendCode: string; usePassword: string; email: string; password: string }; code: { label: string } } } }
 const words = (language: string) => JSON.parse(fs.readFileSync(path.join(I18N, `${language}.json`), 'utf8')) as Words;
 const WORDS = { ar: words('ar'), en: words('en'), he: words('he') };
 const WIDTHS = { desktop: { width: 1280, height: 800 }, phone: { width: 390, height: 844 } };
@@ -191,6 +191,11 @@ for (const language of ['ar', 'en', 'he'] as const) {
         await shot('5-choice');
         expect(await w.h.store.users.findByEmail(other)).toBeNull();
         await button(barmajiyat.choice.have).click();
+        await expect(page.getByRole('heading', { name: barmajiyat.door.yours })).toBeVisible();
+        await expect(page.getByText(other)).toBeVisible();
+        await fits();
+        await shot('6-whose-account');
+        await button(barmajiyat.door.yes).click();
         await page.getByLabel(barmajiyat.link.email, { exact: true }).fill(w.person.email);
         await page.getByLabel(barmajiyat.link.password, { exact: true }).fill(PASSWORD);
         await button(barmajiyat.submit).click();

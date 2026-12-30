@@ -136,7 +136,7 @@ describe('same verified address on both sides: the code', () => {
     await user.type(screen.getByLabelText('MTB3A password'), 'the old password');
     await user.click(screen.getByRole('button', { name: 'Link' }));
     await waitFor(() => expect(callsTo(api, LINK)).toHaveLength(1));
-    expect(callsTo(api, LINK)[0]!.body).toEqual({ idToken: TOKEN, email: 'amal@studio.ps', password: 'the old password', client: 'web' });
+    expect(callsTo(api, LINK)[0]!.body).toEqual({ idToken: TOKEN, email: 'amal@studio.ps', password: 'the old password', barmajiyatEmail: 'amal@studio.ps', client: 'web' });
   });
 
   it('without the email-code service the same address is proved by its password', async () => {
@@ -200,6 +200,9 @@ describe('link or start', () => {
     stubApi(routes({ ...doors(true), [SIGN_IN]: () => needsLink(facts) }));
     const { user } = renderPortal(arrive());
     await user.click(await screen.findByRole('button', { name: 'I already have an MTB3A account' }));
+    expect(screen.getByRole('heading', { name: 'Is this your Barmajiyat account?' })).toBeInTheDocument();
+    expect(screen.getByText('new.person@studio.ps')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Yes' }));
     expect(screen.getByLabelText('MTB3A email')).not.toHaveAttribute('readonly');
     await user.click(screen.getByRole('button', { name: 'I have no MTB3A account' }));
     expect(await screen.findByRole('button', { name: 'Start with MTB3A' })).toBeInTheDocument();
@@ -215,7 +218,8 @@ describe('link or start', () => {
 
   it('MUT-1753: while sign-up is off there is no way to start here, only to link', async () => {
     stubApi(routes({ ...doors(false), [SIGN_IN]: () => needsLink(facts) }));
-    renderPortal(arrive());
+    const { user } = renderPortal(arrive());
+    await user.click(await screen.findByRole('button', { name: 'Yes' }));
     expect(await screen.findByLabelText('MTB3A password')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start with MTB3A' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'I have no MTB3A account' })).toBeNull();
