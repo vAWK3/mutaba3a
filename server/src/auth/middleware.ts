@@ -24,6 +24,8 @@ import { DELEGATED_PERSON_ROUTES, DELEGATED_PROFILE_PATH_ROUTES, delegatedFirm, 
 import { hashApiKey, hashesMatch, parseApiKey, type ApiKeyEnvironment } from './api-key.js';
 import { gatePersonLevel, gateSelectedProfile } from './billing-gate.js';
 import { CLOSING_OPEN_ENDPOINTS, closingRefusal, isAccountGone } from '../accounts/closure.js';
+import { assertThroughDoor, DOOR_OFF, type BarmajiyatDoor } from './barmajiyat-door.js';
+import type { MoveOwnedTeams } from '../identity/team-owner-move.js';
 import type { Entitlement } from '../billing/entitlement.js';
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { hasScope, isScope, type Scope } from './scopes.js';
@@ -123,6 +125,10 @@ export type AppEnv = {
     partnerTenant: PartnerTenant;
     /** Set by authenticate(); the store guard (store-guard.ts) every repository call consults. Absent on /admin, health and sign-in. */
     storeGuard: StoreGuard;
+    /** BARMAJIYAT_REQUIRED (barmajiyat-door.ts). */
+    barmajiyatDoor: BarmajiyatDoor;
+    /** Moves the businesses a person owns to their Barmajiyat uid in the Team service, right after a link. Null = the reconciler does it alone. */
+    moveOwnedTeams: MoveOwnedTeams | null;
     /** Set by the If-Match middleware on PATCH routes. */
     expectedVersion: number;
     /** MUT-361: whether the lapse gate is enforced on this server (app-shell.ts, from BILLING_GATE). */
@@ -525,6 +531,8 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
   // MUT-333 (D3): a closing account reaches only Me, Keep my account and sign-out, before any profile or gate.
   const closure = identity.user.closure;
   if (closure && endpoint && !CLOSING_OPEN_ENDPOINTS.has(endpoint)) throw closingRefusal(closure);
+  // Basel, 2026-12-30: no Barmajiyat account, no MTB3A. After the closure rule; Malafat's delegated token has no session and is not asked.
+  if (identity.session && endpoint) await assertThroughDoor(c, c.get('barmajiyatDoor') ?? DOOR_OFF, options.store, identity.user, identity.session, endpoint);
   if (identity.via && endpoint && options.organizationIndependent.has(endpoint)) assertDelegatedPersonRoute(c, identity.via, endpoint);
   let profileWriter: ProfileWriter = null;
   let membershipRole: MembershipRole | null | undefined;

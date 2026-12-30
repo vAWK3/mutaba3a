@@ -947,12 +947,13 @@ export interface BusinessTeamRepository {
   record(input: { organizationId: string; source: 'MIRROR' | 'TEAM'; mirroredMemberIds: readonly string[]; at: Date }): Promise<void>;
 }
 
-export type LinkIdentityOutcome = { linked: true; identity: BarmajiyatIdentityRecord } | { linked: false; reason: 'UID_TAKEN' | 'USER_LINKED' };
+export type LinkIdentityOutcome = { linked: true; identity: BarmajiyatIdentityRecord; created: boolean } | { linked: false; reason: 'UID_TAKEN' | 'USER_LINKED' };
 export interface BarmajiyatIdentityRepository {
   findByUid(uid: string): Promise<BarmajiyatIdentityRecord | null>;
   findByUser(userId: string): Promise<BarmajiyatIdentityRecord | null>;
-  /** One conditional write: refused when the uid belongs to another person or the person already has another uid. Same pair again = linked, nothing changed. `audit` is written only on a new link. */
-  link(input: { uid: string; userId: string; proof: IdentityProof; at: Date; audit: AuditEventInput[] }): Promise<LinkIdentityOutcome>;
+  /** One conditional write: refused when the uid belongs to another person or the person already has another uid. Same pair again = linked, nothing changed. `audit` is written only on a new link, and `created` says it was one.
+   * `session`: linked from an open session. In the same transaction the session must still be live, and its person ACTIVE, no operator and with this password hash; else StateConflict('user', 'CREDENTIAL_CHANGED'). */
+  link(input: { uid: string; userId: string; proof: IdentityProof; at: Date; audit: AuditEventInput[]; session?: { id: string; passwordHash: string | null } }): Promise<LinkIdentityOutcome>;
   /** MUT-2584: the operator's way to remove a person's connection, `audit` in the same transaction. Null when there is none. */
   unlink(input: { userId: string; at: Date; audit: AuditEventInput[] }): Promise<BarmajiyatIdentityRecord | null>;
 }

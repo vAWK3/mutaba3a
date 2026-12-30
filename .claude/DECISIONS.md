@@ -589,6 +589,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-807 | One paid plan, sold per business; closed plans stay readable (MUT-2630), 2026-12-29 | Accepted (Basel, 2026-12-29). | 2026-12-29 |
 | ADR-808 | Only Israeli businesses move to Tel Aviv; everyone else stays in europe-west1 (MUT-2739; amends ADR-433 option A), 2026-12-29 | Accepted (Basel, 2026-12-29). Nothing is built or applied. | 2026-12-29 |
 | ADR-809 | The tax on our own price is a layer per country, off until a setting switches it on (MUT-2740; amends ADR-286 d2, ADR-288 d4, ADR-290 d1, d3 and d4, ADR-160 point 1, ADR-786 d4), 2026-12-29 | Accepted (Basel, 2026-12-29). Built, off. Number re-checked at merge. | 2026-12-29 |
+| ADR-810 | No MTB3A without a Barmajiyat account: one compulsory step at the door, behind a switch, phones from a build (amends ADR-720, ADR-782, ADR-800), 2026-12-30 | Accepted (Basel, 2026-12-30: "nobody should have access to any malafat/mtb3a/mthool/makhzan service unless they are prompted to create a barmajiyat identity fi… | 2026-12-30 |
 <!-- index:end -->
 
 ---
@@ -14136,3 +14137,25 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 10. `billing:tax-remove` takes our rate off subscriptions sold with it where the country is off, from the next charge. A schedule is sent back whole or not touched. It changes only the exact list somebody read (`--list`), and only when its setting is the server's.
 
 **Consequences.** Decision 5 means an engine account in Israel gains the tax on its next charge after switch-on; `docs/operations/billing-tax.md` says to tell them first. Keeping the old tax there would need a tax field on the engine's subscriptions. A country where Barmajiyat registers later needs a layer: Stripe Tax won't pick it up. Subscriptions sold with automatic tax on keep it until a change of plan; the script counts them.
+
+## ADR-810: No MTB3A without a Barmajiyat account: one compulsory step at the door, behind a switch, phones from a build (amends ADR-720, ADR-782, ADR-800), 2026-12-30
+
+**Status:** Accepted (Basel, 2026-12-30: "nobody should have access to any malafat/mtb3a/mthool/makhzan service unless they are prompted to create a barmajiyat identity first, this is a hard-rule"). Built, off. Number re-checked at merge.
+
+**Context.** ADR-720 put Barmajiyat first on the sign-in page and left the MTB3A password beside it. ADR-800 makes new accounts through Barmajiyat only. People who already have an account could go on without one for good.
+
+**Override log.**
+- **ADR-720:** linking is no longer a choice once the switch is on. There is no "Not now".
+- **ADR-782:** its two proofs stay. It linked only somebody signing in; a second route links the account whose session is open.
+
+**Decision.**
+1. `BARMAJIYAT_REQUIRED` (off by default) is one switch in the server. On, a signed-in person with no `barmajiyat_identities` row gets 403 `BARMAJIYAT_LINK_REQUIRED` everywhere except: `GET /v1/me`, the link route, signing out, closing or keeping the account, and the records download. The rule sits in the session check, so a new route is covered without being listed. `/v1/me` says `barmajiyatRequired: true` to somebody who owes it and nothing to everybody else.
+2. The portal follows at once, sessions already open included. A phone follows from `BARMAJIYAT_REQUIRED_IOS_FROM_BUILD` / `_ANDROID_FROM_BUILD`; an older one has no screen and goes on working. A phone session that names no build passes until both minimum versions (`IOS_MIN_BUILD`, `ANDROID_MIN_BUILD`) have reached those builds; from then on it owes the link too, so leaving the header out is no way round.
+3. An agent connected on `/mcp` acts as the person, so it is refused with them. The grant is kept and works again once they link. API keys, paired devices, Malafat's delegated token, shared links, webhooks and jobs are not people signing in, and don't change.
+4. `POST /v1/me/barmajiyat-link` links the open account whatever address the Barmajiyat account has, and never makes an account. **An open session is never proof enough, however recent:** a link is a lasting way in, so a stolen session would become a permanent one. The proof is the mailbox (both sides verified the same address, a Barmajiyat sign-in at most 10 minutes old) or the account's password, which counts toward the lockout. Somebody with no password makes one through recovery. The link is written only if the session and the password are still the ones that were checked.
+5. An operator is linked by the operator script only (ADR-782). An unlinked one keeps the console and nothing else, so nobody locks themselves out.
+6. A Barmajiyat account that belongs to another MTB3A account is refused with one sentence and "Use another Barmajiyat account". Nothing merges or moves.
+7. At a new link the businesses the person owns in the Team service move to their Barmajiyat id at once, best effort (3 seconds), so their bill opens. The reconciler does it within 5 minutes when that fails.
+8. With Barmajiyat down, linked people with an open session notice nothing. Somebody who owes the link reads that it can't be reached and can try again. The way out for everybody is the switch.
+
+**Consequences.** Before it is switched on, every operator is linked. A person whose Barmajiyat address differs and who forgot their MTB3A password needs mail recovery to work.

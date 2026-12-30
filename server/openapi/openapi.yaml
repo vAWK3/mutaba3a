@@ -186,13 +186,13 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.660.0-mut1851
+  version: 1.662.0-bar55
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, people:read, people:write, business:read, business:write, entitlements:read, entitlements:grant, ledger:read, ledger:post.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, SCOPE_NOT_ALLOWED_FOR_APP, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, DEVICE_REVOKED, DEVICE_EXPIRED, PAIRING_CODE_INVALID, INSUFFICIENT_SCOPE, NOT_A_SELLER, UNKNOWN_CATALOG_ITEM, PRINCIPAL_NOT_ACCEPTED, CAPABILITY_NOT_ALLOWED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, DAY_ALREADY_CLOSED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, LEDGER_ACCOUNTANT_ONLY, LEDGER_BUSINESS_ONLY, LEDGER_CURRENCY_LOCKED, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, ACCOUNT_NOT_POSTABLE, ENTRY_UNBALANCED, CONTROL_ACCOUNT, ACCOUNT_ARCHIVED, ALREADY_REVERSED, LEDGER_FINDINGS_OPEN, YEAR_OPEN_MONTHS, YEAR_CLOSED, EVENT_TYPE_NOT_ENABLED, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, INQUIRY_CLOSED, REVIEW_CLOSED, REVIEW_VERSION_STALE, REVIEW_NOT_MEETING, REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED, REVIEW_PERSONAL_DATA, REVIEW_WITHDRAW_EXPIRED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, SERVICE_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, SCAN_UNAVAILABLE, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, SCOPE_NOT_ALLOWED_FOR_APP, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, DEVICE_REVOKED, DEVICE_EXPIRED, PAIRING_CODE_INVALID, INSUFFICIENT_SCOPE, NOT_A_SELLER, UNKNOWN_CATALOG_ITEM, PRINCIPAL_NOT_ACCEPTED, CAPABILITY_NOT_ALLOWED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, DAY_ALREADY_CLOSED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, BARMAJIYAT_LINK_REQUIRED, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, LEDGER_ACCOUNTANT_ONLY, LEDGER_BUSINESS_ONLY, LEDGER_CURRENCY_LOCKED, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, ACCOUNT_NOT_POSTABLE, ENTRY_UNBALANCED, CONTROL_ACCOUNT, ACCOUNT_ARCHIVED, ALREADY_REVERSED, LEDGER_FINDINGS_OPEN, YEAR_OPEN_MONTHS, YEAR_CLOSED, EVENT_TYPE_NOT_ENABLED, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, INQUIRY_CLOSED, REVIEW_CLOSED, REVIEW_VERSION_STALE, REVIEW_NOT_MEETING, REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED, REVIEW_PERSONAL_DATA, REVIEW_WITHDRAW_EXPIRED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, SERVICE_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, SCAN_UNAVAILABLE, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -905,6 +905,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SecurityAlert"
+        barmajiyatRequired:
+          type: boolean
+          enum:
+            - true
         consents:
           type: array
           items:
@@ -1868,6 +1872,7 @@ components:
                 - ACCOUNT_UNDER_REVIEW
                 - CURRENT_PASSWORD_WRONG
                 - ACCOUNT_CLOSING
+                - BARMAJIYAT_LINK_REQUIRED
                 - ACCOUNT_CLOSE_BLOCKED
                 - RECENT_SIGN_IN_REQUIRED
                 - PASSKEY_NOT_ACCEPTED
@@ -3402,6 +3407,22 @@ components:
       required:
         - idToken
         - email
+    BarmajiyatLinkRequest:
+      type: object
+      properties:
+        idToken:
+          type: string
+          minLength: 20
+          maxLength: 8192
+          description: The Barmajiyat Identity (Firebase Auth) ID token
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: This MTB3A account’s password. Needed unless Barmajiyat verified the same address this account verified; 403 RECENT_SIGN_IN_REQUIRED asks for it.
+      required:
+        - idToken
+      additionalProperties: false
     IdentityLinkCodeSent:
       type: object
       properties:
@@ -62598,6 +62619,70 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: "SERVICE_UNAVAILABLE: the token or the code could not be checked; try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/barmajiyat-link:
+    post:
+      tags:
+        - Sign in with Barmajiyat
+      summary: Connect the account you are signed in to with your Barmajiyat account
+      description: "Connects THIS account whatever address the Barmajiyat account has, and makes no account. An open session alone is never enough, however recent: a connection is a lasting way in, so whoever holds a stolen session could keep the account. The proof is either the mailbox (Barmajiyat verified the same address this account verified, signed in at most 10 minutes ago) or this account’s password, which counts toward the sign-in lockout. The same connection again answers 200 and changes nothing. Operators are connected by the operator script. Additive since 1.662.0-bar55."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BarmajiyatLinkRequest"
+      responses:
+        "200":
+          description: "Connected: the person, as GET /v1/me"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: RECENT_SIGN_IN_REQUIRED (send `password`), CURRENT_PASSWORD_WRONG, PRINCIPAL_NOT_ACCEPTED (also an operator), CROSS_SITE_REQUEST or ACCOUNT_CLOSING
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: Sign in with Barmajiyat is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason IDENTITY_UID_TAKEN (this Barmajiyat account is another MTB3A account’s), ACCOUNT_ALREADY_LINKED (this account has another Barmajiyat account) or CREDENTIAL_CHANGED (the password or the session changed meanwhile)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED reason TOKEN_INVALID, TOKEN_STALE (sign in to Barmajiyat again) or EMAIL_NOT_VERIFIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: also after 10 tries an hour with one Barmajiyat account"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "SERVICE_UNAVAILABLE: the token could not be checked; try again"
           content:
             application/json:
               schema:

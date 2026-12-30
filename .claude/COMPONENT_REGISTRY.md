@@ -2572,6 +2572,7 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 - `server/src/billing/stripe/account-gateway.ts`: `AccountStripeGateway` (`customersOf`, `liveSubscriptionsOf`, `setCancelAtPeriodEnd`, `cancelNow`, `expireOpenCheckouts`, `deleteCustomer`); `FakeAccountStripeGateway` in `__tests__/fake.ts`.
 - `AttachmentStorage.removePrefix(prefix)` and `profileStoragePrefix(organizationId)` (`server/src/attachments/`).
 - `server/src/repositories/prisma-purge-tables.ts`: `PURGE_PROFILE_TABLES`, `PURGE_USER_COLUMNS`, `PURGE_UNKEYED_USER_COLUMNS`.
+- Portal: `BarmajiyatDoorPage`, `DoorPassword` (`src/hosted/pages/auth/identity/`): the compulsory Barmajiyat step (ADR-810); `useOwesBarmajiyat` for a signed-in page outside `AuthGate`; `identityPageAnswers`; `goToIdentityPage({ door: true })` links the open account.
 - Portal: `CloseAccountDrawer` (`src/hosted/components/`), `AccountClosingPage` (`src/hosted/pages/auth/`), `closeAccountImpactOf` / `closingDayLabel` (`src/hosted/data/closeAccount.ts`); `useAccountDrawers().openCloseAccount`.
 
 ### Passkeys — MUT-115 (ADR-190)

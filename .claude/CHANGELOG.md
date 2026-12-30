@@ -1,3 +1,8 @@
+## 2026-12-30 - The compulsory Barmajiyat step at the door, off (ADR-810)
+- Why: Basel's rule of 30 December 2026: nobody uses MTB3A without a Barmajiyat account, people who already have an account included.
+- Changed: `BARMAJIYAT_REQUIRED` with a build per phone platform; 403 `BARMAJIYAT_LINK_REQUIRED`; `/v1/me` `barmajiyatRequired`; `POST /v1/me/barmajiyat-link` links the open account; the Team owner moves at the link; the portal's full screen, in place of an open portal and of the invitation pages. The link notice from an open session is written beneath the session's store guard, which refused it. API 1.662.0-bar55. No migration.
+- Files: server/src/auth/{barmajiyat-door,middleware,agent-auth,sign-in}.ts, identity/team-owner-move.ts, routes/{identity-sign-in,me,account-setup}.ts, repositories/, config.ts, app.ts, index.ts, Terraform; src/hosted/pages/auth/identity/{BarmajiyatDoorPage,IdentityReturnPage}.tsx, {doorProblem,identityPage}.ts, session/AuthGate.tsx, the three invitation pages; their tests; docs/operations/before-release.md.
+
 ## 2026-12-30 - The terms name one paid plan, Pro; notes for website 0.27.0 (MUT-2740, MUT-2630)
 - Why: the unreleased terms 2026-12-30 still sold Solo, Business and Firm and offered a 14-day trial.
 - Changed: sections 4, 5 and 6 (en, ar): Pro, a subscription per business, no trial; cancelling, and an unpaid bill, end that business's subscription and it moves to Starter. Wording approved by Basel, 30 December 2026. New sha256 in the server and the test. Release notes 0.27.0 (en, ar).

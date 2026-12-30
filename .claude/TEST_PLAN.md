@@ -58,6 +58,11 @@
 ## MUT-1851 (2026-12-29): client answers for named offices (ADR-801 d11)
 - `routes-own-document-requests.test.ts`: two offices with one named, 404 on every route for the other and no call to Makhzan, no push or reminder; nobody named. `config.test.ts`; `terraform/tests/client_answers.tftest.hcl`. By hand: `makhzan-dev-server.test.ts` against Makhzan's dev server (send, repeat, decline).
 
+## The compulsory Barmajiyat step (2026-12-30, ADR-810)
+- `server/src/__tests__/routes-barmajiyat-door.test.ts`: off changes nothing; what stays open; portal, phones by build, a phone that names no build, agents, API keys, delegated tokens, operators; linking with each proof; and the attacks: a stolen or old session, another site, an unconfirmed address, two at once, an operator, somebody acting for another person. `identity/__tests__/team-owner-move.test.ts`; the link contract on memory and Postgres; `config.test.ts`; `terraform/tests/barmajiyat_required.tftest.hcl`.
+- Portal: `BarmajiyatDoorPage.test.tsx`. Recorded: `portal.barmajiyat-door`.
+- Not covered: a real Barmajiyat token.
+
 ## MUT-2687 (2026-12-27): the client's side of document requests (ADR-801)
 - `routes-own-document-requests.test.ts`: who gets in (owner, co-owner, staff, the asking accountant, a stranger), two offices apart, an ended access, a personal profile, the link to sign never kept or logged, the signed copy; push once per change to every owner, nothing while the flag is off or for staff, the 24-hour reminder; bell, Home, Waiting for you.
 - A locked business is not told and not reached. Store contract, memory and Postgres: news once under two readings at once, the reminder's lock, the client's list.

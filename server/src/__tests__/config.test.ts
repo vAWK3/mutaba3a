@@ -1246,6 +1246,21 @@ describe('loadConfig — SIGNUP_BARMAJIYAT_ONLY (MUT-2598)', () => {
   });
 });
 
+describe('loadConfig — BARMAJIYAT_REQUIRED', () => {
+  const identity = { IDENTITY_PROJECT_ID: 'barmajiyat-identity' };
+  it('is off by default, with no phone build asked', () => {
+    expect(loadConfig(base)).toMatchObject({ BARMAJIYAT_REQUIRED: false });
+    expect(loadConfig({ ...base, ...identity, BARMAJIYAT_REQUIRED: 'true' }).BARMAJIYAT_REQUIRED_IOS_FROM_BUILD).toBeUndefined();
+  });
+  it('takes a build per platform', () => {
+    expect(loadConfig({ ...base, ...identity, BARMAJIYAT_REQUIRED: 'true', BARMAJIYAT_REQUIRED_IOS_FROM_BUILD: '60', BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD: '61' })).toMatchObject({ BARMAJIYAT_REQUIRED: true, BARMAJIYAT_REQUIRED_IOS_FROM_BUILD: 60, BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD: 61 });
+  });
+  it('refuses to start when nobody could link, or with a build while it is off', () => {
+    expect(() => loadConfig({ ...base, BARMAJIYAT_REQUIRED: 'true' })).toThrow('IDENTITY_PROJECT_ID');
+    expect(() => loadConfig({ ...base, ...identity, BARMAJIYAT_REQUIRED_IOS_FROM_BUILD: '60' })).toThrow('BARMAJIYAT_REQUIRED');
+  });
+});
+
 describe('loadConfig — CLIENT_ANSWERS_OFFICES (MUT-1851)', () => {
   const [one, two] = ['0b9a1c5e-5a55-4a3c-9d0e-6f1d2c3b4a5f', '1C9A1C5E-5A55-4A3C-9D0E-6F1D2C3B4A5F'];
   const offices = (value?: string) => loadConfig({ ...base, CLIENT_ANSWERS: 'true', ...(value === undefined ? {} : { CLIENT_ANSWERS_OFFICES: value }) }).CLIENT_ANSWERS_OFFICES;

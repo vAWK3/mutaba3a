@@ -3987,6 +3987,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/barmajiyat-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect the account you are signed in to with your Barmajiyat account
+         * @description Connects THIS account whatever address the Barmajiyat account has, and makes no account. An open session alone is never enough, however recent: a connection is a lasting way in, so whoever holds a stolen session could keep the account. The proof is either the mailbox (Barmajiyat verified the same address this account verified, signed in at most 10 minutes ago) or this account’s password, which counts toward the sign-in lockout. The same connection again answers 200 and changes nothing. Operators are connected by the operator script. Additive since 1.662.0-bar55.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BarmajiyatLinkRequest"];
+                };
+            };
+            responses: {
+                /** @description Connected: the person, as GET /v1/me */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Me"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RECENT_SIGN_IN_REQUIRED (send `password`), CURRENT_PASSWORD_WRONG, PRINCIPAL_NOT_ACCEPTED (also an operator), CROSS_SITE_REQUEST or ACCOUNT_CLOSING */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: Sign in with Barmajiyat is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason IDENTITY_UID_TAKEN (this Barmajiyat account is another MTB3A account’s), ACCOUNT_ALREADY_LINKED (this account has another Barmajiyat account) or CREDENTIAL_CHANGED (the password or the session changed meanwhile) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED reason TOKEN_INVALID, TOKEN_STALE (sign in to Barmajiyat again) or EMAIL_NOT_VERIFIED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: also after 10 tries an hour with one Barmajiyat account */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE: the token could not be checked; try again */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/identity/link/code": {
         parameters: {
             query?: never;
@@ -96790,6 +96896,8 @@ export interface components {
                 role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
             } | null;
             securityAlerts?: components["schemas"]["SecurityAlert"][];
+            /** @enum {boolean} */
+            barmajiyatRequired?: true;
             consents?: components["schemas"]["ConsentState"][];
             marketingEmailAsk?: {
                 /** @enum {boolean} */
@@ -97711,6 +97819,12 @@ export interface components {
             /** @description The six-digit code mailed by POST /v1/auth/identity/link/code: the mailbox proof (needs the same verified address on both sides). */
             code?: string;
             /** @description That account’s password. Omit to prove it by the mailbox instead: Identity must have verified the same address and MTB3A must have verified it too. */
+            password?: string;
+        };
+        BarmajiyatLinkRequest: {
+            /** @description The Barmajiyat Identity (Firebase Auth) ID token */
+            idToken: string;
+            /** @description This MTB3A account’s password. Needed unless Barmajiyat verified the same address this account verified; 403 RECENT_SIGN_IN_REQUIRED asks for it. */
             password?: string;
         };
         IdentityLinkCodeSent: {

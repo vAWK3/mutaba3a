@@ -4703,8 +4703,15 @@ export class PrismaLedgerStore implements LedgerStore {
     findByUid: async (uid) => mapNullable(await this.prisma.barmajiyatIdentity.findUnique({ where: { uid } }), toBarmajiyatIdentity),
     findByUser: async (userId) => mapNullable(await this.prisma.barmajiyatIdentity.findUnique({ where: { userId } }), toBarmajiyatIdentity),
     link: async (input) => {
-      const outcome = await retryLostIdentityRace(() => translate(() => this.prisma.$transaction((tx) => linkIdentityTx(tx, input))));
-      return outcome.linked ? { linked: true, identity: outcome.identity } : outcome;
+      return retryLostIdentityRace(() => translate(() => this.prisma.$transaction(async (tx) => {
+        if (input.session) {
+          // The person's row first, as a password reset and a disable take it: whichever commits first wins.
+          const [owner] = await tx.$queryRaw<Array<{ passwordHash: string | null; status: string; operatorAt: Date | null }>>`SELECT "passwordHash", status, "operatorAt" FROM users WHERE id = ${input.userId}::uuid FOR SHARE`;
+          const [session] = await tx.$queryRaw<Array<{ revokedAt: Date | null }>>`SELECT "revokedAt" FROM sessions WHERE id = ${input.session.id}::uuid AND "userId" = ${input.userId}::uuid FOR SHARE`;
+          if (!owner || owner.passwordHash !== input.session.passwordHash || owner.status !== 'ACTIVE' || owner.operatorAt !== null || !session || session.revokedAt !== null) throw new StateConflict('user', 'CREDENTIAL_CHANGED');
+        }
+        return linkIdentityTx(tx, input);
+      })));
     },
     unlink: ({ userId, at, audit }) =>
       this.prisma.$transaction(async (tx) => {

@@ -5564,8 +5564,12 @@ export class MemoryLedgerStore implements LedgerStore {
     findByUid: async (uid) => [...this.identityLinks.values()].find((r) => r.uid === uid) ?? null,
     findByUser: async (userId) => [...this.identityLinks.values()].find((r) => r.userId === userId) ?? null,
     link: async (input) => {
-      const outcome = this.linkIdentityNow(input);
-      return outcome.linked ? { linked: true, identity: outcome.identity } : outcome;
+      if (input.session) {
+        const owner = this.people.get(input.userId);
+        const session = this.sessionsById.get(input.session.id);
+        if (!owner || owner.passwordHash !== input.session.passwordHash || owner.status !== 'ACTIVE' || owner.operatorAt !== null || session?.userId !== input.userId || session.revokedAt !== null) throw new StateConflict('user', 'CREDENTIAL_CHANGED');
+      }
+      return this.linkIdentityNow(input);
     },
     unlink: async ({ userId, at, audit }) => {
       const linked = [...this.identityLinks.values()].find((r) => r.userId === userId);

@@ -36,6 +36,21 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 Back: set it to `false` and apply.
 
+### No MTB3A without a Barmajiyat account (ADR-810; not on; Basel says when)
+
+`barmajiyat_required` (Terraform, `BARMAJIYAT_REQUIRED`) is off. Turning it on, in order:
+
+- [ ] Link every operator (they can't link themselves; an unlinked one keeps the console only). The ones still missing (read-only): `SELECT u.id FROM users u LEFT JOIN barmajiyat_identities b ON b."userId" = u.id WHERE u."operatorAt" IS NOT NULL AND b."userId" IS NULL;` Per person: `npm --prefix server run transfer -- export-plan --out <folder>`, `link --out <folder> --only <userId>` (dry run), then `--apply` (docs/operations/account-transfer-mtb3a.md).
+- [ ] Release the API and the portal with the setting off (no migration). Check: `/v1/me` has no `barmajiyatRequired`, and signing in works as before.
+- [ ] Check that recovery mail arrives: somebody whose Barmajiyat address differs and who forgot the MTB3A password needs it.
+- [ ] Set `barmajiyat_required = true` in `production.tfvars` and apply. Leave both `_from_build` settings out: no phone is asked yet.
+- [ ] Check with a test account that has no link: the portal shows only the Barmajiyat step, also in a tab that was open; link it; its businesses are there and its bill opens. Check with a linked account that nothing changed.
+- [ ] On a real iPhone and a real Android phone, with the phone build that has the screen: Continue with Barmajiyat opens the page and comes back into the app. No simulator can show this step, and no store build has used it yet.
+- [ ] Release the phone build with the screen. Once it is in the store, set `barmajiyat_required_ios_from_build` and `barmajiyat_required_android_from_build` to that build and apply. Older builds go on working.
+- [ ] When Basel raises the minimum version: the way round for a phone that leaves out its build number closes by itself once **both** `ios_min_build` and `android_min_build` are at or above those two builds. Every build since `android/v0.1.11+9` sends the number.
+
+Back, also when Barmajiyat is down for long: set `barmajiyat_required = false` (and remove both `_from_build` lines, which need it) and apply, from a checkout of the version that serves (server/DEPLOYMENT.md, "Undo a bad floor"). It is one Terraform apply that starts a new revision. How long that takes hasn't been measured: time the switch-on and write it here. Links that were made stay.
+
 ### Done
 
 - [x] 2026-12-22 (api 0.39.0): **IDENTITY_PROJECT_ID applied** (`identity_project_id = "barmajiyat-identity"`, migration applied). Server release with migration `20261220120000_bar38_barmajiyat_identities` (additive). `IDENTITY_PROJECT_ID=barmajiyat-identity` turns on `/v1/auth/identity`; leave unset until the passkey RP and Identity Platform upgrade (BAR-44, MUT-1875) are decided. Nothing else needs it.

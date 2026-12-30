@@ -1370,6 +1370,34 @@ variable "signup_barmajiyat_only" {
   default     = false
 }
 
+variable "barmajiyat_required" {
+  description = "Sets BARMAJIYAT_REQUIRED=true: nobody uses MTB3A without a linked Barmajiyat account, people who already have an MTB3A account included (Basel, 2026-12-30). The portal and connected agents follow at once; phones only from barmajiyat_required_ios_from_build / _android_from_build. false (default) = nothing changes. Needs identity_project_id. Turn on only after every operator is linked and the checks in docs/operations/before-release.md pass."
+  type        = bool
+  default     = false
+}
+
+variable "barmajiyat_required_ios_from_build" {
+  description = "Sets BARMAJIYAT_REQUIRED_IOS_FROM_BUILD: the first iPhone build that has the Barmajiyat screen; older builds keep working without it. Needs barmajiyat_required. null (default) = no iPhone is asked."
+  type        = number
+  default     = null
+
+  validation {
+    condition     = var.barmajiyat_required_ios_from_build == null || try(var.barmajiyat_required_ios_from_build >= 1 && floor(var.barmajiyat_required_ios_from_build) == var.barmajiyat_required_ios_from_build, false)
+    error_message = "barmajiyat_required_ios_from_build must be a whole number of at least 1."
+  }
+}
+
+variable "barmajiyat_required_android_from_build" {
+  description = "Sets BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD: the first Android build that has the Barmajiyat screen; older builds keep working without it. Needs barmajiyat_required. null (default) = no Android phone is asked."
+  type        = number
+  default     = null
+
+  validation {
+    condition     = var.barmajiyat_required_android_from_build == null || try(var.barmajiyat_required_android_from_build >= 1 && floor(var.barmajiyat_required_android_from_build) == var.barmajiyat_required_android_from_build, false)
+    error_message = "barmajiyat_required_android_from_build must be a whole number of at least 1."
+  }
+}
+
 variable "malafat_sign_in" {
   description = "MUT-595 (ADR-254 D1): sets MALAFAT_SIGN_IN=true: Sign in with Malafat (GET /v1/self-service says malafatSignIn: true; the portal and phone doors show). false (default) = its routes answer 404. Turn on only after Malafat lists this server's callback in MTB3A_SIGN_IN_REDIRECT_URIS and releases it (MAL-1539)."
   type        = bool

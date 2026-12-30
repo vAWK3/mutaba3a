@@ -3,22 +3,26 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
 import type { AuthEventKind } from '../observability/auth-log.js';
-import type { AppEnv, SessionSettings } from '../auth/middleware.js';
+import { BARMAJIYAT_LINK_ENDPOINT } from '../auth/barmajiyat-door.js';
+import { verifyCurrentPassword } from '../auth/current-password.js';
+import { personSession, type AppEnv, type SessionSettings } from '../auth/middleware.js';
 import { isSamePortalOrigin, requestClientIp, sessionCookieName, sessionLifetime } from '../auth/sessions.js';
 import type { SignInLockout } from '../auth/sign-in-lockout.js';
 import { browserFamilyOf } from '../analytics/sign-in-events.js';
-import { beginOrIssue, identityLinkConflict, invalidCredentials, isLinkRefusalLogged, linkOutcomeOf, underReview, verifyPassword } from '../auth/sign-in.js';
+import { beginOrIssue, identityLinkConflict, identityLinkedAudit, invalidCredentials, isLinkRefusalLogged, linkOutcomeOf, underReview, verifyPassword } from '../auth/sign-in.js';
 import type { TwoFactorFlow } from '../auth/two-factor-flow.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
 import { ApiError } from '../errors.js';
 import { EmailCodeUnavailable, type EmailCodeClient } from '../identity/email-code-client.js';
 import { assertNewAccount, checkedClaims, startAccount, tokenStale, unusableAccount, verifiedEmailOf, type AccountStartSettings } from '../identity/start-account.js';
 import { FRESH_SIGN_IN_MS, isSignInWithin, LINK_SIGN_IN_MS, type IdentityClaims, type IdentityVerifier } from '../identity/token.js';
+import type { SecurityAlerts } from '../security/attack-alerts.js';
 import type { PartnerProgramConfig } from '../partners/program.js';
 import { announcePendingSignup } from '../email/under-review.js';
 import { termsAcceptanceOf } from '../terms-acceptance.js';
 import type { CurrentTerms } from '../legal.js';
 import type { RateLimiter } from '../rate-limit.js';
+import { StateConflict } from '../repositories/memory.js';
 import type { LedgerStore, PendingIdentityLink, UserRecord } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, MeSchema } from '../schemas.js';
 import { buildMeFor } from './me.js';
@@ -32,6 +36,7 @@ import { emailNotAccepted, signupClosed } from './self-service.js';
  *
  *   POST /v1/auth/identity        token → signed_in (the uid is linked) or needs_link
  *   POST /v1/auth/identity/link   token + the old account's password (or a fresh verified mailbox) → linked and signed in
+ *   POST /v1/me/barmajiyat-link   token + an open session, plus its own proof → THIS account is linked (BARMAJIYAT_REQUIRED's screen)
  *
  * Linking is proof of control, never email alone (ADR-711 d5). Two accounts never merge: a uid belongs to one person and
  * a person has one uid. The account's own second step still runs.
@@ -50,6 +55,7 @@ export const IDENTITY_SIGN_IN_ENDPOINTS: ReadonlySet<string> = new Set([
   'POST /v1/auth/identity/link/code',
   'POST /v1/auth/identity/signup',
   'POST /v1/auth/identity/passkey-ceremony',
+  BARMAJIYAT_LINK_ENDPOINT,
 ]);
 
 export interface IdentitySignInRouteOptions {
@@ -67,6 +73,8 @@ export interface IdentitySignInRouteOptions {
   /** MUT-1753: `IDENTITY_LINK_TRIES_PER_HOUR`, keyed by a digest of the Barmajiyat id. */
   linkLimiter: RateLimiter;
   signup: AccountStartSettings;
+  /** Tells the person about a link made from their open session (on the store beneath the session's guard). */
+  ownLinkAlerts: Pick<SecurityAlerts, 'identityLinked'>;
 }
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
@@ -105,6 +113,13 @@ const SignupRequestSchema = z
     partnerCode: z.string().max(64).optional(),
   })
   .openapi('IdentitySignupRequest');
+const OwnLinkRequestSchema = z
+  .object({
+    idToken: IdTokenSchema,
+    password: z.string().min(1).max(1024).optional().openapi({ description: 'This MTB3A account’s password. Needed unless Barmajiyat verified the same address this account verified; 403 RECENT_SIGN_IN_REQUIRED asks for it.' }),
+  })
+  .strict()
+  .openapi('BarmajiyatLinkRequest');
 const StateSchema = z
   .object({
     state: z.enum(['signed_in', 'needs_link']),
@@ -271,6 +286,86 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
         if (byUid && byUid.userId !== user.id) throw identityLinkConflict('UID_TAKEN');
         if (!byUid && (await store.barmajiyatIdentities.findByUser(user.id))) throw identityLinkConflict('USER_LINKED');
         return c.json(await signedIn(c, body.client, user, claims, { uid: claims.uid, proof: body.password !== undefined ? 'PASSWORD' : 'EMAIL' }), 200);
+      });
+    },
+  );
+
+  /** A refused token is about the body here, never about the session: a 401 would sign the person out of the account they are linking. */
+  const aboutTheBody = (e: unknown): unknown => (e instanceof ApiError && e.code === 'UNAUTHENTICATED' ? new ApiError('VALIDATION_FAILED', e.message, e.details) : e);
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/me/barmajiyat-link',
+      tags: ['Sign in with Barmajiyat'],
+      summary: 'Connect the account you are signed in to with your Barmajiyat account',
+      description: 'Connects THIS account whatever address the Barmajiyat account has, and makes no account. An open session alone is never enough, however recent: a connection is a lasting way in, so whoever holds a stolen session could keep the account. The proof is either the mailbox (Barmajiyat verified the same address this account verified, signed in at most 10 minutes ago) or this account’s password, which counts toward the sign-in lockout. The same connection again answers 200 and changes nothing. Operators are connected by the operator script. Additive since 1.662.0-bar55.',
+      security: [{ session: [] }, { deviceSession: [] }],
+      request: { body: { required: true, content: { 'application/json': { schema: OwnLinkRequestSchema } } } },
+      responses: {
+        200: { description: 'Connected: the person, as GET /v1/me', content: { 'application/json': { schema: MeSchema } } },
+        401: errorResponse('No valid session'),
+        403: errorResponse('RECENT_SIGN_IN_REQUIRED (send `password`), CURRENT_PASSWORD_WRONG, PRINCIPAL_NOT_ACCEPTED (also an operator), CROSS_SITE_REQUEST or ACCOUNT_CLOSING'),
+        404: errorResponse('NOT_FOUND: Sign in with Barmajiyat is off on this server'),
+        409: errorResponse('CONFLICT reason IDENTITY_UID_TAKEN (this Barmajiyat account is another MTB3A account’s), ACCOUNT_ALREADY_LINKED (this account has another Barmajiyat account) or CREDENTIAL_CHANGED (the password or the session changed meanwhile)'),
+        422: errorResponse('VALIDATION_FAILED reason TOKEN_INVALID, TOKEN_STALE (sign in to Barmajiyat again) or EMAIL_NOT_VERIFIED'),
+        429: errorResponse('RATE_LIMITED: also after 10 tries an hour with one Barmajiyat account'),
+        503: errorResponse('SERVICE_UNAVAILABLE: the token could not be checked; try again'),
+      },
+    }),
+    async (c) => {
+      const body = c.req.valid('json');
+      const { user, session } = personSession(c);
+      const client = session.kind === 'device' ? 'app' : 'web';
+      return logged(c, 'identity.link_refused', client, async (attempt) => {
+        attempt.userId = user.id;
+        const now = c.get('now')();
+        await guard(c, client);
+        if (user.operatorAt !== null) {
+          attempt.refused = 'operator';
+          throw new ApiError('PRINCIPAL_NOT_ACCEPTED', 'An operator is connected by the operator script', { reason: 'OPERATOR' });
+        }
+        let claims: IdentityClaims;
+        let verifiedEmail: string;
+        try {
+          claims = await claimsOf(body.idToken, now, LINK_SIGN_IN_MS);
+          verifiedEmail = normalizeEmail(verifiedEmailOf(claims));
+        } catch (e) {
+          throw aboutTheBody(e);
+        }
+        const me = async () => c.json(await buildMeFor(c, store, user, terms, c.get('now')()), 200);
+        const byUid = await store.barmajiyatIdentities.findByUid(claims.uid);
+        if (byUid?.userId === user.id) return me();
+        await linkBudget(c, claims.uid, now);
+        if (byUid) throw identityLinkConflict('UID_TAKEN');
+        if (await store.barmajiyatIdentities.findByUser(user.id)) throw identityLinkConflict('USER_LINKED');
+
+        const sameMailboxBoth = user.emailVerifiedAt !== null && verifiedEmail === user.email;
+        let proof: PendingIdentityLink['proof'];
+        let passwordHash = user.passwordHash;
+        if (body.password !== undefined) {
+          passwordHash = await verifyCurrentPassword(signInDeps, user, body.password, now, c.get('requestId'));
+          proof = 'PASSWORD';
+        } else if (!sameMailboxBoth) {
+          throw new ApiError('RECENT_SIGN_IN_REQUIRED', 'Enter this account’s password to connect it', { reason: 'PASSWORD_NEEDED' });
+        } else if (!isSignInWithin(claims, now, FRESH_SIGN_IN_MS)) {
+          throw aboutTheBody(tokenStale());
+        } else proof = 'EMAIL';
+
+        let outcome;
+        try {
+          outcome = await store.barmajiyatIdentities.link({ uid: claims.uid, userId: user.id, proof, at: now, audit: await identityLinkedAudit(c, store, user.id, proof), session: { id: session.id, passwordHash } });
+        } catch (e) {
+          if (e instanceof StateConflict) throw new ApiError('CONFLICT', 'This account changed meanwhile; sign in again', { reason: 'CREDENTIAL_CHANGED' });
+          throw e;
+        }
+        if (!outcome.linked) throw identityLinkConflict(outcome.reason);
+        if (outcome.created) {
+          options.twoFactor.log(c, 'identity.linked', user.id, { method: proof.toLowerCase(), sessionKind: session.kind });
+          await options.ownLinkAlerts.identityLinked(c, user);
+          await c.get('moveOwnedTeams')?.({ userId: user.id, uid: claims.uid });
+        }
+        return me();
       });
     },
   );

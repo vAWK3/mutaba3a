@@ -2485,6 +2485,12 @@ export const MeSchema = z
      */
     securityAlerts: z.array(SecurityAlertSchema).optional(),
     /**
+     * This person must link a Barmajiyat account before anything else answers here (403 BARMAJIYAT_LINK_REQUIRED). Present, and
+     * true, only while it is owed on this surface; absent once linked, on an older phone build and while the server's switch is off.
+     * Additive since 1.662.0-bar55.
+     */
+    barmajiyatRequired: z.literal(true).optional(),
+    /**
      * MUT-1112 (ADR-386): each person-scope consent with the person's answer and whether to ask it, as GET
      * /v1/me/consents returns them, so a client decides on its launch read. Absent under a delegated token. Additive
      * since 1.250.0-mut1112.

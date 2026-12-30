@@ -105,6 +105,8 @@ import { Redis } from '@upstash/redis';
 import { createLayeredMembershipStore, createLocalMembershipStore, createTeamMembershipChecker, createUpstashMembershipStore } from './identity/team-membership.js';
 import { prismaTeamSnapshotLoader } from './identity/team-snapshot-db.js';
 import { createTeamRegister, TEAM_REGISTER_BUDGET_MS } from './identity/team-register.js';
+import { barmajiyatDoorOf } from './auth/barmajiyat-door.js';
+import { createTeamOwnerMove } from './identity/team-owner-move.js';
 import { createIdentityVerifier } from './identity/token.js';
 
 const config = loadConfig();
@@ -645,6 +647,11 @@ const app = createApp({
     : null,
   teamReconciler: config.TEAM_RECONCILER_ENABLED && teamClient
     ? createTeamReconciler({ load: prismaTeamSnapshotLoader(config.DATABASE_URL, { names: config.TEAM_NAMES }), client: teamClient, teams: store.businessTeams, now: () => new Date() })
+    : null,
+  barmajiyatDoor: barmajiyatDoorOf(config),
+  // A person who links becomes their Barmajiyat uid in the Team service at once, so their bill opens; the reconciler is the backup.
+  moveOwnedTeams: config.TEAM_RECONCILER_ENABLED && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET
+    ? createTeamOwnerMove({ client: new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET, timeoutMs: TEAM_REGISTER_BUDGET_MS }), store, now: () => new Date(), logger })
     : null,
   // MUT-2554: a business an app makes is in the Team service before the app has its answer; a slow service is given up on.
   registerBusinessTeam: config.TEAM_RECONCILER_ENABLED && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET

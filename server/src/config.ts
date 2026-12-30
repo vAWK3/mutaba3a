@@ -1048,6 +1048,15 @@ const envSchema = z.object({
    * that already sign in are not touched. Needs IDENTITY_PROJECT_ID.
    */
   SIGNUP_BARMAJIYAT_ONLY: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * Basel, 2026-12-30: nobody uses MTB3A without a Barmajiyat account, people who already have an MTB3A account included.
+   * On: a signed-in person with no linked Barmajiyat account gets 403 BARMAJIYAT_LINK_REQUIRED on everything but who they
+   * are, linking, signing out, closing the account and downloading their records. The portal and connected agents follow
+   * it at once; phones only from the build given per platform (unset = no phone is asked). Needs IDENTITY_PROJECT_ID.
+   */
+  BARMAJIYAT_REQUIRED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  BARMAJIYAT_REQUIRED_IOS_FROM_BUILD: z.coerce.number().int().positive().optional(),
+  BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD: z.coerce.number().int().positive().optional(),
   /** BAR-38 (ADR-541): the Barmajiyat Identity project whose ID tokens are accepted (`barmajiyat-identity`). Unset = Sign in with Barmajiyat is off. */
   IDENTITY_PROJECT_ID: z.string().min(1).max(64).optional(),
   /**
@@ -1443,6 +1452,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (config.SIGNUP_BARMAJIYAT_ONLY && !config.IDENTITY_PROJECT_ID) {
     throw new ConfigError('Invalid configuration:\n  SIGNUP_BARMAJIYAT_ONLY: needs IDENTITY_PROJECT_ID, or nobody new could get in');
+  }
+  if (config.BARMAJIYAT_REQUIRED && !config.IDENTITY_PROJECT_ID) {
+    throw new ConfigError('Invalid configuration:\n  BARMAJIYAT_REQUIRED: needs IDENTITY_PROJECT_ID, or everyone would be asked for an account nobody can link');
+  }
+  if (!config.BARMAJIYAT_REQUIRED && (config.BARMAJIYAT_REQUIRED_IOS_FROM_BUILD !== undefined || config.BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD !== undefined)) {
+    throw new ConfigError('Invalid configuration:\n  BARMAJIYAT_REQUIRED_IOS_FROM_BUILD and BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD: need BARMAJIYAT_REQUIRED, which they narrow');
   }
   if (config.DEVICE_SIGNUP_CAPTCHA && !config.DEVICE_SIGNUP) {
     throw new ConfigError('Invalid configuration:\n  DEVICE_SIGNUP_CAPTCHA: needs DEVICE_SIGNUP, whose create ask it checks');

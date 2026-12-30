@@ -34,6 +34,7 @@ export const LOCKED_OPEN_ENDPOINTS: ReadonlySet<string> = new Set(['GET /v1/reco
 export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   // The identity row and the session: who the person is, signing out, their own preferences and the terms.
   'GET /v1/me': 'open',
+  'POST /v1/me/barmajiyat-link': 'open',
   'PATCH /v1/me/malafat-suggestions': 'open',
   'PATCH /v1/me/trial-prompt': 'open',
   'PATCH /v1/me/locale': 'open',

@@ -1784,6 +1784,18 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # Basel, 2026-12-30: no MTB3A without a Barmajiyat account; unset = as before.
+        dynamic "env" {
+          for_each = merge(
+            var.barmajiyat_required ? { BARMAJIYAT_REQUIRED = "true" } : {},
+            var.barmajiyat_required_ios_from_build != null ? { BARMAJIYAT_REQUIRED_IOS_FROM_BUILD = tostring(var.barmajiyat_required_ios_from_build) } : {},
+            var.barmajiyat_required_android_from_build != null ? { BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD = tostring(var.barmajiyat_required_android_from_build) } : {},
+          )
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # BAR-77: the passkey service (the offer's passkey count, the door's kill switch); unset = the offer is hidden for linked accounts and the door stays on.
         dynamic "env" {
           for_each = local.passkey_service_enabled ? { PASSKEY_SERVICE_URL = var.passkey_service_url } : {}
@@ -2247,6 +2259,17 @@ resource "google_cloud_run_v2_service" "api" {
     precondition {
       condition     = !var.signup_barmajiyat_only || var.identity_project_id != ""
       error_message = "signup_barmajiyat_only needs identity_project_id, or nobody new could get in (MUT-2598)."
+    }
+
+    precondition {
+      # config.ts refuses these again at boot; here they fail the plan.
+      condition     = !var.barmajiyat_required || var.identity_project_id != ""
+      error_message = "barmajiyat_required needs identity_project_id, or everyone would be asked for an account nobody can link."
+    }
+
+    precondition {
+      condition     = var.barmajiyat_required || (var.barmajiyat_required_ios_from_build == null && var.barmajiyat_required_android_from_build == null)
+      error_message = "barmajiyat_required_ios_from_build and barmajiyat_required_android_from_build need barmajiyat_required."
     }
 
     precondition {

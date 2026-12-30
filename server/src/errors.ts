@@ -94,6 +94,8 @@ export const ERROR_CODES = {
    * DELETE /v1/me/closure (keep the account) and sign-out. `details`: { deleteAfter }. Never for an API key.
    */
   ACCOUNT_CLOSING: 403,
+  /** BARMAJIYAT_REQUIRED (auth/barmajiyat-door.ts): this person has no linked Barmajiyat account yet. POST /v1/me/barmajiyat-link ends it. */
+  BARMAJIYAT_LINK_REQUIRED: 403,
   /** MUT-333 (R18): a profile the person created has other members and no co-owner; closing would delete their work. */
   ACCOUNT_CLOSE_BLOCKED: 409,
   /**

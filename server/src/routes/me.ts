@@ -34,6 +34,7 @@ import type { LedgerStore, Organization, OwnerInviteRecord, ProfileOwnerEntry, S
 import { ownerInviteStateOf } from '../co-owner-invites.js';
 import { billPagesOf } from '../identity/bill-page.js';
 import { canHidePersonal, effectiveDefaultProfileId, isVisibleProfile } from '../profile-visibility.js';
+import { DOOR_OFF, doorCovers, owesLink } from '../auth/barmajiyat-door.js';
 import { ApiError } from '../errors.js';
 import { memberProfilesOf } from '../personal-profile.js';
 import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, OwnPhoneSchema, ProfilePreferencesSchema, UpdateProfilePreferencesRequestSchema, SecurityAlertsSeenRequestSchema, SetOwnPhoneRequestSchema, SignupChoiceRequestSchema } from '../schemas.js';
@@ -766,7 +767,20 @@ export async function buildMeFor(c: Context<AppEnv>, store: LedgerStore, user: U
   const withId = c.get('identity')?.via ? identified : await withBillPages(store, user.id, identified);
   // MUT-2258: the reviewer's open count, only while the review desk is on for him.
   const reviewer = await reviewerOfMe(c, store, user.id);
-  return reviewer ? { ...withId, reviewer } : withId;
+  const barmajiyatRequired = await owesLinkHere(c, store, user);
+  return { ...withId, ...(reviewer ? { reviewer } : {}), ...(barmajiyatRequired ? { barmajiyatRequired: true as const } : {}) };
+}
+
+/**
+ * BARMAJIYAT_REQUIRED: whether this surface shows the Barmajiyat screen. A sign-in answers with Me before there is a session
+ * on the request, so there the surface is the one that asked: the phone names its platform or calls a device route.
+ */
+async function owesLinkHere(c: Context<AppEnv>, store: LedgerStore, user: UserRecord): Promise<boolean> {
+  const door = c.get('barmajiyatDoor') ?? DOOR_OFF;
+  const identity = c.get('identity');
+  if (identity?.via) return false;
+  const kind = identity?.session?.kind ?? (c.req.header('x-app-platform') || c.req.path.includes('/device-') ? 'device' : 'cookie');
+  return doorCovers(door, kind, (name) => c.req.header(name)) && owesLink(store, user.id);
 }
 
 /** MUT-1158: `agentAccess` in Me; typed nullable so a delegated Me (delegatedMe) can leave it out. */
