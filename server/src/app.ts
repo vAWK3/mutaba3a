@@ -1506,7 +1506,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1151 (ADR-420): attack alerts to the person, burst counting and incident records, on the base store.
   const securityAlerts =
     deps.securityAlerts ??
-    new SecurityAlerts({ store, mailer, logger: deps.logger, pepper: sessions.pepper, settings: sessions, portalOrigin: sessions.portalOrigin ?? null, ...(deps.attackThresholds ? { thresholds: deps.attackThresholds } : {}) });
+    new SecurityAlerts({ store: deps.store, mailer, logger: deps.logger, pepper: sessions.pepper, settings: sessions, portalOrigin: sessions.portalOrigin ?? null, ...(deps.attackThresholds ? { thresholds: deps.attackThresholds } : {}) });
   // MUT-710 (ADR-274): the second step, shared by every sign-in route and setup links.
   const twoFactor = new TwoFactorFlow({
     keys: deps.twoFactorKeys ?? new TwoFactorKeys(`pepper:${sessions.pepper}`),

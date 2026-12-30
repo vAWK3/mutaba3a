@@ -1,3 +1,6 @@
+## 2026-12-30 - Security alerts are sent reliably (MUT-1151)
+- Files: server/src/app.ts, server/src/__tests__/routes-security-alerts-session.test.ts (new).
+
 ## 2026-12-30 - The terms name one paid plan, Pro; notes for website 0.27.0 (MUT-2740, MUT-2630)
 - Why: the unreleased terms 2026-12-30 still sold Solo, Business and Firm and offered a 14-day trial.
 - Changed: sections 4, 5 and 6 (en, ar): Pro, a subscription per business, no trial; cancelling, and an unpaid bill, end that business's subscription and it moves to Starter. Wording approved by Basel, 30 December 2026. New sha256 in the server and the test. Release notes 0.27.0 (en, ar).
