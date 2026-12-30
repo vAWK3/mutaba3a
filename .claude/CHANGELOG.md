@@ -3,6 +3,11 @@
 - Changed: sections 4, 5 and 6 (en, ar): Pro, a subscription per business, no trial; cancelling, and an unpaid bill, end that business's subscription and it moves to Starter. Wording approved by Basel, 30 December 2026. New sha256 in the server and the test. Release notes 0.27.0 (en, ar).
 - Files: src/content/legal/terms/2026-12-30.*.json, server/src/legal.ts, scripts/__tests__/legal-terms.test.ts, release-notes.json, docs/operations/before-release.md, .claude/DECISIONS.md.
 
+## 2026-12-30 - The ten Stripe sandbox checks of our own tax were run (MUT-2740)
+- Why: only Stripe itself shows what it does with our rates.
+- Found: a subscription with our rate can't upgrade or switch to yearly (Stripe refuses `tax_rates` with `pending_if_incomplete`), and an address change doesn't reach a scheduled downgrade. Neither touches sales while every country is off. No product code changed.
+- Files: docs/operations/billing-tax.md, server/src/billing/stripe/__tests__/plan-gateway.test.ts (an expected failure).
+
 ## 2026-12-30 - Stripe's product for the paid plan is called Pro (MUT-2631)
 - Why: the app says Pro / «احترافي», and Stripe's payment page would still have said Solo.
 - Changed: `PLAN_SPEC` names it "MTB3A Pro · متابعة احترافي"; the plan code, keys, metadata and amounts stay `solo`. `billing:plans` lists a plan's product under another name as a rename (Business and Firm too) and does it with `--apply`.
