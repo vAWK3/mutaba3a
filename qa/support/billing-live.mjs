@@ -371,6 +371,8 @@ async function main() {
       // Freelancer flows that still assume a trial are rewritten under MUT-1734.
       STARTER_PLAN: 'true',
       PLAN_CHECKOUT: 'true',
+      // ADR-811: closed in production until Basel opens it; the payment flows here need it open.
+      PAYMENTS_OPEN: 'true',
       EMAIL_DOMAIN_CHECKER: 'fixture',
       TRUSTED_PROXY_HOPS: '1',
       SIGNUP_RESPONSE_FLOOR_MS: '100',

@@ -25,6 +25,7 @@ function starterHarness(options: { starter?: boolean; planCheckout?: boolean } =
     receiptsLibrary: true,
     invoicingForAll: true,
     planCheckout: options.planCheckout ?? true,
+    paymentsOpen: true,
   });
   return { ...h, storage };
 }

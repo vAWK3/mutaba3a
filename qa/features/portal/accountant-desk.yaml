@@ -60,6 +60,19 @@ features:
       - The pane shows the chosen plan's monthly and yearly charge in the country's currency, with VAT included for Israel
       - POST /v1/accountant/customers/<id>/checkout-session carries the plan, the payment, the buyer, the country, the address and the return to the desk
       - Back on the desk the row says Activating, the live region says Active within a minute, and the row returns to Awaiting claim
+  - id: no-card-per-business
+    title: While plans are bought per business, the desk offers no Take card
+    tier: secondary
+    tickets: [MUT-2630]
+    paths:
+      - src/hosted/pages/client-books/useTakesCard.ts
+    steps:
+      - Open the desk with a client who has not claimed yet
+      - Open the client
+      - Add a client
+    expect:
+      - The row and the Client drawer have the link, code and email actions and no Take card
+      - After Add, the code pane offers Done only
   - id: add-card
     title: After Add, the accountant takes the card in the same drawer
     tier: secondary

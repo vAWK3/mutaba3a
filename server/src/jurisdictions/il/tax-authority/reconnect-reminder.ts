@@ -1,6 +1,7 @@
 import { normalizeEmail } from '../../../auth/users.js';
 import type { Mailer, SendResult } from '../../../email/ports.js';
 import type { Logger } from '../../../logger.js';
+import { hasClearance } from '../../offered.js';
 import { taxAuthorityPlanOf } from '../../../issuing/tax-authority-plan.js';
 import type { LedgerStore, TaxAuthorityConnectionRecord, UserLocale } from '../../../repositories/ports.js';
 
@@ -25,7 +26,7 @@ export const ENDED_WINDOW_DAYS = 7;
 const DAY_MS = 86_400_000;
 
 export type ReconnectStage = 'soon' | 'ended';
-export type ReconnectSkip = 'other-environment' | 'no-refresh' | 'profile-gone' | 'plan' | 'owner-gone' | 'owner-inactive' | 'suppressed';
+export type ReconnectSkip = 'other-environment' | 'no-refresh' | 'profile-gone' | 'country' | 'plan' | 'owner-gone' | 'owner-inactive' | 'suppressed';
 
 /** The stage due now for one consent's end, or null outside both windows. Pure. */
 export function reconnectStageOf(until: Date, now: Date): { stage: 'soon'; daysLeft: number } | { stage: 'ended' } | null {
@@ -114,6 +115,8 @@ async function recipientOf(
   if (connection.refreshTokenSealed === null) return { skip: 'no-refresh' };
   const profile = await options.store.organizations.getById(connection.organizationId);
   if (!profile) return { skip: 'profile-gone' };
+  // MUT-2754: a connection kept from before the business confirmed another country.
+  if (!(await hasClearance(options.store, profile.id))) return { skip: 'country' };
   if (!(await taxAuthorityPlanOf(options.store, profile, options.now)).allowed) return { skip: 'plan' };
   const owner = await options.store.users.getById(profile.ownerUserId ?? connection.connectedByUserId);
   if (!owner) return { skip: 'owner-gone' };

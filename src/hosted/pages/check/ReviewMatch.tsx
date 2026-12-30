@@ -12,6 +12,7 @@ import { booksCheckKey, staleReasonOf, useApplyFinding, useDismissFinding, useRe
 import { useReviewOnward } from '../views/receiptReviewHost';
 import { invalidateReceipts, nextReceiptId, useReceipts } from '../../data/receiptQueries';
 import { useOnline } from '../../data/useOnline';
+import { usePaymentsClosed } from '../../data/usePaymentsClosed';
 import { reviewMatchOf, type ReviewMatch } from '../../lib/booksCheckView';
 import { useWriteGate } from '../../session/me';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
@@ -70,6 +71,7 @@ export function ReviewMatchGate({ profile, receipt, children }: ReviewMatchGateP
 function Teaser({ rule }: { rule: 'R5' | 'R1' | 'R2' }) {
   const { t } = useLanguage();
   const drawers = useAccountDrawers();
+  const closed = usePaymentsClosed();
   const seen = useRef(false);
   useEffect(() => {
     if (seen.current) return;
@@ -81,16 +83,18 @@ function Teaser({ rule }: { rule: 'R5' | 'R1' | 'R2' }) {
     <p className="hp-rm-teaser" data-testid="review-match-teaser">
       <span className="hp-bc-chip hp-bc-chip-paid">{t(`hosted.booksCheck.lib.${kind}`)}</span>
       <span className="hp-bc-cause">{t('hosted.booksCheck.paidOnly')}</span>
-      <button
-        type="button"
-        className="hp-link-button"
-        onClick={() => {
-          trackBooksCheck('books_check_upgrade_clicked', { place: 'review' });
-          drawers.openBilling();
-        }}
-      >
-        {t('hosted.booksCheck.seePlans')}
-      </button>
+      {!closed && (
+        <button
+          type="button"
+          className="hp-link-button"
+          onClick={() => {
+            trackBooksCheck('books_check_upgrade_clicked', { place: 'review' });
+            drawers.openBilling();
+          }}
+        >
+          {t('hosted.booksCheck.seePlans')}
+        </button>
+      )}
     </p>
   );
 }

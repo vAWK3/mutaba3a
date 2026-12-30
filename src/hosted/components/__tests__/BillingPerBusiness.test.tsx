@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, ORG_B, emptyProfileRoutes, fail, me, ok, openProfileSheet, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import type { BillingOverview, BusinessBill, Me } from '../../api/client';
+import * as identityPage from '../../pages/auth/identity/identityPage';
 import { billNavigation } from '../../pages/profile/billPage';
+
+vi.mock('../../pages/auth/identity/identityPage', { spy: true });
 
 /** MUT-2630 / MUT-2634 (wireframe A): a paid business is made, bought and billed on its own. */
 
@@ -111,6 +114,22 @@ describe('Billing by business (MUT-2630, MUT-2634)', () => {
     expect(within(card).getByText(/Renews on/)).toBeInTheDocument();
     expect(within(card).getByText('Staff: up to 3')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: 'Change plan' })).toHaveAttribute('href', `https://business.brmajiyat.com/?business=${ORG_A}&section=subscription&from=mtb3a`);
+    expect(within(drawer).queryByRole('button', { name: /Subscribe|See plans/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['on Starter', { state: 'ACTIVE', source: 'STARTER', tier: 'STARTER', until: null, paused: false }],
+    ['on a grant that ends', { state: 'ACTIVE', source: 'OPERATOR', tier: 'BUSINESS', until: '2099-01-01T00:00:00.000Z', paused: false }],
+  ] as const)('someone with no Barmajiyat account %s connects one: no Subscribe, whichever way they came', async (_, billing) => {
+    const go = vi.spyOn(identityPage, 'goToIdentityPage').mockImplementation(() => {});
+    const mine = { ...person(false), profiles: [personal, { ...free, billing }] } as Me;
+    const { user } = portal(`/p/${ORG_A}?billing=true&step=subscribe`, mine, {
+      'GET /v1/billing': () => ok({ ...overview, coveredProfileIds: [ORG_A], catalog: { ILS: { month: 3900, year: 42900 }, USD: null }, planRefusal: 'CONNECT_BARMAJIYAT_FIRST' } as unknown as BillingOverview),
+      'GET /v1/billing/businesses': () => fail(404, 'NOT_FOUND'),
+    });
+    const drawer = await screen.findByRole('dialog', { name: 'Billing' });
+    await user.click(await within(drawer).findByRole('button', { name: 'Continue with Barmajiyat' }));
+    expect(go).toHaveBeenCalledWith({ mode: 'signin', locale: 'en', next: `/p/${ORG_A}`, door: true });
     expect(within(drawer).queryByRole('button', { name: /Subscribe|See plans/ })).not.toBeInTheDocument();
   });
 

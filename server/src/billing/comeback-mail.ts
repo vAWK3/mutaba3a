@@ -79,6 +79,8 @@ export interface ComebackRunOptions {
   offers?: readonly OfferEntry[];
   /** MUT-703 (PLAN_CHECKOUT): offer the lapsed plan at the plans' come-back. Absent = off (the legacy offer). */
   planSales?: boolean;
+  /** ADR-811 (PAYMENTS_OPEN): absent = closed: the run looks at nobody. */
+  paymentsOpen?: boolean;
   dryRun: boolean;
   elapsedMs?: () => number;
   budgetMs?: number;
@@ -101,7 +103,7 @@ export async function runComebackMail(options: ComebackRunOptions): Promise<{ su
   const budget = options.budgetMs ?? COMEBACK_MAIL_TIME_BUDGET_MS;
   const window = { endedAfter: new Date(now.getTime() - COMEBACK_STAGES[1].toDays * DAY_MS), endedUpTo: new Date(now.getTime() - COMEBACK_STAGES[0].fromDays * DAY_MS) };
   // MUT-565: an Accountant plan that ended is no come-back for the Freelancer plan (and has no offer of its own).
-  const people = latestPerPerson((await store.billing.comebackCandidates(window)).filter((c) => c.tier !== 'ACCOUNTANT'));
+  const people = latestPerPerson((options.paymentsOpen ? await store.billing.comebackCandidates(window) : []).filter((c) => c.tier !== 'ACCOUNTANT'));
   // One read per offer a run needs (the legacy one, or each lapsed plan's), warned once when there is none.
   const offers = new Map<string, Promise<ComebackOffer | null>>();
   const offerFor = (candidate: ComebackCandidate) => {

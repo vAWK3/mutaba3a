@@ -1183,6 +1183,7 @@
       "keptBilling": "Your account stays open. Your subscription is still set to end: open Billing to keep it.",
       "billingMissing": "Nothing changed. Write to us and we'll close your account.",
       "blocked": "{profiles} has other people working in it and no co-owner. Make one of them a co-owner, or remove them, before you close your account.",
+      "blockedAtDoor": "Before you close, hand over {names}: continue with Barmajiyat, or write to {email}.",
       "blockedPayer": "You still pay for a subscription ({accounts}). Hand it over or stop paying before you close your account."
     },
     "setup": {
@@ -3507,7 +3508,7 @@
         "vat": "Prices exclude VAT; VAT is added where the law requires it.",
         "cancelRule": "Cancel any time; you keep access until the end of the period you paid for."
       },
-      "openSoon": "Subscriptions open soon. We'll let you know before your trial ends.",
+      "openSoon": "Subscriptions aren't open yet.",
       "profilesTitle": "Covers your profiles",
       "subscribe": {
         "title": "Subscribe to Freelancer",
@@ -6000,6 +6001,14 @@
     },
       "barmajiyat": {
         "title": "Barmajiyat",
+        "door": {
+          "yours": "Is this your Barmajiyat account?",
+          "yes": "Yes",
+          "taken": "This Barmajiyat account is linked to another MTB3A account.",
+          "another": "Use another Barmajiyat account",
+          "barmajiyatDown": "Can’t reach Barmajiyat right now.",
+          "again": "Try again"
+        },
         "button": "Continue with Barmajiyat",
         "or": "or with your MTB3A account",
         "back": "Back to sign in",
@@ -6011,7 +6020,7 @@
         },
         "choice": {
           "title": "Continue to MTB3A",
-          "start": "Start with MTB3A",
+          "start": "Create an account",
           "have": "I already have an MTB3A account"
         },
         "link": {
@@ -7510,6 +7519,7 @@
       "switchToApp": "Switch to authenticator app",
       "turnOff": "Turn off two-step sign-in",
       "requiredNote": "Required while you issue documents or are connected to the Tax Authority.",
+      "requiredNoteIssuing": "Required while you issue documents.",
       "confirmLede": "Confirm with your password and your current code.",
       "offConfirm": "Turn off two-step sign-in? Sign-in will need only your password.",
       "confirmCode": "Code from your app",

@@ -106,8 +106,11 @@ describe('invoicing setup (MUT-646)', () => {
     expect(detailsGaps({ ...full, phone: '', email: null })).toEqual(['phone|email']);
     const row = (g: Parameters<typeof detailsGaps>[0]) => ({ ...g, legalName: 'x' }) as unknown as Parameters<typeof setupMissing>[0];
     const answered = { numberingAnsweredAt: new Date() } as Parameters<typeof setupMissing>[1];
-    expect(setupMissing(row({ ...full, phone: null }), answered)).toEqual(['DETAILS']);
-    expect(setupMissing(row(full), answered)).toEqual([]);
+    expect(setupMissing(row({ ...full, phone: null }), answered, null)).toEqual(['DETAILS']);
+    expect(setupMissing(row(full), answered, null)).toEqual([]);
+    const israeli = row({ ...full, country: 'IL' } as never);
+    expect(setupMissing(israeli, answered, 'IL')).toEqual([]);
+    expect(setupMissing(israeli, answered, 'JO')).toEqual(['DETAILS']);
   });
 
   it('the numbering answer can continue another tool’s numbers, per type; once a type has documents it is fixed', async () => {

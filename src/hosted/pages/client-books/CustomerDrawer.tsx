@@ -15,6 +15,7 @@ import { ClientMarketingRow } from './ClientMarketingRow';
 import { DeskBadge } from './DeskBadge';
 import { canTakeCardFor, type DeskRow } from './deskRules';
 import { TakeCardPane } from './TakeCardPane';
+import { useTakesCard } from './useTakesCard';
 import { TrialSummary } from './DeskTrial';
 
 /**
@@ -61,7 +62,7 @@ export function CustomerDrawer({ row, pane, onClose, onPane }: CustomerDrawerPro
   }, [claimed, customer.userId]);
   const showSpot = claimed && !seenAtOpen;
   const unclaimed = UNCLAIMED.has(customer.state);
-  const canTakeCard = canTakeCardFor(row);
+  const canTakeCard = canTakeCardFor(row, useTakesCard());
 
   const fail = (error: unknown) => {
     const mapped = mapDeskError(error);

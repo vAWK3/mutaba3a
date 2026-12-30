@@ -1,6 +1,7 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { closingRefusal, isAccountGone } from '../accounts/closure.js';
 import { ApiError } from '../errors.js';
+import { linkRequired, owesLink } from './barmajiyat-door.js';
 import { hasAgentAccess } from '../features.js';
 import { agentAuditFor } from '../oauth/audit.js';
 import type { OAuthService } from '../oauth/service.js';
@@ -96,6 +97,8 @@ export function authenticateAgent(options: AgentAuthOptions): MiddlewareHandler<
       throw challenge('invalid_token');
     }
     if (user.closure) throw closingRefusal(user.closure);
+    // The agent acts as the person, so it waits for their Barmajiyat account too. The grant is kept.
+    if (!via && c.get('barmajiyatDoor')?.required && (await owesLink(options.store, user.id))) throw linkRequired();
     if (!(await hasAgentAccess(options.store, user.id, options.agentAccessForAll ?? false))) {
       throw new ApiError('FEATURE_NOT_ENABLED', 'Connecting an agent is not turned on for this account', { feature: 'agent_access' });
     }

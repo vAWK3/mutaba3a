@@ -75,6 +75,28 @@ describe('MUT-2211: customers, expenses, income, documents and suppliers', () =>
     expect((await w.get('/v1/customers')).items).toHaveLength(2);
   });
 
+  it.each([['PS', false], ['JO', false], ['GB', false], ['IL', true], [null, true]] as const)('MUT-2743: a business whose confirmed country is %s reads the tax columns in its own words', async (country, israeli) => {
+    const w = await setup();
+    const me = await w.get('/v1/me');
+    expect((await w.app.request(`/admin/v1/users/${me.user.id}/features/invoicing`, { method: 'PUT', headers: admin })).status).toBe(200);
+    const own = await read(await w.post('/v1/profiles', { name: 'Olive', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }));
+    if (country) {
+      const details = { legalName: 'Olive', addressLine1: '1 Main St', line2: null, city: 'X', region: null, postalCode: null, country, taxNumber: null, email: 'o@x.com' };
+      await w.store.billingDetails.save({ organizationId: own.id, details: details as never, expectedVersion: 0, userId: me.user.id, at: w.clock.now });
+    }
+    const header = async (list: string, language: string) => {
+      const res = await w.app.request('/v1/list-exports', json({ list, format: 'csv', language, filters: {} }, { ...w.as, 'x-mutaba3a-profile': own.id }));
+      expect(res.status, await res.clone().text()).toBe(200);
+      const started = await read(res);
+      return (await text(await w.stream(started.ticket))).split('\r\n')[0]!;
+    };
+    for (const list of ['expenses', 'documents']) {
+      expect(/\bVAT\b/.test(await header(list, 'en'))).toBe(israeli);
+      expect((await header(list, 'he')).includes('מע״מ')).toBe(israeli);
+    }
+    expect((await header('customers', 'he')).includes('ח.פ')).toBe(israeli);
+  });
+
   it('expenses with a filter equal what the list returns for it, across page sizes; amounts stay in their currency', async () => {
     const w = await setup();
     const category = await read(await w.post('/v1/expense-categories', { name: 'Fuel' }));

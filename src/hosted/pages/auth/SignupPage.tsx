@@ -62,7 +62,8 @@ export function Signup({ partnerCode, invited = false, below, choosePlan = false
   const [pick, setPick] = useSignupPick(chosen);
   // MUT-2266 (ADR-703): the site page that brought this tab, read once and held for "send again"; storage is cleared once sent.
   const [acquisition] = useState(() => keptSiteAcquisition());
-  const wantedPlan = choosePlan ? wantedPlanOf(pick) : undefined;
+  // ADR-811: a link's plan counts only while prices can be read; with none on sale the sign-up is the plain one.
+  const wantedPlan = choosePlan && plans.data !== null ? wantedPlanOf(pick) : undefined;
   const shownPlans = choosePlan && phase.kind === 'form' ? (plans.data ?? null) : null;
 
   if (doors.isPending) return <CheckingSession />;

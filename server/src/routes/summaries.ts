@@ -17,6 +17,7 @@ import { currentProposal } from '../proposals/transitions.js';
 import type { AgreementRecord, ExpenseCursor, ExpensePage, ExpenseRecord, FeeProposalRecord, InstallmentRecord, LedgerStore, Organization, ProjectRecord, ReceivableRecord } from '../repositories/ports.js';
 import { latestTerms, termsTimeline } from '../retainers/terms.js';
 import { ACTIVITY_RANGE_MAX_MONTHS, ActivitySummaryQuerySchema, ActivitySummarySchema, VerdictQuerySchema, VerdictSchema, CustomerIdParamSchema, CustomerSummarySchema, OrganizationSummarySchema, PeriodSummaryQuerySchema, PeriodSummarySchema, ProjectIdParamSchema, ProjectSummaryResponseSchema, SummaryCurrencyQuerySchema, WithholdingSummaryQuerySchema, WithholdingSummarySchema } from '../schemas.js';
+import { offersWithholding } from '../jurisdictions/offered.js';
 import { withholdingByClient } from '../summaries/withholding.js';
 import type { Logger } from '../logger.js';
 import { ledgerEntries } from '../statements/lines.js';
@@ -169,10 +170,12 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
       security: [{ apiKey: [] }, ...PERSON_OR_MALAFAT],
       middleware: [requireScope('summaries:read')] as const,
       request: { query: WithholdingSummaryQuerySchema },
-      responses: { 200: { description: 'Withholding per client', content: { 'application/json': { schema: WithholdingSummarySchema } } }, ...validationResponse, ...errorResponses },
+      responses: { 200: { description: 'Withholding per client', content: { 'application/json': { schema: WithholdingSummarySchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
       const { organization } = c.get('auth');
+      // MUT-2754: as the uniform file, the summary isn't there where the country has no withholding.
+      if (!(await offersWithholding(store, organization.id))) throw new ApiError('NOT_FOUND', 'This country has no withholding tax');
       const today = todayFor(organization, c.get('now')());
       const q = c.req.valid('query');
       const year = (q.from ?? today).slice(0, 4);

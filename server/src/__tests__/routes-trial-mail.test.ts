@@ -39,6 +39,7 @@ function harness(overrides: Partial<AppDependencies> & { stripeOff?: boolean; ch
     now: () => NOW,
     mailer,
     billingGate: true,
+    paymentsOpen: true,
     stripe: overrides.stripeOff ? null : { webhookGateway: gateway, reconcileGateway: gateway, ...(overrides.checkout ? { checkoutGateway: overrides.checkout } : {}) },
     jobToken: JOB_TOKEN,
     ...overrides,

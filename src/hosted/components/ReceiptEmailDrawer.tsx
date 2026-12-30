@@ -17,6 +17,7 @@ import { CopyField } from './CopyField';
 import { Drawer } from './Drawer';
 import { Skeleton, Unreachable } from './QueryView';
 import { useToast } from './Toast';
+import { usePaymentsClosed } from '../data/usePaymentsClosed';
 import { visibleProfiles } from '../data/visibleProfiles';
 
 /**
@@ -68,19 +69,22 @@ export function ReceiptEmailDrawer({ onClose, profileId, profileName }: ReceiptE
 function Starter({ onClose }: { onClose: () => void }) {
   const { t } = useLanguage();
   const drawers = useAccountDrawers();
+  const closed = usePaymentsClosed();
   return (
     <section className="hp-email-in-section">
       <p>{t('hosted.emailIn.paidOnly')}</p>
-      <Button
-        variant="primary"
-        onClick={() => {
-          onClose();
-          // Close first, then open Billing: both live in the URL, so the second replaces the first's key.
-          window.setTimeout(() => drawers.openBilling('subscribe'), 0);
-        }}
-      >
-        {t('hosted.billing.starter.seePlans')}
-      </Button>
+      {!closed && (
+        <Button
+          variant="primary"
+          onClick={() => {
+            onClose();
+            // Close first, then open Billing: both live in the URL, so the second replaces the first's key.
+            window.setTimeout(() => drawers.openBilling('subscribe'), 0);
+          }}
+        >
+          {t('hosted.billing.starter.seePlans')}
+        </Button>
+      )}
     </section>
   );
 }

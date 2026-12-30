@@ -70,6 +70,8 @@ export interface InboundPipelineDeps {
   mailer: Mailer | null;
   /** The portal's plans page, for the two notices; null (no PORTAL_ORIGIN) sends none. */
   plansLink: string | null;
+  /** ADR-811 (PAYMENTS_OPEN): absent = closed: the notices carry no way to the plans. */
+  paymentsOpen?: boolean;
   logger: Logger;
   reportError: (err: unknown) => void;
   now: () => Date;
@@ -152,7 +154,7 @@ function payerOf(organization: Organization, fallbackUserId: string): string {
  */
 async function noticeOnce(deps: InboundPipelineDeps, kind: 'cap' | 'no_plan', organization: Organization, stamp: UsageStamp, fallbackUserId: string, vars: { used: number; cap: number } | null): Promise<void> {
   if (!deps.mailer || !deps.plansLink) return;
-  const plansLink = deps.plansLink;
+  const plansLink = deps.paymentsOpen ? deps.plansLink : null;
   const now = deps.now();
   const month = usageMonthOf(now);
   try {

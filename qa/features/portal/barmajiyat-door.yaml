@@ -1,0 +1,67 @@
+app: portal
+area: barmajiyat-door
+title: No MTB3A without a Barmajiyat account (ADR-810)
+tier: core
+# Runs on the server's own app with BARMAJIYAT_REQUIRED on and a key set made for the run (qa/support/identityWorld.ts); the
+# round trip through the real page is a manual check (docs/operations/before-release.md).
+paths:
+  - src/hosted/pages/auth/identity/BarmajiyatDoorPage.tsx
+  - src/hosted/pages/auth/identity/doorProblem.ts
+  - src/hosted/pages/auth/identity/IdentityReturnPage.tsx
+  - src/hosted/pages/auth/identity/identityPage.ts
+  - src/hosted/session/AuthGate.tsx
+  - server/src/auth/barmajiyat-door.ts
+  - server/src/identity/team-owner-move.ts
+  - server/src/routes/identity-sign-in.ts
+features:
+  - id: open-tab
+    title: A portal that was open is replaced by the step, and comes back as the same account
+    tier: core
+    steps:
+      - Open the portal with an account that has no Barmajiyat account, the setting off
+      - Switch the setting on and open another section
+      - Press Continue with Barmajiyat and sign in there with the same address
+    expect:
+      - Before the setting is on nothing is different
+      - Then the step stands in place of the portal, with Sign out and no Not now
+      - The same account opens, connected, with the same businesses
+  - id: other-address
+    title: Another address at Barmajiyat connects with the MTB3A password, never a new account
+    tier: core
+    steps:
+      - Sign in with the MTB3A email and password
+      - Press Continue with Barmajiyat and sign in there with another address
+      - Say the Barmajiyat address shown is theirs
+      - Type a wrong password, then the right one
+    expect:
+      - The Barmajiyat address is shown, with Use another Barmajiyat account, before any password
+      - Nothing on the way offers to start with MTB3A
+      - The wrong password connects nothing
+      - The same account opens, and no account was made
+  - id: taken-and-down
+    title: Another person's Barmajiyat account is refused in one sentence, and an outage can be tried again
+    tier: secondary
+    steps:
+      - Press Continue with Barmajiyat while the Barmajiyat page doesn't answer
+      - Press Try again and come back with a Barmajiyat account another person uses
+      - Press Use another Barmajiyat account and come back with one's own
+    expect:
+      - The outage is said, and the person stays on the step
+      - The other person's account is refused in one sentence, and nothing is connected
+      - One's own account connects
+  - id: languages
+    title: The step in Arabic, English and Hebrew, at desktop and phone widths, with the records download and closing the account
+    tier: secondary
+    steps:
+      - Open the step in each language at 1280 and 390 wide
+      - Open Download my records, then Close my account
+    expect:
+      - Nothing overflows, and Arabic and Hebrew read from the right
+      - Both drawers open over the step
+  - id: linked
+    title: A connected account never sees the step
+    tier: core
+    steps:
+      - Open the portal with a connected account, the setting on
+    expect:
+      - Home opens

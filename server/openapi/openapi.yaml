@@ -186,13 +186,13 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.660.0-mut1851
+  version: 1.663.0-mut2630
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, people:read, people:write, business:read, business:write, entitlements:read, entitlements:grant, ledger:read, ledger:post.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, SCOPE_NOT_ALLOWED_FOR_APP, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, DEVICE_REVOKED, DEVICE_EXPIRED, PAIRING_CODE_INVALID, INSUFFICIENT_SCOPE, NOT_A_SELLER, UNKNOWN_CATALOG_ITEM, PRINCIPAL_NOT_ACCEPTED, CAPABILITY_NOT_ALLOWED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, DAY_ALREADY_CLOSED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, LEDGER_ACCOUNTANT_ONLY, LEDGER_BUSINESS_ONLY, LEDGER_CURRENCY_LOCKED, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, ACCOUNT_NOT_POSTABLE, ENTRY_UNBALANCED, CONTROL_ACCOUNT, ACCOUNT_ARCHIVED, ALREADY_REVERSED, LEDGER_FINDINGS_OPEN, YEAR_OPEN_MONTHS, YEAR_CLOSED, EVENT_TYPE_NOT_ENABLED, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, INQUIRY_CLOSED, REVIEW_CLOSED, REVIEW_VERSION_STALE, REVIEW_NOT_MEETING, REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED, REVIEW_PERSONAL_DATA, REVIEW_WITHDRAW_EXPIRED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, SERVICE_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, SCAN_UNAVAILABLE, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, SCOPE_NOT_ALLOWED_FOR_APP, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, DEVICE_REVOKED, DEVICE_EXPIRED, PAIRING_CODE_INVALID, INSUFFICIENT_SCOPE, NOT_A_SELLER, UNKNOWN_CATALOG_ITEM, PRINCIPAL_NOT_ACCEPTED, CAPABILITY_NOT_ALLOWED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, DAY_ALREADY_CLOSED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, BARMAJIYAT_LINK_REQUIRED, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, LEDGER_ACCOUNTANT_ONLY, LEDGER_BUSINESS_ONLY, LEDGER_CURRENCY_LOCKED, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, ACCOUNT_NOT_POSTABLE, ENTRY_UNBALANCED, CONTROL_ACCOUNT, ACCOUNT_ARCHIVED, ALREADY_REVERSED, LEDGER_FINDINGS_OPEN, YEAR_OPEN_MONTHS, YEAR_CLOSED, EVENT_TYPE_NOT_ENABLED, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, INQUIRY_CLOSED, REVIEW_CLOSED, REVIEW_VERSION_STALE, REVIEW_NOT_MEETING, REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED, REVIEW_PERSONAL_DATA, REVIEW_WITHDRAW_EXPIRED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, SERVICE_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, SCAN_UNAVAILABLE, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -202,7 +202,7 @@ info:
 
     Maintenance (MUT-551): while the server's maintenance switch is on, every request carrying `X-App-Platform` answers 503 MAINTENANCE, sign-in included, before the minimum-build check. The portal and API keys are untouched.
 
-    409 CONFLICT responses carry details.reason, one of: VERSION_MISMATCH, CURRENCY_LOCKED, CUSTOMER_MISMATCH, HAS_ACTIVE_PROJECTS, PREVIEW_STALE, INTEGRATION_NOT_CONNECTED, RATE_ALREADY_SET, AGREEMENT_HAS_POSTED_RECEIVABLES, AGREEMENT_CANCELLED, PROJECT_HAS_OUTSTANDING, ALREADY_REVERSED, PROPOSAL_OPEN, PROPOSAL_NOT_OPEN, CATEGORY_NAME_TAKEN, ALREADY_SETTLED, ALREADY_ALLOCATED, REVERSED_BY_MALAFAT, ENTRY_KIND_MISMATCH, RECEIPT_ALREADY_FILED, OUTCOME_ALREADY_RECORDED, OUTCOME_NOT_RECORDED, OUTCOME_HAS_PAYMENTS, ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, COVERED_BY_MALAFAT, COVERED_BY_GRANT, BILLED_PER_BUSINESS, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP, PASSKEY_EXISTS, INSTALLMENT_VOIDED, PAYMENT_NOT_POSTED, ALREADY_INVITED, ACCOUNTANT_LIMIT, ALREADY_HAS_ACCESS, ACCOUNT_EXISTS, HAS_DOCUMENT, NOT_A_FIRM, NOT_A_BUSINESS, BILL_HAS_PAYMENTS, POSTED_BY_BILL, RECEIPT_NOT_READY, STATEMENT_NOT_READY, ALREADY_CONFIRMED, STATEMENT_NOT_CONFIRMED, UNDO_TOO_LATE, NO_ACCOUNTANT, ACCOUNTANT_CHANGED, VERSION_OLD, VERSION_REUSED.
+    409 CONFLICT responses carry details.reason, one of: VERSION_MISMATCH, CURRENCY_LOCKED, CUSTOMER_MISMATCH, HAS_ACTIVE_PROJECTS, PREVIEW_STALE, INTEGRATION_NOT_CONNECTED, RATE_ALREADY_SET, AGREEMENT_HAS_POSTED_RECEIVABLES, AGREEMENT_CANCELLED, PROJECT_HAS_OUTSTANDING, ALREADY_REVERSED, PROPOSAL_OPEN, PROPOSAL_NOT_OPEN, CATEGORY_NAME_TAKEN, ALREADY_SETTLED, ALREADY_ALLOCATED, REVERSED_BY_MALAFAT, ENTRY_KIND_MISMATCH, RECEIPT_ALREADY_FILED, OUTCOME_ALREADY_RECORDED, OUTCOME_NOT_RECORDED, OUTCOME_HAS_PAYMENTS, ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, COVERED_BY_MALAFAT, COVERED_BY_GRANT, BILLED_PER_BUSINESS, CONNECT_BARMAJIYAT_FIRST, BUSINESS_FIRST, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP, PASSKEY_EXISTS, INSTALLMENT_VOIDED, PAYMENT_NOT_POSTED, ALREADY_INVITED, ACCOUNTANT_LIMIT, ALREADY_HAS_ACCESS, ACCOUNT_EXISTS, HAS_DOCUMENT, NOT_A_FIRM, NOT_A_BUSINESS, BILL_HAS_PAYMENTS, POSTED_BY_BILL, RECEIPT_NOT_READY, STATEMENT_NOT_READY, ALREADY_CONFIRMED, STATEMENT_NOT_CONFIRMED, UNDO_TOO_LATE, NO_ACCOUNTANT, ACCOUNTANT_CHANGED, VERSION_OLD, VERSION_REUSED.
 
     422 VALIDATION_FAILED responses raised by business rules carry details.reason, one of: EMPLOYEE_UNKNOWN, DAY_TOO_LONG, PASSWORD_COMMON, AMOUNT_INVALID, VAT_RATE_MISSING, INSTALLMENTS_DO_NOT_SUM, PERCENTS_DO_NOT_SUM, MIXED_INSTALLMENT_BASIS, NO_INSTALLMENTS, TOO_MANY_INSTALLMENTS, NON_POSITIVE_INSTALLMENT, CURRENCY_MISMATCH, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOT_MANUAL, NOT_FIXED, NOT_RECURRING, SUPPLEMENT_EXCEEDS_UNPOSTED, NEW_INSTALLMENT_REQUIRED, NEGATIVE_NEW_INSTALLMENT, BILLING_DAY_INVALID, START_MONTH_INVALID, END_MONTH_INVALID, END_BEFORE_START, DATE_INVALID, TRIGGER_DATE_REQUIRED, ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_EXCEEDS_OUTSTANDING, ALLOCATION_DUPLICATE, RECEIVABLE_NOT_FOUND, RECEIVABLE_NOT_OPEN, RECEIVABLE_CUSTOMER_MISMATCH, PAYMENT_NOT_POSTED, NO_UNALLOCATED_FUNDS, CREDIT_EXCEEDS_OUTSTANDING, REPLACES_NOT_REVERSED, REPLACES_CUSTOMER_MISMATCH, NO_ELIGIBLE_RECEIVABLES, CUSTOMER_NOT_FOUND, CHANGE_EFFECTIVE_INVALID, CHANGE_NOTHING_CHANGED, FINAL_MONTH_INVALID, PREVIEW_TOKEN_REQUIRED, UPLOAD_INCOMPLETE, UPLOAD_MISMATCH, ATTACHMENT_TARGET_REQUIRED, ATTACHMENT_TARGET_AMBIGUOUS, MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, ATTACHMENT_NOT_READY, PROJECT_NOT_FOUND, PROFILE_REQUIRED, PROJECT_CUSTOMER_MISMATCH, CATEGORY_NOT_FOUND, CATEGORY_ARCHIVED, TOO_MANY_RECEIPTS, CUSTOMER_REQUIRED_FOR_OWED, CUSTOMER_REQUIRED, CUSTOMER_NOT_LINKED, CUSTOMER_OR_SKIP_REQUIRED, REASON_RESERVED, EXTERNAL_REFERENCE_NOT_ALLOWED, PAYMENT_HAS_NO_CUSTOMER, COMMISSION_RATE_INVALID, NOT_CONTINGENCY, OUTCOME_DATE_INVALID, COMMISSION_LABEL_REQUIRED, SCHEDULE_REQUIRED, NAME_REQUIRED, GROUP_RANGE_TOO_LONG, GROUP_LIMIT, GROUP_ID_REQUIRED, AMOUNT_REQUIRED, SAME_CURRENCY, COUNTRY_NEEDS_BUSINESS, PASSKEY_NOT_VERIFIED, PERIOD_INVALID, RECEIPT_NUMBER_INVALID, RECEIPT_NUMBER_NOT_ALLOWED, REDUCTION_EXCEEDS_OPEN, USE_CANCEL, REASON_REQUIRED, DRAFT_CONFLICT, DRAFT_REQUIRED, AGREEMENT_TYPE_MISMATCH, PRICING_BASIS_MISMATCH, PAYMENT_NOT_CORRECTABLE, NOTHING_TO_CORRECT, POSTED_INSTALLMENT_CHANGED, SELF_INVITE, INVITE_ADDRESS_REFUSED, VENDOR_REQUIRED, DUE_BEFORE_ISSUE, ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH (schema failures carry the zod issues in details instead).
     A DATE_INVALID on a range check also carries details.bound: past when the date is more than ten years (3660 days) before the organization's today (the floor on every money date, MUT-227), future when it is later than allowed.
@@ -905,6 +905,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SecurityAlert"
+        barmajiyatRequired:
+          type: boolean
+          enum:
+            - true
         consents:
           type: array
           items:
@@ -1868,6 +1872,7 @@ components:
                 - ACCOUNT_UNDER_REVIEW
                 - CURRENT_PASSWORD_WRONG
                 - ACCOUNT_CLOSING
+                - BARMAJIYAT_LINK_REQUIRED
                 - ACCOUNT_CLOSE_BLOCKED
                 - RECENT_SIGN_IN_REQUIRED
                 - PASSKEY_NOT_ACCEPTED
@@ -3399,9 +3404,35 @@ components:
           type: string
           maxLength: 1024
           description: "That account’s password. Omit to prove it by the mailbox instead: Identity must have verified the same address and MTB3A must have verified it too."
+        barmajiyatEmail:
+          type: string
+          minLength: 3
+          maxLength: 320
+          description: "Sent with `password`: the Barmajiyat address (`email` of needs_link) the person was shown and said is theirs. Another one than the token’s connects nothing, and the password is not checked. `client: web` needs it, and an address Barmajiyat verified (401 EMAIL_NOT_VERIFIED), and absent answers 401 TOKEN_STALE; from `client: app` absent is still accepted, for phones that don’t send it yet. Additive since 1.662.0-bar55."
       required:
         - idToken
         - email
+    BarmajiyatLinkRequest:
+      type: object
+      properties:
+        idToken:
+          type: string
+          minLength: 20
+          maxLength: 8192
+          description: The Barmajiyat Identity (Firebase Auth) ID token
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: This MTB3A account’s password. Needed unless Barmajiyat verified the same address this account verified; 403 RECENT_SIGN_IN_REQUIRED asks for it.
+        barmajiyatEmail:
+          type: string
+          minLength: 3
+          maxLength: 320
+          description: "Sent with `password`: the Barmajiyat address the person was shown and said is theirs (`details.barmajiyatEmail` of the 403). On a shared computer somebody else may still be signed in at Barmajiyat, so a password for an address nobody confirmed, or another one than the token’s, connects nothing and is not checked."
+      required:
+        - idToken
+      additionalProperties: false
     IdentityLinkCodeSent:
       type: object
       properties:
@@ -34411,6 +34442,8 @@ components:
       properties:
         configured:
           type: boolean
+        paymentsOpen:
+          type: boolean
         subscription:
           type: object
           nullable: true
@@ -34587,6 +34620,12 @@ components:
             - null
         usage:
           $ref: "#/components/schemas/BillingUsage"
+        planRefusal:
+          type: string
+          enum:
+            - CONNECT_BARMAJIYAT_FIRST
+            - BUSINESS_FIRST
+            - BILLED_PER_BUSINESS
         planNotices:
           type: array
           items:
@@ -52582,12 +52621,13 @@ components:
                   - other-environment
                   - no-refresh
                   - profile-gone
+                  - country
                   - plan
                   - owner-gone
                   - owner-inactive
                   - suppressed
                   - null
-                description: "MUT-736: `plan` = the payer’s plan has no Tax Authority connection (Starter); nothing to renew. Additive since 1.143.0-mut736."
+                description: "MUT-736: `plan` = the payer’s plan has no Tax Authority connection (Starter); nothing to renew. Additive since 1.143.0-mut736. MUT-2754: `country` = the business’s confirmed country has no Tax Authority to connect to."
               outcome:
                 type: string
                 nullable: true
@@ -62573,13 +62613,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/IdentitySignInState"
         "401":
-          description: "UNAUTHENTICATED reason TOKEN_INVALID or TOKEN_STALE (the Barmajiyat sign-in is over 30 minutes old), or INVALID_CREDENTIALS: the proof failed, or this account cannot be connected here"
+          description: "UNAUTHENTICATED reason TOKEN_INVALID or TOKEN_STALE (the Barmajiyat sign-in is over 30 minutes old, or `client: web` sent a password without `barmajiyatEmail`) or EMAIL_NOT_VERIFIED (`client: web`), or INVALID_CREDENTIALS: the proof failed, or this account cannot be connected here"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
-          description: "TWO_FACTOR_REQUIRED: nothing is connected until the second step passes; finishing it may answer the 409 below. ACCOUNT_UNDER_REVIEW"
+          description: "RECENT_SIGN_IN_REQUIRED reason PASSWORD_NEEDED: `barmajiyatEmail` is not the token’s address (details.barmajiyatEmail). TWO_FACTOR_REQUIRED: nothing is connected until the second step passes; finishing it may answer the 409 below. ACCOUNT_UNDER_REVIEW"
           content:
             application/json:
               schema:
@@ -62598,6 +62638,70 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: "SERVICE_UNAVAILABLE: the token or the code could not be checked; try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/barmajiyat-link:
+    post:
+      tags:
+        - Sign in with Barmajiyat
+      summary: Connect the account you are signed in to with your Barmajiyat account
+      description: "Connects THIS account whatever address the Barmajiyat account has, and makes no account. An open session alone is never enough, however recent: a connection is a lasting way in, so whoever holds a stolen session could keep the account. The proof is either the mailbox (Barmajiyat verified the same address this account verified, signed in at most 10 minutes ago) or this account’s password, which counts toward the sign-in lockout and is taken only together with the Barmajiyat address the person confirmed (`barmajiyatEmail`). The same connection again answers 200 and changes nothing. Operators are connected by the operator script. Additive since 1.662.0-bar55."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BarmajiyatLinkRequest"
+      responses:
+        "200":
+          description: "Connected: the person, as GET /v1/me"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: RECENT_SIGN_IN_REQUIRED (show details.barmajiyatEmail, then send it back as `barmajiyatEmail` with `password`), CURRENT_PASSWORD_WRONG, PRINCIPAL_NOT_ACCEPTED (also an operator), CROSS_SITE_REQUEST or ACCOUNT_CLOSING
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: Sign in with Barmajiyat is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason IDENTITY_UID_TAKEN (this Barmajiyat account is another MTB3A account’s), ACCOUNT_ALREADY_LINKED (this account has another Barmajiyat account) or CREDENTIAL_CHANGED (the password or the session changed meanwhile)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED reason TOKEN_INVALID, TOKEN_STALE (sign in to Barmajiyat again) or EMAIL_NOT_VERIFIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: also after 10 tries an hour with one Barmajiyat account"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "SERVICE_UNAVAILABLE: the token could not be checked; try again"
           content:
             application/json:
               schema:
@@ -75545,6 +75649,12 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:
@@ -95442,7 +95552,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "CONFLICT; `details.reason` is ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, COVERED_BY_MALAFAT, COVERED_BY_GRANT, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP (a Stripe customer gone, or a refusal Stripe will repeat: the operator fixes it), OFFER_ENDED (`expectedOffer` no longer applies; no Checkout was made), MUT-702 Part B: TRIAL_NOT_OFFERED (the Solo trial isn’t offered to this account) or PLAN_CHECKOUT_OFF (Solo, Business and Firm aren’t on sale on this server)"
+          description: "CONFLICT; `details.reason` is ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, CONNECT_BARMAJIYAT_FIRST, BUSINESS_FIRST, BILLED_PER_BUSINESS (a plan is bought per business, since 1.661.0-mut2630), COVERED_BY_MALAFAT, COVERED_BY_GRANT, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP (a Stripe customer gone, or a refusal Stripe will repeat: the operator fixes it), OFFER_ENDED (`expectedOffer` no longer applies; no Checkout was made), MUT-702 Part B: TRIAL_NOT_OFFERED (the Solo trial isn’t offered to this account) or PLAN_CHECKOUT_OFF (Solo, Business and Firm aren’t on sale on this server)"
           content:
             application/json:
               schema:
@@ -95519,7 +95629,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "CONFLICT; `details.reason` is ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, COVERED_BY_MALAFAT, COVERED_BY_GRANT, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP (a Stripe customer gone, or a refusal Stripe will repeat: the operator fixes it), OFFER_ENDED (`expectedOffer` no longer applies; no Checkout was made), MUT-702 Part B: TRIAL_NOT_OFFERED (the Solo trial isn’t offered to this account) or PLAN_CHECKOUT_OFF (Solo, Business and Firm aren’t on sale on this server)"
+          description: "CONFLICT; `details.reason` is ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, CONNECT_BARMAJIYAT_FIRST, BUSINESS_FIRST, BILLED_PER_BUSINESS (a plan is bought per business, since 1.661.0-mut2630), COVERED_BY_MALAFAT, COVERED_BY_GRANT, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP (a Stripe customer gone, or a refusal Stripe will repeat: the operator fixes it), OFFER_ENDED (`expectedOffer` no longer applies; no Checkout was made), MUT-702 Part B: TRIAL_NOT_OFFERED (the Solo trial isn’t offered to this account) or PLAN_CHECKOUT_OFF (Solo, Business and Firm aren’t on sale on this server)"
           content:
             application/json:
               schema:
@@ -95583,7 +95693,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "CONFLICT; `details.reason` is ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, COVERED_BY_MALAFAT, COVERED_BY_GRANT, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP (a Stripe customer gone, or a refusal Stripe will repeat: the operator fixes it), OFFER_ENDED (`expectedOffer` no longer applies; no Checkout was made), MUT-702 Part B: TRIAL_NOT_OFFERED (the Solo trial isn’t offered to this account) or PLAN_CHECKOUT_OFF (Solo, Business and Firm aren’t on sale on this server)"
+          description: "CONFLICT; `details.reason` is ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, CONNECT_BARMAJIYAT_FIRST, BUSINESS_FIRST, BILLED_PER_BUSINESS (a plan is bought per business, since 1.661.0-mut2630), COVERED_BY_MALAFAT, COVERED_BY_GRANT, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP (a Stripe customer gone, or a refusal Stripe will repeat: the operator fixes it), OFFER_ENDED (`expectedOffer` no longer applies; no Checkout was made), MUT-702 Part B: TRIAL_NOT_OFFERED (the Solo trial isn’t offered to this account) or PLAN_CHECKOUT_OFF (Solo, Business and Firm aren’t on sale on this server)"
           content:
             application/json:
               schema:
@@ -95641,7 +95751,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "CONFLICT; `details.reason` is ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, COVERED_BY_MALAFAT, COVERED_BY_GRANT, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP (a Stripe customer gone, or a refusal Stripe will repeat: the operator fixes it), OFFER_ENDED (`expectedOffer` no longer applies; no Checkout was made), MUT-702 Part B: TRIAL_NOT_OFFERED (the Solo trial isn’t offered to this account) or PLAN_CHECKOUT_OFF (Solo, Business and Firm aren’t on sale on this server)"
+          description: "CONFLICT; `details.reason` is ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, CONNECT_BARMAJIYAT_FIRST, BUSINESS_FIRST, BILLED_PER_BUSINESS (a plan is bought per business, since 1.661.0-mut2630), COVERED_BY_MALAFAT, COVERED_BY_GRANT, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP (a Stripe customer gone, or a refusal Stripe will repeat: the operator fixes it), OFFER_ENDED (`expectedOffer` no longer applies; no Checkout was made), MUT-702 Part B: TRIAL_NOT_OFFERED (the Solo trial isn’t offered to this account) or PLAN_CHECKOUT_OFF (Solo, Business and Firm aren’t on sale on this server)"
           content:
             application/json:
               schema:

@@ -23,6 +23,19 @@ export function describeLedgerStoreBusinessTeamsContract(name: string, makeStore
       expect(await store.businessTeams.listTeamSourced()).toEqual(expect.arrayContaining([a, b]));
     });
 
+    it('adds ids to a MIRROR record without losing any written at the same time, and never to a TEAM one', async () => {
+      const store = await makeStore();
+      const organizationId = (await store.organizations.create({ name: 'b', slug: `b-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' })).id;
+      expect(await store.businessTeams.addMirrored({ organizationId, memberIds: ['uid-1'], at: at(1) })).toBe(false);
+      await store.businessTeams.record({ organizationId, source: 'MIRROR', mirroredMemberIds: ['person-1'], at: at(1) });
+      const added = await Promise.all(['uid-1', 'uid-2', 'uid-3', 'uid-4', 'person-1'].map((id) => store.businessTeams.addMirrored({ organizationId, memberIds: [id], at: at(2) })));
+      expect(added).toEqual([true, true, true, true, true]);
+      expect(await store.businessTeams.get(organizationId)).toEqual({ organizationId, source: 'MIRROR', mirroredMemberIds: ['person-1', 'uid-1', 'uid-2', 'uid-3', 'uid-4'], updatedAt: at(2) });
+      await store.businessTeams.record({ organizationId, source: 'TEAM', mirroredMemberIds: [], at: at(3) });
+      expect(await store.businessTeams.addMirrored({ organizationId, memberIds: ['uid-1'], at: at(4) })).toBe(false);
+      expect((await store.businessTeams.get(organizationId))!.mirroredMemberIds).toEqual([]);
+    });
+
     it('writes down a removal the team already made, where MTB3A alone may not remove, but never the creator', async () => {
       const store = await makeStore();
       const person = async () => {

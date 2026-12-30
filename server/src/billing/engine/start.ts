@@ -57,6 +57,8 @@ export function startBillingEngine(o: {
   eventsSecret: string;
   verifier: IdentityVerifier;
   logger: Logger;
+  /** PAYMENTS_OPEN (ADR-811): absent, nothing is sold and no card is asked. */
+  paymentsOpen?: boolean;
   reporter: Pick<ErrorReporter, 'captureMessage'>;
   /** For tests. */
   collector?: Collector;
@@ -73,7 +75,7 @@ export function startBillingEngine(o: {
     });
   };
   const engine = new BillingEngine({
-    store: o.engineStore, catalog: SUITE_CATALOG, logger: o.logger, written: news,
+    store: o.engineStore, catalog: SUITE_CATALOG, logger: o.logger, written: news, paymentsOpen: o.paymentsOpen === true,
     collector: o.collector ?? createStripeCollector({ secretKey: o.stripeKey, ...CHECKOUT_BUDGET, nameOf: lineName, taxes: o.taxes }),
     ...engineTaxes(o.taxes),
     facts: personFacts({ store: o.store, catalog: SUITE_CATALOG, idsAfter: (cursor, limit) => o.engineStore.planOrgIdsAfter(cursor, limit) }),

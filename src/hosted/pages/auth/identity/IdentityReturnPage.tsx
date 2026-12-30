@@ -21,7 +21,9 @@ import { EMAIL_SHAPE, selfServiceFailure } from '../selfService';
 import { UnderReviewNotice } from '../UnderReviewNotice';
 import { forgetPartnerCode, keptPartnerCode } from './keptForTab';
 import { holdNewAccountProof } from './newAccountProof';
-import { goToIdentityPage, identityReturnOf, maskEmail, passkeyOffer, type IdentityReturn } from './identityPage';
+import { BarmajiyatDoorPage, ConfirmBarmajiyatAddress, DoorPassword } from './BarmajiyatDoorPage';
+import { barmajiyatAddressOf, doorAnswerOf, type DoorProblem } from './doorProblem';
+import { goToIdentityPage, identityPageAnswers, identityReturnOf, maskEmail, passkeyOffer, type IdentityReturn } from './identityPage';
 
 /** MUT-2599: the invitation pages that make an account; `/setup` (MUT-2600) claims one that was made for the person. */
 const INVITE_PATHS = ['/firm-invite', '/owner-invite', '/accountant-invite'];
@@ -34,6 +36,7 @@ const FAILURE_TEXT = {
   unreachable: 'hosted.barmajiyat.error.unreachable',
   rateLimited: 'hosted.barmajiyat.error.rateLimited',
   alreadyLinked: 'hosted.barmajiyat.error.alreadyLinked',
+  unverified: 'hosted.barmajiyat.error.unverified',
   disposable: 'hosted.selfService.refused.disposable',
   'no-mail': 'hosted.selfService.refused.noMail',
   other: 'hosted.selfService.refused.other',
@@ -54,11 +57,15 @@ type Step =
   /** 3a and 3b: the same verified address on both sides, proved by a mailed code. */
   | { kind: 'code'; token: string; facts: Facts; sent: boolean }
   /** 3c: the MTB3A email and password. */
-  | { kind: 'password'; token: string; facts: Facts; email: string }
+  | { kind: 'password'; token: string; facts: Facts; email: string; confirmed?: true }
   | { kind: 'twoFactor'; challenge: TwoFactorChallenge; next?: string | undefined }
+  /** From the Barmajiyat door (a session is open): the account's password is asked, or the try came to nothing. */
+  | { kind: 'doorPassword'; token: string; address: string; confirmed?: true }
+  | { kind: 'door'; problem: DoorProblem; token?: string | undefined }
   | { kind: 'offer'; next?: string | undefined };
 
 const failureOf = (error: unknown): Failure => {
+  if (reasonOf(error) === 'EMAIL_NOT_VERIFIED') return 'unverified';
   const refused = selfServiceFailure(error);
   if (refused.kind === 'notAccepted') return refused.reason;
   if (error instanceof ApiError && error.status === 409) return 'alreadyLinked';
@@ -86,7 +93,9 @@ export function IdentityReturnPage() {
   const [incoming] = useState<IdentityReturn>(() => identityReturnOf(location.hash || window.location.hash));
   const [step, setStep] = useState<Step>({ kind: 'exchanging' });
   const started = useRef(false);
-  const next = incoming.kind === 'error' ? undefined : incoming.next;
+  const next = incoming.next;
+  // The door's person has an account: the way on never offers a new one, not even when their session ended on the way.
+  const door = incoming.kind !== 'done' && incoming.door === true;
   // Starting an account follows the server's sign-up switch (MUT-1753).
   const signupOpen = useSelfServiceDoors().signup;
 
@@ -111,7 +120,8 @@ export function IdentityReturnPage() {
     if (state.state === 'signed_in' && state.me) return signedIn(state.me);
     const facts: Facts = { email: state.email ?? null, verified: state.emailVerified === true, exists: state.accountExists === true };
     // MUT-2599/2600: the page that asked for a new account gets the proof back and makes it with its own link.
-    if (next && (next === SETUP_PATH || (INVITE_PATHS.includes(next) && !facts.exists)) && (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.barmajiyatSignupOnly) {
+    // Never at the door: its person has an account already, and the proof would be spent on a second one.
+    if (!door && next && (next === SETUP_PATH || (INVITE_PATHS.includes(next) && !facts.exists)) && (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.barmajiyatSignupOnly) {
       holdNewAccountProof(token);
       return go(next);
     }
@@ -120,7 +130,9 @@ export function IdentityReturnPage() {
       const codeDoor = (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.barmajiyatLinkCode === true;
       return setStep(codeDoor ? { kind: 'code', token, facts, sent: false } : { kind: 'password', token, facts, email: facts.email ?? '' });
     }
-    if (facts.verified && (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.signup) return setStep({ kind: 'choose', token, facts });
+    if (!door && facts.verified && (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.signup) return setStep({ kind: 'choose', token, facts });
+    // Nobody could say whose Barmajiyat account it is: its page asks for the address's code at every sign-in.
+    if (!facts.verified || !facts.email) return setStep({ kind: 'failed', failure: 'unverified' });
     setStep({ kind: 'password', token, facts, email: '' });
   }
 
@@ -136,10 +148,34 @@ export function IdentityReturnPage() {
     }
   }
 
+  /** The door's link: this Barmajiyat account to the account whose session is open. Only a wrong password or a lock is thrown, to the password screen. */
+  async function linkHere(idToken: string, proof?: { password: string; barmajiyatEmail: string }) {
+    try {
+      return signedIn(await api.barmajiyatLink({ idToken, ...proof }));
+    } catch (error) {
+      const answer = doorAnswerOf(error);
+      if (answer === 'wrongPassword' || (answer === 'rateLimited' && proof)) throw error;
+      if (answer === 'password') return setStep({ kind: 'doorPassword', token: idToken, address: barmajiyatAddressOf(error) });
+      if (answer === 'signedOut') return settle(api.identitySignIn(idToken), idToken, (e) => setStep({ kind: 'failed', failure: failureOf(e) }));
+      if (answer === 'linkedMeanwhile') {
+        queryClient.removeQueries({ queryKey: ME_KEY });
+        return go(next);
+      }
+      setStep({ kind: 'door', problem: answer, token: idToken });
+    }
+  }
+
+  /** Back to the Barmajiyat page: to choose who comes back, or to verify the address there. */
+  async function anotherBarmajiyat() {
+    if (await identityPageAnswers()) goToIdentityPage({ mode: 'signin', locale: language, next, ...(door ? { door: true } : {}) });
+    else setStep(door ? { kind: 'door', problem: 'barmajiyatDown' } : { kind: 'failed', failure: 'unreachable' });
+  }
+
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     if (incoming.kind === 'error') {
+      if (door) return incoming.error === 'cancelled' ? go(next) : setStep({ kind: 'door', problem: 'failed' });
       // Back from the page's own manage screens: already signed in; only a failed sign-in shows an error.
       if (incoming.error === 'cancelled' && ME_CACHED(queryClient)) return go(undefined);
       return setStep({ kind: 'failed', failure: incoming.error });
@@ -148,12 +184,13 @@ export function IdentityReturnPage() {
       passkeyOffer.done();
       return go(incoming.next);
     }
+    if (door) return void linkHere(incoming.idToken);
     void settle(api.identitySignIn(incoming.idToken), incoming.idToken, (error) => setStep({ kind: 'failed', failure: failureOf(error) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one exchange per return; the token is read once
   }, [incoming]);
 
   if (step.kind === 'exchanging') return <CheckingSession />;
-  if (step.kind === 'failed') return <Failed failure={step.failure} />;
+  if (step.kind === 'failed') return <Failed failure={step.failure} onContinue={step.failure === 'unverified' ? anotherBarmajiyat : undefined} />;
   if (step.kind === 'underReview') return <UnderReviewNotice onLeave={() => void navigate({ to: '/sign-in', replace: true })} />;
   if (step.kind === 'twoFactor') {
     const finish = async (answer: TwoFactorAnswer) => {
@@ -170,6 +207,21 @@ export function IdentityReturnPage() {
         <TwoFactorStep challenge={step.challenge} submit={finish} onRestart={() => void navigate({ to: '/sign-in', replace: true })} restartLabel={t('hosted.twoFactor.backToSignIn')} />
       </AuthLayout>
     );
+  }
+  if (step.kind === 'doorPassword') {
+    const { token: proved, address } = step;
+    if (!step.confirmed) return <ConfirmBarmajiyatAddress address={address} onYes={() => setStep({ ...step, confirmed: true })} onAnother={anotherBarmajiyat} />;
+    return <DoorPassword next={next} link={(password) => linkHere(proved, { password, barmajiyatEmail: address })} />;
+  }
+  if (step.kind === 'door') {
+    const proof = step.token;
+    // Only an unanswered call is worth repeating with the same proof; every other refusal needs a fresh one.
+    const again = proof && (step.problem === 'unreachable' || step.problem === 'barmajiyatDown' || step.problem === 'rateLimited');
+    const retry = () => {
+      setStep({ kind: 'exchanging' });
+      void linkHere(proof!);
+    };
+    return <BarmajiyatDoorPage key={step.problem} problem={step.problem} next={next ?? '/'} onRetry={again ? retry : undefined} />;
   }
   if (step.kind === 'offer') return <PasskeyOffer onLater={() => go(next)} next={next} />;
 
@@ -196,12 +248,14 @@ export function IdentityReturnPage() {
       />
     );
   }
+  // Whose Barmajiyat account it is comes before the password here too.
+  if (step.facts.email && !step.facts.exists && !step.confirmed) return <ConfirmBarmajiyatAddress address={step.facts.email} onYes={() => setStep({ ...step, confirmed: true })} onAnother={anotherBarmajiyat} />;
   return (
     <PasswordLink
       facts={step.facts}
       initialEmail={step.email}
-      link={(email, password) => settle(api.identityLink({ idToken: token, email, password }), token, (e) => { throw e; })}
-      onNoAccount={signupOpen && step.facts.verified && !step.facts.exists ? () => setStep({ kind: 'choose', token, facts: step.facts }) : undefined}
+      link={(email, password) => settle(api.identityLink({ idToken: token, email, password, barmajiyatEmail: step.facts.email ?? '' }), token, (e) => { throw e; })}
+      onNoAccount={!door && signupOpen && step.facts.verified && !step.facts.exists ? () => setStep({ kind: 'choose', token, facts: step.facts }) : undefined}
       onFailed={fail}
     />
   );
@@ -209,8 +263,9 @@ export function IdentityReturnPage() {
 
 const ME_CACHED = (queryClient: ReturnType<typeof useQueryClient>) => queryClient.getQueryData(ME_KEY) !== undefined;
 
-function Failed({ failure }: { failure: Failure }) {
+function Failed({ failure, onContinue }: { failure: Failure; onContinue?: (() => Promise<void>) | undefined }) {
   const t = useT();
+  const [leaving, setLeaving] = useState(false);
   return (
     <AuthLayout>
       <section className="hp-card hp-signin-card">
@@ -219,6 +274,11 @@ function Failed({ failure }: { failure: Failure }) {
           <ErrorIcon className="hp-banner-icon" />
           <span>{t(FAILURE_TEXT[failure])}</span>
         </div>
+        {onContinue && (
+          <button type="button" className="btn btn-primary btn-md hp-block" disabled={leaving} aria-busy={leaving} onClick={() => { setLeaving(true); void onContinue().finally(() => setLeaving(false)); }}>
+            {t('hosted.barmajiyat.button')}
+          </button>
+        )}
         <Link to="/sign-in" className="btn btn-secondary btn-md hp-block">
           {t('hosted.barmajiyat.back')}
         </Link>

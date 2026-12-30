@@ -40,6 +40,7 @@ function harness({ sales = true, stripe = true, launch = true, now = NOW, on = [
     version: '0.1.0-test',
     now: () => now,
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60, absoluteHours: 24, secureCookie: true, trustedProxyHops: 1 },
+    paymentsOpen: true,
     ...(stripe ? { stripe: { webhookGateway: webhooks, reconcileGateway: webhooks, checkoutGateway: checkout } } : {}),
     billingCountries: COUNTRIES,
     planSales: sales,

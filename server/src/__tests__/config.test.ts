@@ -78,6 +78,14 @@ describe('loadConfig — sessions (MUT-38)', () => {
   });
 });
 
+describe('loadConfig: the billing details deadline (MUT-2743)', () => {
+  it('needs core issuing on, which opens the form that ends it', () => {
+    expect(() => loadConfig({ ...base, BILLING_DETAILS_DUE: '2027-02-01' })).toThrow('BILLING_DETAILS_DUE');
+    expect(loadConfig({ ...base, BILLING_DETAILS_DUE: '2027-02-01', CORE_INVOICING: 'true' })).toMatchObject({ CORE_INVOICING: true });
+    expect(loadConfig(base).BILLING_DETAILS_DUE).toBeNull();
+  });
+});
+
 describe('loadConfig — placeholder secrets (MUT-472, ADR-211)', () => {
   const PLACEHOLDER = 'replace-with-32-plus-random-characters-from-secret-manager';
 
@@ -1243,6 +1251,24 @@ describe('loadConfig — SIGNUP_BARMAJIYAT_ONLY (MUT-2598)', () => {
   it('refuses to start without Sign in with Barmajiyat, which would leave no way to make an account', () => {
     expect(() => loadConfig({ ...base, SIGNUP_BARMAJIYAT_ONLY: 'true' })).toThrow('SIGNUP_BARMAJIYAT_ONLY');
     expect(loadConfig({ ...base, SIGNUP_BARMAJIYAT_ONLY: 'true', IDENTITY_PROJECT_ID: 'barmajiyat-identity' }).SIGNUP_BARMAJIYAT_ONLY).toBe(true);
+  });
+});
+
+describe('loadConfig — BARMAJIYAT_REQUIRED', () => {
+  const identity = { IDENTITY_PROJECT_ID: 'barmajiyat-identity' };
+  it('is off by default, with no phone build asked', () => {
+    expect(loadConfig(base)).toMatchObject({ BARMAJIYAT_REQUIRED: false });
+    expect(loadConfig({ ...base, ...identity, BARMAJIYAT_REQUIRED: 'true' }).BARMAJIYAT_REQUIRED_IOS_FROM_BUILD).toBeUndefined();
+  });
+  it('takes a build per platform', () => {
+    expect(loadConfig({ ...base, ...identity, BARMAJIYAT_REQUIRED: 'true', BARMAJIYAT_REQUIRED_IOS_FROM_BUILD: '60', BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD: '61' })).toMatchObject({ BARMAJIYAT_REQUIRED: true, BARMAJIYAT_REQUIRED_IOS_FROM_BUILD: 60, BARMAJIYAT_REQUIRED_ANDROID_FROM_BUILD: 61 });
+  });
+  it('refuses to start when nobody could link, or with a build while it is off', () => {
+    expect(() => loadConfig({ ...base, BARMAJIYAT_REQUIRED: 'true' })).toThrow('IDENTITY_PROJECT_ID');
+    expect(() => loadConfig({ ...base, ...identity, BARMAJIYAT_REQUIRED_IOS_FROM_BUILD: '60' })).toThrow('BARMAJIYAT_REQUIRED');
+  });
+  it.each(['IOS', 'ANDROID'])('refuses to start with only the %s build: a phone could name the other platform', (platform) => {
+    expect(() => loadConfig({ ...base, ...identity, BARMAJIYAT_REQUIRED: 'true', [`BARMAJIYAT_REQUIRED_${platform}_FROM_BUILD`]: '60' })).toThrow('set both or neither');
   });
 });
 

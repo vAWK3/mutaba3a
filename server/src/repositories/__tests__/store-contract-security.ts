@@ -61,11 +61,16 @@ export function describeLedgerStoreSecurityContract(name: string, makeStore: () 
       expect(unseen.map((a) => a.kind)).toEqual(['tax_authority_connected', 'locked_out']);
       expect(unseen[0]).toMatchObject({ profileId, details: { profileName: 'Studio' }, seenAt: null, mailedAt: null });
 
-      expect(await store.security.mailedSince(user.id, 'new_device', at(0))).toBe(false);
+      expect(await store.security.mailedSince(user.id, 'new_device', null, at(0))).toBe(false);
       await store.security.markMailed(first.id, at(1));
-      expect(await store.security.mailedSince(user.id, 'new_device', at(0))).toBe(true);
-      expect(await store.security.mailedSince(user.id, 'new_device', at(2))).toBe(false);
-      expect(await store.security.mailedSince(user.id, 'locked_out', at(0))).toBe(false);
+      expect(await store.security.mailedSince(user.id, 'new_device', null, at(0))).toBe(true);
+      expect(await store.security.mailedSince(user.id, 'new_device', null, at(2))).toBe(false);
+      expect(await store.security.mailedSince(user.id, 'locked_out', null, at(0))).toBe(false);
+      // A mail about one business says nothing about another's.
+      await store.security.markMailed(unseen[0]!.id, at(3));
+      expect(await store.security.mailedSince(user.id, 'tax_authority_connected', profileId, at(0))).toBe(true);
+      expect(await store.security.mailedSince(user.id, 'tax_authority_connected', randomUUID(), at(0))).toBe(false);
+      expect(await store.security.mailedSince(user.id, 'tax_authority_connected', null, at(0))).toBe(false);
 
       expect(await store.security.markSeen(user.id, at(2), at(5))).toBe(2);
       expect((await store.security.unseenAlerts(user.id, 10)).map((a) => a.kind)).toEqual(['tax_authority_connected']);

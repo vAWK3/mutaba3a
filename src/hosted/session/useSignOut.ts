@@ -14,9 +14,10 @@ import { landingUrl } from './landingUrl';
  * signed in rather than being shown a sign-out that didn't happen. Once it did,
  * the tab leaves for the website in the person's language (MUT-2548).
  */
-export function useSignOut(options: { onFailed?: () => void; next?: string } = {}): { signOut: () => Promise<void>; signingOut: boolean } {
+export function useSignOut(options: { onFailed?: () => void; next?: string; to?: '/recover' } = {}): { signOut: () => Promise<void>; signingOut: boolean } {
   // MUT-562: `next` signs the next person in back to a page (the accountant invite's "use another account")
-  const { onFailed, next } = options;
+  // `to` leaves for another signed-out page (the Barmajiyat door's "Forgot your password?")
+  const { onFailed, next, to } = options;
   const queryClient = useQueryClient();
   const router = useRouter();
   const toast = useToast();
@@ -36,9 +37,10 @@ export function useSignOut(options: { onFailed?: () => void; next?: string } = {
       return;
     }
     announceSignedOut();
-    endSession(queryClient, router, { reason: 'signed_out' }, next ? null : landingUrl(language));
-    if (next) void router.navigate({ to: '/sign-in', search: { next }, replace: true });
-  }, [queryClient, router, toast, t, language, onFailed, next]);
+    endSession(queryClient, router, { reason: 'signed_out' }, next || to ? null : landingUrl(language));
+    if (to) void router.navigate({ to, replace: true });
+    else if (next) void router.navigate({ to: '/sign-in', search: { next }, replace: true });
+  }, [queryClient, router, toast, t, language, onFailed, next, to]);
 
   return { signOut, signingOut };
 }

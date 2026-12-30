@@ -112,7 +112,8 @@ import { prismaDocumentRequestBatches } from './prisma-document-request-batches.
 import { prismaRepeatSchedules, recordRepeatIssueTx } from './prisma-repeat.js';
 import { prismaQuoteDrafts } from './prisma-quote-drafts.js';
 import { PURGE_PROFILE_TABLES, PURGE_UNKEYED_USER_COLUMNS, PURGE_USER_COLUMNS, RETAINED_ISSUING_DOCUMENT_TABLES, RETAINED_ISSUING_PROFILE_TABLES, RETAINED_ISSUING_TABLES } from './prisma-purge-tables.js';
-import { rulesOfMany, type OrganizationRulesFacts } from '../jurisdictions/index.js';
+import { ratesLeft } from '../issuing/credit-rates.js';
+import { issuedUnderCore, rulesOfMany, type OrganizationRulesFacts } from '../jurisdictions/index.js';
 import { CANCELLATION_ZONE, handsOverArchive, retentionSweepMetadata } from '../issuing/retention.js';
 import { GRACE_MS, isDueForPurge } from '../accounts/closure.js';
 import { decidePurge, purgeAuditRows, type PurgeCandidate, type PurgeDecision } from '../accounts/purge-plan.js';
@@ -4703,8 +4704,15 @@ export class PrismaLedgerStore implements LedgerStore {
     findByUid: async (uid) => mapNullable(await this.prisma.barmajiyatIdentity.findUnique({ where: { uid } }), toBarmajiyatIdentity),
     findByUser: async (userId) => mapNullable(await this.prisma.barmajiyatIdentity.findUnique({ where: { userId } }), toBarmajiyatIdentity),
     link: async (input) => {
-      const outcome = await retryLostIdentityRace(() => translate(() => this.prisma.$transaction((tx) => linkIdentityTx(tx, input))));
-      return outcome.linked ? { linked: true, identity: outcome.identity } : outcome;
+      return retryLostIdentityRace(() => translate(() => this.prisma.$transaction(async (tx) => {
+        if (input.session) {
+          // The person's row first, as a password reset and a disable take it: whichever commits first wins.
+          const [owner] = await tx.$queryRaw<Array<{ passwordHash: string | null; status: string; operatorAt: Date | null }>>`SELECT "passwordHash", status, "operatorAt" FROM users WHERE id = ${input.userId}::uuid FOR SHARE`;
+          const [session] = await tx.$queryRaw<Array<{ revokedAt: Date | null }>>`SELECT "revokedAt" FROM sessions WHERE id = ${input.session.id}::uuid AND "userId" = ${input.userId}::uuid FOR SHARE`;
+          if (!owner || owner.passwordHash !== input.session.passwordHash || owner.status !== 'ACTIVE' || owner.operatorAt !== null || !session || session.revokedAt !== null) throw new StateConflict('user', 'CREDENTIAL_CHANGED');
+        }
+        return linkIdentityTx(tx, input);
+      })));
     },
     unlink: ({ userId, at, audit }) =>
       this.prisma.$transaction(async (tx) => {
@@ -11995,6 +12003,14 @@ interface CreditTarget {
   live: LiveAllocation[];
 }
 
+/** MUT-2743: `ratesLeft` of an original and the credit notes already on it, read under the caller's locks. */
+async function ratesLeftTx(tx: Tx, organizationId: string, originalId: string): Promise<Map<number, bigint>> {
+  const docs = await tx.issuedDocument.findMany({ where: { organizationId, OR: [{ id: originalId }, { docType: 'CREDIT_NOTE', originalId }] }, select: { id: true, pricesIncludeVat: true, netMinor: true, grossMinor: true } });
+  const lines = await tx.issuedDocumentLine.findMany({ where: { documentId: { in: docs.map((d) => d.id) } }, orderBy: { index: 'asc' } });
+  const rated = docs.map((d) => ({ ...d, lines: lines.filter((l) => l.documentId === d.id) }));
+  return ratesLeft(rated.find((d) => d.id === originalId)!, rated.filter((d) => d.id !== originalId));
+}
+
 /**
  * MUT-643 (D1, D4): finds the 305 or 320 a credit note credits and locks what the credit may move. Payments first, in id
  * order, then the Owed: the order every payment writer takes (allocate, reverse, correct, terms corrections), so a
@@ -12006,7 +12022,7 @@ async function creditTargetTx(tx: Tx, input: IssueDocumentInput, originalId: str
   const { organizationId } = input;
   const original = await tx.issuedDocument.findFirst({
     where: { id: originalId, organizationId, docType: { in: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT'] } },
-    select: { id: true, grossMinor: true, receivableId: true, customerId: true },
+    select: { id: true, grossMinor: true, receivableId: true, customerId: true, jurisdictionPackVersion: true },
   });
   if (!original?.receivableId || original.customerId !== input.customerId) throw new IssueRefused({ kind: 'original_not_found' });
   const receivableId = original.receivableId;
@@ -12020,7 +12036,8 @@ async function creditTargetTx(tx: Tx, input: IssueDocumentInput, originalId: str
   const owed = await tx.receivable.findUniqueOrThrow({ where: { id: receivableId } });
   const noted = await tx.issuedDocument.aggregate({ where: { organizationId, docType: 'CREDIT_NOTE', originalId: original.id }, _sum: { grossMinor: true } });
   const outstandingMinor = owed.status === 'OPEN' ? owed.grossMinor - owed.paidMinor - owed.creditedMinor : 0n;
-  const refusal = creditNoteRefusal({ original, owed, creditedByNotesMinor: noted._sum.grossMinor ?? 0n, outstandingMinor }, input);
+  const rates = issuedUnderCore(original.jurisdictionPackVersion) ? await ratesLeftTx(tx, organizationId, original.id) : null;
+  const refusal = creditNoteRefusal({ original, owed, creditedByNotesMinor: noted._sum.grossMinor ?? 0n, outstandingMinor, rates }, input);
   if (refusal) throw new IssueRefused(refusal);
   return { owed, live };
 }
@@ -12100,7 +12117,8 @@ async function releasePaidPartTx(tx: Tx, input: IssueDocumentInput, target: Cred
 async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<IssueResult> {
   const { organizationId } = input;
   const number = await nextIssuedNumberTx(tx, organizationId, input.docType);
-  await lockBillingCountryTx(tx, organizationId, at);
+  const confirmedCountry = await lockBillingCountryTx(tx, organizationId, input.jurisdiction, at);
+  if (confirmedCountry) throw new IssueRefused({ kind: 'country_changed', country: confirmedCountry });
   // MUT-660: an unlocked read says whether the document takes its entry over or is linked to it (posting nothing); the
   // locked read below must agree, so a linked document never takes a ledger number.
   const expected = input.fromEntry ? fromEntryMode(await entryStateTx(tx, organizationId, input.fromEntry), input.docType) : null;

@@ -2,6 +2,7 @@ import { createRoute, type OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
+import { assertClearance, taxAuthorityOff } from '../jurisdictions/offered.js';
 import { checkAllocation, normalizeLookupNumber, type AllocationCheckResult, type ExpectedInvoice } from '../jurisdictions/il/tax-authority/invoice-check.js';
 import type { TaxAuthorityDeps } from '../jurisdictions/il/tax-authority/service.js';
 import type { TaxAuthorityPlan } from '../issuing/tax-authority-plan.js';
@@ -55,7 +56,7 @@ function view(result: AllocationCheckResult, supplier: { name: string; id: strin
 
 export function registerAllocationCheckRoutes(app: OpenAPIHono<AppEnv>, deps: AllocationCheckRouteDeps): void {
   const configured = (): TaxAuthorityDeps => {
-    if (!deps.taxAuthority) throw new ApiError('NOT_FOUND', 'Not found', { reason: 'TAX_AUTHORITY_OFF' });
+    if (!deps.taxAuthority) throw taxAuthorityOff();
     return deps.taxAuthority;
   };
 
@@ -63,6 +64,7 @@ export function registerAllocationCheckRoutes(app: OpenAPIHono<AppEnv>, deps: Al
   async function run(c: Context<AppEnv>, raw: string, expected: ExpectedInvoice, entry: Entry, expenseId: string | null) {
     const ta = configured();
     const { organization, user } = sessionAuth(c);
+    await assertClearance(deps.store, organization.id);
     const now = c.get('now')();
     const number = normalizeLookupNumber(raw);
     if (!number) throw new ApiError('VALIDATION_FAILED', 'An allocation number is 9 to 30 digits', { field: 'allocationNumber', reason: 'ALLOCATION_NUMBER_INVALID' });
@@ -120,6 +122,7 @@ export function registerAllocationCheckRoutes(app: OpenAPIHono<AppEnv>, deps: Al
     async (c) => {
       configured();
       const { organization } = sessionAuth(c);
+      await assertClearance(deps.store, organization.id);
       const expense = await deps.store.expenses.getById(organization.id, c.req.valid('param').expenseId);
       if (!expense) throw new ApiError('NOT_FOUND', 'No such expense');
       if (!expense.allocationNumber) throw new ApiError('VALIDATION_FAILED', 'This expense has no allocation number', { field: 'allocationNumber', reason: 'ALLOCATION_NUMBER_MISSING' });

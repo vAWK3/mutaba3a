@@ -34,6 +34,9 @@ export const issuableCurrency = (currency: string, rules: IssuingRules | undefin
 /** The country of the issuer: a client elsewhere is "abroad". */
 export const homeCountryOf = (rules: IssuingRules | undefined | null): string => rules?.country ?? 'IL';
 
+/** MUT-2743: outside Israel a client's tax number is optional text, kept as typed (the server's core rules: scheme FREE_TEXT). */
+export const freeTaxNumber = (rules: IssuingRules | undefined | null): boolean => rules?.rules?.taxId.scheme === 'FREE_TEXT';
+
 /** The rate as shown: 4 decimals at most, cut from the server's string (never rounded here). */
 export const shownRate = (rate: string): string => rate.replace(/^(\d+\.\d{4})\d*$/, '$1').replace(/^(\d+)$/, '$1.0000');
 

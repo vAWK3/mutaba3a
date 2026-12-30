@@ -15,6 +15,8 @@ import { TwoPanelLayout } from '../../components/TwoPanelLayout';
 import { browserTimezone } from '../../format/timezones';
 import { useAdoptAccountLocale } from '../../i18n/HostedLanguageProvider';
 import { ME_KEY, meQuery } from '../../session/me';
+import { useOwesBarmajiyat } from '../auth/identity/doorProblem';
+import { BarmajiyatDoorPage } from '../auth/identity/BarmajiyatDoorPage';
 import { useSignOut } from '../../session/useSignOut';
 import { TERMS_CLIENT_RELEASE, termsHref, termsLanguageOf } from '../../terms';
 import { BarmajiyatSignUp } from '../auth/identity/newAccount';
@@ -61,6 +63,7 @@ export function JoinFirmPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const incoming = tokenFromHash(location.hash);
+  const owesBarmajiyat = useOwesBarmajiyat();
   const [token, setToken] = useState(() => incoming ?? inviteForTab());
   if (incoming && incoming !== token) setToken(incoming);
 
@@ -71,6 +74,8 @@ export function JoinFirmPage() {
   }, [location.hash, incoming, navigate]);
 
   const id = useLocation({ select: (l) => (l.search as Record<string, unknown>).id });
+  // Signed in without a Barmajiyat account: that first, then back here (the invitation is kept for this tab).
+  if (owesBarmajiyat) return <BarmajiyatDoorPage />;
   return <Frame>{token ? <FromToken key={token} token={token} /> : <FromMe invitationId={typeof id === 'string' ? id : null} />}</Frame>;
 }
 

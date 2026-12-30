@@ -39,7 +39,7 @@ import {
   YearlySwitchRequestSchema,
   YearlySwitchResultSchema,
 } from '../schemas.js';
-import { auditOn, limit, refusedResponses, requireCheckout, SESSION_ONLY, viaStripe } from './billing.js';
+import { assertOpen, auditOn, limit, refusedResponses, requireCheckout, SESSION_ONLY, viaStripe } from './billing.js';
 
 /**
  * MUT-531 (plan §2.5, D1–D4, R2, ADR-238): changing one's own plan from Billing. Person-level and signed in only, like
@@ -78,6 +78,8 @@ export interface BillingPlanRouteOptions {
   plan: PlanGateway | null;
   limiter: RateLimiter;
   logger: Pick<Logger, 'warn' | 'error'>;
+  /** ADR-811 (PAYMENTS_OPEN): absent = closed: no switch, no stay offer and no Resume now, all of which charge. */
+  paymentsOpen?: boolean;
   /** MUT-532 (D11): where the stay offer's coupon is named. Defaults to offers.json. */
   offers?: readonly OfferEntry[];
 }
@@ -129,6 +131,7 @@ const CANCELLABLE_STATUSES: ReadonlySet<string> = new Set(['active', 'trialing',
 
 export function billingPlanRoutes(store: LedgerStore, options: BillingPlanRouteOptions): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
+  const open = options.paymentsOpen === true;
 
   /** The shown subscription as Stripe holds it now, and whether it may switch (D2, D4, D13). */
   async function switchOf(user: UserRecord, now: Date) {
@@ -177,6 +180,7 @@ export function billingPlanRoutes(store: LedgerStore, options: BillingPlanRouteO
       const { user } = c.get('identity');
       const now = c.get('now')();
       await limit(c, options.limiter, user.id, now);
+      assertOpen(open);
       const { plan, live, decision } = await switchOf(user, now);
       const prorationDate = new Date(Math.floor(subscriptionNow(live, now).getTime() / 1000) * 1000);
       const { amountDue, currency, renewsOn } = await preview(user, plan, live, decision.yearly.id, prorationDate);
@@ -204,6 +208,7 @@ export function billingPlanRoutes(store: LedgerStore, options: BillingPlanRouteO
       const body = c.req.valid('json');
       const now = c.get('now')();
       await limit(c, options.limiter, user.id, now);
+      assertOpen(open);
       const prorationDate = new Date(body.prorationDate);
       const { plan, live, decision } = await switchOf(user, now);
       const age = subscriptionNow(live, now).getTime() - prorationDate.getTime();
@@ -340,7 +345,7 @@ export function billingPlanRoutes(store: LedgerStore, options: BillingPlanRouteO
         {
           endsOn: live.currentPeriodEnd?.toISOString() ?? null,
           pause: pause.ok ? { options: pause.options.map((o) => ({ months: o.months, from: o.from.toISOString(), until: o.until.toISOString() })) } : null,
-          stayOffer: stay.ok ? { percentOff: stay.offer.percentOff, months: stay.offer.months, currency: stay.offer.currency, monthlyAmount: stay.offer.monthlyAmount, listAmount: stay.offer.listAmount } : null,
+          stayOffer: open && stay.ok ? { percentOff: stay.offer.percentOff, months: stay.offer.months, currency: stay.offer.currency, monthlyAmount: stay.offer.monthlyAmount, listAmount: stay.offer.listAmount } : null,
         },
         200,
       );
@@ -421,6 +426,8 @@ export function billingPlanRoutes(store: LedgerStore, options: BillingPlanRouteO
       if (!live.pause) throw planConflict('NOT_PAUSED');
       const at = subscriptionNow(live, now);
       const started = live.pause.from === null || live.pause.from <= at;
+      // Undoing a pause still to come charges nothing; resuming charges a month today.
+      if (started) assertOpen(open);
       const result = await viaStripe(() => plan.endPause({ subscriptionId: live.id, mode: started ? 'now' : 'undo' }), user, customer, options.logger);
       await endLatest(user, 'PAUSE', at).catch((err: unknown) => options.logger.error({ err, userId: user.id }, 'billing pause event not ended'));
       const payment = PAYMENT_OF[result.outcome];
@@ -502,6 +509,7 @@ export function billingPlanRoutes(store: LedgerStore, options: BillingPlanRouteO
       const body = c.req.valid('json');
       const now = c.get('now')();
       await limit(c, options.limiter, user.id, now);
+      assertOpen(open);
       const { plan, live, customer } = await shownPlan(user, now, () => stayNotAvailable('NO_SUBSCRIPTION'));
       const at = subscriptionNow(live, now);
       const decision = await stayOf(subjectOf(live), await store.billing.retentionEventsOf(user.id), true, c.get('requestId'));

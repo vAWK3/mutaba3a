@@ -115,6 +115,22 @@ describe('issuing under the core rules (MUT-2419)', () => {
     expect(await reason(await credit({ ...LINES[0], taxRateBasisPoints: 1700 }))).toEqual({ status: 422, reason: 'TAX_RATE_NOT_ON_ORIGINAL' });
   });
 
+  it('MUT-2743: credit notes give back no more at a rate than the invoice charged at it', async () => {
+    const { post, body } = await world();
+    // 120.00 at 20%, 60.00 at 0%, 52.50 at 5%.
+    const invoice = await read(await post('/v1/issued-documents', body()));
+    const credit = async (unitPrice: string, taxRateBasisPoints: number) => {
+      const res = await post('/v1/issued-documents', body({ docType: 'CREDIT_NOTE', originalId: invoice.id, lines: [{ description: 'Back', kind: 'SERVICE', quantity: '1', unitPrice, taxRateBasisPoints }] }));
+      return { status: res.status, details: (await read(res)).error?.details };
+    };
+    expect(await credit('150.00', 2000)).toMatchObject({ status: 422, details: { reason: 'CREDIT_EXCEEDS_ORIGINAL', maximum: '12000', taxRateBasisPoints: 2000 } });
+    expect((await credit('60.00', 2000)).status).toBe(201);
+    expect(await credit('60.00', 2000)).toMatchObject({ status: 422, details: { maximum: '4800', taxRateBasisPoints: 2000 } });
+    expect((await credit('40.00', 2000)).status).toBe(201);
+    expect((await credit('50.00', 500)).status).toBe(201);
+    expect((await credit('60.00', 0)).status).toBe(201);
+  });
+
   it('refuses the document types that belong to a country, and withholding', async () => {
     const { post, body, reason } = await world();
     for (const docType of ['TAX_INVOICE_RECEIPT', 'PAYMENT_REQUEST']) {
@@ -136,16 +152,28 @@ describe('issuing under the core rules (MUT-2419)', () => {
     expect((await read(res)).error.code).toBe('APP_UPDATE_REQUIRED');
   });
 
-  it('details saved as Israeli issue nothing once the billing address is elsewhere, then follow it', async () => {
-    const w = await world({ confirm: false, issuer: { country: 'IL', vatId: '515251312', dealerType: 'COMPANY', tax: undefined } });
-    expect(w.saved.status).toBe(200);
+  const SAVED_AS_ISRAELI = { confirm: false, issuer: { country: 'IL', vatId: '515251312', dealerType: 'COMPANY', tax: undefined } };
+
+  it('MUT-2743: a business with Israeli documents can’t confirm another country', async () => {
+    const w = await world(SAVED_AS_ISRAELI);
     expect((await w.post('/v1/issued-documents', w.body({ currency: 'ILS', lines: [LINES[0]] }))).status).toBe(201);
+    expect(await w.reason(await w.h.app.request(`/v1/profiles/${w.id}/billing-details`, json(BILLING, w.owner.auth, 'PUT')))).toEqual({ status: 409, reason: 'COUNTRY_LOCKED' });
+    expect((await w.h.app.request(`/v1/profiles/${w.id}/billing-details`, json({ ...BILLING, country: 'IL', taxNumber: null }, w.owner.auth, 'PUT'))).status).toBe(200);
+  });
+
+  it('details saved as Israeli are to do again once the billing address is elsewhere, and nothing is issued until then', async () => {
+    const w = await world(SAVED_AS_ISRAELI);
+    expect(w.saved.status).toBe(200);
+    const setup = async () => read(await w.h.app.request('/v1/issuing/setup', { headers: w.on }));
+    expect(await setup()).toMatchObject({ canIssue: true, steps: { details: 'done' } });
     expect((await w.h.app.request(`/v1/profiles/${w.id}/billing-details`, json(BILLING, w.owner.auth, 'PUT'))).status).toBe(200);
-    expect(await w.reason(await w.post('/v1/issued-documents', w.body({ currency: 'ILS', lines: [LINES[0]] })))).toEqual({ status: 409, reason: 'COUNTRY_FROM_BILLING' });
+    expect(await setup()).toMatchObject({ canIssue: false, missing: ['DETAILS'], steps: { details: 'todo' } });
+    expect(await w.reason(await w.post('/v1/issued-documents', w.body({ lines: [LINES[0]] })))).toEqual({ status: 409, reason: 'ISSUING_SETUP_INCOMPLETE' });
     const version = (await w.h.store.issuing.getIssuer(w.id))!.version;
     const moved = await w.h.app.request('/v1/issuer', json(ISSUER, { ...w.on, 'if-match': `"${version}"` }, 'PUT'));
     expect(moved.status).toBe(200);
     expect(await read(moved)).toMatchObject({ country: 'GB', vatId: 'GB 12' });
+    expect(await setup()).toMatchObject({ canIssue: true, missing: [] });
     expect((await w.post('/v1/issued-documents', w.body())).status).toBe(201);
   });
 

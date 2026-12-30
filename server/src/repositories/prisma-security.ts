@@ -68,7 +68,7 @@ export function prismaSecurity(db: () => PrismaClient): SecurityRepository {
         }),
       ),
 
-    mailedSince: async (userId, kind, since) => (await db().securityAlert.count({ where: { userId, kind, mailedAt: { gte: since } } })) > 0,
+    mailedSince: async (userId, kind, profileId, since) => (await db().securityAlert.count({ where: { userId, kind, profileId, mailedAt: { gte: since } } })) > 0,
 
     markMailed: async (id, at) => {
       await db().securityAlert.updateMany({ where: { id }, data: { mailedAt: at } });

@@ -12,6 +12,7 @@ import {
   checkoutRefusalOf,
   type AccountantCatalog,
   currentSubscription,
+  hasOpenSubscription,
   EVERY_COUNTRY,
   isReturnPath,
   planCheckout,
@@ -41,8 +42,7 @@ import { listPriceOf } from '../billing/retention.js';
 import { comebackFactsOf, comebackOfferOrNothing } from '../billing/comeback-read.js';
 import { entitlementsWithFactsFor } from '../billing/coverage.js';
 import { businessCapView as viewOf } from '../billing/business-cap.js';
-import { billedPerBusiness } from '../billing/per-business.js';
-import { billPagesOf } from '../identity/bill-page.js';
+import { personPlanRefusalOf } from '../billing/per-business.js';
 import { profilePlanSubscriptions, trialTimelineOf } from '../billing/entitlement.js';
 import { currentPlanOf, intervalOfLookupKey, PLAN_NAMES, PLANS_ON_SALE, type PlanName } from '../billing/plans.js';
 import type { LimitsTable } from '../billing/plan-limits.js';
@@ -104,6 +104,8 @@ export interface BillingRouteOptions {
   accountantAccess?: boolean;
   /** MUT-702 Part B (PLAN_CHECKOUT): Solo, Business and Firm are on sale. Absent = off (only the legacy Freelancer Checkout). */
   planSales?: boolean;
+  /** ADR-811 (PAYMENTS_OPEN): absent = closed: no price, no offer, and every door that takes a card or money answers PLAN_CHECKOUT_OFF. */
+  paymentsOpen?: boolean;
 }
 
 export const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
@@ -118,7 +120,7 @@ export const refusedResponses = {
   401: errorResponse('No valid session'),
   403: errorResponse('PRINCIPAL_NOT_ACCEPTED, or CROSS_SITE_REQUEST'),
   409: errorResponse(
-    'CONFLICT; `details.reason` is ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, COVERED_BY_MALAFAT, COVERED_BY_GRANT, ' +
+    'CONFLICT; `details.reason` is ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, CONNECT_BARMAJIYAT_FIRST, BUSINESS_FIRST, BILLED_PER_BUSINESS (a plan is bought per business, since 1.661.0-mut2630), COVERED_BY_MALAFAT, COVERED_BY_GRANT, ' +
       'NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP (a Stripe customer gone, or a refusal Stripe will repeat: the operator fixes it), ' +
       'OFFER_ENDED (`expectedOffer` no longer applies; no Checkout was made), MUT-702 Part B: TRIAL_NOT_OFFERED (the Solo trial isn’t ' +
       'offered to this account) or PLAN_CHECKOUT_OFF (Solo, Business and Firm aren’t on sale on this server)',
@@ -132,8 +134,9 @@ export const refusedResponses = {
 export function billingRoutes(store: LedgerStore, options: BillingRouteOptions): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   const offers = options.offers ?? OFFERS;
+  const open = options.paymentsOpen === true;
   // MUT-702 Part B (ADR-288): the plans on sale go through the provider port; its one adapter is Stripe.
-  const provider = options.planSales && options.checkout ? stripeProvider(options.checkout) : null;
+  const provider = open && options.planSales && options.checkout ? stripeProvider(options.checkout) : null;
 
   app.openapi(
     createRoute({
@@ -172,7 +175,7 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
       const now = c.get('now')();
       const [summary, catalog, owned] = await Promise.all([
         store.billing.summaryOf(user.id),
-        options.checkout ? catalogOrNothing(options.checkout, options.logger, c.get('requestId')) : NO_CATALOG,
+        options.checkout && open ? catalogOrNothing(options.checkout, options.logger, c.get('requestId')) : NO_CATALOG,
         ownedWithEntitlements(store, user.id, now),
       ]);
       // MUT-565 (ADR-251): everything below is the profile plan's; the Accountant plan has its own field.
@@ -183,11 +186,12 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
       const catalogs: OfferCatalogs = { legacy: catalog, plans: provider && options.checkout ? await planCatalogsOrNothing(options.checkout, options.logger, requestId) : null };
       // MUT-1105 (ADR-388): the tester's own running pilot opens the pilot offer (PILOT_END on; null for everyone else).
       const pilotWindow = pilotOfferWindowOf(store, user.id, owned, now);
-      const shownOffers = options.checkout ? await offersView(store, user.id, subscriptions, now, offers, options.checkout, catalogs, provider !== null, options.logger, requestId, pilotWindow) : null;
+      const shownOffers = options.checkout && open ? await offersView(store, user.id, subscriptions, now, offers, options.checkout, catalogs, provider !== null, options.logger, requestId, pilotWindow) : null;
       const accountantView = options.accountantAccess ? await accountantPlanView(store, user.id, summary, now, options.checkout, options.logger, requestId) : null;
       // Granted only by an operator (Basel, 2026-12-12): shown to a person who has it, never as an offer to one who has not.
       const accountantPlan = accountantView && accountantView.state !== 'NONE' ? accountantView : null;
-      const yearlySwitch = shown && options.plan ? await yearlySwitchLine(store, user.id, options.plan, shown, catalogs, now, options.logger, requestId) : null;
+      const planRefusal = open ? await personPlanRefusalOf(store, user.id) : null;
+      const yearlySwitch = open && shown && options.plan ? await yearlySwitchLine(store, user.id, options.plan, shown, catalogs, now, options.logger, requestId) : null;
       const [plans, billingAddress] = provider
         ? await Promise.all([plansView(catalogs.plans, shownOffers, await limitsOf(store, now)), summary.account ? addressOrNothing(provider, summary.account.stripeCustomerId, options.logger, requestId) : null])
         : [[], null];
@@ -195,7 +199,9 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
         {
           configured: options.checkout !== null,
           subscription: shown && summary.account ? subscriptionView(shown, summary.account.currency) : null,
-          canManage: summary.account !== null,
+          paymentsOpen: open,
+          // Closed, Stripe's page opens only for somebody who has something there to end.
+          canManage: summary.account !== null && (open || hasOpenSubscription(summary.subscriptions)),
           trial: summary.trialStartedAt ? trialView(summary.trialStartedAt) : null,
           catalog: { ILS: amountsOf(catalog.ILS), USD: amountsOf(catalog.USD) },
           countries: countriesView(options.countries),
@@ -206,6 +212,7 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
           accountantPlan,
           // MUT-702 (ADR-275): provider-neutral, from the same entitlements the gate reads.
           currentPlan: currentPlanOf(owned.entitlements),
+          ...(planRefusal ? { planRefusal } : {}),
           // MUT-735 (ADR-281): one primary-key read of this month's counters.
           usage: await billingUsage(store, user.id, owned, now),
           // MUT-950: the person's unseen plan-limit changes (a congratulations for an increase, a notice for a decrease).
@@ -219,7 +226,7 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
           vatRate: vatRateView(options.taxes),
           vatRates: options.taxes.list().map(({ country, percent }) => ({ country, percent })),
           // MUT-752 (ADR-296): the free pilot, from the same facts and `now` as the entitlements.
-          pilot: await pilotView(store, user.id, owned, now, catalogs.plans),
+          pilot: await pilotView(store, user.id, owned, now, catalogs.plans, open),
           // MUT-753 (ADR-330): the pilot's end state, from the same facts.
           pilotEnded: await pilotEndedView(store, user.id, owned, now),
           // MUT-1352 (ADR-469): an after-pilot trial an accountant gave, from the same facts.
@@ -265,6 +272,7 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
       const body = c.req.valid('json');
       const now = c.get('now')();
       await limit(c, options.limiter, user.id, now);
+      assertOpen(open);
       const checkout = requireCheckout(options.checkout);
       const returnUrl = returnUrlOf(c, body.returnPath, options.portalOrigin);
       // MUT-565 (ADR-251): the Accountant plan's Checkout is its own path; nothing below applies to it.
@@ -272,9 +280,8 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
         // Basel, 2026-12-12: nobody chooses or signs up for the Accountant plan; an operator grants it. Checkout never opens.
         throw new ApiError('NOT_FOUND', 'Not found');
       }
+      await assertSoldToPerson(store, user.id);
       if (body.plan === 'solo' || body.plan === 'business' || body.plan === 'firm') {
-        // MUT-2630: where a business has its own bill page, a plan for the whole person would charge for it twice.
-        if (await billedPerBusiness(store, user.id) && (await billPagesOf(store, user.id, await ownedProfilesOf(store, user.id))).size > 0) throw refusalError('BILLED_PER_BUSINESS');
         const url = await planSale(c, store, checkout, user, { ...body, plan: body.plan }, returnUrl, now, options, provider);
         return c.json({ url }, 200);
       }
@@ -359,8 +366,10 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
       const now = c.get('now')();
       // The accountant's presses, not the customer's, are what is limited.
       await limit(c, options.limiter, user.id, now);
+      assertOpen(open);
       const checkout = requireCheckout(options.checkout);
       const returnUrl = returnUrlOf(c, body.returnPath, options.portalOrigin);
+      await assertSoldToPerson(store, customer.id);
       const url = await startPlanCheckout(c, store, checkout, { payer: customer, actor: user, unclaimed: true }, body, returnUrl, now, options, provider);
       return c.json({ url }, 200);
     },
@@ -388,6 +397,8 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
       const returnUrl = returnUrlOf(c, returnPath, options.portalOrigin);
       const summary = await store.billing.summaryOf(user.id);
       if (!summary.account) throw refusalError('NO_BILLING_ACCOUNT');
+      // ADR-811: closed, no card is asked for, and Stripe's own page is for somebody who has something there to end.
+      if (flow === 'card' || !hasOpenSubscription(summary.subscriptions)) assertOpen(open);
       const customer = summary.account.stripeCustomerId;
       const { url } = await viaStripe(() => checkout.createPortalSession({ customer, returnUrl: `${returnUrl}?billing=true&portal=${flow === 'card' ? 'card' : 'returned'}`, ...(flow ? { flow } : {}) }), user, customer, options.logger);
       const profiles = await ownedProfilesOf(store, user.id);
@@ -415,6 +426,7 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
       const { user } = c.get('identity');
       const now = c.get('now')();
       await limit(c, options.limiter, user.id, now);
+      assertOpen(open);
       const nothing = { outcome: 'nothing-due' as const, hostedInvoiceUrl: null };
       const plan = options.plan;
       if (!plan) throw new ApiError('BILLING_NOT_CONFIGURED', 'Stripe is not configured on this server');
@@ -550,6 +562,8 @@ function refusalError(reason: Refusal): ApiError {
 const CONFLICT_MESSAGES: Record<Exclude<Refusal, 'VALIDATION_FAILED' | 'COUNTRY_NEEDS_BUSINESS' | 'PRICES_NOT_SET' | 'ADDRESS_INVALID'>, string> = {
   TRIAL_NOT_OFFERED: 'The Solo trial is not offered to this account',
   PLAN_CHECKOUT_OFF: 'These plans are not on sale yet',
+  CONNECT_BARMAJIYAT_FIRST: 'Connect your Barmajiyat account first; then each business is paid for on its own bill page',
+  BUSINESS_FIRST: 'Add a business first; each business is paid for on its own bill page',
   BILLED_PER_BUSINESS: 'Each business is paid for on its own bill page',
   ALREADY_SUBSCRIBED: 'You already have a subscription; change it from Manage billing',
   RESUME_IN_PORTAL: 'Your last payment did not go through; pay the open invoice from Manage billing',
@@ -561,6 +575,17 @@ const CONFLICT_MESSAGES: Record<Exclude<Refusal, 'VALIDATION_FAILED' | 'COUNTRY_
   BILLING_ACCOUNT_NEEDS_HELP: 'We could not open billing for your account; please contact us',
   OFFER_ENDED: 'The offer you saw no longer applies; nothing was charged',
 };
+
+/** ADR-811 (PAYMENTS_OPEN): the refusal of every door that asks for a card or money while payments are closed. */
+export function assertOpen(open: boolean): void {
+  if (!open) throw refusalError('PLAN_CHECKOUT_OFF');
+}
+
+/** MUT-2630: with the billing engine on, no Checkout sells a plan for the whole person (`personPlanRefusalOf`). */
+async function assertSoldToPerson(store: LedgerStore, payerId: string): Promise<void> {
+  const refusal = await personPlanRefusalOf(store, payerId);
+  if (refusal) throw refusalError(refusal);
+}
 
 export function requireCheckout(checkout: CheckoutGateway | null): CheckoutGateway {
   if (!checkout) throw new ApiError('BILLING_NOT_CONFIGURED', 'Stripe is not configured on this server');
@@ -619,7 +644,7 @@ async function ownedWithEntitlements(store: LedgerStore, userId: string, now: Da
  * MUT-752 (ADR-296, eng review D1): GET /v1/billing's `pilot`: the person's live pilot grant, while an operator grant
  * covers their profiles and they don't pay. The Welcome flag is read only for a pilot (one primary-key read).
  */
-async function pilotView(store: LedgerStore, userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>, now: Date, planCatalogs: OfferCatalogs['plans']) {
+async function pilotView(store: LedgerStore, userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>, now: Date, planCatalogs: OfferCatalogs['plans'], open: boolean) {
   const pilot = pilotOf(pilotFactsOf(userId, owned), now);
   if (!pilot) return null;
   // MUT-758 (ADR-298): the start and the first scan and invoice, so web and phone send "first" events once, with timing.
@@ -641,7 +666,8 @@ async function pilotView(store: LedgerStore, userId: string, owned: Awaited<Retu
     watchConsentAt: watchConsentAt?.toISOString() ?? null,
     // MUT-761 (amends ADR-330): the catalog GET already read (no second provider call), else the file as Expected.
     pricesExpected: prices.expected,
-    plans: pilotPlansOf(prices.prices, await limitsOf(store, now)),
+    // ADR-811: with payments closed there is nothing to price.
+    plans: open ? pilotPlansOf(prices.prices, await limitsOf(store, now)) : [],
     // MUT-1102 (ADR-388, plan T4): the countdown stage, with PILOT_END on only (off: the shape of before, byte for byte).
     ...(store.billing.pilotEnd ? { stage: pilotStageOf({ createdAt: pilot.grantCreatedAt, endsAt: pilot.endsAt }, now) } : {}),
   };
@@ -1037,7 +1063,8 @@ export async function startPlanCheckout(
   provider: BillingProvider | null,
 ): Promise<string> {
   const { payer, actor } = who;
-  if (!provider) throw refusalError('PLAN_CHECKOUT_OFF');
+  // MUT-2630: Business and Firm are closed; no Checkout sells them, whoever asks.
+  if (!provider || !PLANS_ON_SALE.includes(body.plan)) throw refusalError('PLAN_CHECKOUT_OFF');
   const address = body.address ?? null;
   if (!address || address.country !== body.country || addressRefusalOf(address)) throw refusalError('ADDRESS_INVALID');
   const [summary, owned] = await Promise.all([store.billing.summaryOf(payer.id), ownedWithEntitlements(store, payer.id, now)]);

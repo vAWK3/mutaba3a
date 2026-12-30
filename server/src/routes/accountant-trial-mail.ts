@@ -17,7 +17,7 @@ import { AccountantTrialMailSummarySchema, ErrorEnvelopeSchema } from '../schema
  */
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 
-export function accountantTrialMailRoutes(options: { store: LedgerStore; mailer: Mailer; logger: Logger; push: PushService | null; portalOrigin: string | undefined; enabled: boolean }): OpenAPIHono<AppEnv> {
+export function accountantTrialMailRoutes(options: { store: LedgerStore; mailer: Mailer; logger: Logger; push: PushService | null; portalOrigin: string | undefined; enabled: boolean; paymentsOpen?: boolean }): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   app.openapi(
     createRoute({
@@ -40,7 +40,7 @@ export function accountantTrialMailRoutes(options: { store: LedgerStore; mailer:
     async (c) => {
       if (!options.enabled) throw new ApiError('NOT_FOUND', 'Not found');
       const origin = setupLinkOrigin(options.portalOrigin, c.req.url);
-      const { summary } = await runAccountantTrialMail({ store: options.store, mailer: options.mailer, push: options.push, logger: options.logger, now: c.get('now')(), subscribeLink: trialMailLinks(origin).subscribe, dryRun: false });
+      const { summary } = await runAccountantTrialMail({ paymentsOpen: options.paymentsOpen === true, store: options.store, mailer: options.mailer, push: options.push, logger: options.logger, now: c.get('now')(), subscribeLink: trialMailLinks(origin).subscribe, dryRun: false });
       return c.json(summary, 200);
     },
   );

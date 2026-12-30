@@ -25,7 +25,8 @@
       },
       "business": {
         "taxId": "מספר מס",
-        "idOrVat": "מספר מס"
+        "idOrVat": "מספר מס",
+        "noTaxId": "אין מספר מס"
       }
     },
     "expenses": {
@@ -65,13 +66,18 @@
         "writtenoff": "נמחק ויש חשבונית"
       },
       "cause": {
-        "R14": "חשבונית {number}"
+        "R14": "חשבונית {number}",
+        "R7vat": "מס בקבלה בלבד"
+      },
+      "act": {
+        "R7vat": "הוספת מס"
       }
     },
     "receipts": {
       "kind": {
         "TAX_INVOICE": "חשבונית",
-        "CREDIT_NOTE": "הודעת זיכוי"
+        "CREDIT_NOTE": "הודעת זיכוי",
+        "TAX_INVOICE_RECEIPT": "חשבונית/קבלה"
       },
       "review": {
         "vatRead": "המסמך מציג מס בסך {amount}"
@@ -142,6 +148,9 @@
         "ev": {
           "credited": "הודעת זיכוי {number} · {amount}"
         }
+      },
+      "fx": {
+        "rateOfOriginal": "השער של חשבונית {number} · {rate} · {date}"
       }
     },
     "documentsDue": {
@@ -174,7 +183,8 @@
       },
       "docType": {
         "TAX_INVOICE": "חשבונית",
-        "CREDIT_NOTE": "הודעת זיכוי"
+        "CREDIT_NOTE": "הודעת זיכוי",
+        "INVOICE_RECEIPT": "חשבונית/קבלה"
       },
       "daily": {
         "rate": "מס {rate}%"
@@ -205,7 +215,31 @@
       }
     },
     "vendorPage": {
-      "taxId": "מספר מס"
+      "taxId": "מספר מס",
+      "noTaxId": "אין מספר מס"
+    },
+    "transfer": {
+      "import": {
+        "field": {
+          "taxId": "מספר מס"
+        }
+      }
+    },
+    "home": {
+      "noTaxId": {
+        "title": "לקוחות בלי מספר מס",
+        "seeAll": "הצגת לקוחות בלי מספר מס",
+        "count": {
+          "one": "לקוח אחד בלי מספר מס",
+          "two": "שני לקוחות בלי מספר מס",
+          "other": "{count} לקוחות בלי מספר מס"
+        }
+      }
+    },
+    "expenseDocuments": {
+      "columns": {
+        "deductibleVat": "מס לקיזוז"
+      }
     }
   }
 }

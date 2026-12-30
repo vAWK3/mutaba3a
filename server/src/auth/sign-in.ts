@@ -374,7 +374,7 @@ export function identityLinkConflict(reason: string): ApiError {
 }
 
 /** The connection's audit row, on the person's own profile. */
-async function identityLinkedAudit(c: Context<AppEnv>, store: LedgerStore, userId: string, proof: PendingIdentityLink['proof']): Promise<AuditEventInput[]> {
+export async function identityLinkedAudit(c: Context<AppEnv>, store: LedgerStore, userId: string, proof: PendingIdentityLink['proof']): Promise<AuditEventInput[]> {
   const personal = (await store.memberships.listByUser(userId))[0];
   if (!personal) return [];
   return [{ organizationId: personal.organizationId, actorType: 'USER', actorId: userId, action: 'user.identity_linked', entityType: 'user', entityId: userId, metadata: { proof }, requestId: c.get('requestId') }];
@@ -425,6 +425,7 @@ async function issueSession(c: Context<AppEnv>, deps: SignInDeps, user: UserReco
   if (link && session.identityLinked) {
     deps.twoFactor.log(c, 'identity.linked', user.id, { method: link.proof.toLowerCase(), sessionKind: audit.sessionKind });
     await deps.twoFactor.alerts?.identityLinked(c, user);
+    await c.get('moveOwnedTeams')?.({ userId: user.id, uid: link.uid });
   }
   // MUT-1151 (ADR-420): a device this account hasn't used before is told to the person.
   await deps.twoFactor.alerts?.signedIn(c, user, audit.sessionKind);

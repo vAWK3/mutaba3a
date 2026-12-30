@@ -6,7 +6,7 @@ import { profilePlanSubscriptions } from '../billing/entitlement.js';
 import { changeView, planChangeOf, type PlanChangeCurrent, type PlanChangeDecision, type PlanChangeTarget } from '../billing/plan-change.js';
 import { OFFERS, offerOfCoupon, type OfferEntry } from '../billing/offer.js';
 import { highWaterLimitsOf, limitsOf } from '../billing/plan-limits-store.js';
-import { intervalOfLookupKey, planOfLookupKey, TIER_OF, type PlanName } from '../billing/plans.js';
+import { FREE_PLAN, intervalOfLookupKey, planOfLookupKey, PLANS_ON_SALE, TIER_OF, type PlanName } from '../billing/plans.js';
 import type { CheckoutGateway } from '../billing/stripe/checkout-gateway.js';
 import type { LivePlan, PlanGateway } from '../billing/stripe/plan-gateway.js';
 import { stripeProvider } from '../billing/stripe/provider.js';
@@ -135,6 +135,11 @@ const changeResponses = {
 type Refusal = string;
 const refuse = (reason: Refusal, extra: Record<string, unknown> = {}) => new ApiError('CONFLICT', `This plan can’t change: ${reason}`, { reason, ...extra });
 
+/** MUT-2630: nobody is moved to a plan that is closed (Business, Firm), up or down. */
+function assertOnSale(target: PlanChangeTarget): void {
+  if (target !== FREE_PLAN && !PLANS_ON_SALE.includes(target)) throw refuse('PLAN_CHECKOUT_OFF');
+}
+
 export function billingPlanChangeRoutes(store: LedgerStore, options: BillingPlanChangeRouteOptions): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
@@ -238,6 +243,7 @@ export function billingPlanChangeRoutes(store: LedgerStore, options: BillingPlan
       const { plan: target } = c.req.valid('json');
       const now = c.get('now')();
       await limit(c, options.limiter, user.id, now);
+      assertOnSale(target);
       const ctx = await contextOf(user, now);
       assertRoomDown(ctx, target);
       // Previewing never needs the pick: a reducing change is shown with `mustChoose`, refused only on confirm.
@@ -281,6 +287,7 @@ export function billingPlanChangeRoutes(store: LedgerStore, options: BillingPlan
       const body = c.req.valid('json');
       const now = c.get('now')();
       await limit(c, options.limiter, user.id, now);
+      assertOnSale(body.plan);
       const ctx = await contextOf(user, now);
       assertRoomDown(ctx, body.plan);
       const decision = decide(ctx, body.plan, body.activeBusinessIds ?? null);

@@ -31,6 +31,11 @@ export function isClosingRefusal(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'ACCOUNT_CLOSING';
 }
 
+/** The Barmajiyat rule was switched on under the page: `/v1/me` puts the door in its place. */
+export function isBarmajiyatRefusal(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'BARMAJIYAT_LINK_REQUIRED';
+}
+
 /** MUT-305: the member's firm role changed under the page (an operator or owner changed it): `/v1/me` follows. */
 export function isRoleRefusal(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'ROLE_NOT_PERMITTED';
@@ -50,7 +55,7 @@ export function createPortalQueryClient(defaultOptions?: DefaultOptions): QueryC
     // cancelRefetch false: a page of refused reads re-reads /v1/me once, not once per query (review).
     const gone = isProfileGoneRefusal(error);
     if (gone) useLostAccess.getState().refused();
-    if (gone || isLapseRefusal(error) || isClosingRefusal(error) || isRoleRefusal(error)) void client.invalidateQueries({ queryKey: ME_KEY }, { cancelRefetch: false });
+    if (gone || isLapseRefusal(error) || isClosingRefusal(error) || isBarmajiyatRefusal(error) || isRoleRefusal(error)) void client.invalidateQueries({ queryKey: ME_KEY }, { cancelRefetch: false });
   };
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({ onError: rereadMe }),

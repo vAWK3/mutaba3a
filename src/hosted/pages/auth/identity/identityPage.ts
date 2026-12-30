@@ -24,6 +24,8 @@ export type IdentityLocale = 'ar' | 'en' | 'he';
 interface Pending {
   state: string;
   next?: string;
+  /** Asked with a session open (the Barmajiyat door): the answer links that account and never starts one. */
+  door?: true;
   at: number;
 }
 
@@ -46,9 +48,9 @@ export function identityPageUrl(opts: { mode: IdentityMode; locale: IdentityLoca
 }
 
 /** Remember what we asked for (one answer per state). */
-function rememberState(next?: string): string {
+function rememberState(next?: string, door?: boolean): string {
   const state = newState();
-  const pending: Pending = { state, at: Date.now(), ...(next ? { next } : {}) };
+  const pending: Pending = { state, at: Date.now(), ...(next ? { next } : {}), ...(door ? { door: true } : {}) };
   sessionStorage.setItem(STATE_KEY, JSON.stringify(pending));
   return state;
 }
@@ -63,15 +65,26 @@ export function handOffIdToken(idToken: string, next?: string): string {
 }
 
 /** Remember what we asked for, then go. `next` is where the person was headed (a safe in-app path). */
-export function goToIdentityPage(opts: { mode: IdentityMode; locale: IdentityLocale; next?: string | undefined; add?: 'passkey' }): void {
-  const state = rememberState(opts.next);
+export function goToIdentityPage(opts: { mode: IdentityMode; locale: IdentityLocale; next?: string | undefined; add?: 'passkey'; door?: boolean }): void {
+  const state = rememberState(opts.next, opts.door);
   window.location.assign(identityPageUrl({ mode: opts.mode, locale: opts.locale, state, ...(opts.add ? { add: opts.add } : {}) }));
 }
 
+const ANSWER_WITHIN_MS = 8_000;
+/** Whether the Barmajiyat page answers at all (the reply itself is opaque). The server's PORTAL_CSP names its origin. */
+export async function identityPageAnswers(): Promise<boolean> {
+  try {
+    await fetch(`${identityPageOrigin()}/`, { mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(ANSWER_WITHIN_MS) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export type IdentityReturn =
-  | { kind: 'token'; idToken: string; next?: string }
+  | { kind: 'token'; idToken: string; next?: string; door?: true }
   | { kind: 'done'; what: 'passkey'; next?: string }
-  | { kind: 'error'; error: 'cancelled' | 'failed' | 'state_invalid' };
+  | { kind: 'error'; error: 'cancelled' | 'failed' | 'state_invalid'; next?: string; door?: true };
 
 /**
  * Read the fragment the page sent back. The pending record is consumed either way: a state answers once. A missing,
@@ -91,10 +104,11 @@ export function identityReturnOf(hash: string, now: number = Date.now()): Identi
   const valid = pending !== null && state !== null && state.length >= STATE_MIN_LENGTH && state === pending.state && now - pending.at <= PENDING_TTL_MS;
   if (!valid || pending === null) return { kind: 'error', error: 'state_invalid' };
   const next = pending.next;
+  const door = pending.door ? { door: true as const } : {};
   const idToken = params.get('idToken');
-  if (idToken) return { kind: 'token', idToken, ...(next ? { next } : {}) };
+  if (idToken) return { kind: 'token', idToken, ...(next ? { next } : {}), ...door };
   if (params.get('done') === 'passkey') return { kind: 'done', what: 'passkey', ...(next ? { next } : {}) };
-  return { kind: 'error', error: params.get('error') === 'cancelled' ? 'cancelled' : 'failed' };
+  return { kind: 'error', error: params.get('error') === 'cancelled' ? 'cancelled' : 'failed', ...(pending.door && next ? { next } : {}), ...door };
 }
 
 /** `a•••@studio.ps`: enough to recognise the address, not to read it out. */

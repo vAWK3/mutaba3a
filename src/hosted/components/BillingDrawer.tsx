@@ -41,6 +41,7 @@ import {
   offerAnalyticsName,
   offerDay,
   offerFor,
+  paymentsClosedOf,
   profilesListOf,
   renewalPriceOf,
   yearlySavingOf,
@@ -51,6 +52,7 @@ import {
 } from '../data/billingView';
 import { countryName, countryOptions } from '../data/countries';
 import { formatInstant, formatLongDay } from '../format/dates';
+import { goToIdentityPage } from '../pages/auth/identity/identityPage';
 import { ME_KEY, useMe } from '../session/me';
 import { SUPPORT_EMAIL } from '../terms';
 import { Amount, Banner, BuyerChoice } from './billingParts';
@@ -183,7 +185,11 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
   // MUT-2607: the plan step on screen: what the URL asks for, unless the person can't use it (every way in ends here).
   const move = billing.data ? planMoveOf(billing.data, me, new Date()) : null;
   const usable = usableStepOf(step, move, billing.data?.subscription != null, !changeFlow.confirm.isIdle);
-  const shownStep = perBusiness && (usable === 'subscribe' || usable === 'change') ? undefined : usable;
+  // MUT-2630: nor for someone with no Barmajiyat account yet, who connects one first.
+  const connectFirst = billing.data?.planRefusal === 'CONNECT_BARMAJIYAT_FIRST';
+  // ADR-811: nor for anyone while payments are closed, whatever address or button asked for it.
+  const closed = paymentsClosedOf(billing.data) && usable !== 'cancel';
+  const shownStep = closed || (perBusiness && (usable === 'subscribe' || usable === 'change')) || (connectFirst && usable === 'subscribe') ? undefined : usable;
   const subscribing = shownStep === 'subscribe' && billing.data !== undefined;
   const switching = shownStep === 'switch' && billing.data !== undefined;
   const cancelling = shownStep === 'cancel' && billing.data !== undefined;
@@ -300,7 +306,7 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
           <SwitchFooter step={switchStep} onBack={() => onStep(undefined)} />
         ) : cancelling ? (
           <CancelFooter flow={cancelFlow} />
-        ) : onStarter && billing.data && isSellable(billing.data) ? (
+        ) : onStarter && !connectFirst && billing.data && isSellable(billing.data) ? (
           <StarterFooter billing={billing.data} onClose={onClose} onSeePlans={() => onStep('subscribe')} />
         ) : undefined
       }
@@ -512,6 +518,7 @@ function StatusView({
     void trackPortal('billing_accountant_trial_viewed', { days_left: trialDaysLeft });
   }, [trialDaysLeft]);
   const perBusiness = businesses !== null;
+  const connectFirst = billing.planRefusal === 'CONNECT_BARMAJIYAT_FIRST';
   // The person's own standing still shows while something of theirs stands there: a subscription, a pilot, a gift.
   const personStanding = !perBusiness || businesses.length === 0 || billing.subscription != null || !['starter', 'lapsed', 'none', 'ownedByOthers', 'trialEnded'].includes(view.panel.kind);
   const onStarter = view.panel.kind === 'starter' || (view.panel.kind === 'pilotEnded' && view.panel.onStarter);
@@ -569,8 +576,9 @@ function StatusView({
       {settled && <ScheduledChangeLine billing={billing} />}
 
       {/* MUT-525 DD10c: the offer line in the context, right above Subscribe. */}
-      {settled && !perBusiness && !coOwnedNote && view.action === 'subscribe' && !view.openSoon && offer && <OfferTopLine offer={offer} place="drawer" />}
-      {settled && !coOwnedNote && !(perBusiness && view.action === 'subscribe') && (
+      {settled && !perBusiness && !connectFirst && !coOwnedNote && view.action === 'subscribe' && !view.openSoon && offer && <OfferTopLine offer={offer} place="drawer" />}
+      {settled && !coOwnedNote && connectFirst && (view.action === 'subscribe' || onStarter) && <ConnectBarmajiyat />}
+      {settled && !coOwnedNote && !((perBusiness || connectFirst) && view.action === 'subscribe') && (
         <Action view={view} busy={portal.isPending} failure={failure} onSubscribe={onSubscribe} onPortal={(flow) => portal.mutate({ returnPath: billingReturnPath(pathname), ...(flow ? { flow } : {}) })} />
       )}
 
@@ -600,9 +608,9 @@ function StatusView({
       {(view.panel.kind === 'pilot' || view.panel.kind === 'pilotEnded') && recap && <PilotRecapCard billing={billing} recap={recap} ended={view.panel.kind === 'pilotEnded'} />}
       {view.panel.kind === 'pilot' && pilot && <PilotBilling billing={billing} pilot={pilot} usage={usageLinesOf(billing)} />}
       {!perBusiness && onStarter && starterUsage && (
-        <StarterBilling usage={starterUsage} activeBusinesses={activeBusinessesOf(billing)} canUpgrade={isSellable(billing)} onChangeActive={onChangeActive} />
+        <StarterBilling usage={starterUsage} activeBusinesses={activeBusinessesOf(billing)} canUpgrade={!connectFirst && isSellable(billing)} onChangeActive={onChangeActive} />
       )}
-      {!perBusiness && paid && <PlanMeters usage={paid} billing={billing} canUpgrade={isSellable(billing) && planMoveOf(billing, me, new Date()) !== 'included'} />}
+      {!perBusiness && paid && <PlanMeters usage={paid} billing={billing} canUpgrade={!connectFirst && isSellable(billing) && planMoveOf(billing, me, new Date()) !== 'included'} />}
       {!perBusiness && paid && paidActive && paidActive.readOnly.length > 0 && (
         <ReadOnlyBusinesses
           names={paidActive.readOnly.map((id) => me.profiles.find((p) => p.id === id)?.name ?? '')}
@@ -610,7 +618,7 @@ function StatusView({
           onChoose={onChangeActive}
         />
       )}
-      {!perBusiness && view.action === 'subscribe' && !view.openSoon && phase === null && view.panel.kind !== 'pilot' && !(view.panel.kind === 'pilotEnded' && view.panel.grace) && <PlanLines catalog={billing.catalog} offer={offer} language={language} />}
+      {!perBusiness && !connectFirst && view.action === 'subscribe' && !view.openSoon && phase === null && view.panel.kind !== 'pilot' && !(view.panel.kind === 'pilotEnded' && view.panel.grace) && <PlanLines catalog={billing.catalog} offer={offer} language={language} />}
       {!perBusiness && list.length > 0 && !onStarter && view.panel.kind !== 'pilot' && <ProfilesList profiles={list} />}
       {businesses && <BusinessBills items={businesses} />}
       {/* MUT-2420 (wireframe 5): each business's billing address, and the account that pays. */}
@@ -899,6 +907,7 @@ function PlanChanges({ billing, panel, onCancelPlan, onAwait }: { billing: Billi
         </div>
       )}
       {panel.kind === 'paused' &&
+        !paymentsClosedOf(billing) &&
         (open && month ? (
           <InPlaceConfirm
             variant="primary"
@@ -957,6 +966,18 @@ function SwitchedBanner({ result, language }: { result: YearlySwitchResult; lang
         yearly: <Amount minor={result.yearlyAmount} currency={result.currency} language={language} />,
       })}
     />
+  );
+}
+
+/** MUT-2630: a plan is bought per business with a Barmajiyat account; without one, connecting it is the one action. */
+function ConnectBarmajiyat() {
+  const t = useT();
+  const { language } = useLanguage();
+  const { pathname } = useLocation();
+  return (
+    <div>
+      <Button onClick={() => goToIdentityPage({ mode: 'signin', locale: language, next: billingReturnPath(pathname), door: true })}>{t('hosted.barmajiyat.button')}</Button>
+    </div>
   );
 }
 

@@ -20,6 +20,7 @@ import type { FactRow } from '../../data/identityFactRows';
 import { setupKey, issuerKey } from '../../data/issuingQueries';
 import { useQueryClient } from '@tanstack/react-query';
 import { businessDetailsOn } from '../../data/transferRules';
+import { usePaymentsClosed } from '../../data/usePaymentsClosed';
 import { useTaxIdentity } from '../../data/taxIdentityQueries';
 import { completeNumber, useBusinessLookup } from '../../data/customerQueries';
 import { useIssuingStyles } from '../../data/issuedQueries';
@@ -794,6 +795,7 @@ function NotOnPlan(props: { state: string | undefined; nextPlan: string | null; 
   const drawers = useAccountDrawers();
   const plan = t(`hosted.plan.name.${props.nextPlan ?? 'solo'}`);
   const suspended = props.state === 'suspended';
+  const closed = usePaymentsClosed();
   return (
     <div className="hp-setup-form" data-testid="tax-authority-step" data-plan-allowed="false" data-state={props.state}>
       {props.returned === 'plan' && (
@@ -802,9 +804,11 @@ function NotOnPlan(props: { state: string | undefined; nextPlan: string | null; 
         </p>
       )}
       <div className="hp-setup-actions">
-        <Button type="button" onClick={() => drawers.openBilling()} data-testid="tax-authority-upgrade">
-          {t('hosted.invoicing.taxAuthority.upgrade', { plan })}
-        </Button>
+        {!closed && (
+          <Button type="button" onClick={() => drawers.openBilling()} data-testid="tax-authority-upgrade">
+            {t('hosted.invoicing.taxAuthority.upgrade', { plan })}
+          </Button>
+        )}
         {suspended && (
           <Button type="button" variant="ghost" onClick={props.onDisconnect} disabled={props.busy}>
             {t('hosted.invoicing.taxAuthority.disconnect')}

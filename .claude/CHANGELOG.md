@@ -1,3 +1,44 @@
+## 2026-12-30 - After Continue with Barmajiyat, the second button says Create an account (MUT-2697)
+- Files: src/hosted/i18n/{ar,en,he}.json, server/scripts/door-new-accounts.sql (daily count, read-only); before-release.md has the count and how to free a Barmajiyat account that a second, empty account took.
+
+## 2026-12-30 - Payments are closed until Basel opens them (ADR-811)
+- Why: Basel, 30 December 2026: no cards and no payment until there is a stable release.
+- Changed: `PAYMENTS_OPEN` (Terraform `payments_open`), off unless exactly `true`. Closed: Checkout, Stripe's card form, yearly, plan changes, packs, a business made to be paid for and the billing engine's selling calls are refused; nothing is collected; the comeback, trial and accountant-trial mails aren't sent and the other mails lose their "Plans" links; `GET /v1/billing` has `paymentsOpen`, and the portal hides every way to a plan. Reading, ending, Stripe's webhooks and operator grants go on. The 0.27.0 notes no longer mention Pro or bills.
+- Files: server/src/config.ts, app.ts, billing/engine/{service,ledger,routes,start}.ts, billing/{comeback,trial,accountant-trial}-mail.ts, billing/pilot-end-job.ts, routes/{billing,billing-plan,billing-businesses,plans,me,profiles}.ts, email/, Terraform; src/hosted/data/{billingView,usePaymentsClosed}.ts and the components that led to a plan; release-notes.json.
+
+## 2026-12-30 - A business outside Israel can confirm its country and issue without mixing rules (MUT-2743)
+- Why: the gaps MUT-2743 lists had to close before CORE_INVOICING can go on. It stays off.
+- Changed, server: a first confirmation names the country of the documents already issued, else 409 `COUNTRY_LOCKED`; a save and an issue lock the business against each other, and a document composed for another country is refused (409 `COUNTRY_FROM_BILLING`, no number taken); under the core rules a credit note gives back no more at a rate than the invoice charged at it (`CREDIT_EXCEEDS_ORIGINAL` with `taxRateBasisPoints`); details saved for another country than the confirmed one are `DETAILS` in `missing`; `BILLING_DETAILS_DUE` without `CORE_INVOICING` stops the start and the Terraform plan; list exports say Tax outside Israel.
+- Changed, portal: a part credit note on a document with several rates asks which one; a locked country offers "Add a business"; the credit limit in JOD reads with three decimals; 13 strings more in `i18n/core`, and a test that finds the next one missing.
+- Not changed: an Israeli business, confirmed or not (`issuing-israel-unchanged.test.ts`, which also passes on the commit before).
+- Files: server/src/{billing-details/records,config}.ts, issuing/{credit-rates (new),compose,ledger-plan}.ts, jurisdictions/organization.ts, list-exports/sources.ts, repositories/{ports,memory,prisma,memory-billing-details,prisma-billing-details}.ts, routes/{issuing,list-exports}.ts, get-started/facts.ts, home/sources/issuing.ts, Terraform main.tf; src/hosted/{data/ownTax.ts,components/{BillingAddressDrawer,IssueDocumentDrawer}.tsx,pages/views/IssuedDocuments.tsx,i18n/core/*}; their tests; docs/operations/before-release.md.
+
+## 2026-12-30 - What only Israel has shows only for businesses in Israel (MUT-2754)
+- Why: Basel, 30 December 2026: Tax Authority connections and the like belong to the Israeli layer and don't show for somebody in Palestine or Jordan. The confirmed country of the business decides (ADR-785); an unconfirmed business stays as it was.
+- Changed, server: for a business whose country has no such layer, the Tax Authority connect, status, allocation check, holds, decisions and transmissions answer 404 `TAX_AUTHORITY_OFF`; tax withheld on a payment is 422 `WITHHOLDING_UNAVAILABLE` and its summary 404; the two Israeli business papers, the get-started step (tip and weekly guide with it) and the reconnect reminder are left out. Disconnecting and reading issued documents stay. The reminder's operator answer gained the skip reason `country`.
+- Changed, portal: the plan's Tax Authority line and the support topic show only with a business that has it; the allocation check never asks elsewhere; the two-step note names only issuing (new draft string `hosted.twoFactor.requiredNoteIssuing`).
+- Not changed: the plan entitlement `mtb3a.tax_authority`, the ILS and Asia/Jerusalem defaults, the public help pages. Yearly costs by time zone: MUT-2755.
+- Fixed, portal: outside Israel a client's tax number is optional free text (up to 32 characters) in the client form, the issue drawer and Issue all, as the server's core rules already have it. In Israel, confirmed or not, nothing changes.
+- No effect in production while CORE_INVOICING is off: nobody outside Israel can confirm a country yet (MUT-2743).
+- Files: server/src/jurisdictions/offered.ts (new), routes/{tax-authority,allocation-check,client-allocation-holds,receivables,documents-due,summaries,business-papers}.ts, get-started/facts.ts, business-papers/papers.ts, jurisdictions/il/{business-papers.json,tax-authority/reconnect-reminder.ts}, platform/setup/money.ts, schemas.ts; src/hosted/{data/jurisdiction.ts,support/categories.ts,components/{StarterPlan,LapseGate}.tsx,twoFactor/TwoFactorDrawer.tsx,pages/invoicing/MalafatInvoicing.tsx}, their tests.
+
+## 2026-12-30 - Security alerts are sent reliably (MUT-1151)
+- Files: server/src/app.ts, server/src/__tests__/routes-security-alerts-session.test.ts (new).
+
+## 2026-12-30 - Tax Authority alerts: once per refusal, none for an outage (MUT-1151)
+- Changed: a refused connection alerts its owners once until it works again or is renewed; an outage is logged and audited only. No migration.
+- Files: server/src/security/attack-alerts.ts, jurisdictions/il/tax-authority/service.ts, repositories/{ports,memory-security,prisma-security}.ts, their tests.
+
+## 2026-12-30 - The compulsory Barmajiyat step at the door, off (ADR-810)
+- Why: Basel's rule of 30 December 2026: nobody uses MTB3A without a Barmajiyat account, people who already have an account included.
+- Changed: `BARMAJIYAT_REQUIRED` with a build per phone platform; 403 `BARMAJIYAT_LINK_REQUIRED`; `/v1/me` `barmajiyatRequired`; `POST /v1/me/barmajiyat-link` links the open account; the Team owner moves at a new link, also with the switch off, and a sign-in waits at most 0.4 s for it; the portal's Content-Security-Policy names the Barmajiyat page; the Barmajiyat address is confirmed before the password, also when signing in and linking (`POST /v1/auth/identity/link`, sent as `barmajiyatEmail`; the web must send it, with an address Barmajiyat verified; from a phone it may be missing until MUT-2753); the portal's full screen, in place of an open portal and of the invitation pages. API 1.662.0-bar55. No migration.
+- Files: server/src/auth/{barmajiyat-door,middleware,agent-auth,sign-in}.ts, identity/team-owner-move.ts, routes/{identity-sign-in,me,account-setup}.ts, repositories/, config.ts, app.ts, index.ts, Terraform; src/hosted/pages/auth/identity/{BarmajiyatDoorPage,IdentityReturnPage}.tsx, {doorProblem,identityPage}.ts, session/AuthGate.tsx, the three invitation pages; their tests; docs/operations/before-release.md.
+
+## 2026-12-30 - A plan is bought for a business, never for the whole person (MUT-2630)
+- Why: Basel, 25 December 2026: per business for new MTB3A subscribers. An account with no Barmajiyat identity could still buy a plan for the whole person, and a hand-made request could buy Business or Firm.
+- Changed: with the billing engine on, `POST /v1/billing/checkout-session` and an accountant's activation Checkout answer 409 `CONNECT_BARMAJIYAT_FIRST` (no identity), `BUSINESS_FIRST` (no business) or `BILLED_PER_BUSINESS`. Business and Firm are refused with 409 `PLAN_CHECKOUT_OFF` by Checkout and by a change of plan, engine on or off. `GET /v1/billing` says why in `planRefusal`: Billing shows Continue with Barmajiyat instead of Subscribe to a person with no identity, and the accountant's desk hides Take card (per business: MUT-2751). With the engine off nothing else changes. API 1.661.0-mut2630. Release notes 0.27.0 name the one Barmajiyat account.
+- Files: server/src/billing/{per-business,checkout}.ts, server/src/routes/{billing,billing-plan-change}.ts, server/src/schemas.ts, src/hosted/components/BillingDrawer.tsx, src/hosted/pages/client-books/{useTakesCard,deskRules,DeskRowActions,CustomerDrawer,AddCustomerDrawer}, src/hosted/components/accountantErrors.ts, release-notes.json, their tests.
+
 ## 2026-12-30 - The terms name one paid plan, Pro; notes for website 0.27.0 (MUT-2740, MUT-2630)
 - Why: the unreleased terms 2026-12-30 still sold Solo, Business and Firm and offered a 14-day trial.
 - Changed: sections 4, 5 and 6 (en, ar): Pro, a subscription per business, no trial; cancelling, and an unpaid bill, end that business's subscription and it moves to Starter. Wording approved by Basel, 30 December 2026. New sha256 in the server and the test. Release notes 0.27.0 (en, ar).

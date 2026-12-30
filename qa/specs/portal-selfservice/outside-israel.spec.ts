@@ -18,11 +18,12 @@ interface Owner {
   origin: string;
 }
 
-async function signedIn(page: Page, label: string): Promise<Owner> {
+async function signedIn(page: Page, label: string, features: readonly string[] = []): Promise<Owner> {
   const { origin } = liveState();
   const email = address(label);
   const { id } = await operatorAccount(email, 'en', PASSWORD);
   await grantFeature(id, 'invoicing');
+  for (const feature of features) await grantFeature(id, feature);
   await grantPlan(id, 'BUSINESS');
   const { secret } = await enableTwoFactor(email, PASSWORD, 'totp');
   const headers = { 'content-type': 'application/json', origin };
@@ -105,7 +106,7 @@ async function setUpInvoicing(o: Owner, profileId: string, tax: { name: string; 
 
 async function openIssue(page: Page, profileId: string) {
   await page.goto(`/p/${profileId}/documents/to-issue`);
-  await page.getByTestId(/^due-issue-/).first().click();
+  await page.getByTestId(/^due-issue-(?!all-)/).first().click();
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
   await expect(drawer.getByTestId('issue-totals')).toBeVisible();
   return drawer;
@@ -125,7 +126,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('A business in the United Kingdom issues an invoice with its own 20% tax, beside an Israeli one on the same billing account', { tag: '@portal-selfservice.outside-israel.uk-invoice' }, async ({ page, step }) => {
-  const o = await signedIn(page, 'uk');
+  const o = await signedIn(page, 'uk', ['team_access']); // the VAT report is on the Team page
   const israeli = await business(o, 'Nour Studio');
   await put(o, `/v1/profiles/${israeli}/billing-details`, { country: 'IL', legalName: 'Nour Studio', line1: 'Main St 1', city: 'Nazareth' });
   let uk = '';
@@ -223,10 +224,60 @@ test('An Israeli business issues its tax invoice as before', { tag: '@portal-sel
   });
 });
 
+test('An Israeli business that never confirmed its billing details still issues a tax invoice, a receipt and a credit note', { tag: '@portal-selfservice.outside-israel.israel-not-confirmed' }, async ({ page, step }) => {
+  const o = await signedIn(page, 'il-open');
+  const il = await business(o, 'Nour Studio');
+  await put(o, '/v1/issuer', { legalName: 'Nour Studio Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' }, il);
+  await put(o, '/v1/issuing/numbering', { alreadyIssuing: false }, il);
+  await owed(o, il, '1180.00', 'ILS', { name: 'Haddad Trading', kind: 'BUSINESS', taxId: '516667276' });
+  const title = page.getByTestId('issued-doc-title');
+  const action = async (name: string) => {
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name }).click();
+  };
+  let invoice = '';
+  await step('Open Home: it asks to confirm the billing details', async () => {
+    await home(page, il);
+    await expect(page.getByTestId('billing-address-notice')).toContainText('Confirm billing details');
+    await attachScreenshot(page, 'outside-israel-not-confirmed-home');
+  });
+  await step('Issue the tax invoice, without confirming', async () => {
+    await openIssue(page, il);
+    const doc = await issue(page);
+    expect(doc).toMatchObject({ docType: 'TAX_INVOICE', currency: 'ILS', vatRateBasisPoints: 1800, jurisdiction: 'IL' });
+    invoice = `/p/${il}/documents/issued/${String(doc.id)}`;
+    await page.goto(invoice);
+    await expect(title).toContainText('Tax invoice 1');
+  });
+  await step('Record a payment of 590.00: a receipt is issued', async () => {
+    await action('Record payment');
+    const pay = page.getByRole('dialog', { name: /Record payment/ });
+    await pay.getByLabel('Amount (ILS)').fill('590');
+    await pay.getByRole('radio', { name: 'Bank transfer' }).click();
+    await pay.getByRole('button', { name: 'Record payment' }).click();
+    await expect(pay).toContainText('Document 1 issued.');
+    await pay.getByRole('button', { name: 'Show' }).click();
+    await expect(title).toContainText('Receipt 1');
+  });
+  await step('Issue a credit note for 118.00 from the tax invoice', async () => {
+    await page.goto(invoice);
+    await action('Issue a credit note');
+    const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+    await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('118');
+    expect(await issue(page)).toMatchObject({ docType: 'CREDIT_NOTE', jurisdiction: 'IL' });
+    await expect(title).toContainText('Credit note 1');
+    await attachScreenshot(page, 'outside-israel-not-confirmed-credit-note');
+  });
+  await step('Open Home again: it still asks', async () => {
+    await home(page, il);
+    await expect(page.getByTestId('billing-address-notice')).toContainText('Confirm billing details');
+  });
+});
+
 test('A business that never confirmed its billing address is asked on Home until its owner does', { tag: '@portal-selfservice.outside-israel.confirm-prompt' }, async ({ page, step }) => {
   const o = await signedIn(page, 'confirm');
   const id = await business(o, 'Nour Studio');
-  await step('Open Home: billing details to confirm by 1 February 2027, everything else as before', async () => {
+  await step('Open Home: billing details to confirm by 1 March 2027, everything else as before', async () => {
     await home(page, id);
     await expect(page.getByTestId('billing-address-notice')).toContainText('Confirm billing details by');
     await expect(page.getByTestId('billing-address-notice')).toContainText('2027');

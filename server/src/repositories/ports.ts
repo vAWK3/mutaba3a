@@ -874,8 +874,8 @@ export interface SecurityRepository {
   /** Adds one failure to the (scope, key, window) counter and returns the count after it. Atomic across instances. */
   countFailure(scope: 'ip' | 'site' | 'callback', key: string, windowStart: Date): Promise<number>;
   addAlert(input: { userId: string; kind: SecurityAlertKind; profileId: string | null; details: SecurityAlertRecord['details']; at: Date }): Promise<SecurityAlertRecord>;
-  /** True when an alert of this kind was mailed to the person at or after `since` (one mail per kind per hour). */
-  mailedSince(userId: string, kind: SecurityAlertKind, since: Date): Promise<boolean>;
+  /** True when an alert of this kind about this profile (null: about the account) was mailed to the person at or after `since`. */
+  mailedSince(userId: string, kind: SecurityAlertKind, profileId: string | null, since: Date): Promise<boolean>;
   markMailed(id: string, at: Date): Promise<void>;
   /** The person's unseen alerts, newest first. */
   unseenAlerts(userId: string, limit: number): Promise<SecurityAlertRecord[]>;
@@ -945,14 +945,17 @@ export interface BusinessTeamRepository {
   /** The businesses whose team the Team service owns: the only ones the access path asks it about. */
   listTeamSourced(): Promise<string[]>;
   record(input: { organizationId: string; source: 'MIRROR' | 'TEAM'; mirroredMemberIds: readonly string[]; at: Date }): Promise<void>;
+  /** Adds rows to what a MIRROR record already names, in one statement, so ids another writer recorded meanwhile stay. False: no MIRROR record. */
+  addMirrored(input: { organizationId: string; memberIds: readonly string[]; at: Date }): Promise<boolean>;
 }
 
-export type LinkIdentityOutcome = { linked: true; identity: BarmajiyatIdentityRecord } | { linked: false; reason: 'UID_TAKEN' | 'USER_LINKED' };
+export type LinkIdentityOutcome = { linked: true; identity: BarmajiyatIdentityRecord; created: boolean } | { linked: false; reason: 'UID_TAKEN' | 'USER_LINKED' };
 export interface BarmajiyatIdentityRepository {
   findByUid(uid: string): Promise<BarmajiyatIdentityRecord | null>;
   findByUser(userId: string): Promise<BarmajiyatIdentityRecord | null>;
-  /** One conditional write: refused when the uid belongs to another person or the person already has another uid. Same pair again = linked, nothing changed. `audit` is written only on a new link. */
-  link(input: { uid: string; userId: string; proof: IdentityProof; at: Date; audit: AuditEventInput[] }): Promise<LinkIdentityOutcome>;
+  /** One conditional write: refused when the uid belongs to another person or the person already has another uid. Same pair again = linked, nothing changed. `audit` is written only on a new link, and `created` says it was one.
+   * `session`: linked from an open session. In the same transaction the session must still be live, and its person ACTIVE, no operator and with this password hash; else StateConflict('user', 'CREDENTIAL_CHANGED'). */
+  link(input: { uid: string; userId: string; proof: IdentityProof; at: Date; audit: AuditEventInput[]; session?: { id: string; passwordHash: string | null } }): Promise<LinkIdentityOutcome>;
   /** MUT-2584: the operator's way to remove a person's connection, `audit` in the same transaction. Null when there is none. */
   unlink(input: { userId: string; at: Date; audit: AuditEventInput[] }): Promise<BarmajiyatIdentityRecord | null>;
 }
@@ -9831,7 +9834,14 @@ export type IssueResult =
    */
   | { kind: 'original_paid'; outstandingMinor: bigint; paidMinor?: bigint }
   /** MUT-643 (D1, AC2): the credit notes on one original may not add up to more than its gross. */
-  | { kind: 'credit_exceeds_original'; maximumMinor: bigint }
+  | {
+      kind: 'credit_exceeds_original';
+      maximumMinor: bigint;
+      /** MUT-2743: the limit is what is left at this rate (a document with the business's own rates). */
+      rateBasisPoints?: number;
+    }
+  /** MUT-2743: the owner confirmed another country since the document was composed; nothing written, no number taken. */
+  | { kind: 'country_changed'; country: string }
   /** MUT-643 (D4): the payments paying the original changed while the credit note was being issued; nothing written. */
   | { kind: 'original_changed' }
   /** 400 against a 305: more than it still owes. */

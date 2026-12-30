@@ -112,6 +112,8 @@ export interface TrialMailRunOptions {
   /** BILLING_GATE: off, nobody goes read-only or locks, so nothing is mailed (R5). */
   gateOn: boolean;
   links: { subscribe: string; export: string };
+  /** ADR-811 (PAYMENTS_OPEN): absent = closed: the run looks at nobody. */
+  paymentsOpen?: boolean;
   dryRun: boolean;
   /** MUT-525 (R9b): the launch offer while it runs, read once for the run; every mail sent then names it. */
   offer?: MailOffer | null;
@@ -127,7 +129,7 @@ export async function runTrialMail(options: TrialMailRunOptions): Promise<{ summ
   const elapsed = options.elapsedMs ?? (() => performance.now() - started);
   const budget = options.budgetMs ?? TRIAL_MAIL_TIME_BUDGET_MS;
   // Started after `now − 30 d` (not yet locked) and at most `now − 11 d` (the first window has opened).
-  const candidates = await store.billing.trialMailCandidates({
+  const candidates = !options.paymentsOpen ? [] : await store.billing.trialMailCandidates({
     startedAfter: new Date(now.getTime() - TRIAL_LOCK_DAYS * DAY_MS),
     startedUpTo: new Date(now.getTime() - (TRIAL_DAYS - TRIAL_REMINDER_DAYS) * DAY_MS),
   });

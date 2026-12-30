@@ -343,6 +343,49 @@ describe('AC11: 10 tries an hour per Barmajiyat account (T5)', () => {
     expect((await h.link(h.token('uid-1'), byPassword(p))).status).toBe(200);
   });
 
+  it('a confirmed Barmajiyat address that isn’t the token’s connects nothing, and the password isn’t checked', async () => {
+    const h = identityApp();
+    const p = await provisionPerson(h);
+    const colleague = h.token('uid-c', { email: 'colleague@studio.example', emailVerified: true });
+    for (const password of [PASSWORD, 'not-the-password-123']) {
+      const res = await h.link(colleague, { email: p.email, password, barmajiyatEmail: p.email });
+      expect(res.status).toBe(403);
+      expect((await read(res)).error).toMatchObject({ code: 'RECENT_SIGN_IN_REQUIRED', details: { reason: 'PASSWORD_NEEDED', barmajiyatEmail: 'colleague@studio.example' } });
+    }
+    expect(await h.linkOf(p.id)).toBeNull();
+    expect((await h.link(colleague, { email: p.email, password: PASSWORD, barmajiyatEmail: ' Colleague@Studio.example' })).status).toBe(200);
+  });
+
+  it('from the web, a password without the confirmed address, or with an unverified one, connects nothing and isn’t checked', async () => {
+    const h = identityApp();
+    const p = await provisionPerson(h);
+    const web = (idToken: string, extra: object) => h.post('/v1/auth/identity/link', { idToken, email: p.email, password: 'not-the-password-123', ...extra });
+    const verified = h.token('uid-v', { email: 'mine@studio.example', emailVerified: true });
+    const unverified = h.token('uid-u', { email: 'maybe@studio.example', emailVerified: false });
+    // A tab from before this release sends no address: "start again", which its page says as it is, never "wrong password".
+    for (const [token, extra] of [[verified, {}], [verified, { client: 'web' }], [unverified, {}]] as const) expect(await refusal(await web(token, extra), 401)).toEqual({ code: 'UNAUTHENTICATED', reason: 'TOKEN_STALE' });
+    for (const [token, extra] of [[unverified, { barmajiyatEmail: 'maybe@studio.example' }], [h.token('uid-n'), { barmajiyatEmail: 'maybe@studio.example' }]] as const) {
+      const res = await web(token, extra);
+      expect(res.status).toBe(401);
+      const refused = (await read(res)).error;
+      expect(refused).toMatchObject({ code: 'UNAUTHENTICATED', details: { reason: 'EMAIL_NOT_VERIFIED' } });
+      expect(JSON.stringify(refused)).not.toContain('maybe@');
+    }
+    expect(await h.linkOf(p.id)).toBeNull();
+    // None of the five counted as a wrong password.
+    expect((await h.link(verified, byPassword(p))).status).toBe(200);
+  });
+
+  it('a phone that doesn’t send the address yet still connects, and the log says so without an address', async () => {
+    const h = identityApp();
+    const p = await provisionPerson(h);
+    expect((await h.link(h.token('uid-1', { email: 'other@studio.example', emailVerified: true }), { email: p.email, password: PASSWORD, client: 'app' })).status).toBe(200);
+    const said = h.lines.filter((l) => l.event === 'identity_link_address_not_sent');
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatchObject({ client: 'app' });
+    expect(JSON.stringify(said)).not.toContain('@');
+  });
+
   it('wrong passwords here still lock the address, as at sign-in', async () => {
     const h = identityApp();
     const p = await provisionPerson(h);

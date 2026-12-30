@@ -7,6 +7,7 @@ import { useMalafatReturn } from '../../data/malafatReturn';
 import { MalafatMark } from '../../components/MalafatMark';
 import { MalafatMissing } from '../../components/MalafatMissing';
 import { useIssuerLogoUrl } from '../../data/issuingQueries';
+import { offers } from '../../data/jurisdiction';
 import { requiredMissing, type MissingItem, type MissingItemName } from '../../data/malafatFirm';
 import { profilePagePath } from '../../shell/youRoutes';
 
@@ -77,7 +78,7 @@ export function MalafatInvoicing({ profile, setup, issuer }: { profile: HostedPr
     { key: 'bank', label: t('hosted.malafat.item.bank'), value: text(issuer?.bankDetails) },
     { key: 'language', label: t('hosted.malafat.item.language'), value: issuer ? <span>{t(`hosted.invoicing.defaults.languages.${issuer.defaultLanguage}`)}</span> : text(null) },
     { key: 'numbering', label: t('hosted.malafat.item.numbering'), value: setup.steps.numbering === 'done' ? <span>{t('hosted.malafat.added')}</span> : text(null, 'numbering') },
-    { key: 'taxAuthority', label: t('hosted.malafat.item.taxAuthority'), value: <span className={setup.steps.taxAuthority === 'done' ? undefined : 'hp-muted'}>{t(setup.steps.taxAuthority === 'done' ? 'hosted.malafat.connected' : 'hosted.malafat.notConnected')}</span> },
+    ...(offers(profile, 'CLEARANCE') ? [{ key: 'taxAuthority', label: t('hosted.malafat.item.taxAuthority'), value: <span className={setup.steps.taxAuthority === 'done' ? undefined : 'hp-muted'}>{t(setup.steps.taxAuthority === 'done' ? 'hosted.malafat.connected' : 'hosted.malafat.notConnected')}</span> }] : []),
   ];
 
   const group = (title: string, rows: Row[], id: string, action?: ReactNode) => (

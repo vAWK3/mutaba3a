@@ -7,7 +7,7 @@ import { useTp } from '../../../lib/i18n/plural';
 import { api, ApiError, retryMinutes } from '../../api/client';
 import { ME_KEY, meQuery } from '../../session/me';
 import { useAdoptAccountLocale } from '../../i18n/HostedLanguageProvider';
-import { safeNext } from '../../session/safeNext';
+import { isOperatorPath, safeNext } from '../../session/safeNext';
 import { hostedOfferHref } from '../../session/landingUrl';
 import { termsHref } from '../../terms';
 import { useSelfServiceDoors } from '../../session/selfServiceDoors';
@@ -590,8 +590,3 @@ function SignInForm({ next, reason }: SignInPageProps) {
   );
 }
 
-/** MUT-460 (2A): the operator console's paths. */
-function isOperatorPath(next: string): boolean {
-  const path = next.split(/[?#]/, 1)[0];
-  return path === '/operator' || path.startsWith('/operator/');
-}
