@@ -532,11 +532,11 @@ describe('MUT-2740: a payment left unfinished when the setting changes', () => {
         expect(asks()).toBe(1);
         expect(total()).toBe(waiting.totalMinor);
         expect(await store.payment(waiting.id)).toMatchObject({ status: 'paid', totalMinor: waiting.totalMinor });
-        const doc = Object.values((await store.read({})).invoices).at(-1)!;
+        const doc = Object.values((await store.read()).invoices).at(-1)!;
         expect(doc).toMatchObject({ status: 'paid', taxMinor: waiting.taxMinor, totalMinor: waiting.totalMinor });
         // Nothing is stuck: the next purchase for this business goes through, with today's setting.
         expect((await x.h.call('PUT', `${x.at}/lines/malafat.starter`, { uid: x.owner.uid, key: 'k2', body: {} })).status).toBeLessThan(300);
-        const charges = Object.values((await store.read({})).charges).filter((c) => c.line === 'malafat.starter');
+        const charges = Object.values((await store.read()).charges).filter((c) => c.line === 'malafat.starter');
         expect(charges.map((c) => c.taxMinor > 0)).toEqual([after === ON]);
       });
 
@@ -553,7 +553,7 @@ describe('MUT-2740: a payment left unfinished when the setting changes', () => {
         expect(total()).toBe(waiting.totalMinor);
         expect(await store.payment(waiting.id)).toMatchObject({ status: 'paid' });
         await x.days('2027-05-05');
-        const may = Object.values((await store.read({})).charges).filter((c) => c.month === '2027-05');
+        const may = Object.values((await store.read()).charges).filter((c) => c.month === '2027-05');
         expect(may.map((c) => c.taxMinor > 0)).toEqual([after === ON]);
       });
     });
