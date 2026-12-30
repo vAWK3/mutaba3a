@@ -7,7 +7,7 @@ import type { AllocationOutcome, LedgerStore, TaxAuthorityConnectionRecord } fro
 import { aboveAllocationThreshold, ALLOCATION_NUMBER_DIGITS } from '../allocation-number.js';
 import { TaxAuthorityError, type ApprovalItem, type ApprovalRequest, type TaxAuthorityClient, type TaxAuthorityTokens } from './client.js';
 import { authLog, type AuthLogSink } from '../../../observability/auth-log.js';
-import type { SecurityAlerts } from '../../../security/attack-alerts.js';
+import { REFUSED_REFRESH_OUTCOMES, type SecurityAlerts } from '../../../security/attack-alerts.js';
 import type { TokenBox } from './token-box.js';
 
 /**
@@ -126,6 +126,7 @@ export async function accessTokenFor(deps: TaxAuthorityDeps, organizationId: str
   if (quick && quick.accessExpiresAt.getTime() - EXPIRY_MARGIN_MS > now.getTime()) return deps.box.open(quick.accessTokenSealed);
   let refreshed: 'ok' | 'failed' | null = null;
   let refusedOutcome = 'network';
+  let lastTokenExpiry = now;
   const token = await deps.store.issuing.withTaxConnectionLock(organizationId, async (current) => {
     if (!current || statusOf(current, deps.client.environment, now).state !== 'connected') return { update: null, result: null };
     // Another caller may have refreshed while this one waited: its token is good, and the old refresh token is spent.
@@ -140,13 +141,14 @@ export async function accessTokenFor(deps: TaxAuthorityDeps, organizationId: str
       return { update, result: tokens.accessToken };
     } catch (err) {
       refusedOutcome = refreshOutcomeOf(err);
+      lastTokenExpiry = current.accessExpiresAt;
       logTaxAuthority(deps, 'tax_authority.token_refresh_failed', { userId: null, organizationId, outcome: refusedOutcome });
       refreshed = 'failed';
       return { update: null, result: null };
     }
   });
   // MUT-858 (TD-327): every refresh and refused refresh is audited too, after the lock (SYSTEM actor). MUT-1151: a
-  // refusal is told to the profile's owners at once. Neither may cost the caller its answer.
+  // refusal is told to the profile's owners at once; an outage is not a refusal, and tells nobody. Neither may cost the caller its answer.
   if (refreshed !== null) {
     try {
       await deps.store.audit.append({
@@ -162,7 +164,7 @@ export async function accessTokenFor(deps: TaxAuthorityDeps, organizationId: str
     } catch {
       // The authentication log above already has the line; the audit row is the second record.
     }
-    if (refreshed === 'failed') await deps.alerts?.taxAuthority(null, 'refresh_refused', organizationId, refusedOutcome);
+    if (refreshed === 'failed' && REFUSED_REFRESH_OUTCOMES.has(refusedOutcome)) await deps.alerts?.taxAuthority(null, 'refresh_refused', organizationId, { outcome: refusedOutcome, lastTokenExpiry, at: now });
   }
   return token;
 }

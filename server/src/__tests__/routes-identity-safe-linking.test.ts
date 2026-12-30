@@ -353,10 +353,30 @@ describe('AC11: 10 tries an hour per Barmajiyat account (T5)', () => {
       expect((await read(res)).error).toMatchObject({ code: 'RECENT_SIGN_IN_REQUIRED', details: { reason: 'PASSWORD_NEEDED', barmajiyatEmail: 'colleague@studio.example' } });
     }
     expect(await h.linkOf(p.id)).toBeNull();
-    // An address Barmajiyat has not verified is not told back.
-    const unverified = await h.link(h.token('uid-u', { email: 'maybe@studio.example' }), { email: p.email, password: PASSWORD, barmajiyatEmail: p.email });
-    expect((await read(unverified)).error.details).toEqual({ reason: 'PASSWORD_NEEDED' });
     expect((await h.link(colleague, { email: p.email, password: PASSWORD, barmajiyatEmail: ' Colleague@Studio.example' })).status).toBe(200);
+  });
+
+  it('from the web, a password without the confirmed address, or with an unverified one, connects nothing and isn’t checked', async () => {
+    const h = identityApp();
+    const p = await provisionPerson(h);
+    const web = (idToken: string, extra: object) => h.post('/v1/auth/identity/link', { idToken, email: p.email, password: 'not-the-password-123', ...extra });
+    const verified = h.token('uid-v', { email: 'mine@studio.example', emailVerified: true });
+    const unverified = h.token('uid-u', { email: 'maybe@studio.example', emailVerified: false });
+    for (const extra of [{}, { client: 'web' }]) {
+      const res = await web(verified, extra);
+      expect(res.status).toBe(403);
+      expect((await read(res)).error.details).toEqual({ reason: 'PASSWORD_NEEDED', barmajiyatEmail: 'mine@studio.example' });
+    }
+    for (const [token, extra] of [[unverified, {}], [unverified, { barmajiyatEmail: 'maybe@studio.example' }], [h.token('uid-n'), {}]] as const) {
+      const res = await web(token, extra);
+      expect(res.status).toBe(401);
+      const refused = (await read(res)).error;
+      expect(refused).toMatchObject({ code: 'UNAUTHENTICATED', details: { reason: 'EMAIL_NOT_VERIFIED' } });
+      expect(JSON.stringify(refused)).not.toContain('maybe@');
+    }
+    expect(await h.linkOf(p.id)).toBeNull();
+    // None of the five counted as a wrong password.
+    expect((await h.link(verified, byPassword(p))).status).toBe(200);
   });
 
   it('a phone that doesn’t send the address yet still connects, and the log says so without an address', async () => {

@@ -42,7 +42,9 @@ Back: set it to `false` and apply.
 
 - [ ] Link every operator (they can't link themselves; an unlinked one keeps the console only). The ones still missing (read-only): `SELECT u.id FROM users u LEFT JOIN barmajiyat_identities b ON b."userId" = u.id WHERE u."operatorAt" IS NOT NULL AND b."userId" IS NULL;` Per person: `npm --prefix server run transfer -- export-plan --out <folder>`, `link --out <folder> --only <userId>` (dry run), then `--apply` (docs/operations/account-transfer-mtb3a.md).
 - [ ] Release the API and the portal with the setting off (no migration). Check: `/v1/me` has no `barmajiyatRequired`, and signing in works as before. What does change with it off is in ADR-810, decision 9 (the team's owner moves at a new link; one more origin in the portal's Content-Security-Policy).
-- [ ] Check that recovery mail arrives: somebody whose Barmajiyat address differs and who forgot the MTB3A password needs it.
+- [ ] Check that MTB3A's recovery mail arrives, with a test account at `/recover`: somebody whose Barmajiyat address differs and who forgot the MTB3A password has no other way in.
+- [ ] Check that Barmajiyat's mailed-code service answers: make a test account on `id.brmajiyat.com` and see its code arrive. A new account confirms its address with that code; without it nobody new gets through.
+- [ ] Count the operators still missing once more with the query above: it must return none.
 - [ ] Set `barmajiyat_required = true` in `production.tfvars` and apply. Leave both `_from_build` settings out: no phone is asked yet.
 - [ ] Check with a test account that has no link: the portal shows only the Barmajiyat step, also in a tab that was open; link it; its businesses are there and its bill opens. Check with a linked account that nothing changed.
 - [ ] On a real iPhone and a real Android phone, with the phone build that has the screen: Continue with Barmajiyat opens the page and comes back into the app. No simulator can show this step, and no store build has used it yet.

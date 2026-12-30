@@ -4,6 +4,7 @@ import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPor
 import { PORTAL_LANGUAGE_KEY } from '../../../../i18n/HostedLanguageProvider';
 import { ME_KEY } from '../../../../session/me';
 import * as identityPage from '../identityPage';
+import * as newAccountProof from '../newAccountProof';
 
 /** Basel's rule of 30 December 2026: no MTB3A without a Barmajiyat account. The screen, and the way back to the SAME account. */
 
@@ -279,5 +280,26 @@ describe('the way back links the open account', () => {
     expect(await screen.findByLabelText('MTB3A email')).toHaveValue('');
     noNewAccount();
     expect(api.count('POST /v1/auth/identity/signup')).toBe(0);
+  });
+
+  it('the session ended on the way back to an invitation: their account, never the new-account form', async () => {
+    const hold = vi.spyOn(newAccountProof, 'holdNewAccountProof');
+    stubApi(routes({ ...doors({ barmajiyatSignupOnly: true }), 'GET /v1/me': () => fail(401, 'UNAUTHENTICATED'), [LINK]: () => fail(401, 'UNAUTHENTICATED'), [SIGN_IN]: () => ok({ state: 'needs_link', email: 'other@mail.ps', emailVerified: true, accountExists: false }) }));
+    const { user, router } = renderPortal(withToken({ next: '/firm-invite' }));
+    await itIsMine(user);
+    expect(await screen.findByLabelText('MTB3A password')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/identity/return');
+    expect(hold).not.toHaveBeenCalled();
+    noNewAccount();
+  });
+
+  it('the session ended and the Barmajiyat address is not verified: said, and back to Barmajiyat with the door kept', async () => {
+    const go = vi.spyOn(identityPage, 'goToIdentityPage').mockImplementation(() => undefined);
+    stubApi(routes({ 'GET /v1/me': () => fail(401, 'UNAUTHENTICATED'), [LINK]: () => fail(401, 'UNAUTHENTICATED'), [SIGN_IN]: () => ok({ state: 'needs_link', email: null, emailVerified: false, accountExists: false }) }));
+    const { user } = renderPortal(withToken());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Verify your email in Barmajiyat first.');
+    expect(screen.queryByLabelText('MTB3A password')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Continue with Barmajiyat' }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith(expect.objectContaining({ mode: 'signin', door: true, next: `/p/${ORG_A}/owed` })));
   });
 });

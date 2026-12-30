@@ -874,8 +874,8 @@ export interface SecurityRepository {
   /** Adds one failure to the (scope, key, window) counter and returns the count after it. Atomic across instances. */
   countFailure(scope: 'ip' | 'site' | 'callback', key: string, windowStart: Date): Promise<number>;
   addAlert(input: { userId: string; kind: SecurityAlertKind; profileId: string | null; details: SecurityAlertRecord['details']; at: Date }): Promise<SecurityAlertRecord>;
-  /** True when an alert of this kind was mailed to the person at or after `since` (one mail per kind per hour). */
-  mailedSince(userId: string, kind: SecurityAlertKind, since: Date): Promise<boolean>;
+  /** True when an alert of this kind about this profile (null: about the account) was mailed to the person at or after `since`. */
+  mailedSince(userId: string, kind: SecurityAlertKind, profileId: string | null, since: Date): Promise<boolean>;
   markMailed(id: string, at: Date): Promise<void>;
   /** The person's unseen alerts, newest first. */
   unseenAlerts(userId: string, limit: number): Promise<SecurityAlertRecord[]>;

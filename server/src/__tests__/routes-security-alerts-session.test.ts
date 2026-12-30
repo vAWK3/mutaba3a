@@ -22,8 +22,8 @@ function harness() {
 }
 
 /** An owner with an issuing business connected to the Tax Authority; the alerts and mails so far are cleared. */
-async function connected(h: AccountantHarness, name: string) {
-  const owner = await person(h);
+async function connected(h: AccountantHarness, name: string, known?: Person) {
+  const owner = known ?? (await person(h));
   expect((await h.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
   const profileId = await businessOf(h, owner, name);
   const on = owner.on(profileId);
@@ -103,5 +103,58 @@ describe('security alerts raised inside a session (MUT-1151)', () => {
     ]);
     expect(await alertsOf(h, theirs.owner)).toEqual([]);
     expect(alertMails(h, theirs.owner)).toHaveLength(0);
+  });
+
+  it('an outage at the Tax Authority tells nobody', async () => {
+    const { h, client } = harness();
+    const mine = await connected(h, 'Barmajiyat');
+    await cleared(h, mine.owner);
+    h.setNow(new Date(h.now().getTime() + 3_600_000));
+    for (const outage of [new TaxAuthorityError('no answer', null), new TaxAuthorityError('down', 503), new Error('boom')]) {
+      client.refusal = outage;
+      await bigInvoice(h, mine);
+    }
+    expect(await alertsOf(h, mine.owner)).toEqual([]);
+    expect(alertMails(h, mine.owner)).toHaveLength(0);
+    expect(await h.store.security.listIncidents({ open: true, limit: 10 })).toEqual([]);
+  });
+
+  it('a refusal is told once, however often it is tried, and again only after the connection worked', async () => {
+    const { h, client } = harness();
+    const mine = await connected(h, 'Barmajiyat');
+    await cleared(h, mine.owner);
+    const later = (hours: number) => h.setNow(new Date(h.now().getTime() + hours * 3_600_000));
+    const refused = new TaxAuthorityError('refused', 400, 'invalid_grant');
+    client.refusal = refused;
+    for (let i = 0; i < 4; i++) {
+      later(2);
+      await bigInvoice(h, mine);
+    }
+    expect(await alertsOf(h, mine.owner)).toHaveLength(1);
+    expect(alertMails(h, mine.owner)).toHaveLength(1);
+
+    client.refusal = null;
+    later(2);
+    await bigInvoice(h, mine);
+    client.refusal = refused;
+    later(2);
+    await bigInvoice(h, mine);
+    expect(await alertsOf(h, mine.owner)).toHaveLength(2);
+    expect(alertMails(h, mine.owner)).toHaveLength(2);
+  });
+
+  it('two businesses of one owner refused in the same hour: a mail for each', async () => {
+    const { h, client } = harness();
+    const first = await connected(h, 'Barmajiyat');
+    const second = await connected(h, 'Haddad Studio', first.owner);
+    await cleared(h, first.owner);
+    client.refusal = new TaxAuthorityError('refused', 400, 'invalid_grant');
+    h.setNow(new Date(h.now().getTime() + 3_600_000));
+    await bigInvoice(h, first);
+    await bigInvoice(h, second);
+    const mails = alertMails(h, first.owner).map((m) => m.text);
+    expect(mails).toHaveLength(2);
+    expect(mails.filter((m) => m.includes('Barmajiyat'))).not.toHaveLength(0);
+    expect(mails.filter((m) => m.includes('Haddad Studio'))).toHaveLength(1);
   });
 });

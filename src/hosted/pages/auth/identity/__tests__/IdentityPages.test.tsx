@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import { emptyProfileRoutes, fail, locationOf, me, ok, renderPortal, stubApi, type Handler } from '../../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../../i18n/HostedLanguageProvider';
+import * as identityPage from '../identityPage';
 
 /** BAR-38 (ADR-720): the sign-in door, the return from the Barmajiyat page, and the link screens. */
 
@@ -18,14 +19,17 @@ const arrive = (hash = `#idToken=${TOKEN}&state=${STATE}`, extra: object = {}) =
   sessionStorage.setItem('mtb3a.identity.pending', JSON.stringify({ state: STATE, at: Date.now(), ...extra }));
   return `/identity/return${hash}`;
 };
-const needsLink = (facts: object) => ok({ state: 'needs_link', email: null, emailVerified: false, accountExists: false, ...facts });
+const needsLink = (facts: object) => ok({ state: 'needs_link', email: 'mine@mail.ps', emailVerified: true, accountExists: false, ...facts });
 
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('the sign-in door', () => {
   it('puts Barmajiyat on top, the MTB3A form under it, and and no Malafat link (MUT-2319)', async () => {
@@ -150,8 +154,9 @@ describe('same verified address on both sides: the code', () => {
 describe('a different or unverified address: the password', () => {
   it('a wrong password reads "Wrong password"; an already linked address reads so', async () => {
     let answer: Response = fail(401, 'INVALID_CREDENTIALS');
-    stubApi(routes({ [SIGN_IN]: () => needsLink({ email: null, emailVerified: false }), [LINK]: () => answer }));
+    stubApi(routes({ [SIGN_IN]: () => needsLink({}), [LINK]: () => answer }));
     const { user } = renderPortal(arrive());
+    await user.click(await screen.findByRole('button', { name: 'Yes' }));
     await user.type(await screen.findByLabelText('MTB3A email'), 'amal@studio.ps');
     await user.type(screen.getByLabelText('MTB3A password'), 'not it at all');
     await user.click(screen.getByRole('button', { name: 'Link' }));
@@ -165,6 +170,7 @@ describe('a different or unverified address: the password', () => {
   it('an account with two-step sign-in gets its second step after linking', async () => {
     stubApi(routes({ [SIGN_IN]: () => needsLink({}), [LINK]: () => fail(403, 'TWO_FACTOR_REQUIRED', { challengeToken: 'chal-app', method: 'totp', expiresAt: '2026-11-24T10:10:00.000Z' }) }));
     const { user } = renderPortal(arrive());
+    await user.click(await screen.findByRole('button', { name: 'Yes' }));
     await user.type(await screen.findByLabelText('MTB3A email'), 'amal@studio.ps');
     await user.type(screen.getByLabelText('MTB3A password'), 'the old password');
     await user.click(screen.getByRole('button', { name: 'Link' }));
@@ -208,12 +214,16 @@ describe('link or start', () => {
     expect(await screen.findByRole('button', { name: 'Start with MTB3A' })).toBeInTheDocument();
   });
 
-  it('an address Barmajiyat did not verify cannot start an account here', async () => {
-    stubApi(routes({ [SIGN_IN]: () => needsLink({ email: null, emailVerified: false }) }));
-    renderPortal(arrive());
-    await screen.findByLabelText('MTB3A password');
+  it('an address Barmajiyat did not verify is verified there first: no password, no new account', async () => {
+    const go = vi.spyOn(identityPage, 'goToIdentityPage').mockImplementation(() => undefined);
+    stubApi(routes({ ...doors(true), 'GET /': () => new Response(''), [SIGN_IN]: () => needsLink({ email: null, emailVerified: false }) }));
+    const { user } = renderPortal(arrive());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Verify your email in Barmajiyat first.');
+    expect(screen.queryByLabelText('MTB3A password')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Start with MTB3A' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'I have no MTB3A account' })).toBeNull();
+    expect(screen.getByRole('link', { name: /sign in/i })).toHaveAttribute('href', '/sign-in');
+    await user.click(screen.getByRole('button', { name: 'Continue with Barmajiyat' }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith(expect.objectContaining({ mode: 'signin' })));
   });
 
   it('MUT-1753: while sign-up is off there is no way to start here, only to link', async () => {
@@ -248,6 +258,7 @@ describe('MUT-1753: the link refusals', () => {
   const link = async (answer: Handler, extra: Record<string, Handler> = {}) => {
     stubApi(routes({ [SIGN_IN]: () => needsLink({}), [LINK]: answer, ...extra }));
     const { user } = renderPortal(arrive());
+    await user.click(await screen.findByRole('button', { name: 'Yes' }));
     await user.type(await screen.findByLabelText('MTB3A email'), 'amal@studio.ps');
     await user.type(screen.getByLabelText('MTB3A password'), 'the old password');
     await user.click(screen.getByRole('button', { name: 'Link' }));

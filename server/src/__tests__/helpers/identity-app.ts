@@ -96,7 +96,13 @@ export function identityApp(options: IdentityAppOptions = {}) {
     advance: (minutes: number) => void (clock.now = new Date(clock.now.getTime() + minutes * MINUTE)),
     authEvents: () => lines.filter((l) => l.event === 'auth_event'),
     signIn: (idToken: string, extra: Record<string, unknown> = {}) => post('/v1/auth/identity', { idToken, ...extra }),
-    link: (idToken: string, body: Record<string, unknown>) => post('/v1/auth/identity/link', { idToken, ...body }),
+    /** As the portal links: a password goes with the verified Barmajiyat address the person confirmed. `client: 'app'`, or an address of the test's own, goes as it is. */
+    link: (idToken: string, body: Record<string, unknown>) => {
+      if (body.password === undefined || body.client === 'app' || 'barmajiyatEmail' in body) return post('/v1/auth/identity/link', { idToken, ...body });
+      const claims = tokens.get(idToken);
+      if (claims && claims.email === null) tokens.set(idToken, { ...claims, email: `${claims.uid.toLowerCase()}@barmajiyat.example`, emailVerified: true });
+      return post('/v1/auth/identity/link', { idToken, ...(claims ? { barmajiyatEmail: tokens.get(idToken)!.email } : {}), ...body });
+    },
     signup: (idToken: string, extra: Record<string, unknown> = {}) => post('/v1/auth/identity/signup', { idToken, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', locale: 'en', ...extra }),
     linkOf: (userId: string) => store.barmajiyatIdentities.findByUser(userId),
     liveSessions: (userId: string) => store.sessions.countLiveForUser(userId, clock.now),

@@ -12,8 +12,13 @@ import { identityWorld } from '../../support/identityWorld';
 const I18N = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src/hosted/i18n');
 const NEW_PASSWORD = 'a-brand-new-password-77';
 
+/** A Barmajiyat address MTB3A doesn't know. */
+const MINE = { email: 'mine@barmajiyat.example', email_verified: true };
 async function connect(page: Page, email: string, password: string): Promise<void> {
   await page.getByRole('button', { name: 'Continue with Barmajiyat' }).click();
+  await page.getByRole('button', { name: 'I already have an MTB3A account' }).click();
+  await expect(page.getByText(MINE.email)).toBeVisible();
+  await page.getByRole('button', { name: 'Yes' }).click();
   await page.getByLabel('MTB3A email').fill(email);
   await page.getByLabel('MTB3A password').fill(password);
   await page.getByRole('button', { name: 'Link' }).click();
@@ -28,7 +33,7 @@ async function pastTheOffer(page: Page): Promise<void> {
 test('Connecting with two-step sign-in on waits for the code', { tag: '@portal.barmajiyat-sign-in.door-and-link' }, async ({ page, step }) => {
   const w = await identityWorld({ twoStep: true });
   await step('Open Sign in and press Continue with Barmajiyat, then type the MTB3A email and password', async () => {
-    await w.open(page, 'qa-uid-1');
+    await w.open(page, 'qa-uid-1', MINE);
     await expect(page.getByLabel('Email')).toBeVisible();
     await connect(page, w.person.email, PASSWORD);
     await expect(page.getByRole('heading', { name: 'Two-step sign-in' })).toBeVisible();
@@ -76,7 +81,7 @@ test('From the email-first card, an account whose address was never verified con
 test('A connected account is told, and a password reset ends the connection', { tag: '@portal.barmajiyat-sign-in.connected-notice' }, async ({ page, step }) => {
   const w = await identityWorld();
   await step('Connect a Barmajiyat account with the MTB3A password: Home says so, and one mail', async () => {
-    await w.open(page, 'qa-uid-1');
+    await w.open(page, 'qa-uid-1', MINE);
     await connect(page, w.person.email, PASSWORD);
     await pastTheOffer(page);
     await expect(page.getByText('A Barmajiyat account was connected')).toBeVisible();
@@ -92,7 +97,7 @@ test('A connected account is told, and a password reset ends the connection', { 
   });
   await step('Press Continue with Barmajiyat again: it asks to connect', async () => {
     await page.getByRole('button', { name: 'Continue with Barmajiyat' }).click();
-    await expect(page.getByLabel('MTB3A password')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'I already have an MTB3A account' })).toBeVisible();
     expect(await w.h.linkOf(w.person.id)).toBeNull();
   });
 });
