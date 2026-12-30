@@ -4,6 +4,7 @@ import type { AppEnv } from '../auth/middleware.js';
 import type { Catalog } from '../billing/checkout.js';
 import { firstAmountsOf, OFFERS, type OfferCatalogs, type OfferEntry } from '../billing/offer.js';
 import { launchOfferFor } from '../billing/offer-read.js';
+import { NO_BILLING_TAXES, type BillingTaxes } from '../billing/jurisdictions/index.js';
 import { LIMIT_FIELDS, PUBLIC_PLANS } from '../billing/plan-limits.js';
 import { limitsViewOf } from '../billing/plan-limits-store.js';
 import { SUITE_CATALOG } from '../billing/engine/catalog.js';
@@ -60,12 +61,15 @@ const PublicPlansSchema = z
         launch: PublicPlanLaunchSchema.nullable().openapi({ description: 'MUT-365: null for Starter, when no launch coupon runs, or while plans are not on sale.' }),
       }),
     ),
+    vatRates: z.array(z.object({ country: z.string().length(2), percent: z.number() })).openapi({ description: 'MUT-2740: the countries whose tax this server adds on top of its prices; empty when none.' }),
   })
   .openapi('PublicPlans');
 
 export interface PlansRouteOptions {
   /** Stripe's catalog and coupons (cached by the gateway); null on a server without Stripe: no prices. */
   checkout: CheckoutGateway | null;
+  /** MUT-2740: the country taxes added on top. Public, so billing:tax-remove can compare its setting with the server's. */
+  taxes?: BillingTaxes;
   /** PLAN_CHECKOUT: the launch offer shows only while someone could take it. */
   planSales: boolean;
   offers?: readonly OfferEntry[];
@@ -153,6 +157,7 @@ export function plansRoutes(store: Pick<LedgerStore, 'planLimits'>, options?: Pl
           prices: plan === 'starter' ? null : (PLANS_ON_SALE as readonly string[]).includes(plan) ? catalogPricesOf(plan, now) : sold.prices[plan],
           launch: plan === 'starter' ? null : sold.launches[plan],
         })),
+        vatRates: (options?.taxes ?? NO_BILLING_TAXES).list().map(({ country, percent }) => ({ country, percent })),
       };
       const etag = `"${createHash('sha256').update(JSON.stringify(body)).digest('hex').slice(0, 24)}"`;
       c.header('Access-Control-Allow-Origin', '*');

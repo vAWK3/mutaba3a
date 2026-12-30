@@ -110664,6 +110664,11 @@ export interface components {
                 prices: components["schemas"]["PublicPlanPrices"];
                 launch: components["schemas"]["PublicPlanLaunch"];
             }[];
+            /** @description MUT-2740: the countries whose tax this server adds on top of its prices; empty when none. */
+            vatRates: {
+                country: string;
+                percent: number;
+            }[];
         };
         /** @description MUT-365: null for Starter, and for every plan while the catalog cannot be read. */
         PublicPlanPrices: {

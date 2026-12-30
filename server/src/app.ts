@@ -1989,7 +1989,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-950: the plans' limits (public) and the person's "seen" cursor for their changes. MUT-365: with their prices and launch offer.
   app.route(
     '/',
-    plansRoutes(store, { checkout: deps.stripe?.checkoutGateway ?? null, planSales: deps.planSales ?? false, logger: deps.logger, ...(deps.offers ? { offers: deps.offers } : {}) }),
+    plansRoutes(store, { checkout: deps.stripe?.checkoutGateway ?? null, planSales: deps.planSales ?? false, logger: deps.logger, taxes: billingTaxes, ...(deps.offers ? { offers: deps.offers } : {}) }),
   );
   // MUT-441: the server's reader, on the unguarded store (a job, and the uploader's grant, act for no principal).
   // MUT-1009: the AI fallback's phase of the same job, only where RECEIPT_AI is on and a model is configured.

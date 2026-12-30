@@ -2,7 +2,9 @@
 - Why: Barmajiyat Ltd is not registered for Israeli VAT, so billing must not add 18%, and must be able to again with a setting (ADR-809).
 - Changed: `BILLING_TAX_JURISDICTIONS` (empty by default) names the countries whose tax checkout, address changes and the billing engine add. With it empty, an Israeli address is sold in shekels at the price alone and no longer needs the Stripe rate. Israel's 18% is the first layer, `server/src/billing/jurisdictions/il/`.
 - Stripe's automatic tax is off on every Checkout, change of plan, yearly switch and resumed month. Addresses and tax numbers are still asked for.
-- New: `npm run billing:tax-remove` lists the subscriptions that still carry our rate in a country that is off; with `--yes` it takes the rate off their next charges.
+- An engine purchase left unfinished when the setting changes is finished with the tax it was written with (it was held before).
+- New: `npm run billing:tax-remove` lists the subscriptions that still carry our rate in a country that is off, later parts of a schedule included; `--yes --list=…` takes it off, only while the list is the one that was read and the setting is the server's.
+- `GET /v1/plans` has `vatRates`. Billing says "You pay {due} today", without a VAT remark.
 - An unknown code or a country without a layer stops the server from starting. Checkout subscriptions keep the tax they were sold with.
 - The portal writes "+ VAT" and the VAT line only for a country in `vatRates` (new on `GET /v1/billing`; `vatRate` stays).
 - A bill per business and a second business's price (MUT-2630) follow the same rule: "+ VAT" only where a country is on.

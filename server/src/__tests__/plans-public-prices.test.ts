@@ -2,6 +2,7 @@ import pino from 'pino';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { parseBillingCountries } from '../billing/checkout.js';
+import { billingTaxes } from '../billing/jurisdictions/index.js';
 import type { CouponFact } from '../billing/offer.js';
 import { FakeCheckoutGateway, FakeStripeGateway } from '../billing/stripe/__tests__/fake.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
@@ -26,7 +27,7 @@ function launchCoupon(over: Partial<CouponFact> = {}): CouponFact {
   return { id: LAUNCH, valid: true, percentOff: 50, amountOff: null, amountOffIn: { ILS: null, USD: null }, duration: 'once', durationInMonths: null, redeemBy: REDEEM_BY, appliesToProducts: PLAN_PRODUCTS, ...over };
 }
 
-function harness({ sales = true, stripe = true, launch = true, now = NOW }: { sales?: boolean; stripe?: boolean; launch?: boolean; now?: Date } = {}) {
+function harness({ sales = true, stripe = true, launch = true, now = NOW, on = [] }: { on?: string[]; sales?: boolean; stripe?: boolean; launch?: boolean; now?: Date } = {}) {
   const checkout = new FakeCheckoutGateway().withGaPrices().withPlanPrices();
   if (launch) checkout.coupons.set(LAUNCH, launchCoupon());
   const webhooks = new FakeStripeGateway(() => NOW);
@@ -42,6 +43,7 @@ function harness({ sales = true, stripe = true, launch = true, now = NOW }: { sa
     ...(stripe ? { stripe: { webhookGateway: webhooks, reconcileGateway: webhooks, checkoutGateway: checkout } } : {}),
     billingCountries: COUNTRIES,
     planSales: sales,
+    billingTaxes: billingTaxes(on),
   });
   return { app, checkout };
 }
@@ -50,6 +52,13 @@ const plansOf = async (h: ReturnType<typeof harness>) => (await read(await h.app
 const planOf = (plans: Loose[], name: string) => plans.find((p) => p.plan === name);
 
 describe('MUT-365 GET /v1/plans prices', () => {
+  it('MUT-2740: says which countries’ tax this server adds, and changes no price for it', async () => {
+    const [off, on] = await Promise.all([[], ['IL']].map(async (codes) => read(await harness({ on: codes }).app.request('/v1/plans'))));
+    expect(off!.vatRates).toEqual([]);
+    expect(on!.vatRates).toEqual([{ country: 'IL', percent: 18 }]);
+    expect(on!.plans).toEqual(off!.plans);
+  });
+
   it('carries each paid plan’s monthly and yearly list price per currency, before VAT; Starter has none', async () => {
     const plans = await plansOf(harness());
     expect(planOf(plans, 'starter').prices).toBeNull();

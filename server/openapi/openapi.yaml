@@ -36541,8 +36541,24 @@ components:
               - scheduled
               - prices
               - launch
+        vatRates:
+          type: array
+          items:
+            type: object
+            properties:
+              country:
+                type: string
+                minLength: 2
+                maxLength: 2
+              percent:
+                type: number
+            required:
+              - country
+              - percent
+          description: "MUT-2740: the countries whose tax this server adds on top of its prices; empty when none."
       required:
         - plans
+        - vatRates
     PublicPlanPrices:
       type: object
       nullable: true
