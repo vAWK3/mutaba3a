@@ -1,5 +1,5 @@
 import pino from 'pino';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app.js';
 import { parseBillingCountries } from '../billing/checkout.js';
 import { IL_ON } from '../billing/jurisdictions/__tests__/fake-layer.js';
@@ -11,6 +11,9 @@ import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import type { BillingTierRecord } from '../repositories/ports.js';
 import { provisionUser } from './helpers/provision.js';
+
+// Business and Firm are closed (PLANS_ON_SALE); these cases keep the machinery between plans tested as if they were open.
+vi.mock('../billing/plans.js', async (original) => ({ ...(await original<object>()), PLANS_ON_SALE: ['solo', 'business', 'firm'] }));
 
 /**
  * MUT-703 (ADR-340): the offers on Solo, Business and Firm through the real app. The launch at a yearly plan Checkout,

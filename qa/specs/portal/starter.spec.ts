@@ -191,6 +191,23 @@ test('Home’s 80% line, the 90% nudge that can be hidden, and the limit line th
   });
 });
 
+test('Billed per business, a person with no Barmajiyat account is offered Continue with Barmajiyat instead of a plan', { tag: '@portal.starter.connect-barmajiyat-first' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { connectFirst: true } });
+  await page.route('https://id.brmajiyat.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Barmajiyat</title><p>Barmajiyat</p>' }));
+
+  await step('As a Starter person with no Barmajiyat account, open You › Account › Billing', async () => {
+    await api.open(page, `/p/${OFFICE_A}`);
+    const drawer = await openBilling(page);
+    await expect(drawer.getByRole('button', { name: 'Continue with Barmajiyat' })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: /Subscribe|See plans/ })).toHaveCount(0);
+  });
+
+  await step('Choose Continue with Barmajiyat: its page opens for MTB3A', async () => {
+    await page.getByRole('dialog', { name: 'Billing' }).getByRole('button', { name: 'Continue with Barmajiyat' }).click();
+    await expect(page).toHaveURL(/^https:\/\/id\.brmajiyat\.com\/\?app=mtb3a&.*mode=signin/);
+  });
+});
+
 test('Billed per business, Billing has a card per business and a pack is charged only after its amount is confirmed', { tag: '@portal.starter.per-business-bill' }, async ({ page, step }) => {
   const studio = {
     profileId: OFFICE_A,

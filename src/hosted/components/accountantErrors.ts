@@ -30,7 +30,7 @@ const trial = (key: string, vars?: Record<string, string>, refetchDesk = false):
 });
 
 const LIMIT_KEYS: Record<string, string> = { CREATE_PER_DAY: 'limitCreate', LOOKUP_PER_DAY: 'limitLookup', REISSUE_PER_DAY: 'limitReissue' };
-const CARD_UNAVAILABLE = new Set(['RESUME_IN_PORTAL', 'CONTACT_US', 'NOTHING_TO_COVER', 'COVERED_BY_MALAFAT', 'COVERED_BY_GRANT', 'NO_BILLING_ACCOUNT', 'BILLING_ACCOUNT_NEEDS_HELP', 'OFFER_ENDED']);
+const CARD_UNAVAILABLE = new Set(['RESUME_IN_PORTAL', 'CONTACT_US', 'NOTHING_TO_COVER', 'COVERED_BY_MALAFAT', 'COVERED_BY_GRANT', 'NO_BILLING_ACCOUNT', 'BILLING_ACCOUNT_NEEDS_HELP', 'OFFER_ENDED', 'CONNECT_BARMAJIYAT_FIRST', 'BUSINESS_FIRST', 'BILLED_PER_BUSINESS']);
 
 function limitError(refusal: ApiError): MappedDeskError {
   const details = refusal.details as { limit?: unknown; max?: unknown } | null;

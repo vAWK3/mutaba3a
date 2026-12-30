@@ -88,6 +88,36 @@ test('A new code and a changed email, from the Client drawer', { tag: '@portal.a
   });
 });
 
+test('While plans are bought per business, the desk offers no Take card', { tag: '@portal.accountant-desk.no-card-per-business' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ customers: [CAFE_CUSTOMER], perBusiness: true });
+
+  await step('Open the desk with a client who has not claimed yet', async () => {
+    await api.open(page, '/client-books');
+    await expect(page.getByRole('table', { name: 'Client books' }).getByRole('row').filter({ hasText: 'Café Nour' })).toContainText('Awaiting claim');
+    await expect(page.getByRole('button', { name: /Take card/ })).toHaveCount(0);
+  });
+
+  await step('Open the client: the link, code and email actions, and no Take card', async () => {
+    await page.goto(new URL(`/client-books?customer=${CAFE_USER}`, page.url()).toString());
+    const dialog = page.getByRole('dialog', { name: 'Client' });
+    for (const name of ['Resend link', 'New code', 'Change email']) await expect(dialog.getByRole('button', { name })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Take card' })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Close' }).first().click();
+  });
+
+  await step('Add a client: the code pane offers Done only', async () => {
+    await page.getByRole('button', { name: 'Add client' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Add client' });
+    await dialog.getByLabel('Client name').fill('Samer Haddad');
+    await dialog.getByLabel('Business name').fill('Dar Samer');
+    await dialog.getByLabel('Email', { exact: true }).fill('samer@dar.ps');
+    await dialog.getByLabel('Language of the mail').selectOption('en');
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(dialog.getByRole('button', { name: 'Done' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Take card' })).toHaveCount(0);
+  });
+});
+
 test('Take card collects the plan and address, leaves for Stripe, and the row turns Active', { tag: '@portal.accountant-desk.take-card' }, async ({ page, step }) => {
   const api = new ClientBooksApi({ customers: [CAFE_CUSTOMER, CARD_CUSTOMER], prices: true });
   await page.route('https://checkout.stripe.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Stripe Checkout (QA)</title>' }));

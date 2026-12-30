@@ -22,6 +22,7 @@ import { countryName } from '../../data/countries';
 import { isPortalLanguage, LANGUAGE_NAMES, portalLanguages } from '../../../lib/i18n/languages';
 import { DEFAULT_DESK_COUNTRY, DESK_COUNTRIES, deskCountryOf } from './deskCountries';
 import { TakeCardPane } from './TakeCardPane';
+import { useTakesCard } from './useTakesCard';
 
 /**
  * MUT-768 (accountant channel, DR-4): Add customer. Five things on the first pane: the customer, their business, the
@@ -55,6 +56,7 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
   const [added, setAdded] = useState<Schemas['ProvisionedCustomer'] | null>(null);
   const [addedCountry, setAddedCountry] = useState<string>(DEFAULT_DESK_COUNTRY);
   const [takingCard, setTakingCard] = useState(false);
+  const takesCard = useTakesCard();
   // MUT-1353: the trial section's state, seeded from the desk list's policy once it has arrived.
   const desk = useAccountantCustomers();
   const policy = desk.data?.trialPolicy ?? null;
@@ -163,7 +165,7 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
         onClose={onClose}
         closeLabel={t('common.close')}
         footer={
-          takingCard ? undefined : added.trial ? (
+          takingCard ? undefined : added.trial || !takesCard ? (
             <div className="drawer-footer-right">
               <Button type="button" onClick={onClose}>
                 {t('hosted.desk.addDrawer.done')}

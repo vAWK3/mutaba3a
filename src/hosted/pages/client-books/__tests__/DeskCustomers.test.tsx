@@ -73,7 +73,7 @@ describe('the desk with customers', () => {
     const rowOf = (text: string) => within(table).getAllByRole('row').find((r) => r.textContent?.includes(text))!;
     expect(rowOf('Café Nour')).toHaveTextContent('Awaiting claim');
     // ADR-295: the card is the accountant's to take only before the claim.
-    expect(within(rowOf('Café Nour')).getByRole('button', { name: /Take card/ })).toBeInTheDocument();
+    expect(await within(rowOf('Café Nour')).findByRole('button', { name: /Take card/ })).toBeInTheDocument();
     expect(rowOf('Bakery')).toHaveTextContent('Link expired');
     expect(within(rowOf('Bakery')).getByRole('button', { name: /Resend link/ })).toBeInTheDocument();
     expect(rowOf('Studio')).toHaveTextContent('Needs card');
@@ -227,7 +227,14 @@ describe('the Customer drawer', () => {
     await user.click(within(within(table).getAllByRole('row').find((r) => r.textContent?.includes('Bakery'))!).getByRole('button', { name: /Resend link/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Client' });
     expect(locationOf(router)).toContain(`customer=${U_BAKERY}`);
-    for (const name of ['Resend link', 'New code', 'Change email', 'Take card']) expect(within(dialog).getByRole('button', { name })).toBeInTheDocument();
+    for (const name of ['Resend link', 'New code', 'Change email', 'Take card']) expect(await within(dialog).findByRole('button', { name })).toBeInTheDocument();
+  });
+
+  it('offers no Take card while plans are bought per business (MUT-2630)', async () => {
+    desk(`/client-books?customer=${U_CAFE}`, { 'GET /v1/billing': () => ok({ configured: true, planRefusal: 'BILLED_PER_BUSINESS' }) });
+    const dialog = await screen.findByRole('dialog', { name: 'Client' });
+    expect(await within(dialog).findByRole('button', { name: 'New code' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Take card/ })).toBeNull());
   });
 
   it('offers no Take card once the customer has claimed', async () => {
@@ -285,7 +292,7 @@ describe('Take card', () => {
   const openCard = async (routes: Record<string, Handler> = {}) => {
     const harness = desk('/client-books', routes);
     const table = await screen.findByRole('table', { name: 'Client books' });
-    await harness.user.click(within(within(table).getAllByRole('row').find((r) => r.textContent?.includes('Café Nour'))!).getByRole('button', { name: /Take card/ }));
+    await harness.user.click(await within(within(table).getAllByRole('row').find((r) => r.textContent?.includes('Café Nour'))!).findByRole('button', { name: /Take card/ }));
     return { ...harness, dialog: await screen.findByRole('dialog', { name: 'Client' }) };
   };
 

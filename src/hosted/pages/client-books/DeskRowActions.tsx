@@ -11,6 +11,7 @@ import { useRemoveClientBook } from '../../data/clientBooksQueries';
 import { downloadProblem, notePressed, submitDownload, takeRefusedDownload, type DownloadProblem } from '../../data/periodDownload';
 import { addMonths, monthOfDate, periodLabel } from './clientBooksRules';
 import { nextActionOf, setupActionOf, type DeskRow, type SetupAction } from './deskRules';
+import { useTakesCard } from './useTakesCard';
 
 export interface DeskRowActionsProps {
   row: DeskRow;
@@ -25,9 +26,10 @@ export interface DeskRowActionsProps {
 /** What a desk row can do, the same in the table and in the narrow list. */
 export function DeskRowActions({ row, all, onOpen, onSubscribe, canAsk = false }: DeskRowActionsProps) {
   const { t } = useLanguage();
+  const takesCard = useTakesCard();
   if (row.state === 'ended' && row.client) return <RemoveEnded client={row.client} />;
   const locked = (row.client as ClientRowWithPlan | null)?.needsPlan === true;
-  const action = all ? setupActionOf(row) : locked ? null : nextActionOf(row);
+  const action = all ? setupActionOf(row, takesCard) : locked ? null : nextActionOf(row, takesCard);
   const setup = action && row.customer ? <SetupButton row={row} action={action} onOpen={onOpen} /> : null;
   const rest =
     locked && row.client ? (
