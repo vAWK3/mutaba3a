@@ -36,17 +36,32 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 Back: set it to `false` and apply.
 
-### No MTB3A without a Barmajiyat account (ADR-810; not on; Basel says when)
+### No MTB3A without a Barmajiyat account (ADR-810; Basel, 2026-12-30: on with the web release)
 
-`barmajiyat_required` (Terraform, `BARMAJIYAT_REQUIRED`) is off. Turning it on, in order:
+`barmajiyat_required` (Terraform, `BARMAJIYAT_REQUIRED`) turns it on. The server goes out with it off; it is turned on as a step of its own right after, the same day. No phone is asked until a store build has the screen. Every command here that touches production is run on Basel's own yes.
 
-- [ ] Link every operator (they can't link themselves; an unlinked one keeps the console only). The ones still missing (read-only): `SELECT u.id FROM users u LEFT JOIN barmajiyat_identities b ON b."userId" = u.id WHERE u."operatorAt" IS NOT NULL AND b."userId" IS NULL;` Per person: `npm --prefix server run transfer -- export-plan --out <folder>`, `link --out <folder> --only <userId>` (dry run), then `--apply` (docs/operations/account-transfer-mtb3a.md).
-- [ ] Release the API and the portal with the setting off (no migration). Check: `/v1/me` has no `barmajiyatRequired`, and signing in works as before. What does change with it off is in ADR-810, decision 9 (the team's owner moves at a new link; one more origin in the portal's Content-Security-Policy; the sign-in link asks whose Barmajiyat address it is). A portal tab left open during the deploy that links with a password is told to start again; its password isn't checked or counted.
+Before the release:
+
+- [ ] Link every operator, and both of Basel's MTB3A accounts (one of them is the operator). An operator can't link themselves; an unlinked one keeps the console only. The operators still missing (read-only): `SELECT u.id FROM users u LEFT JOIN barmajiyat_identities b ON b."userId" = u.id WHERE u."operatorAt" IS NOT NULL AND b."userId" IS NULL;` Per person: `npm --prefix server run transfer -- export-plan --out <folder>`, `link --out <folder> --only <userId>` (dry run), then the same with `--apply` (docs/operations/account-transfer-mtb3a.md).
+- [ ] Each operator signs in once through the live Barmajiyat page and lands in their own account. Basel does it with both accounts.
+- [ ] Count who will meet the screen (read-only, numbers only): people not linked, and of those the ones with an unverified address, with no password they know, and with both. The last group gets in only through "Forgot your password?".
 - [ ] Check that MTB3A's recovery mail arrives, with a test account at `/recover`: somebody whose Barmajiyat address differs and who forgot the MTB3A password has no other way in.
 - [ ] Check that Barmajiyat's mailed-code service answers: make a test account on `id.brmajiyat.com` and see its code arrive. A new account confirms its address with that code; without it nobody new gets through.
+
+The release:
+
+- [ ] Release the API and the portal with the setting off (no migration). Check: `/v1/me` has no `barmajiyatRequired`, and signing in works as before. What does change with it off is in ADR-810, decision 9 (the team's owner moves at a new link; one more origin in the portal's Content-Security-Policy; the sign-in link asks whose Barmajiyat address it is). A portal tab left open during the deploy that links with a password is told to start again; its password isn't checked or counted.
+
+Right after, the same day:
+
 - [ ] Count the operators still missing once more with the query above: it must return none.
-- [ ] Set `barmajiyat_required = true` in `production.tfvars` and apply. Leave both `_from_build` settings out: no phone is asked yet.
-- [ ] Check with a test account that has no link: the portal shows only the Barmajiyat step, also in a tab that was open; link it; its businesses are there and its bill opens. Check with a linked account that nothing changed.
+- [ ] Set `barmajiyat_required = true` in `production.tfvars` and apply. Leave both `_from_build` settings out. Time it, and write it under "Back".
+- [ ] Check with a test account that has no link: the portal shows only the Barmajiyat step, also in a tab that was open. Link it: its businesses are there. "Forgot your password?" on the password step mails a link, and the new password links it.
+- [ ] Check with a linked account: nothing changed.
+- [ ] Check that a shared link opens without signing in, and that the phones that are out sign in and load their records.
+
+Later, the phones:
+
 - [ ] On a real iPhone and a real Android phone, with the phone build that has the screen: Continue with Barmajiyat opens the page and comes back into the app. No simulator can show this step, and no store build has used it yet.
 - [ ] Release the phone build with the screen. Once it is in the store, set `barmajiyat_required_ios_from_build` and `barmajiyat_required_android_from_build` to that build and apply, both at once: the plan refuses one alone. Older builds go on working.
 - [ ] When Basel raises the minimum version: the way round for a phone that leaves out its build number closes by itself once **both** `ios_min_build` and `android_min_build` are at or above those two builds. Every build since `android/v0.1.11+9` sends the number.

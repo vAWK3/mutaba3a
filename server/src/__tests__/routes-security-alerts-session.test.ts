@@ -41,7 +41,7 @@ const alertsOf = async (h: AccountantHarness, p: Person) => (await h.store.secur
 const alertMails = (h: AccountantHarness, p: Person) => h.transport.list({ to: p.email }).filter((m) => m.template === 'security-alert');
 
 async function cleared(h: AccountantHarness, ...people: Person[]) {
-  for (const p of people) await h.store.security.markSeen(p.userId, h.now());
+  for (const p of people) await h.store.security.markSeen(p.userId, h.now(), h.now());
   h.transport.clear();
 }
 
@@ -141,6 +141,37 @@ describe('security alerts raised inside a session (MUT-1151)', () => {
     await bigInvoice(h, mine);
     expect(await alertsOf(h, mine.owner)).toHaveLength(2);
     expect(alertMails(h, mine.owner)).toHaveLength(2);
+  });
+
+  it.each(['the owner lookup', 'the alert write'] as const)('%s fails at the first refusal: the next one tells the owner, once', async (what) => {
+    const { h, client } = harness();
+    const mine = await connected(h, 'Barmajiyat');
+    await cleared(h, mine.owner);
+    const { security, memberships } = h.store;
+    const kept = { addAlert: security.addAlert, listOwnersOf: memberships.listOwnersOf };
+    let failures = 0;
+    const down = async () => {
+      failures += 1;
+      throw new Error('database down');
+    };
+    if (what === 'the alert write') security.addAlert = down;
+    else memberships.listOwnersOf = down;
+    client.refusal = new TaxAuthorityError('refused', 400, 'invalid_grant');
+    const later = (hours: number) => h.setNow(new Date(h.now().getTime() + hours * 3_600_000));
+    later(2);
+    await bigInvoice(h, mine);
+    expect(failures).toBeGreaterThan(0);
+    Object.assign(security, { addAlert: kept.addAlert });
+    Object.assign(memberships, { listOwnersOf: kept.listOwnersOf });
+    expect(await alertsOf(h, mine.owner)).toEqual([]);
+
+    for (let i = 0; i < 4; i++) {
+      later(2);
+      await bigInvoice(h, mine);
+    }
+    expect(await alertsOf(h, mine.owner)).toHaveLength(1);
+    expect(alertMails(h, mine.owner)).toHaveLength(1);
+    expect(await h.store.security.listIncidents({ open: true, limit: 10 })).toHaveLength(1);
   });
 
   it('two businesses of one owner refused in the same hour: a mail for each', async () => {

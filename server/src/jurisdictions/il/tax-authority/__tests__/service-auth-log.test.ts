@@ -55,7 +55,24 @@ describe('Tax Authority auth-log lines (MUT-1151, MUT-710 a)', () => {
     expect(told).toEqual([{ event: 'refresh_refused', organizationId: 'p1', outcome: 'invalid_grant' }]);
   });
 
-  it.each([[new TaxAuthorityError('x', null), 'network'], [new TaxAuthorityError('x', 503), '503'], [new Error('boom'), 'error']])('an outage (%s) is logged and audited, and tells nobody', async (error, outcome) => {
+  it.each([
+    [new TaxAuthorityError('x', 401, 'invalid_client'), 'invalid_client'],
+    [new TaxAuthorityError('x', 400, 'unauthorized_client'), 'unauthorized_client'],
+    [new TaxAuthorityError('x', 403), '403'],
+  ])('a refusal is told whatever word comes with it (%#: %s)', async (error, outcome) => {
+    const { deps, told } = await connected(new RefusingTaxAuthority(error), at('2026-11-22T10:00:00Z'));
+    expect(await accessTokenFor(deps, 'p1', at('2026-11-22T10:30:00Z'))).toBeNull();
+    expect(told).toEqual([{ event: 'refresh_refused', organizationId: 'p1', outcome }]);
+  });
+
+  it.each([
+    [new TaxAuthorityError('x', null), 'network'],
+    [new TaxAuthorityError('x', 503), '503'],
+    [new TaxAuthorityError('x', 500, 'invalid_grant'), 'invalid_grant'],
+    [new TaxAuthorityError('x', 429, 'invalid_request'), 'invalid_request'],
+    [new TaxAuthorityError('x', 400, 'temporarily_unavailable'), 'temporarily_unavailable'],
+    [new Error('boom'), 'error'],
+  ])('an outage (%s) is logged and audited, and tells nobody', async (error, outcome) => {
     const { deps, lines, told } = await connected(new RefusingTaxAuthority(error), at('2026-11-22T10:00:00Z'));
     expect(await accessTokenFor(deps, 'p1', at('2026-11-22T10:30:00Z'))).toBeNull();
     expect(lines).toEqual([expect.objectContaining({ kind: 'tax_authority.token_refresh_failed', outcome })]);

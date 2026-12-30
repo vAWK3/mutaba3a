@@ -7,7 +7,7 @@ import type { AllocationOutcome, LedgerStore, TaxAuthorityConnectionRecord } fro
 import { aboveAllocationThreshold, ALLOCATION_NUMBER_DIGITS } from '../allocation-number.js';
 import { TaxAuthorityError, type ApprovalItem, type ApprovalRequest, type TaxAuthorityClient, type TaxAuthorityTokens } from './client.js';
 import { authLog, type AuthLogSink } from '../../../observability/auth-log.js';
-import { REFUSED_REFRESH_OUTCOMES, type SecurityAlerts } from '../../../security/attack-alerts.js';
+import type { SecurityAlerts } from '../../../security/attack-alerts.js';
 import type { TokenBox } from './token-box.js';
 
 /**
@@ -126,6 +126,7 @@ export async function accessTokenFor(deps: TaxAuthorityDeps, organizationId: str
   if (quick && quick.accessExpiresAt.getTime() - EXPIRY_MARGIN_MS > now.getTime()) return deps.box.open(quick.accessTokenSealed);
   let refreshed: 'ok' | 'failed' | null = null;
   let refusedOutcome = 'network';
+  let refused = false;
   let lastTokenExpiry = now;
   const token = await deps.store.issuing.withTaxConnectionLock(organizationId, async (current) => {
     if (!current || statusOf(current, deps.client.environment, now).state !== 'connected') return { update: null, result: null };
@@ -141,6 +142,7 @@ export async function accessTokenFor(deps: TaxAuthorityDeps, organizationId: str
       return { update, result: tokens.accessToken };
     } catch (err) {
       refusedOutcome = refreshOutcomeOf(err);
+      refused = isRefreshRefusal(err);
       lastTokenExpiry = current.accessExpiresAt;
       logTaxAuthority(deps, 'tax_authority.token_refresh_failed', { userId: null, organizationId, outcome: refusedOutcome });
       refreshed = 'failed';
@@ -164,7 +166,7 @@ export async function accessTokenFor(deps: TaxAuthorityDeps, organizationId: str
     } catch {
       // The authentication log above already has the line; the audit row is the second record.
     }
-    if (refreshed === 'failed' && REFUSED_REFRESH_OUTCOMES.has(refusedOutcome)) await deps.alerts?.taxAuthority(null, 'refresh_refused', organizationId, { outcome: refusedOutcome, lastTokenExpiry, at: now });
+    if (refused) await deps.alerts?.taxAuthority(null, 'refresh_refused', organizationId, { outcome: refusedOutcome, lastTokenExpiry, at: now });
   }
   return token;
 }
@@ -176,6 +178,11 @@ export async function accessTokenFor(deps: TaxAuthorityDeps, organizationId: str
 export function refreshOutcomeOf(err: unknown): string {
   if (err instanceof TaxAuthorityError) return err.oauthError ?? (err.status === null ? 'network' : String(err.status));
   return 'error';
+}
+
+/** The Tax Authority said no: the consent is gone, or it no longer takes this token or us. An outage, whatever word comes with it, is not a refusal. */
+export function isRefreshRefusal(err: unknown): boolean {
+  return err instanceof TaxAuthorityError && err.status !== null && [400, 401, 403].includes(err.status) && err.oauthError !== 'temporarily_unavailable' && err.oauthError !== 'server_error';
 }
 
 /**
