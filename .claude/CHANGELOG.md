@@ -1,8 +1,9 @@
 ## 2026-12-30 - Security alerts are sent reliably (MUT-1151)
 - Files: server/src/app.ts, server/src/__tests__/routes-security-alerts-session.test.ts (new).
+
 ## 2026-12-30 - The compulsory Barmajiyat step at the door, off (ADR-810)
 - Why: Basel's rule of 30 December 2026: nobody uses MTB3A without a Barmajiyat account, people who already have an account included.
-- Changed: `BARMAJIYAT_REQUIRED` with a build per phone platform; 403 `BARMAJIYAT_LINK_REQUIRED`; `/v1/me` `barmajiyatRequired`; `POST /v1/me/barmajiyat-link` links the open account; the Team owner moves at a new link, also with the switch off, and a sign-in waits at most 0.4 s for it; the portal's Content-Security-Policy names the Barmajiyat page; the Barmajiyat address is confirmed before the password; the portal's full screen, in place of an open portal and of the invitation pages. API 1.662.0-bar55. No migration.
+- Changed: `BARMAJIYAT_REQUIRED` with a build per phone platform; 403 `BARMAJIYAT_LINK_REQUIRED`; `/v1/me` `barmajiyatRequired`; `POST /v1/me/barmajiyat-link` links the open account; the Team owner moves at a new link, also with the switch off, and a sign-in waits at most 0.4 s for it; the portal's Content-Security-Policy names the Barmajiyat page; the Barmajiyat address is confirmed before the password, also when signing in and linking (`POST /v1/auth/identity/link`, sent as `barmajiyatEmail`; missing is accepted until the phones send it, MUT-2753); the portal's full screen, in place of an open portal and of the invitation pages. API 1.662.0-bar55. No migration.
 - Files: server/src/auth/{barmajiyat-door,middleware,agent-auth,sign-in}.ts, identity/team-owner-move.ts, routes/{identity-sign-in,me,account-setup}.ts, repositories/, config.ts, app.ts, index.ts, Terraform; src/hosted/pages/auth/identity/{BarmajiyatDoorPage,IdentityReturnPage}.tsx, {doorProblem,identityPage}.ts, session/AuthGate.tsx, the three invitation pages; their tests; docs/operations/before-release.md.
 
 ## 2026-12-30 - A plan is bought for a business, never for the whole person (MUT-2630)

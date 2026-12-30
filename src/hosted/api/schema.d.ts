@@ -3943,7 +3943,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description TWO_FACTOR_REQUIRED: nothing is connected until the second step passes; finishing it may answer the 409 below. ACCOUNT_UNDER_REVIEW */
+                /** @description RECENT_SIGN_IN_REQUIRED reason PASSWORD_NEEDED: `barmajiyatEmail` is not the token’s address (details.barmajiyatEmail). TWO_FACTOR_REQUIRED: nothing is connected until the second step passes; finishing it may answer the 409 below. ACCOUNT_UNDER_REVIEW */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -97820,6 +97820,8 @@ export interface components {
             code?: string;
             /** @description That account’s password. Omit to prove it by the mailbox instead: Identity must have verified the same address and MTB3A must have verified it too. */
             password?: string;
+            /** @description Sent with `password`: the Barmajiyat address (`email` of needs_link) the person was shown and said is theirs. Another one than the token’s connects nothing, and the password is not checked. Absent is still accepted, for phones that don’t send it yet. Additive since 1.662.0-bar55. */
+            barmajiyatEmail?: string;
         };
         BarmajiyatLinkRequest: {
             /** @description The Barmajiyat Identity (Firebase Auth) ID token */
