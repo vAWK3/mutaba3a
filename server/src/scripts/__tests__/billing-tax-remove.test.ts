@@ -13,7 +13,7 @@ interface Sub { id: string; status: string; rates: (typeof IL | typeof ZZ | type
 const ALL = [IL, ZZ, HAND];
 
 /** Holds subscriptions and schedules as Stripe does, and changes them as asked. */
-function account(subs: Sub[], schedules: Record<string, any> = {}, refuse: (r: SeenRequest) => boolean = () => false) {
+function account(subs: Sub[], schedules: Record<string, ReturnType<typeof scheduled>> = {}, refuse: (r: SeenRequest) => boolean = () => false) {
   const view = (s: Sub) => ({
     id: s.id, object: 'subscription', status: s.status, customer: 'cus_x', automatic_tax: { enabled: s.auto === true }, schedule: s.schedule ?? null, cancel_at_period_end: s.ends === true,
     pending_update: s.pending ? { expires_at: 1 } : null, items: { object: 'list', data: [{ id: `si_${s.id}`, current_period_end: RENEWS, price: { id: 'price_x', lookup_key: 'solo_list_monthly_ils' }, tax_rates: s.rates }] },
@@ -28,11 +28,11 @@ function account(subs: Sub[], schedules: Record<string, any> = {}, refuse: (r: S
       if (r.method === 'POST') s.rates = ratesIn(r.form, 'items[0]');
       return { status: 200, body: view(s) };
     }
-    const sch = schedules[id!];
+    const sch = schedules[id!]!;
     if (r.method === 'POST') {
       const s = subs.find((x) => x.schedule === id)!;
       s.rates = ratesIn(r.form, 'phases[0][items][0]');
-      sch.phases = sch.phases.map((p: any, i: number) => ({ ...p, items: [{ ...p.items[0], tax_rates: ratesIn(r.form, `phases[${i}][items][0]`) }] }));
+      sch.phases = sch.phases.map((p, i) => ({ ...p, items: [{ ...p.items[0]!, tax_rates: ratesIn(r.form, `phases[${i}][items][0]`) }] }));
     }
     return { status: 200, body: sch };
   });

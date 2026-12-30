@@ -14,6 +14,8 @@ import { CARD, harness } from './harness.js';
  */
 const BILL_TO = { legalName: 'Olive Studio', email: 'pay@olive.example.test', address: { country: 'IL' } };
 type Money = { amountMinor: number; taxMinor?: number; totalMinor?: number };
+/** The fields these tests read from the engine's answers. */
+type Body = Money & { id: string; nextFull: Money; nextCharge: Money; unpaid: Money; now: Money; request: { id: string }; covered: { next: Money }[] };
 
 async function shop(taxes: BillingTaxes, country = 'IL') {
   let refuse = false;
@@ -22,10 +24,10 @@ async function shop(taxes: BillingTaxes, country = 'IL') {
   (h.options as { collector: Collector }).collector = s.collector;
   // Their trials are behind them, so a plan is paid for at once.
   h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a', 'malafat'] }]));
-  const ok = async (r: Promise<{ status: number; body: unknown }>): Promise<any> => {
+  const ok = async <T = Body>(r: Promise<{ status: number; body: unknown }>): Promise<T> => {
     const { status, body } = await r;
     expect(status, JSON.stringify(body)).toBeLessThan(300);
-    return body;
+    return body as T;
   };
   const owner = await h.adapter.seedPerson();
   const orgId = await h.adapter.seedOrg(owner.uid);
@@ -106,9 +108,9 @@ const WAYS: [string, Way][] = [
     const payer = await x.h.adapter.seedPerson();
     const { request } = await x.ok(x.h.adapter.call('PUT', `${x.at}/payer`, { uid: x.owner.uid, body: { email: payer.email, lines: [{ line: 'makhzan.basic' }] } }));
     const accountId = await x.account(payer.uid);
-    const [seen] = await x.ok(x.h.adapter.call('GET', `/engine/v1/people/${payer.uid}/payer-requests`, { uid: payer.uid }));
+    const [seen] = await x.ok<{ first: Money[] }[]>(x.h.adapter.call('GET', `/engine/v1/people/${payer.uid}/payer-requests`, { uid: payer.uid }));
     await x.ok(x.h.adapter.call('POST', `${x.at}/payer/requests/${request.id}/approve`, { uid: payer.uid, body: { accountId } }));
-    return [seen.first[0].amountMinor];
+    return [seen!.first[0]!.amountMinor];
   }],
   ['a refused month, paid with another card', async (x) => {
     const accountId = await x.account(x.owner.uid);
@@ -160,7 +162,7 @@ const WAYS: [string, Way][] = [
     await x.pay(await x.account(x.owner.uid));
     const { covered } = await x.bill();
     await x.days('2027-04-05');
-    return [covered[0].next.amountMinor];
+    return [covered[0]!.next.amountMinor];
   }],
   ['a setup fee', async (x) => {
     const [basic] = await first('makhzan.basic')(x);
@@ -254,7 +256,7 @@ describe('MUT-2740: bought with 18% before the release', () => {
   it('what was paid stays as written', async () => {
     const { x } = await released();
     await x.days('2027-04-05');
-    const charges = Object.values((await (x.h.store as MemoryEngineStore).read({ orgIds: [x.orgId] })).charges).sort((a, b) => a.month.localeCompare(b.month));
+    const charges = Object.values((await (x.h.store as MemoryEngineStore).read()).charges).sort((a, b) => a.month.localeCompare(b.month));
     expect(charges.map((c) => c.taxMinor > 0)).toEqual([true, false]);
   });
   it('an upgrade gives back the unused days before VAT: the VAT already paid on them is not credited', async () => {
