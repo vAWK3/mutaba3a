@@ -20,7 +20,8 @@
       },
       "business": {
         "taxId": "الرقم الضريبي",
-        "idOrVat": "الرقم الضريبي"
+        "idOrVat": "الرقم الضريبي",
+        "noTaxId": "لا يوجد رقم ضريبي"
       }
     },
     "expenses": {
@@ -44,12 +45,17 @@
         "writtenoff": "مشطوب وله فاتورة"
       },
       "cause": {
-        "R14": "فاتورة {number}"
+        "R14": "فاتورة {number}",
+        "R7vat": "الضريبة في الإيصال فقط"
+      },
+      "act": {
+        "R7vat": "إضافة الضريبة"
       }
     },
     "receipts": {
       "kind": {
-        "TAX_INVOICE": "فاتورة"
+        "TAX_INVOICE": "فاتورة",
+        "TAX_INVOICE_RECEIPT": "فاتورة/إيصال"
       }
     },
     "invoicing": {
@@ -97,7 +103,10 @@
           "ON_PAYMENT": "إيصال لكل دفعة."
         }
       },
-      "lineExempt": "بند بلا ضريبة"
+      "lineExempt": "بند بلا ضريبة",
+      "fx": {
+        "rateOfOriginal": "سعر صرف الفاتورة {number} · {rate} · {date}"
+      }
     },
     "documentsDue": {
       "kinds": {
@@ -124,7 +133,8 @@
     },
     "invoices": {
       "docType": {
-        "TAX_INVOICE": "فاتورة"
+        "TAX_INVOICE": "فاتورة",
+        "INVOICE_RECEIPT": "فاتورة/إيصال"
       }
     },
     "review": {
@@ -133,7 +143,34 @@
       }
     },
     "vendorPage": {
-      "taxId": "الرقم الضريبي"
+      "taxId": "الرقم الضريبي",
+      "noTaxId": "لا يوجد رقم ضريبي"
+    },
+    "transfer": {
+      "import": {
+        "field": {
+          "taxId": "الرقم الضريبي"
+        }
+      }
+    },
+    "home": {
+      "noTaxId": {
+        "title": "زبائن بلا رقم ضريبي",
+        "seeAll": "عرض الزبائن بلا رقم ضريبي",
+        "count": {
+          "zero": "لا يوجد زبائن بلا رقم ضريبي",
+          "one": "زبون بلا رقم ضريبي",
+          "two": "زبونان بلا رقم ضريبي",
+          "few": "{count} زبائن بلا رقم ضريبي",
+          "many": "{count} زبونًا بلا رقم ضريبي",
+          "other": "{count} زبون بلا رقم ضريبي"
+        }
+      }
+    },
+    "expenseDocuments": {
+      "columns": {
+        "deductibleVat": "ضريبة قابلة للخصم"
+      }
     }
   }
 }

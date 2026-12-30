@@ -11,6 +11,18 @@ export type ListName = (typeof LIST_NAMES)[number];
 type Item = Record<string, unknown>;
 const col = (key: string, en: string, ar: string, he: string, width: number): Column => ({ key, label: { en, ar, he }, width });
 
+/** MUT-2743: the columns that carry Israel's words, as a business outside its rules reads them. */
+const NEUTRAL: Record<string, Column['label']> = {
+  vat: { en: 'Tax', ar: 'الضريبة', he: 'מס' },
+  taxId: { en: 'Tax number', ar: 'الرقم الضريبي', he: 'מספר מס' },
+};
+
+/** The source with its headers in the words of the business's rules (`vat.statutory`: the country names the tax). */
+export function inWordsOf(rules: { vat: { statutory: boolean } }, source: ListSource): ListSource {
+  if (rules.vat.statutory) return source;
+  return { ...source, columns: source.columns.map((c) => ({ ...c, label: NEUTRAL[c.key] ?? c.label })) };
+}
+
 /** What a row's lookups give: ids to names, read once from the profile's own lists. */
 export interface Lookups {
   customers: ReadonlyMap<string, string>;

@@ -1,6 +1,7 @@
 import type { IsoDate } from '../dates.js';
 import type { CreditInput, IssueDocumentInput, IssueResult, NewCheque, PaymentMethod, ReceivableRecord } from '../repositories/ports.js';
 import { creditCap } from './credit-split.js';
+import { grossByRate } from './credit-rates.js';
 import { splitsByEntry } from './documents-due.js';
 import { lineInputsOf } from './payment-lines.js';
 import type { VatTreatment } from '../vat.js';
@@ -223,16 +224,23 @@ export function fromEntryRefusal(
  * MUT-643 (D1, D5): why a credit note can't be issued against this original, or null when it can. Both stores ask this
  * under the original Owed's lock.
  *  - the credit notes on one original never add up to more than its gross (AC2)
+ *  - MUT-2743: with the business's own rates, no rate gives back more than the original charged at it
  *  - past what is still owed, only an Owed the original owns may give back what was paid (else MUT-730), and only with
  *    a `paidPart` choice; without one the answer names the paid part so a client can ask
  */
 export function creditNoteRefusal(
-  facts: { original: { id: string; grossMinor: bigint }; owed: Pick<ReceivableRecord, 'origin' | 'originId'>; creditedByNotesMinor: bigint; outstandingMinor: bigint },
+  facts: { original: { id: string; grossMinor: bigint }; owed: Pick<ReceivableRecord, 'origin' | 'originId'>; creditedByNotesMinor: bigint; outstandingMinor: bigint; /** `ratesLeft`; null where the country sets the rate. */ rates: ReadonlyMap<number, bigint> | null },
   input: Pick<IssueDocumentInput, 'composed' | 'paidPart'>,
 ): Extract<IssueResult, { kind: 'credit_exceeds_original' | 'original_paid' }> | null {
   const creditMinor = input.composed.grossMinor;
   const maximumMinor = creditCap(facts.original.grossMinor, facts.creditedByNotesMinor);
   if (creditMinor > maximumMinor) return { kind: 'credit_exceeds_original', maximumMinor };
+  if (facts.rates) {
+    for (const [rateBasisPoints, askedMinor] of grossByRate(input.composed)) {
+      const leftMinor = facts.rates.get(rateBasisPoints) ?? 0n;
+      if (askedMinor > leftMinor) return { kind: 'credit_exceeds_original', maximumMinor: leftMinor, rateBasisPoints };
+    }
+  }
   const { outstandingMinor } = facts;
   if (creditMinor <= outstandingMinor) return null;
   const owned = facts.owed.origin === 'ISSUED_DOCUMENT' && facts.owed.originId === facts.original.id;

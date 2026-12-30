@@ -32,7 +32,7 @@ import { taxAuthorityPlanOf } from '../issuing/tax-authority-plan.js';
 import { suggestDue } from '../issuing/due-suggestion.js';
 import { suggestType } from '../issuing/type-suggestion.js';
 import { resolveTransfer } from '../issuing/transfer.js';
-import { type UniformFileLedger, countryRules, hasPack, issuedUnderCore, organizationRules, packFor, rulesOf, UNIFORM_FILE_HOUSE_PLACEHOLDER, UNIFORM_FILE_MIME, WALK_IN_NAME, type JurisdictionPack, type StatutoryFileBuild, type TaxAuthorityDeps, type UniformFileHouse } from '../jurisdictions/index.js';
+import { type UniformFileLedger, confirmedCountryOf, countryRules, hasPack, issuedUnderCore, organizationRules, packFor, rulesOf, UNIFORM_FILE_HOUSE_PLACEHOLDER, UNIFORM_FILE_MIME, WALK_IN_NAME, type JurisdictionPack, type StatutoryFileBuild, type TaxAuthorityDeps, type UniformFileHouse } from '../jurisdictions/index.js';
 import { collectBytes } from '../http/collect-bytes.js';
 import { pullStream } from '../http/pull-stream.js';
 import { uniformFileBooksOf } from '../issuing/uniform-file-books.js';
@@ -335,11 +335,17 @@ export type SetupMissing = 'DETAILS' | 'NUMBERING' | 'TAX_IDENTITY';
 
 /**
  * MUT-646 (S1-a): what still blocks issuing. The logo and the defaults are optional; the Tax Authority waits for MUT-571.
+ * MUT-2743: details saved for another country than the one confirmed since (`confirmedCountryOf`) are to do again.
  * MUT-1853 (ADR-541): `taxIdentityGaps` (read only while TAX_DETAILS_REQUIRED is on) adds TAX_IDENTITY.
  */
-export function setupMissing(issuer: IssuerDetailsRecord | null, setup: IssuingSetupRecord | null, taxIdentityGaps: readonly TaxIdentityField[] = []): SetupMissing[] {
-  return [...(issuer && detailsGaps(issuer).length === 0 ? [] : ['DETAILS' as const]), ...(setup?.numberingAnsweredAt ? [] : ['NUMBERING' as const]), ...(taxIdentityGaps.length > 0 ? ['TAX_IDENTITY' as const] : [])];
+export function setupMissing(issuer: IssuerDetailsRecord | null, setup: IssuingSetupRecord | null, confirmedCountry: string | null, taxIdentityGaps: readonly TaxIdentityField[] = []): SetupMissing[] {
+  return [...(detailsIn(issuer, confirmedCountry) ? [] : ['DETAILS' as const]), ...(setup?.numberingAnsweredAt ? [] : ['NUMBERING' as const]), ...(taxIdentityGaps.length > 0 ? ['TAX_IDENTITY' as const] : [])];
 }
+
+/** The business details are in: nothing lacks, and they are for the confirmed country (null: none confirmed yet). */
+const detailsIn = (issuer: IssuerDetailsRecord | null, confirmedCountry: string | null): boolean => !!issuer && detailsGaps(issuer).length === 0 && (confirmedCountry === null || issuer.country === confirmedCountry);
+
+const countryFromBilling = (country: string | null) => new ApiError('CONFLICT', 'The country follows the billing address', { reason: 'COUNTRY_FROM_BILLING', field: 'country', country });
 
 /** MUT-1853: a managed firm's missing items as the 409's and the setup's `missing`. */
 const missingOfItems = (items: readonly MissingItem[]): SetupMissing[] => [...new Set(items.map((i) => (i.item === 'numbering' ? 'NUMBERING' : i.item === 'taxIdentity' ? 'TAX_IDENTITY' : 'DETAILS') as SetupMissing))];
@@ -792,7 +798,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         }
       }
       const current = managed && stored ? brandedIssuer(stored, brandPack, body.language, c.get('oneBusinessIdentity')) : stored;
-      const missing = managed ? [] : setupMissing(current, setup, identityGaps);
+      const missing = managed ? [] : setupMissing(current, setup, await confirmedCountryOf(store, organization.id), identityGaps);
       if (missing.length > 0) throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields: detailsGaps(current), ...taxIdentityFieldsOf(identityGaps) });
       // MUT-740 (ADR-287 D4): a country whose rules aren't live issues nothing.
       await assertIssuingCountry(c, organization, current!.country);
@@ -941,7 +947,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
             { field: result.paidMinor === undefined ? 'lines' : 'paidPart', reason: 'ORIGINAL_PAID', outstanding: result.outstandingMinor.toString(), ...(result.paidMinor === undefined ? {} : { paid: result.paidMinor.toString() }) },
           );
         case 'credit_exceeds_original':
-          throw new ApiError('VALIDATION_FAILED', 'The credit notes on a document may not add up to more than it', { field: 'lines', reason: 'CREDIT_EXCEEDS_ORIGINAL', maximum: result.maximumMinor.toString() });
+          throw new ApiError('VALIDATION_FAILED', 'The credit notes on a document may not add up to more than it', { field: 'lines', reason: 'CREDIT_EXCEEDS_ORIGINAL', maximum: result.maximumMinor.toString(), ...(result.rateBasisPoints === undefined ? {} : { taxRateBasisPoints: result.rateBasisPoints }) });
+        case 'country_changed':
+          throw countryFromBilling(result.country);
         case 'original_changed':
           throw new ApiError('CONFLICT', 'The payments on this document changed while the credit note was being issued; try again', { reason: 'ORIGINAL_CHANGED' });
         case 'exceeds_outstanding':
@@ -1254,7 +1262,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   async function issuerCountryOf(organization: Organization, asked: string | undefined): Promise<{ country: string; confirmed: boolean }> {
     const facts = (await store.issuing.rulesFactsOf([organization.id])).get(organization.id);
     const country = organizationRules(facts?.country ?? null, organization).country;
-    if (facts?.confirmed && asked && asked !== country) throw new ApiError('CONFLICT', 'The country follows the billing address', { reason: 'COUNTRY_FROM_BILLING', field: 'country', country });
+    if (facts?.confirmed && asked && asked !== country) throw countryFromBilling(country);
     return { country: asked ?? country, confirmed: facts?.confirmed === true };
   }
 
@@ -1265,7 +1273,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
    */
   async function assertIssuingCountry(c: Context<AppEnv>, organization: Organization, country: string, step: 'save' | 'issue' = 'issue'): Promise<void> {
     const facts = (await store.issuing.rulesFactsOf([organization.id])).get(organization.id);
-    if (facts?.confirmed && facts.country !== country) throw new ApiError('CONFLICT', 'The country follows the billing address', { reason: 'COUNTRY_FROM_BILLING', field: 'country', country: facts.country });
+    if (facts?.confirmed && facts.country !== country) throw countryFromBilling(facts.country);
     assertLive(c.get('invoicingJurisdictions'), country);
     if (hasPack(country)) return;
     if (!facts?.confirmed) throw new ApiError('CONFLICT', 'Confirm the billing address first', { reason: 'BILLING_COUNTRY_REQUIRED', field: 'country' });
@@ -1875,8 +1883,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     // MUT-1740: a managed firm's details are complete when the brand pack and Malafat's invoicing items are in.
     const items = brand ? missingItems(issuer, setup, brand.pack, brand.language, identity.gaps, c.get('oneBusinessIdentity')) : null;
     const required = items?.filter((i) => i.required) ?? null;
-    const missing = required ? missingOfItems(required) : setupMissing(issuer, setup, identity.gaps);
-    const detailsDone = required ? !required.some((i) => i.item !== 'numbering' && i.item !== 'taxIdentity') : !!issuer && detailsGaps(issuer).length === 0;
+    const confirmedCountry = await confirmedCountryOf(store, organizationId);
+    const missing = required ? missingOfItems(required) : setupMissing(issuer, setup, confirmedCountry, identity.gaps);
+    const detailsDone = required ? !required.some((i) => i.item !== 'numbering' && i.item !== 'taxIdentity') : detailsIn(issuer, confirmedCountry);
     return {
       ...(items ? { missingItems: items } : {}),
       steps: { details: done(detailsDone), logo: done(!!setup?.logoId), defaults: done(!!setup?.defaultsSavedAt), numbering: done(!!setup?.numberingAnsweredAt), taxAuthority: connected ? ('done' as const) : ('later' as const) },
@@ -3121,7 +3130,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   const assertSetUp = async (c: Context<AppEnv>, organization: Organization) => {
     if (managedByOf(organization, c.get('malafatFirmIssuing'))) return;
     const [issuer, setup] = await Promise.all([store.issuing.getIssuer(organization.id), store.issuing.getSetup(organization.id)]);
-    const missing = setupMissing(issuer, setup);
+    const missing = setupMissing(issuer, setup, await confirmedCountryOf(store, organization.id));
     if (missing.length > 0) throw new ApiError('CONFLICT', 'Finish the invoicing setup before closing a day', { reason: 'ISSUING_SETUP_INCOMPLETE', missing });
   };
   registerDayCloseRoutes(app, { store, issuingProfile, assertSetUp, audit, device: dayCloseDevice });

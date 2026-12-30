@@ -1571,6 +1571,8 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.CLIENT_IDENTITY && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PROFILE_PII_KEY) {
     refuse('PROFILE_PII_KEY', `business profiles' ID numbers need their own key on ${config.NODE_ENV}`);
   }
+  // MUT-2743: the form that confirms an address abroad opens only with core issuing on, so a deadline alone would lock businesses out.
+  if (config.BILLING_DETAILS_DUE && !config.CORE_INVOICING) refuse('BILLING_DETAILS_DUE', 'the deadline needs CORE_INVOICING: without it a business past the day can\'t open the form that ends it');
   const makhzan = [config.MAKHZAN_URL, config.MAKHZAN_SERVICE_KEY, config.MAKHZAN_WEBHOOK_SECRET];
   if (makhzan.some(Boolean) && !makhzan.every(Boolean)) refuse('MAKHZAN_URL', 'Makhzan needs MAKHZAN_URL, MAKHZAN_SERVICE_KEY and MAKHZAN_WEBHOOK_SECRET, or none of them');
   if (deployedEnv && config.MAKHZAN_URL && !config.MAKHZAN_URL.startsWith('https://')) refuse('MAKHZAN_URL', `the key and clients' documents travel to it: https only on ${config.NODE_ENV}`);

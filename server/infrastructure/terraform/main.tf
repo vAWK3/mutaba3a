@@ -2262,6 +2262,12 @@ resource "google_cloud_run_v2_service" "api" {
     }
 
     precondition {
+      # MUT-2743: config.ts refuses this again at boot; here it fails the plan.
+      condition     = var.billing_details_due == "" || var.core_invoicing
+      error_message = "billing_details_due needs core_invoicing: without it a business past the day can't open the form that ends it (MUT-2743)."
+    }
+
+    precondition {
       # config.ts refuses these again at boot; here they fail the plan.
       condition     = !var.barmajiyat_required || var.identity_project_id != ""
       error_message = "barmajiyat_required needs identity_project_id, or everyone would be asked for an account nobody can link."

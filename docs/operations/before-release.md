@@ -36,6 +36,82 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 Back: set it to `false` and apply.
 
+### Issuing outside Israel: turning on CORE_INVOICING (ADR-785, MUT-2743; not on; Basel says when)
+
+**Before any API deploy that has MUT-2743 in it**, also while this stays off:
+
+- [ ] Check that production has no `BILLING_DETAILS_DUE` without `CORE_INVOICING=true` (the live revision's environment, and `billing_details_due` in `production.tfvars`). With only the first, the new version refuses to start. Remove it, or leave the deploy.
+
+`core_invoicing` (Terraform, `CORE_INVOICING`) is off. While it is off nobody outside Israel can confirm a country, so a business in Palestine or Jordan still counts as Israeli and sees Israel's screens.
+
+Before turning it on:
+
+- [ ] The API and the portal with MUT-2754 and MUT-2743 are released, with migrations `20261229120000` and `mut2419`.
+- [ ] **After** migration `20261229120000` is on production (the table doesn't exist before it) and before the switch, not before the deploy: run the query below (read-only, numbers only). `unconfirmed_other_country` must be 0. A business counted there issued as Israeli and names another country; it is refused that country, and the portal offers "Add a business" for it. On 30 December 2026: 4 businesses had issued 10 documents, all `IL`, and nobody had billing details.
+- [ ] Basel approves the Arabic and Hebrew wording: `hosted.billingAddress.*`, `hosted.ownTax.*`, `i18n/core/*`, and the document names.
+- [ ] `portal-selfservice.outside-israel` is recorded and passed, with the live API started on `QA_CORE_INVOICING=true`.
+- [ ] Basel knows that every unconfirmed business, Israeli ones too, is then asked on Home to confirm its billing details.
+
+The query:
+
+```sql
+BEGIN TRANSACTION READ ONLY;
+
+WITH last_document AS (
+  SELECT DISTINCT ON ("organizationId") "organizationId", "jurisdiction"
+  FROM "issued_documents"
+  ORDER BY "organizationId", "issuedAt" DESC, "id" DESC
+),
+documents AS (
+  SELECT "organizationId",
+         count(DISTINCT "jurisdiction") AS countries,
+         bool_and("docType"::text IN ('QUOTE', 'DELIVERY_NOTE')) AS only_quotes_and_delivery_notes
+  FROM "issued_documents"
+  GROUP BY "organizationId"
+),
+state AS (
+  SELECT d."jurisdiction" AS issued,
+         b."country" AS named,
+         b."confirmedAt" IS NOT NULL AS confirmed,
+         i."country" AS issuer,
+         n.countries,
+         n.only_quotes_and_delivery_notes
+  FROM last_document d
+  JOIN documents n USING ("organizationId")
+  LEFT JOIN "organization_billing_details" b USING ("organizationId")
+  LEFT JOIN "issuer_details" i USING ("organizationId")
+)
+SELECT
+  count(*)                                                                             AS businesses_with_documents,
+  count(*) FILTER (WHERE NOT confirmed AND named IS NULL)                              AS unconfirmed_no_country,
+  count(*) FILTER (WHERE NOT confirmed AND named = issued)                             AS unconfirmed_same_country,
+  count(*) FILTER (WHERE NOT confirmed AND named <> issued)                            AS unconfirmed_other_country,
+  count(*) FILTER (WHERE NOT confirmed AND named <> issued AND only_quotes_and_delivery_notes) AS unconfirmed_other_country_only_quotes,
+  count(*) FILTER (WHERE confirmed AND named = issued)                                 AS confirmed_same_country,
+  count(*) FILTER (WHERE confirmed AND named <> issued)                                AS confirmed_other_country,
+  count(*) FILTER (WHERE confirmed AND issuer IS NOT NULL AND issuer <> named)         AS confirmed_but_issuer_details_elsewhere,
+  count(*) FILTER (WHERE countries > 1)                                                AS documents_in_several_countries
+FROM state;
+
+COMMIT;
+```
+
+Turning it on:
+
+- [ ] Set `core_invoicing = true` in `production.tfvars` and apply. Leave `billing_details_due` empty until a phone build can confirm (MUT-907).
+
+Check, with one test business in Palestine and one in Jordan, in the portal:
+
+- [ ] Add the business: the address comes first, then name and currency. No business type and no Israeli number is asked.
+- [ ] Home, More, Billing, Support and the business's settings: no Tax Authority, allocation number, withholding, VAT period or Israeli bank list.
+- [ ] Set its own tax (or none), then issue an invoice, its receipt and a part credit note. Jordan in JOD (three decimals), Palestine in ILS. The PDF says Invoice, not Tax invoice.
+- [ ] Export Expenses to Excel: the column says Tax.
+- [ ] In a confirmed Israeli business: a tax invoice at the VAT rate, and the allocation number asked for as before.
+
+What such a business can do: quotes, invoices, receipts, credit notes and delivery notes in ILS, USD, EUR or JOD, with its own tax name and rate, a rate per line, or no tax. What it can't: invoice-receipts, transaction invoices, allocation numbers, VAT reports, the uniform file, withholding, and other currencies (no EGP, GBP or AED). MTB3A checks nothing against Palestinian or Jordanian tax rules, and Jordan's JoFotara isn't connected. A phone that says its platform can't issue for it and is told to update; no build that can exists yet (MUT-907). A business that already issued as Israeli keeps Israel: the other country is a business of its own, which the refusal offers, and the first one keeps its documents.
+
+Back: set `core_invoicing = false` and apply. Businesses that confirmed another country keep it and their documents, still see no Israeli screens, and can't issue until it is on again. Nobody new can confirm another country.
+
 ### No MTB3A without a Barmajiyat account (ADR-810; Basel, 2026-12-30: on with the web release)
 
 `barmajiyat_required` (Terraform, `BARMAJIYAT_REQUIRED`) turns it on. The server goes out with it off; it is turned on as a step of its own right after, the same day. No phone is asked until a store build has the screen. Every command here that touches production is run on Basel's own yes.

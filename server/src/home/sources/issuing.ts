@@ -1,4 +1,4 @@
-import { rulesOf } from '../../jurisdictions/index.js';
+import { confirmedCountryOf, rulesOf } from '../../jurisdictions/index.js';
 import { isMalafatFirm } from '../../personal-profile.js';
 import { setupMissing, type SetupMissing } from '../../routes/issuing.js';
 import { taxIdentityGaps } from '../../tax-identity/required.js';
@@ -16,7 +16,7 @@ export async function setupMissingOf(ctx: HomeContext): Promise<SetupMissing[]> 
   const { store, organization } = ctx;
   const [issuer, setup] = await Promise.all([store.issuing.getIssuer(organization.id), store.issuing.getSetup(organization.id)]);
   const gaps = ctx.flags.taxIdentity ? taxIdentityGaps(await store.taxIdentities.issuingFactsOf(organization.id), (await rulesOf(store, organization.id)).taxIdentity.requiredForIssuing) : [];
-  return setupMissing(issuer, setup, gaps);
+  return setupMissing(issuer, setup, await confirmedCountryOf(store, organization.id), gaps);
 }
 
 /** One card per customer with something To issue (or To attach); the oldest item's number names a single one. */
