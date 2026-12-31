@@ -31,6 +31,14 @@ describe('MUT-2768: the vendor behind a bank card name', () => {
     expect(readBankText('HELP.ACME.COM ACME').vendorName).toBe('ACME');
   });
 
+  it('takes the town and country a card line ends with off the end only', () => {
+    expect(readBankText('BLUE KETTLE HAIFA IL').vendorName).toBe('BLUE KETTLE');
+    expect(readBankText('דפוס הנחל תל אביב').vendorName).toBe('דפוס הנחל');
+    expect(readBankText('مخبز السنابل الناصرة').vendorName).toBe('مخبز السنابل');
+    expect(readBankText('Haifa Print').vendorName).toBe('Haifa Print');
+    expect(readBankText('חיפה').vendorName).toBe('חיפה');
+  });
+
   it('leaves the text it was given unchanged', () => {
     const text = 'MICROSOFT#G1417983 MSBILL.INFO';
     readBankText(text);

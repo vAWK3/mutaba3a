@@ -19,6 +19,12 @@ export const KNOWN_BILLING_NAMES: ReadonlyArray<readonly [RegExp, string]> = [
   [/شركة الكهرباء/u, 'شركة الكهرباء'],
 ];
 
+/** The country and town a card line ends with: public names, taken off the end only, and only when a name is left. */
+export const TRAILING_PLACES: readonly RegExp[] = [
+  /\s+(?:IL|ISR|ISRAEL)$/iu,
+  /\s+(?:TEL[ -]?AVIV(?:[ -]YAFO)?|HAIFA|JERUSALEM|NAZARETH|BEER[ -]?SHEVA|NETANYA|RAMALLAH|תל[ -]אביב(?:[ -]יפו)?|חיפה|ירושלים|נצרת|באר[ -]שבע|נתניה|تل[ -]ابيب|تل[ -]أبيب|حيفا|القدس|الناصرة|بئر السبع|رام الله)$/iu,
+];
+
 /** A processor's name, then a separator, then the vendor it charged for. */
 export const PROCESSORS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^(?:PAYPAL|PP)\s*\*\s*/iu, 'PayPal'],

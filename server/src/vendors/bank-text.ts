@@ -1,4 +1,4 @@
-import { KNOWN_BILLING_NAMES, NOT_A_VENDOR, PROCESSORS } from './bank-names.js';
+import { KNOWN_BILLING_NAMES, NOT_A_VENDOR, PROCESSORS, TRAILING_PLACES } from './bank-names.js';
 import { vendorNameKey } from './keys.js';
 
 /**
@@ -42,7 +42,9 @@ export function readBankText(text: string): BankText {
     return false;
   });
   const named = words.filter((w) => !DOMAIN.test(w));
-  const name = (named.length > 0 ? named : words).join(' ').replace(/^[\s\-–:,./]+|[\s\-–:,./]+$/gu, '');
+  const trim = (s: string) => s.replace(/^[\s\-–:,./]+|[\s\-–:,./]+$/gu, '');
+  let name = trim((named.length > 0 ? named : words).join(' '));
+  for (const place of TRAILING_PLACES) name = trim(name.replace(place, ''));
   if (known) return { vendorKey: vendorNameKey(known), vendorName: known, reference, processor, known: true };
   const key = vendorNameKey(name);
   const nothing = !key || !/\p{L}/u.test(key) || (!processor && key.split(' ').every((w) => NOT_A_VENDOR.has(w) || /^\p{N}+$/u.test(w))) || NOT_A_VENDOR.has(key);
