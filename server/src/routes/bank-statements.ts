@@ -1053,6 +1053,21 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     };
   }
 
+  /**
+   * MUT-2768: a row found already in another profile and sent back to the upload's is the person's choice: it is stored
+   * (with nothing else), so it is not found again. For any other row, back to the upload's still clears.
+   */
+  async function keepSentBack(c: Context<AppEnv>, record: BankStatementReadRecord, reading: StatementReading, items: readonly z.infer<typeof ChoiceItemSchema>[], changes: StatementChoiceChange[]): Promise<void> {
+    const upload = sessionAuth(c).organization.id;
+    const back = items.flatMap((item, at) => (item.choice === undefined && item.targetProfileId === upload && changes[at]!.value === null ? [at] : []));
+    if (back.length === 0) return;
+    const { foundIn } = await decisions(c, record, reading);
+    for (const at of back) {
+      if (!foundIn?.has(changes[at]!.rowKey)) continue;
+      changes[at] = { rowKey: changes[at]!.rowKey, value: { choice: null, categoryId: null, customerId: null, link: null, description: null, occurredOn: null, sign: null, targetProfileId: null } };
+    }
+  }
+
   /** A batch that stores exactly what is stored already (a retry of one that went through). */
   function alreadyStored(changes: readonly StatementChoiceChange[], stored: readonly StatementChoiceRecord[]): boolean {
     const byKey = new Map(stored.map((x) => [x.rowKey, x] as const));
@@ -1100,6 +1115,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       const changes: StatementChoiceChange[] = [];
       const targets = new Map((agentOf ? await writableExpenseProfiles(store, user) : (await targetsOf(c)).targets).map((o) => [o.id, o] as const));
       for (const item of items) changes.push(await checkedChange(c, item, rows, targets, agentOf !== undefined));
+      if (!agentOf) await keepSentBack(c, read, read.result, items, changes);
       const moved = async (current: BankStatementReadRecord) => {
         if (alreadyStored(changes, await store.bankStatementReads.choices(readId))) return c.json(await present(c, current), 200);
         throw versionMismatch(current.version);

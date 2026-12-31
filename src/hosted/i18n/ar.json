@@ -9793,6 +9793,20 @@
       "confirmFailed": "لم يُضف شيء. حاول مجددًا.",
       "profileLabel": "الملف",
       "moveTo": "نقل إلى {name}",
+      "profileWhy": {
+        "last": {
+          "zero": "مثل آخر عملية",
+          "one": "مثل آخر عملية",
+          "two": "مثل آخر عمليتين",
+          "few": "مثل آخر {count} عمليات",
+          "many": "مثل آخر {count} عمليات",
+          "other": "مثل آخر {count} عمليات"
+        },
+        "monthly": "الخصم الشهري نفسه",
+        "card": "البطاقة نفسها",
+        "sameNumber": "الرقم نفسه · {no}",
+        "alreadyIn": "موجود في {profile}"
+      },
       "doneTitle": "تم",
       "fileDeleted": "حُذف ملف الكشف.",
       "undo": "تراجع",

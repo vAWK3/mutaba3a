@@ -10008,6 +10008,17 @@
       "confirmFailed": "לא נוסף דבר. נסו שוב.",
       "profileLabel": "פרופיל",
       "moveTo": "העברה אל {name}",
+      "profileWhy": {
+        "last": {
+          "one": "כמו החיוב האחרון",
+          "two": "כמו שני החיובים האחרונים",
+          "other": "כמו {count} החיובים האחרונים"
+        },
+        "monthly": "אותו חיוב חודשי",
+        "card": "אותו כרטיס",
+        "sameNumber": "אותו מספר · {no}",
+        "alreadyIn": "כבר ב־{profile}"
+      },
       "doneTitle": "בוצע",
       "fileDeleted": "קובץ הדף נמחק.",
       "undo": "ביטול פעולה",

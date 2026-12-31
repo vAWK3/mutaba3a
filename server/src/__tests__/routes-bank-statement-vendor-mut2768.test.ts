@@ -121,6 +121,18 @@ describe('MUT-2768: the vendor behind a card name', () => {
     expect(await expenses(t.h, t.onA)).toHaveLength(1);
   });
 
+  it('keeps a found row in the upload’s profile once the person sends it back', async () => {
+    const t = await setup([COFFEE]);
+    await spend(t.h, t.onB, { vendor: 'Blue Kettle', amount: '45.00', occurredOn: '2026-11-02' });
+    const doc = await t.open();
+    const row = rowOf(doc, 'Blue Kettle');
+    const saved = await read(await put(t.h, t.onA, doc.id, doc.version, [{ rowKey: row.rowKey, targetProfileId: t.a }]));
+    expect(rowOf(saved, 'Blue Kettle').profileId).toBeUndefined();
+    expect(rowOf(saved, 'Blue Kettle').suggestion.choice).toBe('EXPENSE');
+    expect((await confirm(t.h, t.onA, doc.id)).status).toBe(200);
+    expect(await expenses(t.h, t.onA)).toHaveLength(1);
+  });
+
   it('never names a profile the person cannot write to, nor learns from another person', async () => {
     const t = await setup([CLOUD]);
     const stranger = await person(t.h);

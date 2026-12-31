@@ -9113,6 +9113,16 @@
       "confirmFailed": "Nothing was added. Try again.",
       "profileLabel": "Profile",
       "moveTo": "Move to {name}",
+      "profileWhy": {
+        "last": {
+          "one": "Same as last charge",
+          "other": "Same as last {count} charges"
+        },
+        "monthly": "Same monthly charge",
+        "card": "Same card",
+        "sameNumber": "Same number · {no}",
+        "alreadyIn": "Already in {profile}"
+      },
       "doneTitle": "Done",
       "fileDeleted": "The statement file is deleted.",
       "undo": "Undo",
