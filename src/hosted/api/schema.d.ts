@@ -97164,6 +97164,7 @@ export interface components {
             /** @enum {string} */
             source: "hosted";
             defaultCurrency: components["schemas"]["Currency"];
+            currencies: components["schemas"]["Currency"][];
             timezone: string;
             /** @enum {string|null} */
             writerOfRecord: "MALAFAT" | null;
@@ -108806,6 +108807,7 @@ export interface components {
             name: string;
             type: components["schemas"]["ProfileType"];
             defaultCurrency: components["schemas"]["Currency"];
+            currencies?: components["schemas"]["Currency"][];
             timezone: string;
             carriedOver?: boolean;
             /** @enum {boolean} */
@@ -108871,6 +108873,7 @@ export interface components {
         UpdateProfileRequest: {
             name?: string;
             defaultCurrency?: components["schemas"]["Currency"];
+            currencies?: components["schemas"]["Currency"][];
             type?: components["schemas"]["ProfileType"];
             issuesInvoicesElsewhere?: boolean;
             billTermDays?: number;

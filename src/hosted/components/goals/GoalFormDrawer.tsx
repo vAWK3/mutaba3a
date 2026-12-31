@@ -1,3 +1,4 @@
+import { offeredCurrencies } from '../../data/currencyChoice';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { DateField } from '../../../components/ui/DateField';
@@ -5,7 +6,7 @@ import { trackGoal } from '../../analytics/goalAnalytics';
 import type { Currency, HostedProfile, Schemas } from '../../api/client';
 import { GOAL_KINDS, GOAL_NAME_MAX, aimFits, kindKey, minorOf, monthNumber, percentOf, scheduleOf, typedMinor, type Goal, type GoalAim, type GoalKind } from '../../data/goalRules';
 import { useDeleteGoal, useGoalActions } from '../../data/goalQueries';
-import { HOSTED_CURRENCIES, minorToDecimal } from '../../format/currencies';
+import { minorToDecimal } from '../../format/currencies';
 import { todayInZone } from '../../format/dates';
 import { Drawer } from '../Drawer';
 import { GoalPicture } from './GoalPicture';
@@ -190,7 +191,7 @@ function GoalForm({ profile, kind, goal, onClose, onSaved, onDeleted }: { profil
                 {t('hosted.goals.currency')}
               </label>
               <select id={`${id}-currency`} className="input" value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
-                {HOSTED_CURRENCIES.map((code) => (
+                {offeredCurrencies(profile, currency).map((code) => (
                   <option key={code} value={code}>
                     {code}
                   </option>

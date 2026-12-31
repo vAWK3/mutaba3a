@@ -1,3 +1,5 @@
+import { useOptionalProfile } from '../../session/me';
+import { offeredCurrencies } from '../../data/currencyChoice';
 import { useId, useMemo, useState } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { ErrorIcon as AlertIcon } from '../../../components/icons/generated';
@@ -21,7 +23,6 @@ import { BudgetLimitNotice } from './BudgetLimitNotice';
 import { amountOf, builderRows, finiteCap, isZero, linesOf, questionsLeft, type Answer, type BudgetQuestionSet, type BudgetSuggestion, type BudgetYear, type BuilderRow } from './budgetRules';
 import { useBudgetNames } from './useBudgetNames';
 
-const CURRENCIES: readonly Currency[] = ['ILS', 'USD', 'EUR', 'JOD'];
 const FORM_ID = 'hp-budget-builder';
 
 export interface BuilderProps {
@@ -209,6 +210,7 @@ function AmountBox({ label, currency, typed, invalid, disabled, placeholder, onC
 
 /** One set: a switch that shows its questions. Off keeps what was answered (it still counts) and hides the rest. */
 function QuestionSet({ set, on, full, tried, answers, currency, onToggle, onAnswer }: { set: BudgetQuestionSet; on: boolean; full: boolean; tried: boolean; answers: Record<string, Answer>; currency: Currency; onToggle: () => void; onAnswer: (key: string, answer: Answer) => void }) {
+  const profile = useOptionalProfile();
   const { t } = useLanguage();
   const hasAnswer = (key: string) => (answers[key]?.typed.trim() ?? '') !== '';
   const shown = set.questions.filter((q) => on || hasAnswer(q.key));
@@ -223,7 +225,7 @@ function QuestionSet({ set, on, full, tried, answers, currency, onToggle, onAnsw
             <span dir="auto">{q.name}</span>
             <AmountBox label={q.name} currency={answer.currency} typed={answer.typed} disabled={blocked} placeholder={t('hosted.budget.builder.howMuch')} invalid={tried && hasAnswer(q.key) && badAmount(answer.typed, answer.currency)} onChange={(typed) => onAnswer(q.key, { ...answer, typed })} />
             <select className="input hp-budget-currency" aria-label={t('hosted.budget.builder.currencyOf', { name: q.name })} value={answer.currency} disabled={blocked} onChange={(e) => onAnswer(q.key, { ...answer, currency: e.target.value as Currency })}>
-              {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              {offeredCurrencies(profile, answer.currency).map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
         );

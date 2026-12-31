@@ -129,6 +129,12 @@ export function changedFields(profile: HostedProfile, values: ProfileEditValues)
   const name = values.name.trim();
   if (name !== profile.name) patch.name = name;
   if (values.defaultCurrency !== profile.defaultCurrency) patch.defaultCurrency = values.defaultCurrency;
+  // MUT-2773: sent only when the toggles moved; an untouched never-asked business stays never asked.
+  if (values.alsoUse !== undefined) {
+    const before = (profile.currencies ?? []).filter((c) => c !== profile.defaultCurrency);
+    const after = values.alsoUse.filter((c) => c !== values.defaultCurrency);
+    if (before.length !== after.length || after.some((c) => !before.includes(c))) patch.currencies = [values.defaultCurrency, ...after];
+  }
   if (!profile.isPersonalDefault && values.type !== profile.type) patch.type = values.type;
   const days = values.billTermDays === undefined ? null : parseTermDays(values.billTermDays);
   if (days !== null && days !== termDaysOf(profile)) patch.billTermDays = days;

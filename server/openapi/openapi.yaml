@@ -1115,6 +1115,10 @@ components:
             - hosted
         defaultCurrency:
           $ref: "#/components/schemas/Currency"
+        currencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/Currency"
         timezone:
           type: string
         writerOfRecord:
@@ -1357,6 +1361,7 @@ components:
         - name
         - source
         - defaultCurrency
+        - currencies
         - timezone
         - writerOfRecord
         - access
@@ -30013,6 +30018,11 @@ components:
           $ref: "#/components/schemas/ProfileType"
         defaultCurrency:
           $ref: "#/components/schemas/Currency"
+        currencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/Currency"
+          minItems: 1
         timezone:
           type: string
           minLength: 1
@@ -30197,6 +30207,11 @@ components:
           maxLength: 80
         defaultCurrency:
           $ref: "#/components/schemas/Currency"
+        currencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/Currency"
+          minItems: 1
         type:
           $ref: "#/components/schemas/ProfileType"
         issuesInvoicesElsewhere:

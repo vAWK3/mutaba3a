@@ -16,6 +16,7 @@ export function clientBookProfile(client: Pick<AccountantClient, 'profileId' | '
     name: client.name,
     source: 'hosted',
     defaultCurrency: 'ILS',
+    currencies: [],
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jerusalem',
     writerOfRecord: null,
     access: { expenses: access, capture: access, payments: access, customers: access, attachments: access },

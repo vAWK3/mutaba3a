@@ -1,9 +1,9 @@
+import { offeredCurrencies } from '../../data/currencyChoice';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMattersOn } from '../../session/mattersOn';
 import { Controller, useWatch } from 'react-hook-form';
 import { ExpenseFormFields, type ExpenseFormHintField } from '../../../components/expenses/ExpenseFormFields';
 import { useLanguage } from '../../../lib/i18n/core';
-import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { moneyDateCeiling, todayInZone, todayLocalISO } from '../../format/dates';
 import { ClientPicker } from '../ClientPicker';
 import { ProjectPicker } from '../ProjectPicker';
@@ -308,7 +308,7 @@ export function HostedExpenseFields({ expenseForm, eventLine, profileId, timezon
         dateMax={moneyDateCeiling(timezone ? todayInZone(timezone) : todayLocalISO())}
         errors={formState.errors}
         categories={categories ?? []}
-        currencyOptions={HOSTED_CURRENCIES}
+        currencyOptions={offeredCurrencies(profile, selectedCurrency)}
         amountInputMode="decimalText"
         labels={labels}
         hints={fieldHints}

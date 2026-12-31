@@ -4,6 +4,12 @@
 - Changed (server): `GET /v1/waiting/{source}`, `POST /v1/expenses/needs-receipt/waive`; `notForInvoiceAllowed` in the country pack; the total counts one thing once; the period's missing number leaves out expenses marked Without receipt. No migration.
 - Files: src/hosted/pages/waiting/, pages/review/ReviewPage.tsx, pages/views/ApprovalQueue.tsx, components/Toast.tsx (`focusAction`); server/src/{waiting,reminders/missing.ts,routes/waiting.ts,routes/needs-receipt.ts,routes/documents-due.ts,jurisdictions}; qa/{features,specs}/portal/waiting.
 
+## 2026-12-31 - A business chooses the currencies it works with (MUT-2773)
+- Why: outside Israel, sign-up asked one default currency and every picker offered all of them.
+- Changed: `organizations.currencies` (migration `20261231120000_mut2773_currencies`, empty = never asked) is accepted on `POST`/`PATCH /v1/profiles` for a business and returned on the profile; issuing under the core layer offers only those. Sign-up, Add a business and the profile settings have "Also use"; an existing business in a country without its own rules is asked once on Home (Later is kept per device). Only with `core_invoicing` and outside the countries in `countryLayers`; Israel is unchanged. A narrowing of what is offered: nothing is refused.
+- Order: apply the migration and deploy the API before the portal. The phone part needs a store build.
+- Files: server/prisma, server/src/{money.ts,issuing/rules.ts,routes/profiles.ts,domain}; src/hosted/{data/currencyChoice.ts,components/{AlsoUseCurrencies,CurrencyChoicePrompt}.tsx} and the pickers.
+
 ## 2026-12-31 - Web Money in is newest first across pages (MUT-2782)
 - Why: the page read `/v1/payments`, which pages the oldest logged first, so past 50 payments it started from the oldest.
 - Changed: it reads `/v1/profile-entries?kinds=received` (newest money date first) and hides reversed entries itself. The feed now says `onStatement` for statement money with no kind too, to the You's owner only; the field already existed, so no contract change.
