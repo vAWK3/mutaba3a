@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { carriedWithholding, sameEntries } from '../payments/correct.js';
 import { ADMIN, accountantHarness, businessOf, idem, json, person, read, type AccountantHarness } from './helpers/accountants.js';
 
 /**
@@ -131,5 +132,94 @@ describe('withholding tax (MUT-1322)', () => {
     const plain = await h.app.request(`/v1/receivables/${owed.id}/settle`, json({ method: 'BANK' }, { ...w.on, ...idem() }));
     expect(plain.status, await plain.clone().text()).toBe(201);
     expect(await read(plain)).toMatchObject({ payment: { amount: '2000.00', withheld: '0.00' } });
+  });
+});
+
+describe('tax withheld set on a payment already recorded (MUT-2763)', () => {
+  const settled = async (h: AccountantHarness, w: World, amount: string, body: Record<string, unknown>) => {
+    const owed = await owedOf(h, w, amount, w.nour.id);
+    const res = await h.app.request(`/v1/receivables/${owed.id}/settle`, json(body, { ...w.on, ...idem() }));
+    expect(res.status, await res.clone().text()).toBe(201);
+    return { owed, payment: (await read(res)).payment as { id: string; version: number; number: string } };
+  };
+  const set = (h: AccountantHarness, w: World, p: { id: string; version: number }, body: Record<string, unknown>) =>
+    h.app.request(`/v1/payments/${p.id}/withholding`, json(body, { ...w.on, ...idem(), 'if-match': String(p.version) }, 'PUT'));
+  const withheldTotal = async (h: AccountantHarness, w: World) => (await read(await h.app.request('/v1/summaries/withholding?from=2026-01-01&to=2026-12-31', { headers: w.on }))).rows;
+  const reasonOf = async (res: Response) => (await read(res)).error.details.reason;
+
+  it('AC1, AC2: recorded at what reached the bank, then raised with 194.70 withheld: nothing is owed', async () => {
+    const h = accountantHarness({ withholdingTax: true });
+    const w = await world(h);
+    const { owed, payment } = await settled(h, w, '3894.00', { amount: '3699.30', method: 'BANK', paidAt: '2026-11-05' });
+    expect(await withheldTotal(h, w)).toEqual([]);
+    const res = await set(h, w, payment, { amount: '3894.00', withholding: { amount: '194.70' } });
+    expect(res.status, await res.clone().text()).toBe(200);
+    const body = await read(res);
+    expect(body.reversed).toMatchObject({ id: payment.id, status: 'REVERSED' });
+    expect(body.payment).toMatchObject({ amount: '3894.00', withheld: '194.70', withholdingPercent: null, receivedOn: '2026-11-05', allocations: [{ receivableId: owed.id, amount: '3894.00' }] });
+    expect(await read(await h.app.request(`/v1/receivables/${owed.id}`, { headers: w.on }))).toMatchObject({ outstanding: '0.00' });
+    // AC6: the total follows the payment that stands.
+    expect(await withheldTotal(h, w)).toEqual([expect.objectContaining({ withheld: '194.70', currency: 'ILS' })]);
+  });
+
+  it('changes and removes it; the entry stays paid in full', async () => {
+    const h = accountantHarness({ withholdingTax: true });
+    const w = await world(h);
+    const { owed, payment } = await settled(h, w, '2000.00', { method: 'BANK', withholding: { percent: '10' } });
+    const changed = (await read(await set(h, w, payment, { withholding: { percent: '5' } }))).payment;
+    expect(changed).toMatchObject({ amount: '2000.00', withheld: '100.00', withholdingPercent: '5' });
+    expect(await reasonOf(await set(h, w, changed, { withholding: { percent: '5' } }))).toBe('NOTHING_TO_CORRECT');
+    const removed = (await read(await set(h, w, changed, { withholding: null }))).payment;
+    expect(removed).toMatchObject({ amount: '2000.00', withheld: '0.00' });
+    expect(await withheldTotal(h, w)).toEqual([]);
+    expect(await read(await h.app.request(`/v1/receivables/${owed.id}`, { headers: w.on }))).toMatchObject({ outstanding: '0.00' });
+  });
+
+  it('refuses all of it withheld, an old version, a payment with a receipt, and anything while the feature is off', async () => {
+    const h = accountantHarness({ withholdingTax: true });
+    const w = await world(h);
+    const { payment } = await settled(h, w, '2000.00', { method: 'BANK' });
+    expect(await reasonOf(await set(h, w, payment, { withholding: { amount: '2000.00' } }))).toBe('WITHHOLDING_INVALID');
+    expect((await set(h, w, { ...payment, version: payment.version + 5 }, { withholding: { percent: '5' } })).status).toBe(409);
+    const owed = await owedOf(h, w, '1180.00', w.rami.id);
+    const invoice = await invoiceFor(h, w, owed.id, w.rami.id, '1180.00');
+    const issued = (await read(await settleAndIssue(h, w, invoice.receivableId, { amount: '1180.00', paidAt: '2026-11-05', method: 'BANK' }))).payment;
+    expect(await reasonOf(await set(h, w, issued, { withholding: { percent: '5' } }))).toBe('HAS_DOCUMENT');
+
+    const off = accountantHarness({});
+    const v = await world(off);
+    const plain = await settled(off, v, '2000.00', { method: 'BANK' });
+    expect(await reasonOf(await set(off, v, plain.payment, { withholding: { percent: '5' } }))).toBe('WITHHOLDING_UNAVAILABLE');
+  });
+
+  it('is not another person’s to set', async () => {
+    const h = accountantHarness({ withholdingTax: true });
+    const w = await world(h);
+    const { payment } = await settled(h, w, '2000.00', { method: 'BANK' });
+    const stranger = await world(h);
+    expect((await set(h, stranger, payment, { withholding: { percent: '5' } })).status).toBe(404);
+  });
+});
+
+describe('the withheld part of a correction (MUT-2763)', () => {
+  const parse = (t: string) => BigInt(Math.round(Number(t) * 100));
+  const original = { amountMinor: 200_000n, withheldMinor: 10_000n, withholdingRateBp: 500 };
+  it('AC3: left out keeps it, and its percent only while the amount stays', () => {
+    expect(carriedWithholding(undefined, original, 200_000n, parse)).toEqual({ withheldMinor: 10_000n, rateBasisPoints: 500 });
+    expect(carriedWithholding(undefined, original, 210_000n, parse)).toEqual({ withheldMinor: 10_000n, rateBasisPoints: null });
+    expect(() => carriedWithholding(undefined, original, 9_000n, parse)).toThrow();
+  });
+  it('null removes it; a value replaces it', () => {
+    expect(carriedWithholding(null, original, 200_000n, parse)).toBeNull();
+    expect(carriedWithholding({ percent: '10' }, original, 200_000n, parse)).toEqual({ withheldMinor: 20_000n, rateBasisPoints: 1000 });
+  });
+  it('keeps the money on the same entries: more tops them up, less leaves the last short', () => {
+    const released = [{ receivableId: 'a', amountMinor: 100n }, { receivableId: 'b', amountMinor: 50n }];
+    const capacity = new Map([['a', 120n], ['b', 80n]]);
+    expect(sameEntries(150n, released, capacity)).toEqual(released);
+    expect(sameEntries(180n, released, capacity)).toEqual([{ receivableId: 'a', amountMinor: 120n }, { receivableId: 'b', amountMinor: 60n }]);
+    expect(sameEntries(120n, released, capacity)).toEqual([{ receivableId: 'a', amountMinor: 100n }, { receivableId: 'b', amountMinor: 20n }]);
+    expect(sameEntries(500n, released, capacity)).toEqual([{ receivableId: 'a', amountMinor: 120n }, { receivableId: 'b', amountMinor: 80n }]);
+    expect(sameEntries(500n, [], capacity)).toEqual([]);
   });
 });

@@ -5900,6 +5900,8 @@ export const ReversePaymentRequestSchema = z.object({ reason: z.string().min(1).
 const carriedText = (max: number, what: string) =>
   z.string().max(max).nullable().optional().openapi({ description: `${what} Left out, the corrected payment keeps the original's; null clears it; a value replaces it.` });
 
+const WITHHOLDING_CORRECT_SINCE = 'Since 1.669.0-mut2763.';
+
 const correctionBody = {
   amount: AmountSchema,
   receivedOn: IsoDateSchema.openapi({ description: `${BOUNDED_MONEY_DATE} The correction may keep the original's receivedOn, or a later one, below the floor (ADR-225).` }),
@@ -5910,6 +5912,7 @@ const correctionBody = {
   /** Explicit set; wins over strategy. `[]` leaves the whole amount unallocated. */
   allocations: z.array(AllocationRequestSchema).max(200).optional(),
   strategy: AllocationStrategySchema.optional(),
+  withholding: WithholdingInputSchema.nullable().optional().openapi({ description: `MUT-2763: tax withheld at source, of the corrected amount. Left out, the corrected payment keeps what the original withheld (422 WITHHOLDING_INVALID when that no longer fits in the new amount); null removes it. ${WITHHOLDING_CORRECT_SINCE}` }),
   /** Why (CREDIT_REASON_CODES). Optional on the preview and outside its token; required on correct (422 REASON_REQUIRED). */
   reasonCode: CreditReasonCodeSchema.optional(),
   /** Required when reasonCode is OTHER (422 REASON_REQUIRED); stored as the original's reversalReason. */
@@ -5940,6 +5943,15 @@ export const CorrectPaymentPreviewResponseSchema = AllocationPreviewResponseSche
   /** The receipt number the corrected payment will carry (MUT-481 rule). */
   receiptNumber: z.string().nullable(),
 }).openapi('CorrectPaymentPreviewResponse');
+
+/** MUT-2763: what was withheld from a payment already recorded, set by a person. */
+export const SetPaymentWithholdingRequestSchema = z
+  .object({
+    amount: AmountSchema.optional().openapi({ description: 'The whole payment, before tax withheld. Left out, it stays.' }),
+    withholding: WithholdingInputSchema.nullable().openapi({ description: 'Of that whole amount; null when nothing was withheld.' }),
+  })
+  .strict()
+  .openapi('SetPaymentWithholdingRequest');
 
 export const CorrectPaymentResponseSchema = z.object({ reversed: PaymentSchema, payment: PaymentSchema }).openapi('CorrectPaymentResponse');
 

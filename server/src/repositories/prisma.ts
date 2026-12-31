@@ -6147,6 +6147,11 @@ export class PrismaLedgerStore implements LedgerStore {
           if (onStatement) created.payment = await tx.payment.update({ where: { id: created.payment.id }, data: { statementLinkConfirmId: onStatement } });
           // MUT-2787: an invoice from another program is this money's too, so no second document comes due for it.
           await tx.externalInvoice.updateMany({ where: { organizationId, entryKind: 'RECEIVED', entryId: paymentId }, data: { entryId: created.payment.id } });
+          // MUT-2763: a person's own money keeps its files (a payslip) and the regular month it answers.
+          if (input.origin === 'CAPTURE') {
+            await tx.attachment.updateMany({ where: { organizationId, paymentId }, data: { paymentId: created.payment.id } });
+            await tx.regularMonth.updateMany({ where: { organizationId, paymentId }, data: { paymentId: created.payment.id } });
+          }
           return { reversed, ...created };
         }, CORRECT_TX_OPTIONS),
       ).catch((err: unknown) => {

@@ -7302,6 +7302,11 @@ export class MemoryLedgerStore implements LedgerStore {
       if (onStatement) for (const p of [this.pays.get(created.payment.id)!, created.payment]) p.statementLinkConfirmId = onStatement;
       // MUT-2787: an invoice from another program is this money's too, so no second document comes due for it.
       for (const x of this.externalInvoiceMap.values()) if (x.organizationId === organizationId && x.entryKind === 'RECEIVED' && x.entryId === paymentId) x.entryId = created.payment.id;
+      // MUT-2763: a person's own money keeps its files (a payslip) and the regular month it answers.
+      if (input.origin === 'CAPTURE') {
+        for (const f of this.files.values()) if (f.organizationId === organizationId && f.paymentId === paymentId) f.paymentId = created.payment.id;
+        for (const m of this.regularMonthRows.values()) if (m.organizationId === organizationId && m.paymentId === paymentId) m.paymentId = created.payment.id;
+      }
       return { reversed: { ...payment }, ...created };
     },
     findByClientRequestKey: async (organizationId, clientRequestKey) => clone([...this.pays.values()].find((p) => p.organizationId === organizationId && p.clientRequestKey === clientRequestKey)),
