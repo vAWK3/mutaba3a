@@ -29,6 +29,16 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "copies": {
+      "lackOf": "No allocation number · {m} of {n}",
+      "downloadAnyway": "Download anyway",
+      "complete": "Allocation numbers complete",
+      "certified": "Certified copy",
+      "given": "Original given {d}",
+      "originalN": "Original · {n}",
+      "givenN": "Original given · {n}",
+      "addNumber": "Add number"
+    },
     "billingAddress": {
       "title": "Billing address",
       "confirmTitle": "Confirm billing details",
@@ -877,7 +887,7 @@
         "invoicing": "Invoicing",
         "employees": "Employees",
         "categories": "Categories",
-        "accounts": "Payment accounts",
+        "accounts": "Accounts and cards",
         "import": "Import from file",
         "export": "Export",
         "firm": "Team"
@@ -3149,6 +3159,7 @@
       "deleted": "Deleted",
       "deleteReceipt": "Delete this receipt?",
       "openRecord": "Open {kind}: {vendor}, {amount}, {date}",
+      "compare": { "after": "After saving", "deleted": "Will be deleted", "keepPicture": "Keep the picture", "inclVat": "Incl. VAT {amount}", "closeReceipt": "Close the receipt" },
       "ask": { "copy": "Keep one", "match": "File each receipt onto its expense", "unfiled": "Record or attach", "noreceipt": "Add what's missing", "profiles": "Keep it in one profile", "paywith": "Say how it was paid", "detail": "Fix the details" }
     },
     "linkedDocs": {
@@ -6376,7 +6387,7 @@
         "no": "No",
         "paymentTerms": "Payment terms, in days",
         "paymentTermsInvalid": "Enter a number of days from 0 to 365.",
-        "bankDetails": "Bank details",
+        "showBankDetails": "Show my bank details on the invoice",
         "footerNote": "Footer note",
         "offerAfterSave": "After saving income, offer to issue its document",
         "offerSendAfterIssue": "Offer to email after issuing",
@@ -10647,7 +10658,6 @@
       "yes": "Yes",
       "no": "No",
       "later": "Later",
-      "group": "Bank transfer",
       "bank": "Bank",
       "otherBank": "Other bank",
       "branch": "Branch",
@@ -10659,8 +10669,6 @@
       "printHere": "Print on invoices",
       "clearsOld": "Only the last 4 digits of {bank} ••{tail} will be kept.",
       "add": "Add account",
-      "legacyRow": "From invoice settings",
-      "legacyReview": "Review",
       "saveFailed": "Couldn’t save. Try again.",
       "errors": {
         "bank": "Choose a bank",

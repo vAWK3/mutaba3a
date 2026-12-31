@@ -293,13 +293,16 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     const learned = await buyerIds(receipt);
     // MUT-2018 (dark for the MUT-2005 ship): the iQR parser only while IQR_READER is on or the profile's owner holds `iqr_reader`.
     const iqr = await scrubbed('store_failed', () => iqrReadingOn(receipt.organizationId));
-    const options = { readerVersion: serverReaderVersion(result.engine), receivedOn: receipt.receivedOn, buyerIds: learned, ...(iqr ? { qrParsers: QR_PARSERS_WITH_IQR } : {}) };
+    // MUT-1576: a transfer to the profile itself is money received.
+    const own = await scrubbed('store_failed', () => store.organizations.getById(receipt.organizationId));
+    const options = { readerVersion: serverReaderVersion(result.engine), receivedOn: receipt.receivedOn, buyerIds: learned, ownNames: own ? [own.name] : [], ...(iqr ? { qrParsers: QR_PARSERS_WITH_IQR } : {}) };
     const reading = await scrubbed('extract_failed', () => readReceipt({ lines: result.lines, pdfText: result.pdfText, qr: result.qr }, options));
     const stats: FileStats = { engine: result.engine, lines: result.lines.length, ...(result.pdfText !== undefined ? { chars: result.pdfText.length } : {}) };
     // The receipt's text stays in memory for the category pick (MUT-1010); it is never logged or stored.
     const text = result.pdfText?.trim() ? result.pdfText : result.lines.map((line) => line.text).join('\n');
     // MUT-1078: an email body's layout hash is set at intake; a file's comes from its text. Stored best effort.
-    const layoutHash = receipt.layoutHash ?? layoutHashOfPdfText(text);
+    // MUT-1576: a bank prints every transfer on one layout, so what was approved last says nothing about this payee.
+    const layoutHash = reading.suggestion.transfer ? null : (receipt.layoutHash ?? layoutHashOfPdfText(text));
     await receipts.setFingerprint(receipt.id, { domain: receipt.fingerprintDomain ?? UPLOAD_DOMAIN, layoutHash }).catch(() => undefined);
     return { read: reading.suggestion, identifiers: { buyer: reading.buyerIdentifiers, vendor: reading.vendorIdentifiers }, stats, text, layoutHash };
   }

@@ -43,6 +43,8 @@ export interface SampleInput {
   stampId: string | null;
   organizationId: string;
   now: Date;
+  /** MUT-2809: the printed account's block, as issuing would freeze it; null = none. */
+  transfer?: JsonObject | null;
 }
 
 export function sampleDocument(input: SampleInput): IssuedDocumentRecord {
@@ -71,6 +73,7 @@ export function sampleDocument(input: SampleInput): IssuedDocumentRecord {
     ...(issuer?.footerNote ? { footerNote: issuer.footerNote } : {}),
     ...(input.accent ? { accent: input.accent } : {}),
     signLine: input.signLine,
+    ...(input.transfer ? { transfer: input.transfer } : {}),
     ...(input.logoId ? { logoId: input.logoId } : {}),
     ...(input.signatureId ? { signatureId: input.signatureId, ...(input.signerName ? { signerName: input.signerName } : {}) } : {}),
     ...(input.stampId ? { stampId: input.stampId } : {}),

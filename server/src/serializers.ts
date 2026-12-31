@@ -36,7 +36,7 @@ import type { DocumentFlow } from './issuing/document-flow-load.js';
 import type { FlowStep } from './issuing/document-flow.js';
 import type { Delivery } from './issuing/delivery.js';
 import type { DocumentEvent } from './issuing/document-events.js';
-import { copyLabel } from './issuing/copies.js';
+import { copyKindOf } from './issuing/copies.js';
 import type { CreditReasonCode } from './payments/credit.js';
 import { billOutstanding, billPaymentState, daysOverdue } from './bills/state.js';
 import type { PayablesCurrency } from './bills/aging.js';
@@ -1187,7 +1187,8 @@ export interface DocumentEventViewer {
 }
 
 /** MUT-1641 (M5), MUT-1598: one entry of a document's log; `to` is null for an accountant (M6). */
-export function serializeDocumentEvent(e: DocumentEvent, currency: string, hideRecipients: boolean, viewer: DocumentEventViewer) {
+export function serializeDocumentEvent(e: DocumentEvent, currency: string, hideRecipients: boolean, viewer: DocumentEventViewer, originalCopyIndex: number | null = null) {
+  const kind = e.copyIndex === undefined ? null : copyKindOf({ copyIndex: e.copyIndex, mark: e.mark }, originalCopyIndex);
   const name = e.actorUserId ? viewer.names.get(e.actorUserId) : undefined;
   return {
     at: e.at.toISOString(),
@@ -1198,7 +1199,8 @@ export function serializeDocumentEvent(e: DocumentEvent, currency: string, hideR
     channel: e.channel ?? null,
     to: hideRecipients ? null : (e.to ?? null),
     copyIndex: e.copyIndex ?? null,
-    copyMark: e.copyIndex === undefined ? null : copyLabel(e.copyIndex),
+    copyMark: kind === null ? null : kind === 'ORIGINAL' ? ('ORIGINAL' as const) : ('COPY' as const),
+    certifiedCopy: kind === 'CERTIFIED_COPY',
     source: e.source ?? null,
     amount: e.amountMinor === undefined ? null : formatMoney({ minor: e.amountMinor, currency: (e.currency ?? currency) as Currency }),
     number: e.number ?? null,

@@ -60,7 +60,8 @@ export interface RereadResult {
 function fieldsOf(suggestion: ReceiptSuggestion): RereadPlanItem['fields'] {
   return READ_FIELDS.flatMap((field) => {
     const value = suggestion[field];
-    return value ? [{ field, source: value.source }] : [];
+    // MUT-1576: `transfer` is a mark of the server's read, not a field with a source.
+    return value && value !== true ? [{ field, source: value.source }] : [];
   });
 }
 
@@ -74,7 +75,7 @@ export function withoutServerFields(suggestion: ReceiptSuggestion): ReceiptSugge
   const dropsRegistration = suggestion.registrationNo !== undefined && serverRead(suggestion.registrationNo.source);
   const kept = Object.fromEntries(READ_FIELDS.flatMap((field) => {
     const value = suggestion[field];
-    return value && !serverRead(value.source) && !(dropsRegistration && value.source === 'vendor') ? [[field, value]] : [];
+    return value && value !== true && !serverRead(value.source) && !(dropsRegistration && value.source === 'vendor') ? [[field, value]] : [];
   }));
   const readerVersion = suggestion.readerVersion.replace(/-\d+$/, `-${SERVER_READER_GENERATION}`);
   return Object.keys(kept).length > 0 ? ({ readerVersion, ...kept } as ReceiptSuggestion) : null;

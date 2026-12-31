@@ -16,6 +16,12 @@ import { FilterToggle } from '../../components/FilterToggle';
 import { IncomeDrawerHost } from '../../components/IncomeDrawerHost';
 import { IssueDocumentDrawer } from '../../components/IssueDocumentDrawer';
 import { IssuedSelectionBar } from '../../components/IssuedSelectionBar';
+import { AllocationDrawer } from '../../components/allocation/AllocationDrawer';
+import { AllocationNoticeDrawer } from '../../components/allocation/AllocationNoticeDrawer';
+import { CopyChoiceMenu } from '../../components/CopyChoiceMenu';
+import { useMissingAllocations } from '../../data/afterIssue';
+import { useDownloadFlow } from '../../data/useDownloadFlow';
+import { MissingAllocationList } from './MissingAllocationList';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import { Scene } from '../../components/Scene';
@@ -101,9 +107,20 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
   const openOver = (patch: Partial<IncomePageSearch>) => setSearch({ ...incomeSearchOf(filters), ...patch });
   const closeOver = () => setSearch(incomeSearchOf(filters));
 
+  // MUT-2799: the documents still without an allocation number: a chip with their count, their own list, and each row's state.
+  const missing = useMissingAllocations(profile.id, facts.issuing);
+  const missingItems = useMemo(() => missing.data?.items ?? [], [missing.data]);
+  const missingIds = useMemo(() => new Set(missingItems.map((m) => m.id)), [missingItems]);
+  const onlyMissing = filters.noNumber === true && missing.data?.available !== false;
+  const [adding, setAdding] = useState<string | null>(null);
+  const shownMissing = useMemo(() => {
+    const q = filters.q?.toLocaleLowerCase();
+    return missingItems.filter((m) => (!q || `${m.customerName} ${m.number}`.toLocaleLowerCase().includes(q)) && (!filters.from || m.documentDate >= filters.from) && (!filters.to || m.documentDate <= filters.to));
+  }, [missingItems, filters.q, filters.from, filters.to]);
+
   // The picked documents belong to this result: another state or filter starts them over.
-  const loadedIds = useMemo(() => (rows ?? []).filter((r) => r.kind === 'document').map((r) => r.id), [rows]);
-  const selection = useReceiptSelection(JSON.stringify(query), loadedIds);
+  const loadedIds = useMemo(() => (onlyMissing ? shownMissing.map((m) => m.id) : (rows ?? []).filter((r) => r.kind === 'document').map((r) => r.id)), [onlyMissing, shownMissing, rows]);
+  const selection = useReceiptSelection(JSON.stringify(query) + String(onlyMissing), loadedIds);
   const pickedIds = useMemo(() => selection.state.ids.filter((id) => loadedIds.includes(id)), [selection.state.ids, loadedIds]);
   const zip = useIssuedZip(profile.id, JSON.stringify(query) + pickedIds.length);
   const bulk = useIssuedBulkSend(profile.id, { body: () => ({ ids: pickedIds.slice(0, BULK_SEND_MAX) }), selectedCount: pickedIds.length, onSent: selection.drop });
@@ -116,6 +133,14 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [selection]);
+  // MUT-2799, MUT-2800: the choice of copy and the documents without an allocation number, before either leaves.
+  const flow = useDownloadFlow({
+    profileId: profile.id,
+    request: selection.active ? { ids: pickedIds } : null,
+    download: (mark) => void zip.download({ ids: pickedIds, locale: language, ...(mark ? { mark } : {}) }, pickedIds.length, false),
+    send: () => void bulk.start(),
+    notice: !onlyMissing,
+  });
   const titleOf = (id: string, docType: string, number: number) => `${t(`hosted.issue.types.${docType}`)} ${rows?.find((r) => r.id === id)?.number ?? number}`;
 
   const [issuing, setIssuing] = useState(false);
@@ -164,16 +189,19 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
         label={t('hosted.destinations.income')}
         options={INCOME_STATES.filter((s) => s !== 'written-off' || writeOffOn).map((value) => ({ value, label: value === 'to-issue' && facts.issuesElsewhere ? t('hosted.invoices.tabs.toAttach') : t(`hosted.moneyPages.${STATE_WORD[value]}`) }))}
         value={state}
-        onChange={(next) => change({ state: next, late: undefined })}
+        onChange={(next) => change({ state: next, late: undefined, noNumber: undefined })}
       />
       <FilterBar className="hp-money-filters">
         <div className="hp-search">
           <SearchInput value={filters.q ?? ''} onChange={(q) => change({ q: q.trim() || undefined })} placeholder={t('hosted.moneyPages.searchIncome')} debounceMs={300} />
         </div>
-        <PickFilter label={t('hosted.moneyPages.customer')} value={filters.customerId} options={customers.data} onChange={(customerId) => change({ customerId })} />
+        {!onlyMissing && <PickFilter label={t('hosted.moneyPages.customer')} value={filters.customerId} options={customers.data} onChange={(customerId) => change({ customerId })} />}
         <DateFilter label={t('hosted.filters.from')} value={filters.from} onChange={(from) => change({ from })} />
         <DateFilter label={t('hosted.filters.to')} value={filters.to} onChange={(to) => change({ to })} />
-        {!toIssue && (
+        {!toIssue && missing.data?.available && (missing.data.total > 0 || onlyMissing) && (
+          <FilterToggle label={`${t('hosted.expenses.allocation.badge')} ${missing.data.total}`} on={onlyMissing} onChange={(on) => setSearch(incomeSearchOf(on ? { state: 'all', noNumber: true } : { state: 'all' }))} testId="income-filter-no-number" />
+        )}
+        {!toIssue && !onlyMissing && (
           <>
             <SelectFilter label={t('hosted.moneyPages.type')} value={filters.docType} options={INCOME_DOC_TYPES.map((value) => ({ value, label: t(`hosted.issue.types.${value}`) }))} onChange={(docType) => change({ docType })} />
             {((projects.data?.size ?? 0) > 0 || filters.projectId) && <PickFilter label={t(mattersOn ? 'hosted.mattersPage.either' : 'hosted.moneyPages.project')} value={filters.projectId} options={projects.data} onChange={(projectId) => change({ projectId })} />}
@@ -185,6 +213,16 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
         )}
         <ExportListButton profile={profile} list="documents" filters={{ ...query, list: 'full' }} />
       </FilterBar>
+      {onlyMissing ? (
+        <MissingAllocationList
+          query={missing}
+          items={shownMissing}
+          selection={selection}
+          offline={!online}
+          onOpen={(id) => openOver({ doc: id })}
+          onAdd={mayIssue ? setAdding : undefined}
+        />
+      ) : (
       <QueryView
         queries={[list]}
         data={rows}
@@ -232,6 +270,7 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
                   <IncomeListRowItem
                     key={row.key}
                     row={row}
+                    noNumber={row.kind === 'document' && missingIds.has(row.id)}
                     onOpen={row.kind === 'document' ? () => openOver({ doc: row.id }) : row.kind === 'owed' ? openOwed(row) : redate.payments ? () => openOver({ payment: row.id }) : undefined}
                     onOpenCreditNote={(id) => openOver({ doc: id })}
                     pick={row.kind === 'document' ? { checked: selection.isSelected(row.id), disabled: !online, onPick: (shift) => (shift ? selection.range(row.id, loadedIds) : selection.toggle(row.id)) } : undefined}
@@ -267,9 +306,10 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
           </>
         )}
       </QueryView>
+      )}
       {toIssue && <DocumentsDuePage profile={profile} filter={{ q: filters.q, customerId: filters.customerId, from: filters.from, to: filters.to }} quietEmpty={(rows?.length ?? 0) > 0} />}
 
-      {(state === 'all' || state === 'collected') && !narrowed && (
+      {(state === 'all' || state === 'collected') && !narrowed && !onlyMissing && (
         <WithoutDocument
           profile={profile}
           enabled
@@ -294,9 +334,15 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
         phase={zip.phase}
         onClear={selection.clear}
         onSelectAll={() => undefined}
-        onDownload={() => void zip.download({ ids: pickedIds, locale: language }, pickedIds.length, false)}
-        onSend={() => void bulk.start()}
+        onDownload={() => void flow.pressDownload()}
+        onSend={flow.pressSend}
+        asks={flow.asks}
+        choice={flow.asking && flow.check?.copies ? <CopyChoiceMenu copies={flow.check.copies} timeZone={profile.timezone} onPick={flow.pick} onClose={flow.closeAsk} /> : null}
       />
+      <AllocationNoticeDrawer profileId={profile.id} flow={flow} count={pickedIds.length} onShowAll={() => setSearch(incomeSearchOf({ state: 'all', noNumber: true }))} />
+      {adding && missingItems.some((m) => m.id === adding) && (
+        <AllocationDrawer profileId={profile.id} item={missingItems.find((m) => m.id === adding)!} requestUrl={missing.data?.requestUrl ?? null} onClose={() => setAdding(null)} />
+      )}
       {bulk.phase && (
         <BulkSendDrawer
           phase={bulk.phase}

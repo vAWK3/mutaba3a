@@ -4314,3 +4314,11 @@ button.hp-conv-file-open { cursor: pointer; }
 .hp-project-entry + .hp-project-entry { border-top: 1px solid var(--border); }
 .hp-project-entry-meta { font-size: var(--text-label); color: var(--muted); }
 .hp-project-pick { display: flex; gap: var(--space-3); align-items: center; padding: var(--space-2) 0; }
+
+/* MUT-2809: the invoicing setup's bank details switch, and the printed account on its own page. */
+.hp-bank-switch { display: grid; gap: var(--space-2); }
+.hp-bank-switch-line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 44px; }
+.hp-bank-switch-accounts { display: grid; gap: var(--space-2); }
+.hp-bank-switch-pick { flex-direction: row; align-items: center; gap: var(--space-2); min-height: 44px; cursor: pointer; }
+.hp-bank-switch-add { justify-self: start; min-height: 44px; }
+.hp-account-printed { display: grid; gap: var(--space-1); margin: 0; }

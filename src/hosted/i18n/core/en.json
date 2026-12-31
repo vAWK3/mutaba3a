@@ -61,6 +61,9 @@
       "owedVatIncluded": "Tax included"
     },
     "booksCheck": {
+      "compare": {
+        "inclVat": "Incl. tax {amount}"
+      },
       "g": {
         "writtenoff": "Written off with an invoice"
       },

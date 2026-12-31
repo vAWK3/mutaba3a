@@ -37,6 +37,8 @@ export interface IssuedPdfFile {
   bytes: Uint8Array;
   /** `original`: the signed original as kept; `copy`: a signed copy made for this download. */
   print: 'original' | 'copy';
+  /** MUT-2800: the file's name when what it holds says more than the planned one. */
+  path?: string;
 }
 
 export interface DocumentsZipOptions extends Omit<ReceiptsZipOptions, 'onMissing'> {
@@ -258,7 +260,7 @@ function streamZip(planned: Planned[], options: Pick<ReceiptsZipOptions, 'storag
       return;
     }
     item.print = file.print;
-    const pdf = new ZipPassThrough(item.line.path);
+    const pdf = new ZipPassThrough(file.path ?? item.line.path);
     pdf.mtime = item.line.document.issuedAt;
     zip.add(pdf);
     pdf.push(file.bytes, true);

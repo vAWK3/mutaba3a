@@ -750,3 +750,75 @@ test('Business type not set is fixed over Books check, and the list is still the
     await expect(page).toHaveURL(new RegExp(`${BASE}/check`));
   });
 });
+
+/** MUT-2819: the person's ₪200 share of a ₪798 bill, and two expenses for one purchase, each with its picture. */
+const compareWorld = () => {
+  const share = spent(1, 'Olive', '200.00', { occurredOn: '2026-11-10' });
+  const first = spent(2, 'Hikma', '126.00', { occurredOn: '2026-11-03' });
+  const second = spent(3, 'Hikma Books', '126.00', { occurredOn: '2026-11-04' });
+  const receipts = [1, 2, 3].map((n) => libraryReceipt(0, { id: BC.r(n), filename: `picture-${n}.jpg`, filingStatus: 'FILED', expenseId: [share, first, second][n - 1]!.id }));
+  const picture = (n: number) => ({ id: BC.r(n), mimeType: 'image/jpeg', hasPreview: true });
+  const side = (id: string, role: string, amountMinor: string, date: string, supplier: string, pictures: number[], note: string | null = null) => ({ id, role, amountMinor, currency: 'ILS', date, supplier, note, vatMinor: null, pictureIds: pictures.map((n) => BC.r(n)) });
+  const free = { locks: { amount: null, date: null, supplier: null }, blocked: null };
+  const bill: StubFinding = {
+    id: BC.detail, rule: 'R7', confidence: 'SUGGESTED', action: 'SET_FIELD', actionArgs: { expenseId: share.id, field: 'amountMinor', value: '79800' }, receiptIds: [BC.r(1)], expenseIds: [share.id], candidates: [], subjectOn: share.occurredOn,
+    compare: { expenseId: share.id, sides: [side(share.id, 'expense', '20000', '2026-11-10', 'Olive', [], 'My share'), side(BC.r(1), 'receipt', '79800', '2026-11-11', 'Olive Restaurant', [1])], pictures: [picture(1)], ...free },
+  };
+  const twins: StubFinding = {
+    id: BC.copy, rule: 'R6', confidence: 'SUGGESTED', action: 'DELETE_EXTRA', actionArgs: { keepExpenseId: first.id, deleteExpenseId: second.id }, receiptIds: [], expenseIds: [first.id, second.id], candidates: [], subjectOn: first.occurredOn,
+    compare: { expenseId: first.id, sides: [side(first.id, 'original', '12600', '2026-11-03', 'Hikma', [2]), side(second.id, 'copy', '12600', '2026-11-04', 'Hikma Books', [3])], pictures: [picture(2), picture(3)], ...free },
+  };
+  const subjects = { [BC.r(1)]: { id: BC.r(1), vendorName: 'Olive Restaurant', totalMinor: '79800', currency: 'ILS', date: '2026-11-11', time: null, documentNumber: null, filingStatus: 'FILED', expenseId: share.id, hasPreview: true, kind: 'receipt' } };
+  return { rows: [share, first, second], receipts, first, second, seed: recordsWorld([share, first, second], [bill, twins], subjects) };
+};
+
+test('Two records side by side: the person chooses what to keep of each, sees the result, and one Undo takes it back', { tag: '@portal.books-check.compare' }, async ({ page, step }) => {
+  const world = compareWorld();
+  const api = recordsApi(world.seed, world.rows, { receipts: world.receipts });
+  const pane = page.getByRole('complementary');
+  const result = pane.getByTestId('compare-result');
+  const resolved = (id: string) => api.last('POST', new RegExp(`^/v1/books-check/findings/${id}/resolve$`))?.body;
+  const row = (id: string) => page.locator(`button[data-finding-id="${id}"]`);
+
+  await step('Open the expense that differs from its receipt: both are shown with the picture and the note', async () => {
+    await api.open(page, `${BASE}/check`);
+    await row(BC.detail).click();
+    await expect(pane.getByRole('radio', { name: /^Expense.*200/ })).toBeChecked();
+    await expect(pane.getByRole('radio', { name: /^Receipt.*798/ })).not.toBeChecked();
+    await expect(pane.getByText('My share')).toBeVisible();
+    await expect(pane.getByRole('button', { name: 'Keep', exact: true })).toBeVisible();
+  });
+  await step("Keep ₪200 and take the receipt's date: the result shows it and the button is Save", async () => {
+    await pane.getByRole('group', { name: 'Date' }).getByRole('radio', { name: /^Receipt/ }).check();
+    await expect(result).toContainText('200.00');
+    await expect(result).toContainText('11');
+    await pane.getByRole('button', { name: 'Save', exact: true }).click();
+    expect(resolved(BC.detail)).toEqual({ dateFrom: BC.r(1) });
+    await expect(page.getByTestId('toast-live')).toHaveText(/Saved/);
+    await expect(row(BC.detail)).toHaveCount(0);
+  });
+  await step('Undo brings the item back', async () => {
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(row(BC.detail)).toBeVisible();
+  });
+  await step("Open two expenses that look the same: take the second's supplier and untick its picture", async () => {
+    await row(BC.copy).click();
+    await expect(pane.getByRole('group', { name: 'Amount' }).getByRole('radio')).toHaveCount(0);
+    await pane.getByRole('group', { name: 'Supplier' }).getByRole('radio', { name: /^Copy/ }).check();
+    await pane.getByRole('checkbox', { name: 'Keep the picture' }).nth(1).click();
+    await expect(pane.getByText('Will be deleted')).toBeVisible();
+  });
+  await step('Open a picture large and close it: the choices are kept', async () => {
+    await pane.getByRole('button', { name: 'Original', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Close the receipt' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(pane.getByText('Will be deleted')).toBeVisible();
+    await expect(result).toContainText('Hikma Books');
+  });
+  await step('Record as one expense: one call with every choice', async () => {
+    await pane.getByRole('button', { name: 'Record as one expense' }).click();
+    await expect.poll(() => resolved(BC.copy)).toEqual({ supplierFrom: world.second.id, removeReceiptIds: [BC.r(3)] });
+    await expect(page.getByTestId('toast-live')).toHaveText(/Recorded as one expense/);
+    await expect(row(BC.copy)).toHaveCount(0);
+  });
+});

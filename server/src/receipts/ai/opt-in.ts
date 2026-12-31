@@ -35,7 +35,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The reader's trigger, for the backfill: date, total or vendor still missing. */
 export function missesAiField(suggested: ReceiptSuggestion | null): boolean {
-  return !suggested?.date || !suggested.totalMinor || !suggested.vendorName;
+  return !suggested?.transferNotSpent && (!suggested?.date || !suggested.totalMinor || !suggested.vendorName);
 }
 
 export type OptInStore = ReceiptAiGateStore & Pick<LedgerStore, 'expenseReceipts' | 'memberships' | 'reminders' | 'integrations' | 'billing'>;

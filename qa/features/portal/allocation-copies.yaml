@@ -1,0 +1,62 @@
+app: portal
+area: allocation-copies
+title: Allocation numbers added after issuing, and Original, Copy or Certified copy on a download (MUT-2799, MUT-2800)
+tier: core
+# The rules are the server's (server/src/jurisdictions/il/after-issue.ts); the portal draws its answers.
+paths:
+  - src/hosted/components/allocation/**
+  - src/hosted/components/CopyChoiceMenu.tsx
+  - src/hosted/components/IssuedSelectionBar.tsx
+  - src/hosted/data/afterIssue.ts
+  - src/hosted/data/useDownloadFlow.ts
+  - src/hosted/pages/income/MissingAllocationList.tsx
+  - server/src/routes/after-issue.ts
+  - server/src/routes/issued-copy.ts
+  - server/src/issuing/after-issue.ts
+  - server/src/jurisdictions/il/after-issue.ts
+features:
+  - id: add-number
+    title: The documents without an allocation number are listed, and Add number records one
+    tier: core
+    tickets: [MUT-2799]
+    steps:
+      - Open Income on a profile with two documents that still need an allocation number
+      - Turn on No allocation number
+      - Choose Add number on one, type nine digits and save
+      - Do the same for the other
+    expect:
+      - The filter counts two and each of those rows says No allocation number
+      - The list shows their amount before VAT and total
+      - Saved shows and the document leaves the list
+      - With none left the page says Allocation numbers complete
+  - id: notice
+    title: Before a download, the selected documents without a number are named, and Download anyway goes on
+    tier: core
+    tickets: [MUT-2799]
+    steps:
+      - Open Income and tick three documents, two without a number
+      - Choose Download
+      - Choose Download anyway
+    expect:
+      - The notice says No allocation number · 2 of 3 and offers Add number
+      - The zip downloads
+  - id: copy-choice
+    title: A document whose original went out asks Copy or Certified copy
+    tier: core
+    tickets: [MUT-2800]
+    steps:
+      - Open a document whose original went out
+      - Choose Download under Actions
+      - Choose Certified copy
+    expect:
+      - The menu says when the original was given and offers Copy and Certified copy
+      - The certified copy downloads on that one press
+  - id: original-first
+    title: A document never produced gives the original, asking nothing
+    tier: core
+    tickets: [MUT-2800]
+    steps:
+      - Open a document that was never downloaded or sent
+      - Choose Download the original under Actions
+    expect:
+      - Download the original is named under Actions and one press downloads it
