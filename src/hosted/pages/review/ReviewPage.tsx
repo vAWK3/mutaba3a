@@ -55,12 +55,21 @@ export function ReviewInline({ open, setOpen }: { open: string | undefined; setO
   return <ReviewBody view="income" open={open} setView={() => undefined} setOpen={setOpen} embedded />;
 }
 
-/** MUT-2542: To review as Waiting for you's Check part: its kinds, rows and drawer, under that page's own header. */
-export function ReviewPart({ view, open, setView, setOpen, head }: { view: ReviewView; open: string | undefined; setView: (view: ReviewView) => void; setOpen: (id: string | undefined) => void; head: (bulk: Bulk | null) => ReactNode }) {
-  return <ReviewBody view={view} open={open} setView={setView} setOpen={setOpen} part head={head} />;
+/** MUT-2817: the books' first step is this list without statements (their own step), and on a month's page one month of it. */
+export interface ReviewScope {
+  /** YYYY-MM, by the day read off the paper. */
+  month?: string;
+  noStatements?: boolean;
 }
 
-function ReviewBody({ view, open, setView, setOpen, embedded, part, head }: { view: ReviewView; open: string | undefined; setView: (view: ReviewView) => void; setOpen: (id: string | undefined) => void; embedded?: boolean; part?: boolean; head?: (bulk: Bulk | null) => ReactNode }) {
+const inScope = (item: ReviewItem, { month, noStatements }: ReviewScope) => (!noStatements || item.source !== 'STATEMENT') && (!month || item.read.date?.slice(0, 7) === month);
+
+/** MUT-2542: To review as Waiting for you's Check part: its kinds, rows and drawer, under that page's own header. */
+export function ReviewPart({ view, open, setView, setOpen, head, month, noStatements }: ReviewScope & { view: ReviewView; open: string | undefined; setView: (view: ReviewView) => void; setOpen: (id: string | undefined) => void; head: (bulk: Bulk | null) => ReactNode }) {
+  return <ReviewBody view={view} open={open} setView={setView} setOpen={setOpen} part head={head} month={month} noStatements={noStatements} />;
+}
+
+function ReviewBody({ view, open, setView, setOpen, embedded, part, head, month, noStatements }: ReviewScope & { view: ReviewView; open: string | undefined; setView: (view: ReviewView) => void; setOpen: (id: string | undefined) => void; embedded?: boolean; part?: boolean; head?: (bulk: Bulk | null) => ReactNode }) {
   const profile = useProfile();
   const { t } = useLanguage();
   const tp = useTp();
@@ -102,7 +111,12 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part, head }: { vi
   // MUT-2542: a deleted receipt leaves at once and is deleted when its Undo goes
   const mayDelete = useWaitingOn();
   const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
-  const shown = list.data?.filter((i) => !held.has(i.id));
+  const scope = { month, noStatements };
+  const shown = list.data?.filter((i) => !held.has(i.id) && inScope(i, scope));
+  // A month is one part of the list, so all its pages are read
+  useEffect(() => {
+    if (month && list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
+  }, [month, list]);
   const items = shown ?? [];
   const openItem = open ? items.find((i) => i.id === open) : undefined;
 
@@ -143,7 +157,7 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part, head }: { vi
       more = page.hasNextPage;
     }
     setReading(false);
-    const units = dayUnits(all.filter((i) => !isAgentExpense(i) && !held.has(i.id)));
+    const units = dayUnits(all.filter((i) => !isAgentExpense(i) && !held.has(i.id) && inScope(i, scope)));
     setSelected(new Set(units.flatMap((u) => (u.item && isConfirmable(u.item) ? [u.item.id] : []))));
     setPickedDays(new Set(units.flatMap((u) => (u.day ? [u.day.key] : []))));
   };
@@ -341,10 +355,11 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part, head }: { vi
   // MUT-1391: the link Claude gives and its push name the set; it opens its rows, not the drawer.
   if (openItem && isClaudeBatch(openItem)) return <Navigate to={reviewPathOf(profile.id, openItem)!.to} replace />;
 
-  const chips = REVIEW_VIEWS.map((value) => ({
+  const statementCount = counts.data && noStatements ? groupCounts(counts.data).statements : 0;
+  const chips = REVIEW_VIEWS.filter((value) => !noStatements || value !== 'statements').map((value) => ({
     value,
     label: value === 'unknown' || value === 'statements' ? t(`hosted.review.groups.${value}`) : t(`hosted.review.views.${value}`),
-    count: counts.data ? (value === 'all' ? counts.data.total : value === 'income' ? counts.data.byDirection.IN : value === 'expenses' ? counts.data.byDirection.OUT : groupCounts(counts.data)[value]) : undefined,
+    count: counts.data ? (value === 'all' ? counts.data.total - statementCount : value === 'income' ? counts.data.byDirection.IN : value === 'expenses' ? counts.data.byDirection.OUT : groupCounts(counts.data)[value]) : undefined,
   }));
 
   return (
@@ -394,7 +409,7 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part, head }: { vi
             }
           : null,
       )}
-      {!embedded && <SegmentedTabs<ReviewView> label={t('hosted.review.views.label')} options={chips} value={view} onChange={setView} />}
+      {!embedded && !month && <SegmentedTabs<ReviewView> label={t('hosted.review.views.label')} options={chips} value={view} onChange={setView} />}
       {!head && chosenCount > 0 && (
         <div className="hp-review-bulk">
           <Button onClick={() => confirmChosen()} disabled={busy}>

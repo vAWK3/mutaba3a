@@ -9361,6 +9361,17 @@
       },
       "reasonRequired": "Say why"
     },
+    "books": {
+      "toFinish": "{month}: {count} to finish",
+      "left": {
+        "one": "{count} left",
+        "other": "{count} left"
+      },
+      "noStatement": "No {month} statement",
+      "due": "Due {day}",
+      "handOver": "Hand to your accountant",
+      "earlierClose": "Earlier months close too"
+    },
     "close": {
       "tab": "Month close",
       "closeMonth": "Close {month}",
@@ -10897,6 +10908,7 @@
     },
     "nav": {
       "places": {
+        "books": "Books",
         "home": "Home",
         "waiting": "Waiting for you",
         "unassigned": "Unassigned",

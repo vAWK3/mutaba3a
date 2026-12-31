@@ -10065,6 +10065,21 @@
       },
       "reasonRequired": "اذكر السبب"
     },
+    "books": {
+      "toFinish": "{month}: بانتظار الإكمال {count}",
+      "left": {
+        "zero": "لم يبقَ شيء",
+        "one": "بقي بند واحد",
+        "two": "بقي بندان",
+        "few": "بقيت {count} بنود",
+        "many": "بقي {count} بندًا",
+        "other": "بقي {count} بند"
+      },
+      "noStatement": "لا يوجد كشف لشهر {month}",
+      "due": "الاستحقاق {day}",
+      "handOver": "تسليم للمحاسب",
+      "earlierClose": "وتُغلق الأشهر السابقة أيضًا"
+    },
     "close": {
       "tab": "إغلاق الشهر",
       "closeMonth": "إغلاق {month}",
@@ -11697,6 +11712,7 @@
     },
     "nav": {
       "places": {
+        "books": "الدفاتر",
         "home": "الرئيسية",
         "waiting": "بانتظارك",
         "unassigned": "غير مصنّفة",

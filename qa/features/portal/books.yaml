@@ -1,0 +1,35 @@
+app: portal
+area: books
+title: Books (each month's five steps and closing the month, MUT-2817)
+tier: secondary
+# MUT-2817 (ADR-819, Basel's pick B). The months, their counts and the close are the server's; the spec stubs those reads.
+paths:
+  - src/hosted/pages/books/BooksPage.tsx
+  - src/hosted/pages/books/BooksMonthPage.tsx
+  - src/hosted/pages/books/BooksStateChip.tsx
+  - src/hosted/pages/books/MonthClose.tsx
+  - src/hosted/pages/books/MonthStatements.tsx
+  - src/hosted/pages/books/MonthTail.tsx
+  - src/hosted/pages/books/booksRules.ts
+  - src/hosted/pages/books/closeState.ts
+  - src/hosted/pages/books/books.css
+  - src/hosted/data/booksMonths.ts
+  - src/hosted/pages/members/ReopenMonthForm.tsx
+  - src/hosted/pages/home/BooksMonthGroup.tsx
+  - server/src/books/months.ts
+  - server/src/routes/books-months.ts
+features:
+  - id: month-close
+    title: The oldest open month shows its steps; a missing statement is named; closing names what is left and the earlier months, and reopening takes a reason
+    tier: secondary
+    tickets: [MUT-2817]
+    steps:
+      - Open Books from the sidebar and open November
+      - Open Statements
+      - Press Close November 2026, then confirm
+      - Press Reopen, give a reason and reopen
+    expect:
+      - The list starts with the oldest open month, each with its number
+      - The card with no statement reads "No November statement" and is not counted
+      - The question names the steps with something left and says earlier months close too
+      - The month reads Closed, and after reopening it shows its steps again

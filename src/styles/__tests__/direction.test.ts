@@ -263,6 +263,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/employees/EmployeesPage.tsx': { auto: 2 }, // MUT-995: an employee's name and contact
   'src/hosted/pages/home/StatementGroups.tsx': { auto: 1 }, // MUT-794: a statement's name
   'src/hosted/pages/statements/NeedsReceiptPage.tsx': { auto: 2 }, // MUT-794: a vendor and a description
+  'src/hosted/pages/books/MonthStatements.tsx': { ltr: 1 }, // MUT-2817: the missing card's last 4 digits (B)
   'src/hosted/pages/statements/StatementAccountLine.tsx': { ltr: 1 }, // MUT-1473: the card's last 4 digits
   'src/hosted/pages/statements/StatementPage.tsx': { auto: 7 }, // MUT-793: a row's description, vendor and file name // MUT-1800: a vendor name beside a credit note row (D); MUT-2550: a transfer's text, a payment's customer and an expense's supplier (D)
   'src/hosted/pages/statements/VatAtRiskLine.tsx': { ltr: 1 }, // MUT-1796: the ₪ figure inside the VAT line's sentence (B)

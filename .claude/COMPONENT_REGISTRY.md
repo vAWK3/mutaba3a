@@ -1,6 +1,10 @@
 ## AskedDrawer, YourAccountant (MUT-2690, ADR-826)
 - `src/hosted/components/asked/`: `AskedDrawer({ profile, requestId, onClose })`, `useAskedAnswers` (send, retry, decline, resume after the code), `useCodeStep`, `ChooseFile`, `SignAction`.
 - `pages/home/YourAccountant.tsx`: Home's section; `data/askedRules.ts`: states, counts, file checks and PNG/HEIC to JPEG.
+## Books: month list, month page, close (MUT-2817)
+- `src/hosted/data/booksMonths.ts`: `useBooks(profile)` (null = older server, keep today's pages), `useBooksState`, `useCheckOnChange`. `pages/books/booksRules.ts`: step order, month state, listed months.
+- `pages/books/`: `BooksPage`, `BooksMonthPage`, `MonthStatements`, `MonthClose` (step, dialog, closed month), `MonthTail`, `BooksStateChip`.
+- One list, two places: `ReviewPart({ month?, noStatements? })`, `NeedsMonth({ month })`, `BooksCheck({ month? })`, `ReopenMonthForm` (Firm › Month close too), `DownloadPeriodRow({ month? })`.
 
 ## Billing tax layers (MUT-2740, ADR-809)
 - `server/src/billing/jurisdictions/index.ts`: `billingTaxes(codes)` (`live(country)`, `list()`, `known(country)`), `NO_BILLING_TAXES`, `BILLING_TAX_LAYERS`, `parseBillingTaxJurisdictions`, `isRateOf`. A country is `<cc>/index.ts`. For our own prices only; a customer's invoice VAT is `server/src/jurisdictions/`.

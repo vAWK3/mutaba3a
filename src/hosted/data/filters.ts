@@ -1025,3 +1025,15 @@ export interface ReviewsSearch {
 }
 export const parseReviewsSearch = (raw: Raw): ReviewsSearch =>
   compact({ item: id(raw.item), name: flag(raw.name), tab: raw.tab === 'history' ? ('history' as const) : undefined, via: oneOf(raw.via, ['email', 'pill', 'account'] as const) });
+
+/** MUT-2817: a month's page keeps the step that is open (`part`: `step` is the Billing drawer's), and the paper open in To review. */
+export interface BooksMonthSearch {
+  part?: 'review' | 'statements' | 'needs' | 'check' | 'close';
+  item?: string;
+}
+
+export function parseBooksMonthSearch(search: Raw): BooksMonthSearch {
+  const part = oneOf(search.part, ['review', 'statements', 'needs', 'check', 'close'] as const);
+  const item = text(search.item);
+  return { ...(part ? { part } : {}), ...(item ? { item } : {}) };
+}

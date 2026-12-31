@@ -19,6 +19,9 @@
 - Website: the request over any page (`?asked=`), the emailed code before an office's first answer, decline, read-only, and Home › Your accountant.
 - Changed (API, behaviour): the portal gets the bell and Waiting for you rows of document requests.
 - Off until CLIENT_ANSWERS is on. Signing is built and stays off. No migration.
+## 2026-12-31 - Books: each month's five steps and closing the month, website (MUT-2817, ADR-819)
+- Changed: with `portal_nav` on and a server that answers `GET /v1/books/months`, a Books place lists the months, oldest open first, with what is left in each. A month shows To review, Statements, Needs receipt, Books check and Month close in order; the filing day, hand to the accountant and Download stand under them. Closing names what is left and, on the first close, that earlier months close too; reopening is here. Waiting for you puts the book sections together under "Books" (`?books=1`), Home names the oldest month to finish, and the check starts by itself when something changed. In the books, Books check leaves out what another step counts (R3/R5, R4/R17) and reads 12 months with no period control. An older server keeps the pages as they were.
+- Files: src/hosted/{pages/books,data/booksMonths.ts,pages/members/ReopenMonthForm.tsx,pages/home/BooksMonthGroup.tsx}, shell, router, pages/{waiting,review,statements,check,home}, api/client.ts, i18n; qa portal/books.
 
 ## 2026-12-31 - Allocation numbers added after issuing; Original, Copy or Certified copy on a download (MUT-2799, MUT-2800, ADR-823)
 - Why: a number requested by hand had nowhere to be kept, nothing said which documents lacked one, and the zip handed the same kept original to every download without recording it.

@@ -9638,6 +9638,18 @@
       },
       "reasonRequired": "ציינו סיבה"
     },
+    "books": {
+      "toFinish": "{month}: {count} לסיום",
+      "left": {
+        "one": "נשאר פריט אחד",
+        "two": "נשארו שני פריטים",
+        "other": "נשארו {count} פריטים"
+      },
+      "noStatement": "אין דף חשבון ל{month}",
+      "due": "להגשה עד {day}",
+      "handOver": "מסירה לרואה החשבון",
+      "earlierClose": "גם החודשים הקודמים ייסגרו"
+    },
     "close": {
       "tab": "סגירת חודש",
       "closeMonth": "סגירת {month}",
@@ -11096,6 +11108,7 @@
     },
     "nav": {
       "places": {
+        "books": "ספרים",
         "home": "ראשי",
         "waiting": "לטיפולך",
         "unassigned": "לא משויכים",

@@ -14309,6 +14309,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-alike search; a statement line that came with its receipt. Look-alikes by number are read only in the profiles the search already covers (`papersCarrying`, no index: it scans those profiles' receipts). A credit note and its invoice are `linked`: shown with `relation: credit_note`, never a match. A bank row's own reference is not a document number.
 
+**Website (2026-12-31).** The Books place shows with `portal_nav` and a server that answers `books/months`; without it every page stays as it was. In the books, Books check reads the 12-month report, has no period control, and leaves out the rules another step counts; Fix all is offered only when every exact finding is on the page, because the call applies the whole run.
 
 ## ADR-823: What happens to a document after it is issued is a jurisdiction rule: a late allocation number and which copy goes out (MUT-2799, MUT-2800; amends ADR-261), 2026-12-31
 

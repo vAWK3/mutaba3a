@@ -21,7 +21,9 @@ import { CrashCard, Skeleton } from './components/QueryView';
 import { useIncomeViewFacts } from './pages/views/incomeViews';
 import { useBusinessTerms } from './i18n/BusinessTerms';
 import { reportBoundaryError } from './observability/errorReporting';
-import { type SearchWriteOptions, legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskWaiting, parseReviewPage, parseWaitingPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseProjectPage, parseProjectsPage, parseMattersPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay, parseReviewsSearch, type ReviewsSearch } from './data/filters';
+import { type SearchWriteOptions, legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskWaiting, parseReviewPage, parseWaitingPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseProjectPage, parseProjectsPage, parseMattersPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay, parseReviewsSearch, type ReviewsSearch, parseBooksMonthSearch } from './data/filters';
+import { BooksPage } from './pages/books/BooksPage';
+import { BooksMonthPage } from './pages/books/BooksMonthPage';
 import { IncomePage } from './pages/income/IncomePage';
 import { InvoicesPage } from './pages/views/InvoicesPage';
 import { InvoiceCopiesRow } from './components/invoices/InvoiceCopiesRow';
@@ -716,6 +718,25 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     // MUT-2207: the record open in its drawer (`?record=expense:<id>&finding=<id>`), so Back closes it.
     validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseBooksCheckSearch(raw) }),
     component: BooksCheckPage,
+  });
+
+  /** MUT-2817: the months and each month's five steps; without the server's months both send the person Home. */
+  const booksRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/books',
+    validateSearch: (raw: Raw) => pickShellOverlay(raw),
+    component: BooksPage,
+  });
+  const booksMonthRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/books/$month',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseBooksMonthSearch(raw) }),
+    component: function BooksMonth() {
+      const { month } = booksMonthRoute.useParams();
+      return <BooksMonthPage key={month} month={month} search={omitShellOverlay(booksMonthRoute.useSearch())} setSearch={useReplaceSearch()} />;
+    },
   });
 
   /** MUT-1491 (epic MUT-1402): To review, one list for everything that arrives untyped; the page sends the person Home where the server has no `review_inbox`. */
@@ -1508,6 +1529,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         mattersRoute,
         receiptsRoute,
         booksCheckRoute,
+        booksRoute,
+        booksMonthRoute,
         reviewRoute,
         waitingRoute,
         receiptRoute,
