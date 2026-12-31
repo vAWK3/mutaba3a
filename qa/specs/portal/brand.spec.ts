@@ -8,7 +8,7 @@ import { type FakeApiSeed, FakeApi } from '../../support/portalApi';
  * tests'. Written with the build, not run yet (the QA run is against a preview build).
  */
 const brandPath = `/p/${OFFICE_A}/profiles/${OFFICE_A}/brand`;
-const world = (invoicing: 'ready' | 'ready-no-contact' = 'ready', more: Partial<FakeApiSeed> = {}) => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], invoicing, clients: 1, clientNames: ['Sami Khoury'], ...more });
+const world = (invoicing: 'ready' | 'ready-no-contact' = 'ready', more: Partial<FakeApiSeed> = {}) => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], invoicing, clients: 1, clientNames: ['Sami Khoury'], extraFeatures: ['core_invoicing'], ...more });
 /** MUT-1964 (on in production): the name, number and address are the business's own, so a contacts save leaves them out. */
 const ONE_IDENTITY = { oneBusinessIdentity: true, identity: { [OFFICE_A]: { legalName: 'Nour Studio Ltd.', businessType: 'COMPANY' as const, companyNumber: '516123452' } }, addresses: { [OFFICE_A]: { line1: '12 Hermon St', city: 'Nazareth' } } };
 
@@ -85,7 +85,7 @@ test('A tab with an essential missing carries a dot until it is filled', { tag: 
 });
 
 test('A new business with no number saves its contacts and colour, and the invoicing details start from them', { tag: '@portal.brand.contacts-before-number' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], invoicing: true, oneBusinessIdentity: true });
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], invoicing: true, oneBusinessIdentity: true, extraFeatures: ['core_invoicing'] });
   const brand = page.getByTestId('brand-section');
 
   await step("As the owner of a new business with no legal name or number, open the profile's Branding", async () => {
