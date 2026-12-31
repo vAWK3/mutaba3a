@@ -128,9 +128,10 @@ export function useAskedAnswers(profileId: string, requestId: string) {
     remove: (documentId: string) => put<Held>(setHeld, documentId, null),
     /** A held file's Confirm: back to the code, at the address it was first asked for. */
     openCode: () => setNeedsCode({ email: emailAsked.current }),
-    /** Back from the code: files stay waiting, a decline is dropped (it was not confirmed). */
-    leaveCode: () => {
+    /** Back from the code or from declining: files stay waiting, a decline is dropped (it was not sent). */
+    leave: () => {
       decline.current = null;
+      setDeclineProblem(false);
       setNeedsCode(null);
     },
     decline: (reason: DeclineChoice) => {

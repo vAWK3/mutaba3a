@@ -149,6 +149,38 @@ describe('answering a document request (MUT-2690)', () => {
     expect(trackPortal).toHaveBeenCalledWith('doc_request_declined', { reason: 'not_for_me' });
   });
 
+  it.each([
+    ['at once', false],
+    ['after the code', true],
+  ])('a decline that did not go %s says so, and goes under the same key when tried again', async (_when, coded) => {
+    let confirmed = !coded;
+    let refusals = 1;
+    const path = `/v1/document-requests/${R}/decline`;
+    const { user, api } = portal({
+      routes: {
+        [`POST ${path}`]: (r) => (!confirmed ? confirmFirst(r) : refusals-- > 0 ? fail(503, 'SERVICE_UNAVAILABLE', { reason: 'MAKHZAN_BUSY' }) : ok(asked({ status: 'DECLINED' }))),
+        [`POST /v1/document-requests/${R}/confirmation/code`]: () => ok({ confirmed: false, email: 'r•••@example.test', minutes: 10 }),
+        [`POST /v1/document-requests/${R}/confirmation`]: () => {
+          confirmed = true;
+          return ok({ confirmed: true });
+        },
+      },
+    });
+    const panel = await dialog();
+    await user.click(await panel.findByRole('button', { name: 'Decline' }));
+    await user.click(panel.getByRole('radio', { name: 'Another reason' }));
+    await user.click(panel.getByRole('button', { name: 'Decline' }));
+    if (coded) {
+      await user.click(await panel.findByRole('button', { name: 'Send code' }));
+      await user.type(await panel.findByLabelText('Code from the email'), '482913');
+      await user.click(panel.getByRole('button', { name: 'Confirm' }));
+    }
+    expect(await panel.findByRole('alert')).toHaveTextContent('Not sent');
+    await user.click(panel.getByRole('button', { name: 'Decline' }));
+    expect(await panel.findByText('Request declined')).toBeInTheDocument();
+    expect(new Set(keys(api, path)).size).toBe(1);
+  });
+
   it('a decline backed out of at the code is not sent with a later file', async () => {
     let confirmed = false;
     const path = `/v1/document-requests/${R}/decline`;

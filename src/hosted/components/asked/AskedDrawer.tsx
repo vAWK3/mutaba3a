@@ -83,8 +83,8 @@ function RequestView({ profile, request, onClose, onRefetch }: { profile: Hosted
   const mayDecline = live && !request.toSign && request.documents.some(needsSending);
   const noEmail = view === 'code' && (answers.needsCode?.email === null || code.noEmail);
   const back = () => {
-    if (view === 'code') answers.leaveCode();
-    else setDeclining(false);
+    answers.leave();
+    setDeclining(false);
   };
   const backButton = (
     <Button type="button" variant="secondary" onClick={back}>
@@ -113,7 +113,7 @@ function RequestView({ profile, request, onClose, onRefetch }: { profile: Hosted
     footer = (
       <div className="drawer-footer-right">
         {backButton}
-        <Button type="button" disabled={!reason || !online} isLoading={answers.declining} onClick={() => reason && void answers.decline(reason).then(() => setDeclining(false))}>
+        <Button type="button" disabled={!reason || !online} isLoading={answers.declining} onClick={() => reason && void answers.decline(reason)}>
           {t('hosted.asked.decline')}
         </Button>
       </div>
