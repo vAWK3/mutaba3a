@@ -24,6 +24,7 @@ import { checkRole, liveFindings, loadSubjects, subjectsOfFinding, type Subjects
 import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse } from './shared.js';
 import { idempotent } from '../idempotency.js';
+import { findingStep } from '../books/steps.js';
 import { applyFinding, dismissFinding, fixAll, restoreFinding, undoFinding, undoFixAll, type ApplyContext } from '../books-check/apply.js';
 import { batchSummary } from '../books-check/batch.js';
 import type { VatAtRiskRates } from '../expenses/vat-at-risk-load.js';
@@ -148,6 +149,7 @@ const BooksCheckFindingSchema = z
     id: z.string().uuid(),
     subjectKey: z.string().openapi({ description: 'MUT-2818: stable across runs for the same records; the finding’s `id` is not.' }),
     compare: CompareSchema.optional().openapi({ description: 'MUT-2819: on an open R7 amount, R6 or R2 finding in `latest`, what the side-by-side comparison draws.' }),
+    step: z.enum(['TO_REVIEW', 'NEEDS_RECEIPT', 'BOOKS_CHECK']).openapi({ description: 'MUT-2817: the month step that counts it. A screen with the steps draws only BOOKS_CHECK ones under Books check. Since 1.668.0-mut2817.' }),
     rule: BooksCheckRuleSchema,
     confidence: z.enum(['EXACT', 'SUGGESTED']).openapi({ description: 'Only EXACT findings of R1, R2 and R5 are applied by Fix all (MUT-1094).' }),
     action: BooksCheckActionSchema,
@@ -254,7 +256,7 @@ export interface PairView {
 
 export function serializeFinding(f: BooksCheckFindingRecord, pairs?: PairView, comparisons?: ReadonlyMap<string, Comparison>) {
   const compare = comparisons?.get(f.id);
-  const base = { ...(compare ? { compare } : {}), id: f.id, subjectKey: f.subjectKey, rule: f.rule, confidence: f.confidence, action: f.action, actionArgs: f.actionArgs, receiptIds: f.refs.receiptIds, expenseIds: f.refs.expenseIds, candidates: f.refs.candidates, subjectOn: f.subjectOn, status: f.status };
+  const base = { ...(compare ? { compare } : {}), id: f.id, subjectKey: f.subjectKey, step: findingStep(f.rule), rule: f.rule, confidence: f.confidence, action: f.action, actionArgs: f.actionArgs, receiptIds: f.refs.receiptIds, expenseIds: f.refs.expenseIds, candidates: f.refs.candidates, subjectOn: f.subjectOn, status: f.status };
   const otherId = f.actionArgs.otherProfileId;
   if (f.action !== 'KEEP_ONE_OF_PAIR' || typeof otherId !== 'string' || !pairs) return base;
   const name = pairs.owned.get(otherId) ?? null;

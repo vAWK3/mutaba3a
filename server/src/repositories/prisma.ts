@@ -4826,6 +4826,8 @@ export class PrismaLedgerStore implements LedgerStore {
       return toPage(rows.map(toAuditEvent), page);
     },
     countSince: (filter, since) => this.prisma.auditEvent.count({ where: { entityType: filter.entityType, entityId: filter.entityId, action: filter.action, createdAt: { gte: since } } }),
+    changedSince: async (organizationId, entityTypes, since) =>
+      (await this.prisma.auditEvent.findFirst({ where: { organizationId, entityType: { in: [...entityTypes] }, createdAt: { gt: since } }, select: { id: true } })) !== null,
   };
 
   // MUT-992 (ADR-396): payroll's files share the table; `attachments` never reads or changes a payroll kind (API_FILE).
@@ -9962,16 +9964,14 @@ function liveClientGrantWhere(accountantUserId: string): Prisma.AccountantGrantW
 }
 
 /**
- * MUT-312 (firm-books §9.3, O2), MUT-960: the month-close check inside an expense write. A team (Malafat's roster, an
- * operator firm, or an owner holding `team_access`) or a profile that already has a watermark reads it under FOR SHARE
- * on its organization row, so a close (an UPDATE of that row) waits for this write, or this write waits for the close
- * and then sees it. Everyone else reads nothing more: no profile without team features can be closed. Called first in
+ * MUT-312 (firm-books §9.3, O2), MUT-960: the month-close check inside an expense write. A business (MUT-2817: one
+ * person alone too), a team or a profile that already has a watermark reads it under FOR SHARE on its organization row, so a close (an UPDATE of that row) waits for this write, or this write waits for the close
+ * and then sees it. A personal profile reads nothing more: it can't be closed. Called first in
  * its transaction (the org row before any expense or receipt row).
  */
 async function lockOpenPeriod(tx: Tx, organizationId: string, dates: ReadonlyArray<string | null | undefined>): Promise<void> {
-  const [plain] = await tx.$queryRaw<Array<{ ownerUserId: string | null; personalOwnerUserId: string | null; profileType: Organization['profileType']; memberSyncAt: Date | null; closedThroughMonth: string | null; ownerTeamAccess: boolean; accountantServed: boolean }>>`
+  const [plain] = await tx.$queryRaw<Array<{ ownerUserId: string | null; personalOwnerUserId: string | null; profileType: Organization['profileType']; memberSyncAt: Date | null; closedThroughMonth: string | null; ownerTeamAccess: boolean }>>`
     SELECT o."ownerUserId", o."personalOwnerUserId", o."profileType", o."memberSyncAt", o."closedThroughMonth",
-      EXISTS (SELECT 1 FROM accountant_grants a WHERE a."organizationId" = o.id AND a.status = 'ACTIVE') AS "accountantServed",
       EXISTS (SELECT 1 FROM user_feature_grants g WHERE g."userId" = o."ownerUserId" AND g.feature = 'team_access' AND g."revokedAt" IS NULL) AS "ownerTeamAccess"
     FROM organizations o WHERE o.id = ${organizationId}::uuid`;
   if (!plain || !periodLockApplies(plain)) return;

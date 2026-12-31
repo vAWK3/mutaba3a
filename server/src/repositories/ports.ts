@@ -1002,6 +1002,8 @@ export interface AuditRepository {
   list(organizationId: string, filter: AuditFilter, page: PageRequest): Promise<Page<AuditEventRecord>>;
   /** MUT-2236: rows of one action on one entity created at or after `since`, across profiles (a grant's daily write count). */
   countSince(filter: { entityType: string; entityId: string; action: string }, since: Date): Promise<number>;
+  /** MUT-2817: whether the profile has a row on any of these entities written after `since`. */
+  changedSince(organizationId: string, entityTypes: readonly string[], since: Date): Promise<boolean>;
 }
 
 // ---- Milestone 6: attachments ----------------------------------------------------

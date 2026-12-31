@@ -12,8 +12,8 @@ import { ErrorEnvelopeSchema } from '../schemas.js';
 import { PERSON } from './security.js';
 
 /**
- * MUT-312 (firm-books §9, DR4, DR10; ADR-099 amendment "close"): a profile's month close: a team, or (MUT-1452) a
- * business an accountant serves.
+ * MUT-312 (firm-books §9, DR4, DR10; ADR-099 amendment "close"): a profile's month close: every business (MUT-2817),
+ * and a team.
  *
  *   GET  /v1/close          the watermark, the month a close may take next, and the waiting expenses that block it
  *   POST /v1/close          close the next month (OWNER, BOOKKEEPER)
@@ -44,11 +44,9 @@ const CloseRequestSchema = z.object({ month: MonthSchema }).openapi('CloseMonthR
 const ReopenRequestSchema = z.object({ month: MonthSchema, reason: z.string().trim().min(1).max(500) }).openapi('ReopenMonthRequest');
 const ClosedSchema = z.object({ closedThrough: MonthSchema.nullable() }).openapi('MonthClosed');
 
-/** A team, a business an accountant serves (MUT-1452), or a profile closed before (so it can still reopen). */
-async function closeOrRefuse(store: LedgerStore, organization: Organization, byAccountant: boolean): Promise<void> {
-  if (closeAvailable(organization, byAccountant)) return;
-  const served = (await store.accountantGrants.listByOrganization(organization.id)).some((grant) => grant.status === 'ACTIVE');
-  if (!closeAvailable(organization, served)) throw new ApiError('CONFLICT', 'This profile has no month close', { reason: 'NOT_FIRM' });
+/** A business (MUT-2817: every one), a team, or a profile closed before (so it can still reopen). */
+function closeOrRefuse(organization: Organization): void {
+  if (!closeAvailable(organization)) throw new ApiError('CONFLICT', 'This profile has no month close', { reason: 'NOT_FIRM' });
 }
 
 export function monthCloseRoutes(store: LedgerStore, ledger: LedgerClose | null = null): OpenAPIHono<AppEnv> {
@@ -56,7 +54,7 @@ export function monthCloseRoutes(store: LedgerStore, ledger: LedgerClose | null 
 
   async function closer(c: Parameters<typeof sessionAuth>[0]) {
     const auth = sessionAuth(c);
-    await closeOrRefuse(store, auth.organization, auth.access === 'accountant');
+    closeOrRefuse(auth.organization);
     // MUT-1725 (ADR-512 decision #8): a writing office closes and reopens its client's month, like the client's owner.
     if (auth.access === 'accountant' && auth.writingFor) return { ...auth, role: 'OWNER' as const, as: 'accountant' as const };
     // MUT-1452: a business with no team has no firm roles; its owner is its OWNER.
@@ -71,7 +69,7 @@ export function monthCloseRoutes(store: LedgerStore, ledger: LedgerClose | null 
       path: '/v1/close',
       tags: ['Month close'],
       summary: 'The firm’s month close: closed through, the next month to close, and what blocks it (MUT-312)',
-      description: 'OWNER and BOOKKEEPER (403 ROLE_NOT_PERMITTED, details.domain close, otherwise; 409 CONFLICT NOT_FIRM on a profile with no team features and no accountant).',
+      description: 'OWNER and BOOKKEEPER (403 ROLE_NOT_PERMITTED, details.domain close, otherwise; 409 CONFLICT NOT_FIRM on a personal profile with no team features; every business since 1.668.0-mut2817).',
       security: PERSON,
       responses: { 200: { description: 'The close', content: { 'application/json': { schema: MonthCloseSchema } } }, 403: errors('Role'), 409: errors('Not a firm') },
     }),

@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.667.0-mut2819
+  version: 1.668.0-mut2817
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -15130,6 +15130,13 @@ components:
           description: "MUT-2818: stable across runs for the same records; the finding’s `id` is not."
         compare:
           $ref: "#/components/schemas/BooksCheckComparison"
+        step:
+          type: string
+          enum:
+            - TO_REVIEW
+            - NEEDS_RECEIPT
+            - BOOKS_CHECK
+          description: "MUT-2817: the month step that counts it. A screen with the steps draws only BOOKS_CHECK ones under Books check. Since 1.668.0-mut2817."
         rule:
           $ref: "#/components/schemas/BooksCheckRule"
         confidence:
@@ -15209,6 +15216,7 @@ components:
       required:
         - id
         - subjectKey
+        - step
         - rule
         - confidence
         - action
@@ -56419,6 +56427,7 @@ components:
                   - payroll_hours
                   - needs_receipt
                   - month_not_closed
+                  - statements
                   - bill
                   - cheque_out
                   - cheque_in
@@ -56485,6 +56494,7 @@ components:
             - payroll_hours
             - needs_receipt
             - month_not_closed
+            - statements
             - bill
             - cheque_out
             - cheque_in
@@ -56706,6 +56716,140 @@ components:
         - items
         - older
         - notForInvoiceAllowed
+    BooksMonths:
+      type: object
+      properties:
+        year:
+          type: integer
+        closedThrough:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        check:
+          type: object
+          nullable: true
+          properties:
+            lastRunAt:
+              type: string
+              nullable: true
+              format: date-time
+            changed:
+              type: boolean
+              description: "Something changed since the last check, or none ran: start one (POST /v1/books-check/runs)."
+          required:
+            - lastRunAt
+            - changed
+        months:
+          type: array
+          items:
+            $ref: "#/components/schemas/BooksMonth"
+        undated:
+          type: object
+          properties:
+            review:
+              type: integer
+              minimum: 0
+            statements:
+              type: integer
+              minimum: 0
+            booksCheck:
+              type: integer
+              minimum: 0
+          required:
+            - review
+            - statements
+            - booksCheck
+          description: Things with no date, in no month.
+        otherYears:
+          type: integer
+          minimum: 0
+          description: Things dated in another year.
+      required:
+        - year
+        - closedThrough
+        - check
+        - months
+        - undated
+        - otherYears
+    BooksMonth:
+      type: object
+      properties:
+        month:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        current:
+          type: boolean
+        closed:
+          type: boolean
+        closable:
+          type: boolean
+          description: POST /v1/close takes this month now (waiting approvals still refuse it).
+        steps:
+          type: object
+          properties:
+            review:
+              type: integer
+              nullable: true
+              minimum: 0
+            statements:
+              type: integer
+              nullable: true
+              minimum: 0
+            needsReceipt:
+              type: integer
+              nullable: true
+              minimum: 0
+            booksCheck:
+              type: integer
+              nullable: true
+              minimum: 0
+            close:
+              type: string
+              nullable: true
+              enum:
+                - OPEN
+                - CLOSED
+                - null
+          required:
+            - review
+            - statements
+            - needsReceipt
+            - booksCheck
+            - close
+        left:
+          type: integer
+          minimum: 0
+          description: The counted steps added.
+        missingStatements:
+          type: array
+          items:
+            type: object
+            properties:
+              accountId:
+                type: string
+                format: uuid
+              kind:
+                type: string
+              label:
+                type: string
+                nullable: true
+              tail:
+                type: string
+                nullable: true
+            required:
+              - accountId
+              - kind
+              - label
+              - tail
+          description: Named, never counted.
+      required:
+        - month
+        - current
+        - closed
+        - closable
+        - steps
+        - left
+        - missingStatements
     SearchResults:
       type: object
       properties:
@@ -89754,7 +89898,7 @@ paths:
       tags:
         - Month close
       summary: "The firm’s month close: closed through, the next month to close, and what blocks it (MUT-312)"
-      description: OWNER and BOOKKEEPER (403 ROLE_NOT_PERMITTED, details.domain close, otherwise; 409 CONFLICT NOT_FIRM on a profile with no team features and no accountant).
+      description: OWNER and BOOKKEEPER (403 ROLE_NOT_PERMITTED, details.domain close, otherwise; 409 CONFLICT NOT_FIRM on a personal profile with no team features; every business since 1.668.0-mut2817).
       security:
         - session: []
         - deviceSession: []
@@ -119457,6 +119601,16 @@ paths:
       security:
         - session: []
         - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - "1"
+            description: "MUT-2817, since 1.668.0-mut2817: statements in their own group (`statements`) instead of inside `review`, and `books_check` as the month pages count it (every month, without receipts to review and missing receipts). Without it, nothing changes."
+          required: false
+          description: "MUT-2817, since 1.668.0-mut2817: statements in their own group (`statements`) instead of inside `review`, and `books_check` as the month pages count it (every month, without receipts to review and missing receipts). Without it, nothing changes."
+          name: books
+          in: query
       responses:
         "200":
           description: What waits
@@ -119522,6 +119676,56 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/books/months:
+    get:
+      tags:
+        - Books check
+      summary: Each month’s five steps and what is left in each (MUT-2817)
+      description: A step that does not apply to this profile is null (a personal profile has no Needs receipt and no close). Each thing is counted in one step. The year’s months up to this one. 403 for a firm’s submitter and for an accountant. Since 1.668.0-mut2817.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+            description: "Absent: this year."
+          required: false
+          description: "Absent: this year."
+          name: year
+          in: query
+      responses:
+        "200":
+          description: The months
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooksMonths"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
           content:
             application/json:
               schema:

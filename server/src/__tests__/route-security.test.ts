@@ -174,7 +174,7 @@ const INCOME_INVOICE_OPERATIONS = [
   // MUT-1489: To review's list and count.
   'GET /v1/review', 'GET /v1/review/counts',
   // MUT-2542: everything waiting on a person.
-  'GET /v1/waiting', 'GET /v1/waiting/{source}',
+  'GET /v1/waiting', 'GET /v1/waiting/{source}', 'GET /v1/books/months',
   // MUT-2546: the one search, on a profile and over a person's businesses.
   'POST /v1/search', 'POST /v1/me/search',
   // MUT-1490: re-route and bulk confirm.

@@ -29,6 +29,7 @@ import {
   VatPeriodKeyParamSchema,
   VatPeriodViewSchema,
 } from '../schemas.js';
+import { stepFindings } from '../books/steps.js';
 import { VAT_PERIOD_POLICY } from '../vat-periods/run.js';
 import { effectiveKind, vatPackFor } from '../vat-periods/pack.js';
 import { latestVatDetailed, type VatDetailedMonths } from '../vat-periods/detailed-report.js';
@@ -292,8 +293,8 @@ export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: Ledger
       const periods = booksYearPeriods({ year, startMonth, kind, recorded: new Set(recordOf.keys()), periods: packPeriods });
       const range = { from: periods[0]!.startDate, to: periods.at(-1)!.endDate };
       const [needsReceipt, toCheck] = await Promise.all([store.expenses.needsReceiptByMonth(organization.id, range), store.expenseReceipts.toReviewByInvoiceMonth(organization.id, range)]);
-      // R4 is the books check's own list of expenses without a receipt: counted once, as needsReceipt.
-      const findings = tallyMonths((check?.findings ?? []).flatMap((f) => (f.subjectOn && f.rule !== 'R4' ? [f.subjectOn] : [])));
+      // Missing receipts and receipts to review are counted once, as needsReceipt and toCheck (MUT-2817).
+      const findings = tallyMonths(stepFindings(check?.findings ?? [], { review: true, needsReceipt: true }).flatMap((f) => (f.subjectOn ? [f.subjectOn] : [])));
       const files = kind === 'MONTHLY' || kind === 'BIMONTHLY';
       const closed = organization.closedThroughMonth ?? null;
       return c.json(
