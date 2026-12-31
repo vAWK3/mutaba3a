@@ -14,8 +14,8 @@ needs a run with it on before it counts here.
 |---|---|---|---|---|
 | 1 | Agreement: fixed fee, installments, retainer, contingency | `web.money.fee-agreement`, `fee-agreement-split`, `retainer-agreement`, `contingency-agreement`; reading it in MTB3A: missing | Agreements are made in Malafat only (its matter owns them) | Client, matter, each installment's amount, currency, due date, VAT basis |
 | 2 | Payment | `web.money.payment-one-item`, `payment-several-items`; reading it in MTB3A: missing | `portal.malafat-firm-money.pays-installment` (not run); read in Malafat: `web.money.both-apps-agree` (not run) | Amount, date, method, what it paid, what is left ready to apply |
-| 3 | Correct and reverse a payment | `web.money.payment-correct`, `payment-reverse` | Missing | The entry is owed again once; one reversal |
-| 4 | Credit and write-off | `web.money.lower-credit`, `lower-owed-invoice`, `lower-owed-retainer` | Missing: credit an installment from the portal | Owed after the credit, and its reason |
+| 3 | Correct and reverse a payment | `web.money.payment-correct`, `payment-reverse` | Reversing: `web.money.mtb3a-corrections-in-malafat` (not run). A Malafat payment is corrected in Malafat only; MTB3A's portal reverses it | The entry is owed again once; one reversal |
+| 4 | Credit and write-off | `web.money.lower-credit`, `lower-owed-invoice`, `lower-owed-retainer` | `web.money.mtb3a-corrections-in-malafat` (not run) | Owed after the credit, and its reason |
 | 5 | Expense with its receipt | `web.money.add-expense`, `matter-expenses`, `receipt-review` | `web.money.both-apps-agree` (not run) for the amount and matter; its file: missing | Amount, currency, category, matter, file |
 | 6 | Issued invoice, receipt, credit note | `web.money.issue-documents`, `issue-credit-note-paid` | Missing: issued in the portal, listed in Malafat | Number, type, total, allocation number, PDF |
 | 7 | Client tax ID | `web.money.client-tax-id-to-mtb3a` | Part of `web.money.two-way-from-mtb3a`: check the number too | The number |
