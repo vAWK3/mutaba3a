@@ -63,7 +63,8 @@ Before turning it on:
 - [ ] Prefill the countries Basel already knows, after migration `20261229120000`, so their owners only confirm. In `server/`, first a fresh dry run, which writes nothing: `npm run db:run -- npm run billing-details -- --prepare --countries=<file>`. The file is `docs/suite/mut-2417/business-countries.json` in barmajiyat-platform on mac-1 (59 businesses, sha256 `7f9b67365a68…`); it is kept out of git on purpose, never commit or copy it into a repo. Businesses added since 29 December aren't in it and stay empty. The list goes to Basel. The same command with `--yes` only on Basel's own go, not given yet. A drafted country does nothing until somebody confirms it: test businesses in Palestine, Jordan or the Emirates keep Israel's rules until then.
 - [ ] Basel approves the Arabic and Hebrew wording: `hosted.billingAddress.*`, `hosted.ownTax.*`, `i18n/core/*`, and the document names.
 - [ ] `portal-selfservice.outside-israel` is recorded and passed, with the live API started on `QA_CORE_INVOICING=true`.
-- [ ] Basel decides whether Home keeps suggesting "Clients without a tax number" to a business outside Israel, where the number is optional. It blocks nothing.
+- [ ] Once `core_invoicing = true` is in `production.tfvars`, every local QA API starts with it (MUT-1950). The flows that add a business are ready for it (`qaBillingDetails`, `fillBusinessAddress` in `qa/support/selfService.ts`); a new one uses them.
+- [x] Basel decided (31 December 2026): "Clients without a tax number" on Home belongs to Israel's layer. Done in the portal and the API; the API must be deployed for the phone.
 - [ ] Basel knows that every unconfirmed business, Israeli ones too, is then asked on Home to confirm its billing details.
 
 The query:

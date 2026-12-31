@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '../../support/qa';
-import { address, chooseLanguage, grantPlan, liveSession, liveState, operatorAccount, signInThroughForm } from '../../support/selfService';
+import { address, chooseLanguage, grantPlan, liveSession, liveState, operatorAccount, qaBillingDetails, signInThroughForm } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 
 /**
@@ -33,7 +33,7 @@ test('An owner builds, approves and follows a budget on the release’s own swit
   };
 
   await step('A studio with three full months of rent and income', async () => {
-    studio = (await post('/v1/profiles', { name: 'Nour Studio', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' })).id;
+    studio = (await post('/v1/profiles', { name: 'Nour Studio', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', billingDetails: qaBillingDetails('Nour Studio') })).id;
     const res = await api.get(`${origin}/v1/expense-categories`, { headers: { ...auth, 'x-mutaba3a-profile': studio, 'accept-language': 'en' } });
     rent = ((await res.json()) as { items: { id: string; name: string }[] }).items.find((c) => c.name === 'Office Rent')!.id;
     for (const back of [4, 3, 2, 1]) {

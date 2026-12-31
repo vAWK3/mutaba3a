@@ -1,4 +1,5 @@
 import { todayIn, type IsoDate } from '../../dates.js';
+import { hasRegistrationNumbers } from '../../jurisdictions/offered.js';
 import type { CustomerRecord } from '../../repositories/ports.js';
 import type { HomeContext } from '../context.js';
 import type { HomeCandidate } from '../types.js';
@@ -65,9 +66,11 @@ export async function homeCustomers(ctx: HomeContext): Promise<HomeCustomer[]> {
 
 /**
  * MUT-2414 (ADR-662 d6): clients still without a tax ID, one count that opens the first of them, on Details where the
- * number goes. The portal's rule (`src/hosted/data/noTaxId.ts`), for everyone Home answers.
+ * number goes. The portal's rule (`src/hosted/data/noTaxId.ts`), for everyone Home answers. MUT-2754: only where the
+ * business's country has registration numbers (Israel's layer, and an unconfirmed business).
  */
 export async function noTaxIdCards(ctx: HomeContext): Promise<HomeCandidate[]> {
+  if (!(await hasRegistrationNumbers(ctx.store, ctx.organization.id))) return [];
   const { count, first } = await ctx.store.customers.withoutTaxId(ctx.organization.id);
   if (!first) return [];
   return [{ id: 'clients_no_tax_id', type: 'clients_no_tax_id', urgency: 'open', count, target: { route: 'customer', params: { customerId: first.id, section: 'details' } } }];

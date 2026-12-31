@@ -99,20 +99,20 @@ features:
     expect:
       - Signed in straight away on Home, with no review
   - id: webmail-starter
-    title: A webmail signup opens at once on the 30-day trial, with no review, in English and Arabic
+    title: A webmail signup opens at once on Starter, free, with no trial and no review, in English and Arabic
     tier: core
-    tickets: [MUT-737, TD-371, MUT-1721]
+    tickets: [MUT-737, TD-371, MUT-2620, MUT-2630]
     paths:
       - server/src/email/domains/**
       - src/hosted/pages/auth/UnderReviewNotice.tsx
     steps:
       - Sign up with an @gmail.com address and finish /setup; Not now on the passkey step
-      - Open Billing
+      - Open Plan in Settings
       - On a new browser, sign in with the new password
       - Again in Arabic
     expect:
-      - Signed in straight away on Home, with no review; the free-trial step closes
-      - Billing shows the days left in the free trial
+      - Signed in straight away on Home, with no review and no trial step
+      - Billing opens directly and says Starter, free; no trial, price or card is offered
       - Home again
       - The same in Arabic
 

@@ -29,6 +29,7 @@ async function world(country: string | null) {
   const client = new FakeTaxAuthority();
   const h = issuingHarness({
     invoicingForAll: true,
+    businessHome: true,
     invoicingJurisdictions: ['IL', 'CORE'],
     withholdingTax: true,
     businessPapers: true,
@@ -72,6 +73,15 @@ describe.each(CASES)('$name', ({ country, israeli }) => {
       if (israeli) expect(got, name).not.toEqual(OFF);
       else expect(got, name).toEqual(OFF);
     }
+  });
+
+  it('Home suggests the missing client tax numbers only in Israel', async () => {
+    const w = await world(country);
+    await w.confirm();
+    expect((await w.post('/v1/customers', { name: 'Amal' })).status).toBe(201);
+    const home = await read(await w.get(`/v1/profiles/${w.id}/home`));
+    expect(home.needsYou.status).toBe('ok');
+    expect(home.needsYou.cards.some((c: { type: string }) => c.type === 'clients_no_tax_id')).toBe(israeli);
   });
 
   it('a connect started before the country was confirmed stores nothing outside Israel; disconnecting always works', async () => {

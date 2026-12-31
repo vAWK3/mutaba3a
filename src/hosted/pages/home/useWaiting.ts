@@ -3,7 +3,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import type { HostedProfile } from '../../api/client';
 import { OVERDUE_SHOWN, overdueClientCount, overdueClients } from '../../data/homeTodo';
 import { useCustomerDirectory, useOrganizationSummary } from '../../data/queries';
-import { clientsWithoutTaxId } from '../../data/noTaxId';
+import { homeClientsWithoutTaxId } from '../../data/noTaxId';
 import type { ReceiptsAvailability } from '../../data/receiptQueries';
 import { useInboxWhileElsewhere } from '../../data/incomeInvoiceQueries';
 import { useNeedsReceipt, useStatementsAvailability } from '../../data/bankStatementQueries';
@@ -72,8 +72,8 @@ export function useWaiting(profile: HostedProfile, availability: ReceiptsAvailab
   // MUT-312 (U6): the month waiting to be closed, for the people who close it.
   const notClosed = mayApproveExpenses(profile) ? monthNotClosed(profile.closedThroughMonth, today) : null;
 
-  // MUT-1899 (ADR-662 d6): clients still without a tax ID, one calm line on a Business profile; never a filter.
-  const noTaxId = profile.type === 'BUSINESS' ? clientsWithoutTaxId(names.data?.values()) : [];
+  // MUT-1899 (ADR-662 d6): clients still without a tax ID, one calm line on a Business profile; never a filter. Israel's layer only.
+  const noTaxId = homeClientsWithoutTaxId(profile, names.data?.values());
   const noTaxIdCount = noTaxId.length;
   const noTaxIdFirst = noTaxId[0]?.id ?? null;
 
