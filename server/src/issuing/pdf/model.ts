@@ -1,3 +1,4 @@
+import { exponentOfCode } from '../../money.js';
 import type { BrandPageLayout, IssuedDocumentRecord, IssuedPaymentLine } from '../../repositories/ports.js';
 import { percentText } from '../withholding.js';
 import { israeliBankByCode } from '../../banking/israeli-banks.js';
@@ -127,11 +128,10 @@ export function formatAmount(minor: bigint, exponent = 2): string {
 }
 
 /** MUT-1867: the sign each currency prints with; a currency without one prints its code. */
-const CURRENCY_SIGNS: Readonly<Record<string, string>> = { ILS: '₪', USD: '$', EUR: '€' };
-const EXPONENTS: Readonly<Record<string, number>> = { JOD: 3, BHD: 3, OMR: 3 };
+const CURRENCY_SIGNS: Readonly<Record<string, string>> = { ILS: '₪', USD: '$', EUR: '€', GBP: '£' };
 
 export function exponentOf(currency: string): number {
-  return EXPONENTS[currency] ?? 2;
+  return exponentOfCode(currency);
 }
 
 /**

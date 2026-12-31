@@ -6,13 +6,14 @@ import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { useLanguage } from '../../../lib/i18n/core';
 import { Button } from '../../../components/ui/Button';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
-import { ApiError, apiErrorReason, type BooksCheckLatest, type BooksCheckWindow, type Expense, type ResolveBooksCheckFindingRequest } from '../../api/client';
+import { ApiError, apiErrorReason, type BooksCheckFinding, type BooksCheckLatest, type BooksCheckWindow, type Expense, type ResolveBooksCheckFindingRequest } from '../../api/client';
 import { trackBooksCheck, trackPortal } from '../../analytics/portalAnalytics';
 import { profilePagePath } from '../../shell/youRoutes';
 import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { useWriteOffOn } from '../../data/writeOffQueries';
+import { booksCheckNext } from '../../data/booksCheckFollow';
 import { countBucket, daysBucket, groupsOf, kindCountsOf, pageStateOf, rowOf, ruleEvent, summaryOf, type Kind, type Row, type Side } from '../../data/booksCheckRules';
 import {
   isBooksCheckOff,
@@ -195,8 +196,13 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
     return rows;
   }, [pairRows, leavingPairs]);
   const allRows = groups.flatMap((g) => g.rows);
-  // The detail pane shows the picked row, else the first one that needs the person, else the first.
-  const listed = allRows.find((r) => r.id === pickedId) ?? allRows.find((r) => !r.exact) ?? allRows[0] ?? null;
+  // The detail pane shows the picked row, else the one it showed (MUT-2818: followed over a new check's new ids, or the
+  // next one when that is solved), else the first one that needs the person, else the first.
+  const [shown, setShown] = useState<{ id: string; of: typeof findings; order: readonly BooksCheckFinding[] } | null>(null);
+  const keptId = shown ? booksCheckNext(shown.order, shown.id, allRows.map((r) => r.finding)) : null;
+  const listed = allRows.find((r) => r.id === pickedId) ?? allRows.find((r) => r.id === keptId) ?? allRows.find((r) => !r.exact) ?? allRows[0] ?? null;
+  // Noted during render, so the next report is read against the one on screen.
+  if (listed && (shown?.id !== listed.id || shown.of !== findings)) setShown({ id: listed.id, of: findings, order: allRows.map((r) => r.finding) });
   // MUT-2091: an R2 group with receipts taken out is drawn (and applied) without them.
   const selected = listed && removed[listed.id] ? removedRow(listed, removed[listed.id]!, data.subjects) : listed;
   const running = data.running || run.isPending;
@@ -714,7 +720,8 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
         </div>
         {selected && (
           <Pane
-            key={selected.id}
+            // A new check gives the same finding a new id; what the person has chosen in it stays (MUT-2819).
+            key={selected.finding.subjectKey || selected.id}
             profileId={profileId}
             row={selected}
             comparison={comparisonOf(selected, data.subjects?.expenses)}
@@ -905,7 +912,7 @@ function Pane({
   if (comparison && !changed && !checking) {
     return (
       <aside className="hp-bc-pane" aria-label={t('hosted.booksCheck.title')} data-rule={row.finding.rule} data-compare={comparison.kind}>
-        <ComparePane profileId={profileId} row={row} comparison={comparison} readOnly={readOnly} canAct={canAct} busy={busy} failed={failed} openedId={openedId} onOpenRecord={onOpenRecord} onSave={(body) => onResolve(comparison, body)} onKeep={onKeep} onDismiss={onDismiss} />
+        <ComparePane key={JSON.stringify(comparison.compare)} profileId={profileId} row={row} comparison={comparison} readOnly={readOnly} canAct={canAct} busy={busy} failed={failed} openedId={openedId} onOpenRecord={onOpenRecord} onSave={(body) => onResolve(comparison, body)} onKeep={onKeep} onDismiss={onDismiss} />
         {question && <RecordQuestionSection key={question.subject.id} side="accountant" profileId={profileId} subject={question.subject} facts={{ expense: true, hasFile: row.finding.rule !== 'R4' }} place="books_check" startWith={question.reason} />}
       </aside>
     );

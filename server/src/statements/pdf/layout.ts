@@ -1,6 +1,6 @@
 import type { PdfFontFamily } from '../../pdf/fonts.js';
 import type { DocumentLanguage } from '../../issuing/labels.js';
-import { kit, logoNode, type Kit, type Node } from '../../issuing/pdf/layout.js';
+import { kit, logoNode, type Kit, type Node, fitAmounts } from '../../issuing/pdf/layout.js';
 import { chainsFor, resolveLayout, scaled, type NativeLayout, type ResolvedLayout } from '../../doc-layout/index.js';
 import type { BrandPageLayout } from '../../repositories/ports.js';
 import type { StatementPdfLine, StatementPdfModel } from './model.js';
@@ -179,7 +179,7 @@ function chunkTables(k: K, opts: { cells: (line: StatementPdfLine) => Node[]; he
     body.push(first ? spanRow(k, `${vm.openingDate}  ${l.opening}`, vm.opening, columns) : spanRow(k, l.carriedForward, before!, columns, { italics: true }));
     for (const line of chunk) body.push(opts.cells(line));
     body.push(last ? totalsRow(k, opts.totalsLabel, columns) : spanRow(k, l.carriedNext, chunk.at(-1)!.balance, columns, { italics: true }));
-    return { table: { headerRows: 1, dontBreakRows: true, widths: fitWidths(k, opts.widths), body }, rtl: vm.rtl, layout: tableLayout(k, opts.shaded), margin: [0, 8, 0, 0], ...(first ? {} : { pageBreak: 'before' }) };
+    return { table: { headerRows: 1, dontBreakRows: true, widths: fitAmounts(fitWidths(k, opts.widths), body), body }, rtl: vm.rtl, layout: tableLayout(k, opts.shaded), margin: [0, 8, 0, 0], ...(first ? {} : { pageBreak: 'before' }) };
   });
 }
 

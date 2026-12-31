@@ -61,10 +61,10 @@ describe('Expenses on layout C (MUT-2070)', () => {
     expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('shows the Overdue chip instead of the word, never both', async () => {
+  it('says how many days late instead of the word, never both', async () => {
     setup(['business_terms'], { 'GET /v1/bills': () => ok(page([toPayBill(B1, { overdue: true, daysOverdue: 3 })])) });
     const row = (await screen.findAllByTestId('expense-document-row'))[0]!;
-    expect(within(row).getByTestId('expense-document-overdue')).toHaveTextContent('Late');
+    expect(within(row).getByTestId('expense-document-overdue')).toHaveTextContent('3 days late');
     expect(within(row).queryByTestId('expense-document-state')).toBeNull();
   });
 
@@ -163,6 +163,16 @@ describe('To pay on Needs receipt (MUT-2070, MUT-2029)', () => {
     setup([], { 'GET /v1/expenses/needs-receipt': () => ok(needs(noProof)) }, `/p/${ORG_A}/expenses?view=needs`);
     await screen.findByTestId('needs-receipt-row');
     expect(screen.queryByTestId('needs-receipt-to-pay')).toBeNull();
+  });
+});
+
+describe('a rejected expense that has a receipt (MUT-2822)', () => {
+  it('reads Rejected, never Paid', async () => {
+    const filed = paidExpense(X1, { approval: 'REJECTED' });
+    setup(['business_terms'], { 'GET /v1/expenses': () => ok(page([filed])), 'GET /v1/bills': () => ok(page([])) } as never);
+    const row = await screen.findByTestId('expense-document-row');
+    expect(within(row).getByTestId('expense-document-mark')).toHaveTextContent('Rejected');
+    expect(within(row).queryByTestId('expense-document-state')).toBeNull();
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LedgerStore } from '../ports.js';
+import { NOTIFICATION_REMINDER_KINDS, type LedgerStore } from '../ports.js';
 
 /**
  * MUT-2083 (epic MUT-2041, ADR-631) contract, in memory and on Postgres: the bell's own rows (`notifications`). The
@@ -32,6 +32,13 @@ export function describeNotificationsStoreContract(name: string, makeStore: () =
       ]);
       expect(await store.notifications.recentOf(user.id, at(-10), 1)).toHaveLength(1);
       expect(await store.notifications.recentOf((await person(store)).id, at(-10), 10)).toEqual([]);
+    });
+
+    it('MUT-2696: keeps an event of every kind the bell has', async () => {
+      const store = await makeStore();
+      const user = await person(store);
+      for (const kind of NOTIFICATION_REMINDER_KINDS) expect(await store.notifications.record({ userId: user.id, profileId: profile, kind, eventKey: kind, subjectRef: null, at: at(1) }), kind).toBe(true);
+      expect((await store.notifications.recentOf(user.id, at(-10), 50)).map((r) => r.kind).sort()).toEqual([...NOTIFICATION_REMINDER_KINDS].sort());
     });
 
     it('hasUnread and markRead: the person’s own event only, first read wins', async () => {

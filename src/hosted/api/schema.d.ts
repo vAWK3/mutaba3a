@@ -37795,8 +37795,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Reference exchange rates for every supported currency against a base, for display
-         * @description ECB reference rates (via Frankfurter), cached per server instance for FX_RATES_TTL_MINUTES. JOD is derived from the USD peg. Rates whose ECB rate date is more than 7 days old (or more than a day in the future) are never served. When a refresh fails the last good rates come back with source=stale while they are within that age; with nothing servable cached the route answers 503 FX_RATES_UNAVAILABLE, never a zero rate. Display only: no record stores these rates.
+         * Reference exchange rates against a base, for display
+         * @description ECB reference rates (via Frankfurter), cached per server instance for FX_RATES_TTL_MINUTES. JOD is derived from the USD peg. EGP, LBP and KWD (MUT-2421) come from a blend of central banks and other official sources (Frankfurter v2); their rows carry `source` and `rateDate`. With no sound figure they get no row, and against one of them only the base itself comes back. Rates whose ECB rate date is more than 7 days old (or more than a day in the future) are never served. When a refresh fails the last good rates come back with source=stale while they are within that age; with nothing servable cached the route answers 503 FX_RATES_UNAVAILABLE, never a zero rate. Display only: no record stores these rates.
          */
         get: {
             parameters: {
@@ -55853,6 +55853,105 @@ export interface paths {
                 };
                 /** @description Key lacks the required scope */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/income-invoices/daily-totals/{receivableId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a daily total back to To review (MUT-2793)
+         * @description All or nothing: the payment is reversed as an undone capture, the Owed is deleted, the files leave both entries and every receipt of the total is To review again. A repeat answers the same and writes nothing. 409 CONFLICT ENTRY_CHANGED once the Owed or its payment was changed, credited, written off or matched to a statement; INVOICED once a document or an invoice stands for it; 409 PERIOD_CLOSED in a closed month. 404 for an entry that is no daily total.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    /** @description The Owed a daily total made (its approval’s `outcome.receivableId`). */
+                    receivableId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Its receipts, To review again */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UndoDailyTotalResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -86124,7 +86223,7 @@ export interface paths {
         };
         /**
          * Everything waiting for you across your client books (MUT-2542)
-         * @description For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its `client`. Empty for a person with neither. MUT-2575 (since 1.644.0-mut2576): `payroll_hours`, one row per client and month of hours an HR app filed, while an employee in it has no payslip or one older than the hours; `opens` is `PAYROLL_MONTH` with the month (YYYY-MM) as `id`, `count` the employees. Left out for anyone who may not read those hours. 404 while accountant access is off. `Cache-Control: private, no-store`. Since 1.591.0-mut2542.
+         * @description For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its `client`. Empty for a person with neither. MUT-2575 (since 1.644.0-mut2576): `payroll_hours`, one row per client and month of hours an HR app filed, while an employee in it has no payslip or one older than the hours; `opens` is `PAYROLL_MONTH` with the month (YYYY-MM) as `id`, `count` the employees. Left out for anyone who may not read those hours. MUT-2694 (since 1.673.0-mut2694): `document_request`, one row per request of the office that needs it; `opens` is `DOCUMENT_REQUEST` with the request’s id, `params.reason` is `TO_REVIEW` (`count` documents came that nobody of the office opened, added or sent back), `DECLINED` (nobody opened the request since) or `NOT_DELIVERED` (the last email did not arrive). 404 while accountant access is off. `Cache-Control: private, no-store`. Since 1.591.0-mut2542.
          */
         get: {
             parameters: {
@@ -97498,7 +97597,11 @@ export interface components {
              *       "ILS",
              *       "USD",
              *       "EUR",
-             *       "JOD"
+             *       "JOD",
+             *       "GBP",
+             *       "EGP",
+             *       "LBP",
+             *       "KWD"
              *     ]
              */
             currencies: string[];
@@ -97703,7 +97806,7 @@ export interface components {
             } | null;
         };
         /** @enum {string} */
-        Currency: "ILS" | "USD" | "EUR" | "JOD";
+        Currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
         IncomeCaptureRules: {
             received: boolean;
             owed: boolean;
@@ -98246,6 +98349,11 @@ export interface components {
             starterPlan: boolean;
             openSignup: boolean;
             emailReceipts?: boolean;
+            /**
+             * @description MUT-2421: present only while MORE_CURRENCIES is on: GBP, EGP, LBP and KWD are accepted. Since 1.670.0-mut2421.
+             * @enum {boolean}
+             */
+            newCurrencies?: true;
             booksCheck?: boolean;
             support: boolean;
             deviceSignupCaptcha: boolean;
@@ -98679,7 +98787,7 @@ export interface components {
         } | null;
         WithoutBucketCurrency: {
             /** @enum {string} */
-            currency: "ILS" | "USD" | "EUR" | "JOD";
+            currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
             totalMinor: string;
             /** @description The same total as a canonical decimal amount. */
             total: string;
@@ -100015,10 +100123,10 @@ export interface components {
             /** @enum {string} */
             kind: "message" | "inquiry" | "request" | "reminder";
             /**
-             * @description MUT-2575: `payroll_hours_filed` (subject: the month, YYYY-MM; `profileName` is the client; target `payroll`) since 1.644.0-mut2576, to an accountant who may read that month’s hours; left out for a phone that does not send `X-Mutaba3a-Notices: hours`. MUT-2687: `document_request` and `document_sent_back` (id `document_request:<requestId>`; subject: the asking office’s name) since 1.641.0-mut2687, left out for a phone that does not send `X-Mutaba3a-Notices: requests`. MUT-2619: `money_received` (id `money:<paymentId>`; `money`; target `payment`) since 1.625.0-mut2619, left out for a phone that does not send `X-Mutaba3a-Notices: money`. MUT-2523: `invoices_arrived` (subject null; `count`; target `receipts`) since 1.614.0-mut2523, left out for a phone that does not send `X-Mutaba3a-Notices: invoices`. MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
+             * @description MUT-2696: `document_request_answered` (`answer`; `profileName` is the client; target `client_document_request`) since 1.673.0-mut2694, once per request, to the person who asked while they may open it; left out for a phone that does not send `X-Mutaba3a-Notices: answered`. MUT-2575: `payroll_hours_filed` (subject: the month, YYYY-MM; `profileName` is the client; target `payroll`) since 1.644.0-mut2576, to an accountant who may read that month’s hours; left out for a phone that does not send `X-Mutaba3a-Notices: hours`. MUT-2687: `document_request` and `document_sent_back` (id `document_request:<requestId>`; subject: the asking office’s name) since 1.641.0-mut2687, left out for a phone that does not send `X-Mutaba3a-Notices: requests`. MUT-2619: `money_received` (id `money:<paymentId>`; `money`; target `payment`) since 1.625.0-mut2619, left out for a phone that does not send `X-Mutaba3a-Notices: money`. MUT-2523: `invoices_arrived` (subject null; `count`; target `receipts`) since 1.614.0-mut2523, left out for a phone that does not send `X-Mutaba3a-Notices: invoices`. MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
              * @enum {string|null}
              */
-            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | "member_joined" | "period_taken" | "invoices_arrived" | "money_received" | "document_request" | "document_sent_back" | "payroll_hours_filed" | null;
+            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | "member_joined" | "period_taken" | "invoices_arrived" | "money_received" | "document_request" | "document_sent_back" | "payroll_hours_filed" | "document_request_answered" | null;
             /** Format: uuid */
             profileId: string | null;
             profileName: string | null;
@@ -100032,6 +100140,11 @@ export interface components {
              * @enum {string}
              */
             decision?: "APPROVED" | "REJECTED";
+            /**
+             * @description MUT-2696: `document_request_answered` only: everything arrived, or the client declined. Since 1.673.0-mut2694.
+             * @enum {string}
+             */
+            answer?: "ARRIVED" | "DECLINED";
             /** Format: date-time */
             at: string;
             read: boolean;
@@ -100052,10 +100165,10 @@ export interface components {
         };
         NotificationTarget: {
             /**
-             * @description MUT-2575: `payroll` (with `profileId` and `month`) for `payroll_hours_filed`, since 1.644.0-mut2576: that month of the client’s Payroll. MUT-2687: `document_request` (with `profileId` and `requestId`: GET /v1/document-requests/{requestId}) for `document_request` and `document_sent_back`, since 1.641.0-mut2687. MUT-2619: `payment` (with `profileId` and `paymentId`) for `money_received`, since 1.625.0-mut2619. MUT-2528: `people` (with `profileId`) for `member_joined`, since 1.606.0-mut2528: the business’s people. MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525.
+             * @description MUT-2696: `client_document_request` (with `profileId` and `requestId`: GET /v1/clients/{profileId}/document-requests/{requestId}) for `document_request_answered`, since 1.673.0-mut2694. MUT-2575: `payroll` (with `profileId` and `month`) for `payroll_hours_filed`, since 1.644.0-mut2576: that month of the client’s Payroll. MUT-2687: `document_request` (with `profileId` and `requestId`: GET /v1/document-requests/{requestId}) for `document_request` and `document_sent_back`, since 1.641.0-mut2687. MUT-2619: `payment` (with `profileId` and `paymentId`) for `money_received`, since 1.625.0-mut2619. MUT-2528: `people` (with `profileId`) for `member_joined`, since 1.606.0-mut2528: the business’s people. MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525.
              * @enum {string}
              */
-            type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers" | "budget" | "quote" | "expense" | "expense_queue" | "people" | "payment" | "document_request" | "payroll";
+            type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers" | "budget" | "quote" | "expense" | "expense_queue" | "people" | "payment" | "document_request" | "payroll" | "client_document_request";
             /** Format: uuid */
             threadId?: string;
             /** Format: uuid */
@@ -102360,7 +102473,7 @@ export interface components {
                 /** @description Receipts and invoices together, per currency, the most first. Identical on every page. */
                 byCurrency: {
                     /** @enum {string} */
-                    currency: "ILS" | "USD" | "EUR" | "JOD";
+                    currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
                     count: number;
                 }[];
             };
@@ -102385,7 +102498,7 @@ export interface components {
             id: string;
             amount: string;
             /** @enum {string} */
-            currency: "ILS" | "USD" | "EUR" | "JOD";
+            currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
             /** Format: date */
             occurredOn: string;
             /** Format: uuid */
@@ -102464,7 +102577,7 @@ export interface components {
             /** @description The official rates the recorded VAT was converted at (ADR-004): shekels per 1 unit, the source (BOI) and the day it was published for the expense’s day. */
             fx: {
                 /** @enum {string} */
-                currency: "USD" | "EUR" | "JOD";
+                currency: "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
                 /** Format: date */
                 date: string;
                 rate: string;
@@ -103088,6 +103201,8 @@ export interface components {
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 documentDate: string;
                 docType: string | null;
+                /** @description MUT-2793 (since -mut2793): how many originals stand behind the entry, a day's total; absent for one. */
+                papers?: number;
             };
             writtenOff?: components["schemas"]["IncomeWrittenOff"];
             openInquiry?: components["schemas"]["OpenInquiry"];
@@ -108575,6 +108690,13 @@ export interface components {
              * @example 0.322356
              */
             rate: number;
+            /**
+             * @description MUT-2421: present when either side is EGP, LBP or KWD: the figure is a blend of central banks and other official sources (Frankfurter v2), not the ECB’s. Since 1.670.0-mut2421.
+             * @enum {string}
+             */
+            source?: "BLEND";
+            /** @description MUT-2421: with `source`, the newest day a source of this row published, YYYY-MM-DD. Since 1.670.0-mut2421. */
+            rateDate?: string;
             /** @description True when either side of the pair is pegged to the US dollar (never base→base): the ECB publishes no rate for it, so the rate comes from its USD peg (1 USD = 0.709 JOD) */
             derived: boolean;
         };
@@ -108858,6 +108980,13 @@ export interface components {
                 currency: components["schemas"]["Currency"];
                 /** @description Units of the currency per 1 of the base currency. */
                 rate: number;
+                /**
+                 * @description MUT-2421: the row is EGP, LBP, KWD or crosses one: not the ECB’s figure. Since 1.670.0-mut2421.
+                 * @enum {string}
+                 */
+                source?: "BLEND";
+                /** @description MUT-2421: with `source`, the day of this row’s figure. */
+                rateDate?: string;
             }[];
         } | null;
         SavingsGoalList: {
@@ -108945,7 +109074,7 @@ export interface components {
         SavingsGoalRate: {
             rate: number;
             /** @enum {string} */
-            source: "ECB";
+            source: "ECB" | "BLEND";
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             date: string;
         } | null;
@@ -109629,6 +109758,25 @@ export interface components {
             categoryId?: string | null;
             /** @description The record's version, the If-Match of route and confirm. */
             version: number;
+            /** @description MUT-2793: an invoice copy's type and number as read or corrected; absent for every other row. Since -mut2793. */
+            paper?: {
+                /** @enum {string|null} */
+                docType: "TAX_INVOICE" | "INVOICE_RECEIPT" | "RECEIPT" | "CREDIT_NOTE" | "DAILY_SUMMARY" | null;
+                number: string | null;
+            };
+            /** @description MUT-2793: on GET /v1/review, a walk-in receipt's day row: its day, currency and VAT rate over every waiting paper. Absent for a named client's paper, a Z report and every other row. Counts still count papers. Since -mut2793. */
+            dayTotal?: {
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                date: string;
+                currency: string;
+                vatRateBasisPoints: number | null;
+                count: number;
+                totalMinor: string;
+                /** @description False when a paper of the row has no amount yet. */
+                complete: boolean;
+                /** @description Every waiting paper of the row (invoice ids): what `dailyTotals` of POST /v1/income-invoices/approve takes. */
+                ids: string[];
+            };
             /** @description MUT-1804 (BOOKS_RECONCILE_ENABLED): on GET /v1/review only (absent on the route and confirm answers). The Books check’s reconciliation findings (R18-R21) about this receipt’s expense, from the newest run: the same findings, ids and dismissals as Books check (apply and dismiss them there). Empty when none, for every other source, and while off: show nothing then. */
             findings?: {
                 /** Format: uuid */
@@ -112245,7 +112393,7 @@ export interface components {
              * @description The currency `total` is in.
              * @enum {string|null}
              */
-            currency: "ILS" | "USD" | "EUR" | "JOD" | null;
+            currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD" | null;
             /** @description The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.379.0-mut1495 (its file went at Confirm). */
             hasFile: boolean;
             reading: {
@@ -112255,7 +112403,7 @@ export interface components {
                 accountTail: string | null;
                 statementDate: string | null;
                 /** @enum {string|null} */
-                currency: "ILS" | "USD" | "EUR" | "JOD" | null;
+                currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD" | null;
                 transactions: components["schemas"]["StatementTransaction"][];
                 unreadable: components["schemas"]["StatementUnreadableRow"][];
                 /** @description MUT-792: rows whose date and amount were read but whose sign was not (amends ADR-362 d5). Suggested SKIP `sign`; a choice must carry `sign` to become an Expense or an Income. */
@@ -112270,7 +112418,7 @@ export interface components {
                      * @description MUT-1391: the total’s currency when it is not the reading’s own.
                      * @enum {string}
                      */
-                    currency?: "ILS" | "USD" | "EUR" | "JOD";
+                    currency?: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
                 }[];
             } | null;
             /** @description MUT-1358: the profiles a row may go to: this one and the others where the person writes expenses. Show the picker only with 2 or more. Since 1.380.0-mut1358. */
@@ -112297,12 +112445,12 @@ export interface components {
             /** @description Signed, in minor units of `currency`: negative is money out, positive money in. */
             amountMinor: string;
             /** @enum {string} */
-            currency: "ILS" | "USD" | "EUR" | "JOD";
+            currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
             /** @description What was spent before it was charged: a purchase in another currency, or an instalment purchase’s full price. */
             original: {
                 amountMinor: string;
                 /** @enum {string} */
-                currency: "ILS" | "USD" | "EUR" | "JOD";
+                currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
             } | null;
             installment: {
                 number: number;
@@ -112453,7 +112601,7 @@ export interface components {
             /** @description Unsigned, in minor units of `currency`: the reader could not tell money in from money out. */
             amountMinor: string;
             /** @enum {string} */
-            currency: "ILS" | "USD" | "EUR" | "JOD";
+            currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
             rowKey: string;
             suggestion: components["schemas"]["StatementSuggestion"];
             /** @description Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5. Money in (MUT-2558): the payments it may already be, left out when another row was linked to them; on a refund, the expenses it may be for first. */
@@ -112532,7 +112680,7 @@ export interface components {
              * @description The currency `total` is in.
              * @enum {string|null}
              */
-            currency: "ILS" | "USD" | "EUR" | "JOD" | null;
+            currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD" | null;
             /** @description The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.379.0-mut1495 (its file went at Confirm). */
             hasFile: boolean;
         };
@@ -112543,7 +112691,7 @@ export interface components {
                 description: string;
                 amountMinor: string;
                 /** @enum {string} */
-                currency: "ILS" | "USD" | "EUR" | "JOD";
+                currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
                 /** @enum {string|null} */
                 outcome: "expense" | "income" | "link" | "skip" | null;
                 record: components["schemas"]["StatementRowRecord"];
@@ -112560,7 +112708,7 @@ export interface components {
             name: string | null;
             amountMinor: string;
             /** @enum {string} */
-            currency: "ILS" | "USD" | "EUR" | "JOD";
+            currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
         } | null;
         UpdateStatementReadRequest: {
             /**
@@ -112917,6 +113065,11 @@ export interface components {
             day: string;
             currency: components["schemas"]["Currency"];
             allowDuplicate?: boolean;
+        };
+        /** @description MUT-2793 (since -mut2793). */
+        UndoDailyTotalResponse: {
+            /** @description The receipts of the total, as they are now. */
+            invoices: components["schemas"]["IncomeInvoice"][];
         };
         MoveIncomeInvoiceToReceiptsResponse: {
             invoice: components["schemas"]["IncomeInvoice"];
@@ -114178,10 +114331,11 @@ export interface components {
              * @example 2026-10-15
              */
             rateDate: string;
-            /** @description Units of each currency per 1 EUR, as the ECB publishes them. Every other supported currency derives from these and the USD pegs. */
+            /** @description Units of each currency per 1 EUR, as the ECB publishes them. Every other priced currency derives from these and the USD pegs; EGP, LBP and KWD are not in this snapshot. */
             perEur: {
                 USD: number;
                 ILS: number;
+                GBP?: number;
             };
             /**
              * Format: date-time
@@ -115384,7 +115538,7 @@ export interface components {
             /** @description The day it belongs to in the books, in the profile’s timezone. */
             occurredOn: string;
             /** @enum {string} */
-            currency: "ILS" | "USD" | "EUR" | "JOD";
+            currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
             reference: {
                 /** @description The app’s own number for it, such as the Z number. */
                 externalId: string;
@@ -118126,7 +118280,7 @@ export interface components {
             /** @description The quote in minor units (agorot, cents). */
             quoteMinor: number;
             /** @enum {string} */
-            quoteCurrency: "ILS" | "USD" | "EUR" | "JOD";
+            quoteCurrency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
             note?: string | null;
         };
         OperatorSupportCallBookedRequest: {
@@ -120308,6 +120462,8 @@ export interface components {
             sentAt: string | null;
             remindedAt: string | null;
             linkExpiresAt: string | null;
+            /** @description The request is open and its link has ended, so the client can’t open it. False again once a renewed link is read. Since 1.673.0-mut2694. */
+            linkExpired: boolean;
             declineReason: string | null;
             declineNote: string | null;
             documents: {
@@ -120391,6 +120547,8 @@ export interface components {
             sentAt: string | null;
             remindedAt: string | null;
             linkExpiresAt: string | null;
+            /** @description The request is open and its link has ended, so the client can’t open it. False again once a renewed link is read. Since 1.673.0-mut2694. */
+            linkExpired: boolean;
             declineReason: string | null;
             declineNote: string | null;
             documents: components["schemas"]["RequestedDocument"][];
@@ -120977,7 +121135,7 @@ export interface components {
                 debit?: string;
                 credit?: string;
                 /** @enum {string} */
-                currency: "ILS" | "USD" | "EUR" | "JOD";
+                currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
                 /** @description Home currency per 1 of `currency`; absent: the day’s published rate. Ignored in the home currency. */
                 rate?: string;
                 /** Format: uuid */

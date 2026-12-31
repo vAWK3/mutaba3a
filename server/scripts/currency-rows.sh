@@ -9,7 +9,7 @@
 # the server release that drops a currency.
 #
 #   count                 list every live row whose currency is not one of
-#                         SUPPORTED_CURRENCIES, with its profile (or user, for
+#                         ALL_CURRENCIES, with its profile (or user, for
 #                         the Unsorted inbox); exits 3 when there are any
 #   delete-test-profiles  remove those rows on the operator's own test profiles
 #                         and users, in one transaction, after a preview
@@ -26,7 +26,8 @@
 #   * The columns are read from the catalog, never listed here: any character
 #     column named currency or ending in Currency, outside the billing_* tables
 #     (Stripe's currency, not a ledger's). Soft-deleted rows don't count.
-#   * The supported list is read from server/src/money.ts, so it can't drift.
+#   * The list is ALL_CURRENCIES in server/src/money.ts, so it can't drift. It holds the codes behind MORE_CURRENCIES
+#     too (MUT-2421), on or off: their rows are never listed here or deleted.
 #   * A table with deletedAt is soft-deleted, the app's own delete: receipts,
 #     group overrides and links stay valid and the rows can be recovered. A table
 #     without one (matters, agreements, the inbox) is hard-deleted only when no
@@ -86,8 +87,8 @@ TARGET_URL="${DATABASE_URL:?set DATABASE_URL (through scripts/db.sh run -- for p
 TARGET_URL="${TARGET_URL%%\?*}"
 
 [[ -r "${MONEY_TS}" ]] || die "cannot read ${MONEY_TS}"
-SUPPORTED="$(sed -n "s/^export const SUPPORTED_CURRENCIES = \[\(.*\)\] as const;\$/\1/p" "${MONEY_TS}" | tr -d " '")"
-[[ "${SUPPORTED}" =~ ^[A-Z]{3}(,[A-Z]{3})*$ ]] || die "could not read SUPPORTED_CURRENCIES from ${MONEY_TS}"
+SUPPORTED="$(sed -n "s/^export const ALL_CURRENCIES = \[\(.*\)\] as const;\$/\1/p" "${MONEY_TS}" | tr -d " '")"
+[[ "${SUPPORTED}" =~ ^[A-Z]{3}(,[A-Z]{3})*$ ]] || die "could not read ALL_CURRENCIES from ${MONEY_TS}"
 # A loop, not ${SUPPORTED//,/','}: bash 3.2 keeps the backslashes that pattern needs.
 SUPPORTED_SQL=""
 for code in ${SUPPORTED//,/ }; do SUPPORTED_SQL+="${SUPPORTED_SQL:+,}'${code}'"; done

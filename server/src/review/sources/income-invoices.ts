@@ -1,11 +1,11 @@
-import { effectiveFieldsOf, invoiceDirectionOf, issuerOf } from '../../income-invoices/fields.js';
+import { dailyGroupOf, dayTotalsOf, effectiveFieldsOf, invoiceDirectionOf, issuerOf } from '../../income-invoices/fields.js';
 import { invoiceInboxKindAllowed } from '../../income-invoices/gate.js';
 import { ownsProfile } from '../../personal-profile.js';
 import type { IncomeInvoiceRecord } from '../../repositories/ports.js';
 import { sourceCursorOf } from '../cursor.js';
 import { invoiceGaps } from '../gaps.js';
 import { collect } from './collect.js';
-import type { ReviewItem, ReviewReadState, ReviewSource } from '../types.js';
+import type { ReviewItem, ReviewReadState, ReviewScope, ReviewSource } from '../types.js';
 
 export const INVOICE_PREFIX = 'invoice';
 
@@ -36,7 +36,23 @@ export function invoiceItem(r: IncomeInvoiceRecord): ReviewItem {
     opens: { kind: 'INVOICE_COPY', id: r.id },
     documentKind: null,
     version: r.version,
+    paper: { docType: f.docType, number: f.number },
   };
+}
+
+/** The same bound as the inbox's day groups: 20 pages. */
+const DAY_SCAN_PAGE = 100;
+const DAY_SCAN_MAX = 2000;
+
+async function allToReview(scope: ReviewScope): Promise<IncomeInvoiceRecord[]> {
+  const all: IncomeInvoiceRecord[] = [];
+  let next: { createdAt: Date; id: string } | null = null;
+  do {
+    const page = await scope.store.incomeInvoices.list(scope.organization.id, { status: 'TO_REVIEW' }, { cursor: next, limit: DAY_SCAN_PAGE });
+    all.push(...page.items);
+    next = page.nextCursor;
+  } while (next && all.length < DAY_SCAN_MAX);
+  return all;
 }
 
 /**
@@ -49,16 +65,28 @@ export const invoiceSource: ReviewSource = {
   available: (scope) => scope.invoiceInboxOpen && invoiceInboxKindAllowed(scope.organization) && ownsProfile(scope.organization, scope.userId, scope.membershipRole),
   async list(scope, cursor, limit, filter) {
     if (filter.kind && filter.kind !== 'INVOICE_COPY') return [];
-    return collect(
+    const walkIn = new Set<string>();
+    const items = await collect(
       async (next: { createdAt: Date; id: string } | null) => {
         const page = await scope.store.incomeInvoices.list(scope.organization.id, { status: 'TO_REVIEW', unknown: false }, { cursor: next, limit: limit + 1 });
         return { rows: page.items, next: page.nextCursor };
       },
-      invoiceItem,
+      (r: IncomeInvoiceRecord) => {
+        const item = invoiceItem(r);
+        if (dailyGroupOf(r)) walkIn.add(item.id);
+        return item;
+      },
       sourceCursorOf(cursor, INVOICE_PREFIX),
       limit,
       filter,
     );
+    if (walkIn.size === 0) return items;
+    // MUT-2793: a day's row covers every waiting paper, not only this page's.
+    const totals = dayTotalsOf(await allToReview(scope));
+    return items.map((item) => {
+      const dayTotal = walkIn.has(item.id) ? totals.get(item.opens.id) : undefined;
+      return dayTotal ? { ...item, dayTotal } : item;
+    });
   },
   async count(scope) {
     const c = await scope.store.incomeInvoices.directionCounts(scope.organization.id);

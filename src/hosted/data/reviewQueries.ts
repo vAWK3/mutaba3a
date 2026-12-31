@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type ReceiptDocumentKind, type ReviewItem } from '../api/client';
+import { api, type ApproveIncomeInvoicesRequest, type ReceiptDocumentKind, type ReviewItem } from '../api/client';
 import { useMeOrNull, profileKey } from '../session/me';
 import { directionOfView, kindOfView, type ReviewGroupKey, type ReviewView } from './reviewRows';
 import { useCursorList } from './queries';
@@ -81,6 +81,26 @@ export function useConfirmItems(profileId: string) {
       const results: Awaited<ReturnType<typeof api.reviewConfirm>>['results'] = [];
       for (let at = 0; at < items.length; at += CONFIRM_CHUNK) results.push(...(await api.reviewConfirm(profileId, items.slice(at, at + CONFIRM_CHUNK).map((i) => ({ id: i.id, version: i.version })), newKey())).results);
       return { results };
+    },
+    onSettled: refresh,
+  });
+}
+
+/** MUT-2793: each day as one daily total, in one request. */
+export function useApproveDays(profileId: string) {
+  const refresh = useRefresh(profileId);
+  return useMutation({
+    mutationFn: (days: NonNullable<ApproveIncomeInvoicesRequest['dailyTotals']>) => api.approveIncomeInvoices(profileId, { dailyTotals: days }, newKey()),
+    onSettled: refresh,
+  });
+}
+
+/** MUT-2793: Undo of the daily totals one Confirm made, one after another. */
+export function useUndoDays(profileId: string) {
+  const refresh = useRefresh(profileId);
+  return useMutation({
+    mutationFn: async (receivableIds: string[]) => {
+      for (const id of receivableIds) await api.undoDailyTotal(profileId, id, newKey());
     },
     onSettled: refresh,
   });

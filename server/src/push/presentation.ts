@@ -38,6 +38,7 @@ export const PUSH_SOUND: Readonly<Record<PushKind, boolean>> = {
   member_joined: false,
   period_taken: false,
   payroll_hours_filed: false,
+  document_request_answered: false,
   invoices_arrived: false,
 };
 

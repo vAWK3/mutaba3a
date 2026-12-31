@@ -5,6 +5,12 @@ import type { AppDependencies } from '../app.js';
 import { memoryServerEvents } from '../analytics/server-events.js';
 import { scanAll } from '../attachments/__tests__/scan-support.js';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
+import { createOfficeTeller } from '../document-requests/office-news.js';
+import { ACCOUNTANT_PLAN_OFF } from '../billing/accountant-plan.js';
+import { FakePushSender } from '../push/fake-sender.js';
+import { renderPush } from '../push/messages.js';
+import { createPushService } from '../push/service.js';
+import { MemoryLedgerStore } from '../repositories/memory.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { businessOf, DAY, idem, issuingHarness, JOB, json, person, read, shared, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
 import { CODE, delivery, FakeMakhzan, HOOK_SECRET, LINK, NEXT_MONTH, PDF } from './helpers/makhzan.js';
@@ -644,6 +650,165 @@ describe('following a request (MUT-2398)', () => {
   });
 });
 
+describe('Waiting for you across the clients (MUT-2694)', () => {
+  const APP = { 'x-app-platform': 'ios' };
+  const page = async (w: World, who: Person = w.a.who, headers: Record<string, string> = APP): Promise<Loose> => {
+    const res = await w.h.app.request('/v1/clients/waiting', { headers: { ...who.auth, ...headers } });
+    expect(res.status).toBe(200);
+    return read(res);
+  };
+  const rows = async (w: World, who: Person = w.a.who): Promise<Loose[]> => (await page(w, who)).groups.find((g: Loose) => g.source === 'document_request')?.items ?? [];
+  const heard = async (w: World, type?: string) => {
+    expect((await hook(w, w.makhzan.event(theirs(w), type))).status).toBe(200);
+    await sweep(w);
+    await scanAll(w.h.store, w.storage);
+  };
+  const file = (w: World, requestId: string, documentId: string, who?: Person) => get(w, `/${requestId}/documents/${documentId}/file`, who);
+
+  it('names the client, why and how many came; each leaves when its file is opened, also one with no place in business papers', async () => {
+    const w = await world();
+    const { made } = await received(w, { documents: [{ documentType: 'id_card' }, { name: NAME }] });
+    const asked = w.makhzan.calls.length;
+    const body = await page(w);
+    expect(body.groups).toHaveLength(1);
+    expect(body.groups[0]).toMatchObject({ source: 'document_request', filter: 'DOCUMENTS', count: 1, items: [{ id: `document_request:${made.id}`, action: 'CHECK', opens: { kind: 'DOCUMENT_REQUEST', id: made.id, params: { reason: 'TO_REVIEW' } }, count: 2, party: null, note: null, client: { profileId: w.c.profileId, name: 'Client Ltd' } }] });
+    expect(JSON.stringify(body)).not.toMatch(/Zanzibar|Quentin|quentin|id_card/);
+    // Looking at the request opens no document.
+    await get(w, `/${made.id}`);
+    expect((await rows(w))[0]).toMatchObject({ count: 2 });
+    expect((await file(w, made.id, made.documents[1].id)).status).toBe(200);
+    const at = w.h.now();
+    expect((await rows(w))[0]).toMatchObject({ count: 1 });
+    later(w, DAY);
+    expect((await file(w, made.id, made.documents[1].id)).status).toBe(200);
+    expect((await w.h.store.documentRequests.filesOf(w.c.profileId, made.id)).find((f) => f.file.itemId === made.documents[1].id)!.file.firstOpenedAt).toEqual(at);
+    expect((await file(w, made.id, made.documents[0].id)).status).toBe(200);
+    expect(await page(w)).toMatchObject({ total: 0, groups: [] });
+    expect(w.makhzan.calls).toHaveLength(asked);
+  });
+
+  it('one added to business papers is reviewed, and so is one sent back until the client sends it again', async () => {
+    const w = await world();
+    const { made, id } = await received(w, { documents: [{ documentType: 'id_card' }, { documentType: 'company_registration' }] });
+    const [card, company] = made.documents.map((d: Loose) => d.id);
+    expect((await post(w, `/${made.id}/documents/${card}/add-to-papers`, { submission: 1, replaces: null })).status).toBe(201);
+    expect((await rows(w))[0]).toMatchObject({ count: 1 });
+    expect((await post(w, `/${made.id}/documents/${company}/send-back`, { submission: 1, reason: 'Blurred' })).status).toBe(200);
+    expect(await rows(w)).toEqual([]);
+    w.makhzan.upload(id, 1);
+    await heard(w);
+    expect(await rows(w)).toMatchObject([{ opens: { params: { reason: 'TO_REVIEW' } }, count: 1 }]);
+  });
+
+  it('one that will not open is not there to review', async () => {
+    const w = await world();
+    await ask(w);
+    w.makhzan.upload(theirs(w), 0, EICAR);
+    await heard(w);
+    expect(await rows(w)).toEqual([]);
+  });
+
+  it('a declined request leaves when anyone of the office opens it, or asks again', async () => {
+    const w = await world();
+    const decline = async () => {
+      w.makhzan.change(theirs(w), { status: 'DECLINED', declineReason: 'OTHER', declineNote: 'Not mine' });
+      await heard(w, 'request.declined');
+    };
+    const first = await read(await ask(w));
+    await decline();
+    const [row] = await rows(w);
+    expect(row).toMatchObject({ action: 'OPEN', opens: { id: first.id, params: { reason: 'DECLINED' } }, count: null });
+    expect(JSON.stringify(row)).not.toMatch(/Not mine|OTHER/);
+    // The list alone is not a look at it.
+    await get(w);
+    expect(await rows(w)).toHaveLength(1);
+    expect((await get(w, `/${first.id}`)).status).toBe(200);
+    expect(await rows(w)).toEqual([]);
+
+    await ask(w);
+    await decline();
+    expect(await rows(w)).toHaveLength(1);
+    expect((await ask(w)).status).toBe(201);
+    expect(await rows(w)).toEqual([]);
+  });
+
+  it('an email that did not arrive leaves with a reminder that did, or a cancel', async () => {
+    const w = await world();
+    const made = await read(await ask(w));
+    const bounce = async () => {
+      w.makhzan.change(theirs(w), { mailFailedAt: '2026-11-06T09:05:00.000Z' });
+      await heard(w, 'request.not_delivered');
+    };
+    await bounce();
+    expect(await rows(w)).toMatchObject([{ action: 'OPEN', opens: { id: made.id, params: { reason: 'NOT_DELIVERED' } }, count: null }]);
+    await get(w, `/${made.id}`);
+    expect(await rows(w)).toHaveLength(1);
+    w.makhzan.change(theirs(w), { mailFailedAt: null });
+    expect((await post(w, `/${made.id}/remind`)).status).toBe(200);
+    expect(await rows(w)).toEqual([]);
+    await bounce();
+    expect(await rows(w)).toHaveLength(1);
+    expect((await post(w, `/${made.id}/cancel`)).status).toBe(200);
+    expect(await rows(w)).toEqual([]);
+  });
+
+  it('is only the office’s own, also for a grant that only reads, and gone with the access', async () => {
+    const w = await world();
+    const { made } = await received(w);
+    const other = await officeOf(w.h);
+    await link(w.h, w.c, other);
+    expect(await rows(w, other.who)).toEqual([]);
+    expect((await w.h.app.request(`/v1/profiles/${w.c.profileId}/accountants/${w.grantId}/write`, json({ canWrite: false }, w.c.owner.auth, 'PUT'))).status).toBe(200);
+    expect(await rows(w)).toMatchObject([{ opens: { id: made.id } }]);
+    expect((await w.h.app.request(`/v1/profiles/${w.c.profileId}/accountants/${w.grantId}`, { method: 'DELETE', headers: w.c.owner.auth })).status).toBeLessThan(300);
+    expect(await page(w)).toMatchObject({ total: 0, groups: [] });
+  });
+
+  it('with offices on, staff who manage no client see none of it, and one person’s look counts for the office', async () => {
+    const w = await world({ accountantOffice: true });
+    const { made } = await received(w);
+    const staff = await person(w.h);
+    await w.h.store.memberships.grant(staff.userId, w.a.officeId, w.h.now());
+    expect(await rows(w, staff)).toEqual([]);
+    expect(await rows(w)).toHaveLength(1);
+    expect((await file(w, made.id, made.documents[0].id)).status).toBe(200);
+    expect(await rows(w)).toEqual([]);
+  });
+
+  it('says the same to the portal, which opens the request on the client’s page', async () => {
+    const w = await world();
+    const { made } = await received(w);
+    expect(await page(w, w.a.who, {})).toMatchObject({ status: 'ok', total: 1, groups: [{ source: 'document_request', items: [{ opens: { id: made.id } }] }] });
+  });
+
+  it('a look that can’t be kept does not stop the file or the request', async () => {
+    const w = await world();
+    const { made } = await received(w);
+    w.h.store.documentRequests.markFileOpened = async () => Promise.reject(new Error('down'));
+    expect((await file(w, made.id, made.documents[0].id)).status).toBe(200);
+    expect(await rows(w)).toHaveLength(1);
+    expect(w.lines.join('')).toContain('document_request_look_not_kept');
+  });
+
+  it('says that an open request’s link has ended, in the list and on its own, until a renewed one is read', async () => {
+    const w = await world();
+    const made = await read(await ask(w));
+    expect(made).toMatchObject({ linkExpired: false });
+    const both = async () => [(await read(await get(w))).requests[0].linkExpired, (await read(await get(w, `/${made.id}`))).linkExpired];
+    w.h.setNow(new Date('2027-01-24T09:59:59.000Z'));
+    expect(await both()).toEqual([false, false]);
+    w.h.setNow(new Date('2027-01-24T10:00:00.000Z'));
+    expect(await both()).toEqual([true, true]);
+    w.makhzan.change(theirs(w), { linkExpiresAt: '2027-04-24T10:00:00.000Z' });
+    later(w, 2 * 60_000);
+    expect((await read(await get(w, `/${made.id}`))).linkExpired).toBe(false);
+    expect(await both()).toEqual([false, false]);
+    w.makhzan.change(theirs(w), { status: 'CANCELLED', linkExpiresAt: '2027-01-24T10:00:00.000Z' });
+    later(w, 2 * 60_000);
+    expect(await read(await get(w, `/${made.id}`))).toMatchObject({ status: 'CANCELLED', linkExpired: false });
+  });
+});
+
 describe('adding to business papers (MUT-2398)', () => {
   const papers = async (w: World) => read(await w.h.app.request('/v1/business-papers', { headers: w.c.owner.on(w.c.profileId) }));
   const placeOf = async (w: World, kind: string) => (await papers(w)).items.find((r: Loose) => r.kind === kind).paper;
@@ -852,5 +1017,166 @@ describe('what is counted (MUT-1850)', () => {
     await hook(w, w.makhzan.event(id, 'request.created'));
     await sweep(w);
     expect(counted(serverEvents).map((e) => e.name)).toEqual(['doc_request_sent']);
+  });
+});
+
+describe('telling the person who asked (MUT-2696)', () => {
+  const NAMES_IT = { 'x-app-platform': 'ios', 'x-mutaba3a-notices': 'answered' };
+  async function told(over: Partial<AppDependencies> = {}) {
+    const store = new MemoryLedgerStore();
+    const sender = new FakePushSender();
+    const w = await world({ store, businessHome: true, push: createPushService({ store, sender, logger: pino({ level: 'silent' }) }), ...over });
+    await phone(w, w.a.who, 'asker');
+    return { ...w, sender };
+  }
+  type Told = Awaited<ReturnType<typeof told>>;
+  const phone = async (w: Pick<World, 'h'>, who: Person, token: string) => expect((await w.h.app.request('/v1/push-devices', json({ platform: 'ios', token }, who.auth))).status).toBeLessThan(300);
+  const heard = async (w: World) => {
+    expect((await hook(w, w.makhzan.event(theirs(w)))).status).toBe(200);
+    await sweep(w);
+  };
+  const decline = async (w: World) => {
+    w.makhzan.change(theirs(w), { status: 'DECLINED', declineReason: 'OTHER', declineNote: 'Not mine' });
+    await heard(w);
+  };
+  const bell = async (w: World, headers: Record<string, string> = NAMES_IT, who = w.a.who): Promise<Loose[]> =>
+    (await read(await w.h.app.request('/v1/me/notifications', { headers: { ...who.auth, ...headers } }))).items.filter((i: Loose) => i.reminderKind === 'document_request_answered');
+  const dot = async (w: World, headers: Record<string, string> = NAMES_IT) => (await read(await w.h.app.request('/v1/me', { headers: { ...w.a.who.auth, ...headers } }))).notificationsUnread;
+  const pushed = (w: Told) => w.sender.deliveries.map((d) => [d.token, d.title, d.body]);
+
+  it('says once that everything arrived, not for one document of two, with the client’s name and nothing of what was sent', async () => {
+    const w = await told();
+    const made = await read(await ask(w, { documents: [{ documentType: 'id_card' }, { name: NAME }] }));
+    w.makhzan.upload(theirs(w), 0);
+    await heard(w);
+    expect([pushed(w), await bell(w), await dot(w)]).toEqual([[], [], false]);
+    w.makhzan.upload(theirs(w), 1);
+    await heard(w);
+    await heard(w);
+    await Promise.all([sweep(w), sweep(w)]);
+    expect(pushed(w)).toEqual([['asker', 'Client Ltd', 'The requested documents arrived']]);
+    expect(w.sender.deliveries[0]!.data).toEqual({ kind: 'document_request_answered', requestId: made.id, profileId: w.c.profileId });
+    const rows = await bell(w);
+    expect(rows).toMatchObject([{ kind: 'reminder', answer: 'ARRIVED', subject: null, profileId: w.c.profileId, profileName: 'Client Ltd', read: false, target: { type: 'client_document_request', profileId: w.c.profileId, requestId: made.id } }]);
+    expect(await dot(w)).toBe(true);
+    expect(JSON.stringify([w.sender.deliveries, rows])).not.toMatch(/Zanzibar|uentin|id_card|SECRET-LINK/);
+    expect((await w.h.app.request(`/v1/me/notifications/${rows[0]!.id}/read`, { method: 'POST', headers: { ...w.a.who.auth, ...NAMES_IT } })).status).toBe(204);
+    expect([(await bell(w))[0]!.read, await dot(w)]).toEqual([true, false]);
+  });
+
+  it('sent back and completed again, or declined after it, is no second push', async () => {
+    const w = await told();
+    const made = await read(await ask(w));
+    w.makhzan.upload(theirs(w), 0);
+    await heard(w);
+    expect((await post(w, `/${made.id}/documents/${made.documents[0].id}/send-back`, { submission: 1, reason: 'Blurred' })).status).toBe(200);
+    later(w, 2 * DAY);
+    w.makhzan.upload(theirs(w), 0);
+    await heard(w);
+    await decline(w);
+    expect(pushed(w)).toHaveLength(1);
+    expect(await bell(w)).toMatchObject([{ answer: 'ARRIVED' }]);
+  });
+
+  it('says that it was declined, never why', async () => {
+    const w = await told();
+    await ask(w);
+    await decline(w);
+    await decline(w);
+    expect(pushed(w)).toEqual([['asker', 'Client Ltd', 'The document request was declined']]);
+    const rows = await bell(w);
+    expect(rows).toMatchObject([{ answer: 'DECLINED' }]);
+    expect(JSON.stringify([w.sender.deliveries, rows])).not.toMatch(/Not mine|OTHER/);
+  });
+
+  it('a cancelled request, and the office’s own reading of an open one, say nothing', async () => {
+    const w = await told();
+    const made = await read(await ask(w));
+    await heard(w);
+    expect((await post(w, `/${made.id}/cancel`)).status).toBe(200);
+    await heard(w);
+    expect([pushed(w), await bell(w)]).toEqual([[], []]);
+  });
+
+  it('nobody hears once the access ended, and a row already there goes with it', async () => {
+    const w = await told();
+    const revoke = async () => expect((await w.h.app.request(`/v1/profiles/${w.c.profileId}/accountants/${w.grantId}`, { method: 'DELETE', headers: w.c.owner.auth })).status).toBeLessThan(300);
+    await ask(w);
+    w.makhzan.upload(theirs(w), 0);
+    await heard(w);
+    await ask(w);
+    expect(await bell(w)).toHaveLength(1);
+    await revoke();
+    expect([await bell(w), await dot(w)]).toEqual([[], false]);
+    await decline(w);
+    expect(pushed(w)).toHaveLength(1);
+    expect(await w.h.store.notifications.recentOf(w.a.who.userId, new Date(0), 10)).toHaveLength(1);
+  });
+
+  it('goes to nobody else of the office, and to nobody when who asked is gone or the office is another one', async () => {
+    const w = await told({ accountantOffice: true });
+    const partner = await person(w.h);
+    await w.h.store.memberships.grant(partner.userId, w.a.officeId, w.h.now());
+    await phone(w, partner, 'partner');
+    const made = await read(await ask(w));
+    w.makhzan.upload(theirs(w), 0);
+    await heard(w);
+    expect(pushed(w).map(([token]) => token)).toEqual(['asker']);
+
+    const row = (await w.h.store.documentRequests.getForClient(w.c.profileId, made.id))!;
+    const sent: string[] = [];
+    const teller = createOfficeTeller({ store: w.h.store, plan: ACCOUNTANT_PLAN_OFF, officeOn: true, eventPush: { send: async (userId) => (sent.push(userId), { status: 'sent' }) }, logger: pino({ level: 'silent' }), now: w.h.now });
+    await teller.tell({ ...row, createdByUserId: null }, 'ARRIVED');
+    await teller.tell({ ...row, createdByUserId: partner.userId }, 'ARRIVED');
+    await teller.tell({ ...row, askingOrganizationId: randomUUID() }, 'ARRIVED');
+    expect(sent).toEqual([]);
+    await teller.tell(row, 'ARRIVED');
+    expect(sent).toEqual([w.a.who.userId]);
+  });
+
+  it('follows the person’s switch and quiet hours: the row is there, no push, then or later', async () => {
+    for (const quiet of [false, true]) {
+      const w = await told();
+      await ask(w);
+      if (quiet) w.h.setNow(new Date('2026-11-06T22:30:00Z'));
+      else await w.h.store.users.setMailCategory(w.a.who.userId, 'accountantNotices', true, w.h.now());
+      w.makhzan.upload(theirs(w), 0);
+      await heard(w);
+      expect([pushed(w), (await bell(w)).length]).toEqual([[], 1]);
+      later(w, DAY / 2);
+      await heard(w);
+      expect(pushed(w)).toEqual([]);
+    }
+  });
+
+  it('an app that has not named the row gets neither it nor its dot; the portal gets both', async () => {
+    const w = await told();
+    await ask(w);
+    await decline(w);
+    expect([(await bell(w, {})).length, await dot(w, {})]).toEqual([1, true]);
+    for (const headers of [{ 'x-app-platform': 'ios' }, { 'x-app-platform': 'ios', 'x-mutaba3a-notices': 'approvals,requests,hours' }] as Record<string, string>[]) {
+      expect([await bell(w, headers), await dot(w, headers)]).toEqual([[], false]);
+    }
+  });
+
+  it('a push that fails to go out does not stop the reading', async () => {
+    const w = await told();
+    const made = await read(await ask(w));
+    w.h.store.accountantGrants.findActive = async () => Promise.reject(new Error('down'));
+    w.makhzan.upload(theirs(w), 0);
+    await heard(w);
+    expect((await w.h.store.documentRequests.getForClient(w.c.profileId, made.id))!.status).toBe('COMPLETED');
+    expect(w.lines.join('')).toContain('document_request_office_not_told');
+  });
+
+  it('words it in the three languages, and without a name', () => {
+    const line = (locale: 'ar' | 'en' | 'he', declined: number) => renderPush('document_request_answered', { declined }, locale, { client: 'Client Ltd' });
+    expect([line('ar', 0), line('he', 0), line('ar', 1), line('he', 1)]).toEqual([
+      { title: 'Client Ltd', body: 'وصلت المستندات المطلوبة' },
+      { title: 'Client Ltd', body: 'המסמכים שביקשתם התקבלו' },
+      { title: 'Client Ltd', body: 'رُفض طلب المستندات' },
+      { title: 'Client Ltd', body: 'בקשת המסמכים נדחתה' },
+    ]);
+    expect(renderPush('document_request_answered', {}, 'en').title).toBe('MTB3A');
   });
 });

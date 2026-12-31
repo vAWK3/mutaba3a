@@ -1,4 +1,5 @@
 import type { components, paths } from './schema';
+import { setServerCurrencies } from '../format/currencies';
 import { recordRequestId } from '../support/requestIds';
 import type { ServerErrorCode } from './serverErrorCodes';
 import type { Language } from '../../lib/i18n/types';
@@ -1018,7 +1019,12 @@ export const api = {
   addRequestedToPapers: (profileId: string, requestId: string, documentId: string, body: Schemas['AddToPapersRequest'], idempotencyKey: string) =>
     request<Schemas['AddedToPapers']>('POST', `${requestedDocument(profileId, requestId, documentId)}/add-to-papers`, { body, idempotencyKey }),
   addAllRequestedToPapers: (profileId: string, requestId: string, idempotencyKey: string) => request<AddedAllToPapers>('POST', `${requestsOf(profileId, requestId)}/add-to-papers`, { idempotencyKey }),
-  me: (options: { signal?: AbortSignal } = {}) => request<Get<'/v1/me'>>('GET', '/v1/me', { signal: options.signal }),
+  me: async (options: { signal?: AbortSignal } = {}) => {
+    const me = await request<Get<'/v1/me'>>('GET', '/v1/me', { signal: options.signal });
+    // MUT-2421: the pickers offer what this server accepts.
+    setServerCurrencies(me?.currencies);
+    return me;
+  },
   /** MUT-2124 (ADR-638): the person's preferences on /v1/me: the profile logging starts in, and (MUT-2125) hiding Personal. A key left out is unchanged. */
   updateProfilePreferences: (body: Schemas['UpdateProfilePreferencesRequest']) => request<Schemas['ProfilePreferences']>('PATCH', '/v1/me', { body }),
   signIn: (body: Schemas['SignInRequest']) => request<OkJson<'/v1/sessions', 'post'>>('POST', SIGN_IN_PATH, { body }),
@@ -1934,6 +1940,9 @@ export const api = {
     request<IncomeInvoice>('PATCH', `/v1/income-invoices/${encodeURIComponent(id)}`, { profileId, body, ifMatchVersion: String(version) }),
   approveIncomeInvoices: (profileId: string, body: ApproveIncomeInvoicesRequest, idempotencyKey: string) =>
     request<ApproveIncomeInvoicesResponse>('POST', '/v1/income-invoices/approve', { profileId, body, idempotencyKey }),
+  /** MUT-2793: a daily total back to To review, all of it or nothing. */
+  undoDailyTotal: (profileId: string, receivableId: string, idempotencyKey: string) =>
+    request<Schemas['UndoDailyTotalResponse']>('POST', `/v1/income-invoices/daily-totals/${encodeURIComponent(receivableId)}/undo`, { profileId, idempotencyKey }),
   discardIncomeInvoice: (profileId: string, id: string, idempotencyKey: string) =>
     request<IncomeInvoice>('POST', `/v1/income-invoices/${encodeURIComponent(id)}/discard`, { profileId, idempotencyKey }),
   moveIncomeInvoiceToReceipts: (profileId: string, id: string, idempotencyKey: string) =>

@@ -304,7 +304,7 @@ const taxAuthority = config.TAX_AUTHORITY_ENV
   : null;
 
 const fxRates = new CachedFxRates({
-  source: new FrankfurterSource({ url: config.FX_RATES_URL, timeoutMs: config.FX_RATES_TIMEOUT_MS }),
+  source: new FrankfurterSource({ url: config.FX_RATES_URL, timeoutMs: config.FX_RATES_TIMEOUT_MS, logger }),
   ttlMs: config.FX_RATES_TTL_MINUTES * 60_000,
   logger,
 });

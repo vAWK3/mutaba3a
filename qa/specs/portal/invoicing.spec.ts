@@ -1860,8 +1860,8 @@ test('Business details complete: step 1 shows the identity as done rows, asks on
     await page.getByLabel('Country').selectOption('IL');
     await page.getByLabel('Phone').fill('0501234567');
     await page.getByRole('button', { name: 'Next' }).click();
-    const put = api.last('PUT', /^\/v1\/issuer$/);
-    expect(put?.body).toEqual({ country: 'IL', phone: '0501234567', email: null, website: null });
+    // MUT-2791: the contacts are saved on the business first, then the invoicing details.
+    await expect.poll(() => api.last('PUT', /^\/v1\/issuer$/)?.body).toEqual({ country: 'IL', phone: '0501234567', email: null, website: null });
     await expect(page.getByTestId('letterhead')).toContainText('Safa Garage Ltd');
     await expect(page.getByTestId('letterhead')).toContainText('Main St 1');
   });

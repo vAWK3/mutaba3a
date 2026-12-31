@@ -18,12 +18,17 @@ export interface ExpensesFilters {
   to?: string | undefined;
   projectId?: string | undefined;
   customerId?: string | undefined;
+  /** MUT-2595: only the bills past their due date. */
+  late?: true | undefined;
 }
 
 export function expensesFiltersOf(search: ExpensesViewSearch): ExpensesFilters {
   // A record's drawer link is not a choice of state: the list under it is All.
   const { q, vendorId, categoryId, currency, from, to, projectId, customerId } = search;
-  return { state: legacyDocumentState(search.view, search.state), q, vendorId, categoryId, currency, from, to, projectId, customerId };
+  const state = legacyDocumentState(search.view, search.state);
+  // MUT-2595: late is a bill still to pay (an old Bills link said `?status=overdue`); Paid has none, nor has a project or a customer.
+  const late = (search.late || search.status === 'overdue') && state !== 'paid' && !projectId && !customerId ? (true as const) : undefined;
+  return { state, q, vendorId, categoryId, currency, from, to, projectId, customerId, late };
 }
 
 /** The page's own address for a set of filters, whatever link brought the person in. */
@@ -33,15 +38,22 @@ export function expensesSearchOf({ state, ...filters }: ExpensesFilters): Expens
 
 export const expensesNarrowed = ({ state: _state, ...rest }: ExpensesFilters): boolean => Object.values(rest).some((v) => v !== undefined); // eslint-disable-line @typescript-eslint/no-unused-vars
 
-/** A bill has no project and no customer, so a list narrowed to one is its expenses; Paid has no open bills. */
-export function expensesReads({ state, projectId, customerId }: ExpensesFilters): { bills: boolean; expenses: boolean } {
+/** A bill has no project and no customer, so a list narrowed to one is its expenses; Paid has no open bills. Late is bills only. */
+export function expensesReads({ state, projectId, customerId, late }: ExpensesFilters): { bills: boolean; expenses: boolean } {
   const ofProject = projectId !== undefined || customerId !== undefined;
-  return { bills: state !== 'paid' && !ofProject, expenses: state !== 'to-pay' };
+  return { bills: state !== 'paid' && !ofProject, expenses: state !== 'to-pay' && !late };
 }
 
 interface Words {
   toPay: string;
   spent: string;
+}
+
+/** MUT-2595: under Late the totals are what is past due, one line per currency that has some. */
+export function lateTotals(payables: readonly { currency: Currency; overdue: string }[], currency: Currency | undefined, word: string): MoneyTotalsLine[] {
+  return payables
+    .filter((p) => (!currency || p.currency === currency) && /[1-9]/.test(p.overdue))
+    .map((p) => ({ currency: p.currency, parts: [{ key: 'to-pay', amount: p.overdue, word }] }));
 }
 
 /** One line per currency: to pay (open bills), then spent this month. A part with no read behind it is left out. */

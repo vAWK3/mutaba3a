@@ -11,7 +11,7 @@ import { assertScanRoomFor, scanLimitError } from '../expenses/receipts-compose.
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { approveDaily, approveItem, refusedResult, type ApprovalContext, type ApproveItemResult } from '../income-invoices/approve.js';
-import { INCOME_INVOICE_DISCARDED, INCOME_INVOICE_EDITED, INCOME_INVOICE_MOVED, INCOME_INVOICE_UPLOADED } from '../income-invoices/audit.js';
+import { INCOME_INVOICE_DISCARDED, INCOME_INVOICE_EDITED, INCOME_INVOICE_MOVED, INCOME_INVOICE_UNDONE, INCOME_INVOICE_UPLOADED } from '../income-invoices/audit.js';
 import { copyOf, dailyGroupOf, dailyGroupTotals, draftOf, editedFieldsOf, effectiveFieldsOf, issuerOf, mergedEdits, rateUnusualOf, type EditedFields } from '../income-invoices/fields.js';
 import { invoiceInboxDenied, invoiceInboxGrantOnly, invoiceInboxProfileOf } from '../income-invoices/gate.js';
 import { matchedCustomersOf, type MatchedCustomer } from '../income-invoices/matched-customer.js';
@@ -32,7 +32,9 @@ import {
   ErrorEnvelopeSchema,
   IfMatchHeaderSchema,
   IncomeInvoiceCountsSchema,
+  DailyTotalParamSchema,
   IncomeInvoiceIdParamSchema,
+  UndoDailyTotalResponseSchema,
   IncomeInvoicePageSchema,
   IncomeInvoiceReadJobRequestSchema,
   IncomeInvoiceReadJobResultSchema,
@@ -651,6 +653,39 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
       for (const item of items) results.push(...(await busyRetried([item.id], async () => [await approveItem(ctx, item)])));
       for (const group of dailyTotals) results.push(...(await busyRetried([...new Set(group.ids)], () => approveDaily(ctx, group))));
       return c.json({ results: results as z.infer<typeof ApproveIncomeInvoicesResponseSchema>['results'], approved: results.filter((r) => r.status === 'approved').length }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/income-invoices/daily-totals/{receivableId}/undo',
+      tags: TAG,
+      summary: 'Take a daily total back to To review (MUT-2793)',
+      description:
+        'All or nothing: the payment is reversed as an undone capture, the Owed is deleted, the files leave both entries and every receipt of the total is To review again. '
+        + 'A repeat answers the same and writes nothing. 409 CONFLICT ENTRY_CHANGED once the Owed or its payment was changed, credited, written off or matched to a statement; INVOICED once a document or an invoice stands for it; 409 PERIOD_CLOSED in a closed month. 404 for an entry that is no daily total.',
+      security: PERSON,
+      middleware: [requireScope('payments:write'), idempotent(store, 'income-invoices.undo-daily')] as const,
+      request: { params: DailyTotalParamSchema, headers: IdempotencyHeaderSchema },
+      responses: { 200: json('Its receipts, To review again', UndoDailyTotalResponseSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const organization = gate(c, true);
+      const { user } = sessionAuth(c);
+      const { receivableId } = c.req.valid('param');
+      const base = { organizationId: organization.id, actorType: 'USER' as const, actorId: user.id, requestId: c.get('requestId') };
+      const result = await store.incomeInvoiceApprovals.undoDaily({
+        organizationId: organization.id,
+        receivableId,
+        at: c.get('now')(),
+        audit: ({ invoiceIds, paymentId }) => invoiceIds.map((id) => ({ ...base, action: INCOME_INVOICE_UNDONE, entityType: 'income_invoice', entityId: id, metadata: { receivableId, paymentId } })),
+      });
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such daily total');
+      if (result.kind === 'refused') throw new ApiError('CONFLICT', result.reason === 'INVOICED' ? 'This total has an invoice now' : 'This total was changed since', { reason: result.reason });
+      const invoices = [];
+      for (const record of result.records) invoices.push(await serializedOne(organization.id, record));
+      return c.json({ invoices }, 200);
     },
   );
 

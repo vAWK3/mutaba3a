@@ -107,6 +107,26 @@ describe('an expense and its receipt', () => {
     expect(within(p.getByRole('group', { name: 'Date' })).getByRole('radio', { name: /^Receipt/ })).toBeChecked();
   });
 
+  it('a new check with the same records keeps the choices; a record that changed starts over', async () => {
+    let finding = billOf();
+    const { user, api } = portal(finding, { routes: { 'GET /v1/books-check/latest': () => ok({ access: 'full', window: 'M3', nextPlan: null, run, running: false, findings: [finding], dismissed: [], subjects } as unknown as BooksCheckLatest) } });
+    const again = async (next: BooksCheckFinding) => {
+      finding = next;
+      const seen = api.count('GET /v1/books-check/latest');
+      await user.click(screen.getByRole('button', { name: 'Check again' }));
+      await waitFor(() => expect(api.count('GET /v1/books-check/latest')).toBeGreaterThan(seen));
+      await waitFor(() => expect(document.querySelector(`[data-finding-id="${next.id}"]`)).not.toBeNull());
+    };
+    const receiptDate = () => within(screen.getByRole('group', { name: 'Date' })).getByRole('radio', { name: /^Receipt/ });
+    await pane();
+    await user.click(receiptDate());
+    await again({ ...billOf(), id: uuid(401) });
+    expect(receiptDate()).toBeChecked();
+    const [mine, theirs] = billOf().compare!.sides;
+    await again({ ...billOf({ sides: [{ ...mine!, supplier: 'Olive House' }, theirs!] }), id: uuid(402) });
+    expect(receiptDate()).not.toBeChecked();
+  });
+
   it('an amount matched to a statement is locked; the date stays open', async () => {
     portal(billOf({ locks: { ...open, amount: 'MATCHED_TO_STATEMENT' } }));
     const p = await pane();

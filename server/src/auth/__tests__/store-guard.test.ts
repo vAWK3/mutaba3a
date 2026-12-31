@@ -257,6 +257,8 @@ describe('STORE_ACCESS', () => {
       'documentRequests.getForClient',
       'documentRequests.listFor',
       'documentRequests.listForClient',
+      'documentRequests.markDeclineSeen',
+      'documentRequests.markFileOpened',
       'documentRequests.pruneEvents',
       'documentRequests.remindInApp',
       'documentRequests.settleEvent',
@@ -264,6 +266,7 @@ describe('STORE_ACCESS', () => {
       'documentRequests.start',
       'documentRequests.storeFile',
       'documentRequests.takeEvent',
+      'documentRequests.waitingForOffice',
       // MUT-359: the mail send log and suppression list, reached only by the mailer and the Resend webhook (unguarded store).
       'email.claimDelivery',
       'email.countDeliveries',

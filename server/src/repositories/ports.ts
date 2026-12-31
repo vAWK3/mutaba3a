@@ -11899,7 +11899,8 @@ export interface FxDailyRateRecord {
   rate: string;
   /** The day the ECB published it: the last business day on or before `date`. */
   publishedOn: string;
-  source: 'ECB';
+  /** BLEND (MUT-2421): EGP, LBP and KWD, stored per 1 USD; `publishedOn` is the newest source day. */
+  source: 'ECB' | 'BLEND';
   fetchedAt: Date;
 }
 
@@ -13643,6 +13644,21 @@ export type ApproveIncomeInvoicesResult =
   /** `entry`: for DOCUMENT_NUMBER_EXISTS, the entry the number is on. */
   | { kind: 'refused'; reason: InboxApprovalRefusal; details?: JsonObject; entry?: { kind: ExternalEntryKind; id: string } };
 
+/** MUT-2793: one daily total's Undo. `audit` gets the items going back To review and the payment reversed. */
+export interface UndoDailyTotalInput {
+  organizationId: string;
+  receivableId: string;
+  at: Date;
+  audit: (undone: { invoiceIds: string[]; paymentId: string }) => AuditEventInput[];
+}
+
+export type UndoDailyTotalResult =
+  /** `already_undone`: a repeat; nothing is written. `records`: the items of the total, as they are now. */
+  | { kind: 'undone' | 'already_undone'; records: IncomeInvoiceRecord[] }
+  | { kind: 'not_found' }
+  /** ENTRY_CHANGED: the entry, or its payment, was touched since. INVOICED: a document or an invoice stands for it now. */
+  | { kind: 'refused'; reason: 'ENTRY_CHANGED' | 'INVOICED' };
+
 /**
  * MUT-507 slice 5: approval, one transaction per item (or per daily total). It starts with the conditional
  * TO_REVIEW → APPROVED claim of every item it takes, re-checks the chosen entry under its row lock (live, POSTED or not
@@ -13651,6 +13667,11 @@ export type ApproveIncomeInvoicesResult =
  */
 export interface IncomeInvoiceApprovalRepository {
   approve(input: ApproveIncomeInvoicesInput): Promise<ApproveIncomeInvoicesResult>;
+  /**
+   * MUT-2793: takes a whole daily total back, in one transaction: its payment reversed as an undone capture, its Owed
+   * deleted, its links and file rows removed, its items To review again. All or nothing. Throws `PeriodClosed`.
+   */
+  undoDaily(input: UndoDailyTotalInput): Promise<UndoDailyTotalResult>;
   /** The profile's walk-in client, or null before its first daily total. */
   walkInCustomerOf(organizationId: string): Promise<string | null>;
 }
@@ -13896,7 +13917,7 @@ export interface CustomerReminderLogRecord {
 // ---- MUT-2083 (epic MUT-2041, ADR-631): the bell's own rows --------------------------------------------------------
 
 /** The server pushes the bell lists as reminders (ADR-531); an accountant's request is its own source. */
-export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided', 'member_joined', 'period_taken', 'invoices_arrived', 'payroll_hours_filed'] as const;
+export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided', 'member_joined', 'period_taken', 'invoices_arrived', 'payroll_hours_filed', 'document_request_answered'] as const;
 export type NotificationReminderKind = (typeof NOTIFICATION_REMINDER_KINDS)[number];
 
 export interface NotificationEventRecord {
@@ -14121,7 +14142,7 @@ export type SavingsGoalStatus = 'ACTIVE' | 'PAUSED' | 'CLOSED';
 export interface SavingsGoalRate {
   /** Eight decimals. */
   rate: string;
-  rateSource: 'ECB';
+  rateSource: 'ECB' | 'BLEND';
   rateDate: IsoDate;
 }
 

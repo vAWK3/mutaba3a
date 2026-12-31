@@ -11,7 +11,17 @@ export const CURRENCY_NAME_KEYS: Record<Currency, string> = {
   ILS: 'landing.currency.ILS',
   EUR: 'landing.currency.EUR',
   JOD: 'landing.currency.JOD',
+  GBP: 'landing.currency.GBP',
+  EGP: 'landing.currency.EGP',
+  LBP: 'landing.currency.LBP',
+  KWD: 'landing.currency.KWD',
 };
+
+/** MUT-2421: named by the currency answer only while the server takes them (`newCurrencies` on GET /v1/self-service). */
+const NEW_CURRENCIES: readonly Currency[] = ['GBP', 'EGP', 'LBP', 'KWD'];
+
+export const faqCurrencyKeys = (newCurrencies: boolean): string[] =>
+  (Object.keys(CURRENCY_NAME_KEYS) as Currency[]).filter((code) => newCurrencies || !NEW_CURRENCIES.includes(code)).map((code) => CURRENCY_NAME_KEYS[code]);
 
 /**
  * One FAQ question: `landing.faq.<id>.q` and its answer `.a`. An entry with `open` answers `.aOpen` while signup is

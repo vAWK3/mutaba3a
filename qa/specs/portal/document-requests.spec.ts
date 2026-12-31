@@ -1,5 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { ClientBooksApi, RANA, STUDIO } from '../../support/clientBooksApi';
+import { waitingBody, waitingItem } from '../../support/waitingStub';
 import { arrived, DocumentRequestsStub, MAKHZAN_CODE, MAKHZAN_LINK, MAKHZAN_PLAN, type StubRequest } from '../../support/documentRequestsStub';
 
 /** MUT-1850: the accountant's side of document requests, with a stand-in for Makhzan behind the in-memory API. */
@@ -143,6 +144,26 @@ test('Used up: the day, and no way to buy for somebody who is not the owner', { 
   await step('Close it and open an earlier request', async () => {
     await page.keyboard.press('Escape');
     await page.getByTestId('request-row').click();
+    await expect(drawer(page).getByTestId('requested-document')).toHaveCount(4);
+  });
+});
+
+/** MUT-2694. */
+test('Waiting for you names the client whose documents arrived and opens the request', { tag: '@portal.document-requests.waiting' }, async ({ page, step }) => {
+  const request = arrived();
+  const requests = new DocumentRequestsStub(STUDIO, [request]);
+  const row = waitingItem('document_request', request.id, { action: 'CHECK', opens: { kind: 'DOCUMENT_REQUEST', id: request.id, params: { reason: 'TO_REVIEW' } }, client: { profileId: STUDIO, name: 'Studio' }, count: 4, at: '2026-12-24T10:00:00.000Z' });
+  const waiting = { status: 200, contentType: 'application/json', body: JSON.stringify(waitingBody([{ source: 'document_request', filter: 'DOCUMENTS', items: [row] }])) };
+  const api = new ClientBooksApi({ features: ['portal_nav'], clients: [{ ...RANA, canWrite: true }], extend: (method, path, url, body) => (method === 'GET' && path === '/v1/clients/waiting' ? waiting : requests.handle(method, path, url, body)) });
+  const link = page.getByRole('link', { name: /Studio/ }).filter({ hasText: 'Received: 4' });
+  await step('Open Waiting for you: the client and how many arrived', async () => {
+    await api.open(page, '/client-books/waiting');
+    await expect(link).toBeVisible();
+    await expect(link).not.toContainText('Lease');
+  });
+  await step('Press the row: the request opens on the client’s page', async () => {
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`/client-books/${STUDIO}\\?view=documents&docRequest=${request.id}`));
     await expect(drawer(page).getByTestId('requested-document')).toHaveCount(4);
   });
 });

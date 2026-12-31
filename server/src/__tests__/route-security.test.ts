@@ -165,6 +165,7 @@ const INCOME_INVOICE_OPERATIONS = [
   'POST /v1/income-invoices/{invoiceId}/discard',
   // Slice 5: approve, and a supplier's bill to receipts.
   'POST /v1/income-invoices/approve',
+  'POST /v1/income-invoices/daily-totals/{receivableId}/undo',
   'POST /v1/income-invoices/{invoiceId}/move-to-receipts',
   // MUT-1297 (ADR-458): the copies address, beside the inbox under the same rule.
   'GET /v1/invoice-copies',

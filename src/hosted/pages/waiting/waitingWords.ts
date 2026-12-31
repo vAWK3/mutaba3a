@@ -48,6 +48,9 @@ export const SOURCE_TITLE: Record<WaitingSource, string> = {
   client_invite: 'hosted.waiting.source.client_invite',
 };
 
+/** MUT-2694: why an office's request waits, in the words its own page has. */
+const REQUEST_REASON: Record<string, string> = { DECLINED: 'state.declined', NOT_DELIVERED: 'state.notDelivered', TO_REVIEW: 'doc.received' };
+
 const DUE_SOURCES: ReadonlySet<WaitingSource> = new Set(['document_request', 'bill', 'cheque_out', 'cheque_in', 'vat_period', 'vat_ready', 'vat_missing', 'period_request', 'to_issue']);
 
 export function titleOf(source: WaitingSource, item: WaitingItem, t: T, language: Language): string {
@@ -59,6 +62,8 @@ export function titleOf(source: WaitingSource, item: WaitingItem, t: T, language
     case 'accountant_request':
       return t('hosted.invites.request.title', { name: party ?? '' }).trim();
     case 'document_request':
+      // MUT-2694: on the desk it is the office's own request, named by its client
+      if (item.client) break;
       return t(item.opens.params?.kind === 'SIGN' ? 'hosted.waiting.toSign' : 'hosted.waiting.documentsFor', { office: party ?? '' }).trim();
     case 'budget':
       return `${t('hosted.budget.title')} ${item.opens.params?.year ?? ''}`.trim();
@@ -86,6 +91,10 @@ export function factsOf(source: WaitingSource, item: WaitingItem, t: T, language
   if (source === 'payroll_hours') {
     const count = item.count ?? 1;
     return [t(`hosted.waiting.hoursLine.${pluralKey(language, count)}`, { month: formatMonth(item.opens.id, language), count })];
+  }
+  if (source === 'document_request' && item.client) {
+    const reason = REQUEST_REASON[item.opens.params?.reason ?? ''];
+    if (reason) facts.push(`${t(`hosted.docRequests.${reason}`)}${item.count ? `: ${item.count}` : ''}`);
   }
   if (source === 'form_101') facts.push(item.opens.params?.taxYear ?? null);
   if (item.client && item.period) facts.push(vatPeriodWords(item.period, language));
