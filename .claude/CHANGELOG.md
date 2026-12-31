@@ -1,3 +1,9 @@
+## 2026-12-31 - Waiting for you: sections beside the open one, and rows marked together (MUT-2767, ADR-812)
+- Why: headings were hard to tell apart, a Latin name in Arabic started on the wrong side, and a year of old papers could only be cleared one by one.
+- Changed (portal): the list of sections beside the open one, on a profile and on the accountant's desk; Without receipt and Not for invoice on each row; Select all, one Undo, the older group closed at the end. To review confirms and Expenses to approve approves from the same heading. Home's links open their section.
+- Changed (server): `GET /v1/waiting/{source}`, `POST /v1/expenses/needs-receipt/waive`; `notForInvoiceAllowed` in the country pack; the total counts one thing once; the period's missing number leaves out expenses marked Without receipt. No migration.
+- Files: src/hosted/pages/waiting/, pages/review/ReviewPage.tsx, pages/views/ApprovalQueue.tsx, components/Toast.tsx (`focusAction`); server/src/{waiting,reminders/missing.ts,routes/waiting.ts,routes/needs-receipt.ts,routes/documents-due.ts,jurisdictions}; qa/{features,specs}/portal/waiting.
+
 ## 2026-12-31 - QA stacks start with the Barmajiyat door off; webmail-starter follows the no-trial sign-up (MUT-2630, MUT-2620, ADR-810)
 - Why: production.tfvars has `barmajiyat_required` on, so the local QA APIs, which have no identity project, did not start; `signup.webmail-starter` still expected the trial that MUT-2630 removed.
 - Changed (QA only): `BARMAJIYAT_REQUIRED` is off in `selfservice-live.mjs` and `billing-live.mjs` unless `QA_BARMAJIYAT_REQUIRED=true` (with `IDENTITY_PROJECT_ID`); the door stays covered by `portal/barmajiyat-door.spec.ts` and the server tests. webmail-starter expects Starter, free, with no trial, price or card, and Billing opening from Plan.
