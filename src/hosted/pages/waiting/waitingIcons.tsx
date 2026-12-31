@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import {
   AccountantIcon, AttachIcon, BooksCheckIcon, CalendarIcon, CardIcon, ChequeIcon, ClientIcon, EditIcon, EmailInIcon, EmployeesIcon, ExpenseIcon, FileIcon, LockIcon, MessagesIcon, NeedsReviewIcon,
-  OfficeWroteIcon, ReceiptIcon, ScanIcon, SuccessIcon, SwapHorizontalIcon, UndoIcon, UploadIcon, VatPeriodIcon,
+  OfficeWroteIcon, ReceiptIcon, ScanIcon, StatementIcon, SuccessIcon, SwapHorizontalIcon, UndoIcon, UploadIcon, VatPeriodIcon,
 } from '../../../components/icons/generated';
 import type { IconProps } from '../../../components/icons/generated/types';
 import { BudgetGlyph, IssueDocumentGlyph, MissingGlyph, QuoteGlyph } from '../../components/DirectionalIcons';
@@ -30,6 +30,7 @@ export const SOURCE_ICON: Record<WaitingSource, ComponentType<IconProps>> = {
   budget: BudgetGlyph,
   review: NeedsReviewIcon,
   invoice_copy: EmailInIcon,
+  statements: StatementIcon,
   sent_back: UndoIcon,
   form_101: FileIcon,
   to_issue: IssueDocumentGlyph,

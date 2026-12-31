@@ -17,6 +17,8 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 export const SOURCE_TITLE: Record<WaitingSource, string> = {
   review: 'hosted.review.title',
   invoice_copy: 'hosted.invoices.tabs.invoices',
+  // MUT-2817: only with `books=1`, which the portal does not send yet.
+  statements: 'hosted.statements.title',
   sent_back: 'hosted.waiting.source.sent_back',
   cheque_intake: 'hosted.waiting.source.cheque_intake',
   form_101: 'hosted.employees.form101.partTab',
