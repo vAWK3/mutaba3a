@@ -882,6 +882,9 @@ model User {
   supportMessageFiles          SupportMessageFile[]      @relation("SupportMessageFileUploader")
   supportThreadReads           SupportThreadRead[]
 
+  /// MUT-2768 (ADR-825): their names for vendors.
+  personVendorAliases PersonVendorAlias[]
+
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
   @@index([provisionedByUserId, provisionedAt])
   /// MUT-1230: the learning job picks the stalest profiles first.
@@ -5918,6 +5921,21 @@ model BankStatementChoice {
 
   @@id([readId, rowKey])
   @@map("bank_statement_choices")
+}
+
+/// MUT-2768 (ADR-825): a name one person gave the vendor behind a bank's text. Theirs alone: no organization, never a
+/// co-owner's. Removed with the account.
+model PersonVendorAlias {
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The key the bank's text reads as (vendors/bank-text.ts).
+  aliasKey   String   @db.VarChar(200)
+  vendorKey  String   @db.VarChar(200)
+  vendorName String   @db.VarChar(200)
+  updatedAt  DateTime
+
+  @@id([userId, aliasKey])
+  @@map("person_vendor_aliases")
 }
 
 /// MUT-792 (epic MUT-790; written by MUT-1135's Confirm): a row this profile already took from a statement, by the

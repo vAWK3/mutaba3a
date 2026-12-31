@@ -420,6 +420,8 @@ import type {
   ReceiptThumbnailStatus,
   ReceiptSuggestion,
   ExpenseRecord,
+  VendorAliasRecord,
+  VendorAliasRepository,
   VendorFiling,
   ExpenseRepository,
   NeedsReceiptFilter,
@@ -6766,6 +6768,32 @@ export class PrismaLedgerStore implements LedgerStore {
       for (const r of rows) for (const n of r.vendorRef?.names ?? []) pairs.set(`${r.organizationId}:${n.nameKey}`, { profileId: r.organizationId, vendorKey: n.nameKey });
       return [...pairs.values()];
     },
+    vendorChargesBy: async ({ userId, profileIds, since, limit }) => {
+      if (profileIds.length === 0) return [];
+      const rows = await this.prisma.expense.findMany({
+        where: { organizationId: { in: [...profileIds] }, createdByUserId: userId, deletedAt: null, occurredOn: { gte: since } },
+        orderBy: [{ occurredOn: 'desc' }, { id: 'asc' }],
+        take: limit,
+        select: { organizationId: true, vendor: true, occurredOn: true, amountMinor: true, currency: true, categoryId: true, vendorRef: { select: { canonicalName: true } }, paymentAccount: { select: { kind: true, tail: true } } },
+      });
+      return rows.map((r) => ({
+        profileId: r.organizationId, vendor: r.vendor, canonicalName: r.vendorRef?.canonicalName ?? null, occurredOn: r.occurredOn as IsoDate, amountMinor: r.amountMinor,
+        currency: r.currency, categoryId: r.categoryId, cardTail: r.paymentAccount?.kind === 'CARD' ? r.paymentAccount.tail : null,
+      }));
+    },
+  };
+
+  // MUT-2768: raw SQL, keyed by the person.
+  readonly vendorAliases: VendorAliasRepository = {
+    listOf: async (userId) =>
+      this.prisma.$queryRaw<VendorAliasRecord[]>`SELECT "aliasKey", "vendorKey", "vendorName" FROM "person_vendor_aliases" WHERE "userId" = ${userId}::uuid ORDER BY "aliasKey"`,
+    learn: async (userId, { aliasKey, vendorKey, vendorName }, at) => {
+      await this.prisma.$transaction([
+        this.prisma.$executeRaw`UPDATE "person_vendor_aliases" SET "vendorKey" = ${vendorKey}, "vendorName" = ${vendorName}, "updatedAt" = ${at} WHERE "userId" = ${userId}::uuid AND "vendorKey" = ${aliasKey}`,
+        this.prisma.$executeRaw`INSERT INTO "person_vendor_aliases" ("userId", "aliasKey", "vendorKey", "vendorName", "updatedAt") VALUES (${userId}::uuid, ${aliasKey}, ${vendorKey}, ${vendorName}, ${at})
+          ON CONFLICT ("userId", "aliasKey") DO UPDATE SET "vendorKey" = EXCLUDED."vendorKey", "vendorName" = EXCLUDED."vendorName", "updatedAt" = EXCLUDED."updatedAt"`,
+      ]);
+    },
   };
 
   // ---- MUT-308 (ADR-360): vendor bills, bill payments and allocations -------------------------------------------
@@ -8077,7 +8105,7 @@ export class PrismaLedgerStore implements LedgerStore {
       if (organizationIds.length === 0 || expenseIds.length === 0) return [];
       const rows = await this.prisma.expenseReceipt.findMany({
         where: { organizationId: { in: [...organizationIds] }, expenseId: { in: [...expenseIds] }, status: 'READY', deletedAt: null, expense: { is: { deletedAt: null } } },
-        select: { organizationId: true, expenseId: true, documentKind: true, suggested: true },
+        select: { organizationId: true, expenseId: true, documentKind: true, suggested: true, readIdentifiers: true },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       });
       return rows.map(toExpensePaperRead);
@@ -8088,7 +8116,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const patterns = keys.map((k) => k.replace(/\D/g, '')).filter(Boolean).map((digits) => `%${digits}`);
       if (organizationIds.length === 0 || patterns.length === 0) return [];
       const rows = await this.prisma.$queryRaw<PaperRow[]>`
-        SELECT r."organizationId", r."expenseId", r."documentKind", r."suggested"
+        SELECT r."organizationId", r."expenseId", r."documentKind", r."suggested", r."readIdentifiers"
         FROM "expense_receipts" r JOIN "expenses" e ON e."id" = r."expenseId" AND e."deletedAt" IS NULL
         WHERE r."organizationId" = ANY(${[...organizationIds]}::uuid[]) AND r."status" = 'READY' AND r."deletedAt" IS NULL
           AND EXISTS (
@@ -10470,10 +10498,10 @@ export function toExpenseReceipt(row: Prisma.ExpenseReceiptGetPayload<object>): 
   };
 }
 
-type PaperRow = { organizationId: string; expenseId: string | null; documentKind: string | null; suggested: unknown };
+type PaperRow = { organizationId: string; expenseId: string | null; documentKind: string | null; suggested: unknown; readIdentifiers: unknown };
 
 function toExpensePaperRead(row: PaperRow): ExpensePaperRead {
-  return { organizationId: row.organizationId, expenseId: row.expenseId!, documentKind: row.documentKind as ReceiptDocumentKind | null, suggested: (row.suggested ?? null) as ReceiptSuggestion | null };
+  return { organizationId: row.organizationId, expenseId: row.expenseId!, documentKind: row.documentKind as ReceiptDocumentKind | null, suggested: (row.suggested ?? null) as ReceiptSuggestion | null, buyer: (row.readIdentifiers as ReadIdentifiers | null)?.buyer ?? [] };
 }
 
 function toExpenseReceiptOrNull(row: Prisma.ExpenseReceiptGetPayload<object> | null): ExpenseReceiptRecord | null {

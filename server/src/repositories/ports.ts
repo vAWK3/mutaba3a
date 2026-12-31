@@ -4658,6 +4658,8 @@ export interface LedgerStore {
   /** MUT-1800 (ADR-529): supplier credits and their applications to bills and expenses. */
   supplierCredits: SupplierCreditRepository;
   /** MUT-791: bank and card statements read into transactions; the person's own (sessionOnly), the read job unguarded. */
+  /** MUT-2768: a person's own names for vendors. */
+  readonly vendorAliases: VendorAliasRepository;
   bankStatementReads: BankStatementReadRepository;
   /** MUT-2009: uploads of customers or suppliers from a CSV or Excel file (contact-import/). */
   contactImports: ContactImportRepository;
@@ -7396,6 +7398,35 @@ export interface VendorFiling {
   vendorKey: string;
 }
 
+/** MUT-2768: one expense this person added, as the profile rules read it. */
+export interface VendorChargeRecord {
+  profileId: string;
+  /** The expense's vendor text. */
+  vendor: string | null;
+  /** The linked vendor's name. */
+  canonicalName: string | null;
+  occurredOn: IsoDate;
+  amountMinor: bigint;
+  currency: string;
+  categoryId: string | null;
+  /** The last four digits of the card that paid it. */
+  cardTail: string | null;
+}
+
+/** MUT-2768: what one person calls the vendor a bank's text names. */
+export interface VendorAliasRecord {
+  aliasKey: string;
+  vendorKey: string;
+  vendorName: string;
+}
+
+export interface VendorAliasRepository {
+  /** This person's alone. */
+  listOf(userId: string): Promise<VendorAliasRecord[]>;
+  /** Replaces what the same key held, and moves the keys that pointed at it to the new vendor. */
+  learn(userId: string, alias: VendorAliasRecord, at: Date): Promise<void>;
+}
+
 export type WaiveReceiptsResult = { kind: 'done'; ids: string[] } | { kind: 'not_found'; id: string } | { kind: 'not_listed'; id: string };
 
 export interface ExpenseRepository {
@@ -7438,6 +7469,8 @@ export interface ExpenseRepository {
    * Only that person's own filings: another co-owner's expenses never count. No rows, no amounts.
    */
   vendorFilingsBy(params: { userId: string; profileIds: readonly string[]; vendorKeys: readonly string[]; since: IsoDate }): Promise<VendorFiling[]>;
+  /** MUT-2768: the expenses this person added in `profileIds` since `since`, newest first, at most `limit`. */
+  vendorChargesBy(params: { userId: string; profileIds: readonly string[]; since: IsoDate; limit: number }): Promise<VendorChargeRecord[]>;
   /**
    * MUT-589 (ADR-255): re-home a live expense and every receipt on it to `targetOrganizationId`, in one transaction.
    * Locks the expense, then its receipts (the order a delete and a completion take). Refuses, writing nothing, when the
@@ -8601,6 +8634,8 @@ export interface ExpensePaperRead {
   expenseId: string;
   documentKind: ReceiptDocumentKind | null;
   suggested: ReceiptSuggestion | null;
+  /** MUT-2768: the buyer's numbers read on it (`ReadIdentifiers.buyer`). Server-only. */
+  buyer: readonly string[];
 }
 
 export interface ExpenseReceiptRepository {

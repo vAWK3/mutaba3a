@@ -36,6 +36,8 @@ import { idempotent } from '../idempotency.js';
 import { formatMoney, type Currency } from '../money.js';
 import { ifMatch } from '../if-match.js';
 import { amountRangeOf, cappedCount, listSearchOf } from '../search/list-search.js';
+import { aliasOf } from '../bank-statements/person-history.js';
+import { STATEMENT_CAPTURE_SOURCE } from '../repositories/ports.js';
 import type { AuditEventInput, ExpenseFilter, ExpenseRecord, JsonObject, LedgerStore, NewCheque, Organization, PaymentMethod } from '../repositories/ports.js';
 import { accountSummaries, resolveAccountOnChange, resolvePaymentAccount } from '../payment-accounts/compose.js';
 import {
@@ -409,6 +411,11 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       // MUT-2525: only a resubmission is news; another edit of a waiting row says nothing again.
       if (patch.approval === 'PENDING') await c.get('approvalNotices').submitted(organization, result.record, now);
+      // MUT-2768: renaming the vendor of an expense a statement made teaches the person's own name for the bank's text.
+      if (body.vendor !== undefined && existing.captureSource === STATEMENT_CAPTURE_SOURCE && existing.createdByUserId === user.id && existing.vendor) {
+        const alias = aliasOf(existing.vendor, result.record.vendor, true);
+        if (alias) await store.vendorAliases.learn(user.id, alias, now).catch(() => undefined);
+      }
       const learning = learnedFromPatch(existing, result.record, body);
       if (body.vendor !== undefined || body.categoryId !== undefined || learning.currency || learning.vat) await touchExpenseVendor(store, result.record, now, learning);
       return c.json({ ...serializeExpense(result.record, await contextWithAccounts(organization)), ...(await attachExpenseCheque(c, organization, result.record, cheque)) }, 200);

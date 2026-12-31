@@ -318,6 +318,8 @@ export const RETAINED_ISSUING_TABLES = [...RETAINED_ISSUING_DOCUMENT_TABLES.map(
  */
 export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' | 'owner'>> = {
   'account_setup_tokens.userId': 'delete',
+  // MUT-2768: the person's names for vendors (ON DELETE CASCADE).
+  'person_vendor_aliases.userId': 'delete',
   'billing_accounts.userId': 'delete',
   'entitlement_grants.userId': 'delete',
   // MUT-752: a pilot grant the person referred stays on its tester, with no referrer named (SET NULL).

@@ -7,7 +7,9 @@ import { parseExpenseAmount } from '../expenses/compose.js';
 import { displayCategoryNames } from '../expenses/presets.js';
 import { MATCH_DATE_WINDOW_DAYS, dateWindow, compareAll, type MatchCandidate, type MatchProbe } from '../expenses/similarity.js';
 import { numberKeys, numbersOf, type DocumentNumber, type DocumentNumberKind } from '../expenses/identifiers.js';
-import { suggestHistoryStart, suggestProfileForVendor, vendorKeyOf } from '../expenses/profile-suggestion.js';
+import { loadPersonHistory } from '../bank-statements/person-history.js';
+import { profilePicks } from '../bank-statements/profile-picks.js';
+import type { ProfileReason } from '../expenses/profile-suggestion.js';
 import { writableExpenseProfiles } from '../expenses/writable-profiles.js';
 import { decodeInboxCursor, encodeInboxCursor } from '../inbox/cursor.js';
 import { SUPPORTED_CURRENCIES, formatMoney, type Currency } from '../money.js';
@@ -98,13 +100,16 @@ export const LOOK_ALIKE_ITEM = z.object({
 export type LookAlike = z.infer<typeof LOOK_ALIKE_ITEM>;
 const SUGGEST_LINES_MAX = 50;
 /** The vendor history that counts: the person's own filings in the last 24 months. */
+/** MUT-2768: `alreadyIn` never comes here: a line's look-alikes say that. */
+const MCP_REASON: Record<ProfileReason, 'vendor_history' | 'monthly' | 'card' | 'same_number'> = { alreadyIn: 'vendor_history', sameNumber: 'same_number', monthly: 'monthly', card: 'card', last: 'vendor_history' };
+
 const SUGGEST_OUTPUT = {
   lines: z.array(
     z.object({
       index: z.number(),
       suggestedProfileId: z.string().nullable(),
       suggestedProfileName: z.string().nullable(),
-      reason: z.enum(['vendor_history', 'none']),
+      reason: z.enum(['vendor_history', 'monthly', 'card', 'same_number', 'none']),
       lookAlikes: z.array(LOOK_ALIKE_ITEM.extend({ profileName: z.string().nullable() })),
       truncated: z.boolean(),
     }),
@@ -420,19 +425,24 @@ export function registerReadTools(server: McpServer, ctx: McpContext): void {
             }
           }
           const names = new Map(targets.map((o) => [o.id, o.name]));
-          const keys = [...new Set(lines.map((l) => vendorKeyOf(l.vendor)).filter((k) => k !== ''))];
-          const since = suggestHistoryStart(ctx.now());
-          const filings = keys.length && targets.length ? await ctx.store.expenses.vendorFilingsBy({ userId, profileIds: targets.map((o) => o.id), vendorKeys: keys, since }) : [];
+          const ids = targets.map((o) => o.id);
+          const history = await loadPersonHistory(ctx.store, userId, ids, ctx.now());
+          const numbers = new Map(lines.flatMap((l, i) => {
+            const given = numbersGiven(l.numbers).find((n) => !n.refersTo);
+            return given ? [[String(i), given.value] as const] : [];
+          }));
+          const picks = await profilePicks(ctx.store, ids, lines.map((l, i) => ({ key: String(i), text: l.vendor ?? '', date: searchDate(l.date, ctx.now()), amountMinor: parseExpenseAmount(l.amount, l.currency as Currency), currency: l.currency, cardTail: null })), history, { numbers });
           const out: Array<z.infer<typeof SUGGEST_OUTPUT.lines>[number]> = [];
           for (const [index, line] of lines.entries()) {
-            const suggested = suggestProfileForVendor(filings, vendorKeyOf(line.vendor));
+            const pick = picks.get(String(index));
+            const suggested = pick?.id ?? null;
             const probe = { amountMinor: parseExpenseAmount(line.amount, line.currency as Currency), currency: line.currency, occurredOn: searchDate(line.date, ctx.now()), vendor: line.vendor, numbers: numbersGiven(line.numbers) };
             const found = await findLookAlikes(ctx, probe);
             out.push({
               index,
               suggestedProfileId: suggested,
               suggestedProfileName: suggested ? (names.get(suggested) ?? null) : null,
-              reason: suggested ? 'vendor_history' : 'none',
+              reason: pick ? MCP_REASON[pick.reason] : 'none',
               lookAlikes: found.items.filter((i) => i.where === 'inbox' || (i.profileId !== null && names.has(i.profileId))).map((i) => ({ ...i, profileName: i.profileId ? (names.get(i.profileId) ?? null) : null })),
               truncated: found.truncated,
             });

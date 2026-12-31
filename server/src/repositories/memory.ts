@@ -372,6 +372,8 @@ import type {
   ExpenseReceiptRepository,
   ReceiptReadStatus,
   ExpenseRecord,
+  VendorAliasRecord,
+  VendorAliasRepository,
   VendorFiling,
   VendorRecord,
   VendorNameRecord,
@@ -6226,6 +6228,18 @@ export class MemoryLedgerStore implements LedgerStore {
     },
   };
 
+  private readonly vendorAliasMap = new Map<string, VendorAliasRecord & { userId: string }>();
+  readonly vendorAliases: VendorAliasRepository = {
+    listOf: async (userId) =>
+      [...this.vendorAliasMap.values()]
+        .filter((a) => a.userId === userId)
+        .map(({ aliasKey, vendorKey, vendorName }) => ({ aliasKey, vendorKey, vendorName }))
+        .sort((a, b) => a.aliasKey.localeCompare(b.aliasKey)),
+    learn: async (userId, { aliasKey, vendorKey, vendorName }) => {
+      for (const a of this.vendorAliasMap.values()) if (a.userId === userId && a.vendorKey === aliasKey) Object.assign(a, { vendorKey, vendorName });
+      this.vendorAliasMap.set(`${userId}|${aliasKey}`, { userId, aliasKey, vendorKey, vendorName });
+    },
+  };
   private readonly homeDismissalMap = new Map<string, HomeDismissal & { organizationId: string; userId: string }>();
   readonly homeDismissals: HomeDismissalRepository = {
     listOf: async (organizationId, userId) => [...this.homeDismissalMap.values()].filter((d) => d.organizationId === organizationId && d.userId === userId).map(({ item, until }) => ({ item, until })),
@@ -8402,6 +8416,18 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       return counts;
     },
+    vendorChargesBy: async ({ userId, profileIds, since, limit }) =>
+      [...this.exps.values()]
+        .filter((e) => profileIds.includes(e.organizationId) && e.createdByUserId === userId && !e.deletedAt && e.occurredOn >= since)
+        .sort((a, b) => b.occurredOn.localeCompare(a.occurredOn) || a.id.localeCompare(b.id))
+        .slice(0, limit)
+        .map((e) => {
+          const account = e.paymentAccountId ? this.paymentAccountMap.get(e.paymentAccountId) : undefined;
+          return {
+            profileId: e.organizationId, vendor: e.vendor, canonicalName: (e.vendorId ? this.vendorMap.get(e.vendorId)?.canonicalName : null) ?? null, occurredOn: e.occurredOn,
+            amountMinor: e.amountMinor, currency: e.currency, categoryId: e.categoryId, cardTail: account?.kind === 'CARD' ? account.tail : null,
+          };
+        }),
     vendorFilingsBy: async ({ userId, profileIds, vendorKeys, since }) => {
       const profiles = new Set(profileIds);
       const wanted = new Set(vendorKeys);
@@ -9110,7 +9136,7 @@ export class MemoryLedgerStore implements LedgerStore {
     return [...this.expReceipts.values()]
       .filter((r) => orgs.has(r.organizationId) && r.expenseId !== null && r.status === 'READY' && !r.deletedAt && !this.exps.get(r.expenseId)?.deletedAt && keep(r))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id))
-      .map((r) => ({ organizationId: r.organizationId, expenseId: r.expenseId!, documentKind: r.documentKind ?? null, suggested: r.suggested }));
+      .map((r) => ({ organizationId: r.organizationId, expenseId: r.expenseId!, documentKind: r.documentKind ?? null, suggested: r.suggested, buyer: r.readIdentifiers?.buyer ?? [] }));
   }
 
   readonly expenseReceipts: ExpenseReceiptRepository = {
@@ -11363,6 +11389,7 @@ export class MemoryLedgerStore implements LedgerStore {
       for (const [key, g] of this.featureGrants) if (g.userId === userId) this.featureGrants.delete(key);
       for (const [key, l] of this.identityLinks) if (l.userId === userId) this.identityLinks.delete(key);
       this.trialStarts.delete(userId);
+      for (const [key, a] of this.vendorAliasMap) if (a.userId === userId) this.vendorAliasMap.delete(key);
       if (personal) {
         for (let i = this.events.length - 1; i >= 0; i--) if (this.events[i]!.organizationId === personal.id) this.events.splice(i, 1);
         this.orgs.delete(personal.id);

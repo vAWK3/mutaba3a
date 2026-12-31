@@ -64,6 +64,8 @@ export interface ConfirmPlanOptions {
   profileOf?: ReadonlyMap<string, string | null>;
   /** MUT-1391: the receipt that came with a line, by row key, while it still waits To review. */
   ownReceipts?: ReadonlyMap<string, string>;
+  /** MUT-2768: rows with no choice of their own that were found already in another profile, and go there. */
+  foundIn?: ReadonlyMap<string, string>;
 }
 
 /** MUT-1831: what was read off a To-review receipt a row links to. */
@@ -158,7 +160,7 @@ export function planConfirm(
     const choice = choices.get(row.rowKey);
     // MUT-1358: a row may have only its profile chosen; what to do with it is then the suggestion (for that profile).
     const explicit = choice?.choice ? choice : undefined;
-    const target = (options.profileOf ? options.profileOf.get(row.rowKey) : choice?.targetProfileId) ?? undefined;
+    const target = (options.profileOf ? options.profileOf.get(row.rowKey) : (choice ? choice.targetProfileId : options.foundIn?.get(row.rowKey))) ?? undefined;
     const here = { ...(target ? { targetProfileId: target } : {}) };
     const where = target ?? options.profileId ?? '';
     const account = (target ? options.accounts?.get(target) : options.account) ?? undefined;

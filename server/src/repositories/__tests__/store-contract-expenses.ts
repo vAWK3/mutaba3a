@@ -455,5 +455,27 @@ export function describeLedgerStoreExpensesContract(name: string, makeStore: () 
       expect(found).toEqual([{ profileId: w.a.id, vendorKey: key }]);
       expect(await store.expenses.vendorFilingsBy({ userId: w.user.id, profileIds: [], vendorKeys: [key], since: '2025-01-01' })).toEqual([]);
     });
+
+    it('MUT-2768: reads back a person’s own charges only, and keeps each person’s vendor names apart', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const { user: other } = await store.users.create({ email: `c-${unique()}@firm.ps`, displayName: 'Co', passwordHash: 'x', locale: 'en', organizationId: w.a.id, personal: { name: 'Personal', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(0) });
+      await store.expenses.create(w.expense({ organizationId: w.a.id, vendor: 'ACME 1', occurredOn: '2026-05-01' }), at(1));
+      await store.expenses.create(w.expense({ organizationId: w.b.id, vendor: 'ACME 2', occurredOn: '2026-06-01' }), at(2));
+      await store.expenses.create(w.expense({ organizationId: w.a.id, vendor: 'Theirs', createdByUserId: other.id, occurredOn: '2026-06-01' }), at(3));
+      const read = (limit: number, profileIds = [w.a.id, w.b.id]) => store.expenses.vendorChargesBy({ userId: w.user.id, profileIds, since: '2025-01-01', limit });
+      expect((await read(10)).map((c) => [c.profileId, c.vendor])).toEqual([[w.b.id, 'ACME 2'], [w.a.id, 'ACME 1']]);
+      expect(await read(1)).toHaveLength(1);
+      expect(await read(10, [w.a.id])).toHaveLength(1);
+      expect(await read(10, [])).toEqual([]);
+
+      await store.vendorAliases.learn(w.user.id, { aliasKey: 'msoft', vendorKey: 'my cloud', vendorName: 'My Cloud' }, at(4));
+      await store.vendorAliases.learn(other.id, { aliasKey: 'msoft', vendorKey: 'their cloud', vendorName: 'Their Cloud' }, at(5));
+      expect(await store.vendorAliases.listOf(w.user.id)).toEqual([{ aliasKey: 'msoft', vendorKey: 'my cloud', vendorName: 'My Cloud' }]);
+      // A rename of the vendor moves what pointed at it.
+      await store.vendorAliases.learn(w.user.id, { aliasKey: 'my cloud', vendorKey: 'cloudly', vendorName: 'Cloudly' }, at(6));
+      expect((await store.vendorAliases.listOf(w.user.id)).map((a) => a.vendorName)).toEqual(['Cloudly', 'Cloudly']);
+      expect((await store.vendorAliases.listOf(other.id)).map((a) => a.vendorName)).toEqual(['Their Cloud']);
+    });
   });
 }

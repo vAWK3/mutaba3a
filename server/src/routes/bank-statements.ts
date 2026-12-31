@@ -27,7 +27,11 @@ import type { StatementReading } from '../bank-statements/types.js';
 import { isIsoDate, type IsoDate } from '../dates.js';
 import { ifMatch } from '../if-match.js';
 import { malafatBlocksMoney } from '../personal-profile.js';
-import { suggestHistoryStart, suggestProfileForVendor, vendorKeyOf } from '../expenses/profile-suggestion.js';
+import type { SuggestedProfile } from '../expenses/profile-suggestion.js';
+import { onlyElsewhere } from '../bank-statements/other-profiles.js';
+import { aliasOf, loadPersonHistory, type PersonHistory } from '../bank-statements/person-history.js';
+import { profilePicks } from '../bank-statements/profile-picks.js';
+import { registrationKey } from '../vendors/keys.js';
 import { writableExpenseProfiles } from '../expenses/writable-profiles.js';
 import { giftDetail, nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { ApiError } from '../errors.js';
@@ -159,6 +163,16 @@ const RowMatchSchema = z
   })
   .openapi('StatementRowMatch');
 
+const SuggestedProfileSchema = z
+  .object({
+    id: z.string().uuid(),
+    reason: z.enum(['alreadyIn', 'sameNumber', 'monthly', 'card', 'last']).openapi({ description: 'alreadyIn: the purchase is already in that profile. sameNumber: the number in the bank’s text is on a document there. monthly: the same charge each month. card: this card’s charges from this vendor. last: the vendor’s last charges.' }),
+    count: z.number().int().nullable().openapi({ description: 'The earlier charges behind monthly, card and last.' }),
+    number: z.string().nullable().openapi({ description: 'The number behind sameNumber.' }),
+    sure: z.boolean(),
+  })
+  .openapi('StatementSuggestedProfile');
+
 const StatementChoiceSchema = z
   .object({
     choice: z.enum(CHOICES).nullable().openapi({ description: 'Null: only the row’s profile was chosen (`targetProfileId`); the suggestion for that profile decides.' }),
@@ -193,8 +207,9 @@ const RowDecisionSchema = {
   suggestedProfileId: z.string().uuid().nullable().openapi({
     description: 'MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is.',
   }),
+  suggestedProfile: SuggestedProfileSchema.optional().openapi({ description: 'MUT-2768: `suggestedProfileId` with why. Since 1.687.0-mut2768.' }),
   profileId: z.string().uuid().nullable().optional().openapi({
-    description: 'MUT-1391, an agent’s review only (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Absent on an uploaded statement. Since 1.553.0-mut1391.',
+    description: 'MUT-1391, an agent’s review (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Since 1.553.0-mut1391. On an uploaded statement, since 1.687.0-mut2768, present only on a row with no choice that is already in another profile: Confirm links it there.',
   }),
 };
 
@@ -417,12 +432,16 @@ export function serializeStatementRead(r: BankStatementReadRecord, reading: Retu
 }
 
 /** Each row with its suggestion, its matches and the person's choice; `undecided` always present. */
-function decorate(reading: StatementReading, results: ReadonlyMap<string, RowResult>, choices: ReadonlyMap<string, StatementChoiceRecord>, suggestedProfiles: ReadonlyMap<string, string> = new Map(), profileOf?: ReadonlyMap<string, string | null>, payments?: ReadonlyMap<string, StatementRowPayment>) {
+function decorate(reading: StatementReading, results: ReadonlyMap<string, RowResult>, choices: ReadonlyMap<string, StatementChoiceRecord>, suggestedProfiles: ReadonlyMap<string, SuggestedProfile | string> = new Map(), profileOf?: ReadonlyMap<string, string | null>, payments?: ReadonlyMap<string, StatementRowPayment>, foundIn?: ReadonlyMap<string, string>) {
   const decision = (rowKey: string, moneyOut: boolean) => {
     const payment = payments?.get(rowKeyHash(rowKey));
     const result = results.get(rowKey)!;
     const choice = choices.get(rowKey);
-    return { suggestion: result.suggestion, matches: result.matches, choice: choice ? serializeChoice(choice) : null, suggestedProfileId: suggestedProfiles.get(rowKey) ?? null, ...(profileOf ? { profileId: profileOf.get(rowKey) ?? null } : {}), ...(payments && !moneyOut ? { payment: payment ? { id: payment.paymentId, linked: payment.linked, receivedOn: payment.receivedOn, customerName: payment.customerName, reversed: payment.reversed } : null } : {}) };
+    const suggested = suggestedProfiles.get(rowKey);
+    // An agent's review stored before MUT-2768 has the profile alone, no reason.
+    const why = typeof suggested === 'object' ? { suggestedProfile: suggested } : {};
+    const found = foundIn?.get(rowKey);
+    return { suggestion: result.suggestion, matches: result.matches, choice: choice ? serializeChoice(choice) : null, suggestedProfileId: (typeof suggested === 'string' ? suggested : suggested?.id) ?? null, ...why, ...(profileOf ? { profileId: profileOf.get(rowKey) ?? null } : found ? { profileId: found } : {}), ...(payments && !moneyOut ? { payment: payment ? { id: payment.paymentId, linked: payment.linked, receivedOn: payment.receivedOn, customerName: payment.customerName, reversed: payment.reversed } : null } : {}) };
   };
   return {
     ...reading,
@@ -495,8 +514,8 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     const linked = record.paymentAccountId ? await store.paymentAccounts.getById(record.organizationId, record.paymentAccountId) : null;
     const account = linked ? paymentAccountSummaryOf(linked) : null;
     if (!reading || (record.status !== 'DONE' && record.status !== 'REVIEW' && record.status !== 'CONFIRMED')) return serializeStatementRead(record, null, account, (await targetsOf(c)).targets);
-    const { results, choices, suggestedProfiles, targets, profileOf } = await decisions(c, record, reading);
-    return serializeStatementRead(record, decorate(reading, results, choices, suggestedProfiles, profileOf, await rowPayments(c, record, targets)), account, targets);
+    const { results, choices, suggestedProfiles, targets, profileOf, foundIn } = await decisions(c, record, reading);
+    return serializeStatementRead(record, decorate(reading, results, choices, suggestedProfiles, profileOf, await rowPayments(c, record, targets), foundIn), account, targets);
   }
 
   /** MUT-2558: whether the caller's role, and a linked app's own scopes, read payments here: without it no payment is suggested, linked or shown. */
@@ -526,8 +545,8 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
    * What one profile's records say about a set of rows: the suggestions of MUT-792, computed against that profile, then
    * the stored AI answer where the rules left a gap (MUT-1361, ADR-536: only ids of this profile, rules win).
    */
-  async function suggestIn(c: Context<AppEnv>, profile: Organization, record: BankStatementReadRecord, reading: StatementReading, choices: ReadonlyMap<string, StatementChoiceRecord>) {
-    const context = await loadProfileContext(store, profile, record.id, reading, { canReadPayments: readsPayments(c) });
+  async function suggestIn(c: Context<AppEnv>, profile: Organization, record: BankStatementReadRecord, reading: StatementReading, choices: ReadonlyMap<string, StatementChoiceRecord>, history: PersonHistory | null) {
+    const context = await loadProfileContext(store, profile, record.id, reading, { canReadPayments: readsPayments(c), history });
     const found = suggest(await withAccountKind(record, reading), context.suggest, choices);
     const ai = record.aiSuggestions ?? null;
     return { transactions: applyAi(reading.transactions, found.transactions, ai, profile.id, context), undecided: found.undecided, outdated: found.outdated };
@@ -548,9 +567,11 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
   async function decisions(c: Context<AppEnv>, record: BankStatementReadRecord, reading: StatementReading): Promise<{
     results: ReadonlyMap<string, RowResult>;
     choices: ReadonlyMap<string, StatementChoiceRecord>;
-    suggestedProfiles: ReadonlyMap<string, string>;
+    suggestedProfiles: ReadonlyMap<string, SuggestedProfile | string>;
     targets: Organization[];
     invalidTargets: string[];
+    /** MUT-2768: an uploaded statement's rows found already in another profile, and which. */
+    foundIn?: ReadonlyMap<string, string>;
     /** MUT-1391: an agent's review only. */
     profileOf?: ReadonlyMap<string, string | null>;
   }> {
@@ -572,9 +593,11 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     for (const t of reading.transactions) groupOf(targetOf(t.rowKey)).transactions.push(t);
     for (const u of reading.undecided ?? []) groupOf(targetOf(u.rowKey)).undecided!.push(u);
     if (groups.size === 0) groupOf(organization.id);
+    // MUT-2768: the person's own names and history. A read that fails still opens the statement, without them.
+    const history = await loadPersonHistory(store, user.id, writableIds, c.get('now')()).catch(() => null);
     const byKey = new Map<string, RowResult>();
     for (const [profileId, sub] of groups) {
-      const found = await suggestIn(c, allowed.get(profileId)!, record, sub, choices);
+      const found = await suggestIn(c, allowed.get(profileId)!, record, sub, choices, history);
       for (const r of [...found.transactions, ...found.undecided]) byKey.set(r.rowKey, r);
       // MUT-2558: Income chosen before a payment that fits was recorded: the row is back on its suggestion (its profile stays).
       for (const rowKey of found.outdated) {
@@ -583,18 +606,62 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
         if (old.targetProfileId) choices.set(rowKey, { ...old, choice: null, customerId: null, description: null, occurredOn: null, sign: null });
       }
     }
-    // MUT-1358 (ADR-503): another profile where this vendor was filed, from the person's own history; only with somewhere else to go.
-    const suggestedProfiles = new Map<string, string>();
-    if (targets.length >= 2 && writableIds.length > 0) {
-      const rows = [...reading.transactions, ...(reading.undecided ?? [])].filter((r) => ['EXPENSE', 'LINK'].includes(byKey.get(r.rowKey)?.suggestion.choice ?? ''));
-      const keys = [...new Set(rows.map((r) => vendorKeyOf(r.description)).filter((k) => k !== ''))];
-      const filings = keys.length > 0 ? await store.expenses.vendorFilingsBy({ userId: user.id, profileIds: writableIds, vendorKeys: keys, since: suggestHistoryStart(c.get('now')()) as IsoDate }) : [];
-      for (const r of rows) {
-        const suggested = suggestProfileForVendor(filings, vendorKeyOf(r.description));
-        if (suggested && suggested !== organization.id) suggestedProfiles.set(r.rowKey, suggested);
+    const { suggestedProfiles, foundIn } = await elsewhere(c, record, reading, { byKey, choices, targets, writableIds, history });
+    return { results: byKey as ReadonlyMap<string, RowResult>, choices, suggestedProfiles, targets, invalidTargets, foundIn };
+  }
+
+  /**
+   * MUT-2768 (ADR-825): where else a row of an uploaded statement belongs. A row the person has not touched that is
+   * already in one other profile is linked there (`byKey` takes that answer); then each row's profile, with why. Money
+   * out only, and only with another profile to write in.
+   */
+  async function elsewhere(
+    c: Context<AppEnv>,
+    record: BankStatementReadRecord,
+    reading: StatementReading,
+    input: { byKey: Map<string, RowResult>; choices: ReadonlyMap<string, StatementChoiceRecord>; targets: readonly Organization[]; writableIds: readonly string[]; history: PersonHistory | null },
+  ): Promise<{ suggestedProfiles: ReadonlyMap<string, SuggestedProfile>; foundIn: ReadonlyMap<string, string> }> {
+    const { byKey, choices, targets, writableIds, history } = input;
+    const { organization } = sessionAuth(c);
+    const suggestedProfiles = new Map<string, SuggestedProfile>();
+    const foundIn = new Map<string, string>();
+    if (targets.length < 2 || writableIds.length === 0) return { suggestedProfiles, foundIn };
+    const out = reading.transactions.filter((t) => t.amountMinor.startsWith('-'));
+    const before = new Map<string, RowResult>();
+    const open = record.status === 'CONFIRMED' ? [] : out.filter((t) => !choices.has(t.rowKey) && byKey.get(t.rowKey)?.suggestion.choice === 'EXPENSE');
+    const others = targets.filter((o) => o.id !== organization.id && writableIds.includes(o.id));
+    if (open.length > 0 && others.length > 0) {
+      const only = { ...reading, transactions: open, undecided: [] };
+      const profiles = await Promise.all(others.map(async (o) => ({ id: o.id, context: (await loadProfileContext(store, o, record.id, only, { history })).suggest })));
+      const keyOf = (text: string | null) => history?.vendorOf(text).vendorKey ?? '';
+      for (const [rowKey, found] of onlyElsewhere(only, open, profiles, (row, vendor) => keyOf(vendor) !== '' && keyOf(vendor) === keyOf(row.description))) {
+        before.set(rowKey, byKey.get(rowKey)!);
+        byKey.set(rowKey, found.result);
+        foundIn.set(rowKey, found.profileId);
+        suggestedProfiles.set(rowKey, { id: found.profileId, reason: 'alreadyIn', count: null, number: null, sure: true });
       }
     }
-    return { results: byKey as ReadonlyMap<string, RowResult>, choices, suggestedProfiles: suggestedProfiles as ReadonlyMap<string, string>, targets, invalidTargets };
+    if (!history) return { suggestedProfiles, foundIn };
+    const rows = out.filter((r) => ['EXPENSE', 'LINK'].includes(byKey.get(r.rowKey)?.suggestion.choice ?? ''));
+    const cardTail = (await withAccountKind(record, reading)).kind === 'card' ? reading.accountTail : null;
+    const lines = rows.map((r) => {
+      const suggestion = byKey.get(r.rowKey)!.suggestion;
+      return { key: r.rowKey, text: r.description, aiName: suggestion.ai?.includes('vendor') ? (suggestion.vendor ?? null) : null, date: r.date, amountMinor: -BigInt(r.amountMinor), currency: r.currency, cardTail, alreadyIn: foundIn.get(r.rowKey) ?? null };
+    });
+    const registrationOf = async (profileId: string) => registrationKey((await store.issuing.getIssuer(profileId))?.vatId);
+    // MUT-2768: a failed read leaves the statement without profile suggestions.
+    const picks = await profilePicks(store, writableIds, lines, history, { registrationOf }).catch(() => null);
+    if (!picks) return { suggestedProfiles, foundIn };
+    for (const line of lines) {
+      const pick = picks.get(line.key);
+      // Two facts that name different profiles say nothing: the row stays as the upload's profile reads it.
+      if (line.alreadyIn && pick?.id !== line.alreadyIn) {
+        byKey.set(line.key, before.get(line.key)!);
+        foundIn.delete(line.key);
+        suggestedProfiles.delete(line.key);
+      } else if (pick && pick.id !== organization.id) suggestedProfiles.set(line.key, pick);
+    }
+    return { suggestedProfiles, foundIn };
   }
 
   /** MUT-1391: the same for an agent's review: its rows go only to profiles the person writes expenses in, or wait for one. */
@@ -602,8 +669,9 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     const { user } = sessionAuth(c);
     const [stored, targets] = await Promise.all([store.bankStatementReads.choices(record.id), writableExpenseProfiles(store, user)]);
     const choices: ReadonlyMap<string, StatementChoiceRecord> = new Map(stored.map((x) => [x.rowKey, x] as const));
-    const { results, profileOf } = await decideAgentRows(store, { userId: user.id, readId: record.id, reading, choices, targets });
-    const suggestedProfiles: ReadonlyMap<string, string> = new Map(reading.transactions.flatMap((t) => (t.suggestedProfileId ? [[t.rowKey, t.suggestedProfileId] as const] : [])));
+    const history = await loadPersonHistory(store, user.id, targets.map((o) => o.id), c.get('now')()).catch(() => null);
+    const { results, profileOf } = await decideAgentRows(store, { userId: user.id, readId: record.id, reading, choices, targets, history });
+    const suggestedProfiles: ReadonlyMap<string, SuggestedProfile | string> = new Map(reading.transactions.flatMap((t) => (t.suggestedProfileId ? [[t.rowKey, t.suggestedProfile ?? t.suggestedProfileId] as const] : [])));
     return { results, choices, suggestedProfiles, targets, invalidTargets: [], profileOf };
   }
 
@@ -1162,6 +1230,25 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     }
   }
 
+  /**
+   * MUT-2768: what the person said about a vendor on the rows they confirmed: the expense they linked a row to, or the
+   * name they typed. Theirs alone. The statement is written already, so a failure here is not the request's.
+   */
+  async function learnNames(c: Context<AppEnv>, reading: StatementReading, choices: ReadonlyMap<string, StatementChoiceRecord>, uploadProfileId: string): Promise<void> {
+    const { user } = sessionAuth(c);
+    try {
+      for (const row of [...reading.transactions, ...(reading.undecided ?? [])]) {
+        const choice = choices.get(row.rowKey);
+        let alias = null;
+        if (choice?.choice === 'EXPENSE') alias = aliasOf(row.description, choice.description, true);
+        else if (choice?.choice === 'LINK' && choice.link?.kind === 'expense') alias = aliasOf(row.description, (await store.expenses.getById(choice.targetProfileId ?? uploadProfileId, choice.link.id))?.vendor, false);
+        if (alias) await store.vendorAliases.learn(user.id, alias, c.get('now')());
+      }
+    } catch {
+      // Nothing to say: the next rename or link teaches it again.
+    }
+  }
+
   /** A read already confirmed: the same request again (a retry after a 5xx) answers its counts; anything else is 409. */
   async function confirmedAlready(c: Context<AppEnv>, read: BankStatementReadRecord, requestKey: string | null) {
     const confirm = read.confirmId ? await store.bankStatementReads.confirmOf(read.organizationId, read.confirmId) : null;
@@ -1201,14 +1288,14 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
         if (read.status === 'CONFIRMED') return confirmedAlready(c, read, requestKey);
         if ((read.status !== 'DONE' && read.status !== 'REVIEW') || !read.result) throw new ApiError('CONFLICT', 'The statement is not ready to confirm', { reason: 'STATEMENT_NOT_READY' });
         const reading = read.result;
-        const { results, choices, invalidTargets, targets, profileOf } = await decisions(c, read, reading);
+        const { results, choices, invalidTargets, targets, profileOf, foundIn } = await decisions(c, read, reading);
         // MUT-1358: a profile chosen for a row that the person may no longer write expenses in refuses the whole Confirm.
         if (invalidTargets.length > 0) throw invalid('targetProfileId', 'TARGET_NOT_ALLOWED', 'You do not write expenses in a profile chosen for a row');
         // MUT-1472: the account the statement is from: linked, else a live account of its kind with its last 4 digits.
         const accountKind = statementAccountKind(reading.kind);
         const accountId = read.paymentAccountId ?? (accountKind && reading.accountTail ? ((await store.paymentAccounts.findByTail(organization.id, accountKind, reading.accountTail))?.id ?? null) : null);
         // MUT-1358: another profile's rows carry that profile's own account of the same kind and last digits, never the upload's.
-        const otherProfiles = [...new Set([...choices.values()].flatMap((x) => (x.targetProfileId && x.targetProfileId !== organization.id ? [x.targetProfileId] : [])))];
+        const otherProfiles = [...new Set([...[...choices.values()].flatMap((x) => (x.targetProfileId && x.targetProfileId !== organization.id ? [x.targetProfileId] : [])), ...(foundIn?.values() ?? [])])];
         const accounts = new Map(
           await Promise.all(
             otherProfiles.map(async (profileId) => [profileId, { kind: accountKind, id: accountKind && reading.accountTail ? ((await store.paymentAccounts.findByTail(profileId, accountKind, reading.accountTail))?.id ?? null) : null }] as const),
@@ -1220,6 +1307,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
           profileId: organization.id, accounts, malafatProfiles: new Set(targets.filter(malafatBlocksMoney).map((o) => o.id)),
           receipts: await linkedReceipts(organization.id, reading, results, choices, profileOf),
           ...(profileOf ? { profileOf } : {}),
+          ...(foundIn ? { foundIn } : {}),
           ...(own ? { ownReceipts: new Map([...own].map(([rowKey, r]) => [rowKey, r.id])) } : {}),
         });
         if (planned.kind === 'refused') throw invalid('choices', planned.refusal.reason, 'A row can’t be written as chosen');
@@ -1241,6 +1329,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
           throw versionMismatch(result.record.version);
         }
         if (agentOf && profileOf) reviewConfirmed(reading, results, choices, profileOf, plan.counts);
+        else await learnNames(c, reading, choices, organization.id);
         return c.json({ readId, confirmId: result.confirm.id, status: 'CONFIRMED' as const, statementMonth: result.confirm.statementMonth, counts: result.confirm.counts }, 200);
       }
     },

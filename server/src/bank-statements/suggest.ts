@@ -8,6 +8,7 @@ import type { ChequeState } from '../repositories/ports.js';
 import { FUZZY_SUGGESTION_FLOOR, scoreVendorName, vendorNameKey } from '../vendors/keys.js';
 import { REFUND_WORDS } from './refund-words.js';
 import type { StatementKind, StatementReading } from './types.js';
+import { readBankText } from '../vendors/bank-text.js';
 
 /**
  * MUT-792 (epic MUT-790): what to suggest for each row of a statement reading. Pure: no I/O, nothing logged, nothing
@@ -106,6 +107,20 @@ export interface DecidedRow {
   updatedAt: Date;
 }
 
+/** MUT-2768: the vendor behind a row's text. `name` only when certain; `categoryId` the one its last charges here share. */
+export interface RowVendor {
+  name: string | null;
+  /** The name to look categories up by, certain or not; null: the text names no vendor. */
+  bare: string | null;
+  categoryId: string | null;
+}
+
+/** Without the person's history: known billing names only. */
+export function rowVendorOf(description: string): RowVendor {
+  const read = readBankText(description);
+  return { name: read.known ? read.vendorName : null, bare: read.vendorName, categoryId: null };
+}
+
 /** An entry of the profile the statement's rows may already be: an expense, or (MUT-1831) a To-review receipt as read. */
 export interface SuggestCandidate {
   /** Absent: an expense. */
@@ -141,6 +156,8 @@ export interface SuggestContext {
   /** MUT-2558: absent: none (an agent's lines, or a caller who may not read payments). */
   recorded?: readonly PaymentCandidate[];
   confirmedRows?: readonly ConfirmedStatementRow[];
+  /** MUT-2768: the vendor behind a row's text, from the person's own names and history; absent: `rowVendorOf`. */
+  vendorOf?: (description: string) => RowVendor;
 }
 
 export interface RowResult {
@@ -396,14 +413,16 @@ function suggestRow(row: RowInput, kind: StatementKind, accountTail: string | nu
   }
 
   if (row.direction === -1) {
-    const ranked = rankedLinks({ amountMinor: row.amountMinor, currency: row.currency, occurredOn: row.date as IsoDate, vendor: row.description, numbers: context.rowNumbers?.get(row.rowKey) }, context, taken.receipts);
+    const vendor = (context.vendorOf ?? rowVendorOf)(row.description);
+    const named = vendor.name ? { vendor: vendor.name } : {};
+    const ranked = rankedLinks({ amountMinor: row.amountMinor, currency: row.currency, occurredOn: row.date as IsoDate, vendor: vendor.name ?? row.description, numbers: context.rowNumbers?.get(row.rowKey) }, context, taken.receipts);
     const best = ranked[0];
     if (best) {
       if (isReceipt(best.item)) taken.receipts.add(best.item.id);
-      return done({ choice: 'LINK', reason: 'match', link: { kind: best.item.kind ?? 'expense', id: best.item.id } }, matchesOf(ranked));
+      return done({ choice: 'LINK', reason: 'match', link: { kind: best.item.kind ?? 'expense', id: best.item.id }, ...named }, matchesOf(ranked));
     }
-    const categoryId = vendorCategoryOf(row.description, context.vendors);
-    return done({ choice: 'EXPENSE', reason: null, ...(categoryId ? { categoryId } : {}) });
+    const categoryId = vendor.categoryId ?? (vendor.bare ? vendorCategoryOf(vendor.bare, context.vendors) : null) ?? vendorCategoryOf(row.description, context.vendors);
+    return done({ choice: 'EXPENSE', reason: null, ...(categoryId ? { categoryId } : {}), ...named });
   }
 
   const fits = context.malafat ? [] : paymentFits(row, context);

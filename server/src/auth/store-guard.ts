@@ -459,6 +459,8 @@ export const STORE_ACCESS: StoreAccess = {
    * routes allow (owners, co-owners, bookkeepers); accountants read. The daily sweep writes on the raw store.
    */
   // MUT-2341: the person's own dismissals on a profile's Home (a preference, not a record; the routes are session-only).
+  // MUT-2768: a person's own names for vendors, on no organization.
+  vendorAliases: { listOf: 'sessionOnly', learn: 'sessionOnly' },
   homeDismissals: { listOf: 'sessionOnly', put: 'sessionOnly', remove: 'sessionOnly' },
   // MUT-2339: the daily push job's claim.
   collectionPushLog: { claim: 'operator' },
@@ -625,6 +627,8 @@ export const STORE_ACCESS: StoreAccess = {
     spentByVendor: { read: 'expenses' },
     // MUT-1390: the person's own vendor filings per profile (profile suggestion); ids and keys, no amounts.
     vendorFilingsBy: { read: 'expenses' },
+    // MUT-2768: the person's own earlier expenses as the profile rules read them.
+    vendorChargesBy: { read: 'expenses' },
     // MUT-589: to another of the person's profiles (the route checks they may write it).
     moveToProfile: { write: 'expenses' },
     // MUT-1135: Needs receipt reads like the list; "No receipt" is a write (an accountant reads, never marks).
@@ -2042,6 +2046,8 @@ export const AGENT_STORE_METHODS: ReadonlySet<string> = new Set([
   'inboxEntries.list',
   'expenses.list',
   'expenses.vendorFilingsBy',
+  'expenses.vendorChargesBy',
+  'vendorAliases.listOf',
   // MUT-436 write tools: add_expense (profile: compose + vendors + audit; inbox: create) and their idempotency claims.
   'idempotency.claim',
   'idempotency.complete',
