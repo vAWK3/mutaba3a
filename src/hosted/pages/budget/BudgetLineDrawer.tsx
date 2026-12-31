@@ -1,3 +1,4 @@
+import { offeredCurrencies } from '../../data/currencyChoice';
 import { useState, type FormEvent } from 'react';
 import { ErrorIcon as AlertIcon } from '../../../components/icons/generated';
 import { Button } from '../../../components/ui/Button';
@@ -23,7 +24,6 @@ import { BudgetLimitNotice } from './BudgetLimitNotice';
 import { amountRuns, amountsFrom, timingOf, type Budget, type BudgetLine, type Timing, type TimingDraft } from './budgetRules';
 import { useBudgetNames } from './useBudgetNames';
 
-const CURRENCIES: readonly Currency[] = ['ILS', 'USD', 'EUR', 'JOD'];
 const TIMINGS: readonly Timing[] = ['every', 'chosen', 'once', 'each'];
 const FORM_ID = 'hp-budget-line';
 
@@ -177,7 +177,7 @@ export function BudgetLineDrawer({ profile, budget, baseCurrency, today, line, d
               <Input label={t('hosted.budget.amount')} id="hp-budget-amount" value={when.amount} dir="ltr" inputMode="decimal" onChange={(e) => setWhen({ ...when, amount: e.target.value })} error={tried && !amounts && !(when.timing !== 'every' && when.chosen.length === 0) ? t('hosted.budget.errors.amount') : undefined} />
             )}
             <Select label={t('hosted.budget.currency')} id="hp-budget-currency" value={currency} disabled={kept.length > 0} onChange={(e) => setCurrency(e.target.value as Currency)}>
-              {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              {offeredCurrencies(profile, currency).map((c) => <option key={c} value={c}>{c}</option>)}
             </Select>
           </div>
           {when.timing === 'once' && (

@@ -1,3 +1,4 @@
+import { offeredCurrencies } from '../../data/currencyChoice';
 import { useId, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
@@ -12,7 +13,6 @@ import { basisPointsToPercent, percentToBasisPoints } from '../../lib/expenseVat
 import { useApproveIncomeInvoices, useDiscardIncomeInvoice, useIncomeInvoice, useMoveIncomeInvoice } from '../../data/incomeInvoiceQueries';
 import { approveItemOf, entryLinkOf, nextInvoiceId, outcomeKeyOf, refusalTarget, type InboxChoice } from '../../data/invoiceInbox';
 import { formatDecimal } from '../../format/DecimalAmount';
-import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { decimalToMinorString, minorStringToDecimal } from '../../format/minor';
 import { profileKey, useProfile, useWriteGate } from '../../session/me';
 import { ClientPicker } from '../ClientPicker';
@@ -375,7 +375,7 @@ function ReviewOf({ item, queue, onNavigate, onClose, batch = false }: InvoiceRe
                   {field('currency', t('hosted.invoices.review.currency'), ({ id, value, onChange }) => (
                     <select id={id} className="input" value={value} onChange={(e) => onChange(e.target.value)}>
                       {!value && <option value="" />}
-                      {HOSTED_CURRENCIES.map((c) => (
+                      {offeredCurrencies(profile, value).map((c) => (
                         <option key={c} value={c}>
                           {c}
                         </option>

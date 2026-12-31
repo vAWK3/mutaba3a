@@ -163,6 +163,8 @@ export interface Organization {
    */
   accountantOfficeAt?: Date | null;
   createdAt: Date;
+  /** MUT-2773: the chosen currencies; empty or absent = never asked. */
+  currencies?: string[];
 }
 
 export interface CreateOrganizationInput {
@@ -307,6 +309,8 @@ export interface CreateOwnedOrganizationInput {
   transferAccount?: Omit<CreatePaymentAccountInput, 'organizationId'> | null;
   /** MUT-2420 (ADR-785): the business's billing details, confirmed as it is made, in its own transaction; BUSINESS only. */
   billingDetails?: BillingDetailsInput | null;
+  /** MUT-2773: the chosen currencies, already normalised; BUSINESS only. */
+  currencies?: string[];
   at: Date;
 }
 
@@ -337,6 +341,8 @@ export type CreateOwnedOrganizationResult =
 export interface UpdateOwnedOrganizationPatch {
   name?: string;
   defaultCurrency?: string;
+  /** MUT-2773: the chosen currencies; the store keeps the default among them. BUSINESS only (`not_business` otherwise). */
+  currencies?: string[];
   profileType?: ProfileType;
   /** MUT-1296: true only on a profile that is (or becomes) BUSINESS (`not_business` otherwise). A change to PERSONAL writes false. */
   issuesInvoicesElsewhere?: boolean;

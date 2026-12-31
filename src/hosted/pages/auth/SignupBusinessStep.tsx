@@ -1,3 +1,5 @@
+import { asksCurrencies } from '../../data/currencyChoice';
+import { AlsoUseCurrencies } from '../../components/AlsoUseCurrencies';
 import { useId, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLanguage, useT } from '../../../lib/i18n/core';
@@ -55,7 +57,9 @@ export function SignupBusinessStep({ onCreated }: { onCreated: (profile: HostedP
   const [addressGaps, setAddressGaps] = useState<ReadonlySet<BillingAddressField>>(new Set());
   const [countryRefused, setCountryRefused] = useState(false);
   const [currencyMissing, setCurrencyMissing] = useState(false);
+  const [alsoUse, setAlsoUse] = useState<HostedCurrency[]>([]);
   const rules = asksAddress && account ? rulesOfCountry(account, address.country) : null;
+  const chooses = asksCurrencies(account, address.country);
   const detailsOn = businessDetailsOn(account) && (rules?.offers('BANK_LIST') ?? true);
   const [stage, setStage] = useState<'business' | 'transfer'>('business');
   const draft = useTransferDraft();
@@ -107,6 +111,7 @@ export function SignupBusinessStep({ onCreated }: { onCreated: (profile: HostedP
       name: form.name.trim(),
       type: 'BUSINESS',
       defaultCurrency: form.currency,
+      ...(chooses && form.currency ? { currencies: [form.currency, ...alsoUse.filter((c) => c !== form.currency)] } : {}),
       timezone: zone,
       ...(asksAddress ? newBusinessAddress(address) : { address: { line1: form.line1.trim(), city: form.city.trim(), country: form.country, ...(form.postalCode.trim() ? { postalCode: form.postalCode.trim() } : {}) } }),
       ...(form.issuesElsewhere ? { issuesInvoicesElsewhere: true } : {}),
@@ -158,7 +163,7 @@ export function SignupBusinessStep({ onCreated }: { onCreated: (profile: HostedP
 
   const currencyField = (
     <div className="hp-field">
-      <label htmlFor={`${ids}-currency`}>{t('hosted.setup.currency')}</label>
+      <label htmlFor={`${ids}-currency`}>{t(chooses ? 'hosted.profiles.defaultCurrency' : 'hosted.setup.currency')}</label>
       <Select id={`${ids}-currency`} name="currency" disabled={pending} value={form.currency} error={currencyMissing ? t('hosted.profiles.errors.currencyInvalid') : undefined} onChange={(e) => { setCurrencyMissing(false); set('currency', e.target.value as HostedCurrency); }}>
         {asksAddress && (
           <option value="" disabled>
@@ -193,6 +198,7 @@ export function SignupBusinessStep({ onCreated }: { onCreated: (profile: HostedP
         <>
           <BillingAddressFields id={`${ids}-billing`} me={account} draft={address} onChange={changeAddress} missing={addressGaps} disabled={pending} countryInvalid={countryRefused} />
           {currencyField}
+          {chooses && <AlsoUseCurrencies defaultCurrency={form.currency} value={alsoUse} onChange={setAlsoUse} disabled={pending} />}
         </>
       ) : (
         <>

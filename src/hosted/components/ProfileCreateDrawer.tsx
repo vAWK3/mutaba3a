@@ -1,3 +1,5 @@
+import { asksCurrencies } from '../data/currencyChoice';
+import { AlsoUseCurrencies } from './AlsoUseCurrencies';
 import { useMemo, useRef, useState } from 'react';
 import { trackPortal } from '../analytics/portalAnalytics';
 import { api, type BusinessType } from '../api/client';
@@ -17,7 +19,7 @@ import { billNavigation, buyPlanUrl, trackBillOpened } from '../pages/profile/bi
 import { useAnotherBusinessPrice } from '../data/anotherBusinessPrice';
 import { AnotherBusinessPrice } from './AnotherBusinessPrice';
 import { useCreateProfile, useProfileCreateAttempt } from '../data/profileQueries';
-import { DEFAULT_HOSTED_CURRENCY, HOSTED_CURRENCIES } from '../format/currencies';
+import { DEFAULT_HOSTED_CURRENCY, HOSTED_CURRENCIES, type HostedCurrency } from '../format/currencies';
 import { browserTimezone } from '../format/timezones';
 import { ME_KEY, useMe } from '../session/me';
 import { Drawer } from './Drawer';
@@ -89,6 +91,7 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
   const zoneRef = useRef<HTMLSelectElement | null>(null);
   // Synchronous: two quick clicks both pass validation before the mutation reports pending (CR9).
   const submitting = useRef(false);
+  const [alsoUse, setAlsoUse] = useState<HostedCurrency[]>([]);
 
   const zone = useMemo(browserTimezone, []);
   // MUT-2630: past the free business, another is made to be bought on its own bill page. Only a business is sold.
@@ -109,6 +112,8 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
   const { control, handleSubmit, setError, formState, register } = form;
   const type = useWatch({ control, name: 'type' });
   const business = type === 'BUSINESS';
+  const chosenDefault = useWatch({ control, name: 'defaultCurrency' });
+  const chooses = business && asksAddress && asksCurrencies(me, address.country);
   const onAddress = business && asksAddress && step === 'address';
   const atCap = capReached || !canCreateProfile(me) || (perBusiness && !business && type !== '');
   const paid = perBusiness && business && !atCap;
@@ -161,7 +166,7 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
     if (transfer === null) return;
     submitting.current = true;
     const answer = values.type === 'BUSINESS' && asksType && !later ? setupAnswerOf(businessType, track) : null;
-    const body = { ...values, name: values.name.trim(), ...(values.type === 'BUSINESS' && issuesElsewhere ? { issuesInvoicesElsewhere: true } : {}), ...(answer ? { taxIdentity: answer } : {}), ...transfer, ...(withAddress ? newBusinessAddress(address) : {}), ...(paid ? { billedSeparately: true } : {}) } as CreateProfileRequest;
+    const body = { ...values, name: values.name.trim(), ...(values.type === 'BUSINESS' && issuesElsewhere ? { issuesInvoicesElsewhere: true } : {}), ...(answer ? { taxIdentity: answer } : {}), ...transfer, ...(withAddress ? newBusinessAddress(address) : {}), ...(chooses && values.defaultCurrency ? { currencies: [values.defaultCurrency, ...alsoUse.filter((c) => c !== values.defaultCurrency)] } : {}), ...(paid ? { billedSeparately: true } : {}) } as CreateProfileRequest;
     setBanner(null);
     try {
       const profile = await create.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
@@ -336,7 +341,7 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
 
             <div className="form-group">
               <label className="form-label" htmlFor={`${FORM_ID}-currency`}>
-                {t('hosted.profiles.currency')}
+                {t(chooses ? 'hosted.profiles.defaultCurrency' : 'hosted.profiles.currency')}
               </label>
               <Select id={`${FORM_ID}-currency`} {...register('defaultCurrency')}>
                 {asksAddress && (
@@ -352,6 +357,8 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
               </Select>
               {fieldError('defaultCurrency')}
             </div>
+
+            {chooses && <AlsoUseCurrencies defaultCurrency={chosenDefault} value={alsoUse} onChange={setAlsoUse} disabled={create.isPending} />}
 
             <div className="form-group">
               <Controller
