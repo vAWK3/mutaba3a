@@ -31,15 +31,6 @@ export const UNKNOWN_VENDOR_MAX_DAYS = 1;
 const EXPONENT: Readonly<Record<string, number>> = { ILS: 2, USD: 2, EUR: 2, GBP: 2, JOD: 3 };
 const exponentOf = (currency: string): number => EXPONENT[currency] ?? 2;
 
-/** Document numbers compare on letters and digits, upper case, without a leading `INV-`, `Receipt-`, `Invoice-`… */
-export function normalizeDocumentNumber(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  let s = raw.normalize('NFKC').toUpperCase().trim();
-  s = s.replace(/^(?:TAX\s*INVOICE|INVOICE|RECEIPT|INV|RCPT|NO\.?|#)[\s.#:-]*/u, '');
-  s = s.replace(/[^\p{L}\p{N}]/gu, '');
-  return s.length >= 3 ? s : null;
-}
-
 const SYMBOL: Readonly<Record<string, string>> = { $: 'USD', '€': 'EUR', '£': 'GBP' };
 const CODE = '(USD|EUR|GBP|JOD|ILS|\\$|€|£)';
 const NUMBER = '(\\d+(?:[.,]\\d{1,3})?)';
