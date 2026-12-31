@@ -35,6 +35,7 @@ import { isPartnerDeviceToken } from '../platform/devices/token.js';
 import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, sessionCookieName, sessionDigest } from './sessions.js';
 import { accountantStoreGuard, deviceStoreGuard, principalStoreGuard, unguarded, type OfficeWrite, type StoreGuard } from './store-guard.js';
 import type { AskedReader, OpenRequestsReader } from '../document-requests/client-side.js';
+import type { AnsweredRequestReader } from '../document-requests/office-news.js';
 import { withOwnerTeamAccessOne } from '../firm.js';
 import { firmRoleOf, roleNotPermitted, type FirmRole } from './firm-roles.js';
 import { ACCOUNTANT_NOTE_ROUTES, ACCOUNTANT_READ_POSTS, ACCOUNTANT_WRITE_ROUTES, accountantMayRead, accountantMayWrite, accountantReadOnly, accountantScopes, domainOfScope, firmRecordsRefusal, firmRecordsWriteAllowed, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
@@ -262,6 +263,8 @@ export type AppEnv = {
     approvalNotices: ApprovalNotices;
     /** MUT-2687 (app.ts, CLIENT_ANSWERS): the open document requests of a profile, for its owners' Home, Waiting for you and bell; unset while off. */
     clientRequests?: OpenRequestsReader;
+    /** MUT-2696: whether a person may still open an answered request, for its bell row. */
+    answeredRequest?: AnsweredRequestReader;
     /** MUT-1851: `document_requests` in /v1/me features. Unset while CLIENT_ANSWERS is off. */
     askedForDocuments?: AskedReader;
     /** MUT-2525 (app-shell.ts): /v1/me names `approval_notices`. */

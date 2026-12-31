@@ -14226,3 +14226,5 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 2. Only the sending a document stands at is to review: one sent back leaves, and the next sending is a new file row. A file that will not open (infected) is not to review, as nothing could clear it.
 3. One bounded query over the pairs of client and office of the person's live grants, beneath the store guard, through one reader. Makhzan is never asked.
 4. The portal gets the rows too: they open the request on the client's page (MUT-1850), in the words that page has. The accountant's many-client screens stay in MUT-2402.
+5. The push `document_request_answered` is one per request, for its first end (completed or declined): the mark (`officeTold` in the snapshot) is made under the row's lock, and the bell's event key is the claim. It goes to who asked, if the request's own door still opens for them at that moment; to nobody else instead.
+6. The bell row has its own target, `client_document_request`: installed phones open `document_request` as the client's side. An app gets the row once it names `answered`; the portal always, and opens the request on the client's page.

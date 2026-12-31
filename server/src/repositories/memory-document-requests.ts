@@ -101,7 +101,7 @@ export class MemoryDocumentRequests implements DocumentRequestRepository {
     const row = this.#requests.get(id);
     if (!row || row.askingOrganizationId !== askingOrganizationId || row.version > reading.version || (row.makhzanId !== null && row.makhzanId !== reading.makhzanId)) return null;
     const was = row.status;
-    const { snapshot, news } = snapshotAfter(row, reading, at);
+    const { snapshot, news, officeNews } = snapshotAfter(row, reading, at);
     Object.assign(row, structuredClone({ ...reading, snapshot }), { readAt: at });
     const held = new Set<string>();
     for (const item of reading.snapshot.items.filter(isHeld)) {
@@ -114,7 +114,7 @@ export class MemoryDocumentRequests implements DocumentRequestRepository {
     if (was === 'SENDING') {
       for (const r of this.#requests.values()) if (r.id !== id && r.organizationId === row.organizationId && r.askingOrganizationId === askingOrganizationId && r.status === 'DECLINED') r.declineSeenAt ??= at;
     }
-    return { request: structuredClone(row), was, news };
+    return { request: structuredClone(row), was, news, officeNews };
   };
 
   waitingForOffice: DocumentRequestRepository['waitingForOffice'] = async (clients, limit) =>

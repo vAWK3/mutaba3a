@@ -10964,6 +10964,8 @@
         "period_taken": "استلمه المحاسب",
         "document_request": "طلب مستندات من {accountant}",
         "document_sent_back": "مستند مطلوب من جديد: {accountant}",
+        "document_request_arrived": "{client}: وصلت المستندات المطلوبة",
+        "document_request_declined": "{client}: رُفض طلب المستندات",
         "payroll_hours_filed": "وصلت ساعات العمل عن {month}: {client}",
         "invoices_arrived": {
           "zero": "وصلت {count} فواتير",

@@ -68,7 +68,7 @@ export function prismaDocumentRequests(db: () => PrismaClient): DocumentRequestR
         const before = await tx.documentRequest.findUnique({ where: { id } });
         if (!before) return null;
         const was = toRequest(before);
-        const { snapshot, news } = snapshotAfter(was, reading, at);
+        const { snapshot, news, officeNews } = snapshotAfter(was, reading, at);
         const { count } = await tx.documentRequest.updateMany({
           where: { id, askingOrganizationId, version: { lte: reading.version }, OR: [{ makhzanId: null }, { makhzanId: reading.makhzanId }] },
           data: { ...columns, snapshot: json(snapshot), readAt: at },
@@ -86,7 +86,7 @@ export function prismaDocumentRequests(db: () => PrismaClient): DocumentRequestR
         if (was.status === 'SENDING') {
           await tx.documentRequest.updateMany({ where: { organizationId: row.organizationId, askingOrganizationId, status: 'DECLINED', declineSeenAt: null, id: { not: id } }, data: { declineSeenAt: at } });
         }
-        return { request: toRequest(row), was: was.status, news };
+        return { request: toRequest(row), was: was.status, news, officeNews };
       }),
     remindInApp: async ({ organizationId, askingOrganizationId, id, at }) =>
       db().$transaction(async (tx) => {

@@ -607,6 +607,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.307.0': 'ebbd559a4b12f6277bdf92d0f86746b54424bb0ee031c3e03edf1ec566968103',
   // MUT-1851 (epic MUT-1840): doc_request_document_sent {source, pages} and doc_request_declined {reason}; the phone sends them, the portal follows in MUT-2690.
   '2.308.0': 'cc98c8222b83eedfba3a57530d5fc1ab53b5eeba0c38b6ffe8f8c6a548833a45',
+  // MUT-2696 (epic MUT-1840): moments push_document_request_answered, notification_opened document_request_answered. 2.309.0 is MUT-2421's. The phone's fixture is re-synced by the phone ticket.
+  '2.310.0': 'f557ccf847fe8aed0be91140ae724edaf9a99542926046ad9f1e8351c5a8f170',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

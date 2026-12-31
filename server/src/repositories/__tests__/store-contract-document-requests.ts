@@ -110,6 +110,22 @@ export function describeDocumentRequestsContract(name: string, makeStore: () => 
       expect(await remind(at(300_000))).toBeNull();
     });
 
+    it('MUT-2696: its first end is news to the office once, also for two readings at once', async () => {
+      const store = await makeStore();
+      const at = hour();
+      const r = await request(store, at);
+      const read = (status: RequestReading['status'], version: number) => store.documentRequests.applyReading({ id: r.id, askingOrganizationId: r.office, reading: reading(r.makhzanId, version, r.items, { status }), at: at(version) });
+      expect((await read('IN_PROGRESS', 20))!.officeNews).toBeNull();
+      expect((await Promise.all([read('COMPLETED', 21), read('COMPLETED', 21)])).map((k) => k!.officeNews).filter(Boolean)).toEqual(['ARRIVED']);
+      expect((await read('IN_PROGRESS', 22))!.officeNews).toBeNull();
+      expect((await read('COMPLETED', 23))!.officeNews).toBeNull();
+      const last = (await read('DECLINED', 24))!;
+      expect([last.officeNews, last.request.snapshot.officeTold]).toEqual([null, { what: 'ARRIVED', at: at(21).toISOString() }]);
+      const other = await request(store, at);
+      const kept = await store.documentRequests.applyReading({ id: other.id, askingOrganizationId: other.office, reading: reading(other.makhzanId, 20, other.items, { status: 'DECLINED' }), at: at(20) });
+      expect(kept!.officeNews).toBe('DECLINED');
+    });
+
     it('lists for the client by office: open ones, and those closed lately (MUT-2687)', async () => {
       const store = await makeStore();
       const at = hour();

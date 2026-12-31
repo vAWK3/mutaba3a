@@ -54,8 +54,10 @@ export interface RequestSnapshot {
   told: { what: ClientNews; at: string } | null;
   /** MUT-2687: the last reminder in MTB3A, beside or instead of Makhzan's email. Ours, as `told`. */
   appRemindedAt: string | null;
+  /** MUT-2696: what the person who asked was told, once in the request's life, and when. Ours, as `told`. */
+  officeTold: { what: OfficeNews; at: string } | null;
 }
-export const EMPTY_SNAPSHOT: RequestSnapshot = { items: [], sentAt: null, remindedAt: null, linkExpiresAt: null, mailWaiting: false, declineReason: null, declineNote: null, signerName: null, signerMark: null, told: null, appRemindedAt: null };
+export const EMPTY_SNAPSHOT: RequestSnapshot = { items: [], sentAt: null, remindedAt: null, linkExpiresAt: null, mailWaiting: false, declineReason: null, declineNote: null, signerName: null, signerMark: null, told: null, appRemindedAt: null, officeTold: null };
 
 /** One-way, and different for each request: it says whether a given address is the signer's, and never which one is. */
 export const signerMarkOf = (makhzanId: string, email: string): string => createHash('sha256').update(`${makhzanId}\n${normalizeEmail(email)}`).digest('hex');
@@ -63,6 +65,8 @@ export const isSigner = (row: Pick<DocumentRequestRecord, 'makhzanId' | 'snapsho
 
 /** MUT-2687: what a client hears about in MTB3A. */
 export type ClientNews = 'ASKED' | 'SENT_BACK' | 'REMINDED';
+/** MUT-2696: what the person who asked hears: everything arrived, or it was declined. */
+export type OfficeNews = 'ARRIVED' | 'DECLINED';
 /** One reminder in this long, however it goes. */
 export const REMIND_EVERY_MS = 24 * 60 * 60_000;
 export const mayRemindInApp = (snapshot: Pick<RequestSnapshot, 'appRemindedAt'>, at: Date): boolean => snapshot.appRemindedAt === null || at.getTime() - Date.parse(snapshot.appRemindedAt) >= REMIND_EVERY_MS;
@@ -84,18 +88,28 @@ function newsIn(was: DocumentRequestRecord, reading: RequestReading, at: Date): 
   return remindedAt !== null && remindedAt !== was.snapshot.remindedAt && mayRemindInApp(was.snapshot, at) ? 'REMINDED' : null;
 }
 
+/** MUT-2696: the first end of a request, and only the first: sent back and completed again is not news. Under the same lock. */
+function officeNewsIn(was: DocumentRequestRecord, reading: RequestReading): OfficeNews | null {
+  if (was.snapshot.officeTold !== null || reading.status === was.status) return null;
+  if (reading.status === 'COMPLETED') return 'ARRIVED';
+  return reading.status === 'DECLINED' ? 'DECLINED' : null;
+}
+
 /** The marks of a reminder in MTB3A. */
 export const remindedInApp = (at: Date): Pick<RequestSnapshot, 'told' | 'appRemindedAt'> => ({ told: { what: 'REMINDED', at: at.toISOString() }, appRemindedAt: at.toISOString() });
 
 /** The snapshot to keep: the reading's, with what is ours carried over. */
-export function snapshotAfter(was: DocumentRequestRecord, reading: RequestReading, at: Date): { snapshot: RequestSnapshot; news: ClientNews | null } {
+export function snapshotAfter(was: DocumentRequestRecord, reading: RequestReading, at: Date): { snapshot: RequestSnapshot; news: ClientNews | null; officeNews: OfficeNews | null } {
   const news = newsIn(was, reading, at);
+  const officeNews = officeNewsIn(was, reading);
   return {
     news,
+    officeNews,
     snapshot: {
       ...reading.snapshot,
       told: news ? { what: news, at: at.toISOString() } : was.snapshot.told,
       appRemindedAt: news === 'REMINDED' ? at.toISOString() : was.snapshot.appRemindedAt,
+      officeTold: officeNews ? { what: officeNews, at: at.toISOString() } : was.snapshot.officeTold,
     },
   };
 }
@@ -137,6 +151,8 @@ export interface KeptReading {
   request: DocumentRequestRecord;
   was: RequestStatus;
   news: ClientNews | null;
+  /** MUT-2696: news to the person who asked. */
+  officeNews: OfficeNews | null;
 }
 
 /** WANTED: to fetch. STORED: ours, an attachment under the row's own id. GONE: Makhzan no longer has it. FAILED: given up. */
