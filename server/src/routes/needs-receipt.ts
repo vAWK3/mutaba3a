@@ -315,7 +315,7 @@ export function needsReceiptRoutes(store: LedgerStore, vatAtRisk: NeedsReceiptVa
       tags: ['Expenses'],
       summary: 'Mark chosen Needs receipt rows No receipt (MUT-2767)',
       description:
-        'Marks the expenses of `ids` (1 to 500) `receiptWaived`, all or nothing in one transaction, and answers the ones it marked so the caller can undo it with POST /v1/expenses/needs-receipt/unwaive. One already marked is left alone, so a repeat changes nothing. 404 with `id` when one is not a live expense of this profile; 409 NOT_IN_NEEDS_RECEIPT with `id` when one no longer needs a receipt (a receipt was attached since); nothing is marked in either case. It changes no money, so a closed month does not refuse it. One audit entry for the call. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant. Since 1.664.0-mut2767.',
+        'Marks the expenses of `ids` (1 to 500) `receiptWaived`, all or nothing in one transaction, and answers the ones it marked so the caller can undo it with POST /v1/expenses/needs-receipt/unwaive. One already marked is left alone, so a repeat changes nothing. 404 with `id` when one is not a live expense of this profile; 409 NOT_IN_NEEDS_RECEIPT with `id` when one no longer needs a receipt (a receipt was attached since); nothing is marked in either case. It changes no money, so a closed month does not refuse it. One audit entry for the call. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant. Since 1.665.0-mut2767.',
       security: PERSON,
       middleware: [requireScope('expenses:write')] as const,
       request: { body: { required: true, content: { 'application/json': { schema: WaiveChosenRequestSchema } } } },

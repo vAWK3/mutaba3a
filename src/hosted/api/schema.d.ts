@@ -17411,7 +17411,7 @@ export interface paths {
         put?: never;
         /**
          * Mark chosen Needs receipt rows No receipt (MUT-2767)
-         * @description Marks the expenses of `ids` (1 to 500) `receiptWaived`, all or nothing in one transaction, and answers the ones it marked so the caller can undo it with POST /v1/expenses/needs-receipt/unwaive. One already marked is left alone, so a repeat changes nothing. 404 with `id` when one is not a live expense of this profile; 409 NOT_IN_NEEDS_RECEIPT with `id` when one no longer needs a receipt (a receipt was attached since); nothing is marked in either case. It changes no money, so a closed month does not refuse it. One audit entry for the call. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant. Since 1.664.0-mut2767.
+         * @description Marks the expenses of `ids` (1 to 500) `receiptWaived`, all or nothing in one transaction, and answers the ones it marked so the caller can undo it with POST /v1/expenses/needs-receipt/unwaive. One already marked is left alone, so a repeat changes nothing. 404 with `id` when one is not a live expense of this profile; 409 NOT_IN_NEEDS_RECEIPT with `id` when one no longer needs a receipt (a receipt was attached since); nothing is marked in either case. It changes no money, so a closed month does not refuse it. One audit entry for the call. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant. Since 1.665.0-mut2767.
          */
         post: {
             parameters: {
@@ -85585,7 +85585,7 @@ export interface paths {
         };
         /**
          * One section of Waiting for you, whole (MUT-2767)
-         * @description To issue, To attach and Needs receipt, whose rows are marked together: up to 500 rows of the last 12 months, and apart from them up to 500 dated before `older.before`. `count` is the section’s whole count, as GET /v1/waiting gives it. Mark expenses with POST /v1/expenses/needs-receipt/waive and income with POST /v1/documents-due/not-for-invoice (offer that only while `notForInvoiceAllowed`). A repeat date (`opens.params.entry` `repeat`) and statement income (`opens.kind` `INCOME`) take no mark. 404 where the section is not this person’s to open; 403 for an accountant. `Cache-Control: private, no-store`. Since 1.664.0-mut2767.
+         * @description To issue, To attach and Needs receipt, whose rows are marked together: up to 500 rows of the last 12 months, and apart from them up to 500 dated before `older.before`. `count` is the section’s whole count, as GET /v1/waiting gives it. Mark expenses with POST /v1/expenses/needs-receipt/waive and income with POST /v1/documents-due/not-for-invoice (offer that only while `notForInvoiceAllowed`). A repeat date (`opens.params.entry` `repeat`) and statement income (`opens.kind` `INCOME`) take no mark. 404 where the section is not this person’s to open; 403 for an accountant. `Cache-Control: private, no-store`. Since 1.665.0-mut2767.
          */
         get: {
             parameters: {
@@ -119061,7 +119061,7 @@ export interface components {
                 /** @enum {string} */
                 filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
             }[];
-            /** @description How many things wait: the number beside Waiting for you. Since 1.664.0-mut2767 a thing in two groups counts once, so it can be less than the groups’ counts together. */
+            /** @description How many things wait: the number beside Waiting for you. Since 1.665.0-mut2767 a thing in two groups counts once, so it can be less than the groups’ counts together. */
             total: number;
             groups: components["schemas"]["WaitingGroup"][];
             /** Format: date-time */

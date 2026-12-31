@@ -34,7 +34,7 @@ export const WAITING_ENDPOINTS: ReadonlySet<string> = new Set(['GET /v1/waiting'
 export const CLIENTS_WAITING_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/clients/waiting']);
 
 const SINCE = 'Since 1.591.0-mut2542.';
-const SECTION_SINCE = 'Since 1.664.0-mut2767.';
+const SECTION_SINCE = 'Since 1.665.0-mut2767.';
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).openapi({ format: 'date' });
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 
@@ -60,7 +60,7 @@ export const WaitingSchema = z
   .object({
     status: z.enum(['ok', 'partial']),
     failed: z.array(z.object({ source: z.enum(WAITING_SOURCES), filter: z.enum(WAITING_FILTERS) })).openapi({ description: 'The sources that could not be read this time: say so, never "nothing waits".' }),
-    total: z.number().int().nonnegative().openapi({ description: 'How many things wait: the number beside Waiting for you. Since 1.664.0-mut2767 a thing in two groups counts once, so it can be less than the groups’ counts together.' }),
+    total: z.number().int().nonnegative().openapi({ description: 'How many things wait: the number beside Waiting for you. Since 1.665.0-mut2767 a thing in two groups counts once, so it can be less than the groups’ counts together.' }),
     groups: z.array(
       z.object({
         source: z.enum(WAITING_SOURCES),

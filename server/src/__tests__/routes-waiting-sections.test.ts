@@ -224,3 +224,47 @@ describe('the accountant’s missing number', () => {
     expect(await numbers()).toEqual([1, 1, 1]);
   });
 });
+
+describe('the two marks change no figure, and today’s pages undo them', () => {
+  it('Without receipt and Not for invoice leave every report total and All income as they were', async () => {
+    const { post, get, expense, received } = await setup();
+    const [spent] = [await expense({ amount: '80.00' }), await expense({ amount: '20.00' })];
+    const [paid] = [await received(), await received()];
+    const range = 'from=2026-11-01&to=2026-11-30';
+    const figures = async () => {
+      const activity = await get(`/v1/summaries/activity?${range}`);
+      const { asOf: _asOf, ...organization } = await get('/v1/summaries/organization');
+      return { all: activity.invoiceSplit[0].all, currencies: activity.currencies, organization, expenses: await get(`/v1/summaries/expenses?${range}`) };
+    };
+    const before = await figures();
+    expect(before).toMatchObject({ all: '1000.00', expenses: { currencies: [{ total: '100.00', count: 2 }] } });
+
+    expect((await post(WAIVE, { ids: [spent] })).status).toBe(200);
+    expect((await post(NOT_FOR_INVOICE, { items: [{ kind: 'received', id: paid }], value: true })).status).toBe(200);
+    expect(await figures()).toEqual(before);
+    // Only the split inside All income moves, which is what the mark is for.
+    expect((await get(`/v1/summaries/activity?${range}`)).invoiceSplit).toEqual([{ currency: 'ILS', invoiceIncome: '500.00', notForInvoice: '500.00', all: '1000.00' }]);
+  });
+
+  it('a payment marked here is in Income’s Without document and in the Not for invoice list, and comes back from there', async () => {
+    const { post, get, received } = await setup();
+    const [a, b] = [await received(), await received()];
+    const items = [{ kind: 'received', id: a }];
+    await post(NOT_FOR_INVOICE, { items, value: true });
+    expect(ids((await get('/v1/waiting/to_issue')).items)).toEqual([b]);
+    expect(((await get('/v1/income/without-document')).items as Loose[]).map((i) => i.id)).toEqual([a]);
+    expect(JSON.stringify(await get('/v1/documents-due?view=not-for-invoice'))).toContain(a);
+    await post(NOT_FOR_INVOICE, { items, value: false });
+    expect((await get('/v1/income/without-document')).items).toEqual([]);
+    expect(ids((await get('/v1/waiting/to_issue')).items).sort()).toEqual([a, b].sort());
+  });
+
+  it('an expense marked with others here comes back one by one from the expense itself', async () => {
+    const { post, get, expense } = await setup();
+    const [a, b] = [await expense(), await expense()];
+    await post(WAIVE, { ids: [a, b] });
+    expect((await post(`/v1/expenses/${a}/receipt-waived`, { waived: false })).status).toBe(200);
+    expect(ids((await get('/v1/waiting/needs_receipt')).items)).toEqual([a]);
+    expect(((await get('/v1/expenses/without-receipt')).items as Loose[]).map((e) => e.id)).toEqual([b]);
+  });
+});
