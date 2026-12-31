@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
-import { SUPPORTED_CURRENCIES } from '../../server/src/money';
+import { ALL_CURRENCIES } from '../../server/src/money';
 
 /**
  * MUT-153 / ADR-090: `docs/analytics/events.json` is the only list of what the landing page,
@@ -607,8 +607,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.307.0': 'ebbd559a4b12f6277bdf92d0f86746b54424bb0ee031c3e03edf1ec566968103',
   // MUT-1851 (epic MUT-1840): doc_request_document_sent {source, pages} and doc_request_declined {reason}; the phone sends them, the portal follows in MUT-2690.
   '2.308.0': 'cc98c8222b83eedfba3a57530d5fc1ab53b5eeba0c38b6ffe8f8c6a548833a45',
+  // MUT-2421: currencies gain EGP, GBP, KWD and LBP. The phone's fixture follows in its ticket.
+  '2.309.0': '5f1ee6f78e70b7259e2058f0ad8954b333a53c08522b0dc0535a07f51e397973',
   // MUT-2696 (epic MUT-1840): moments push_document_request_answered, notification_opened document_request_answered. 2.309.0 is MUT-2421's. The phone's fixture is re-synced by the phone ticket.
-  '2.310.0': 'f557ccf847fe8aed0be91140ae724edaf9a99542926046ad9f1e8351c5a8f170',
+  '2.310.0': '8a65cee539aec7c533ad6bef2633636752dbb9b5b17518ac14d9b08f1e4f978a',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1489,7 +1491,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   });
 
   it('lists exactly the currencies the hosted API accepts, so every guard reads them from the contract', () => {
-    expect([...(contract.currencies as string[])].sort()).toEqual([...SUPPORTED_CURRENCIES].sort());
+    expect([...(contract.currencies as string[])].sort()).toEqual([...ALL_CURRENCIES].sort());
   });
 });
 

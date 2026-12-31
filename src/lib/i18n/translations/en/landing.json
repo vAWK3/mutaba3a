@@ -291,7 +291,11 @@
       "USD": "US dollars",
       "ILS": "shekels",
       "EUR": "euros",
-      "JOD": "Jordanian dinars"
+      "JOD": "Jordanian dinars",
+      "GBP": "pounds sterling",
+      "EGP": "Egyptian pounds",
+      "LBP": "Lebanese pounds",
+      "KWD": "Kuwaiti dinars"
     },
     "footer": {
       "copyright": "MTB3A",

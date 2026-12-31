@@ -58,7 +58,7 @@ export function LandingPage() {
   // MUT-369: null (today's page) until the portal says signup is open; then every way in leads to /signup.
   // MUT-731: `starter` once the portal also says the free Starter plan is on.
   const { language } = useLanguage();
-  const { signupUrl, starter, emailReceipts, booksCheck } = useLandingDoors(language);
+  const { signupUrl, starter, emailReceipts, booksCheck, newCurrencies } = useLandingDoors(language);
   // MUT-365: the plans and prices from GET /v1/plans; null (no section) until it answers well.
   const plans = usePlans();
   const portalUrl = hostedPortalUrl();
@@ -145,7 +145,7 @@ export function LandingPage() {
         {/* MUT-2260 (Basel's pick, 2026-12-19): the answers (one source, MUT-2254) close the page, after the features, pricing and platforms */}
         <HomeAnswers starter={starter} prices={plans !== null} />
         {/* MUT-2260 deviation: the plan-aware questions (free plan, signup) stay here until they move into the answers bank */}
-        <FAQSection signupUrl={signupUrl} starter={starter} prices={plans !== null} />
+        <FAQSection signupUrl={signupUrl} starter={starter} prices={plans !== null} newCurrencies={newCurrencies} />
       </main>
       <LandingFooter />
     </div>

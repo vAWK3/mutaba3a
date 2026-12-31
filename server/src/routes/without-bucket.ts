@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import { SUPPORTED_CURRENCIES } from '../money.js';
 import { isIsoDate, type IsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
 import { sharePercent } from '../expenses/without-receipt.js';
@@ -23,7 +24,7 @@ export const WithoutBucketCategorySchema = z.object({
 
 export const WithoutBucketCurrencySchema = z
   .object({
-    currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']),
+    currency: z.enum(SUPPORTED_CURRENCIES),
     totalMinor: MinorSchema,
     total: z.string().openapi({ description: 'The same total as a canonical decimal amount.' }),
     count: z.number().int(),

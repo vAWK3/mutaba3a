@@ -12,7 +12,7 @@ import { basisPointsToPercent, percentToBasisPoints, VAT_TREATMENTS } from '../.
 import { useExpenseCategories } from '../../data/expenseQueries';
 import { PAID_ANSWERS } from '../../data/paidHow';
 import { accountKindOf } from '../../data/paymentAccountRules';
-import { HOSTED_CURRENCIES } from '../../format/currencies';
+import { ALL_CURRENCIES } from '../../format/currencies';
 import { todayInZone, todayLocalISO } from '../../format/dates';
 import { useMatterCascade } from '../useMatterCascade';
 import { usePendingPicks } from '../usePendingPicks';
@@ -32,7 +32,7 @@ import { useRefusalText } from '../pausedRefusal';
 // regex with a currency-aware check, since JOD needs 3.
 export const hostedExpenseSchema = expenseFormFieldsSchema
   .extend({
-    currency: z.enum(HOSTED_CURRENCIES),
+    currency: z.enum(ALL_CURRENCIES),
     amount: z.string().min(1, 'hosted.income.errors.amountRequired'),
     vendor: z.string().optional(),
     clientId: z.string().optional(),

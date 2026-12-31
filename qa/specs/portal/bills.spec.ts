@@ -170,7 +170,7 @@ test('An overdue bill is marked and sits in its aging bucket', { tag: '@portal.b
   const soon = stubBill(2, TODAY, { dueIn: 3 });
   const api = new FakeApi({ profiles: [FIRM], bills: [late, soon] });
 
-  // MUT-2539: bills and expenses are one list, so the old Bills address opens Expenses on To pay (no aging row, no Late filter)
+  // MUT-2539: bills and expenses are one list, so the old Bills address opens Expenses on To pay (no aging row). MUT-2595: days late, and a Late filter.
   await step('Open Bills with one bill 10 days late and one due in 3 days', async () => {
     await api.open(page, BILLS);
     await expect(toPayTab(page)).toHaveAttribute('aria-selected', 'true');
@@ -178,13 +178,21 @@ test('An overdue bill is marked and sits in its aging bucket', { tag: '@portal.b
     await expect(page.getByTestId('expenses-totals')).toContainText(/₪2,340\.00\s*to pay/);
   });
 
-  await step('The late bill reads Late, the other To pay, each with its due date', async () => {
+  await step('The late bill says 10 days late, the other To pay, each with its due date', async () => {
     const lateRow = rowsOf(page, 'bill').filter({ hasText: 'Jerusalem Power Co.' });
     const soonRow = rowsOf(page, 'bill').filter({ hasText: 'Al-Quds Office Supplies' });
-    await expect(lateRow.locator('.hp-xdoc-statecell')).toHaveText('Late');
+    await expect(lateRow.locator('.hp-xdoc-statecell')).toHaveText('10 days late');
     await expect(soonRow.locator('.hp-xdoc-statecell')).toHaveText('To pay');
     await expect(lateRow.locator('.hp-xdoc-due')).not.toBeEmpty();
     await expect(soonRow.locator('.hp-xdoc-due')).not.toBeEmpty();
+  });
+
+  await step('Turn on Late: only the late bill, and the total is what is past due', async () => {
+    await page.getByTestId('expenses-filter-late').click();
+    await expect(page).toHaveURL(/late=/);
+    await expect(rowsOf(page, 'bill')).toHaveCount(1);
+    await expect(page.getByTestId('expenses-totals')).toContainText(/₪1,170\.00\s*to pay/);
+    await expect(page.getByTestId('expenses-totals')).not.toContainText('spent');
   });
 });
 

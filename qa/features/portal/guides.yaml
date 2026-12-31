@@ -49,23 +49,22 @@ features:
       - The panel offers How to connect only where the person can connect, and the guide opens over the invoice, which stays open behind it
       - Closing the guide returns to the invoice with the client, the line and the typed allocation number as they were
   - id: invoice-from-issued-and-setup
-    title: The invoice guide opens from the empty Issued list and from the ready invoicing setup, in Arabic then English
+    title: The invoice guide opens from the ready invoicing setup, in Arabic then English
     tier: secondary
-    tickets: [MUT-785]
+    tickets: [MUT-785, MUT-2595]
     paths:
       - src/content/guides/issue-first-invoice.json
-      - src/hosted/pages/views/IssuedDocuments.tsx
       - src/hosted/pages/invoicing/InvoicingSetupPage.tsx
     steps:
-      - Open Documents, Issued, in Arabic: nothing is issued yet
+      - Open the ready invoicing setup in Arabic
       - Press the guide button and read it in Arabic, right to left
       - Close it with the cross
       - Open the ready invoicing setup in English and press the guide button there
       - Press Done
     expect:
-      - The empty list offers How to issue; the guide is a drawer over it with four numbered steps each with a drawing, the note and what to do if it goes wrong
+      - The guide is a drawer over the setup with four numbered steps each with a drawing, the note and what to do if it goes wrong
       - In Arabic it reads right to left and the drawings are the Arabic ones, except the direction-neutral second step
-      - Closing it leaves the empty list as it was
+      - Closing it leaves the setup as it was
       - The ready setup offers the same guide in English, and Done closes it with the setup as it was
   - id: accountant-from-sharing
     title: The accountant guide opens from the Sharing page, in Arabic then English

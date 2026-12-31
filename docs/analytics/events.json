@@ -1,6 +1,6 @@
 {
   "version": "2.310.0",
-  "currencies": ["EUR", "ILS", "JOD", "USD"],
+  "currencies": ["EGP", "EUR", "GBP", "ILS", "JOD", "KWD", "LBP", "USD"],
   "sharedProperties": {
     "surface": {
       "type": "enum",

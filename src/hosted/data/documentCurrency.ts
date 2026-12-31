@@ -54,8 +54,8 @@ export function offeredCurrency(input: { lastCurrency: string | null | undefined
 /** The contract's way to name a currency without sending it (ADR-090). */
 export const currencyKind = (currency: string, base = 'ILS'): 'base' | 'foreign' => (currency === base ? 'base' : 'foreign');
 
-/** The code with its sign, as the menu and the pill show it (JOD has no sign of its own in use). */
-const SIGNS: Readonly<Record<string, string>> = { ILS: '₪', USD: '$', EUR: '€' };
+/** The code with its sign, as the menu and the pill show it (the others have no sign of their own in use). */
+const SIGNS: Readonly<Record<string, string>> = { ILS: '₪', USD: '$', EUR: '€', GBP: '£' };
 export const currencyOptionLabel = (code: string): string => (SIGNS[code] ? `${code} ${SIGNS[code]}` : code);
 
 /** A 422 ENTRY_MISMATCH on the currency: the server's answer to a document that left its entry's currency. */
@@ -66,9 +66,9 @@ export const entryCurrencyRefused = (details: unknown): boolean => {
 
 /**
  * MUT-1955 follow-up (Basel, 2026-12-19, Q5): a price picked from the other-currencies list keeps its own number. The
- * decimals a currency holds: JOD three, the rest two (the server's parseMoney reads the same exponent).
+ * decimals a currency holds: JOD and KWD three, the rest two (the server's parseMoney reads the same exponent).
  */
-export const priceDecimalsOf = (currency: string): number => (currency === 'JOD' ? 3 : 2);
+export const priceDecimalsOf = (currency: string): number => (currency === 'JOD' || currency === 'KWD' ? 3 : 2);
 
 /** A number that has more decimals than the document's currency holds (a JOD price on a USD or ILS document). */
 export function priceTooPrecise(raw: string, currency: string): boolean {

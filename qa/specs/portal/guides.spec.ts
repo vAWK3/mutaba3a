@@ -113,16 +113,17 @@ test('The guide opens over the issue drawer from the allocation panel, and closi
   });
 });
 
-test('The invoice guide opens from the empty Issued list and from the ready setup, in Arabic then English', { tag: '@portal.guides.invoice-from-issued-and-setup' }, async ({ page, step }) => {
+// MUT-2595 (Basel, 2026-12-27): the empty Income list has no How to issue; the ready setup keeps the guide.
+test('The invoice guide opens from the ready invoicing setup, in Arabic then English', { tag: '@portal.guides.invoice-from-issued-and-setup' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], invoicing: 'ready' });
 
-  await step('Open Documents, Issued, in Arabic: nothing is issued yet', async () => {
-    await api.open(page, `/p/${OFFICE_A}/documents/issued`, 'ar');
-    await expect(page.getByTestId('issued-empty')).toBeVisible();
+  await step('Open the ready invoicing setup in Arabic', async () => {
+    await api.open(page, SETUP, 'ar');
+    await expect(page.getByTestId('setup-ready')).toBeVisible();
   });
 
   await step('Press the guide button and read it in Arabic, right to left', async () => {
-    await page.getByRole('button', { name: 'كيف أصدر؟' }).click();
+    await page.getByTestId('setup-ready').getByRole('button', { name: 'كيف أصدر؟' }).click();
     const dialog = page.getByRole('dialog', { name: 'إصدار أول فاتورة' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('listitem')).toHaveCount(4);
@@ -133,10 +134,10 @@ test('The invoice guide opens from the empty Issued list and from the ready setu
     await attachScreenshot(page, 'ar-portal-guide-invoice');
   });
 
-  await step('Close it with the cross: the empty list is as it was', async () => {
+  await step('Close it with the cross: the setup is as it was', async () => {
     await page.getByRole('dialog', { name: 'إصدار أول فاتورة' }).getByRole('button', { name: 'إغلاق' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByTestId('issued-empty')).toBeVisible();
+    await expect(page.getByTestId('setup-ready')).toBeVisible();
   });
 
   await step('Open the ready invoicing setup in English and press the guide button there', async () => {

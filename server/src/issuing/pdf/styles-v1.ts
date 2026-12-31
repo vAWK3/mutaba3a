@@ -1,6 +1,6 @@
 import type { PdfFontFamily } from '../../pdf/fonts.js';
 import type { DocumentLanguage } from '../labels.js';
-import { documentFrame, kit, lineRows, logoNode, type Kit, type Node } from './layout.js';
+import { documentFrame, kit, fitAmounts, lineRows, logoNode, type Kit, type Node } from './layout.js';
 import type { PdfViewModel } from './model.js';
 import type { DocumentStyle } from '../types.js';
 
@@ -94,7 +94,7 @@ function linesTable(k: Kit, opts: { widths: (string | number)[]; withUnitPrice: 
   const [index, description, quantity, ...money] = opts.widths;
   const widths = vm.delivery ? [index, description, quantity, 56, ...(vm.delivery.pricesShown ? money : [])] : opts.widths;
   return {
-    table: { headerRows: 1, widths, body },
+    table: { headerRows: 1, widths: fitAmounts(widths as (string | number)[], body), body },
     rtl: vm.rtl,
     layout: {
       hLineWidth: (i: number, node: { table: { body: unknown[] } }) => (i === 1 ? opts.headerRule : opts.grid || i === 0 || i === node.table.body.length ? 1 : 0.5),
