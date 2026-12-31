@@ -53,6 +53,24 @@ export function kit<V extends KitView>(vm: V, chain: readonly PdfFontFamily[]): 
   return k;
 }
 
+/** An amount with grouped thousands, with or without its currency's sign or code. */
+const LONG_AMOUNT = /^\D{0,5}\d{1,3}(,\d{3})+\.\d{2,3}\D{0,5}$/;
+
+/** MUT-2421: a fixed money column widens for an amount past 12 characters (pounds in the billions) rather than breaking the number; shorter amounts leave the widths as they are. */
+export function fitAmounts(widths: (string | number)[], body: Node[][]): (string | number)[] {
+  return widths.map((width, column) => {
+    if (typeof width !== 'number') return width;
+    let need = width;
+    for (const row of body) {
+      const cell = row[column] as { text?: Array<{ text: string }>; fontSize?: number; colSpan?: number } | undefined;
+      if (!cell?.text || cell.colSpan) continue;
+      const value = cell.text.map((run) => run.text).join('');
+      if (value.length > 12 && LONG_AMOUNT.test(value)) need = Math.max(need, Math.ceil(value.length * (cell.fontSize ?? 10) * 0.56));
+    }
+    return need;
+  });
+}
+
 /** The lines table's body: header row, then one row per line; columns in logical order (`rtl` mirrors them). */
 export function lineRows(k: Kit, opts: { withUnitPrice: boolean; header: Node; cell: Node }): Node[][] {
   const { vm } = k;

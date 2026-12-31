@@ -163,6 +163,8 @@ test('Undocumented income is in the list, each marked', { tag: '@portal.income-d
   await step('Tap the row with no document', async () => {
     await rows.nth(1).getByRole('button').first().click();
     await expect(page.getByTestId('entry-issue-document')).toBeVisible();
+    // MUT-2595: an invoice made elsewhere can be attached instead.
+    await expect(page.getByTestId('entry-attach-invoice')).toHaveText('Attach invoice');
   });
 });
 

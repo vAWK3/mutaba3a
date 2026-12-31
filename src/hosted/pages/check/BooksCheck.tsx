@@ -6,13 +6,14 @@ import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { useLanguage } from '../../../lib/i18n/core';
 import { Button } from '../../../components/ui/Button';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
-import { ApiError, type BooksCheckLatest, type BooksCheckWindow, type Expense } from '../../api/client';
+import { ApiError, type BooksCheckFinding, type BooksCheckLatest, type BooksCheckWindow, type Expense } from '../../api/client';
 import { trackBooksCheck, trackPortal } from '../../analytics/portalAnalytics';
 import { profilePagePath } from '../../shell/youRoutes';
 import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { useWriteOffOn } from '../../data/writeOffQueries';
+import { booksCheckNext } from '../../data/booksCheckFollow';
 import { countBucket, daysBucket, groupsOf, kindCountsOf, pageStateOf, rowOf, ruleEvent, summaryOf, type Kind, type Row, type Side } from '../../data/booksCheckRules';
 import {
   isBooksCheckOff,
@@ -191,8 +192,13 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
     return rows;
   }, [pairRows, leavingPairs]);
   const allRows = groups.flatMap((g) => g.rows);
-  // The detail pane shows the picked row, else the first one that needs the person, else the first.
-  const listed = allRows.find((r) => r.id === pickedId) ?? allRows.find((r) => !r.exact) ?? allRows[0] ?? null;
+  // The detail pane shows the picked row, else the one it showed (MUT-2818: followed over a new check's new ids, or the
+  // next one when that is solved), else the first one that needs the person, else the first.
+  const [shown, setShown] = useState<{ id: string; of: typeof findings; order: readonly BooksCheckFinding[] } | null>(null);
+  const keptId = shown ? booksCheckNext(shown.order, shown.id, allRows.map((r) => r.finding)) : null;
+  const listed = allRows.find((r) => r.id === pickedId) ?? allRows.find((r) => r.id === keptId) ?? allRows.find((r) => !r.exact) ?? allRows[0] ?? null;
+  // Noted during render, so the next report is read against the one on screen.
+  if (listed && (shown?.id !== listed.id || shown.of !== findings)) setShown({ id: listed.id, of: findings, order: allRows.map((r) => r.finding) });
   // MUT-2091: an R2 group with receipts taken out is drawn (and applied) without them.
   const selected = listed && removed[listed.id] ? removedRow(listed, removed[listed.id]!, data.subjects) : listed;
   const running = data.running || run.isPending;

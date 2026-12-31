@@ -1880,7 +1880,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly fxDaily: FxDailyRateRepository = {
     get: async (date, base, quote) => {
       const row = await this.prisma.fxDailyRate.findUnique({ where: { date_base_quote: { date, base, quote } } });
-      return row ? { date: row.date, base: row.base, quote: row.quote, rate: row.rate.toFixed(8), publishedOn: row.publishedOn, source: 'ECB', fetchedAt: row.fetchedAt } : null;
+      return row ? { date: row.date, base: row.base, quote: row.quote, rate: row.rate.toFixed(8), publishedOn: row.publishedOn, source: row.source === 'BLEND' ? 'BLEND' : 'ECB', fetchedAt: row.fetchedAt } : null;
     },
     put: async (record) => {
       const data = { rate: record.rate, publishedOn: record.publishedOn, source: record.source, fetchedAt: record.fetchedAt };

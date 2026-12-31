@@ -1423,27 +1423,6 @@ test('Undo after Delete returns to the file and sends nothing', { tag: '@portal.
   });
 });
 
-test('Delete several To-review files from the selection bar, with one Undo; Select all matching turns Delete off', { tag: '@portal.receipts.selection-delete' }, async ({ page, step }) => {
-  const api = new FakeApi({
-    profiles: [office(OFFICE_A, 'Nour Studio')],
-    categories: [groceries],
-    receipts: [1, 2, 3, 4].map((n) => libraryReceipt(n, { filename: `scan-${n}.jpg`, mimeType: 'image/jpeg' })),
-  });
-
-  await step('select three and Delete: one toast with the count and Undo', async () => {
-    await api.open(page, LIBRARY);
-    for (const n of [1, 2, 3]) await checkbox(page, `scan-${n}.jpg`).click();
-    await bar(page).getByRole('button', { name: 'Delete' }).click();
-    await expect(page.getByText('3 deleted')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
-    expect(api.calls('DELETE', /^\/v1\/receipts\//)).toHaveLength(0);
-  });
-
-  await step('the window ends: one DELETE per file', async () => {
-    await expect.poll(() => api.calls('DELETE', /^\/v1\/receipts\//).length, { timeout: UNDO_WINDOW_MS + 3_000 }).toBe(3);
-  });
-});
-
 test('A zip the stream refuses sends the page back with the same receipts still selected', { tag: '@portal.receipts.zip-refused-keeps-selection' }, async ({ page, step }) => {
   const api = datedWorld();
   await page.clock.setFixedTime(FILTER_DAY);

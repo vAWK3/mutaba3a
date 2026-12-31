@@ -27,6 +27,8 @@ export interface LandingDoors {
   emailReceipts: boolean;
   /** MUT-1064: the books check is published (BOOKS_CHECK with BOOKS_CHECK_PUBLIC). */
   booksCheck: boolean;
+  /** MUT-2421: MORE_CURRENCIES is on, so the currency answer names the four new ones. Absent while off. */
+  newCurrencies?: true;
 }
 
 const CLOSED: LandingDoors = { signup: false, starterPlan: false, emailReceipts: false, booksCheck: false };
@@ -45,8 +47,8 @@ export async function fetchDoors(portalUrl: string, fetchFn: FetchLike = fetch):
     if (!res.ok) return CLOSED;
     const body: unknown = await res.json();
     if (typeof body !== 'object' || body === null) return CLOSED;
-    const doors = body as { signup?: unknown; starterPlan?: unknown; emailReceipts?: unknown; booksCheck?: unknown };
-    return { signup: doors.signup === true, starterPlan: doors.starterPlan === true, emailReceipts: doors.emailReceipts === true, booksCheck: doors.booksCheck === true };
+    const doors = body as { signup?: unknown; starterPlan?: unknown; emailReceipts?: unknown; booksCheck?: unknown; newCurrencies?: unknown };
+    return { signup: doors.signup === true, starterPlan: doors.starterPlan === true, emailReceipts: doors.emailReceipts === true, booksCheck: doors.booksCheck === true, ...(doors.newCurrencies === true ? { newCurrencies: true as const } : {}) };
   } catch {
     return CLOSED;
   } finally {
@@ -99,7 +101,7 @@ export function withVisitAcquisition(href: string, source: SignupSource, languag
  * plan, which it does only while someone could sign up for it; and whether it shows the receipts-by-email block,
  * which it does only once the server opens that feature to every paid account (stage 3), signup open or not.
  */
-export function useLandingDoors(language: Language, source: SignupSource = { from: 'home' }): { signupUrl: string | null; starter: boolean; emailReceipts: boolean; booksCheck: boolean } {
+export function useLandingDoors(language: Language, source: SignupSource = { from: 'home' }): { signupUrl: string | null; starter: boolean; emailReceipts: boolean; booksCheck: boolean; newCurrencies?: true } {
   const portalUrl = hostedPortalUrl();
   const [doors, setDoors] = useState<LandingDoors>(CLOSED);
 
@@ -107,7 +109,7 @@ export function useLandingDoors(language: Language, source: SignupSource = { fro
     if (!portalUrl) return;
     let live = true;
     void doorsOnce(portalUrl).then((answer) => {
-      if (live && (answer.signup || answer.emailReceipts || answer.booksCheck)) setDoors(answer);
+      if (live && (answer.signup || answer.emailReceipts || answer.booksCheck || answer.newCurrencies)) setDoors(answer);
     });
     return () => {
       live = false;
@@ -115,5 +117,5 @@ export function useLandingDoors(language: Language, source: SignupSource = { fro
   }, [portalUrl]);
 
   const signupUrl = doors.signup && portalUrl ? withVisitAcquisition(signupHref(portalUrl, language), source, language) : null;
-  return { signupUrl, starter: signupUrl !== null && doors.starterPlan, emailReceipts: doors.emailReceipts, booksCheck: doors.booksCheck };
+  return { signupUrl, starter: signupUrl !== null && doors.starterPlan, emailReceipts: doors.emailReceipts, booksCheck: doors.booksCheck, ...(doors.newCurrencies ? { newCurrencies: true as const } : {}) };
 }
