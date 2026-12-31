@@ -1,3 +1,4 @@
+import { missingReceiptsOf } from '../reminders/missing.js';
 import { addDays, todayIn } from '../dates.js';
 import { DUE_SOON_DAYS } from '../home/rules.js';
 import { OPEN_ALLOCATION_HOLD_STATUSES, type LedgerStore, type VatClientView, type VatPeriodRecord } from '../repositories/ports.js';
@@ -131,7 +132,7 @@ const vatMissing: WaitingSource<Ctx> = {
       late.slice(0, WAITING_ITEMS).map(async (p) => {
         const period = periodOf(p);
         const [counts] = period ? await ctx.store.reminders.periodCounts(p.profileId, [period]) : [];
-        return periodItem(ctx, 'vat_missing', p, counts ? Math.max(0, counts.expenses - counts.withReceipt) : null);
+        return periodItem(ctx, 'vat_missing', p, counts ? missingReceiptsOf(counts) : null);
       }),
     );
     return { count: late.length, items };

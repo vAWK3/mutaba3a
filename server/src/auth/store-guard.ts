@@ -472,7 +472,7 @@ export const STORE_ACCESS: StoreAccess = {
   caseEvidence: { start: 'sessionOnly', get: { read: 'attachments' }, completeFile: 'sessionOnly', listOf: { read: 'attachments' }, remove: 'sessionOnly', purgeOld: 'operator' },
   // MUT-2083: the bell is the person's own; the routes are session-only and /v1/me reads the flag for any principal that may read it.
   notifications: { record: 'sessionOnly', recentOf: 'sessionOnly', hasUnread: 'read', markRead: 'sessionOnly', markAllRead: 'sessionOnly', markRequestRead: 'sessionOnly', readRequestKeys: 'sessionOnly' },
-  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read', listRecent: 'read', withoutTaxId: 'read', collectionLevelOf: 'read', setCollectionLevel: { write: 'customers' } },
+  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read', listRecent: 'read', namesOf: 'read', withoutTaxId: 'read', collectionLevelOf: 'read', setCollectionLevel: { write: 'customers' } },
   projects: {
     create: { write: 'projects' },
     officeMatter: { write: 'projects' },
@@ -633,6 +633,7 @@ export const STORE_ACCESS: StoreAccess = {
     // The bucket's ROWS are expenses with no receipt: classified as a read, refused for an accountant below (ACCOUNTANT_REFUSED_READS, ADR-258).
     withoutReceiptItems: { read: 'expenses' },
     waiveNeedsReceiptMonth: { write: 'expenses' },
+    waiveReceipts: { write: 'expenses' },
     unwaiveReceipts: { write: 'expenses' },
     setReceiptWaived: { write: 'expenses' },
     // MUT-574 phase 2 (ADR-629): the last allocation check, written by the check of a saved expense.

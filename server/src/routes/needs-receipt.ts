@@ -31,6 +31,7 @@ import { rulesOf } from '../jurisdictions/index.js';
  *                                               month; where invoicing is off, also a statement's income with no invoice
  *   POST /v1/expenses/{expenseId}/receipt-waived  sets or clears "No receipt"
  *   POST /v1/expenses/needs-receipt/waive-month  MUT-1651 (D6): "No receipt" on every listed row of one month, one call
+ *   POST /v1/expenses/needs-receipt/waive        MUT-2767: "No receipt" on up to 500 chosen rows, all or nothing
  *   POST /v1/expenses/needs-receipt/unwaive      MUT-1651: clears the mark on up to 500 expenses (undo, a single row)
  *   GET  /v1/expenses/without-receipt            MUT-1651 (D7, D8): the marked ones, totals per currency and category + rows
  *
@@ -171,6 +172,11 @@ const WaiveMonthRequestSchema = z
   .strict()
   .openapi('WaiveNeedsReceiptMonthRequest');
 const WaiveMonthResponseSchema = z.object({ ids: z.array(z.string().uuid()).openapi({ description: 'The expenses it marked, for the undo.' }) }).openapi('WaiveNeedsReceiptMonthResponse');
+const WaiveChosenRequestSchema = z
+  .object({ ids: z.array(z.string().uuid()).min(1).max(MAX_UNWAIVE) })
+  .strict()
+  .openapi('WaiveReceiptsRequest');
+const WaiveChosenResponseSchema = z.object({ ids: z.array(z.string().uuid()).openapi({ description: 'The expenses it marked, for the undo; one already marked is left out.' }) }).openapi('WaiveReceiptsResponse');
 const UnwaiveRequestSchema = z
   .object({ ids: z.array(z.string().uuid()).min(1).max(MAX_UNWAIVE) })
   .strict()
@@ -299,6 +305,32 @@ export function needsReceiptRoutes(store: LedgerStore, vatAtRisk: NeedsReceiptVa
         await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'expense.receipt_waived_month', entityType: 'expense', entityId: null, metadata: { month, count: ids.length }, requestId: c.get('requestId') });
       }
       return c.json({ ids }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/expenses/needs-receipt/waive',
+      tags: ['Expenses'],
+      summary: 'Mark chosen Needs receipt rows No receipt (MUT-2767)',
+      description:
+        'Marks the expenses of `ids` (1 to 500) `receiptWaived`, all or nothing in one transaction, and answers the ones it marked so the caller can undo it with POST /v1/expenses/needs-receipt/unwaive. One already marked is left alone, so a repeat changes nothing. 404 with `id` when one is not a live expense of this profile; 409 NOT_IN_NEEDS_RECEIPT with `id` when one no longer needs a receipt (a receipt was attached since); nothing is marked in either case. It changes no money, so a closed month does not refuse it. One audit entry for the call. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant. Since 1.665.0-mut2767.',
+      security: PERSON,
+      middleware: [requireScope('expenses:write')] as const,
+      request: { body: { required: true, content: { 'application/json': { schema: WaiveChosenRequestSchema } } } },
+      responses: { 200: { description: 'The ids it marked', content: { 'application/json': { schema: WaiveChosenResponseSchema } } }, ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      assertRole(c);
+      const { organization, user } = sessionAuth(c);
+      const result = await store.expenses.waiveReceipts(organization.id, c.req.valid('json').ids, c.get('now')());
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such expense', { id: result.id });
+      if (result.kind === 'not_listed') throw new ApiError('CONFLICT', 'This expense no longer needs a receipt', { reason: 'NOT_IN_NEEDS_RECEIPT', id: result.id });
+      if (result.ids.length > 0) {
+        await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'expense.receipts_waived', entityType: 'expense', entityId: null, metadata: { count: result.ids.length }, requestId: c.get('requestId') });
+      }
+      return c.json({ ids: result.ids }, 200);
     },
   );
 

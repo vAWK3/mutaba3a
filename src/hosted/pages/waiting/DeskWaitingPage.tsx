@@ -10,9 +10,11 @@ import { useWriteGate } from '../../session/me';
 import { useDeskOpen } from '../../shell/nav/useNavSections';
 import { Form101ReviewDrawer } from '../employees/Form101ReviewDrawer';
 import { PageHeader } from '../views/shared';
-import { NextOffer, WaitingFilters, WaitingGroupList, WaitingRow, WaitingStates } from './WaitingParts';
+import { NextOffer, WaitingFilters, WaitingRow, WaitingStates } from './WaitingParts';
+import { PlainSection, WaitingSections } from './WaitingSections';
 import { clearOpened, noteOpened, useOffer } from './nextOffer';
-import { chipsOf, deskDoorOf, filterKeyOf, groupsOf } from './waitingRules';
+import { chipsOf, deskDoorOf, filterKeyOf } from './waitingRules';
+import { openSection, sectionsOf } from './sectionRules';
 
 const DESK = 'desk';
 
@@ -50,7 +52,7 @@ function DeskWaitingBody({ search, setSearch }: { search: DeskWaitingSearch; set
   if (found && kept !== found) setKept(found);
   const open = search.item && kept?.id === search.item && kept.opens.kind === 'FORM_101' && kept.client ? kept : null;
 
-  const here = (item?: string) => setSearch({ ...(filter ? { filter } : {}), ...(item ? { item } : {}) });
+  const here = (source: string | undefined, item?: string) => setSearch({ ...(filter ? { filter } : {}), ...(source ? { section: source } : {}), ...(item ? { item } : {}) });
   const pick = (next: DeskWaitingFilterKey | undefined) => {
     clearOpened();
     setSearch(next ? { filter: next } : {});
@@ -59,7 +61,7 @@ function DeskWaitingBody({ search, setSearch }: { search: DeskWaitingSearch; set
     trackWaitingItemOpened('desk', group.source);
     noteOpened(DESK, group, item.id);
     const door = deskDoorOf(group.source, item);
-    if (door.at === 'here') here(item.id);
+    if (door.at === 'here') here(group.source, item.id);
     else if (door.at === 'overlay' && door.search.talk) conversations.openTalk(door.search.talk, 'inbox');
   };
   const openNext = (item: WaitingItem) => {
@@ -73,7 +75,8 @@ function DeskWaitingBody({ search, setSearch }: { search: DeskWaitingSearch; set
 
   // Accountant access is off on this server: the desk has nothing of its own to wait
   if (data === null) return <Navigate to="/client-books" replace />;
-  const groups = data ? groupsOf(data, filter) : [];
+  const sections = data ? sectionsOf(data, filter) : [];
+  const section = openSection(sections, search.section, search.item);
   const failed = (data?.failed ?? []).some((f) => !filter || filterKeyOf(f.filter) === filter);
   return (
     <>
@@ -83,21 +86,16 @@ function DeskWaitingBody({ search, setSearch }: { search: DeskWaitingSearch; set
       <WaitingStates list={list} failed={failed}>
         {() => (
           <>
-            {groups.length === 0 && !failed && !(offer && offer.next === null) && <Empty title={t(filter ? 'hosted.waiting.allDone' : 'hosted.waiting.nothing')} />}
-            {groups.map((group) => (
-              <WaitingGroupList
-                key={group.source}
-                group={group}
-                page={null}
-                brief={!filter}
-                onAll={() => pick(filterKeyOf(group.filter) as DeskWaitingFilterKey)}
-                row={(item) => <WaitingRow key={item.id} source={group.source} item={item} door={deskDoorOf(group.source, item)} onOpen={() => openItem(group, item)} />}
-              />
-            ))}
+            {sections.length === 0 && !failed && !(offer && offer.next === null) && <Empty title={t(filter ? 'hosted.waiting.allDone' : 'hosted.waiting.nothing')} />}
+            {section && (
+              <WaitingSections sections={sections} open={section} onPick={(next) => setSearch({ ...(filter ? { filter } : {}), section: next })}>
+                <PlainSection group={section} row={(item) => <WaitingRow key={item.id} source={section.source} item={item} door={deskDoorOf(section.source, item)} onOpen={() => openItem(section, item)} />} />
+              </WaitingSections>
+            )}
           </>
         )}
       </WaitingStates>
-      {open?.client && <Form101ReviewDrawer door={{ kind: 'client', profileId: open.client.profileId }} employeeId={open.opens.params?.employeeId ?? ''} versionId={open.opens.id} writable={writable} onClose={() => here()} />}
+      {open?.client && <Form101ReviewDrawer door={{ kind: 'client', profileId: open.client.profileId }} employeeId={open.opens.params?.employeeId ?? ''} versionId={open.opens.id} writable={writable} onClose={() => here(search.section)} />}
     </>
   );
 }

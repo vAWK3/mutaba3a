@@ -262,6 +262,16 @@ describe('accounts and mappings', () => {
     expect((await patch({ defaultCurrency: 'ILS', name: 'Haddad & Co' }, version)).status).toBe(200);
   });
 
+  it('writes neither the default nor the chosen currencies when the open books refuse the default (MUT-2773)', async () => {
+    const { h, owner, profileId } = await opened();
+    const stored = async () => (await h.store.organizations.getById(profileId))!;
+    const before = await stored();
+    const refused = await call(h, { ...owner.auth, ...idem() }, 'PATCH', `/v1/profiles/${profileId}`, { defaultCurrency: 'USD', currencies: ['USD', 'JOD'] }, before.version);
+    expect([refused.status, await codeOf(refused)]).toEqual([409, 'LEDGER_CURRENCY_LOCKED']);
+    const after = await stored();
+    expect([after.defaultCurrency, after.currencies, after.version]).toEqual([before.defaultCurrency, before.currencies, before.version]);
+  });
+
   it('the operator’s CLI opens books once, after a dry run', async () => {
     const { h, owner, profileId } = await setup();
     const lines: string[] = [];

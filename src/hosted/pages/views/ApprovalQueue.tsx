@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
@@ -10,13 +10,14 @@ import { ClosedMonthNotice } from '../../components/ClosedMonthNotice';
 import { closedMonthOf } from '../../data/closeRules';
 import { Empty, QueryView } from '../../components/QueryView';
 import { ExpenseDrawer } from '../../components/ExpenseDrawer';
-import { useDecideExpense, usePendingExpenses } from '../../data/approvalQueries';
+import { useApproveExpenses, useDecideExpense, usePendingExpenses } from '../../data/approvalQueries';
 import { useMembers } from '../../data/memberQueries';
 import { mayApproveExpenses } from '../../data/roleAccess';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { useProfile, useWriteGate } from '../../session/me';
 import { ExpensesNav } from '../expenses/ExpensesNav';
+import { focusHead, type Bulk } from '../waiting/WaitingSections';
 import { PageHeader } from './shared';
 
 /**
@@ -35,13 +36,16 @@ export function ApprovalQueuePage() {
  * MUT-2542: under Waiting for you's Approve (`embedded`): the same queue without a page header, and a row's name opens
  * the expense with its receipt, where it is approved or sent back too.
  */
-export function ApprovalQueue({ profile, embedded = false, open, setOpen }: { profile: HostedProfile; embedded?: boolean; open?: string | undefined; setOpen?: (expenseId: string | undefined) => void }) {
+export function ApprovalQueue({ profile, embedded = false, open, setOpen, head }: { profile: HostedProfile; embedded?: boolean; open?: string | undefined; setOpen?: (expenseId: string | undefined) => void; head?: (bulk: Bulk | null) => ReactNode }) {
   const { t } = useLanguage();
   const tp = useTp();
   const { writable } = useWriteGate();
   const queue = usePendingExpenses(profile.id, true);
   const members = useMembers(profile.id);
   const decide = useDecideExpense(profile.id);
+  const approveAll = useApproveExpenses(profile.id);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [failed, setFailed] = useState(false);
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [announce, setAnnounce] = useState('');
   const [refreshed, setRefreshed] = useState(false);
@@ -53,6 +57,40 @@ export function ApprovalQueue({ profile, embedded = false, open, setOpen }: { pr
   const names = useMemo(() => new Map((members.data?.items ?? []).flatMap((m) => (m.userId ? [[m.userId, m.name] as const] : []))), [members.data]);
   const rows = queue.data ?? [];
   const looking = open ? rows.find((row) => row.id === open) : undefined;
+
+  // MUT-2767: ticked rows approved together, from Waiting for you's heading
+  const chosen = rows.filter((row) => selected.has(row.id));
+  async function onApproveChosen() {
+    setRefreshed(false);
+    setClosed(null);
+    setFailed(false);
+    try {
+      const done = await approveAll.mutateAsync(chosen);
+      setSelected(new Set());
+      if (done.closedMonth) setClosed(done.closedMonth);
+      if (done.passed) setRefreshed(true);
+      setAnnounce(tp('hosted.approval.approvedLeft', rows.length - done.approved));
+    } catch {
+      setFailed(true);
+    }
+    focusHead();
+  }
+  const bulk: Bulk | null =
+    writable && rows.length > 0
+      ? {
+          all: rows.length,
+          selected: chosen.length,
+          state: chosen.length === 0 ? 'none' : chosen.length === rows.length ? 'all' : 'some',
+          onAll: () => setSelected(chosen.length === rows.length ? new Set() : new Set(rows.map((row) => row.id))),
+          onClear: () => {
+            setSelected(new Set());
+            focusHead();
+          },
+          action: t('hosted.approval.approve'),
+          onAct: () => void onApproveChosen(),
+          busy: approveAll.isPending || decide.isPending,
+        }
+      : null;
 
   /** DR8: after a decision, the next row's Approve takes focus (or the heading once the queue is empty). */
   function focusAfter(id: string) {
@@ -88,10 +126,17 @@ export function ApprovalQueue({ profile, embedded = false, open, setOpen }: { pr
           <ExpensesNav active={null} />
         </>
       )}
+      {head?.(bulk)}
       <p className="sr-only" role="status" aria-live="polite">
         {announce}
       </p>
       {closed && <ClosedMonthNotice month={closed} profile={profile} />}
+      {failed && (
+        <div className="hp-banner hp-banner-error" role="alert">
+          <ErrorIcon className="hp-banner-icon" />
+          <span>{t('hosted.documentFirst.failed')}</span>
+        </div>
+      )}
       {refreshed && (
         <div className="hp-banner hp-banner-info" role="status">
           <ErrorIcon className="hp-banner-icon" />
@@ -106,10 +151,16 @@ export function ApprovalQueue({ profile, embedded = false, open, setOpen }: { pr
                 key={expense.id}
                 expense={expense}
                 who={expense.createdByUserId ? (names.get(expense.createdByUserId) ?? '') : ''}
-                busy={decide.isPending && decide.variables?.expense.id === expense.id}
+                busy={approveAll.isPending || (decide.isPending && decide.variables?.expense.id === expense.id)}
                 writable={writable}
                 rejecting={rejecting === expense.id}
                 {...(setOpen ? { onOpen: () => setOpen(expense.id) } : {})}
+                {...(head && writable
+                  ? {
+                      selected: selected.has(expense.id),
+                      onSelect: (on: boolean) => setSelected((now) => (on ? new Set(now).add(expense.id) : new Set([...now].filter((id) => id !== expense.id)))),
+                    }
+                  : {})}
                 approveRef={(el) => {
                   if (el) approveButtons.current.set(expense.id, el);
                   else approveButtons.current.delete(expense.id);
@@ -164,6 +215,9 @@ interface ApprovalRowProps {
   rejecting: boolean;
   /** Opens the expense and its receipt; without it the row is text only. */
   onOpen?: () => void;
+  /** MUT-2767: its box, where several are approved together. */
+  selected?: boolean;
+  onSelect?: (on: boolean) => void;
   approveRef: (el: HTMLButtonElement | null) => void;
   onApprove: () => void;
   onReject: () => void;
@@ -171,7 +225,7 @@ interface ApprovalRowProps {
   onSaveRejection: (reason: string) => void;
 }
 
-function ApprovalRow({ expense, who, busy, writable, rejecting, onOpen, approveRef, onApprove, onReject, onCancelReject, onSaveRejection }: ApprovalRowProps) {
+function ApprovalRow({ expense, who, busy, writable, rejecting, onOpen, selected = false, onSelect, approveRef, onApprove, onReject, onCancelReject, onSaveRejection }: ApprovalRowProps) {
   const { t, language } = useLanguage();
   const [reason, setReason] = useState('');
   const [missing, setMissing] = useState(false);
@@ -188,14 +242,19 @@ function ApprovalRow({ expense, who, busy, writable, rejecting, onOpen, approveR
 
   return (
     <li className="hp-passkey-row hp-approval-row" data-testid="approval-row">
+      {onSelect && (
+        <label className="hp-wait-tick">
+          <input type="checkbox" checked={selected} onChange={(event) => onSelect(event.target.checked)} aria-label={t('hosted.review.select', { name: what })} />
+        </label>
+      )}
       <div className="hp-passkey-text">
         {onOpen ? (
-          <button type="button" className="hp-passkey-name hp-review-title-btn" dir="auto" onClick={onOpen}>
-            {what}
+          <button type="button" className="hp-passkey-name hp-review-title-btn" onClick={onOpen}>
+            <bdi>{what}</bdi>
           </button>
         ) : (
-          <span className="hp-passkey-name" dir="auto">
-            {what}
+          <span className="hp-passkey-name">
+            <bdi>{what}</bdi>
           </span>
         )}
         <span className="hp-option-sub">

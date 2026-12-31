@@ -17400,6 +17400,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/expenses/needs-receipt/waive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark chosen Needs receipt rows No receipt (MUT-2767)
+         * @description Marks the expenses of `ids` (1 to 500) `receiptWaived`, all or nothing in one transaction, and answers the ones it marked so the caller can undo it with POST /v1/expenses/needs-receipt/unwaive. One already marked is left alone, so a repeat changes nothing. 404 with `id` when one is not a live expense of this profile; 409 NOT_IN_NEEDS_RECEIPT with `id` when one no longer needs a receipt (a receipt was attached since); nothing is marked in either case. It changes no money, so a closed month does not refuse it. One audit entry for the call. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant. Since 1.665.0-mut2767.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WaiveReceiptsRequest"];
+                };
+            };
+            responses: {
+                /** @description The ids it marked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WaiveReceiptsResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/expenses/needs-receipt/unwaive": {
         parameters: {
             query?: never;
@@ -34417,7 +34514,7 @@ export interface paths {
         put?: never;
         /**
          * Mark entries not for invoice, or bring them back (bulk)
-         * @description MUT-660: all or nothing, in one transaction. A marked entry is due no document and counts outside Invoice income (it stays in All income, the accountant’s view and exports). An entry already at `value` is left alone, so a replay changes nothing (`changed` counts what changed). Marking an entry with a tax document (a live tax invoice or an invoice-receipt; a receipt doesn’t count) is 409 HAS_TAX_DOCUMENT and changes nothing: a credit note comes first.
+         * @description MUT-660: all or nothing, in one transaction. A marked entry is due no document and counts outside Invoice income (it stays in All income, the accountant’s view and exports). An entry already at `value` is left alone, so a replay changes nothing (`changed` counts what changed). Marking an entry with a tax document (a live tax invoice or an invoice-receipt; a receipt doesn’t count) is 409 HAS_TAX_DOCUMENT and changes nothing: a credit note comes first. MUT-2767: where the country’s rules don’t allow the mark, `value: true` is 409 NOT_FOR_INVOICE_NOT_ALLOWED; `false` always works.
          */
         post: {
             parameters: {
@@ -66185,7 +66282,7 @@ export interface paths {
         head?: never;
         /**
          * Change the phone, email or website (MUT-2506)
-         * @description Owners and co-owners. Before the invoicing details exist they are held on the profile and the details take them (MUT-2791, since 1.665.0-mut2791). If-Match: the group’s `version`. 404 while BUSINESS_SETUP is off.
+         * @description Owners and co-owners. Before the invoicing details exist they are held on the profile and the details take them (MUT-2791, since 1.666.0-mut2791). If-Match: the group’s `version`. 404 while BUSINESS_SETUP is off.
          */
         patch: {
             parameters: {
@@ -85423,7 +85520,7 @@ export interface paths {
         get?: never;
         /**
          * Save the contacts before the invoicing details exist (MUT-2791)
-         * @description Phone, email and website of a business that has no invoicing details yet (those need a legal name, a type and a number). They are held on the profile, read back by GET /v1/business-brand, the business setup page and partner apps, and taken by the details when PUT /v1/issuer first creates them. Once the details exist this is 409 VERSION_MISMATCH: change them with PUT /v1/issuer. The profile’s owners only. Since 1.665.0-mut2791. Audited (`business_brand.saved`); every connected partner app gets `business_identity.changed`.
+         * @description Phone, email and website of a business that has no invoicing details yet (those need a legal name, a type and a number). They are held on the profile, read back by GET /v1/business-brand, the business setup page and partner apps, and taken by the details when PUT /v1/issuer first creates them. Once the details exist this is 409 VERSION_MISMATCH: change them with PUT /v1/issuer. The profile’s owners only. Since 1.666.0-mut2791. Audited (`business_brand.saved`); every connected partner app gets `business_identity.changed`.
          */
         put: {
             parameters: {
@@ -85532,6 +85629,92 @@ export interface paths {
                 };
                 /** @description Key lacks the required scope */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/waiting/{source}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One section of Waiting for you, whole (MUT-2767)
+         * @description To issue, To attach and Needs receipt, whose rows are marked together: up to 500 rows of the last 12 months, and apart from them up to 500 dated before `older.before`. `count` is the section’s whole count, as GET /v1/waiting gives it. Mark expenses with POST /v1/expenses/needs-receipt/waive and income with POST /v1/documents-due/not-for-invoice (offer that only while `notForInvoiceAllowed`). A repeat date (`opens.params.entry` `repeat`) and statement income (`opens.kind` `INCOME`) take no mark. 404 where the section is not this person’s to open; 403 for an accountant. `Cache-Control: private, no-store`. Since 1.665.0-mut2767.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    source: "to_issue" | "to_attach" | "needs_receipt";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The section */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WaitingSection"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -101843,6 +102026,13 @@ export interface components {
             profileId?: string;
             /** @description YYYY-MM, the month group as Needs receipt lists it: a statement’s month, else the month of the expense’s date. */
             month: string;
+        };
+        WaiveReceiptsResponse: {
+            /** @description The expenses it marked, for the undo; one already marked is left out. */
+            ids: string[];
+        };
+        WaiveReceiptsRequest: {
+            ids: string[];
         };
         UnwaiveReceiptsResponse: {
             /** @description The expenses that carried the mark and no longer do. */
@@ -118959,7 +119149,7 @@ export interface components {
                 /** @enum {string} */
                 filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
             }[];
-            /** @description Every group’s count together: the number beside Waiting for you. */
+            /** @description How many things wait: the number beside Waiting for you. Since 1.665.0-mut2767 a thing in two groups counts once, so it can be less than the groups’ counts together. */
             total: number;
             groups: components["schemas"]["WaitingGroup"][];
             /** Format: date-time */
@@ -119019,6 +119209,21 @@ export interface components {
                 profileId: string;
                 name: string;
             } | null;
+        };
+        WaitingSection: {
+            /** @enum {string} */
+            source: "to_issue" | "to_attach" | "needs_receipt";
+            count: number;
+            items: components["schemas"]["WaitingItem"][];
+            /** @description The rows dated before `before`. */
+            older: {
+                /** Format: date */
+                before: string;
+                count: number;
+                items: components["schemas"]["WaitingItem"][];
+            };
+            /** @description Whether the country’s rules let income be marked Not for invoice; null on Needs receipt. */
+            notForInvoiceAllowed: boolean | null;
         };
         SearchResults: {
             groups: components["schemas"]["SearchGroup"][];

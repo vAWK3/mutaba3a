@@ -1,4 +1,5 @@
 import type { HomeContext } from '../home/context.js';
+import type { ExpenseRecord } from '../repositories/ports.js';
 import type { ReviewScope } from '../review/types.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
 
@@ -71,6 +72,8 @@ export interface WaitingFound {
   count: number;
   /** The first ones, at most WAITING_ITEMS. */
   items: WaitingItem[];
+  /** MUT-2767: how many of `count` another list on the page already counts; the page's number leaves them out. */
+  elsewhere?: number;
 }
 
 export interface WaitingSource<Ctx> {
@@ -81,7 +84,7 @@ export interface WaitingSource<Ctx> {
   find(ctx: Ctx): Promise<WaitingFound>;
 }
 
-export interface WaitingGroup extends WaitingFound {
+export interface WaitingGroup extends Omit<WaitingFound, 'elsewhere'> {
   source: WaitingSourceId;
   filter: WaitingFilter;
 }
@@ -90,7 +93,7 @@ export interface WaitingPayload {
   /** `partial`: a source failed or ran late and is named in `failed`; the rest stand. */
   status: 'ok' | 'partial';
   failed: Array<{ source: WaitingSourceId; filter: WaitingFilter }>;
-  /** Every group's count together. */
+  /** How many things wait. MUT-2767: one that stands in two groups counts once, so it can be less than their counts together. */
   total: number;
   /** Only groups with something waiting. */
   groups: WaitingGroup[];
@@ -102,10 +105,24 @@ export const WAITING_ITEMS = 50;
 /** The most a source counts by reading rows. */
 export const WAITING_READ = 200;
 
+/** MUT-2767: the most rows a section read carries, of the last year and again of older ones: what one mark takes. */
+export const SECTION_ITEMS = 500;
+/** MUT-2767: rows dated before today minus this many months are the closed "older" group. */
+export const OLDER_MONTHS = 12;
+
+/** Reads two sources need, made once per request and only when asked for. */
+export interface ProfileWaitingReads {
+  /** Every expense Needs receipt lists. */
+  needsReceiptIds(): Promise<string[]>;
+  /** The expenses Expenses to approve shows. */
+  pendingExpenses(): Promise<ExpenseRecord[]>;
+}
+
 /** A profile's facts: Home's, with the review's scope and the switches only this page reads. */
 export interface ProfileWaitingContext extends HomeContext {
   /** A business profile (not a person's own). */
   business: boolean;
+  reads: ProfileWaitingReads;
   /** Null while REVIEW_INBOX is off. */
   review: ReviewScope | null;
   on: {

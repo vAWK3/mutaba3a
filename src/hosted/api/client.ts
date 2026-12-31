@@ -1967,6 +1967,8 @@ export const api = {
   profileHome: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/profiles/{profileId}/home'>>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/home`, { signal }),
   reviewCounts: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/review/counts'>>('GET', '/v1/review/counts', { profileId, signal }),
   /** MUT-2542: everything that waits on the person on this profile, by filter and source; each group's first rows. */
+  /** MUT-2767: one of the sections whose rows are marked together, whole. */
+  waitingSection: (profileId: string, source: Schemas['WaitingSection']['source'], signal?: AbortSignal) => request<Schemas['WaitingSection']>('GET', `/v1/waiting/${source}`, { profileId, signal }),
   waiting: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/waiting'>>('GET', '/v1/waiting', { profileId, signal }),
   /** MUT-2547: the files nobody recognised, each with a suggestion or why there is none, and the number of them. */
   unassigned: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/unassigned'>>('GET', '/v1/unassigned', { profileId, signal }),
@@ -1996,6 +1998,8 @@ export const api = {
   // MUT-1652 (ADR-497): the document-first pages. A month of Needs receipt marked in one call and its undo; the two buckets.
   waiveNeedsReceiptMonth: (profileId: string, month: string) =>
     request<Schemas['WaiveNeedsReceiptMonthResponse']>('POST', '/v1/expenses/needs-receipt/waive-month', { profileId, body: { month } }),
+  /** MUT-2767: chosen expenses, at most 500, all or nothing; answers the ones it marked. */
+  waiveReceipts: (profileId: string, ids: string[]) => request<Schemas['WaiveReceiptsResponse']>('POST', '/v1/expenses/needs-receipt/waive', { profileId, body: { ids } }),
   unwaiveReceipts: (profileId: string, ids: string[]) => request<Schemas['UnwaiveReceiptsResponse']>('POST', '/v1/expenses/needs-receipt/unwaive', { profileId, body: { ids } }),
   withoutReceipt: (profileId: string, query: Query<'/v1/expenses/without-receipt'> = {}, signal?: AbortSignal) =>
     request<WithoutReceiptBucket>('GET', '/v1/expenses/without-receipt', { profileId, query, signal }),

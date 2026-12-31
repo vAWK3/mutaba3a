@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type Expense } from '../api/client';
+import { ApiError, api, type Expense } from '../api/client';
 import { trackPortal } from '../analytics/portalAnalytics';
 import { ME_KEY, profileKey } from '../session/me';
+import { closedMonthOf } from './closeRules';
 import { expenseKey, invalidateExpenses } from './expenseQueries';
 
 /**
@@ -34,6 +35,32 @@ export function useDecideExpense(profileId: string) {
       void queryClient.invalidateQueries({ queryKey: expenseKey(profileId, expense.id) });
     },
     // Decided or refused (stale, already decided), the queue and every total read the server again.
+    onSettled: () => invalidateExpenses(queryClient, profileId),
+  });
+}
+
+/** MUT-2767: several approved together, one after the other. One decided or changed meanwhile is passed over; a closed month stops nothing else and is named. */
+export function useApproveExpenses(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (expenses: readonly Expense[]) => {
+      let approved = 0;
+      let closedMonth: string | null = null;
+      let passed = false;
+      for (const expense of expenses) {
+        try {
+          await api.decideExpense(profileId, expense.id, { decision: 'APPROVED' }, String(expense.version));
+          approved += 1;
+          void trackPortal('expense_decided', { decision: 'approved' });
+        } catch (error) {
+          const month = closedMonthOf(error);
+          if (month) closedMonth = month;
+          else if (error instanceof ApiError && error.code === 'CONFLICT') passed = true;
+          else throw error;
+        }
+      }
+      return { approved, closedMonth, passed };
+    },
     onSettled: () => invalidateExpenses(queryClient, profileId),
   });
 }

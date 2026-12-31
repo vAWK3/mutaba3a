@@ -729,7 +729,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       const setSearch = useReplaceSearch();
       const search = omitShellOverlay(reviewRoute.useSearch());
       // MUT-2542: To review is Waiting for you's Check; the open item and the kind come along
-      if (useWaitingOn()) return <Navigate to={`/p/${profile.id}/waiting`} search={(prev: Raw) => ({ ...pickShellOverlay(prev), filter: 'check', ...search })} state={(state) => state} replace />;
+      if (useWaitingOn()) return <Navigate to={`/p/${profile.id}/waiting`} search={(prev: Raw) => ({ ...pickShellOverlay(prev), filter: 'check', section: 'review', ...search })} state={(state) => state} replace />;
       return <ReviewPage search={search} setSearch={setSearch} />;
     },
   });
@@ -766,7 +766,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: function Approve() {
       const profile = useProfile();
       // MUT-2542: the queue is Waiting for you's Approve. An owner with no staff has no role, and their old link opens it too
-      return useWaitingOn() && !isSubmitter(profile) ? <Navigate to={`/p/${profile.id}/waiting`} search={{ filter: 'approve' }} replace /> : <ApprovalQueuePage />;
+      return useWaitingOn() && !isSubmitter(profile) ? <Navigate to={`/p/${profile.id}/waiting`} search={{ filter: 'approve', section: 'expense_approval' }} replace /> : <ApprovalQueuePage />;
     },
   });
 

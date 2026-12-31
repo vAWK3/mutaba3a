@@ -105,7 +105,7 @@ export function businessBrandRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Issuing'],
       summary: 'Save the contacts before the invoicing details exist (MUT-2791)',
       description:
-        'Phone, email and website of a business that has no invoicing details yet (those need a legal name, a type and a number). They are held on the profile, read back by GET /v1/business-brand, the business setup page and partner apps, and taken by the details when PUT /v1/issuer first creates them. Once the details exist this is 409 VERSION_MISMATCH: change them with PUT /v1/issuer. The profile’s owners only. Since 1.665.0-mut2791. Audited (`business_brand.saved`); every connected partner app gets `business_identity.changed`.',
+        'Phone, email and website of a business that has no invoicing details yet (those need a legal name, a type and a number). They are held on the profile, read back by GET /v1/business-brand, the business setup page and partner apps, and taken by the details when PUT /v1/issuer first creates them. Once the details exist this is 409 VERSION_MISMATCH: change them with PUT /v1/issuer. The profile’s owners only. Since 1.666.0-mut2791. Audited (`business_brand.saved`); every connected partner app gets `business_identity.changed`.',
       security: PERSON,
       middleware: [requireScope('issuing:write')] as const,
       request: { body: { required: true, content: { 'application/json': { schema: HoldContactsRequestSchema } } } },
