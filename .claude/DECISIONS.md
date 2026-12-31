@@ -14324,18 +14324,6 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 4. A zip that breaks off marks the originals it had taken as undelivered, and the next copy of each is the original. A single download whose response is lost is retried with the same Idempotency-Key.
 
 **Open, for the accountant:** how a late number appears on the invoice; when a certified copy may be given and what it must say. Both sit in `il/after-issue.ts`.
-## ADR-821: The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31
-
-**Status:** Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31).
-
-**Decision.**
-1. "Show my bank details on the invoice" in Style and defaults reads and saves the profile's `customersPayByTransfer`, on its own, at once. Bank accounts only.
-2. Off never removes an account's print mark: unmarking erases the full number (ADR-488 d2).
-3. Archiving the printed account turns the answer from true to false in the same write; the profile's version does not move. The full details are cleared as before, so the website's Undo sends them again from what it was showing.
-4. An unanswered profile with a printed account reads as on. The sample in the setup's preview prints the printed account unless the answer is false.
-5. The free text for bank details is gone from the website. No document has printed it since MUT-1607; its stored value is kept, and it prefills the add form of a business with no printed account.
-6. The "Bank transfer" group left Business details; "Payment accounts" is "Accounts and cards".
-
 ## ADR-822: Business papers are copied to Makhzan by a job; MTB3A keeps the original (MUT-2496; extends ADR-656 d2), 2026-12-31
 
 **Decisions.**
