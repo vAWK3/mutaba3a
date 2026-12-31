@@ -52,6 +52,8 @@ test('On a live API a client’s statement for Last 3 months opens at the earlie
   await step('Sign in and open the client; choose Last 3 months: the card shows the closing balance 1,800.00', async () => {
     await chooseLanguage(page, 'en');
     await signInThroughForm(page, email, PASSWORD, 'en');
+    // Leaving before the session is set lands back on Sign in.
+    await expect(page).not.toHaveURL(/sign-in/);
     await page.goto(`/p/${profileId}/clients/${customerId}`);
     await expect(page.getByTestId('ledger-card')).toBeVisible();
     await page.getByTestId('ledger-period').selectOption('quarter');
@@ -68,6 +70,8 @@ test('On a live API a client’s statement for Last 3 months opens at the earlie
 
   await step('The file opens at the earlier 800.00, lists the three movements, and closes at 1,800.00 as the card does', async () => {
     // The statement drawer opens on the client's PDF (MUT-633); this flow reads the spreadsheet.
+    // A forced check on a drawer still sliding in lands outside the viewport.
+    await expect(page.getByRole('dialog', { name: 'Statement' })).toBeInViewport({ ratio: 0.99 });
     await page.getByRole('dialog', { name: 'Statement' }).getByRole('radio', { name: /^Spreadsheet/ }).check({ force: true });
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog', { name: 'Statement' }).getByRole('button', { name: 'Download' }).click()]);
     expect(download.suggestedFilename()).toMatch(/^statement-Ramallah-Bakery-\d{4}-\d{2}-01_\d{4}-\d{2}-\d{2}\.csv$/);

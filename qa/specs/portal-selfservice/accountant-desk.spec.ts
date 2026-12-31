@@ -48,6 +48,13 @@ test('After setting up an office, Home asks its owner to confirm billing details
   const accountant = await makePerson('office-acct', 'Hadi Khatib', 'en', zone);
   const owner = await makePerson('office-client', 'Nour Haddad', 'en', zone);
   await businessSharedWith(owner, accountant, 'Haddad Studio', zone);
+  // Only an operator-approved accountant is offered the office setup.
+  const approved = await fetch(`${liveState().origin}/admin/v1/users/${accountant.id}/accountant-provisioning`, {
+    method: 'PUT',
+    headers: { 'x-admin-token': liveState().adminToken, 'content-type': 'application/json' },
+    body: '{}',
+  });
+  expect(approved.status, 'approve the accountant').toBe(200);
   await page.context().addCookies([{ name: 'mut_session', value: accountant.cookie.slice('mut_session='.length), url: liveState().origin }]);
   const notice = page.getByTestId('billing-address-notice');
   let office = '';

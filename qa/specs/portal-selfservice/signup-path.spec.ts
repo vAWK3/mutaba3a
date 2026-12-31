@@ -229,6 +229,8 @@ test('A person chooses for their own expenses and walks the three receipt screen
   await step('Scan 3 shows "12 scans a month"; "Scan a receipt" opens capture', async () => {
     await expect(page.getByRole('heading', { level: 1, name: c.scan3 })).toBeVisible();
     await expect(page.getByText(c.count, { exact: true })).toBeVisible();
+    // This flow ends on the ways to log; the shared handler must not press "Type it" for it.
+    await page.removeLocatorHandler(page.getByRole('dialog').getByTestId('way-type'));
     await page.getByRole('button', { name: c.scanCta }).click();
     await passSetupAiStep(page, 'en');
     await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/expenses/);
@@ -414,6 +416,8 @@ test('A person on the business path presses Not now on the AI reading agreement:
   });
   await step('Press «Not now»: Home opens, AI reading is off and no ask is due now', async () => {
     await page.getByRole('button', { name: ai.notNow }).click();
+    // The answered card fades out while the answer is saved; reachHome must not find it again.
+    await expect(page.getByRole('heading', { level: 2, name: ai.title })).toBeHidden();
     await reachHome(page);
     expect(await aiOf(page)).toMatchObject({ on: false, ask: null });
   });
