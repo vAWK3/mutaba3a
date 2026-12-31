@@ -50,9 +50,9 @@ export function useBooksState(profile: HostedProfile | null): BooksState {
   const previous = useBooksYearMonths(profile?.id ?? '', year - 1, on && current.data !== undefined);
   if (!on || current.isError) return OFF;
   if (!current.data || (!previous.data && !previous.isError)) return PENDING;
-  const all = [...(previous.data?.months ?? []), ...current.data.months];
   // A server that answers without the months is an older one
   if (!Array.isArray(current.data.months)) return OFF;
+  const all = [...(previous.data?.months ?? []), ...current.data.months];
   const has = (step: 'review' | 'statements' | 'needsReceipt' | 'booksCheck') => all.some((m) => m.steps[step] !== null);
   if (!has('review') && !has('booksCheck') && !has('needsReceipt')) return OFF;
   const months = listedMonths(current.data.months, previous.data?.months ?? [], current.data.closedThrough);
