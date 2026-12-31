@@ -1,3 +1,8 @@
+## 2026-12-31 - A reversed payment stays on its entry's drawer (MUT-2792)
+- Why: the drawer listed posted payments only, and only on a paid entry, so after a reversal the date and reason could not be found.
+- Changed (web only, no contract change): the entry's Payments list includes reversed ones with their date and reason; an Undo is left out. The four invoice flows run through Waiting for you; daily-total still fails (MUT-2793).
+- Files: src/hosted/{components/RedateDrawer.tsx,data/incomeQueries.ts,data/incomeAffordances.ts}; qa/support/{portalApi,incomeInvoicesApi}.ts, qa/specs/portal/invoices.spec.ts, qa/features/portal/invoices.yaml.
+
 ## 2026-12-31 - Desk search lights nothing when empty; an office's owners show their client counts; Owners is a level 2 heading
 - Why: with nothing searched every client name on the desk was highlighted (MUT-1408); since MUT-2617 moved owners out of the member rows, an office owner's client count was gone (MUT-1551), and the Team page jumped from h1 to h3.
 - Changed (portal only): the highlight needs a query; the Owners list takes the office's counts; its heading is h2.

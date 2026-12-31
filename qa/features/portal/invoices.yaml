@@ -38,17 +38,18 @@ features:
       - The drawer shows the original beside the form; number, date, VAT and total say «From the invoice»; Owed is selected
       - Approve adds it and the toast reads «Added as Owed» with Show; the tab's count drops by one
   - id: approve-invoice-receipt
-    title: An invoice-receipt is approved as Received and listed in Registered
+    title: A tax invoice/receipt is confirmed from Waiting for you and leaves the list
     tier: secondary
-    tickets: [MUT-509]
+    tickets: [MUT-509, MUT-2542]
+    paths:
+      - src/hosted/pages/waiting/**
+      - src/hosted/pages/review/**
     steps:
-      - Open the invoice-receipt 3382
-      - Press Approve and next
-      - Open Registered
+      - Open Waiting for you and open the tax invoice/receipt 3382
+      - Press Confirm
     expect:
-      - Received is selected from its type
-      - The toast reads «Added as Received»
-      - Registered lists 3382 as «Added as Received»
+      - POST /v1/review/confirm carries 3382 only
+      - The toast reads «1 confirmed» and the invoice leaves the list
   - id: new-client
     title: An invoice billed to a client not in the list keeps the read name as a new client, created with the approval
     tier: secondary
@@ -76,26 +77,23 @@ features:
       - The match card reads «Owed · Client 1 · ₪1,180.00» and is chosen
       - The approval sends attach with that entry, and the next invoice opens
   - id: bulk-approve
-    title: Review in the table, fix a cell, move with the keys and approve the checked rows together
+    title: The invoices ready to confirm are ticked together and confirmed in one request
     tier: secondary
-    tickets: [MUT-509]
+    tickets: [MUT-509, MUT-2542]
     paths:
-      - src/hosted/components/HostedTable.tsx
+      - src/hosted/pages/waiting/**
+      - src/hosted/pages/review/**
     steps:
-      - Open Income › Invoices
-      - Filter Needs attention, then All
-      - Correct invoice 3383's number in the table
-      - Move with J and K
-      - Press Approve selected
+      - Open Waiting for you
+      - Tick Select all on the invoices
+      - Press Confirm 3
     expect:
-      - The filter chips count All 7 · Needs attention 1 · New 4 · Duplicates 1
-      - The cell saves with If-Match
-      - Confident rows are checked by default; the duplicate and the bill are not
-      - One request approves them; the toast reads «Attached 1 · Added 2 · Daily totals 2»
+      - Select all takes the three with nothing missing
+      - One request confirms them; the toast reads «3 confirmed»
   - id: daily-total
     title: A day of walk-in receipts becomes one daily total, without the receipt left out
     tier: secondary
-    tickets: [MUT-509]
+    tickets: [MUT-509, MUT-2793]
     steps:
       - Look at the day's total row, then open it
       - Leave one receipt out
@@ -151,15 +149,18 @@ features:
       - Income has no tabs
       - The link lands on Owed
   - id: arabic
-    title: Income › Invoices in Arabic, right to left
+    title: The waiting invoices in Arabic, right to left
     tier: secondary
-    tickets: [MUT-509]
+    tickets: [MUT-509, MUT-2542]
+    paths:
+      - src/hosted/pages/waiting/**
+      - src/hosted/pages/review/**
     steps:
-      - Open Income › Invoices in Arabic
-      - Open one invoice
+      - Open Waiting for you in Arabic
+      - Open the review of one invoice
     expect:
-      - The page reads right to left with the Arabic tab, filters and approve bar
-      - Dates use Levantine months and amounts keep ₪
+      - The page reads right to left and amounts keep ₪
+      - The review shows the original
   - id: registered
     title: Registered invoices open read-only with what became of them
     tier: secondary
@@ -252,10 +253,9 @@ features:
       - src/hosted/components/invoices/InvoiceSheet.tsx
       - src/hosted/components/EmailSourceMark.tsx
     steps:
-      - With an emailed copy waiting, open Income › Invoices
-      - Open the copies address
+      - With an emailed copy waiting, open Business and the copies card
       - Open the To review email in Recent emails
     expect:
-      - Invoice 3390 is To review with the email mark
+      - Invoice 3390 waits in Waiting for you, marked as email
       - Recent emails lists «Invoice 3390 · Nujoum Trading» To review and a refused email «Not accepted»
       - The email's row opens invoice 3390 in the review drawer

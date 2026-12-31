@@ -1,4 +1,5 @@
 import type { Page, Request, Route } from '@playwright/test';
+import { waitingBody, waitingItem } from './waitingStub';
 import { OFFICE_A, customer, meBody, openSignedInPortal, type StubProfile } from './portal';
 
 /**
@@ -189,6 +190,9 @@ export class IncomeInvoicesApi {
     const path = url.pathname;
     const key = `${method} ${path}`;
     if (key === 'GET /v1/receipts/counts') return json({ toReview: 0, filed: 0 });
+    // MUT-2542: the same invoices as Waiting for you and To review list them.
+    const waiting = this.waitingAnswer(key, body);
+    if (waiting) return waiting;
     // Bank statements are off for this stub; unanswered, Home read {} as the needs-receipt page and crashed.
     if (path.startsWith('/v1/bank-statements') || key === 'GET /v1/expenses/needs-receipt') return error(404, 'NOT_FOUND');
     if (key === 'GET /v1/customers') return json({ items: [CLIENT], nextCursor: null });
@@ -255,6 +259,35 @@ export class IncomeInvoicesApi {
       it.status = 'MOVED';
       it.outcome = { action: 'moved', receiptId: 'f0000000-0000-4000-8000-000000000001' };
       return json({ invoice: it, receiptId: 'f0000000-0000-4000-8000-000000000001' });
+    }
+    return null;
+  }
+
+  private waitingAnswer(key: string, body: Record<string, unknown> | null) {
+    if (this.options.off) return null;
+    const open = this.items.filter((i) => i.status === 'TO_REVIEW' && i.reading !== 'pending');
+    // Confirms in the list: read, billed to someone, and nothing to decide.
+    const clean = (i: Item) => ['add', 'attach'].includes(i.suggestion?.action ?? '') && !!i.fields.billedToName;
+    if (key === 'GET /v1/waiting') {
+      const rows = open.map((i) => waitingItem('invoice_copy', i.id, { action: 'CHECK', opens: { kind: 'REVIEW_ITEM', id: `invoice:${i.id}`, params: { source: i.source === 'email' ? 'EMAIL' : 'UPLOAD', kind: 'INVOICE_COPY', direction: 'IN' } }, party: i.fields.billedToName, amountMinor: i.fields.grossMinor, currency: i.fields.currency }));
+      return json(waitingBody(rows.length > 0 ? [{ source: 'invoice_copy', filter: 'CHECK', items: rows }] : []));
+    }
+    if (key === 'GET /v1/review') {
+      const items = open.map((i) => ({
+        id: `invoice:${i.id}`, source: i.source === 'email' ? 'EMAIL' : 'UPLOAD', kind: 'INVOICE_COPY', direction: 'IN', profileId: PROFILE,
+        read: { party: i.fields.billedToName, amountMinor: i.fields.grossMinor, currency: i.fields.currency, date: i.fields.documentDate }, readState: 'READ', missing: clean(i) ? [] : ['PARTY'], alsoIn: null, rows: null,
+        expiresOn: null, arrivedAt: STAMP, opens: { kind: 'INVOICE_COPY', id: i.id }, documentKind: null, version: i.version,
+      }));
+      return json({ items, nextCursor: null });
+    }
+    if (key === 'GET /v1/review/counts') return json({ total: open.length, unknownDirection: 0, byDirection: { IN: open.length, OUT: 0 } });
+    if (key === 'POST /v1/review/confirm') {
+      const ids = ((body?.items as { id: string }[]) ?? []).map((i) => i.id);
+      for (const id of ids) {
+        const it = this.find(id.replace(/^invoice:/, ''));
+        if (it) Object.assign(it, { status: 'APPROVED', approvedAt: STAMP });
+      }
+      return json({ results: ids.map((id) => ({ id, status: 'confirmed', reason: null, entry: { kind: 'OWED', id: RCV } })), confirmed: ids.length });
     }
     return null;
   }

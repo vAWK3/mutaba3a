@@ -1,3 +1,6 @@
+## MUT-2792 (2026-12-31): reversed payments on the entry
+- `RedateDrawer.test.tsx`: a reversed payment is listed on the unpaid entry with its reason; an Undo is not. Flow `income.reverse-payment`.
+
 ## Desk highlight and office owners (2026-12-31)
 - `DeskSearch.test.tsx`: an empty search box marks nothing. `MembersPage.test.tsx`: an office owner's row says how many clients they manage, under an h2.
 
