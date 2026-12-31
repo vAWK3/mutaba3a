@@ -1,3 +1,29 @@
+## 2026-12-31 - Tax withheld at source on a payment already recorded: server (MUT-2763, API 1.669.0)
+- Why: a payment recorded at what reached the bank could not be told afterwards that part of it was withheld.
+- Changed (API, additive): `withholding` on correct and its preview; left out it stays, null removes it, and an amount it no longer fits in is refused. New `PUT /v1/payments/{paymentId}/withholding` for a person, on a payment they may reverse: the whole amount and the withheld part, on the same entries. A payment with an issued receipt is refused (HAS_DOCUMENT).
+- `POST /v1/payments` takes `withholding` too, so Malafat can send it when recording (MAL-1906).
+- A corrected payment a person recorded keeps its files and the regular month it answers.
+- Nothing was being lost live: the live correct route takes only payments a connected app sent, and those carry no withholding.
+- Not built: the portal screens (Basel's pick: inbox mut-2763-1231194709). No migration. Files: server/src/{payments/correct,routes/payments,schemas,repositories/memory,repositories/prisma}.ts, __tests__/routes-withholding.test.ts.
+
+## 2026-12-31 - One country for a business in every app, and corrections to the connected firm (MUT-2438, MUT-2684, MUT-2560, MAL-1439, MAL-1837, MAL-1840; ADR-815 d4, d10, d11, API 1.668.0)
+- Why: each partner app guessed the business's country; Malafat could not tell a line's own due date from its terms, who the person behind a token is, or whether the bank account is printed.
+- Changed (API, additive): `country` and `countryConfirmed` on a partner's business identity and on provisioning, and `country` accepted by both (409 COUNTRY_LOCKED after the first document). A move of the country is on each connected app's feed. An installment carries `dueDateOverride`, and a billed line shows its charge's own due date. `/v1/me` under a delegated token names the person's Barmajiyat account. The shared Money page shows the bank account as printed only when documents print it.
+- Fixed from the second read: a Partner in Malafat credits its charges with the switch off too; a correction keeps an invoice from another program; two entries a bank statement shows apart are not joined; an ignored pair hides no third entry; taking a join back respects a write-off and a statement row linked since; Same payment also pays the entries ticked; the bank account can be named on a payment someone else recorded; income reaches the General matter beside projects that are not matters.
+- No migration. Files: server/src/{business-identity,billing-details,payments,books-check,income,agreements,platform/setup,repositories,routes}, src/hosted/components/IncomeCaptureDrawer.tsx; tests beside each.
+
+## 2026-12-31 - A connected firm works its money in MTB3A once the switch is on: server (MUT-1894, MUT-2672, MUT-2684, MUT-2685, MUT-2785, MUT-2786, MUT-2787, MUT-2788, MUT-2560; ADR-815, API 1.667.0)
+- Why: with "MTB3A owns the money" on, Malafat lost expense reads, agreements and retainers; people lost reversing, re-dating and crediting what the other app recorded; and nobody could pay a charge Malafat posted from MTB3A.
+- Changed for every connected firm: Malafat acting as the person may look up a save (`GET /v1/operations/{key}`), on its own firm only. Another partner app acting as the person never writes agreements.
+- Changed only with the switch on: expense reads by Malafat's key and the law-office categories stay; a Partner through Malafat keeps agreements and retainers; the role decides reversals, dates, credits and write-offs, whichever app made the record; Partners and Bookkeepers pay, apply and undo payments on installments and retainer charges; money recorded in MTB3A can be corrected through Malafat.
+- New: `GET /v1/payments/lookalikes`, a question only: payments already recorded that may be the same money.
+- Books check: R27, two entries that may be one payment (`JOIN_PAYMENTS`, engine 11). A person makes them one and can undo it; never in Fix all. New store methods `payments.joinSame` and `splitSame`.
+- Portal, switch on only: Partners and Bookkeepers pay, credit and correct what their role covers, whichever app recorded it; Received in Add income asks for the client (or private sale) and what the money pays, and asks about a payment already recorded before saving; the Same payment? cards on the Books check.
+- `POST /v1/projects` takes `general` (MUT-2788): income saved for a client added in MTB3A before its General matter arrived goes on that matter. Malafat must send it (MAL-1935).
+- No migration. Texts approved by Basel, 2026-12-31. The switch stays off.
+- Files: server/src/auth/{writability,middleware,delegation,agent-auth}.ts, income/compose.ts, payments/{correct,lookalike}.ts, expenses/{seed,presets}.ts, routes/{payments,receivables,income,cheques,documents-due,expenses,operations,profiles}.ts; tests: malafat-firm-{matrix,connected,charges}.test.ts, payments/__tests__/lookalike.test.ts.
+- Files (Books check, portal): server/src/payments/join.ts, books-check/{payment-pairs,apply,engine,run,snapshot,types}.ts, books-check/rules/r27-same-payment.ts, repositories/{ports,memory,prisma}.ts; src/hosted/components/{IncomeCaptureDrawer,IncomePays,LookalikeQuestion,SettleEntryRow,SettleClientDrawer}.tsx, data/{profileRules,incomeAffordances,booksCheckRules}.ts, pages/check/{BooksCheck,SamePaymentCard}.tsx.
+
 ## 2026-12-31 - Outdated QA flows brought up to what is live; the sign-out count flow no longer races
 - QA only. 8 flows follow the named change: one Income and Expenses list (ADR-763), the Projects tab (ADR-475), You cannot be hidden (ADR-775). Four documents flows stay failing: sorting, previous/next, the empty drawing and "How to issue" are not on the new Income list, live too.
 - `qa/support/you.ts`: openYou no longer reloads a settings list still drawing, which sent the page's counts after the sign-out click.

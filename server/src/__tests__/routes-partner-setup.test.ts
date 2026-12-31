@@ -334,6 +334,19 @@ describe('money (MUT-2506)', () => {
     for (const value of ['123456789', '987654321', 'Samer"']) expect(audit).not.toContain(value === 'Samer"' ? '"holder":"Samer"' : value);
   });
 
+  it('says an account that documents don’t print is not printed, and saving here prints it (MAL-1840)', async () => {
+    const { h, owner, id, get, send } = await owned();
+    await send('/bank-account', 'PUT', account, (await get()).versions.bank);
+    expect((await h.store.organizations.getById(id))?.customersPayByTransfer).toBe(true);
+    const org = (await h.store.organizations.getById(id))!;
+    await h.store.organizations.updateOwned(id, owner.userId, org.version, { customersPayByTransfer: false }, null, h.now(), { actorId: owner.userId, requestId: null, fields: ['customersPayByTransfer'], preset: null });
+    const off = await get();
+    expect(off.bankAccount).toBeNull();
+    expect(off.otherBankAccounts.map((a: { accountLast4: string }) => a.accountLast4)).toEqual(['6789']);
+    expect((await send('/bank-account', 'PUT', account, off.versions.bank)).status).toBe(200);
+    expect((await get()).bankAccount.accountLast4).toBe('6789');
+  });
+
   it('shows a connected app the last 4 and nothing to change', async () => {
     const { h, id, get, send } = await owned();
     await send('/bank-account', 'PUT', account, (await get()).versions.bank);

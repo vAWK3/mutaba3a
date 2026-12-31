@@ -9,10 +9,10 @@ import type { VatAtRisk } from '../expenses/vat-at-risk.js';
  */
 
 /** Bump when a rule changes what it finds: a new version re-emits findings; dismissals hold while the fingerprint does. */
-export const ENGINE_VERSION = 10;
+export const ENGINE_VERSION = 11;
 
 /** R8 is MUT-1364's (copies across the person's own profiles, ADR-502); R9 is MUT-1409's (the business type is missing). */
-export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21', 'R22', 'R23', 'R24', 'R25', 'R26'] as const;
+export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R27'] as const;
 export type Rule = (typeof RULES)[number];
 
 /** Plan D3: EXACT only when nothing else could be meant; everything else is SUGGESTED, one at a time. */
@@ -61,6 +61,11 @@ export type FindingAction =
   | 'REVIEW_CHEQUE'
   /** R23 (MUT-1284): post the record to the books again (`sourceType`, `sourceId`). Applied; not undoable. */
   | 'RESYNC_SOURCE'
+  /**
+   * R27 (MUT-2560): two entries of one payment become one (`keepPaymentId`, `dropPaymentId`). `blocked` names why they
+   * can't: both have a document, a cheque is on the one that would go, or the amounts before tax withheld differ.
+   */
+  | 'JOIN_PAYMENTS'
   /** R22, R24–R26 (MUT-1284): look at the books; nothing to apply here. */
   | 'OPEN_LEDGER'
   /**
@@ -208,6 +213,28 @@ export interface SnapCheque {
   hasImage: boolean;
 }
 
+/** MUT-2560 (R27): an entry of a pair, as the row draws it. */
+export interface SnapPairSide {
+  id: string;
+  version: number;
+  number: string;
+  receivedOn: IsoDate;
+  amountMinor: bigint;
+  customerName: string | null;
+  projectName: string | null;
+  recordedIn: 'MTB3A' | 'MALAFAT';
+}
+
+export type JoinBlock = 'BOTH_DOCUMENTS' | 'CHEQUE' | 'AMOUNTS_DIFFER';
+
+/** MUT-2560 (R27): two live payments that may be the same money, the one that stays first. */
+export interface SnapPaymentPair {
+  keep: SnapPairSide;
+  drop: SnapPairSide;
+  currency: string;
+  blocked: JoinBlock | null;
+}
+
 /** MUT-1422: a bill as R11 and R12 read it. */
 export interface SnapBill {
   id: string;
@@ -308,6 +335,8 @@ export interface Snapshot {
   needsReceiptIds: ReadonlySet<string>;
   /** MUT-1284 (R22–R26, GENERAL_LEDGER on and books open): what the books' dry run found. Absent or null otherwise. */
   ledger?: LedgerFacts | null;
+  /** MUT-2560 (R27): on a Malafat firm whose money MTB3A owns, the pairs of payments that may be one. Absent or empty elsewhere. */
+  paymentPairs?: readonly SnapPaymentPair[];
   /** MUT-1422 (BOOKS_CHECK_PAID_WITH_SINCE): R10 looks at expenses entered on or after this day; null = R10 is off. */
   paidWithSince: IsoDate | null;
   /** Units of `to` per 1 `from` on a day, keyed `date|from|to` (fx-history.ts `fxPairKey`), fetched before the run. */

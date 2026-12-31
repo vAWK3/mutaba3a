@@ -5,7 +5,7 @@ import { validationError } from '../agreements/compose.js';
 import { ApiError } from '../errors.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
-import { adoptionTarget, announce } from '../malafat/two-way.js';
+import { adoptionTarget, announce, moneyInMtb3a } from '../malafat/two-way.js';
 import { capReached, nameTaken, patchDates, projectCapacity, projectDates, projectName, projectsOff } from '../projects/rules.js';
 import { connectedForMatters, inMalafat } from '../matters/view.js';
 import { ForeignKeyViolation, InsufficientCapacity, UniqueViolation } from '../repositories/memory.js';
@@ -59,6 +59,23 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     if (await store.projects.findActiveByName(c.get('auth').organization.id, customerId, name, exceptId)) throw nameTaken();
   }
 
+  /** MUT-2788: only for a client added here since MTB3A owns the firm's money; anything older stays as it is, for a person to choose. */
+  async function takeEarlierIncome(c: Context<AppEnv>, project: ProjectRecord) {
+    const { organization } = c.get('auth');
+    const since = organization.moneyOwnerMtb3aAt;
+    if (!moneyInMtb3a(organization) || !since || project.customerId === null) return;
+    const customer = await store.customers.getById(organization.id, project.customerId);
+    const link = (await store.externalReferences.findByEntities(organization.id, 'CUSTOMER', [project.customerId])).find((r) => r.provider === 'MALAFAT');
+    // A client Malafat sent is linked as it is made; one added here is linked later.
+    if (!customer || !link || customer.createdAt < since || link.createdAt <= customer.createdAt) return;
+    const actor = actorOf(c);
+    await store.projects.takeEarlierIncome(organization.id, project.id, c.get('now')(), ({ paymentIds, receivableIds }) =>
+      [...paymentIds.map((id) => ['payment', id] as const), ...receivableIds.map((id) => ['receivable', id] as const)].map(([entityType, entityId]) => ({
+        organizationId: organization.id, actorType: actor.actorType, actorId: actor.actorId, action: `${entityType}.matter_set`, entityType, entityId, metadata: { projectId: project.id }, requestId: c.get('requestId'),
+      })),
+    );
+  }
+
   app.openapi(
     createRoute({
       method: 'post',
@@ -106,7 +123,12 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (reference) {
         await requireConnectedIntegration(store, organization.id, reference.provider);
         const existing = await findByReference(store, organization.id, reference);
-        if (existing) return c.json(serializeProject(await sameCustomerOrConflict(existing.project, customerId), existing.ref), 200);
+        if (existing) {
+          const project = await sameCustomerOrConflict(existing.project, customerId);
+          // Asked again after a lost answer: what the first call didn't reach is put on it now.
+          if (body.general) await takeEarlierIncome(c, project);
+          return c.json(serializeProject(project, existing.ref), 200);
+        }
         // MUT-1899 (ADR-662 d4, d5): a matter made in MTB3A becomes Malafat's when Malafat links it (`linkTo`).
         const adopt = await adoptionTarget(store, organization, 'PROJECT', reference.provider, { linkTo: body.linkTo });
         if (adopt) {
@@ -153,6 +175,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 
       await audit(c, 'project.created', project.id, { customerId: project.customerId, currency: project.currency, ...(v2 ? { hasCustomer: project.customerId !== null } : {}), ...(reference ? { externalReference: reference } : {}) });
       const ref = reference ? await store.externalReferences.findByExternalId(organization.id, reference.provider, 'PROJECT', reference.externalId) : null;
+      if (body.general && reference) await takeEarlierIncome(c, project);
       // MUT-2612: only a matter is Malafat's to add; a project is never announced.
       if (!reference && project.isMatter) await announce(store, organization, 'matter.created', project, now);
       return c.json(serializeProject(project, ref), 201);

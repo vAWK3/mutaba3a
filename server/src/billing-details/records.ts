@@ -43,6 +43,9 @@ export interface BillingDetailsRepository {
 /** MUT-2420: a new business's row, confirmed as it is made (`organizations.createOwned`). */
 export const confirmedAtCreation = (organizationId: string, details: BillingDetailsInput, userId: string, at: Date): BillingDetailsRecord => ({ ...details, organizationId, confirmedAt: at, confirmedByUserId: userId, countryLockedAt: null, version: 1, createdAt: at, updatedAt: at });
 
+/** MUT-2438: whether a save changes what partner apps read (the country, or that it is confirmed). */
+export const countryMoved = (current: BillingDetailsRecord | null, details: Pick<BillingDetailsInput, 'country'>): boolean => !(current?.confirmedAt && current.country === details.country);
+
 /** One rule for both stores: what a save becomes, given the row as locked and the country of the last document issued (null: none). */
 export function planBillingSave(current: BillingDetailsRecord | null, details: BillingDetailsInput, expectedVersion: number, issuedCountry: string | null, at: Date): { kind: 'write'; countryLockedAt: Date | null } | Exclude<SaveBillingDetailsResult, { kind: 'saved' }> {
   if ((current?.version ?? 0) !== expectedVersion) return { kind: 'stale', record: current };

@@ -6,11 +6,11 @@ import { currencyExponent } from '../../lib/utils';
  * the server finds and fixes, this file only groups what it sent and says which button a row has. Views never match.
  */
 
-export const KINDS = ['copy', 'profiles', 'match', 'unfiled', 'noreceipt', 'billproof', 'billdue', 'paywith', 'cheque', 'writtenoff', 'recon', 'books', 'detail'] as const;
+export const KINDS = ['copy', 'samepay', 'profiles', 'match', 'unfiled', 'noreceipt', 'billproof', 'billdue', 'paywith', 'cheque', 'writtenoff', 'recon', 'books', 'detail'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** Severity order of the groups: doubles overstate costs and VAT, then matches, then the rest (ux §5 decision 3). */
-export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail', R8: 'profiles', R9: 'detail', R10: 'paywith', R11: 'billdue', R12: 'billproof', R13: 'cheque', R14: 'writtenoff', R15: 'detail', R16: 'noreceipt', R17: 'noreceipt', R18: 'recon', R19: 'recon', R20: 'recon', R21: 'recon', R22: 'books', R23: 'books', R24: 'books', R25: 'books', R26: 'books' };
+export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail', R8: 'profiles', R27: 'samepay', R9: 'detail', R10: 'paywith', R11: 'billdue', R12: 'billproof', R13: 'cheque', R14: 'writtenoff', R15: 'detail', R16: 'noreceipt', R17: 'noreceipt', R18: 'recon', R19: 'recon', R20: 'recon', R21: 'recon', R22: 'books', R23: 'books', R24: 'books', R25: 'books', R26: 'books' };
 
 /** Fix all takes only the sure copies, pairs and matches (the server's FIX_ALL_RULES, plan D3). */
 const FIX_ALL_RULES: ReadonlySet<BooksCheckRule> = new Set(['R1', 'R2', 'R5']);
@@ -88,6 +88,24 @@ export interface PairInfo {
   keepIn: ReadonlyArray<'here' | 'other'>;
 }
 
+/** MUT-2560 (R27): one of two entries that may be the same payment, as the finding carries it. */
+export interface PaymentSide {
+  number: string;
+  customer: string | null;
+  project: string | null;
+  from: 'MTB3A' | 'MALAFAT';
+  amountMinor: string | null;
+  currency: string | null;
+  date: string | null;
+}
+export interface PaymentPairInfo {
+  /** The one that stays. */
+  keep: PaymentSide;
+  drop: PaymentSide;
+  /** Why they can't be made one here; null = Keep one is offered. */
+  blocked: 'BOTH_DOCUMENTS' | 'CHEQUE' | 'AMOUNTS_DIFFER' | null;
+}
+
 export interface Row {
   id: string;
   finding: BooksCheckFinding;
@@ -109,6 +127,8 @@ export interface Row {
   gone: boolean;
   /** An R8 pair; null on every other rule. */
   pair: PairInfo | null;
+  /** An R27 pair; null on every other rule. */
+  payments: PaymentPairInfo | null;
 }
 
 const receiptSide = (subject: BooksCheckReceiptSubject | undefined, id: string, role: SideRole): Side => ({
@@ -161,7 +181,7 @@ export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects =
   // MUT-2089: only judged when the server named the records (an older server or counts access sends none).
   const named = subjects !== NO_SUBJECTS;
   const gone = named && (finding.receiptIds.some((id) => !subjects.receipts[id]) || finding.expenseIds.some((id) => !subjects.expenses[id]));
-  const base = { id: finding.id, finding, kind: KIND_OF_RULE[finding.rule], exact: finding.confidence === 'EXACT', fixAll: isFixAllRow(finding), candidates: candidatesOf(finding, subjects), pair: null as PairInfo | null, gone };
+  const base = { id: finding.id, finding, kind: KIND_OF_RULE[finding.rule], exact: finding.confidence === 'EXACT', fixAll: isFixAllRow(finding), candidates: candidatesOf(finding, subjects), pair: null as PairInfo | null, payments: null as PaymentPairInfo | null, gone };
   const lockedExpenseIds = [...finding.expenseIds, ...base.candidates.map((c) => c.expenseId)];
   const postedByBill = lockedExpenseIds.some((id) => subjects.expenses[id]?.postedByBill === true);
   const done = (headline: Side | null, sides: Side[], cause: Cause | null, action: RowAction): Row => ({ ...base, headline, sides, cause, action: postedByBill && action.type !== 'review' ? { type: 'none' } : action, postedByBill });
@@ -285,6 +305,21 @@ export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects =
     case 'R25':
     case 'R26':
       return done(null, [], { key: finding.rule }, { type: 'none' });
+    case 'R27': {
+      const side = (name: 'keep' | 'drop'): PaymentSide => ({
+        number: str(args[`${name}Number`]) ?? '',
+        customer: str(args[`${name}Customer`]),
+        project: str(args[`${name}Project`]),
+        from: args[`${name}From`] === 'MALAFAT' ? 'MALAFAT' : 'MTB3A',
+        amountMinor: str(args[`${name}AmountMinor`]),
+        currency: str(args.currency),
+        date: str(args[`${name}On`]),
+      });
+      const payments: PaymentPairInfo = { keep: side('keep'), drop: side('drop'), blocked: str(args.blocked) as PaymentPairInfo['blocked'] };
+      const { keep, drop } = payments;
+      const headline: Side = { role: 'receipt', of: 'expense', id: finding.id, vendor: keep.customer ?? drop.customer, amountMinor: keep.amountMinor, currency: keep.currency, date: keep.date, found: false };
+      return { ...done(headline, [headline], { key: 'R8e' }, { type: 'none' }), payments };
+    }
     case 'R14': {
       // MUT-1662: an owed item written off while its tax invoice stands: the finding carries what the row draws.
       const id = str(args.receivableId) ?? '';
@@ -348,7 +383,7 @@ export function summaryOf(findings: readonly BooksCheckFinding[]): Summary {
 
 /** The open findings per kind, from the counts a free or trial plan gets (R1+R6, R8, R2+R5, R3, R4, R7). */
 export function kindCountsOf(byRule: Record<BooksCheckRule, number>): Record<Kind, number> {
-  const counts: Record<Kind, number> = { copy: 0, profiles: 0, match: 0, unfiled: 0, noreceipt: 0, billproof: 0, billdue: 0, paywith: 0, cheque: 0, writtenoff: 0, recon: 0, books: 0, detail: 0 };
+  const counts: Record<Kind, number> = { copy: 0, samepay: 0, profiles: 0, match: 0, unfiled: 0, noreceipt: 0, billproof: 0, billdue: 0, paywith: 0, cheque: 0, writtenoff: 0, recon: 0, books: 0, detail: 0 };
   for (const rule of Object.keys(byRule) as BooksCheckRule[]) counts[KIND_OF_RULE[rule]] += byRule[rule];
   return counts;
 }

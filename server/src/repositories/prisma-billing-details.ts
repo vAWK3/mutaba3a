@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
-import { planBillingSave, type BillingDetailsRecord, type BillingDetailsRepository } from '../billing-details/records.js';
+import { countryMoved, planBillingSave, type BillingDetailsRecord, type BillingDetailsRepository } from '../billing-details/records.js';
+import { businessIdentityChanged } from './prisma-partner-events.js';
 
 /**
  * MUT-2418 (ADR-785): billing details on Postgres. A save locks the business first and an issue holds a key share on it
@@ -31,6 +32,7 @@ export function prismaBillingDetails(prisma: () => PrismaClient): BillingDetails
           const record = current
             ? await tx.organizationBillingDetails.update({ where: { organizationId }, data: { ...data, version: { increment: 1 } } })
             : await tx.organizationBillingDetails.create({ data: { organizationId, ...data, createdAt: at } });
+          if (countryMoved(current, details)) await businessIdentityChanged(tx, organizationId, at);
           return { kind: 'saved' as const, record };
         });
       } catch (err) {

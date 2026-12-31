@@ -125,7 +125,8 @@ function malafatMoneyAccess(domain: Domain, moneyRole: MembershipRole | null | u
  * The session column for `domain`, as a function of the profile rather than the static matrix, for the profile-dependent
  * rows; on a Malafat firm, money (`payments`, `capture`) follows `moneyRole` (MUT-712). MUT-305 (ADR-099 D1): narrowed by
  * the member's firm role (`firmRoleOf`; null where roles don't apply, which is exactly the answer before MUT-305). The
- * route check, the store guard and GET /v1/me all ask here.
+ * route check, the store guard and GET /v1/me all ask here. `viaMalafat`: Malafat itself acts as the person on a firm it
+ * is connected to (`actsThroughMalafat`), never another partner app.
  */
 export function sessionAccessFor(domain: Domain, profileWriter: ProfileWriter, role: FirmRole | null = null, moneyRole?: MembershipRole | null, viaMalafat = false): Access {
   // MUT-1280: only the Bookkeeper's membership opens the books, whatever the profile or the writer of record.
@@ -133,8 +134,9 @@ export function sessionAccessFor(domain: Domain, profileWriter: ProfileWriter, r
   const base: Access =
     profileWriter === 'MALAFAT' && ROLE_GATED_DOMAINS.has(domain)
       ? malafatMoneyAccess(domain, moneyRole)
-      : profileWriter === 'MALAFAT' && viaMalafat && domain === 'agreements'
+      : viaMalafat && domain === 'agreements'
         ? // MUT-718 (ADR-369): Malafat acting as a Partner writes agreements and retainers; a cookie or device session never does.
+          // MUT-2785: whoever owns the firm's money, so the switch (MUT-1899) never takes them from Malafat.
           mayWriteAgreements(moneyRole ?? null)
           ? 'read-write'
           : 'read'
@@ -322,9 +324,19 @@ export function shareLinkReadOnly(): ApiError {
 
 /** hosted-portal.md §5 layer 1: MALAFAT when the organization has a CONNECTED Malafat integration (unless MTB3A owns its money, MUT-1899). */
 export async function profileWriterOf(store: Pick<LedgerStore, 'integrations' | 'organizations'>, organizationId: string): Promise<ProfileWriter> {
+  return (await malafatLinkOf(store, organizationId)).writer;
+}
+
+/** MUT-1894: a profile's tie to Malafat. `connected` whoever owns its money; `writer` is MALAFAT only while Malafat does. */
+export interface MalafatLink {
+  connected: boolean;
+  writer: ProfileWriter;
+}
+
+export async function malafatLinkOf(store: Pick<LedgerStore, 'integrations' | 'organizations'>, organizationId: string): Promise<MalafatLink> {
   const malafat = await store.integrations.findByOrganizationAndProvider(organizationId, 'MALAFAT');
-  if (malafat?.status !== 'CONNECTED') return null;
+  if (malafat?.status !== 'CONNECTED') return { connected: false, writer: null };
   // MUT-1899 (ADR-662 d7): the operator switched "MTB3A owns the money" on: this profile is an ordinary Business for money.
   const organization = await store.organizations.getById(organizationId);
-  return organization?.moneyOwnerMtb3aAt ? null : 'MALAFAT';
+  return { connected: true, writer: organization?.moneyOwnerMtb3aAt ? null : 'MALAFAT' };
 }

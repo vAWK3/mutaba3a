@@ -18,13 +18,14 @@ const MTHOOL = { 'x-service-token': 'mthool-service-token-with-at-least-32-chars
 const MALAFAT = { 'x-service-token': 'malafat-service-token-with-at-least-32-chars' };
 const COMPANY_NO = '515251312';
 
-async function h(options: { on?: boolean } = {}) {
+async function h(options: { on?: boolean; core?: boolean } = {}) {
   return delegatedHarness({
     app: {
       clientIdentity: { vault: VAULT },
       ...(options.on === false ? {} : { oneBusinessIdentity: true }),
       malafatFirmIssuing: true,
       invoicingForAll: true,
+      ...(options.core ? { invoicingJurisdictions: ['IL', 'CORE'] } : {}),
       identityVerifier: partnerPersonVerifier,
       partnerServiceTokens: { MTHOOL: MTHOOL['x-service-token'], MALAFAT: MALAFAT['x-service-token'] },
     },
@@ -225,6 +226,65 @@ describe('PATCH …/business-identity (business:write, the owner’s delegated t
   });
 });
 
+describe('the business’s country (MUT-2438)', () => {
+  const ADDRESS = { line1: 'Main St 1', city: 'Nazareth', country: 'IL' };
+  const countryOf = async (t: DelegatedHarness, firm: MalafatFirm) => {
+    const { country, countryConfirmed, address } = await read(await readIdentity(t, firm.organizationId));
+    return { country, countryConfirmed, address: address?.country ?? null };
+  };
+
+  it('is null while nobody said, and confirmed once the owner sets it, and each app is told', async () => {
+    const t = await h();
+    const { firm, conn } = await firmWithPartner(t);
+    expect(await countryOf(t, firm)).toEqual({ country: null, countryConfirmed: false, address: null });
+    const refused = await patch(t, firm, bearer(conn.access_token), { country: 'IL' });
+    expect([refused.status, (await errorOf(refused)).details.reason]).toEqual([422, 'ADDRESS_REQUIRED']);
+    const seen = (await feed(t, 'MTHOOL')).items.length;
+    const res = await patch(t, firm, bearer(conn.access_token), { country: 'IL', address: ADDRESS });
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect(await countryOf(t, firm)).toEqual({ country: 'IL', countryConfirmed: true, address: 'IL' });
+    expect((await feed(t, 'MTHOOL')).items.length).toBeGreaterThan(seen);
+    const rows = await t.store.audit.list(firm.organizationId, { entityType: 'billing_details', entityId: firm.organizationId, action: 'billing_details.confirmed' }, { limit: 5, cursor: null });
+    expect(rows.items).toHaveLength(1);
+    // The same again changes nothing.
+    const before = (await read(await readIdentity(t, firm.organizationId))).version;
+    expect((await patch(t, firm, bearer(conn.access_token), { country: 'IL' })).status).toBe(200);
+    expect((await read(await readIdentity(t, firm.organizationId))).version).toBe(before);
+  });
+
+  it('an address alone never says the country', async () => {
+    const t = await h();
+    const { firm, conn } = await firmWithPartner(t);
+    expect((await patch(t, firm, bearer(conn.access_token), { address: ADDRESS })).status).toBe(200);
+    expect(await countryOf(t, firm)).toEqual({ country: null, countryConfirmed: false, address: 'IL' });
+    // The country by itself, now there is an address: one event for each app.
+    const seen = (await feed(t, 'MTHOOL')).items.length;
+    expect((await patch(t, firm, bearer(conn.access_token), { country: 'IL' })).status).toBe(200);
+    expect((await feed(t, 'MTHOOL')).items.length).toBe(seen + 1);
+  });
+
+  it('refuses a country with other fields, or one that isn’t a country, and writes nothing', async () => {
+    const t = await h();
+    const { firm, conn } = await firmWithPartner(t);
+    const alone = await patch(t, firm, bearer(conn.access_token), { country: 'IL', address: ADDRESS, legalName: 'Sader Law Ltd' });
+    expect([alone.status, (await errorOf(alone)).details.reason]).toEqual([422, 'COUNTRY_ALONE']);
+    const unknown = await patch(t, firm, bearer(conn.access_token), { country: 'XX', address: ADDRESS });
+    expect([unknown.status, (await errorOf(unknown)).details.reason]).toEqual([422, 'COUNTRY_INVALID']);
+    expect(await t.store.billingDetails.get(firm.organizationId)).toBeNull();
+    expect(await t.store.taxIdentities.get(firm.organizationId)).toBeNull();
+  });
+
+  it('is locked after the first document, before the address is touched', async () => {
+    const t = await h({ core: true });
+    const { firm, conn } = await firmWithPartner(t);
+    expect((await patch(t, firm, bearer(conn.access_token), { country: 'IL', address: ADDRESS })).status).toBe(200);
+    t.store.billingDetails.save = async () => ({ kind: 'country_locked' }) as never;
+    const res = await patch(t, firm, bearer(conn.access_token), { country: 'GB', address: { line1: '1 High St', city: 'Leeds', country: 'GB' } });
+    expect([res.status, (await errorOf(res)).details.reason]).toEqual([409, 'COUNTRY_LOCKED']);
+    expect(await countryOf(t, firm)).toEqual({ country: 'IL', countryConfirmed: true, address: 'IL' });
+  });
+});
+
 describe('business_identity.changed: every change, from every door, reaches each connected app', () => {
   it('the partner’s own write records one per connected app; the cursor acknowledges what was read', async () => {
     const t = await h();
@@ -394,6 +454,18 @@ describe('POST /partner/v1/{provider}/profiles with business details', () => {
     expect(await read(await readIdentity(t, body.profileId))).toMatchObject({ legalName: 'Haddad Ltd', businessType: 'COMPANY', number: { value: COMPANY_NO }, address: { line1: 'Main St 1', city: 'Nazareth' }, complete: true });
     expect((await t.store.taxIdentities.get(body.profileId))?.fieldChanges.legalName).toMatchObject({ by: 'OWNER' });
     expect((await feed(t, 'MTHOOL')).items.length).toBeGreaterThan(0);
+  });
+
+  it('a country sent with them starts confirmed, and is in every answer (MUT-2438)', async () => {
+    const t = await h();
+    const body = { externalTenantId: 'mt-country-1', displayName: 'Haddad', businessIdentity: { ...DETAILS, country: 'IL' } };
+    const res = await provision(t, body);
+    expect(res.status, await res.clone().text()).toBe(201);
+    const made = await read(res);
+    expect(made).toMatchObject({ country: 'IL', countryConfirmed: true });
+    expect(await read(await provision(t, body))).toMatchObject({ created: false, country: 'IL', countryConfirmed: true });
+    expect(await read(await readIdentity(t, made.profileId))).toMatchObject({ country: 'IL', countryConfirmed: true });
+    expect(await read(await provision(t, { externalTenantId: 'mt-country-2', displayName: 'Khoury' }))).toMatchObject({ country: null, countryConfirmed: false });
   });
 
   it('a refused body creates nothing', async () => {

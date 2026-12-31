@@ -56,13 +56,17 @@ export async function applyIssuerCopy(tx: Prisma.TransactionClient, organization
 }
 
 /** Issuer details were saved inside `tx`: a business profile's tax identity takes their name and type (ADR-474 d2). */
-export async function syncTaxIdentityFromIssuer(tx: Prisma.TransactionClient, organizationId: string, issuer: { legalName: string; dealerType: DealerType }, at: Date): Promise<void> {
+export async function syncTaxIdentityFromIssuer(tx: Prisma.TransactionClient, organizationId: string, issuer: { legalName: string; dealerType: DealerType; country: string }, countryBefore: string | null, at: Date): Promise<void> {
   const org = await tx.organization.findUnique({ where: { id: organizationId }, select: { personalOwnerUserId: true, profileType: true } });
   if (!org || org.personalOwnerUserId !== null || org.profileType === 'PERSONAL') return;
   const [locked] = await tx.$queryRaw<ProfileTaxIdentity[]>`SELECT * FROM "profile_tax_identities" WHERE "organizationId" = ${organizationId}::uuid FOR UPDATE`;
   const current = locked ? toTaxIdentity(locked) : null;
   const sync = identityFromIssuer(current, issuer, at);
-  if (!sync) return;
+  if (!sync) {
+    // MUT-2438: while no country is confirmed, partner apps read the issuer details'.
+    if (issuer.country !== countryBefore && !(await tx.organizationBillingDetails.count({ where: { organizationId, confirmedAt: { not: null }, country: { not: null } } }))) await businessIdentityChanged(tx, organizationId, at);
+    return;
+  }
   const data = { ...sync.values, fieldChanges: json(sync.fieldChanges), answeredAt: sync.answeredAt, updatedAt: at };
   if (current) await tx.profileTaxIdentity.update({ where: { organizationId }, data: { ...data, version: { increment: 1 } } });
   else await tx.profileTaxIdentity.upsert({ where: { organizationId }, create: { organizationId, ...data, createdAt: at }, update: { ...data, version: { increment: 1 } } });
