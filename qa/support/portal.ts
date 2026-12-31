@@ -1,6 +1,7 @@
 import type { Page, Request, Route } from '@playwright/test';
 import { isPageOfItems } from './contractShapes';
 import { waitingBody } from './waitingStub';
+import { countryLayers } from '../../server/src/billing-details/view';
 
 /**
  * A signed-in hosted portal with every /v1 call stubbed (MUT-191), so a portal
@@ -78,6 +79,8 @@ export interface StubProfile {
   requireApproval?: boolean;
   /** MUT-312: the firm's months are closed through this one (YYYY-MM). */
   closedThroughMonth?: string | null;
+  /** MUT-2767: the person only reads this profile (an accountant with read access). */
+  readOnly?: boolean;
   /** MUT-1423: bills on a business profile that is not a firm (the server publishes access.bills on every business profile). */
   bills?: boolean;
   /** A role that reads bills and offers nothing (`access.bills: read`); read-write when absent. */
@@ -123,7 +126,9 @@ export function hostedProfile(p: StubProfile) {
       ? { ...SUBMITTER_ACCESS, bills: 'none' }
       : {
           // MUT-712: a Malafat firm's money is the person's role's (default SUBMITTER: expenses only).
-          ...(fed && (p.moneyRole ?? 'SUBMITTER') === 'SUBMITTER'
+          ...(p.readOnly
+            ? { payments: 'read', expenses: 'read', capture: 'read' }
+            : fed && (p.moneyRole ?? 'SUBMITTER') === 'SUBMITTER'
             ? { payments: 'read', expenses: 'read-write', capture: 'read' }
             : { payments: 'read-write', expenses: 'read-write', capture: 'read-write' }),
           // MUT-308/309 (ADR-360): bills on a firm; MUT-305's SUBMITTER has none.
@@ -226,6 +231,8 @@ export function meBody(
     profiles: profiles.map(hostedProfile),
     limits: { ownedProfiles: profiles.filter((p) => p.owned).length, maxOwnedProfiles: 6 },
     terms,
+    // MUT-2420: what each country brings, as the server sends it with CORE_INVOICING on; Add a business reads it.
+    countryLayers: countryLayers(),
   };
 }
 
@@ -348,3 +355,13 @@ export async function signedOutServer(page: Page, language: 'en' | 'ar' | 'he' |
 
 /** MUT-1334: the Receipts page is a list from 1024 px and the grid of cards below it; a spec about its cards sets this first. */
 export const GRID_VIEWPORT = { width: 820, height: 1100 };
+
+/** MUT-2420 (ADR-785, CORE_INVOICING): a new business's first step, its billing address, filled for Israel; then Next. */
+export async function passBillingAddress(page: Page): Promise<void> {
+  const drawer = page.getByRole('dialog', { name: 'Add a business' });
+  await drawer.getByRole('combobox', { name: /Country/ }).selectOption('IL');
+  await drawer.getByLabel(/^Legal name/).fill('QA business');
+  await drawer.getByLabel(/^Address/).fill('1 Test Street');
+  await drawer.getByLabel(/^City/).fill('Nazareth');
+  await drawer.getByRole('button', { name: 'Next' }).click();
+}

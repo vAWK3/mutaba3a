@@ -157,7 +157,7 @@ export function olderThan<T extends Pick<DueItem, 'date'>>(items: readonly T[], 
   return items.filter((i) => i.date < cutoff);
 }
 
-function monthsBefore(today: IsoDate, months: number): IsoDate {
+export function monthsBefore(today: IsoDate, months: number): IsoDate {
   const [y, m, d] = today.split('-').map(Number) as [number, number, number];
   const index = y * 12 + (m - 1) - months;
   const year = Math.floor(index / 12);

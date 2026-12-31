@@ -121,7 +121,8 @@ test('An invite refuses another address, an existing account, one already read, 
 });
 
 test('With the free client books used, the Accountant plan takes Accept’s place; back from Checkout the invite is accepted', { tag: '@portal.accountant-invite.plan' }, async ({ page, step }) => {
-  const api = new ClientBooksApi({ freeBooksUsed: true, clients: [] });
+  // ADR-811: this flow exists only with payments open; it is not part of a release that keeps them closed.
+  const api = new ClientBooksApi({ paymentsClosed: false, freeBooksUsed: true, clients: [] });
 
   await step('Open the invite with three client books already', async () => {
     await openInvite(page, api);

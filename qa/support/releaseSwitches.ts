@@ -36,3 +36,10 @@ export function releaseSwitches(): string[] {
   };
   return [...names].filter((name) => !PER_PERSON.has(name) && on(name)).sort();
 }
+
+/** ADR-811: whether GET /v1/billing says nobody can pay, as the release will. QA_PAYMENTS_OPEN=true opens them. */
+export function paymentsClosedAsReleased(): boolean {
+  if (process.env.QA_PAYMENTS_OPEN) return process.env.QA_PAYMENTS_OPEN !== 'true';
+  if (!existsSync(path.join(SERVER, '.env.prod-flags'))) productionFlagsEnv();
+  return { ...envFile('.env.prod-flags'), ...envFile('.env.next-release-flags') }.PAYMENTS_OPEN !== 'true';
+}

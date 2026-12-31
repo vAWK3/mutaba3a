@@ -12,6 +12,7 @@ import { domainOfScope, matrixRow, sessionAccessFor, type Access } from '../auth
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import type { LedgerStore } from '../repositories/ports.js';
+import { WAITING_SECTIONS } from '../waiting/profile-sources.js';
 import { provisionUser } from './helpers/provision.js';
 import { reroleMember } from './helpers/roles.js';
 
@@ -62,7 +63,7 @@ function recording(base: MemoryLedgerStore): { store: LedgerStore; calls: Call[]
   return { store, calls };
 }
 
-function harness() {
+function harness(extra: Partial<Parameters<typeof createApp>[0]> = {}) {
   const base = new MemoryLedgerStore();
   const { store, calls } = recording(base);
   const clock = { now: new Date('2026-10-20T09:00:00Z') };
@@ -96,6 +97,7 @@ function harness() {
     invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true },
     invoiceCopies: true,
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 120, absoluteHours: 12, secureCookie: true, trustedProxyHops: 1 },
+    ...extra,
   });
   return { app, base, calls, clock };
 }
@@ -225,8 +227,9 @@ describe('every route sits inside the matrix', () => {
     // MUT-2547: Unassigned and its count make 153.
     // MUT-2545: the quotes page, a quote's rounds and an unsent quote make 156.
     // MUT-2400: the accountant's custom document types (GET /v1/business-papers/types; dark here, 404) make 157.
-    // MUT-2560: payments that may be the same money (GET /v1/payments/lookalikes) make 159.
-    expect(SESSION_READS.length).toBe(159);
+    // MUT-2767: one section of Waiting for you, whole (GET /v1/waiting/{source}), makes 159.
+    // MUT-2560: payments that may be the same money (GET /v1/payments/lookalikes) make 160.
+    expect(SESSION_READS.length).toBe(160);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {
@@ -505,7 +508,8 @@ describe('switching profiles never leaks one profile’s figures into another (a
         // preview needs ?profileId= (the target, which it reads by design), so sent bare it is a 422 before any read.
         // MUT-2323: the evidence file's {currency} placeholder is a 422 before any read.
         // MUT-507: the invoice inbox is a business's own, so a firm gets 403 PROFILE_KIND_NOT_ALLOWED before any read.
-        expect([200, 404, ...(op.path === '/v1/expenses/streak' ? [409] : []), ...(op.path.endsWith('/move-preview') || op.path.endsWith('/convert-start') || op.path.endsWith('/issue-start') || op.path === '/v1/business-lookup' || op.path === '/v1/payments/lookalikes' || op.path === '/v1/supplier-credits/suggest' || op.path.includes('/collections/') ? [422] : []), ...(op.path.startsWith('/v1/income-invoices') || op.path.startsWith('/v1/invoice-copies') ? [403] : []), ...(op.path.startsWith('/v1/business-papers/') ? [422] : [])], op.key).toContain(res.status);
+        // MUT-2767: the placeholder is no section name, so /v1/waiting/:source is a 422 before any read (the walk below names real ones).
+        expect([200, 404, ...(op.path === '/v1/expenses/streak' ? [409] : []), ...(op.path.endsWith('/move-preview') || op.path.endsWith('/convert-start') || op.path.endsWith('/issue-start') || op.path === '/v1/business-lookup' || op.path === '/v1/payments/lookalikes' || op.path === '/v1/supplier-credits/suggest' || op.path.includes('/collections/') ? [422] : []), ...(op.path.startsWith('/v1/income-invoices') || op.path.startsWith('/v1/invoice-copies') ? [403] : []), ...(op.path.startsWith('/v1/business-papers/') ? [422] : []), ...(op.path === '/v1/waiting/:source' ? [422] : [])], op.key).toContain(res.status);
         const leaked = h.calls.filter((call) => bigintSafe(call.args).includes(theirs.org.id)).map((call) => `${call.repo}.${call.method}`);
         expect(leaked).toEqual([]);
       }
@@ -523,5 +527,39 @@ describe('switching profiles never leaks one profile’s figures into another (a
       expect(writes(h.calls)).toEqual([]);
       expect(h.calls.filter((call) => bigintSafe(call.args).includes(theirs.org.id)).map((call) => `${call.repo}.${call.method}`)).toEqual([]);
     }
+  });
+});
+
+// MUT-2767: the section reads with a real section name. To issue and To attach open only where the person may issue and
+// invoicing is on, and which of the two follows where the business issues, so the walk above can't reach them.
+describe('a section of Waiting for you reads the header’s profile, never the other one', () => {
+  it('GET /v1/waiting/:source, for every section', async () => {
+    const h = harness({ invoicingForAll: true });
+    const a = await firm(h, { malafat: false });
+    const b = await firm(h, { malafat: false });
+    h.clock.now = new Date('2026-11-02T09:00:00Z');
+    const as = await partner(h, [a.org.id, b.org.id]);
+    // An operator's firm has no owner, and invoicing goes by the owner: seat one, the way reroleMember re-roles.
+    const orgs = (h.base as unknown as { orgs: Map<string, object> }).orgs;
+    for (const id of [a.org.id, b.org.id]) orgs.set(id, { ...orgs.get(id), ownerUserId: as.userId });
+    const answers = async (source: string, mine: string, theirs: string) => {
+      h.calls.length = 0;
+      const res = await h.app.request(`/v1/waiting/${source}`, { headers: as(mine) });
+      expect(h.calls.filter((call) => bigintSafe(call.args).includes(mine)).length).toBeGreaterThan(0);
+      expect(h.calls.filter((call) => bigintSafe(call.args).includes(theirs)).map((call) => `${call.repo}.${call.method}`)).toEqual([]);
+      return res.status;
+    };
+    for (const [mine, theirs] of [
+      [a.org.id, b.org.id],
+      [b.org.id, a.org.id],
+    ] as const) {
+      expect(await answers('needs_receipt', mine, theirs)).toBe(200);
+      expect(await answers('to_issue', mine, theirs)).toBe(200);
+      const organization = (await h.base.organizations.getById(mine))!;
+      const switched = await h.base.organizations.updateOwned(mine, as.userId, organization.version, { issuesInvoicesElsewhere: true }, null, h.clock.now, { actorId: as.userId, requestId: null, fields: ['issuesInvoicesElsewhere'], preset: null });
+      expect(switched.kind).toBe('updated');
+      expect(await answers('to_attach', mine, theirs)).toBe(200);
+    }
+    expect([...WAITING_SECTIONS]).toEqual(['to_issue', 'to_attach', 'needs_receipt']);
   });
 });

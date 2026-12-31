@@ -33,6 +33,7 @@ Never two on the same evening without a check between them.
 
 `payments_open` isn't one of these: it stays off until Basel opens payments (ADR-811, below).
 
+- [x] 2026-12-31: Basel approved two new texts in English, Arabic and Hebrew: "Older than 12 months" (`hosted.waiting.older`) and "Mark {count} expenses Without receipt?" (`hosted.waiting.confirmNoReceipt`).
 - [x] 2026-12-30: Basel approved two new texts in English, Arabic and Hebrew: "Subscriptions aren't open yet." (`hosted.billing.openSoon`) and "Required while you issue documents." (`hosted.twoFactor.requiredNoteIssuing`).
 
 ### MUT-2598/2599/2600: new accounts through Barmajiyat only (not on; Basel says when)
@@ -444,6 +445,11 @@ Wording draft in `landing.privacyPolicy.support` (en, ar; the website policy has
 
 ## server
 
+- [ ] **2026-12-31, MUT-2791 (API 1.666.0-mut2791, ADR-813): contacts save before the business has its number.** ⚠️ MIGRATION `20261231150000_mut2791_held_contacts` (additive: three nullable columns on `organizations`; the running server ignores them). Order: migration (the release's migrate step), then the API, then the portal: the new portal calls `PUT /v1/business-brand/contacts`, and on an older API the first save of the contacts or of the invoicing details fails. No env var, flag or phone release. Rollback: the older API is fine with the columns there; what was held stays unread until the newer one is back.
+- [ ] **2026-12-31, MUT-2767 (API 1.665.0-mut2767, ADR-812): Waiting for you as sections, and rows marked together. ⚠️ ORDER: `make release server` first, then `make release web`.** No migration, no flag.
+  - Why the server first: the new page reads `GET /v1/waiting/{source}` and marks with `POST /v1/expenses/needs-receipt/waive`. On an older server To issue, To attach and Needs receipt say "Can't reach MTB3A right now" and can't be worked from Waiting for you; the other sections, and the lists under Income and Expenses, work.
+  - Back: roll the web back before the server, for the same reason.
+  - What changes for people at the server release: the number beside Waiting for you counts one thing once, and an accountant's missing number leaves out expenses marked Without receipt. The installed phone apps show both.
 - **2026-12-27, MUT-2571 and BAR-238 (API 1.641.0-mut2571, ADR-784 d6 and d12 to d14): the billing engine at contract 0.10.0. ⚠️ ORDER: Barmajiyat's billing service first, then this API right after it, then the bill page.** The engine is on in production, so this changes a live service. ⚠️ MIGRATION, additive: `20261227100000_mut2571_monthly_minimum` (`suite_charges.minimumMinor`, nullable, no backfill).
   - Why the billing service first: it reads this engine and today's. The live one (`0a0d659`, contract 0.7.0) can't read two answers of this engine: the bill of any business under an operator's grant (every pilot's) answers 503, and a statement with a month charged at the minimum answers 409. Buying, changing and ending Makhzan plans, entitlements, cards and invoices work either way (`live-door.test.ts`).
   - Before it: the billing service runs the image built from the merged BAR-238 commit, `GET /ready` answers 200, and a Makhzan bill still opens.

@@ -12,7 +12,11 @@ import type { Page, Request, Route } from '@playwright/test';
 import type { BusinessBill, Verdict } from '../../src/hosted/api/client';
 import { QA_TERMS_VERSION, QA_USER_ID, customer, meBody, openSignedInPortal, type StubProfile } from './portal';
 import { FakeBills, type StubBill } from './billsApi';
+import { paymentsClosedAsReleased } from './releaseSwitches';
 import { entriesFromLedger, fullIncome, type IncomeEntrySeed } from './incomeListApi';
+
+// ADR-811: the stubs answer the payments switch as the release will, unless a flow names it.
+const PAYMENTS_CLOSED = paymentsClosedAsReleased();
 
 /**
  * A small in-memory hosted API for portal specs (shapes from src/hosted/api/schema.d.ts).
@@ -987,6 +991,8 @@ interface StubIssuing {
   notes?: Map<string, Record<string, Json>[]>;
   /** MUT-1883: the brand's own fields (PUT /v1/business-brand); the contacts, letterhead and images stay the issuer's. */
   brand?: StubBrand;
+  /** MUT-2791: contacts held while there are no issuer details (PUT /v1/business-brand/contacts). */
+  held?: { phone: string | null; email: string | null; website: string | null };
 }
 interface StubPageLayout {
   pageSize: string;
@@ -1959,7 +1965,7 @@ export class FakeApi {
       ...(this.starter ? { plan: this.starterPlan() } : {}),
       ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1, ...(this.paid.businessCaps ? { businesses: { owned: this.ownedBusinesses().length, cap: PAID_CAPS[this.paid.plan].businesses, plan: this.paid.plan } } : {}) } } : {}),
       // MUT-731: the server publishes Starter's one business plus the personal profile as the owned-profile cap (me.ts).
-      ...(this.starter && !this.starter.cancelled ? { limits: { ...body.limits, maxOwnedProfiles: Math.min(body.limits.maxOwnedProfiles, 2), ...(this.starter.businessBills ? { businesses: { owned: this.ownedBusinesses().length, cap: 1, plan: 'starter', payPerBusiness: true } } : {}), ...(this.starter.businessCaps ? { businesses: { owned: this.ownedBusinesses().length, cap: 1, plan: 'starter' } } : {}) } } : {}),
+      ...(this.starter && !this.starter.cancelled ? { limits: { ...body.limits, maxOwnedProfiles: Math.min(body.limits.maxOwnedProfiles, 2), ...(this.starter.businessBills ? { businesses: { owned: this.ownedBusinesses().length, cap: 1, plan: 'starter', ...((this.starter.paymentsClosed ?? PAYMENTS_CLOSED) ? {} : { payPerBusiness: true }) } } : {}), ...(this.starter.businessCaps ? { businesses: { owned: this.ownedBusinesses().length, cap: 1, plan: 'starter' } } : {}) } } : {}),
       profiles: body.profiles.map((p) => {
         const state = this.profiles.find((s) => s.stub.id === p.id);
         const base = state ? { ...p, defaultCurrency: state.defaultCurrency, version: state.version, ...(this.oneIdentity && this.addresses.has(p.id) ? { address: this.addresses.get(p.id) } : {}) } : p;
@@ -2192,8 +2198,8 @@ export class FakeApi {
       return json({
         ...BILLING_OFF,
         configured: s.sellable !== false,
-        ...(s.paymentsClosed ? { paymentsOpen: false } : {}),
-        catalog: s.sellable === false || s.paymentsClosed ? { ILS: null, USD: null } : { ILS: { month: 2900, year: 29000 }, USD: null },
+        ...((s.paymentsClosed ?? PAYMENTS_CLOSED) ? { paymentsOpen: false } : {}),
+        catalog: s.sellable === false || (s.paymentsClosed ?? PAYMENTS_CLOSED) ? { ILS: null, USD: null } : { ILS: { month: 2900, year: 29000 }, USD: null },
         coveredProfileIds: this.profiles.filter((p) => p.stub.owned).map((p) => p.stub.id),
         currentPlan: plan.current,
         usage: { month: nextMonthStart().slice(0, 7), resetsOn: nextMonthStart(), plan: s.cancelled ? 'none' : 'starter', meters, businesses: { used: Math.max(1, this.profiles.filter((p) => p.stub.owned && p.stub.type === 'BUSINESS').length), limit: 1 }, partners: { limit: 0 } },
@@ -2271,7 +2277,7 @@ export class FakeApi {
         scheduledChange: p.scheduled ? { plan: p.scheduled.plan, at: p.periodEnd, kind: p.scheduled.kind } : null,
         pendingChange: null,
         ...(p.included ? { subscription: null, canManage: false } : {}),
-        ...(p.paymentsClosed ? { paymentsOpen: false, catalog: { ILS: null, USD: null }, plans: undefined } : {}),
+        ...((p.paymentsClosed ?? PAYMENTS_CLOSED) ? { paymentsOpen: false, catalog: { ILS: null, USD: null }, plans: undefined } : {}),
         planChange: p.scheduled || p.included
           ? { canUpgradeTo: [], canDowngradeTo: [] }
           : {
@@ -2863,6 +2869,7 @@ export class FakeApi {
         this.payments.filter(
           (p) =>
             (!q('status') || p.status === q('status')) &&
+            (!q('receivableId') || p.allocations.some((a) => a.receivableId === q('receivableId'))) &&
             (!q('customerId') || p.customerId === q('customerId')) &&
             (!q('projectId') || (p as { projectId?: string | null }).projectId === q('projectId')) &&
             (!q('origin') || p.origin === q('origin')) &&
@@ -3492,7 +3499,15 @@ export class FakeApi {
       });
     };
     const { method } = e;
-    if (resource === 'business-brand') return this.brandAnswer(e, profile.stub, state, ifMatch, managed);
+    if (resource === 'business-brand') {
+      // MUT-2791: the contacts before the invoicing details exist; they answer the record, without a brand version.
+      if (id === 'contacts' && method === 'PUT') {
+        if (state.issuer) return conflict('VERSION_MISMATCH');
+        state.held = { phone: null, email: null, website: null, ...state.held, ...(e.body as object) };
+        return this.brandAnswer({ ...e, method: 'GET' }, profile.stub, state, ifMatch, managed);
+      }
+      return this.brandAnswer(e, profile.stub, state, ifMatch, managed);
+    }
     if (resource === 'issued-documents') return this.issuedAnswer(e, state, id, sub, missingOf(), gapsOf(), subId, action);
     if (resource === 'issuing') {
       if (id === 'external-invoices') return this.externalAnswer(e, state, sub, subId);
@@ -3548,7 +3563,10 @@ export class FakeApi {
     if (!id && method === 'PUT') {
       if ((ifMatch === null) !== !state.issuer || (state.issuer && state.issuer.version !== ifMatch)) return conflict('VERSION_MISMATCH');
       const kept = state.issuer ?? ISSUER_DEFAULTS;
-      state.issuer = { ...ISSUER_DEFAULTS, ...kept, address: null, city: null, phone: null, email: null, website: null, ...this.ownersCopy(profileId!), ...body, version: (state.issuer?.version ?? 0) + 1 };
+      // MUT-2791: no details without a printable name; the first ones take the held contacts where the body has none.
+      if (!state.issuer && this.oneIdentity && !body.legalName && !this.ownersCopy(profileId!).legalName) return conflict('ISSUING_SETUP_INCOMPLETE');
+      const held = state.issuer ? {} : Object.fromEntries(Object.entries(state.held ?? {}).filter(([key, value]) => value && !body[key]));
+      state.issuer = { ...ISSUER_DEFAULTS, ...kept, address: null, city: null, phone: null, email: null, website: null, ...this.ownersCopy(profileId!), ...body, ...held, version: (state.issuer?.version ?? 0) + 1 };
       return json(state.issuer);
     }
     if (id === 'defaults' && method === 'PUT') {
@@ -3612,7 +3630,7 @@ export class FakeApi {
     }
     const issuer = state.issuer;
     const text = (key: string) => (typeof issuer?.[key] === 'string' && (issuer[key] as string).trim() ? (issuer[key] as string) : null);
-    const contacts = { phone: text('phone'), email: text('email'), website: text('website') };
+    const contacts = issuer ? { phone: text('phone'), email: text('email'), website: text('website') } : (state.held ?? { phone: null, email: null, website: null });
     const images = { logo: !!state.logo, signature: !!state.signImages.signature, stamp: !!state.signImages.stamp };
     const address = managed?.has('address') || !text('address') ? null : { line1: text('address')!, city: text('city') ?? '' };
     const essential = [...(managed?.has('firmName') || !text('legalName') ? ['legalName'] : []), ...(address ? [] : ['address']), ...(contacts.phone || contacts.email ? [] : ['contact'])];

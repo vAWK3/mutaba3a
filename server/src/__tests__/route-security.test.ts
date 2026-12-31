@@ -144,7 +144,7 @@ const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/ba
   // MUT-1795 (ADR-635): the VAT at risk on Needs receipt.
   'GET /v1/expenses/vat-at-risk', 'POST /v1/expenses/vat-at-risk/later', 'DELETE /v1/expenses/vat-at-risk/later',
   // MUT-1651 (ADR-497): the month's "No receipt", its undo, and the Without receipt / Without document buckets.
-  'POST /v1/expenses/needs-receipt/waive-month', 'POST /v1/expenses/needs-receipt/unwaive', 'GET /v1/expenses/without-receipt', 'GET /v1/income/amounts', 'GET /v1/income/without-document',
+  'POST /v1/expenses/needs-receipt/waive-month', 'POST /v1/expenses/needs-receipt/waive', 'POST /v1/expenses/needs-receipt/unwaive', 'GET /v1/expenses/without-receipt', 'GET /v1/income/amounts', 'GET /v1/income/without-document',
   // MUT-1060 (ADR-432): the books check reads the person's own expenses and receipts: sessions only, never an API key.
   'POST /v1/books-check/runs', 'GET /v1/books-check/latest', 'GET /v1/books-check/counts',
   // MUT-1061: an upload batch's summary.
@@ -174,7 +174,7 @@ const INCOME_INVOICE_OPERATIONS = [
   // MUT-1489: To review's list and count.
   'GET /v1/review', 'GET /v1/review/counts',
   // MUT-2542: everything waiting on a person.
-  'GET /v1/waiting',
+  'GET /v1/waiting', 'GET /v1/waiting/{source}',
   // MUT-2546: the one search, on a profile and over a person's businesses.
   'POST /v1/search', 'POST /v1/me/search',
   // MUT-1490: re-route and bulk confirm.
@@ -219,6 +219,7 @@ const ISSUING_OPERATIONS = [
   // MUT-1883 (ADR-542): the business profile as one record and its brand's own fields.
   'GET /v1/business-brand',
   'PUT /v1/business-brand',
+  'PUT /v1/business-brand/contacts',
   'GET /v1/issuer',
   'PUT /v1/issuer',
   // MUT-646: the setup.

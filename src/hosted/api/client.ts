@@ -284,6 +284,7 @@ export type IssuingSetup = Schemas['IssuingSetup'];
 /** MUT-1883 (ADR-542): the business profile as one record, and a partial update of the brand's own fields. */
 export type BusinessBrand = Schemas['BusinessBrand'];
 export type BusinessBrandUpdate = Schemas['UpdateBusinessBrandRequest'];
+export type HoldContactsRequest = components['schemas']['HoldContactsRequest'];
 /** MUT-1615: the letterhead picker's preview request, and which of the two sign images a call is about. */
 export type LetterheadPreviewRequest = Schemas['LetterheadPreviewRequest'];
 export type SignImageKind = 'signature' | 'stamp';
@@ -1400,6 +1401,8 @@ export const api = {
   /** No version creates the details; a version replaces them (409 VERSION_MISMATCH when stale). */
   saveIssuer: (profileId: string, version: number | null, body: IssuerDetailsRequest) =>
     request<IssuerDetails>('PUT', '/v1/issuer', { profileId, body, ...(version === null ? {} : { ifMatchVersion: String(version) }) }),
+  /** MUT-2791: phone, email and website while there are no issuer details; those take them when created (409 once they exist). */
+  holdBusinessContacts: (profileId: string, body: HoldContactsRequest) => request<BusinessBrand>('PUT', '/v1/business-brand/contacts', { profileId, body }),
   saveIssuerDefaults: (profileId: string, version: number, body: IssuerDefaultsRequest) =>
     request<IssuerDetails>('PUT', '/v1/issuer/defaults', { profileId, body, ifMatchVersion: String(version) }),
   /** MUT-1883: the business profile as one record (404 on a personal profile). */
@@ -1967,6 +1970,8 @@ export const api = {
   profileHome: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/profiles/{profileId}/home'>>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/home`, { signal }),
   reviewCounts: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/review/counts'>>('GET', '/v1/review/counts', { profileId, signal }),
   /** MUT-2542: everything that waits on the person on this profile, by filter and source; each group's first rows. */
+  /** MUT-2767: one of the sections whose rows are marked together, whole. */
+  waitingSection: (profileId: string, source: Schemas['WaitingSection']['source'], signal?: AbortSignal) => request<Schemas['WaitingSection']>('GET', `/v1/waiting/${source}`, { profileId, signal }),
   waiting: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/waiting'>>('GET', '/v1/waiting', { profileId, signal }),
   /** MUT-2547: the files nobody recognised, each with a suggestion or why there is none, and the number of them. */
   unassigned: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/unassigned'>>('GET', '/v1/unassigned', { profileId, signal }),
@@ -1996,6 +2001,8 @@ export const api = {
   // MUT-1652 (ADR-497): the document-first pages. A month of Needs receipt marked in one call and its undo; the two buckets.
   waiveNeedsReceiptMonth: (profileId: string, month: string) =>
     request<Schemas['WaiveNeedsReceiptMonthResponse']>('POST', '/v1/expenses/needs-receipt/waive-month', { profileId, body: { month } }),
+  /** MUT-2767: chosen expenses, at most 500, all or nothing; answers the ones it marked. */
+  waiveReceipts: (profileId: string, ids: string[]) => request<Schemas['WaiveReceiptsResponse']>('POST', '/v1/expenses/needs-receipt/waive', { profileId, body: { ids } }),
   unwaiveReceipts: (profileId: string, ids: string[]) => request<Schemas['UnwaiveReceiptsResponse']>('POST', '/v1/expenses/needs-receipt/unwaive', { profileId, body: { ids } }),
   withoutReceipt: (profileId: string, query: Query<'/v1/expenses/without-receipt'> = {}, signal?: AbortSignal) =>
     request<WithoutReceiptBucket>('GET', '/v1/expenses/without-receipt', { profileId, query, signal }),

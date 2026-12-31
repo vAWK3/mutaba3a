@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '../../support/qa';
 import { expectOnlyKnownAxeViolations } from '../../support/axe';
-import { OFFICE_A, OFFICE_B, malafatFirm, office, openSignedInPortal } from '../../support/portal';
+import { passBillingAddress, OFFICE_A, OFFICE_B, malafatFirm, office, openSignedInPortal } from '../../support/portal';
 import { openYou, youRow, openProfileSheet } from '../../support/you';
 
 /**
@@ -112,9 +112,10 @@ test('a new business profile opens with a one-line Malafat note', { tag: '@porta
   await step('Create a Business profile from the profile chip’s sheet', async () => {
     await openProfileSheet(page);
     await youRow(page, 'Add a business').click();
-    const drawer = page.getByRole('dialog', { name: 'New profile' });
+    const drawer = page.getByRole('dialog', { name: /New profile|Add a business/ });
     await drawer.getByLabel('Name').fill('Nour Legal');
     await drawer.getByRole('radio', { name: /^Business/ }).check();
+    await passBillingAddress(page);
     await drawer.getByRole('button', { name: 'Later' }).click();
   });
 

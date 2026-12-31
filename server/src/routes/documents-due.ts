@@ -590,6 +590,10 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
   );
 
   async function mark(c: Context<AppEnv>, organization: Organization, items: NotForInvoiceItem[], value: boolean) {
+    // MUT-2767: the country's rules may not allow the mark; bringing an entry back always works.
+    if (value && !(await issuerPackOf(store, organization.id)).issuing.notForInvoiceAllowed) {
+      throw new ApiError('CONFLICT', 'The rules of this business’s country do not allow leaving income without a document', { reason: 'NOT_FOR_INVOICE_NOT_ALLOWED' });
+    }
     const result = await store.issuing.setNotForInvoice(organization.id, items, value, c.get('now')());
     switch (result.kind) {
       case 'not_found':
@@ -610,7 +614,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       tags: ['Issuing'],
       summary: 'Mark entries not for invoice, or bring them back (bulk)',
       description:
-        'MUT-660: all or nothing, in one transaction. A marked entry is due no document and counts outside Invoice income (it stays in All income, the accountant’s view and exports). An entry already at `value` is left alone, so a replay changes nothing (`changed` counts what changed). Marking an entry with a tax document (a live tax invoice or an invoice-receipt; a receipt doesn’t count) is 409 HAS_TAX_DOCUMENT and changes nothing: a credit note comes first.',
+        'MUT-660: all or nothing, in one transaction. A marked entry is due no document and counts outside Invoice income (it stays in All income, the accountant’s view and exports). An entry already at `value` is left alone, so a replay changes nothing (`changed` counts what changed). Marking an entry with a tax document (a live tax invoice or an invoice-receipt; a receipt doesn’t count) is 409 HAS_TAX_DOCUMENT and changes nothing: a credit note comes first. MUT-2767: where the country’s rules don’t allow the mark, `value: true` is 409 NOT_FOR_INVOICE_NOT_ALLOWED; `false` always works.',
       security: [{ session: [] }, { deviceSession: [] }],
       middleware: [requireScope('issuing:write'), idempotent(store, 'documents_due.not_for_invoice')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(NotForInvoiceRequestSchema) },

@@ -135,11 +135,11 @@ test('Take card collects the plan and address, leaves for Stripe, and the row tu
   });
 
   await step('Read the monthly and yearly price of the chosen plan', async () => {
-    await dialog.getByLabel('Plan').selectOption('business');
+    await dialog.getByLabel('Plan').selectOption('solo');
     await dialog.getByLabel('Country').selectOption('IL');
     const prices = dialog.getByTestId('plan-prices');
-    await expect(prices).toContainText(/Monthly.*105\.02/);
-    await expect(prices).toContainText(/Yearly.*1,050\.20/);
+    await expect(prices).toContainText(/Monthly.*46\.02/);
+    await expect(prices).toContainText(/Yearly.*460\.20/);
     await expect(prices).toContainText('Includes VAT 18%');
   });
 
@@ -147,7 +147,7 @@ test('Take card collects the plan and address, leaves for Stripe, and the row tu
     await dialog.getByLabel('Payment').selectOption('year');
     await dialog.getByLabel('Client type').selectOption('business');
     await dialog.getByLabel('Country').selectOption('PS');
-    await expect(dialog.getByTestId('plan-prices')).toContainText(/Yearly.*270\.00/);
+    await expect(dialog.getByTestId('plan-prices')).toContainText(/Yearly.*120\.00/);
     await dialog.getByLabel('Address').fill('12 Main St');
     await dialog.getByLabel('City').fill('Ramallah');
     await dialog.getByLabel('Postal code').fill('00970');
@@ -157,7 +157,7 @@ test('Take card collects the plan and address, leaves for Stripe, and the row tu
     await dialog.getByRole('button', { name: 'Continue to Stripe' }).click();
     await expect(page).toHaveURL(/checkout\.stripe\.com/);
     expect(api.calls('POST', `/v1/accountant/customers/${CAFE_USER}/checkout-session`)[0]?.body).toEqual({
-      plan: 'business',
+      plan: 'solo',
       interval: 'year',
       country: 'PS',
       buyer: 'business',
@@ -313,7 +313,7 @@ test('The desk reads and works by keyboard and screen reader: axe, pane focus, E
     const row = table.getByRole('row').filter({ hasText: 'Café Nour' });
     await row.getByRole('button', { name: /Take card/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Client' });
-    await dialog.getByLabel('Plan').selectOption('business');
+    await dialog.getByLabel('Plan').selectOption('solo');
     await dialog.getByLabel('Country').selectOption('PS');
     await dialog.getByLabel('Address').fill('12 Main St');
     await dialog.getByLabel('City').fill('Ramallah');
@@ -635,8 +635,10 @@ test('An accountant sets up their office from the desk and opens its Team', { ta
     await page.getByTestId('office-team-open').click();
     await expect(page).toHaveURL(/\/firm$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
-    await expect(page.getByTestId('member-row')).toContainText('Nour Haddad');
-    await expect(page.getByTestId('member-client-count')).toHaveText('0 clients');
+    // MUT-2617: an owner is listed under Owners, above the other members
+    const owners = page.getByRole('list', { name: 'Owners' });
+    await expect(owners).toContainText('Nour Haddad');
+    await expect(owners.getByTestId('member-client-count')).toHaveText('0 clients');
   });
 });
 
@@ -648,7 +650,7 @@ test('The office Team shows each member’s managed clients; staff see the list 
     await partner.open(page, '/client-books');
     await page.getByTestId('office-team-open').click();
     await expect(page.getByTestId('member-row').filter({ hasText: 'Omar Staff' }).getByTestId('member-client-count')).toHaveText('1 client');
-    await expect(page.getByTestId('member-row').filter({ hasText: 'Nour Haddad' }).getByTestId('member-client-count')).toHaveText('0 clients');
+    await expect(page.getByRole('list', { name: 'Owners' }).getByRole('listitem').filter({ hasText: 'Nour Haddad' }).getByTestId('member-client-count')).toHaveText('0 clients');
     await expect(page.getByRole('button', { name: 'Invite' })).toBeVisible();
   });
 

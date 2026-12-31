@@ -799,7 +799,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       }
       const current = managed && stored ? brandedIssuer(stored, brandPack, body.language, c.get('oneBusinessIdentity')) : stored;
       const missing = managed ? [] : setupMissing(current, setup, await confirmedCountryOf(store, organization.id), identityGaps);
-      if (missing.length > 0) throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields: detailsGaps(current), ...taxIdentityFieldsOf(identityGaps) });
+      if (missing.length > 0) throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields: detailsGaps(current ?? (await heldAsDetails(organization.id))), ...taxIdentityFieldsOf(identityGaps) });
       // MUT-740 (ADR-287 D4): a country whose rules aren't live issues nothing.
       await assertIssuingCountry(c, organization, current!.country);
       // MUT-85 (ADR-372): only a Received is paid in shares.
@@ -1293,6 +1293,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     if (current?.country === country) return current.vatId;
     return sessionAuth(c).via ? '' : ((await store.billingDetails.get(organization.id))?.taxNumber ?? '');
   }
+
+  /** MUT-2791: what a profile without issuer details holds of them: the contacts. */
+  const heldAsDetails = async (organizationId: string) => ({ address: null, city: null, ...(await store.issuing.getHeldContacts(organizationId)) });
 
   async function mustIssuer(organizationId: string): Promise<IssuerDetailsRecord> {
     const issuer = await store.issuing.getIssuer(organizationId);
@@ -1891,7 +1894,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       steps: { details: done(detailsDone), logo: done(!!setup?.logoId), defaults: done(!!setup?.defaultsSavedAt), numbering: done(!!setup?.numberingAnsweredAt), taxAuthority: connected ? ('done' as const) : ('later' as const) },
       canIssue: missing.length === 0,
       missing,
-      fields: required ? [] : detailsGaps(issuer),
+      // MUT-2791: before the details exist, a held phone or email already answers 'phone|email'.
+      fields: required ? [] : detailsGaps(issuer ?? (await heldAsDetails(organization.id))),
       ...taxIdentityFieldsOf(identity.gaps),
       ...(identity.on ? { ownerRemindedAt: identity.ownerRemindedAt?.toISOString() ?? null } : {}),
       ...(!brand && oneIdentityOn(c, organization) ? { identity: await identityBlockOf(organization) } : {}),
@@ -2053,7 +2057,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       // MUT-667 (ADR-544): the foreign currencies show only while the owner holds `issuing_foreign_currency`.
       // MUT-1975 (ADR-627): the quote shows only while QUOTES is on.
       // MUT-2152 (ADR-637): the flow map shows only while DOCUMENT_FLOW is on.
-      return c.json(rulesFor(country, c.get('invoicingJurisdictions'), (code) => organizationRules(code, organization), await foreignCurrencyOn(store, organization), c.get('quotes'), c.get('documentFlow'), typeSettings), 200);
+      return c.json(rulesFor(country, c.get('invoicingJurisdictions'), (code) => organizationRules(code, organization), await foreignCurrencyOn(store, organization), c.get('quotes'), c.get('documentFlow'), typeSettings, organization.currencies), 200);
     },
   );
 

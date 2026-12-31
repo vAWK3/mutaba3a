@@ -74,17 +74,15 @@ features:
       - The review opens on Not paid yet with Save bill
       - A paid answer brings back the expense form
   - id: show-without-document
-    title: Show without document mixes expenses with no receipt into the Paid rows, each marked
+    title: Expenses with no receipt are always among the rows, marked Needs receipt
     tier: secondary
-    tickets: [MUT-2387]
+    tickets: [MUT-2387, MUT-2539]
     steps:
       - Open Expenses on a business profile with a bill, a documented expense and one with no receipt
-      - Turn on Show without document
-      - Open Expenses again, then turn it off
+      - Choose Paid
     expect:
-      - The switch is off and only documented records are listed
-      - On, the expense with no receipt is marked Needs receipt, the bill keeps its place and the Without receipt row goes
-      - The choice is remembered, and off shows the list as before
+      - All three rows are listed and the one with no receipt reads Needs receipt; there is no Show without document switch
+      - Paid holds both expenses and not the bill
   - id: expenses-page
     title: With the new navigation, Expenses has its states, search, filters and totals
     tier: secondary

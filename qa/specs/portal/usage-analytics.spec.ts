@@ -215,6 +215,8 @@ test('signing out sends nothing, drops the ID and keeps an accepted choice for t
   await step('Sign out from Settings: nothing is sent, the ID is gone and the accepted choice stays on the browser', async () => {
     await openYouEnd(page);
     // Opening Settings counts its own usage (MUT-1577); signing out is what must send nothing
+    // PostHog batches: that event has to be out before the count, or its own request lands after the sign-out.
+    await expect.poll(() => analytics.events().map((e) => e.event)).toContain('settings_opened');
     before = analytics.requestCount();
     await signOutRow(page).click();
     await expect(page).toHaveURL(LANDING_HOME.en);

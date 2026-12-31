@@ -1,3 +1,4 @@
+import type { Contacts, ContactsPatch } from '../issuing/held-contacts.js';
 import type { DocumentRequestRepository } from '../document-requests/records.js';
 import type { OrganizationRulesFacts } from '../jurisdictions/organization.js';
 import type { DocumentRequestBatchRepository } from '../document-requests/batches.js';
@@ -163,6 +164,8 @@ export interface Organization {
    */
   accountantOfficeAt?: Date | null;
   createdAt: Date;
+  /** MUT-2773: the chosen currencies; empty or absent = never asked. */
+  currencies?: string[];
 }
 
 export interface CreateOrganizationInput {
@@ -307,6 +310,8 @@ export interface CreateOwnedOrganizationInput {
   transferAccount?: Omit<CreatePaymentAccountInput, 'organizationId'> | null;
   /** MUT-2420 (ADR-785): the business's billing details, confirmed as it is made, in its own transaction; BUSINESS only. */
   billingDetails?: BillingDetailsInput | null;
+  /** MUT-2773: the chosen currencies, already normalised; BUSINESS only. */
+  currencies?: string[];
   at: Date;
 }
 
@@ -337,6 +342,8 @@ export type CreateOwnedOrganizationResult =
 export interface UpdateOwnedOrganizationPatch {
   name?: string;
   defaultCurrency?: string;
+  /** MUT-2773: the chosen currencies; the store keeps the default among them. BUSINESS only (`not_business` otherwise). */
+  currencies?: string[];
   profileType?: ProfileType;
   /** MUT-1296: true only on a profile that is (or becomes) BUSINESS (`not_business` otherwise). A change to PERSONAL writes false. */
   issuesInvoicesElsewhere?: boolean;
@@ -1424,6 +1431,8 @@ export interface CustomerRepository {
   findByName(organizationId: string, name: string): Promise<CustomerRecord | null>;
   /** MUT-2163: the newest `limit` ACTIVE customers by `(createdAt desc, id desc)` (the business Home's recent customers). */
   listRecent(organizationId: string, limit: number): Promise<CustomerRecord[]>;
+  /** MUT-2767: the names of these customers of the profile, archived ones too, in one read; an id that isn't the profile's is absent. */
+  namesOf(organizationId: string, ids: readonly string[]): Promise<Map<string, string>>;
   /**
    * MUT-2414: the profile's ACTIVE customers with no tax ID (null or empty, as the serializer's `noTaxId`): how many,
    * and the first by name then id (the business Home's card).
@@ -7378,6 +7387,8 @@ export interface VendorFiling {
   vendorKey: string;
 }
 
+export type WaiveReceiptsResult = { kind: 'done'; ids: string[] } | { kind: 'not_found'; id: string } | { kind: 'not_listed'; id: string };
+
 export interface ExpenseRepository {
   /**
    * MUT-2409: `cheque` is the checked cheque it was paid with, written in the same transaction (ISSUED, with the row's
@@ -7453,6 +7464,12 @@ export interface ExpenseRepository {
    * personal profile). No month-close check: like the single mark it changes no money.
    */
   waiveNeedsReceiptMonth(organizationId: string, month: string, at: Date): Promise<string[]>;
+  /**
+   * MUT-2767: marks these expenses "No receipt" (at most 500), all or nothing, in one transaction, each version + 1.
+   * `done` names the ones it marked (one already marked is left alone). An id that is not a live expense of the profile
+   * is `not_found`, one Needs receipt does not list is `not_listed`; both name the first such id and change nothing.
+   */
+  waiveReceipts(organizationId: string, ids: readonly string[], at: Date): Promise<WaiveReceiptsResult>;
   /** MUT-1651 (D6): clears "No receipt" on the live expenses of `ids` that carry it (at most 500), each version + 1. Returns the ids it changed. */
   unwaiveReceipts(organizationId: string, ids: readonly string[], at: Date): Promise<string[]>;
   /**
@@ -10135,12 +10152,22 @@ export interface IssuingRepository {
   /** MUT-1953: grants made before `before` that no issued document carries (same profile and request key), oldest first. A job's read (operator). */
   orphanedAllocationGrants(before: Date, limit: number): Promise<AllocationGrantRecord[]>;
   getIssuer(organizationId: string): Promise<IssuerDetailsRecord | null>;
+  /** MUT-2791: the contacts held until the details exist (all null once they do). */
+  getHeldContacts(organizationId: string): Promise<Contacts>;
+  /**
+   * MUT-2791: changes the held contacts while there are no details (`issuer_exists` otherwise, nothing written). A change
+   * moves the business identity version and tells connected partner apps, in the same transaction.
+   */
+  holdContacts(organizationId: string, patch: ContactsPatch, at: Date): Promise<{ kind: 'held'; contacts: Contacts; changed: Array<keyof Contacts> } | { kind: 'issuer_exists'; version: number }>;
   /**
    * MUT-2639 (ADR-785): what picks each organization's rules, in one read: its confirmed billing country, else its issuer
    * details' country, else null; with its own time zone and currency. An organization that is gone is absent.
    */
   rulesFactsOf(organizationIds: readonly string[]): Promise<Map<string, OrganizationRulesFacts>>;
-  /** Creates the details (expectedVersion null) or updates them (If-Match); `stale` on a version mismatch. */
+  /**
+   * Creates the details (expectedVersion null) or updates them (If-Match); `stale` on a version mismatch. MUT-2791: a
+   * create takes the held contacts where `input` has none, and clears them.
+   */
   putIssuer(organizationId: string, input: IssuerDetailsInput, expectedVersion: number | null, at: Date): Promise<UpdateResult<IssuerDetailsRecord> | { kind: 'created'; record: IssuerDetailsRecord }>;
   /** MUT-646: the setup's progress; null before any step was taken. */
   getSetup(organizationId: string): Promise<IssuingSetupRecord | null>;
@@ -10829,6 +10856,8 @@ export interface ReminderPeriodCounts {
   expenses: number;
   /** Of those, the ones with at least one receipt filed to them. */
   withReceipt: number;
+  /** MUT-2767: of those, the ones with no receipt that the business marked Without receipt: not missing. */
+  waived: number;
 }
 
 /**

@@ -41,3 +41,58 @@ test('A registration value the client changed shows a dot on the desk and is cle
     await expect(dot).toHaveCount(0);
   });
 });
+
+// ADR-785: office setup asks for no billing address (filed for after this release), so Home asks the office's owner.
+test('After setting up an office, Home asks its owner to confirm billing details, and not again once answered', { tag: '@portal-selfservice.accountant-desk.office-billing-prompt' }, async ({ page, step }) => {
+  const zone = daytimeZone();
+  const accountant = await makePerson('office-acct', 'Hadi Khatib', 'en', zone);
+  const owner = await makePerson('office-client', 'Nour Haddad', 'en', zone);
+  await businessSharedWith(owner, accountant, 'Haddad Studio', zone);
+  // Only an operator-approved accountant is offered the office setup.
+  const approved = await fetch(`${liveState().origin}/admin/v1/users/${accountant.id}/accountant-provisioning`, {
+    method: 'PUT',
+    headers: { 'x-admin-token': liveState().adminToken, 'content-type': 'application/json' },
+    body: '{}',
+  });
+  expect(approved.status, 'approve the accountant').toBe(200);
+  await page.context().addCookies([{ name: 'mut_session', value: accountant.cookie.slice('mut_session='.length), url: liveState().origin }]);
+  const notice = page.getByTestId('billing-address-notice');
+  let office = '';
+  const home = async () => {
+    await page.goto(`/p/${office}`);
+    await page.getByRole('navigation', { name: 'Sections', exact: true }).waitFor();
+    const usage = page.getByRole('button', { name: "Don't share" });
+    if (await usage.isVisible()) await usage.click();
+  };
+
+  await step('Set up a new office from Client books', async () => {
+    await page.goto('/client-books');
+    await page.getByTestId('office-setup-open').click();
+    await page.getByRole('radio', { name: 'New office' }).check();
+    await page.getByRole('textbox', { name: 'Office name' }).fill('Dar Accounting');
+    const saved = page.waitForResponse((r) => r.url().endsWith('/v1/accountant-office') && r.request().method() === 'PUT');
+    await page.getByTestId('office-setup-save').click();
+    office = ((await (await saved).json()) as { office: { profileId: string } }).office.profileId;
+  });
+
+  await step('Open the office Home: billing details to confirm', async () => {
+    await home();
+    await expect(notice).toContainText('Confirm billing details');
+  });
+
+  await step('Confirm them', async () => {
+    await notice.getByRole('button', { name: 'Confirm' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Confirm billing details' });
+    await drawer.getByRole('combobox', { name: /Country/ }).selectOption('IL');
+    await drawer.getByLabel(/Legal name/).fill('Dar Accounting Ltd.');
+    await drawer.getByLabel(/^Address/).fill('Main St 1');
+    await drawer.getByLabel(/City/).fill('Nazareth');
+    await drawer.getByRole('button', { name: 'Confirm' }).click();
+    await expect(drawer).toHaveCount(0);
+  });
+
+  await step('Open Home again: it does not ask', async () => {
+    await home();
+    await expect(notice).toHaveCount(0);
+  });
+});

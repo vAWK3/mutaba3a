@@ -2595,6 +2595,11 @@
         "business": "שכירות מקום עבודה, תוכנה, נסיעות, מסים…"
       },
       "currency": "מטבע",
+      "defaultCurrency": "מטבע ברירת מחדל",
+      "chooseCurrencies": "בחירת המטבעות",
+      "currencyLocked": "מטבע ברירת המחדל קבוע כל עוד ספרי החשבונות פתוחים.",
+      "currenciesNotSaved": "לא נשמר. נסו שוב.",
+      "alsoUse": "מטבעות נוספים",
       "currencyHintEdit": "רק רשומות חדשות משתמשות בו.",
       "timezone": "אזור זמן",
       "timezoneChange": "שינוי",
@@ -11205,7 +11210,13 @@
       "toSign": "מסמך לחתימה מאת {office}",
       "edit": "עריכה",
       "deleted": "נמחק.",
-      "undo": "ביטול"
+      "undo": "ביטול",
+      "older": "ישנים מ-12 חודשים",
+      "confirmNoReceipt": {
+        "one": "לסמן הוצאה אחת «ללא קבלה»?",
+        "two": "לסמן {count} הוצאות «ללא קבלה»?",
+        "other": "לסמן {count} הוצאות «ללא קבלה»?"
+      }
     }
   }
 }

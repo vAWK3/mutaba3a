@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
-import { OFFICE_A, OFFICE_B, office, type StubProfile } from '../../support/portal';
+import { passBillingAddress, OFFICE_A, OFFICE_B, office, type StubProfile } from '../../support/portal';
 import { FakeApi, apiError } from '../../support/portalApi';
 import { openProfileSheet, youRow } from '../../support/you';
 
@@ -17,7 +17,7 @@ const sheet = (page: import('@playwright/test').Page) => page.getByRole('dialog'
 
 test('On Business, the New profile row reads 1 of 3, then 2 of 3 businesses, and still opens New profile', { tag: '@portal.business-cap.row-count' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], paid: { plan: 'business', businessCaps: true } });
-  const drawer = page.getByRole('dialog', { name: 'New profile' });
+  const drawer = page.getByRole('dialog', { name: /New profile|Add a business/ });
 
   await step('As a Business subscriber with one business, open the profile sheet', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
@@ -30,6 +30,7 @@ test('On Business, the New profile row reads 1 of 3, then 2 of 3 businesses, and
     await youRow(page, 'Add a business').click();
     await drawer.getByLabel('Name').fill('Nour Print');
     await drawer.getByRole('radio', { name: /Business/ }).check();
+    await passBillingAddress(page);
     await drawer.getByRole('button', { name: 'Later' }).click();
     await expect(drawer).toHaveCount(0);
     await expect(page.locator('#hp-profile-chip')).toContainText('Nour Print');
@@ -67,7 +68,7 @@ test('At 3 of 3 businesses, New profile is inert, shows the count and offers no 
 
 test('A create the server refuses at the plan’s count shows the plan’s limit in the drawer’s banner', { tag: '@portal.business-cap.refused' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(PRINT, 'Nour Print'), personal], paid: { plan: 'business', businessCaps: true } });
-  const drawer = page.getByRole('dialog', { name: 'New profile' });
+  const drawer = page.getByRole('dialog', { name: /New profile|Add a business/ });
 
   await step('As a Business subscriber at 2 of 3, open New profile and fill in a business', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
@@ -75,6 +76,7 @@ test('A create the server refuses at the plan’s count shows the plan’s limit
     await youRow(page, 'Add a business').click();
     await drawer.getByLabel('Name').fill('Nour Shop');
     await drawer.getByRole('radio', { name: /Business/ }).check();
+    await passBillingAddress(page);
     await expect(drawer.getByLabel('Name')).toHaveValue('Nour Shop');
   });
 
@@ -87,7 +89,8 @@ test('A create the server refuses at the plan’s count shows the plan’s limit
 });
 
 test('On Business with two businesses, Change plan › Pro is refused with the count and Confirm stays off', { tag: '@portal.business-cap.downgrade-refused' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(PRINT, 'Nour Print'), personal], paid: { plan: 'business', businessCaps: true } });
+  // ADR-811: this flow exists only with payments open; it is not part of a release that keeps them closed.
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(PRINT, 'Nour Print'), personal], paid: { paymentsClosed: false, plan: 'business', businessCaps: true } });
   const pane = page.getByRole('dialog', { name: 'Change plan' });
 
   await step('As a Business subscriber with two businesses, open Billing’s Change plan', async () => {

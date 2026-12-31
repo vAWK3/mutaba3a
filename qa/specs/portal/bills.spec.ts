@@ -270,13 +270,14 @@ test('Bills read right to left in Arabic at 375 px', { tag: '@portal.bills.arabi
 test('The empty Bills list shows its scene, the nuqta dropping in', { tag: '@portal.bills.empty-art' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [FIRM] });
 
-  await step('Open Spent › Bills on a firm profile with no bills', async () => {
+  // ADR-763 (MUT-2539): Bills is To pay on Expenses; Add bill sits in the page's header.
+  await step('Open Expenses, To pay, on a firm profile with no bills', async () => {
     await api.open(page, BILLS);
     const empty = page.locator('.hp-bills-empty');
-    await expect(empty.getByText('No bills yet')).toBeVisible();
+    await expect(empty.getByText('Nothing here.')).toBeVisible();
     await expect(empty.locator('[data-scene="bills-empty"]:not([data-placeholder])')).toBeVisible();
     await expect(empty.locator('[data-scene="bills-empty"] [data-part="nuqta"]')).toBeVisible();
-    await expect(empty.getByRole('button', { name: 'Add bill' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add bill' })).toBeVisible();
   });
 });
 

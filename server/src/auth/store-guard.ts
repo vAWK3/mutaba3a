@@ -472,7 +472,7 @@ export const STORE_ACCESS: StoreAccess = {
   caseEvidence: { start: 'sessionOnly', get: { read: 'attachments' }, completeFile: 'sessionOnly', listOf: { read: 'attachments' }, remove: 'sessionOnly', purgeOld: 'operator' },
   // MUT-2083: the bell is the person's own; the routes are session-only and /v1/me reads the flag for any principal that may read it.
   notifications: { record: 'sessionOnly', recentOf: 'sessionOnly', hasUnread: 'read', markRead: 'sessionOnly', markAllRead: 'sessionOnly', markRequestRead: 'sessionOnly', readRequestKeys: 'sessionOnly' },
-  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read', listRecent: 'read', withoutTaxId: 'read', collectionLevelOf: 'read', setCollectionLevel: { write: 'customers' } },
+  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read', listRecent: 'read', namesOf: 'read', withoutTaxId: 'read', collectionLevelOf: 'read', setCollectionLevel: { write: 'customers' } },
   projects: {
     create: { write: 'projects' },
     officeMatter: { write: 'projects' },
@@ -638,6 +638,7 @@ export const STORE_ACCESS: StoreAccess = {
     // The bucket's ROWS are expenses with no receipt: classified as a read, refused for an accountant below (ACCOUNTANT_REFUSED_READS, ADR-258).
     withoutReceiptItems: { read: 'expenses' },
     waiveNeedsReceiptMonth: { write: 'expenses' },
+    waiveReceipts: { write: 'expenses' },
     unwaiveReceipts: { write: 'expenses' },
     setReceiptWaived: { write: 'expenses' },
     // MUT-574 phase 2 (ADR-629): the last allocation check, written by the check of a saved expense.
@@ -886,6 +887,9 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1963 (ADR-554 d7): the one-off reconcile job's write, beneath the guard.
     reconcileIdentity: 'operator',
     getIssuer: { read: 'issuing' },
+    // MUT-2791: the contacts held until the details exist, read and written as those are.
+    getHeldContacts: { read: 'issuing' },
+    holdContacts: { write: 'issuing' },
     // MUT-2639: a country code, a time zone and a currency, asked wherever a rule is (a submitter's expense too).
     rulesFactsOf: 'read',
     putIssuer: { write: 'issuing' },

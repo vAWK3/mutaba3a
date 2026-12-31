@@ -6,9 +6,6 @@ import type { Waiting, WaitingGroup, WaitingItem, WaitingSource } from '../../da
 export type AnyFilterKey = WaitingFilterKey | DeskWaitingFilterKey;
 export const filterKeyOf = (filter: WaitingGroup['filter']): AnyFilterKey => filter.toLowerCase() as AnyFilterKey;
 
-/** How many rows a group shows under All before Show all. */
-export const GROUP_SHOWN = 3;
-
 export interface FilterChip<K extends string = AnyFilterKey> {
   key: K | 'all';
   /** Absent where a filter has no count (All, News) or its reading failed. */

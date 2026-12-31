@@ -34,7 +34,10 @@ const billTermDays = z.string().refine((text) => parseTermDays(text) !== null, {
 /** MUT-2028: the VAT choice an Owed opens on (true VAT included, false Before VAT), a business profile that charges VAT only. */
 const owedVatIncluded = z.boolean().optional();
 
-export const editProfileSchema = z.object({ name, type, defaultCurrency, billTermDays, owedVatIncluded });
+/** MUT-2773: the currencies beside the default one, only where the business chooses them. */
+const alsoUse = z.array(z.enum(HOSTED_CURRENCIES)).optional();
+
+export const editProfileSchema = z.object({ name, type, defaultCurrency, alsoUse, billTermDays, owedVatIncluded });
 
 export type CreateProfileValues = z.infer<typeof createProfileSchema>;
 /** MUT-899: the one edit-values type; profileRules' `ProfileEditValues` is this same type. */

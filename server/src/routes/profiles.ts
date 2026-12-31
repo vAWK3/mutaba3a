@@ -1,3 +1,4 @@
+import { chosenCurrencies } from '../money.js';
 import { answerAtSetup, planSetupAnswer } from '../tax-identity/service.js';
 import { assertTwoFactor } from '../auth/two-factor-flow.js';
 import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
@@ -54,7 +55,7 @@ export const PROFILE_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new 
 ]);
 
 /** MUT-2301: what a Malafat firm's Partner cannot change on the profile from MTB3A; everything else in PATCH is the business's own. */
-const MALAFAT_OWNED_PROFILE_FIELDS = ['name', 'type', 'defaultCurrency', 'issuesInvoicesElsewhere'] as const;
+const MALAFAT_OWNED_PROFILE_FIELDS = ['name', 'type', 'defaultCurrency', 'currencies', 'issuesInvoicesElsewhere'] as const;
 
 const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
@@ -177,6 +178,7 @@ export function profileRoutes(store: LedgerStore, options: { registerTeam?: Regi
           name: body.name,
           slug: `p-${randomUUID()}`,
           defaultCurrency: body.defaultCurrency,
+          ...(body.currencies ? { currencies: chosenCurrencies(body.currencies, body.defaultCurrency) } : {}),
           timezone: body.timezone,
           profileType: body.type,
           address: body.address ? { ...body.address, postalCode: body.address.postalCode ?? null } : null,
@@ -247,6 +249,7 @@ export function profileRoutes(store: LedgerStore, options: { registerTeam?: Regi
         {
           ...(body.name !== undefined ? { name: body.name } : {}),
           ...(body.defaultCurrency !== undefined ? { defaultCurrency: body.defaultCurrency } : {}),
+          ...(body.currencies !== undefined ? { currencies: body.currencies } : {}),
           ...(body.type !== undefined ? { profileType: body.type } : {}),
           ...(body.issuesInvoicesElsewhere !== undefined ? { issuesInvoicesElsewhere: body.issuesInvoicesElsewhere } : {}),
           ...(body.billTermDays !== undefined ? { billTermDays: body.billTermDays } : {}),
@@ -265,7 +268,7 @@ export function profileRoutes(store: LedgerStore, options: { registerTeam?: Regi
       if (result.kind === 'co_owned') throw coOwned();
       if (result.kind === 'ledger_locked' && result.field === 'profileType') throw new ApiError('LEDGER_BUSINESS_ONLY', 'This profile keeps books, so it stays a business', { field: 'profileType' });
       if (result.kind === 'ledger_locked') throw new ApiError('LEDGER_CURRENCY_LOCKED', 'This profile’s books are kept in its default currency; it can’t change', { field: 'defaultCurrency' });
-      if (result.kind === 'not_business') throw body.issuesInvoicesElsewhere === true ? notBusinessForElsewhere() : body.billTermDays !== undefined ? notBusinessForBills() : body.owedPricesIncludeVat !== undefined ? new ApiError('CONFLICT', 'Only a Business profile has a VAT choice', { reason: 'NOT_BUSINESS' }) : body.address !== undefined ? new ApiError('CONFLICT', 'Only a Business profile has a business address', { reason: 'NOT_BUSINESS' }) : new ApiError('CONFLICT', 'Only a Business profile answers how its customers pay', { reason: 'NOT_BUSINESS' });
+      if (result.kind === 'not_business') throw body.issuesInvoicesElsewhere === true ? notBusinessForElsewhere() : body.billTermDays !== undefined ? notBusinessForBills() : body.currencies !== undefined ? new ApiError('CONFLICT', 'Only a Business profile chooses its currencies', { reason: 'NOT_BUSINESS' }) : body.owedPricesIncludeVat !== undefined ? new ApiError('CONFLICT', 'Only a Business profile has a VAT choice', { reason: 'NOT_BUSINESS' }) : body.address !== undefined ? new ApiError('CONFLICT', 'Only a Business profile has a business address', { reason: 'NOT_BUSINESS' }) : new ApiError('CONFLICT', 'Only a Business profile answers how its customers pay', { reason: 'NOT_BUSINESS' });
       // MUT-787 (ADR-363): turning a profile into a business gives its owner the business role, as creating one does.
       if (body.type === 'BUSINESS') await store.users.markBusiness(user.id, now);
       const typeChange = result.typeChange && target ? { ...result.typeChange, preset: target.preset } : null;

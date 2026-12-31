@@ -210,14 +210,14 @@ function turnOnSwitches(switches: string[]) {
 }
 
 export const test = base.extend<{ persona: string | null; releaseSwitches: boolean; step: Step; analytics: AnalyticsSpy; crashReports: CrashReportSpy; signupDoor: SignupDoor | null; partnerTermsStatus: PartnerTermsStatusStub | null; landing: void; paymentsSetting: void }>({
-  // ADR-811: a live API's payments switch, read before each flow, so a server started or restarted without
-  // QA_PAYMENTS_OPEN=false fails the flow instead of recording the other product. portal-live always runs open.
+  // ADR-811: a live API's payments switch, read before each flow, so a server started or restarted with the other
+  // QA_PAYMENTS_OPEN fails the flow instead of recording the other product. Closed by default; portal-live always runs open.
   paymentsSetting: [
     async ({}, use, testInfo) => { // eslint-disable-line no-empty-pattern -- Playwright reads fixtures from this pattern
       const app = /specs[\\/](portal-selfservice|portal-live)[\\/]/.exec(testInfo.file)?.[1];
       if (app) {
         const { plans } = (await (await fetch(`${qa.app(app).baseURL}/v1/plans`)).json()) as { plans: Array<{ plan: string; onSale: boolean }> };
-        const want = app === 'portal-live' || process.env.QA_PAYMENTS_OPEN !== 'false';
+        const want = app === 'portal-live' || process.env.QA_PAYMENTS_OPEN === 'true';
         expect(plans.some((p) => p.plan !== 'starter' && p.onSale), `${app}: the server's payments are open`).toBe(want);
       }
       await use();

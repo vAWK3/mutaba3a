@@ -32,6 +32,7 @@ type Kind = 'ltr' | 'rtl' | 'auto';
  * classified here; see the brief's §3.2 for each site's reason.
  */
 const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
+  'src/hosted/components/AlsoUseCurrencies.tsx': { ltr: 1 }, // MUT-2773: a currency's code (B)
   'src/hosted/components/BillingAddressFields.tsx': { auto: 2, ltr: 1 }, // MUT-2420: the typed name and address, and the account's name (D); the postal code and tax number (B)
   // MUT-2420: the portal outside Israel, classified in MUT-2740
   'src/hosted/components/OwnTaxFields.tsx': { auto: 1, ltr: 1 }, // the tax's typed name (D); its rate (B)
@@ -62,8 +63,6 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/unassigned/PartyPanes.tsx': { ltr: 1, auto: 2 }, // MUT-2547: a customer's or supplier's name, listed and typed (D); tax number and phone (B)
   'src/hosted/pages/unassigned/UnassignedDrawer.tsx': { ltr: 1, auto: 2 }, // MUT-2547: who a file goes to (D); a number read from it (B)
   'src/hosted/pages/unassigned/UnassignedPage.tsx': { auto: 1 }, // MUT-2547: a file's name (D)
-  'src/hosted/pages/waiting/WaitingPage.tsx': { auto: 1 }, // MUT-2543: a waiting item's name (D)
-  'src/hosted/pages/waiting/WaitingParts.tsx': { auto: 2 }, // MUT-2543: a waiting item's name (D)
   'src/hosted/shell/search/PortalSearch.tsx': { ltr: 1, auto: 5 }, // MUT-2546: the search box and the names found (D); a record's number (B)
   // MUT-2334: sites added since the last re-baseline. ltr: numbers, codes, phones, emails and currency codes (B); auto: names and file names the person typed (D)
   'src/hosted/conversations/ThreadBubble.tsx': { auto: 1 }, // MUT-1564: a message's body (D)
@@ -344,7 +343,6 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/categoryPicker/CategorySuggested.tsx': { auto: 1 }, // MUT-2139: a suggested category's name (D)
   'src/hosted/components/paymentAccounts/AccountName.tsx': { ltr: 1 }, // MUT-1473: the last 4 digits (B)
   'src/hosted/pages/home/BillsDueGroup.tsx': { auto: 1 },
-  'src/hosted/pages/views/ApprovalQueue.tsx': { auto: 2 }, // MUT-307: the submitter's name; MUT-2553: the name when it opens nothing (D)
   'src/hosted/pages/views/BillsList.tsx': { auto: 2 },
   'src/hosted/components/expenseForm/ExpenseVatRow.tsx': { ltr: 1 },
   // D: a title that takes its direction from its own first letter

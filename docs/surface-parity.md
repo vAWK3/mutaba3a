@@ -9,6 +9,7 @@ How to read this file:
 - **Scope:** person-facing actions on the portal and the phone. Out of scope: actions only available through the API or an integration (Malafat agreements, retainers, fee proposals) until MTB3A gets a screen for them, and recipient pages opened from a link (share, statement, quote, paper, upload, Form 101, mail-off, sender check), which are web by design; the actions that create and manage those links are in the matrix. Non-goal: a signed-out mode on the phone.
 - **Navigation (MUT-2540, ADR-757):** with `portal_nav` on, a business's settings, team and price list open from P/business and the addresses below don't change. Where a place sits is layout, not an action, so it has no row.
 - **Waiting for you (MUT-2542, ADR-758):** with `portal_nav` on, the portal's review, approve, documents due, needs receipt and bills due lists open from P/waiting, and an accountant's from /client-books/waiting. The phone's page is MUT-2515. The actions are the ones listed below.
+- **Marking in Waiting for you (MUT-2767, ADR-812):** the portal marks Without receipt and Not for invoice from P/waiting, one or several, with Undo (`gap: phone` until MUT-2767's phone part). The marks themselves are the ones listed below.
 - **The accountant's round (MUT-2543, ADR-761):** with `portal_nav` on, a client's VAT period, contact, details and conversation open from their book, and the desk keeps its filters and place. The actions are the ones listed below.
 - **Unassigned (MUT-2547, ADR-762):** with `portal_nav` on, a business's files nobody recognised open from P/unassigned.
 - **Quotes (MUT-2545, ADR-764):** with `portal_nav` on, quotes and their rounds open from P/quotes.
@@ -361,7 +362,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Profile settings | Switch the current profile | ProfileChip (with `portal_nav` on, the name in the top bar only switches; MUT-2540) | Profile chip; with `phone_nav` on, the name in the top bar (MUT-2513) | both |  | |
 | Profile settings | Manage and hide profiles (hide Personal) | ?manageProfiles (with `portal_nav` on, You can't be hidden; MUT-2455) | Hide Personal switch | both |  | |
 | Profile settings | Set the default profile | Logging starts in (LoggingStartsInRows, WhereLoggingStartsDialog) | Account > Ways (setDefaultProfile) | both | Portal components/LoggingStartsInRows.tsx calls api.updateProfilePreferences({defaultProfileId}); phone providers/profile_preference_providers.dart setDefaultProfile (Account > Ways). |  |
-| Profile settings | Edit profile details (name, logo, currency, type) | P/profiles/$id | Profile > Details | both |  | |
+| Profile settings | Edit profile details (name, logo, currencies, type) | P/profiles/$id | Profile > Details | both |  | |
 | Profile settings | See, save and confirm a business's billing details | API only (MUT-2418); screens in MUT-2420 | none (MUT-907) | not built | GET, PUT /v1/profiles/{profileId}/billing-details. Nothing reads them yet. | MUT-2420, MUT-907 |
 | Profile settings | Edit business details and tax identity | BusinessDetailsDrawer | Business details | both |  | |
 | Profile settings | Choose a business type | BusinessTypeChoice | Business type choice | both |  | |

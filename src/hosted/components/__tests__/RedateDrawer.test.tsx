@@ -302,11 +302,23 @@ describe('RedateDrawer — an Owed entry (?income=)', () => {
     expect(await screen.findByText('This entry is no longer available.')).toBeInTheDocument();
   });
 
-  it('makes no payments request for an entry nothing was paid on', async () => {
+  it('shows no Payments heading on an entry nothing was paid on', async () => {
     const api = stub();
     renderDrawer('owed');
     await dateInput();
-    expect(api.calls.some((c) => c.url.pathname === '/v1/payments')).toBe(false);
+    await waitFor(() => expect(api.calls.some((c) => c.url.pathname === '/v1/payments')).toBe(true));
+    expect(screen.queryByRole('heading', { name: 'Payments' })).toBeNull();
+  });
+
+  it('keeps a reversed payment on the unpaid entry, with its date and reason; an Undo is not listed (MUT-2792)', async () => {
+    const reversed = mine({ id: P, receivedOn: '2026-10-10', amount: '500.00', status: 'REVERSED', reversedAt: '2026-10-11T09:00:00.000Z', reversalReason: 'Applied to the wrong job' });
+    const undone = mine({ id: P2, receivedOn: '2026-10-09', amount: '500.00', status: 'REVERSED', reversedAt: '2026-10-09T09:00:00.000Z', reversalReason: 'capture_undo' });
+    stub({ listPayments: () => json({ items: [reversed, undone], nextCursor: null }) });
+    const { user, onOpenPayment } = renderDrawer('owed');
+    expect(await screen.findByText(/Reversed on .* · Applied to the wrong job/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Oct 9, 2026/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Oct 10, 2026/ }));
+    expect(onOpenPayment).toHaveBeenCalledWith(P);
   });
 
   it('lists the payments applied to a settled entry; a line opens that payment (eng review R4)', async () => {
@@ -316,7 +328,7 @@ describe('RedateDrawer — an Owed entry (?income=)', () => {
     const line = await screen.findByRole('button', { name: /Oct 10, 2026/ });
     const list = api.calls.find((c) => c.url.pathname === '/v1/payments')!;
     expect(list.url.searchParams.get('receivableId')).toBe(R);
-    expect(list.url.searchParams.get('status')).toBe('POSTED');
+    expect(list.url.searchParams.get('status')).toBeNull();
     await user.click(line);
     expect(onOpenPayment).toHaveBeenCalledWith(P2);
   });

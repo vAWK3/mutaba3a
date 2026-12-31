@@ -2548,6 +2548,11 @@
         "business": "Office rent, software, travel, taxes…"
       },
       "currency": "Currency",
+      "defaultCurrency": "Default currency",
+      "chooseCurrencies": "Choose your currencies",
+      "currencyLocked": "The default currency is fixed while accounting books are open.",
+      "currenciesNotSaved": "Not saved. Try again.",
+      "alsoUse": "Also use",
       "currencyHintEdit": "Only new records use it.",
       "timezone": "Time zone",
       "timezoneChange": "Change",
@@ -11002,7 +11007,12 @@
       "toSign": "Document to sign from {office}",
       "edit": "Edit",
       "deleted": "Deleted.",
-      "undo": "Undo"
+      "undo": "Undo",
+      "older": "Older than 12 months",
+      "confirmNoReceipt": {
+        "one": "Mark {count} expense Without receipt?",
+        "other": "Mark {count} expenses Without receipt?"
+      }
     }
   }
 }

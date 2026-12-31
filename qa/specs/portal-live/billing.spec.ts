@@ -27,6 +27,7 @@ import {
   untilSubscriptionMirrored,
   waitUntilPast,
 } from '../../support/livePortal';
+import { qaBillingDetails } from '../../support/selfService';
 import { openYou } from '../../support/you';
 
 /**
@@ -741,7 +742,7 @@ test('A Firm subscriber with two businesses has both covered', { tag: '@portal-l
   const addBusiness = async (name: string) => {
     const res = await page.request.post('/v1/profiles', {
       headers: { origin: liveState().portalOrigin, 'Idempotency-Key': crypto.randomUUID() },
-      data: { name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
+      data: { name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', billingDetails: qaBillingDetails(name) },
     });
     expect(res.status()).toBe(201);
     return ((await res.json()) as { id: string }).id;

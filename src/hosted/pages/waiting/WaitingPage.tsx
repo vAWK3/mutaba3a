@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate } from '@tanstack/react-router';
 import { useLanguage } from '../../../lib/i18n/core';
 import { trackWaitingItemOpened, trackWaitingNext, trackWaitingOpened } from '../../analytics/waitingAnalytics';
@@ -10,7 +10,7 @@ import { WAITING_FILTER_KEYS, clearOverlay, type WaitingFilterKey, type WaitingP
 import { usePeriodStatus } from '../../data/periodStatusQueries';
 import { isSubmitter, mayApproveExpenses, roleLandingPath } from '../../data/roleAccess';
 import { useCurrentVatPeriod } from '../../data/vatPeriodQueries';
-import { useWaitingList, useWaitingOn, type WaitingGroup, type WaitingItem } from '../../data/waitingQueries';
+import { useWaitingList, useWaitingOn, useWaitingSection, type WaitingGroup, type WaitingItem, type WaitingSection } from '../../data/waitingQueries';
 import { todayInZone } from '../../format/dates';
 import { useBellOn, useNotifications } from '../../notifications/notificationQueries';
 import { isNews, type NotificationItem } from '../../notifications/notificationRules';
@@ -28,9 +28,12 @@ import { WaitingItemHost } from './WaitingItemHost';
 import { MoneyQuestions } from '../../components/moneyIn/Questions';
 import { ReceiptEmailEmptyAddress } from '../../components/ReceiptEmailEmptyAddress';
 import { useMoneyQuestions } from '../../data/moneyInQueries';
-import { NextOffer, WaitingFilters, WaitingGroupList, WaitingRow, WaitingStates } from './WaitingParts';
+import { MarkSection } from './MarkSection';
+import { NextOffer, WaitingFilters, WaitingRow, WaitingStates } from './WaitingParts';
+import { PlainSection, SectionHead, WaitingSections } from './WaitingSections';
 import { clearOpened, noteOpened, useOffer } from './nextOffer';
-import { OWN_PART, chipsOf, doorOf, filterKeyOf, groupPageOf, groupsOf } from './waitingRules';
+import { OWN_PART, chipsOf, doorOf, filterKeyOf, groupPageOf } from './waitingRules';
+import { isMarkSource, openSection, sectionsOf } from './sectionRules';
 import { offers } from '../../data/jurisdiction';
 
 type Raw = Record<string, unknown>;
@@ -49,8 +52,8 @@ export interface WaitingPageProps {
 
 /**
  * MUT-2542 (epic MUT-2445, ADR-758): Waiting for you, the one place for everything waiting on the person in the open
- * profile. To review is its Check; approvals, documents, payments and messages have their own filters; News holds what
- * needs no answer. A row opens in the drawer or page that already finishes it, and finishing one offers the next.
+ * profile. Its sections are a list beside the one that is open (MUT-2767); the filters narrow the list, and News holds
+ * what needs no answer. A row opens in the drawer or page that already finishes it, and finishing one offers the next.
  */
 export function WaitingPage({ search = {}, setSearch = () => undefined }: WaitingPageProps) {
   const profile = useProfile();
@@ -77,8 +80,18 @@ function WaitingBody({ profile, search, setSearch }: { profile: HostedProfile; s
     trackWaitingOpened('profile', filter ?? 'all', data.total);
   }, [data, filter]);
 
+  // MUT-2767: one section is open beside the list. An empty Check keeps its To review while one of its kinds is picked
+  const listed = data ? sectionsOf(data, filter) : [];
+  const reviewEmptied = data !== undefined && filter === 'check' && search.view !== undefined && !listed.some((s) => s.source === 'review' || s.source === 'invoice_copy');
+  const sections: WaitingGroup[] = reviewEmptied ? [{ source: 'review', filter: 'CHECK', count: 0, items: [] }, ...listed] : listed;
+  const section = openSection(sections, search.section, itemKey);
+  const marking = isMarkSource(section?.source) ? section.source : null;
+  const whole = useWaitingSection(profile.id, marking);
+  const wholeGroup = useWholeGroup(marking ? whole.data : undefined);
+  const held = wholeGroup ? [wholeGroup, ...(data?.groups ?? [])] : data?.groups;
+
   // The open row, kept while it is open: finishing it takes it off the list before its drawer closes
-  const at = itemKey ? groupHolding(data?.groups, itemKey) : null;
+  const at = itemKey ? groupHolding(held, itemKey) : null;
   const [kept, setKept] = useState<{ group: WaitingGroup; item: WaitingItem } | null>(null);
   const atGroup = at?.group;
   const atItem = at?.item;
@@ -89,7 +102,7 @@ function WaitingBody({ profile, search, setSearch }: { profile: HostedProfile; s
   }, [atGroup, atItem, profile.id]);
 
   const go = (next: WaitingPageSearch) => setSearch(next);
-  const here = (item: string | undefined) => go({ ...(filter ? { filter } : {}), ...(search.view ? { view: search.view } : {}), ...(item ? { item } : {}) });
+  const here = (item: string | undefined) => go({ ...(filter ? { filter } : {}), ...(section ? { section: section.source } : {}), ...(search.view ? { view: search.view } : {}), ...(item ? { item } : {}) });
   const pick = (next: WaitingFilterKey | undefined) => {
     clearOpened();
     go(next ? { filter: next } : {});
@@ -99,13 +112,12 @@ function WaitingBody({ profile, search, setSearch }: { profile: HostedProfile; s
     trackWaitingItemOpened('profile', group.source);
     noteOpened(profile.id, group, item.id);
     if (OWN_PART.has(group.source)) {
-      const own = filterKeyOf(group.filter) as WaitingFilterKey;
       const id = group.source === 'review' || group.source === 'invoice_copy' ? item.opens.id : group.source === 'expense_approval' ? item.id : undefined;
-      return go({ filter: own, ...(id ? { item: id } : {}) });
+      return go({ ...(filter ? { filter } : {}), section: group.source, ...(id ? { item: id } : {}) });
     }
     const door = doorOf(group.source, item, profile.id);
     if (door.at === 'page') return;
-    if (door.at === 'here') return here(item.id);
+    if (door.at === 'here') return go({ ...(filter ? { filter } : {}), section: group.source, item: item.id });
     if (door.search.thread) return conversations.openThread(door.search.thread, 'list');
     void navigate({ to: '.', search: (prev: Raw) => ({ ...clearOverlay(prev), ...door.search }) } as never);
   };
@@ -119,20 +131,14 @@ function WaitingBody({ profile, search, setSearch }: { profile: HostedProfile; s
   };
 
   const failed = (data?.failed ?? []).some((f) => !filter || filterKeyOf(f.filter) === filter);
-  const groups = data ? groupsOf(data, filter) : [];
-  const count = (source: WaitingGroup['source']) => data?.groups.find((g) => g.source === source)?.count ?? 0;
-  const reviewing = filter === 'check' && (count('review') + count('invoice_copy') > 0 || search.view !== undefined);
-  const approving = filter === 'approve' && mayApproveExpenses(profile) && count('expense_approval') > 0;
-  const confirming = filter === 'check' && writable && profile.access.capture === 'read-write' && count('cheque_intake') > 0;
-  const period = filter === 'documents' && (count('vat_period') > 0 || count('period_request') > 0);
-  /** Drawn by the part above the list, so not as plain rows too. */
-  const drawn = (source: WaitingGroup['source']) =>
-    (reviewing && (source === 'review' || source === 'invoice_copy')) || (approving && source === 'expense_approval') || (confirming && source === 'cheque_intake') || (period && (source === 'vat_period' || source === 'period_request'));
-  const plain = groups.filter((group) => !drawn(group.source));
+  const source = section?.source;
+  const reviewing = source === 'review' || source === 'invoice_copy';
+  const approving = source === 'expense_approval' && mayApproveExpenses(profile);
+  const confirming = source === 'cheque_intake' && writable && profile.access.capture === 'read-write';
   // MUT-2622: a month's money still asked about waits here too.
   const money = useMoneyQuestions(profile);
   const asked = filter === undefined || filter === 'check' ? money.questions.length : 0;
-  const nothing = groups.length === 0 && !reviewing && !failed && asked === 0;
+  const nothing = sections.length === 0 && !failed && asked === 0;
 
   return (
     <>
@@ -147,32 +153,54 @@ function WaitingBody({ profile, search, setSearch }: { profile: HostedProfile; s
             <>
               {asked > 0 && <MoneyQuestions profile={profile} />}
               {nothing && !(offer && offer.next === null) && <Empty title={t(filter ? 'hosted.waiting.allDone' : 'hosted.waiting.nothing')} action={filter === 'check' ? <ReceiptEmailEmptyAddress /> : undefined} />}
-              {reviewing && (
-                <ReviewPart
-                  view={search.view ?? 'all'}
-                  open={itemKey?.startsWith(REVIEW) || itemKey?.startsWith(COPY) ? search.item : undefined}
-                  setView={(view) => go({ filter: 'check', ...(view !== 'all' ? { view } : {}) })}
-                  setOpen={here}
-                />
+              {section && (
+                <WaitingSections sections={sections} open={section} onPick={(next) => go({ ...(filter ? { filter } : {}), section: next })}>
+                  {reviewing ? (
+                    <div className="hp-wait-own">
+                      <ReviewPart
+                        view={search.view ?? 'all'}
+                        open={itemKey?.startsWith(REVIEW) || itemKey?.startsWith(COPY) ? search.item : undefined}
+                        setView={(view) => go({ ...(filter ? { filter } : {}), section: 'review', ...(view !== 'all' ? { view } : {}) })}
+                        setOpen={here}
+                        head={(bulk) => <SectionHead source={section.source} count={section.count} bulk={bulk} />}
+                      />
+                    </div>
+                  ) : approving ? (
+                    <div className="hp-wait-own">
+                      <ApprovalQueue
+                        profile={profile}
+                        embedded
+                        open={itemKey?.startsWith(APPROVAL) ? itemKey.slice(APPROVAL.length) : undefined}
+                        setOpen={(id) => here(id && `${APPROVAL}${id}`)}
+                        head={(bulk) => <SectionHead source={section.source} count={section.count} bulk={bulk && { ...bulk, ...(section.count > bulk.all ? { of: section.count } : {}) }} />}
+                      />
+                    </div>
+                  ) : confirming ? (
+                    <div className="hp-wait-own">
+                      <SectionHead source={section.source} count={section.count} />
+                      <ToConfirmGroup profile={profile} writable={writable} opened={{ id: itemKey?.startsWith(INTAKE) ? itemKey.slice(INTAKE.length) : undefined, set: (id) => here(id && `${INTAKE}${id}`) }} />
+                    </div>
+                  ) : source === 'vat_period' || source === 'period_request' ? (
+                    <div className="hp-wait-own">
+                      <SectionHead source={section.source} count={section.count} />
+                      <PeriodPart profile={profile} group={section} />
+                    </div>
+                  ) : marking ? (
+                    <MarkSection key={marking} profile={profile} group={{ ...section, source: marking }} whole={whole} page={groupPageOf(marking, profile.id)} onOpen={openItem} />
+                  ) : (
+                    <PlainSection
+                      group={section}
+                      page={groupPageOf(section.source, profile.id)}
+                      row={(item) => <WaitingRow key={item.id} source={section.source} item={item} door={doorOf(section.source, item, profile.id)} onOpen={() => openItem(section, item)} />}
+                    />
+                  )}
+                </WaitingSections>
               )}
-              {approving && <ApprovalQueue profile={profile} embedded open={itemKey?.startsWith(APPROVAL) ? itemKey.slice(APPROVAL.length) : undefined} setOpen={(id) => here(id && `${APPROVAL}${id}`)} />}
-              {confirming && <ToConfirmGroup profile={profile} writable={writable} opened={{ id: itemKey?.startsWith(INTAKE) ? itemKey.slice(INTAKE.length) : undefined, set: (id) => here(id && `${INTAKE}${id}`) }} />}
-              {period && <PeriodPart profile={profile} groups={groups} />}
-              {plain.map((group) => (
-                <WaitingGroupList
-                  key={group.source}
-                  group={group}
-                  page={groupPageOf(group.source, profile.id)}
-                  brief={!filter}
-                  onAll={() => pick(filterKeyOf(group.filter) as WaitingFilterKey)}
-                  row={(item) => <WaitingRow key={item.id} source={group.source} item={item} door={doorOf(group.source, item, profile.id)} onOpen={() => openItem(group, item)} />}
-                />
-              ))}
             </>
           )}
         </WaitingStates>
       )}
-      {open && !drawn(open.group.source) && !OWN_PART.has(open.group.source) && <WaitingItemHost key={open.item.id} profile={profile} source={open.group.source} item={open.item} writable={writable} onClose={() => here(undefined)} />}
+      {open && !(confirming && open.group.source === 'cheque_intake') && !OWN_PART.has(open.group.source) && <WaitingItemHost key={open.item.id} profile={profile} source={open.group.source} item={open.item} writable={writable} onClose={() => here(undefined)} />}
     </>
   );
 }
@@ -185,8 +213,13 @@ function groupHolding(groups: readonly WaitingGroup[] | undefined, id: string): 
   return null;
 }
 
+/** The section read whole as a group, the same one until it is read again: noting the open row again would draw the page again. */
+function useWholeGroup(section: WaitingSection | undefined): WaitingGroup | null {
+  return useMemo(() => (section ? { source: section.source, filter: 'DOCUMENTS', count: section.count, items: [...section.items, ...section.older.items] } : null), [section]);
+}
+
 /** The VAT period, or what the accountant asked for: Home's own card, with its own buttons. */
-function PeriodPart({ profile, groups }: { profile: HostedProfile; groups: readonly WaitingGroup[] }) {
+function PeriodPart({ profile, group }: { profile: HostedProfile; group: WaitingGroup }) {
   const { language } = useLanguage();
   const status = usePeriodStatus(profile.id, profile.type === 'BUSINESS' && profile.owned === true && offers(profile, 'VAT_PERIODS'));
   const vat = useCurrentVatPeriod(profile.id, offers(profile, 'VAT_PERIODS'));
@@ -197,9 +230,9 @@ function PeriodPart({ profile, groups }: { profile: HostedProfile; groups: reado
   // Neither card here: Home has the period's own page of facts
   return (
     <ul className="hp-wait-list">
-      {groups
-        .filter((group) => group.source === 'vat_period' || group.source === 'period_request')
-        .flatMap((group) => group.items.map((item) => <WaitingRow key={item.id} source={group.source} item={item} door={{ at: 'page', to: `/p/${profile.id}` }} onOpen={() => trackWaitingItemOpened('profile', group.source)} />))}
+      {group.items.map((item) => (
+        <WaitingRow key={item.id} source={group.source} item={item} door={{ at: 'page', to: `/p/${profile.id}` }} onOpen={() => trackWaitingItemOpened('profile', group.source)} />
+      ))}
     </ul>
   );
 }
@@ -217,8 +250,8 @@ function News({ items }: { items: readonly NotificationItem[] }) {
         <li key={item.id}>
           <button type="button" className="hp-wait-row press" data-source="news" onClick={() => openNews(item)}>
             <span className="hp-wait-main">
-              <span className="hp-wait-name" dir="auto">
-                {titleOf(item)}
+              <span className="hp-wait-name">
+                <bdi>{titleOf(item)}</bdi>
               </span>
             </span>
           </button>

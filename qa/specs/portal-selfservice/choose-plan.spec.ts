@@ -13,8 +13,8 @@ import { stubTurnstile } from '../../support/turnstile';
 
 const PASSWORD = 'a long enough passphrase';
 const CHOOSE = '/choose-plan?plan=solo&period=year';
-/** ADR-811: payments are closed in production; the run says so with QA_PAYMENTS_OPEN=false, and then nothing about plans is stubbed. */
-const CLOSED = process.env.QA_PAYMENTS_OPEN === 'false';
+/** ADR-811: payments are closed in production, and in QA unless QA_PAYMENTS_OPEN=true, and then nothing about plans is stubbed. */
+const CLOSED = process.env.QA_PAYMENTS_OPEN !== 'true';
 
 const PLAN_ROWS = (['solo'] as const).map((plan) => {
   const { limits, prices, launch } = plansBody('priced').plans.find((p) => p.plan === plan)!;

@@ -1697,6 +1697,8 @@ export const HostedProfileSchema = z
     name: z.string(),
     source: z.literal('hosted'),
     defaultCurrency: CurrencySchema,
+    /** MUT-2773: the currencies this business chose, its default included; empty = never asked (offer all). Since 1.664.0-mut2773. */
+    currencies: z.array(CurrencySchema),
     timezone: z.string(),
     /** MALAFAT when a connected Malafat integration records this profile's income; null when nothing does. */
     writerOfRecord: z.enum(['MALAFAT']).nullable(),
@@ -2584,6 +2586,8 @@ export const CreateProfileRequestSchema = z
     name: profileName,
     type: ProfileTypeSchema,
     defaultCurrency: CurrencySchema,
+    /** MUT-2773: the currencies the business works with; the default is always kept. BUSINESS only. Additive since 1.664.0-mut2773. */
+    currencies: z.array(CurrencySchema).min(1).optional(),
     timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }),
     /**
      * MUT-731 (ADR-284, Basel Q9): a business carried over from the free app. It is never refused for the plan's business
@@ -2633,6 +2637,7 @@ export const CreateProfileRequestSchema = z
   .strict()
   .refine((body) => body.customersPayByTransfer === undefined || body.customersPayByTransfer === null || body.type === 'BUSINESS', { message: 'only a BUSINESS profile answers how its customers pay', path: ['customersPayByTransfer'] })
   .refine((body) => body.transferAccount === undefined || body.type === 'BUSINESS', { message: 'a transfer account belongs to a BUSINESS profile', path: ['transferAccount'] })
+  .refine((body) => body.currencies === undefined || body.type === 'BUSINESS', { message: 'only a BUSINESS profile chooses its currencies', path: ['currencies'] })
   .refine((body) => body.billingDetails === undefined || body.type === 'BUSINESS', { message: 'billing details belong to a BUSINESS profile', path: ['billingDetails'] })
   .refine((body) => body.address === undefined || body.type === 'BUSINESS', { message: 'an address belongs to a BUSINESS profile', path: ['address'] })
   .refine((body) => body.taxIdentity === undefined || body.type === 'BUSINESS', { message: 'a business type belongs to a BUSINESS profile', path: ['taxIdentity'] })
@@ -2644,6 +2649,8 @@ export const UpdateProfileRequestSchema = z
   .object({
     name: profileName.optional(),
     defaultCurrency: CurrencySchema.optional(),
+    /** MUT-2773: the currencies the business works with; the default is always kept. BUSINESS only (409 NOT_BUSINESS). Additive since 1.664.0-mut2773. */
+    currencies: z.array(CurrencySchema).min(1).optional(),
     type: ProfileTypeSchema.optional(),
     /** MUT-1296: the business issues its invoices in another system. BUSINESS profiles only (409 NOT_BUSINESS). Additive since 1.316.0-mut1296. */
     issuesInvoicesElsewhere: z.boolean().optional(),
@@ -2657,7 +2664,7 @@ export const UpdateProfileRequestSchema = z
     address: OrganizationAddressSchema.optional(),
   })
   .strict()
-  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of name, defaultCurrency, type, issuesInvoicesElsewhere, billTermDays, customersPayByTransfer, owedPricesIncludeVat, address' })
+  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of name, defaultCurrency, currencies, type, issuesInvoicesElsewhere, billTermDays, customersPayByTransfer, owedPricesIncludeVat, address' })
   .openapi('UpdateProfileRequest');
 
 export const ProfileIdParamSchema = z.object({ profileId: z.string().uuid().openapi({ param: { name: 'profileId', in: 'path' } }) });
@@ -8912,7 +8919,7 @@ export const IssuingSetupSchema = z
     steps: z.object({ details: SetupStepSchema, logo: SetupStepSchema, defaults: SetupStepSchema, numbering: SetupStepSchema, taxAuthority: SetupStepSchema }),
     canIssue: z.boolean(),
     missing: z.array(z.enum(['DETAILS', 'NUMBERING', 'TAX_IDENTITY'])).openapi({ description: 'What blocks issuing (empty when canIssue). MUT-1853 (since 1.419.0-mut1853, only with `tax_details_required`): TAX_IDENTITY = the business profile’s tax identity lacks `taxIdentityFields`; it is fixed with PUT /v1/profiles/{id}/tax-identity (owners and co-owners).' }),
-    fields: z.array(z.enum(['address', 'city', 'phone|email'])).openapi({ description: 'MUT-1617: what the business details still lack to issue (a missing row lacks all three); empty when the details are complete. Additive.' }),
+    fields: z.array(z.enum(['address', 'city', 'phone|email'])).openapi({ description: 'MUT-1617: what the business details still lack to issue (a missing row lacks all three, less a phone or email held on the profile, MUT-2791); empty when the details are complete. Additive.' }),
     taxIdentityFields: z.array(TaxIdentityFieldSchema).optional().openapi({ description: 'MUT-1853 (ADR-541): with TAX_IDENTITY, what the tax identity lacks, in the form’s order (without a business type only it and the legal name; the number follows the type). Absent otherwise. Since 1.419.0-mut1853.' }),
     ownerRemindedAt: z.string().datetime().nullable().optional().openapi({ description: 'MUT-1853 (Q4): when a bookkeeper last reminded the owners to complete the tax details (POST /v1/profiles/{id}/tax-identity/remind); null never. Present only with `tax_details_required` on a business profile. Since 1.419.0-mut1853.' }),
     introSeen: z.boolean(),

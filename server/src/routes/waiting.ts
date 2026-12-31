@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import type { Context } from 'hono';
 import { readableBooksOf } from '../accountant-messages/recipients.js';
 import { clientBooksOf } from '../accountants/grants.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
@@ -13,25 +14,27 @@ import { CurrencySchema, ErrorEnvelopeSchema } from '../schemas.js';
 import { VAT_PERIOD_KINDS } from '../vat-periods/types.js';
 import { buildWaiting } from '../waiting/build.js';
 import { DESK_WAITING_SOURCES } from '../waiting/desk-sources.js';
-import { PROFILE_WAITING_SOURCES } from '../waiting/profile-sources.js';
-import { WAITING_ACTIONS, WAITING_FILTERS, WAITING_ITEMS, WAITING_OPENS, WAITING_SOURCES, type WaitingPayload } from '../waiting/types.js';
+import { PROFILE_WAITING_SOURCES, profileWaitingReads, WAITING_SECTIONS, waitingSectionOf } from '../waiting/profile-sources.js';
+import { OLDER_MONTHS, SECTION_ITEMS, WAITING_ACTIONS, WAITING_FILTERS, WAITING_ITEMS, WAITING_OPENS, WAITING_SOURCES, type ProfileWaitingContext, type WaitingPayload } from '../waiting/types.js';
 import { homeContextFor } from './profile-home.js';
 import { reviewScopeOf, type ReviewRouteOptions } from './review.js';
 import { PERSON } from './security.js';
-import { errorResponses } from './shared.js';
+import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
 
 /**
  * MUT-2542 (epic MUT-2445, ADR-758): Waiting for you, everything that waits on a person, with its count and first rows.
  *
  *   GET /v1/waiting            on one profile (X-Mutaba3a-Profile), for its members; an accountant is refused
+ *   GET /v1/waiting/{source}   MUT-2767: one of the sections whose rows are marked together, whole
  *   GET /v1/clients/waiting    across the accountant's client books (session only, no profile header)
  *
  * `/v1/review` and `/v1/review/counts` are untouched: a client that reads those counts gets what it always got.
  */
-export const WAITING_ENDPOINTS: ReadonlySet<string> = new Set(['GET /v1/waiting']);
+export const WAITING_ENDPOINTS: ReadonlySet<string> = new Set(['GET /v1/waiting', 'GET /v1/waiting/:source']);
 export const CLIENTS_WAITING_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/clients/waiting']);
 
 const SINCE = 'Since 1.591.0-mut2542.';
+const SECTION_SINCE = 'Since 1.665.0-mut2767.';
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).openapi({ format: 'date' });
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 
@@ -57,7 +60,7 @@ export const WaitingSchema = z
   .object({
     status: z.enum(['ok', 'partial']),
     failed: z.array(z.object({ source: z.enum(WAITING_SOURCES), filter: z.enum(WAITING_FILTERS) })).openapi({ description: 'The sources that could not be read this time: say so, never "nothing waits".' }),
-    total: z.number().int().nonnegative().openapi({ description: 'Every group’s count together: the number beside Waiting for you.' }),
+    total: z.number().int().nonnegative().openapi({ description: 'How many things wait: the number beside Waiting for you. Since 1.665.0-mut2767 a thing in two groups counts once, so it can be less than the groups’ counts together.' }),
     groups: z.array(
       z.object({
         source: z.enum(WAITING_SOURCES),
@@ -69,6 +72,16 @@ export const WaitingSchema = z
     generatedAt: z.string().datetime(),
   })
   .openapi('Waiting');
+
+export const WaitingSectionSchema = z
+  .object({
+    source: z.enum(WAITING_SECTIONS),
+    count: z.number().int().nonnegative(),
+    items: z.array(WaitingItemSchema).max(SECTION_ITEMS),
+    older: z.object({ before: isoDate, count: z.number().int().nonnegative(), items: z.array(WaitingItemSchema).max(SECTION_ITEMS) }).openapi({ description: 'The rows dated before `before`.' }),
+    notForInvoiceAllowed: z.boolean().nullable().openapi({ description: 'Whether the country’s rules let income be marked Not for invoice; null on Needs receipt.' }),
+  })
+  .openapi('WaitingSection');
 
 export interface WaitingRouteOptions {
   store: LedgerStore;
@@ -89,6 +102,31 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
   const report = (c: { get(key: 'reportError'): (err: Error) => void }) => (source: string, reason: 'error' | 'timeout', err: unknown) =>
     c.get('reportError')(reason === 'timeout' ? new Error(`waiting source ${source} ran out of time`) : new Error(`waiting source ${source} failed`, { cause: err }));
 
+  /** Everything a profile's sources ask about; an accountant on a client's profile is refused. */
+  async function profileContext(c: Context<AppEnv>): Promise<ProfileWaitingContext> {
+    const { organization, user, membershipRole } = sessionAuth(c);
+    if (!membershipRole) throw new ApiError('ROLE_NOT_PERMITTED', 'Waiting for you is for the people of the profile', { action: 'waiting', role: 'ACCOUNTANT' });
+    const home = await homeContextFor(c, store, organization, { role: membershipRole });
+    const business = isBusinessProfile(organization);
+    return {
+      ...home,
+      // MUT-1851: the portal has no page to open them on before MUT-2690.
+      clientRequests: c.req.header('x-app-platform') ? (home.clientRequests ?? null) : null,
+      userId: user.id,
+      business,
+      reads: profileWaitingReads(store, organization.id),
+      review: options.reviewInbox ? await reviewScopeOf(c, store, options.review) : null,
+      on: {
+        form101: options.form101,
+        budget: await featureOn(c, store, 'budget'),
+        quoteAccept: await featureOn(c, store, 'quote_accept'),
+        ownerInvites: c.get('ownerInvites'),
+        conversations: c.get('accountantThreads'),
+        needsInvoices: business && (organization.issuesInvoicesElsewhere === true || !(await invoicingOn(store, organization, c.get('invoicingForAll') ?? false, c.get('malafatFirmIssuing') ?? false))),
+      },
+    };
+  }
+
   app.openapi(
     createRoute({
       method: 'get',
@@ -101,32 +139,34 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
       responses: { 200: { description: 'What waits', content: { 'application/json': { schema: WaitingSchema } } }, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user, membershipRole } = sessionAuth(c);
-      if (!membershipRole) throw new ApiError('ROLE_NOT_PERMITTED', 'Waiting for you is for the people of the profile', { action: 'waiting', role: 'ACCOUNTANT' });
-      const home = await homeContextFor(c, store, organization, { role: membershipRole });
-      const business = isBusinessProfile(organization);
       const payload = await buildWaiting(
-        {
-          ...home,
-          // MUT-1851: the portal has no page to open them on before MUT-2690.
-          clientRequests: c.req.header('x-app-platform') ? (home.clientRequests ?? null) : null,
-          userId: user.id,
-          business,
-          review: options.reviewInbox ? await reviewScopeOf(c, store, options.review) : null,
-          on: {
-            form101: options.form101,
-            budget: await featureOn(c, store, 'budget'),
-            quoteAccept: await featureOn(c, store, 'quote_accept'),
-            ownerInvites: c.get('ownerInvites'),
-            conversations: c.get('accountantThreads'),
-            needsInvoices: business && (organization.issuesInvoicesElsewhere === true || !(await invoicingOn(store, organization, c.get('invoicingForAll') ?? false, c.get('malafatFirmIssuing') ?? false))),
-          },
-        },
+        await profileContext(c),
         PROFILE_WAITING_SOURCES,
         { onSourceFailed: report(c) },
       );
       c.header('Cache-Control', 'private, no-store');
       return c.json(payload as WaitingPayload as z.infer<typeof WaitingSchema>, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/waiting/{source}',
+      tags: ['Waiting for you'],
+      summary: 'One section of Waiting for you, whole (MUT-2767)',
+      description: `To issue, To attach and Needs receipt, whose rows are marked together: up to ${SECTION_ITEMS} rows of the last ${OLDER_MONTHS} months, and apart from them up to ${SECTION_ITEMS} dated before \`older.before\`. \`count\` is the section’s whole count, as GET /v1/waiting gives it. Mark expenses with POST /v1/expenses/needs-receipt/waive and income with POST /v1/documents-due/not-for-invoice (offer that only while \`notForInvoiceAllowed\`). A repeat date (\`opens.params.entry\` \`repeat\`) and statement income (\`opens.kind\` \`INCOME\`) take no mark. 404 where the section is not this person’s to open; 403 for an accountant. \`Cache-Control: private, no-store\`. ${SECTION_SINCE}`,
+      security: PERSON,
+      middleware: [requireScope('expenses:read')] as const,
+      request: { params: z.object({ source: z.enum(WAITING_SECTIONS) }) },
+      responses: { 200: { description: 'The section', content: { 'application/json': { schema: WaitingSectionSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { source } = c.req.valid('param');
+      const section = await waitingSectionOf(await profileContext(c), source);
+      if (!section) throw new ApiError('NOT_FOUND', 'No such section on this profile');
+      c.header('Cache-Control', 'private, no-store');
+      return c.json({ source, ...section } as z.infer<typeof WaitingSectionSchema>, 200);
     },
   );
 

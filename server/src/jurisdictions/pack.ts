@@ -72,6 +72,8 @@ export interface JurisdictionPack {
   readonly issuing: {
     /** The document types a BUSINESS customer of this country gets only with its number (Israel: the tax documents). */
     readonly customerTaxIdRequiredFor: readonly IssuedDocType[];
+    /** MUT-2767: a business may mark income Not for invoice. A country that requires a document for every sale answers false. */
+    readonly notForInvoiceAllowed: boolean;
   };
   readonly taxIdentity: {
     /** MUT-2639: whether Israel's registration fields (company, VAT file, ID and withholding numbers, tax track) exist for this business. */

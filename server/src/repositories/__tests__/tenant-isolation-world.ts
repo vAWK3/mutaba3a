@@ -256,6 +256,8 @@ export async function seedWorld(store: LedgerStore) {
   const bExpense = await store.expenses.create(b.make.expense({ occurredOn: '2026-10-05', amountMinor: 77n }), at(-9_000));
   const bBill = must(await store.bills.create(b.make.bill(bVendor.id), at(1), noAudit), 'created').bill;
   const bReceipt = await readyReceipt(store, B, b.make.receipt());
+  // MUT-2791: B has no invoicing details, so its contacts are held on the profile.
+  await store.issuing.holdContacts(B, { phone: '050-5550000' }, at(1));
 
   const papers = await seedPapers(store, { org: A, user: user.id, customer: customer.id, project: proposed.id, invoice: invoice.id, quote: quote.id, receiptDoc: receiptDoc.id, run: run.id, finding: foundFinding!.id });
 

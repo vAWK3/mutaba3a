@@ -1,5 +1,6 @@
 import { identityBlockOf } from '../business-identity/read.js';
 import { nativePageLayout } from '../doc-layout/native.js';
+import type { Contacts } from '../issuing/held-contacts.js';
 import { brandedIssuer, hasContact } from '../issuing/malafat-brand.js';
 import type { AccentKey, DocumentStyle, INK_COLOURS } from '../issuing/types.js';
 import type { BrandPackRecord, BusinessBrandRecord, IssuerDetailsRecord, IssuingSetupRecord, LedgerStore, Organization } from '../repositories/ports.js';
@@ -11,7 +12,7 @@ import { rulesOf, type CountryRules } from '../jurisdictions/index.js';
 /**
  * MUT-1883 (ADR-542): one business profile, read as one record. What already lives elsewhere is read from there and never
  * copied: the identity from Business details (ADR-554, the issuer copy where they hold nothing), the contacts and the
- * letterhead from the issuer details, the images from the invoicing setup; the rest from `business_brand`. While a brand
+ * letterhead from the issuer details (before those exist, the contacts held on the profile, MUT-2791), the images from the invoicing setup; the rest from `business_brand`. While a brand
  * pack from the retired push is kept, the contacts and letterhead read as the next document prints them (the pack over
  * the details), so the editor shows what prints.
  */
@@ -68,6 +69,8 @@ export interface BusinessBrandSources {
   identity: TaxIdentityRecord | null;
   brand: BusinessBrandRecord | null;
   pack: BrandPackRecord | null;
+  /** MUT-2791: the contacts held while there are no issuer details. */
+  held: Contacts;
   oneIdentity: boolean;
   rules: Pick<CountryRules, 'taxIdentity'>;
 }
@@ -79,7 +82,7 @@ export function businessBrandView(sources: BusinessBrandSources) {
   const printed = issuer && pack ? brandedIssuer(issuer, pack, issuer.defaultLanguage, sources.oneIdentity) : issuer;
   const block = identityBlockOf(identity, organization, sources.rules);
   const address = block.address ?? (filled(issuer?.address) && filled(issuer?.city) ? { line1: issuer!.address!, city: issuer!.city! } : null);
-  const contacts = { phone: printed?.phone ?? null, email: printed?.email ?? null, website: printed?.website ?? null };
+  const contacts = printed ? { phone: printed.phone, email: printed.email, website: printed.website } : { ...sources.held };
   const images = { logo: !!setup?.logoId, signature: !!setup?.signatureId, stamp: !!setup?.stampId };
   const legalName = block.legalName ?? (filled(issuer?.legalName) ? issuer!.legalName : null);
   const tiers = brandTiers({
@@ -121,13 +124,14 @@ export function businessBrandView(sources: BusinessBrandSources) {
  * Business details only through its own client route) reads the identity from the issuer copy.
  */
 export async function readBusinessBrand(store: Pick<LedgerStore, 'issuing' | 'taxIdentities' | 'businessBrand' | 'brandPacks'>, organization: Organization, oneIdentity: boolean, withIdentity = true) {
-  const [issuer, setup, identity, brand, pack, rules] = await Promise.all([
+  const [issuer, held, setup, identity, brand, pack, rules] = await Promise.all([
     store.issuing.getIssuer(organization.id),
+    store.issuing.getHeldContacts(organization.id),
     store.issuing.getSetup(organization.id),
     withIdentity ? store.taxIdentities.get(organization.id) : null,
     store.businessBrand.get(organization.id),
     store.brandPacks.get(organization.id),
     rulesOf(store, organization.id),
   ]);
-  return businessBrandView({ rules, organization, issuer, setup, identity, brand, pack, oneIdentity });
+  return businessBrandView({ rules, organization, issuer, held, setup, identity, brand, pack, oneIdentity });
 }

@@ -1,3 +1,4 @@
+import { offeredCurrencies } from '../../data/currencyChoice';
 import { useId, useState, type FormEvent } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { DateInput } from '../../../components/ui/DateInput';
@@ -7,7 +8,6 @@ import type { Currency, HostedProfile } from '../../api/client';
 import { typedMinor } from '../../data/goalRules';
 import { usePayingBusinesses, useSaveMoneyIn } from '../../data/moneyInQueries';
 import { LAST_DAY, payDateIn, payerLabelKey, repeatsByDefault, type MoneyKind } from '../../data/moneyIn';
-import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { moneyDateFloor, todayInZone } from '../../format/dates';
 import { Drawer } from '../Drawer';
 import { RowSwitch } from '../YouRows';
@@ -44,7 +44,8 @@ export function MoneyInDrawer({ profile, initialKind = null, onClose, onSaved, o
   const repeats = kind !== null && (picked ?? repeatsByDefault(kind));
   // A payslip goes on money that is recorded now.
   const recordsNow = !repeats || payDateIn(payDay, today.slice(0, 7)) <= today;
-  const currencies = HOSTED_CURRENCIES.includes(currency as never) ? HOSTED_CURRENCIES : [...HOSTED_CURRENCIES, currency];
+  const offered = offeredCurrencies(profile, currency);
+  const currencies = offered.includes(currency as never) ? offered : [...offered, currency];
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

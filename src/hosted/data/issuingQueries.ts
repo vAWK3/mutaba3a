@@ -173,9 +173,24 @@ export function useSaveIssuer(profileId: string) {
   const queryClient = useQueryClient();
   const refresh = useRefresh(profileId);
   return useMutation({
-    mutationFn: ({ version, body }: { version: number | null; body: IssuerDetailsRequest }) => api.saveIssuer(profileId, version, body),
+    // MUT-2791: a first save holds the contacts first, so they are kept when the details can't be made yet (no legal
+    // name, type or number) and a box cleared here isn't filled again from what was held. With `contactsSuffice` (the
+    // Identity tab, which saves contacts only) the server refusing the details is then no failure: null.
+    mutationFn: async ({ version, body, contactsSuffice = false }: { version: number | null; body: IssuerDetailsRequest; contactsSuffice?: boolean }) => {
+      const first = version === null;
+      if (first) {
+        const held = await api.holdBusinessContacts(profileId, { phone: body.phone ?? null, email: body.email ?? null, website: body.website ?? null });
+        queryClient.setQueryData(profileKey(profileId, 'business-brand'), held);
+      }
+      try {
+        return await api.saveIssuer(profileId, version, body);
+      } catch (refusal) {
+        if (first && contactsSuffice && refusal instanceof ApiError && refusal.status < 500) return null;
+        throw refusal;
+      }
+    },
     onSuccess: (issuer) => {
-      queryClient.setQueryData(issuerKey(profileId), issuer);
+      if (issuer) queryClient.setQueryData(issuerKey(profileId), issuer);
       refresh();
     },
     onError: (error) => {

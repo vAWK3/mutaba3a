@@ -218,6 +218,54 @@ describe('Branding (MUT-1883)', () => {
   });
 });
 
+describe('Identity before the invoicing details exist (MUT-2791)', () => {
+  const bare = brandOf({ contacts: { phone: null, email: null, website: null }, identity: { legalName: null, tradeName: null, businessType: null, number: null, address: null }, letterhead: null, issuerVersion: null, tiers: { essential: ['legalName', 'businessType', 'number', 'address', 'contact'], recommended: ['logo'], next: 'logo' } });
+  const noIssuer = () => fail(404, 'NOT_FOUND', { reason: 'ISSUER_DETAILS_REQUIRED' });
+  const notYet = () => fail(409, 'CONFLICT', { reason: 'ISSUING_SETUP_INCOMPLETE', missing: ['TAX_IDENTITY'], fields: [] });
+  const held = () => ok(bare);
+  const saved = () => ok({ ...bare, version: 3 });
+
+  async function fill(routes: Parameters<typeof stubApi>[0], email = 'office@safa.co.il') {
+    const view = portal('?tab=identity', { brand: bare, routes: { 'GET /v1/issuer': noIssuer, ...routes } });
+    const page = await section();
+    await view.user.type(within(page).getByLabelText('Phone'), '04-6111111');
+    await view.user.type(within(page).getByLabelText('Email'), email);
+    await view.user.click(within(page).getByTestId('brand-colour-green'));
+    await view.user.click(within(page).getByTestId('brand-save'));
+    return { ...view, page };
+  }
+
+  it('saves the contacts and the colour with no error, although the details cannot be made yet', async () => {
+    const { api, page } = await fill({ 'PUT /v1/business-brand/contacts': held, 'PUT /v1/issuer': notYet, 'PUT /v1/business-brand': saved });
+    await waitFor(() => expect(api.count('PUT /v1/business-brand')).toBe(1));
+    expect(lastCall(api.calls, 'PUT /v1/business-brand/contacts')!.body).toEqual({ phone: '04-6111111', email: 'office@safa.co.il', website: null });
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(within(page).queryByTestId('brand-save-error')).toBeNull();
+  });
+
+  it('holds the contacts before making the details where Business details can', async () => {
+    const { api } = await fill({ 'PUT /v1/business-brand/contacts': held, 'PUT /v1/issuer': () => ok(ISSUER), 'PUT /v1/business-brand': saved });
+    await waitFor(() => expect(api.count('PUT /v1/issuer')).toBe(1));
+    const writes = api.calls.filter((c) => c.method === 'PUT').map((c) => c.url.pathname);
+    expect(writes.indexOf('/v1/business-brand/contacts')).toBeLessThan(writes.indexOf('/v1/issuer'));
+  });
+
+  it('saves the colour when the contacts are refused, and keeps what was typed beside the refusal', async () => {
+    const { api } = await fill({ 'PUT /v1/business-brand/contacts': () => fail(409, 'CONFLICT', { reason: 'VERSION_MISMATCH' }), 'PUT /v1/business-brand': saved });
+    await waitFor(() => expect(api.count('PUT /v1/business-brand')).toBe(1));
+    expect(await screen.findByTestId('brand-save-error')).toBeInTheDocument();
+    expect(screen.getByLabelText('Phone')).toHaveValue('04-6111111');
+  });
+
+  it('saves the colour when the email is not one, without sending the contacts', async () => {
+    const { api, page } = await fill({ 'PUT /v1/business-brand': saved }, 'office');
+    await waitFor(() => expect(api.count('PUT /v1/business-brand')).toBe(1));
+    expect(api.count('PUT /v1/business-brand/contacts')).toBe(0);
+    expect(within(page).getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true');
+    expect(within(page).getByLabelText('Phone')).toHaveValue('04-6111111');
+  });
+});
+
 describe('Branding with the sidebar (MUT-2553)', () => {
   const withNav = () => {
     const business = profile({ id: SHOP, name: 'Safa Garage', writerOfRecord: null, owned: true, type: 'BUSINESS', version: 1 });

@@ -1,3 +1,16 @@
+## 2026-12-31 - Outdated QA flows and the sign-out race
+- Release-QA, stubbed: 8 updated `portal` flows pass; `usage-analytics.sign-out-resets` 10 of 10. `documents-list.search-sort-month`, `.side-panel`, `.empty` and `guides.invoice-from-issued-and-setup` fail for the earlier reason (MUT-2539).
+
+## Release switches in QA (2026-12-31)
+- Live `portal-selfservice`: signup and confirm-prompt flows with CORE_INVOICING on; an accountant office's owner is asked on Home once.
+- BARMAJIYAT_REQUIRED stays false in the local stack; `portal/barmajiyat-door` (stubbed) and server `routes-barmajiyat-door` cover it, the real sign-in is checked by hand on the live site.
+
+## MUT-2792 (2026-12-31): reversed payments on the entry
+- `RedateDrawer.test.tsx`: a reversed payment is listed on the unpaid entry with its reason; an Undo is not. Flow `income.reverse-payment`.
+
+## Desk highlight and office owners (2026-12-31)
+- `DeskSearch.test.tsx`: an empty search box marks nothing. `MembersPage.test.tsx`: an office owner's row says how many clients they manage, under an h2.
+
 ## MUT-2782 (2026-12-31): Money in newest first
 - `pages/income/__tests__/MoneyInPage.test.tsx`: two pages newest first, reversed hidden, the kind filter across pages.
 - `server/src/__tests__/routes-money-in.test.ts`: the received feed's paging order; `onStatement` for statement money, to the owner only.
@@ -232,6 +245,7 @@
 - **MUT-2540, MUT-2541 (2026-12-24):** `shell/__tests__/places.test.ts` (places per role, order, features off, locked, what lights), `nav.test.ts` (every route in a place; every role still reaches the pill's, ✦'s and the settings' pages; switching; Back), `PortalNav.test.tsx` (real router: off, sidebar, counts and their failure, narrow, switcher, desk, Business, Settings, Arabic), `shell/create/__tests__/` (entries per role; menu keys; form over the page; typed text kept under Help; on the Reports of every business; setup over the form). QA `portal.navigation.*` written, not run.
 - **MUT-2539 (2026-12-24):** server `routes-income-full` (credit notes, delivery notes, external, written off, totals against Home's, paging, the export), `routes-expense-totals-filters`, the Postgres store's delivery notes; `pages/income/__tests__/` and `pages/expenses/__tests__/` (every old address, states, filters, totals, the note's invoice, Undo, picking, empty, error, a reader, Malafat, a submitter, switch off); Copies on Business in `InvoiceCopies.test.tsx`.
 - **MUT-2546 (2026-12-24):** store contract `store-contract-search.ts` (memory and Postgres, with a 1,500-text fuzz of the SQL pattern against the fold); `routes-search.test.ts` (each role, an accountant before and after, a stranger, someone who left, a locked and a Malafat business, the limit, no word in a log line); tenant isolation probes; `shell/search/__tests__/` (the real router: off, `/`, Back, Escape, focus, a late answer, every business, the desk, Arabic, failure); `ClientsFilters.test.tsx`. QA `portal.search.*`, written, not run.
+- **MUT-2767 (2026-12-31):** server `routes-waiting-sections.test.ts` (the section read, the mark for chosen ids and its Undo, all or nothing, roles, strangers, the country's no, the total, the missing number), store contracts (memory and Postgres), tenant isolation probes; portal `sectionRules.test.ts`, `MarkSection.test.tsx` (some, all past fifty, older, keyboard, refusal, read-only, Arabic, 500 rows), `WaitingPage.test.tsx`. QA `portal.waiting.{filters,without-receipt,select-all,not-for-invoice,sections-rtl,read-only}` written, not run.
 - **MUT-2542 (2026-12-24):** server `waiting` tests (each source, roles, the desk's periods, a failing source, Postgres reads); `pages/waiting/__tests__/` (words in three languages, filters, doors, the next one; the real router: off, empty, loading, error, partial, offline, Arabic, Delete with Undo, an approver's drawer, a submitter, the desk); `notificationRules.test.ts` (where a bell row leads). QA `portal.waiting.*` written, not run.
 - **MUT-1941, MUT-1942 (2026-12-17):** `pages/__tests__/AddInvoicesDrawer.test.tsx` (drawer over the page, inbox off opens nothing, two files walked to the end with `quick_entry_completed saved`, closing the review ends `cancelled`), `IncomeCaptureDrawer.cheques.test.tsx` (`initialMethod`), `ExpenseDrawerCheques.test.tsx` (`startPaidBy`), `data/__tests__/filters.test.ts` (`by`, `paidBy`, `addInvoices`), `quickEntries.test.ts`, `SpecialCorner.test.tsx` (the three tiles' addresses and drawers). QA `@portal.shell.special-quick-entries` (cheque method, Invoice walk) written, not yet recorded.
 - **MUT-1935 (2026-12-15):** ✦ Add tiles: `shell/__tests__/quickEntries.test.ts` (rules table per role and switch, targets, open predicates), `analytics/__tests__/quickEntryAnalytics.test.ts` (saved / cancelled once; no tile, no event; allocation hand-over), `shell/__tests__/SpecialCorner.test.tsx` (tiles above rows, hidden not greyed, keyboard, each tile's address, Issue over the page). QA `@portal.shell.special-quick-entries`.
@@ -7491,3 +7505,5 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - `malafat-firm-pairs.test.ts` (R27 found, joined, undone, ignored, stale, off) and `store-contract-join-payments.ts` in both stores.
 - Portal: `IncomeCaptureDrawer.malafatFirm.test.tsx`, `BooksCheckSamePayment.test.tsx`, `profileRules.test.ts`, `incomeAffordances.test.ts`.
 - Not covered: two people paying one charge at the same moment on Postgres; a recorded flow (epic step 13).
+
+- **MUT-2791 (2026-12-31):** contacts before the invoicing details: `server/src/__tests__/routes-held-contacts.test.ts`, the held-contacts cases in `repositories/__tests__/store-contract-business-brand.ts` (memory and Postgres), `BrandSection.test.tsx`, `InvoicingSteps.test.tsx`, `CoreDetailsStep.test.tsx`; QA `portal.brand.contacts-before-number` (not run).
